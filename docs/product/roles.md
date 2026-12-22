@@ -1,21 +1,22 @@
 # Roles and permissions
 
-Five roles. Each sees a different queue, and each is limited by the server on every request, not by what the screen shows.
+Six roles. Each sees something else, and each is limited by the server on every request, not by what the screen shows.
 
-| | Coordinator | Medical director | Committee chair | Compliance | Applicant |
-|---|---|---|---|---|---|
-| See all files, the network, rules and log | Yes | Yes | Yes | Yes | No |
-| See their own file | | | | | Yes |
-| Ask a source, or check by hand | Yes | | | | |
-| Correct a reading | Yes | | | | |
-| Review a line, settle a problem | Yes | | | | |
-| Ask the applicant for something | Yes | | | | |
-| Send a document | | | | | Yes |
-| Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No |
-| Approve a clean file | | Yes | Yes | | |
-| Approve anything else | | | Yes, with a vote | | |
-| Decline | | | Yes, with a vote | | |
-| Run the monthly check | Yes | | | Yes | |
+| | Coordinator | Medical director | Committee chair | Compliance | Recruiting | Applicant |
+|---|---|---|---|---|---|---|
+| See all files, the network, rules and log | Yes | Yes | Yes | Yes | No | No |
+| See their own file | | | | | | Yes |
+| Ask a source, or check by hand | Yes | | | | | |
+| Correct a reading | Yes | | | | | |
+| Review a line, settle a problem | Yes | | | | | |
+| Ask the applicant for something | Yes | | | | | |
+| Send a document | | | | | | Yes |
+| Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No | No |
+| Approve a clean file | | Yes | Yes | | | |
+| Approve anything else | | | Yes, with a vote | | | |
+| Decline | | | Yes, with a vote | | | |
+| Run the monthly check | Yes | | | Yes | | |
+| Look up and invite providers, and see how far they are | | | | Yes | Yes | |
 
 ## Rules that hold for everyone
 
@@ -30,6 +31,10 @@ The app explains each of these in plain words. The database refuses most of them
 
 An applicant sees what is needed from them, what they sent, and the decision. NCQA gives practitioners a right to see what they submitted, correct it and ask for status. References, peer review and Data Bank results stay closed to them. [The rules](../reference/rules.md#records-privacy-and-vendors).
 
+## Why recruiting sees less
+
+Whoever brings a provider in has a reason to want a yes. So they open no file and decide nothing, and they see how far somebody is without seeing an answer. [How that works](recruiting.md#what-you-do-not-see).
+
 ## In the demo
 
-The sample files need no sign-in. The menu at the top right lets you act as any of nine people, which shows the roles faster than nine passwords would. With [an account](../architecture/accounts.md) you can [apply](applying.md), and then act as the plan's staff on your own file. Every permission above already takes the person from [one file](../../src/server/session.ts), so the rules stay as they are when sign-in replaces it.
+The sample files need no sign-in. The menu at the top right lets you act as any of ten people, which shows the roles faster than ten passwords would. With [an account](../architecture/accounts.md) you can [apply](applying.md), and then act as the plan's staff on your own file. Every permission above already takes the person from [one file](../../src/server/session.ts), so the rules stay as they are when sign-in replaces it.

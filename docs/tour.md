@@ -34,6 +34,10 @@ Open the log, or any decided file. Each decision keeps the evidence it relied on
 
 Choose **Apply** on the home page and make an account. Answer the questions, or let the button fill them in for a doctor who does not exist. Then sign, open the file **as the plan**, and see what a coordinator gets.
 
+## 8. Invite someone
+
+**As Tessa Boone, provider recruiting.** Choose **Invite a provider** on the home page. Look up a name in the real registry, then invite the made-up doctor and choose **See what they see**. The list shows who has been quiet for a week, and what to offer when you call. Try to open a file: this role cannot.
+
 ## The files
 
 | File | What it tests |

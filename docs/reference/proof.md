@@ -36,6 +36,18 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | It is theirs alone | Practice | Only their account opens it | `show one account what another has signed`, `open somebody's own desk to anyone with its number` |
 | Nothing is made up about a real person | Practice | Real numbers go to the real registry only | `make something up about a real person` |
 
+## Recruiting
+
+[How it works](../product/recruiting.md).
+
+| Rule | Source | What the app does | Broken to prove it |
+|---|---|---|---|
+| Whoever recruits has no say in the decision | Practice | The role opens no file, and every command refuses it | `show the files to whoever recruits`, `let a coordinator invite` |
+| Private answers stay private | Practice | They see which part comes next, and never which yes-or-no question. The list looks the same after a yes as after a no | `say which question someone stopped at`, `make room for the name of a question`, `step back on the list after a yes`, `keep the time of each answer` |
+| The provider hears a decline from the plan, with reasons | 42 CFR 422.205(a), 36 O.S. 4405.1 | Whoever recruited them sees "decided", for a yes and a no alike | `tell whoever recruited them about a decline` |
+| An invitation is for one person | Practice | The first one who starts has it, and a stranger who opens the link later sees no name. If the wrong person started, a new link takes it back | `let two people use one invitation`, `show a stranger who was invited`, `leave the invitation with whoever had the first link` |
+| It never overwrites what a provider wrote | Practice | Only empty answers are filled in | `replace what someone typed with the invitation`, `let the registry replace what someone typed` |
+
 ## When something goes wrong
 
 | Rule | Source | What the app does | Broken to prove it |

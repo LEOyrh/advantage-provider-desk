@@ -50,7 +50,7 @@ const BREAKS: Break[] = [
     ["take a real NPI number for a made-up one", "% 10 === 0", "% 10 === 11"],
     ["skip the question about a gap", "return gaps.length > 0 ? note(", "return false ? note("],
     ["keep a reason that was given for another gap", "gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today))", "true"],
-    ["store characters that nobody can see", 'text.replace(/[\\p{Cf}\\u115f\\u1160\\u2800\\u3164\\uffa0]/gu, "")', "text"],
+    ["store characters that nobody can see", 'text.replace(/[\\p{Cf}\\p{DI}\\u2800]/gu, "")', "text"],
     ["store a gap that can pass for the space in front of an answer", '.replace(/\\p{Zs}+/gu, " ")', ""],
     ["sign with a sentence after the name", '.replace(TITLES, "")', '.replace(/,.*$/, "")'],
     ["sign with a drawing after the name", "(typed === name || NAME.test(typed)) && ", ""],
@@ -171,7 +171,7 @@ const BREAKS: Break[] = [
     ["throw away what someone signed by starting over", 'if (session.owned) redirect("/queue");', ""],
   ]),
   ...inFile("src/server/workspace.ts", [
-    ["let starting over get around the limit", "  return createWorkspace(db, openedFrom);", "  return createWorkspace(db, null);"],
+    ["let starting over get around the limit", "createWorkspace(db, openedFrom, old.lookups)", "createWorkspace(db, null, old.lookups)"],
     ["let one address fill the demo", " && n.same < LIMITS.fromOneAddressADay", ""],
     ["let everyone in at once", " && n.recent < LIMITS.fromEveryoneAMinute", ""],
     ["take away a copy someone is using", "last_used_at < now() - interval '1 day' and id in", "id in"],
@@ -194,7 +194,6 @@ const BREAKS: Break[] = [
     ["sign with somebody else's name", "if (!sameName(typedName, draft.answers.name))", `if (${NEVER})`],
     ["sign after being signed out", "if (!(await stillSignedIn(tx, account)))", `if (${NEVER})`],
     ["sign questions that changed after they were shown", ", printForm(formOf(answers, null))]", "]"],
-    ["store what nobody can see because the registry said it", "answers: tidy(next, today), registry", "answers: next, registry"],
     ["take a list of jobs from a field on a form", 'field !== "jobs" && ', ""],
     ["sign without the password", "if (entered.stop) return entered.stop as { ok: false; error: string };", ""],
     ["sign twice with two taps", "if (problem) return { ok: false, error: problem };", ""],
@@ -206,7 +205,7 @@ const BREAKS: Break[] = [
     ["leave the registry's answer off the file", "if (registry?.npi === answers.npi) {", `if (${NEVER}) {`],
   ]),
   ...inFile("src/sources/registry.ts", [
-    ["take an error from the registry for an answer", "if (!response.ok) return { outcome: \"down\" };", "if (!response.ok) return { outcome: \"answered\", answer: { found: false }, facts: null };"],
+    ["take an error from the registry for an answer", "if (!response.ok) throw new Error(\"The registry did not answer.\");", "if (!response.ok) return [];"],
   ]),
   ...inFile("src/server/session.ts", [
     ["open somebody's own desk to anyone with its number", "if (workspace.accountId !== null && workspace.accountId !== (await currentAccount())?.id) return null;", ""],
@@ -304,7 +303,7 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/components/account-form.tsx", [
     ["show a password while it is typed", "(shown ? \"text\" : \"password\")", "\"text\""],
-    ["lose the code from the link", "value={code}", "value=\"\""],
+    ["lose the code from the link", "value={code ?? \"\"}", "value=\"\""],
   ]),
   ...inFile("db/migrations/004_accounts.sql", [
     ["rewrite the log of sign-ins", "before update or delete on account_event for each row", "before update or delete on account_event for each row when (false)"],
@@ -342,12 +341,68 @@ const BREAKS: Break[] = [
   ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
   ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
   ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
-  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.5.0", "## 0.2.9"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.6.0", "## 0.2.9"]]),
   ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
   ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
   ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),
   ...inFile("src/db/load.ts", [["drop the copyright line from a file", "All rights reserved.", ""]]),
   ...inFile("LICENSE", [["publish without a license", "All rights reserved.", "MIT."]]),
+
+  ...inFile("src/domain/invitation.ts", [
+    ["say which question someone stopped at", `? open : "questions";`, "? open : (open as Part);"],
+    ["say nothing when somebody has decided", `i.decided ? "Decided. Credentialing gives them the answer" : `, ""],
+    ["never say who to call", ">= QUIET_DAYS", "> 100_000"],
+    ["ask what somebody answered", " Do not ask what they answered.", ""],
+  ]),
+  ...inFile("src/server/invitations.ts", [
+    ["let a coordinator invite", `["recruiter", "compliance"]`, `["recruiter", "compliance", "coordinator"]`],
+    ["show the invitations to every role", "if (!mayInvite(person.role)) return [];", ""],
+    ["search the registry as often as anyone likes", "if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;\n  const reply = await searchRegistry(typed);", "const reply = await searchRegistry(typed);"],
+    ["fill the log with new links", "if (!(await mayChange(tx, ctx.workspaceId))) return CHANGED_ENOUGH;", ""],
+    ["fill a desk with invitations", "if (sent >= MOST_INVITATIONS)", "if (sent < 0)"],
+    ["invite someone whose number is closed", `reply.answer.status !== "Active"`, "false"],
+    ["invite someone the form is not for", "if (!reply.fits)", "if (false)"],
+    ["invite someone who has a file here", "if (file) return", "if (false) return"],
+    ["write the link in the log", "NPI ${number}, to apply.`", "NPI ${number}, to apply with ${code}.`"],
+    ["leave the old link working", "set code_hash = $3 where", "set code_hash = coalesce(code_hash, $3) where"],
+    ["renew the link of someone who is done", "and p.invitation_id = i.id and p.sent_on is not null)", "and p.invitation_id = i.id and p.sent_on < '2000-01-01')"],
+    ["let two people use one invitation", "if (other) return false;", ""],
+    ["leave the invitation with whoever had the first link", "and invitation_id = $2 and code_hash = $3 and account_id is distinct", "and invitation_id = $2 and $3::text is not null and account_id is distinct"],
+    ["start with a link that was replaced a moment ago", "if (!i) return false;", "if (!i) return true;"],
+    ["follow one application from two desks", "await tx.query(\"delete from credentialing.invitation_progress where account_id = $1 and npi = $2 and invitation_id <> $3 and sent_on is null\", [accountId, i.npi, i.id]);", ""],
+    ["send someone with a new link back to the start", "case when p.account_id = $3 then p.part else 'npi' end", "'npi'"],
+    ["step back on the list after a yes", "case when array_position($5::text[], $3) > array_position($5::text[], part) then $3 else part end", "case when $5::text[] is null then part else $3 end"],
+    ["move somebody else's invitation", "     where account_id = $1 and npi = $2 and sent_on is null`,\n    [accountId, answers.npi", "     where $1::text is not null and npi = $2 and sent_on is null`,\n    [accountId, answers.npi"],
+    ["take a decision from any desk", "\n       and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))", " and $1::uuid is not null"],
+  ]),
+  ...inFile("db/migrations/006_invitation.sql", [
+    ["make room for the name of a question", "'questions', 'sign')", "'questions', 'sign', 'felony')"],
+    ["keep the time of each answer", "moved_on      date", "moved_on      timestamptz"],
+    ["keep what someone did with an invitation after they are gone", "account_id    text references account on delete cascade", "account_id    text references account on delete set null"],
+  ]),
+  ...inFile("src/server/workspace.ts", [["hand out new questions to the registry for starting over", "createWorkspace(db, openedFrom, old.lookups) : null", "createWorkspace(db, openedFrom) : null"]]),
+  ...inFile("src/app/actions.ts", [["put the code of an invitation in the request log", "/invite#${made.code}", "/invite?code=${made.code}"]]),
+  ...inFile("src/server/applications.ts", [
+    ["replace what someone typed with the invitation", `if (next[field] === "") next[field] = letter[field];`, "next[field] = letter[field];"],
+    ["let the registry replace what someone typed", `const another = draft.answers.npi !== "" && next.npi`, "const another = next.npi"],
+    ["mix an invitation into another application", `if (npi !== "" && npi !== letter.npi)`, "if (false)"],
+    ["leave the list standing still", "    await noteProgress(tx, accountId, after.answers, today);\n", ""],
+    ["forget to say that an application was sent", "    await noteSent(tx, account.id, draft.answers.npi, today);\n", ""],
+  ]),
+  ...inFile("src/server/commands.ts", [["tell whoever recruited them about a decline", "    await noteDecision(tx, ws, subject.npi);", "    if (approved) await noteDecision(tx, ws, subject.npi);"]]),
+  ...inFile("src/server/session.ts", [
+    ["show the files to whoever recruits", `if (session.person.role === "recruiter") redirect("/invitations");`, ""],
+    ["show the invitations page to every role", "if (!mayInvite(session.person.role)) redirect(", "if (false) redirect("],
+  ]),
+  ...inFile("src/app/(apply)/actions.ts", [["show a stranger who was invited", `if (letter.used) return { state: "used", from };`, ""]]),
+  ...inFile("src/sources/registry.ts", [
+    ["show text from the registry as it came", `oneLine(value ?? "").slice(0, 200)`, `value?.trim() ?? ""`],
+    ["let a star through to the registry", ".replace(/[^\\p{L}\\p{N}' -]/gu, \" \")", ""],
+    ["list former names as if they were current", "alsoKnownAs: former ? cased(former.last_name) : null", "alsoKnownAs: null"],
+    ["take a nurse anesthetist for a nurse practitioner", "(C?NP|FNP|FNPC|AGNP)", "(C?NP|APRN|FNP|FNPC|AGNP)"],
+    ["turn away a doctor who left the letters out", ` || (mainOf(entry)?.code.startsWith("20") ?? false)`, ""],
+    ["find people whose practice is in another state", ` address_purpose: "PRIMARY",`, ""],
+  ]),
 ];
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -373,13 +428,14 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
-const RULES = ["application", "cost", "evaluate", "answers", "extraction"];
+const RULES = ["application", "cost", "evaluate", "answers", "extraction", "invitation"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages"];
 const APPLYING = ["applications", "signing", "apply"];
+const INVITING = ["invitations", "invite"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, APPLYING, ACCOUNTS, DOCS];
-const first = (file: string) => (file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, DOCS];
+const first = (file: string) => (file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

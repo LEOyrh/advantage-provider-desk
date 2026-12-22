@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
+import { addDays } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
 import { monthlyQuestions } from "@/domain/monitor";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
-import { CASES, DEMO_DATE, MEMBERS, PEOPLE } from "@/seed/world";
+import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE } from "@/seed/world";
 
 /** Each visitor gets a private copy of the sample files, so nobody sees or changes anyone else's. */
 
@@ -25,10 +26,11 @@ export const LIMITS = {
   changes: 2000,
 } as const;
 
-export async function createWorkspace(db: Db, openedFrom: string | null): Promise<string> {
+/** `lookups` is what was asked before, by the copy this one replaces. */
+export async function createWorkspace(db: Db, openedFrom: string | null, lookups = 0): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id, opened_from) values ($1, $2)", [ws, openedFrom]);
+    await tx.query("insert into credentialing.workspace (id, opened_from, lookups) values ($1, $2, $3)", [ws, openedFrom, lookups]);
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -64,10 +66,14 @@ export async function createWorkspace(db: Db, openedFrom: string | null): Promis
         results: asked,
       },
     ]);
+    const invited = INVITED.map((person) => ({ person, id: randomUUID() }));
+    await insert(tx, "invitation", invited.map(({ person, id }) => rows.invitedRow(ws, id, person)));
+    await insert(tx, "invitation_progress", invited.flatMap(({ person, id }) => rows.progressRows(ws, id, person)));
     await insert(
       tx,
       "audit_event",
       [
+        ...INVITED.map(({ name, npi, invited }) => ({ at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`, actor: "tessa", action: "invited", caseId: null, summary: `Invited ${name}, NPI ${npi}, to apply.` })),
         ...built.flatMap(({ events }) => events),
         { at: `${lastRun}T15:00:00Z`, actor: "ruth", action: "monitored", caseId: null, summary: `Asked ${questions} questions about ${MEMBERS.length} providers. Nothing new.` },
       ]
@@ -108,12 +114,13 @@ export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolea
   return n.all < LIMITS.workspaces && n.recent < LIMITS.fromEveryoneAMinute && n.same < LIMITS.fromOneAddressADay;
 }
 
-export const deleteWorkspace = (db: Db, ws: string) => db.query("delete from credentialing.workspace where id = $1", [ws]);
-
-/** A fresh copy in place of this one. It still counts toward the same address. */
-export async function startOver(db: Db, ws: string, openedFrom: string | null): Promise<string> {
-  await deleteWorkspace(db, ws);
-  return createWorkspace(db, openedFrom);
+/**
+ * A fresh copy in place of this one. It still counts toward the same address, and it cannot ask the registry more often
+ * than the old one could. Null when the old one is gone already, as after a double click.
+ */
+export async function startOver(db: Db, ws: string, openedFrom: string | null): Promise<string | null> {
+  const [old] = await db.query<{ lookups: number }>("delete from credentialing.workspace where id = $1 returning lookups", [ws]);
+  return old ? createWorkspace(db, openedFrom, old.lookups) : null;
 }
 
 /** The desk of an account, made the first time it is needed. The plan's people are on it, and none of the sample files. */

@@ -56,6 +56,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
         <form action={openDemo} className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
           <button className="btn px-6 py-3 text-lg">{session && !session.owned ? "Go back to your files" : "Open the demo"}</button>
+          <button name="as" value="recruiter" className="btn btn-quiet px-6 py-3 text-lg">
+            Invite a provider
+          </button>
           <p className="max-w-[46ch] text-soft">{busy ? "Too many people are opening it right now. Wait a minute and try again." : "You get your own copy, so change anything you like."}</p>
         </form>
 
@@ -79,10 +82,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <div className="mt-4 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-2">
           <p>
             <strong>Real:</strong> the federal and Oklahoma rules, each with its citation. The AI&rsquo;s readings, recorded from {recorded.model} on these documents, with
-            its mistakes left in. The database guards on who may decide and what may change.
+            its mistakes left in. The national registry of providers, when you look someone up. The database guards on who may decide and what may change.
           </p>
           <p>
-            <strong>Made up:</strong> every person, clinic and document. The NPI numbers fail the official check digit, so they cannot belong to anyone. The
+            <strong>Made up:</strong> every person, clinic and document in the demo. Their NPI numbers fail the official check digit, so they cannot belong to anyone. The
             answers from boards and federal lists are simulated.
           </p>
         </div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { actAs, openDemo, startOver } from "@/app/actions";
 import { ROLE_NAMES } from "@/domain/describe";
-import type { Person } from "@/domain/types";
+import type { Person, Role } from "@/domain/types";
 
 const PAGES = [
   ["/queue", "Work queue"],
@@ -14,6 +14,11 @@ const PAGES = [
   ["/rules", "Rules"],
   ["/log", "Log"],
 ] as const;
+const INVITATIONS = ["/invitations", "Invitations"] as const;
+
+/** Whoever recruits sees the invitations and nothing else. Compliance sees both. */
+const pagesFor = (role: Role): readonly (readonly [string, string])[] =>
+  role === "applicant" ? [] : role === "recruiter" ? [INVITATIONS] : role === "compliance" ? [...PAGES, INVITATIONS] : PAGES;
 
 /** The bar on top: where you are, who you are acting as, and a way to start over. What someone signed cannot be started over. */
 export function Shell({ person, people, today, owned }: { person: Person; people: Person[]; today: string; owned: boolean }) {
@@ -26,7 +31,7 @@ export function Shell({ person, people, today, owned }: { person: Person; people
         </Link>
         {person.role !== "applicant" && (
           <nav aria-label="Main" className="flex flex-wrap gap-x-5 gap-y-1">
-            {PAGES.map(([href, name]) => {
+            {pagesFor(person.role).map(([href, name]) => {
               const here = path.startsWith(href) || (href === "/queue" && path.startsWith("/cases"));
               return (
                 <Link key={href} href={href} aria-current={here ? "page" : undefined} className={`py-1 text-ink ${here ? "font-bold underline decoration-2" : "no-underline hover:underline"}`}>

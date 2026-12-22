@@ -1,13 +1,16 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ActionForm } from "@/components/action-form";
 import { getDb } from "@/db/client";
 import { STEPS, isDone, openStep } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
 import { PLAN } from "@/domain/policy";
 import { loadDraft, loadSigned } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
-import { useMadeUpDoctor as fillInMadeUpDoctor } from "../actions";
+import { findTakenUp } from "@/server/invitations";
+import { currentInvitation } from "@/server/session";
+import { acceptInvitation, useMadeUpDoctor as fillInMadeUpDoctor } from "../actions";
 
 export const metadata: Metadata = { title: "Apply" };
 
@@ -18,6 +21,8 @@ export default async function Apply() {
   const today = dayIn(new Date());
   const done = draft?.started ? STEPS.filter((step) => isDone(step.id, draft.answers, today)).length : 0;
   const next = draft && openStep(draft.answers, today);
+  const invited = await currentInvitation();
+  const invitedBy = db && draft?.answers.npi ? (await findTakenUp(db, account.id, draft.answers.npi))?.from : undefined;
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-8">
@@ -36,8 +41,15 @@ export default async function Apply() {
             </ul>
           </section>
         )}
+        {invited && account && (
+          <section className="sheet p-6 sm:p-8">
+            <h1>{invited.letter.from} invited you</h1>
+            <p className="mt-3 mb-6 max-w-[56ch] text-lg">Your name, NPI number and specialty are filled in already. The rest takes about ten minutes, and each answer is saved.</p>
+            <ActionForm action={acceptInvitation} fields={{ code: invited.code }} submit="Start my application" busy="One moment" />
+          </section>
+        )}
         <section className="sheet p-6 sm:p-8">
-          <h1>{done > 0 ? "Welcome back" : sent.length > 0 ? "Send another" : "Join the plan’s network"}</h1>
+          <h1 className={invited && account ? "text-2xl" : undefined}>{done > 0 ? "Welcome back" : invited && account ? "Or start without the invitation" : sent.length > 0 ? "Send another" : "Join the plan’s network"}</h1>
           {done > 0 ? (
             <p className="mt-3 text-lg">
               {done} of {STEPS.length} parts are done. {next ? "You can go on where you stopped." : "All that is left is to look it over and sign."}
@@ -47,9 +59,10 @@ export default async function Apply() {
               It takes about ten minutes. We ask one thing at a time and save each answer, so you can stop at any point and come back.
             </p>
           )}
+          {invitedBy && <p className="mt-2 text-soft">{invitedBy} invited you, and sees how far you are. Never what you answer.</p>}
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
             {account ? (
-              <Link href={next ? `/apply/${next}` : "/apply/check"} className="btn px-6 py-3 text-lg text-white no-underline">
+              <Link href={next ? `/apply/${next}` : "/apply/check"} className={invited ? "btn btn-quiet px-6 py-3 text-lg text-ink no-underline" : "btn px-6 py-3 text-lg text-white no-underline"}>
                 {done > 0 ? "Continue" : "Start"}
               </Link>
             ) : (

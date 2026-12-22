@@ -5,22 +5,26 @@ import { redirect } from "next/navigation";
 import { AccountForm } from "@/components/account-form";
 import { RULES } from "@/server/auth";
 import { currentAccount } from "@/server/desk";
+import { currentInvitation } from "@/server/session";
 import { signUp } from "../actions";
 
 export const metadata: Metadata = { title: "Sign up" };
 
 export default async function SignUp() {
   if (await currentAccount()) redirect("/apply");
+  const invited = await currentInvitation();
   return (
     <>
       <h1>Create your account</h1>
-      <p className="mt-2 mb-6 text-soft">So you can save your application, stop, and come back to it.</p>
+      <p className="mt-2 mb-6 text-soft">
+        So you can save your application, stop, and come back to it.{invited && ` Your invitation from ${invited.letter.from} waits until you are signed in.`}
+      </p>
       <AccountForm
         action={signUp}
         submit="Sign up"
         busy="Signing you up"
         fields={[
-          { name: "name", label: "Your name", fill: "name" },
+          { name: "name", label: "Your name", fill: "name", value: invited?.letter.name },
           { name: "email", label: "Email", fill: "email" },
           { name: "password", label: "Password", fill: "new-password", hint: `At least ${RULES.passwordMin} characters. A few words in a row work well.` },
         ]}

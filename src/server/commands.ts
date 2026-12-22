@@ -19,6 +19,7 @@ import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/bu
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
 import { askRegistry, type RegistryReply } from "@/sources/registry";
+import { noteDecision } from "./invitations";
 import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
@@ -382,6 +383,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
         [ws, providerId, today],
       );
     }
+    await noteDecision(tx, ws, subject.npi);
     await log("decided", `${approved ? "Approved" : "Declined"} ${subject.name}. ${reason}`, {
       evidenceHash: hash,
       votes: committee ? [input.votesFor, input.votesAgainst] : null,

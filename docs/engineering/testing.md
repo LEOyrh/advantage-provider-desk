@@ -23,6 +23,9 @@ npm test
 | [applications.test.ts](../../tests/applications.test.ts) | Saving answers, and the NPI registry |
 | [signing.test.ts](../../tests/signing.test.ts) | The signature: who can sign, what is kept, and the file that arrives |
 | [apply.test.ts](../../tests/apply.test.ts) | The pages and forms of the application, and that nobody else can open one |
+| [invitation.test.ts](../../tests/invitation.test.ts) | What whoever recruits may know, and when to call |
+| [invitations.test.ts](../../tests/invitations.test.ts) | Finding, inviting and following a provider, and that this role can do nothing else |
+| [invite.test.ts](../../tests/invite.test.ts) | The pages around an invitation, from the front door to the filled-in form |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
@@ -40,7 +43,7 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once, and each stops at the first red test. There are more than 250 safeguards on the list, so it takes about 9 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 300 safeguards on the list, so it takes about 10 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 

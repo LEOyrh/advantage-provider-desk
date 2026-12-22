@@ -10,13 +10,16 @@ import type {
   SourceCheck,
   Subject,
 } from "@/domain/types";
+import { addDays, dayIn } from "@/domain/dates";
+import { sha256 } from "@/domain/hash";
+import type { Invited } from "@/seed/world";
 import type { Db, Row } from "./client";
 
 /** How each piece of the domain is laid out in its table. Column names appear here and in `load.ts` only. */
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application";
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
@@ -144,6 +147,29 @@ export interface AuditEntry {
   caseId: string | null;
   summary: string;
   detail?: Row;
+}
+
+/** A sample invitation, counted back from now. Nobody has its link, so its code is a hash of nothing. */
+const nobodysLink = (id: string) => sha256(["nobody has this link", id]);
+
+export const invitedRow = (ws: string, id: string, i: Invited, today = dayIn(new Date())): Row => ({
+  workspace_id: ws,
+  id,
+  npi: i.npi,
+  name: i.name,
+  profession: i.profession,
+  specialty: i.specialty,
+  city: i.city,
+  invited_by: "tessa",
+  invited_on: addDays(today, -i.invited),
+  code_hash: nobodysLink(id),
+});
+
+/** None for someone who has not started. */
+export function progressRows(ws: string, id: string, i: Invited, today = dayIn(new Date())): Row[] {
+  if (i.moved === null) return [];
+  const moved = addDays(today, -i.moved);
+  return [{ workspace_id: ws, invitation_id: id, npi: i.npi, code_hash: nobodysLink(id), part: i.part, moved_on: moved, sent_on: i.sent ? moved : null }];
 }
 
 export const auditRow = (ws: string, e: AuditEntry): Row => ({

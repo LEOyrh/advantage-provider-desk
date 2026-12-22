@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/server/desk", () => ({ accountsOpen: () => state.open, currentAccount: async () => state.account, getDesk: async () => ({}) }));
+vi.mock("@/server/session", () => ({ currentInvitation: async () => null }));
 vi.mock("@/server/accounts", async (load) => ({ ...(await load<object>()), recentActivity: async () => state.activity }));
 
 const page = async (name: string, search: Record<string, string> = {}) => {

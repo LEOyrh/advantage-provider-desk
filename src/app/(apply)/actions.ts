@@ -9,7 +9,8 @@ import { getDb } from "@/db/client";
 import { STEPS, type StepId } from "@/domain/application";
 import * as applications from "@/server/applications";
 import { currentAccount, getDesk } from "@/server/desk";
-import { rememberPerson, rememberWorkspace } from "@/server/session";
+import { findByCode, type Letter } from "@/server/invitations";
+import { forgetInvitation, rememberInvitation, rememberPerson, rememberWorkspace } from "@/server/session";
 import type { FormState } from "../actions";
 
 /** The forms of the guided application. Each one finds out who is asking, reads the form, and hands over to applications.ts. */
@@ -66,6 +67,39 @@ export async function removeJob(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   await applications.removeJob(db, id, field(form, "job"));
   go("/apply/work");
+}
+
+/** What somebody sees who opens a link, and no more than that. */
+export type Opened =
+  | { state: "open"; letter: Pick<Letter, "npi" | "name" | "profession" | "specialty" | "city" | "from"> }
+  | { state: "yours"; sent: boolean }
+  | { state: "used"; from: string }
+  | { state: "gone" };
+
+/** Looks only. Mail filters open every link too, and that must not look like someone who has started. */
+export async function openInvitation(code: string): Promise<Opened> {
+  const letter = typeof code === "string" ? await findByCode(await getDb(), code) : null;
+  if (!letter) return { state: "gone" };
+  const { npi, name, profession, specialty, city, from } = letter;
+  if (letter.accountId !== null && letter.accountId === (await currentAccount())?.id) return { state: "yours", sent: letter.sentOn !== null };
+  if (letter.used) return { state: "used", from };
+  return { state: "open", letter: { npi, name, profession, specialty, city, from } };
+}
+
+/** From the invitation, or after making an account. Whoever has no account yet comes back here through the cookie. */
+export async function acceptInvitation(_: FormState, form: FormData): Promise<FormState> {
+  const code = field(form, "code");
+  const db = await getDb();
+  const account = await currentAccount();
+  if (!account) {
+    if (!(await findByCode(db, code))) return { ok: false, error: "This link does not work any more. Ask the person who sent it for a new one." };
+    await rememberInvitation(code);
+    redirect("/sign-up");
+  }
+  const started = await applications.startInvited(db, account.id, code);
+  if (!started.ok) return started;
+  await forgetInvitation();
+  return onTo(started.next);
 }
 
 export async function useMadeUpDoctor(): Promise<void> {

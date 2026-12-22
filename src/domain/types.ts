@@ -3,7 +3,7 @@ import type { EvidenceRecord } from "./evidence";
 
 /** The words this system uses. Everything here is plain data, so the rules can be tested without a database. */
 
-export type Role = "coordinator" | "medical_director" | "committee_chair" | "compliance" | "applicant";
+export type Role = "coordinator" | "medical_director" | "committee_chair" | "compliance" | "recruiter" | "applicant";
 
 export interface Person {
   id: string;

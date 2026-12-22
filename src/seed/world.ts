@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Job } from "@/domain/form";
+import type { Part } from "@/domain/invitation";
 import type { CaseReason, Location, Organization, Person, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";
@@ -18,6 +19,7 @@ export const PEOPLE: Person[] = [
   { id: "osei", name: "Dr. Marcus Osei", role: "committee_chair", caseId: null },
   { id: "lund", name: "Dr. Ingrid Lund", role: "medical_director", caseId: null },
   { id: "ruth", name: "Ruth Adair", role: "compliance", caseId: null },
+  { id: "tessa", name: "Tessa Boone", role: "recruiter", caseId: null },
   { id: "marsh", name: "Joel Marsh", role: "applicant", caseId: "marsh" },
   { id: "kessler", name: "Dr. Renata Kessler-Boyd", role: "applicant", caseId: "kessler" },
   { id: "arden", name: "Dr. Samuel Arden", role: "applicant", caseId: "arden" },
@@ -78,6 +80,32 @@ export const REDBUD: Organization = {
     { id: "stroud", name: "Victor Stroud", share: 35 },
   ],
 };
+
+/** Invited by the time the demo opens, in days counted back from then. */
+export interface Invited {
+  npi: string;
+  name: string;
+  profession: string;
+  specialty: string;
+  city: string;
+  invited: number;
+  /** The last step forward, or null before the first one. */
+  moved: number | null;
+  part: Part | null;
+  sent: boolean;
+}
+
+const invited = (who: Pick<Invited, "npi" | "name" | "profession" | "specialty" | "city">, days: number, moved: number | null, part: Part | null, sent = false): Invited => ({ ...who, invited: days, moved, part, sent });
+const from = (who: Practitioner) => ({ npi: who.npi, name: who.name, profession: who.profession, specialty: who.specialty, city: who.locations[0].city });
+
+/** The two who sent theirs are the two newest files on the desk. */
+export const INVITED: Invited[] = [
+  invited({ npi: "1990000508", name: "Nadia Petrov", profession: "MD", specialty: "Endocrinology", city: "Bartlesville" }, 16, 9, "work"),
+  invited({ npi: "1990000516", name: "Tomas Rivera", profession: "DO", specialty: "Family medicine", city: "Lawton" }, 8, null, null),
+  invited({ npi: "1990000524", name: "Erin Caldwell", profession: "NP", specialty: "Adult primary care", city: "Enid" }, 3, 1, "questions"),
+  invited(from(MARSH), 12, 7, "sign", true),
+  invited(from(FENWICK), 33, 27, "sign", true),
+];
 
 export interface Member {
   subject: Subject;

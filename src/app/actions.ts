@@ -7,8 +7,11 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { SourceAnswer } from "@/domain/types";
 import * as commands from "@/server/commands";
+import { siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
-import { findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
+import * as invitations from "@/server/invitations";
+import { mayInvite } from "@/server/invitations";
+import { findSamples, findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
 
@@ -32,6 +35,7 @@ function read<T extends z.ZodRawShape>(form: FormData, shape: T): z.infer<z.ZodO
   return parsed.success ? parsed.data : null;
 }
 
+const RECRUITER = "tessa";
 const UNREADABLE: Result = { ok: false, error: "That form was not complete. Reload the page and try again." };
 
 async function finish(work: Promise<Result>): Promise<Result> {
@@ -40,22 +44,30 @@ async function finish(work: Promise<Result>): Promise<Result> {
   return result;
 }
 
-export async function openDemo(): Promise<void> {
+/** Opens the sample files: the ones this browser had before, or a fresh copy. */
+export async function openDemo(form?: FormData): Promise<void> {
   const session = await findSession();
   if (!session || session.owned) {
     const db = await getDb();
     const from = await visitorMark();
-    if (!(await workspaces.hasRoom(db, from))) redirect("/?busy=1");
-    await rememberWorkspace(await workspaces.createWorkspace(db, from));
+    let samples = await findSamples(db);
+    if (!samples) {
+      if (!(await workspaces.hasRoom(db, from))) redirect("/?busy=1");
+      samples = await workspaces.createWorkspace(db, from);
+    }
+    await rememberWorkspace(samples);
   }
-  redirect("/queue");
+  if (form?.get("as") !== "recruiter") redirect("/queue");
+  await rememberPerson(RECRUITER);
+  redirect("/invitations");
 }
 
 /** Never for a desk that belongs to an account: what someone signed is not a sample to throw away. */
 export async function startOver(): Promise<void> {
   const session = await getSession();
   if (session.owned) redirect("/queue");
-  await rememberWorkspace(await workspaces.startOver(session.db, session.workspaceId, await visitorMark()));
+  const fresh = await workspaces.startOver(session.db, session.workspaceId, await visitorMark());
+  if (fresh) await rememberWorkspace(fresh);
   redirect("/queue");
 }
 
@@ -65,7 +77,9 @@ export async function actAs(form: FormData): Promise<void> {
   if (!person) return;
   await rememberPerson(person.id);
   if (person.role === "applicant") redirect(`/cases/${person.caseId}`);
+  if (person.role === "recruiter") redirect("/invitations");
   const from = String(form.get("from") ?? "");
+  if (from === "/invitations" && mayInvite(person.role)) redirect(from);
   redirect(/^\/(cases|network|monitoring|rules|log)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
@@ -137,6 +151,39 @@ export async function decide(_: FormState, form: FormData): Promise<FormState> {
   if (!input) return { ok: false, error: "Choose approve or decline, and check the numbers." };
   const { caseId, noConflicts, fairnessReviewer, ...rest } = input;
   return finish(commands.decide(await getSession(), caseId, { ...rest, noConflicts: noConflicts === "yes", fairnessReviewer: fairnessReviewer || null }));
+}
+
+/** What came of looking for someone. `typed` goes back to the form, so nothing has to be typed twice. */
+export type FindState = Awaited<ReturnType<typeof invitations.find>> | null;
+
+export async function findProvider(_: FindState, form: FormData): Promise<FindState> {
+  const input = read(form, { last: short, first: short, city: short });
+  if (!input) return UNREADABLE as Extract<FindState, { ok: false }>;
+  return invitations.find(await getSession(), input);
+}
+
+/** The link, once. After this only its hash is left. */
+export type LinkState = { ok: false; error: string } | { ok: true; name: string; from: string; link: string } | null;
+
+async function linkFor(session: Awaited<ReturnType<typeof getSession>>, work: Promise<invitations.Invited>): Promise<LinkState> {
+  const made = await work;
+  if (!made.ok) return made;
+  refresh();
+  return { ok: true, name: made.name, from: session.person.name, link: `${siteAddress}/invite#${made.code}` };
+}
+
+export async function inviteProvider(_: LinkState, form: FormData): Promise<LinkState> {
+  const input = read(form, { npi: short });
+  if (!input) return UNREADABLE as Extract<LinkState, { ok: false }>;
+  const session = await getSession();
+  return linkFor(session, invitations.invite(session, input.npi || null));
+}
+
+export async function newLink(_: LinkState, form: FormData): Promise<LinkState> {
+  const input = read(form, { invitation: id });
+  if (!input) return UNREADABLE as Extract<LinkState, { ok: false }>;
+  const session = await getSession();
+  return linkFor(session, invitations.renew(session, input.invitation));
 }
 
 export type RestrictedState = { result: Result; answer: SourceAnswer | null } | null;
