@@ -147,7 +147,7 @@ No table stores whether a line is checked, reviewed or done while a file is open
 
 | Table | One row is |
 |---|---|
-| `account` | Someone who signed up |
+| `account` | Someone who signed up, or who looks around for a day |
 | `credential` | How they prove it is them. Today that is the hash of a password |
 | `account_session` | One place where they are signed in |
 | `one_time_code` | A link for a new password that was not used yet. Links that confirm an email are signed, and need no row |

@@ -18,7 +18,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <p className="font-bold">Advantage Provider Desk</p>
           <nav aria-label="Site" className="flex gap-5">
             <Link href="/docs">Docs</Link>
-            <Link href="/apply">Apply</Link>
+            <Link href="/apply">Apply to join</Link>
             <Link href="/sign-in">Sign in</Link>
           </nav>
         </div>
@@ -59,6 +59,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <button name="as" value="recruiter" className="btn btn-quiet px-6 py-3 text-lg">
             Invite a provider
           </button>
+          <Link href="/apply" className="btn btn-quiet px-6 py-3 text-lg text-ink no-underline">
+            Apply to join
+          </Link>
           <p className="max-w-[46ch] text-soft">{busy ? "Too many people are opening it right now. Wait a minute and try again." : "You get your own copy, so change anything you like."}</p>
         </form>
 

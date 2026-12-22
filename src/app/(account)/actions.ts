@@ -44,6 +44,14 @@ export async function reset(_: FormState, form: FormData): Promise<FormState> {
   return submit(form, { token: text, password: text }, accounts.reset);
 }
 
+/** Without an email, to look around. */
+export async function tryOut(): Promise<FormState> {
+  if (!accountsOpen()) return CLOSED;
+  if (await currentAccount()) redirect("/apply");
+  const result = await accounts.tryOut(await getDesk());
+  return result.ok ? redirect("/apply") : result;
+}
+
 export async function signOut(): Promise<void> {
   if (accountsOpen()) await accounts.signOut(await getDesk());
   redirect("/sign-in");

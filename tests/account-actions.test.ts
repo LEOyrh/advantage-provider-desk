@@ -74,10 +74,11 @@ describe("a site that cannot finish a sign-up", () => {
     ["an empty secret", { VERCEL: "1", RESEND_API_KEY: "key", AUTH_SECRET: "" }],
     ["no email service", { VERCEL: "1", AUTH_SECRET: LIVE.AUTH_SECRET }],
   ])("takes nobody's details with %s", async (_, settings) => {
-    const { signUp, signIn, accountsOpen, currentAccount } = await site(settings);
+    const { signUp, signIn, tryOut, accountsOpen, currentAccount } = await site(settings);
     expect(accountsOpen()).toBe(false);
     expect(await signUp(null, form({ name: "Dana", email: "closed@example.com", password: PASSWORD }))).toMatchObject({ ok: false, error: expect.stringContaining("not open yet") });
     expect(await signIn(null, form({ email: "closed@example.com", password: PASSWORD }))).toMatchObject({ ok: false });
+    expect(await tryOut()).toMatchObject({ ok: false, error: expect.stringContaining("not open yet") });
     expect(await currentAccount()).toBeNull();
     expect(await db.query("select id from credentialing.account")).toEqual([]);
     expect(await db.query("select id from credentialing.account_event")).toEqual([]);
@@ -121,6 +122,19 @@ describe("the live site", () => {
     expect(await db.query("select id from credentialing.account")).toEqual([]);
     expect([...browser.cookies]).toEqual([]);
     await expect(deleteAccount(null, form({ password: PASSWORD }))).rejects.toThrow("went to /sign-in?note=ended");
+  });
+
+  it("lets someone look around with one press, sends nothing, and opens no second account", async () => {
+    const { tryOut, signOut, currentAccount } = await site(LIVE);
+    const guests = () => db.query("select id from credentialing.account where email like '%@trial.invalid'");
+    await expect(tryOut()).rejects.toThrow("went to /apply");
+    await finish();
+    expect(sent).toEqual([]);
+    expect([...browser.cookies.keys()]).toEqual(["__Secure-desk.session_token"]);
+    expect(await currentAccount()).toMatchObject({ email: expect.stringMatching(/@trial\.invalid$/) });
+    await expect(tryOut()).rejects.toThrow("went to /apply");
+    expect(await guests()).toHaveLength(1);
+    await expect(signOut()).rejects.toThrow("went to /sign-in");
   });
 
   it("answers the same when the email service is down, and says so only in the system log", async () => {

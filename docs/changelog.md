@@ -2,6 +2,27 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.7.0
+
+December 22, 2026
+
+**Added**
+
+- [Looking around without an account](architecture/accounts.md#looking-around). One press opens the whole application, from the first question to the signed file on the plan's desk. It needs no email and no password. It closes after a day, or after 30 minutes without use.
+- **Apply to join** on the home page, next to the two ways into the sample files. Its first page now lists the three steps, because it was easy to take it for another way to sign up.
+
+**Not added**
+
+- A hidden way in for demonstrations. It would work for anyone who found it, and this code is public.
+
+**Fixed before it went live**
+
+A reviewer who had not written the code tried to break it, and found no way into anyone's account. It did find nine things to fix. The three that mattered most:
+
+- One computer that pressed the button 400 times at once could use up the day's places for everyone. Now only someone who gets in uses one.
+- A class behind one internet address could have locked itself out by signing.
+- No test would have noticed if looking around had confirmed other people's emails. One does now.
+
 ## 0.6.1
 
 December 22, 2026

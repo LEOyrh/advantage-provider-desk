@@ -2,7 +2,7 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Account, Activity } from "@/server/accounts";
+import { trialPassword, type Account, type Activity } from "@/server/accounts";
 
 /** What the account pages show in each state. The rules behind them are stood in for, and tested elsewhere. */
 
@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
     throw new Error(`went to ${to}`);
   },
 }));
-vi.mock("@/server/desk", () => ({ accountsOpen: () => state.open, currentAccount: async () => state.account, getDesk: async () => ({}) }));
+vi.mock("@/server/desk", () => ({ accountsOpen: () => state.open, currentAccount: async () => state.account, getDesk: async () => ({ secret: "a-secret" }) }));
 vi.mock("@/server/session", () => ({ currentInvitation: async () => null }));
 vi.mock("@/server/accounts", async (load) => ({ ...(await load<object>()), recentActivity: async () => state.activity }));
 
@@ -81,6 +81,31 @@ describe("the forms", () => {
     expect(await page("sign-in", { note: "Call this number" })).not.toContain("Call this number");
     expect(await page("sign-in", { note: "constructor" })).not.toContain("role=\"status\"");
   });
+});
+
+describe("someone who only looks around", () => {
+  const GUEST: Account = { ...DANA, name: "Looking around", email: "0b9c@trial.invalid" };
+
+  it("is told that it will not last, and sees no email that is not one", async () => {
+    state.account = GUEST;
+    const html = await page("account");
+    expect(html).toContain("You are looking around");
+    expect(html).toContain("you cannot get back in");
+    expect(html).not.toContain("trial.invalid");
+    expect(html).not.toContain('href="/forgot"');
+    expect(html).toContain(`value="${trialPassword("a-secret", GUEST)}"`);
+  });
+
+  it("is not what a person sees", async () => {
+    state.account = DANA;
+    const html = await page("account");
+    expect(html).toContain("dana@example.com");
+    expect(html).toContain('href="/forgot"');
+    expect(html).not.toContain("looking around");
+    expect(html).not.toMatch(/name="password"[^>]* value="[^"]/);
+  });
+
+  it("can start from the page for signing up", async () => expect(await page("sign-up")).toContain("Look around without an account"));
 });
 
 it("has words for everything that can happen to an account", async () => {

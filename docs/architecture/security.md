@@ -43,7 +43,7 @@ What could go wrong, what stops it, and what is not protected yet.
 
 **Data Bank reports.** Federal law limits each to the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The page says only that a report exists, or that the name on it differs. Opening it is logged. The system never copies its content to the model, the applicant, compliance staff, the log, or the evidence saved with a decision. That record holds a hash of the report instead, so a change would still show. What a reviewer types is up to them: a reason for settling goes into the log, and a reason for declining goes to the applicant.
 
-**Accounts.** A name, an email and a hash of the password, until the person deletes them. [What is kept](accounts.md#what-is-kept). 
+**Accounts.** A name, an email and a hash of the password, until the person deletes them. An account for looking around has no email and goes after a day. [What is kept](accounts.md#what-is-kept). 
 
 **Applications.** A name, a date of birth, a work history, and answers about discipline, felonies, drug use and limits on the work. Some of that is as private as it gets, and this is a prototype. The first page says so and offers to fill it in for someone who does not exist. The answers so far go when the form is signed. The signed form goes when the account does. No AI sees either.
 

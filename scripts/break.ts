@@ -213,6 +213,8 @@ const BREAKS: Break[] = [
   ...inFile("src/components/apply-form.tsx", [
     ["make no look chosen before anyone chose", "choice(value === \"no\" && !yes)", "choice(value !== \"yes\")"],
     ["send a yes for a no", "name={name} value=\"no\"", "name={name} value=\"yes\""],
+    ["tell a person that they only look around", "{password && <p", "{<p"],
+    ["leave someone who looks around without a password", " defaultValue={password ?? undefined}", ""],
   ]),
   ...inFile("src/app/(apply)/actions.ts", [
     ["lose a job that was typed beside the other button", " || JOB_FIELDS.some((name) => field(form, name) !== \"\")", ""],
@@ -267,6 +269,21 @@ const BREAKS: Break[] = [
     ["show wrong guesses as nothing", "(what <> 'sign_in_tried' or not exists (", "(what <> 'sign_in_tried' and not exists ("],
     ["push a sign-in off the list by guessing", "partition by what in ('sign_in_tried', 'refused', 'sign_up_asked', 'reset_asked') order", "order"],
     ["leave old sessions until the next sign-up", "    desk.later(tidy(desk.db));\n", ""],
+    ["send email to an address nobody has", "  if (isTrial({ email: email.to })) return;\n", ""],
+    ["know the password of a person", "(isTrial({ email }) ? createHmac", "(email ? createHmac"],
+    ["keep accounts for looking around for good", "where email like '%' || $1::text and created_at < now() - make_interval(hours => $2::int)", "where $1::text = '' and $2::int = 0"],
+    ["throw out someone who has only just started looking around", "hours => $2::int)\", [TRIALS, RULES.sessionHours]", "hours => $2::int)\", [TRIALS, 1]"],
+    ["take people along when the ones who look around go", "where email like '%' || $1::text and created_at", "where $1::text <> '' and created_at"],
+    ["let one address open accounts all day", "count(*) filter (where address_mark = $1)::int as here, count(*)", "0 * count(*) filter (where address_mark = $1)::int as here, count(*)"],
+    ["let everyone open accounts without end", "count(*)::int as \"all\"", "0 as \"all\""],
+    ["let a crowd look around at the same moment", "    if (await full(tx)) return false;\n", ""],
+    ["use up a place for someone who did not get in", "    if (await full(tx)) return false;\n    await writeEvent(tx, \"trial_opened\", { address: addressMark });\n", "    await writeEvent(tx, \"trial_opened\", { address: addressMark });\n    if (await full(tx)) return false;\n"],
+    ["confirm everyone when someone looks around", "set email_confirmed = true where email = $1", "set email_confirmed = true where $1::text <> ''"],
+    ["make passwords anyone can work out", "createHmac(\"sha256\", secret).update(`Trial", "createHmac(\"sha256\", \"\").update(`Trial"],
+    ["let the log hold a password", ".update(`Trial ${email}`)", ".update(`trial ${email}`)"],
+    ["sign someone up with an address that gets no email", ".success && !isTrial({ email });", ".success;"],
+    ["lock out a class that shares an address", "isTrial(account) ? { ...desk, addressMark: null } : desk", "desk"],
+    ["let anyone guess a filled-in password forever", "countTry(isTrial(account) ? { ...desk, addressMark: null } : desk, emailMark(desk.secret, account.email))", "(isTrial(account) ? { tried: \"\", stop: null as Result | null } : countTry(desk, emailMark(desk.secret, account.email)))"],
     ["show what an earlier account did", "and id > (select coalesce(max(id), 0) from credentialing.account_event where email_mark = $1 and what = 'deleted')", ""],
   ]),
   ...inFile("src/server/auth.ts", [
@@ -297,6 +314,10 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/app/(account)/layout.tsx", [
     ["show the forms while accounts are closed", "{accountsOpen() ? (", "{accountsOpen() || true ? ("],
+  ]),
+  ...inFile("src/app/(account)/actions.ts", [
+    ["let someone look around while accounts are closed", "Promise<FormState> {\n  if (!accountsOpen()) return CLOSED;\n", "Promise<FormState> {\n"],
+    ["open a second account for someone who is signed in", "  if (await currentAccount()) redirect(\"/apply\");\n", ""],
   ]),
   ...inFile("src/app/(account)/account/page.tsx", [
     ["call a wrong password a sign-in", "wrong_password: \"Someone entered a wrong password\"", "wrong_password: \"Signed in\""],
@@ -430,7 +451,7 @@ interface Report {
 
 const RULES = ["application", "cost", "evaluate", "answers", "extraction", "invitation"];
 const DATABASE = ["actions", "commands", "monthly"];
-const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages"];
+const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
 const APPLYING = ["applications", "signing", "apply"];
 const INVITING = ["invitations", "invite"];
 const DOCS = ["docs"];

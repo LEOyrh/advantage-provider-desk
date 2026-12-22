@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { isPasswordCompromised } from "better-auth/plugins";
 import { jwtVerify } from "jose";
 import { z } from "zod";
@@ -30,6 +30,9 @@ export const LIMITS = {
   leakCheckSeconds: 5,
   /** Someone who never confirms their email is forgotten after this. */
   unconfirmedDays: 7,
+  /** Accounts for looking around, opened in a day: from one address, and by everyone. */
+  trialsPerAddress: 30,
+  trialsADay: 300,
 } as const;
 
 export interface Account {
@@ -53,9 +56,9 @@ export interface Desk {
 }
 
 type Ask = "sign_up_asked" | "link_asked" | "reset_asked";
-type Event = Ask | "mail_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
+type Event = Ask | "trial_opened" | "mail_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
 /** What the account page can show. A try that nothing came of was a wrong password. */
-export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "deleted"> | "wrong_password";
+export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "trial_opened" | "deleted"> | "wrong_password";
 
 export const emailMark = (secret: string, email: string) => createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex");
 
@@ -192,6 +195,7 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
 
 /** Wraps the email service, so that the daily limit counts what really goes out. */
 export const countingMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => async (email: Email) => {
+  if (isTrial({ email: email.to })) return;
   await writeEvent(db, "mail_sent", { mark: emailMark(secret, email.to) });
   await send(email);
 };
@@ -201,6 +205,57 @@ async function tidy(db: Db) {
   await db.query("delete from credentialing.account_session where expires_at < now() or last_seen_at < now() - make_interval(mins => $1::int)", [RULES.idleMinutes]);
   await db.query("delete from credentialing.one_time_code where expires_at < now()");
   await db.query("delete from credentialing.account where not email_confirmed and created_at < now() - make_interval(days => $1::int)", [LIMITS.unconfirmedDays]);
+  await db.query("delete from credentialing.account where email like '%' || $1::text and created_at < now() - make_interval(hours => $2::int)", [TRIALS, RULES.sessionHours]);
+}
+
+/** No email can ever go to this domain (RFC 6761). Nobody can sign up with it. Only tryOut makes such an account. */
+const TRIALS = "@trial.invalid";
+export const isTrial = ({ email }: { email: string }) => email.endsWith(TRIALS);
+const canGetMail = (email: string) => z.email().max(254).safeParse(email).success && !isTrial({ email });
+
+/**
+ * Worked out from the site's secret each time, so only its hash is stored. Null for the account of a person. The capital
+ * letter keeps it apart from emailMark, which uses the same secret on whatever someone types, in small letters.
+ */
+export const trialPassword = (secret: string, { email }: { email: string }) => (isTrial({ email }) ? createHmac("sha256", secret).update(`Trial ${email}`).digest("base64url") : null);
+
+/**
+ * An account for someone who only wants to look around. It has no email, and lasts as long as one session.
+ * Otherwise it is like any account: it signs with a password, and sees its own desk and no other.
+ */
+export async function tryOut(desk: Desk): Promise<Result> {
+  const { db, auth, secret, addressMark, headers } = desk;
+  if (!(await roomForTrial(desk))) return refusal("Many people are looking around today. Create an account, or try again tomorrow.");
+  await tidy(db);
+  const email = `${randomUUID()}${TRIALS}`;
+  const password = trialPassword(secret, { email })!;
+  await auth.api.signUpEmail({ body: { name: "Looking around", email, password } });
+  await db.query("update credentialing.account set email_confirmed = true where email = $1", [email]);
+  const { user } = await auth.api.signInEmail({ body: { email, password }, headers });
+  await writeEvent(db, "signed_in", { account: user.id, mark: emailMark(secret, email), address: addressMark });
+  return done();
+}
+
+/**
+ * Takes one of the day's places. One visitor at a time, so that a crowd gets exactly what is left. Only someone who gets
+ * in is written down: otherwise one computer that presses 400 times at once would use up the day for everyone.
+ */
+async function roomForTrial({ db, addressMark }: Desk): Promise<boolean> {
+  const full = async (inside: Db) => {
+    const [n] = await inside.query<{ here: number; all: number }>(
+      `select count(*) filter (where address_mark = $1)::int as here, count(*)::int as "all" from credentialing.account_event where what = 'trial_opened' and at > now() - interval '1 day'`,
+      [addressMark],
+    );
+    return n.here >= LIMITS.trialsPerAddress || n.all >= LIMITS.trialsADay;
+  };
+  // Asked first without the lock, so that nobody waits in line for a no.
+  if (await full(db)) return false;
+  return db.transaction(async (tx) => {
+    await tx.query("select pg_advisory_xact_lock(hashtext('trial_opened'))");
+    if (await full(tx)) return false;
+    await writeEvent(tx, "trial_opened", { address: addressMark });
+    return true;
+  });
 }
 
 /**
@@ -229,7 +284,7 @@ export async function signUp(desk: Desk, input: { name: string; email: string; p
   if (!name) return refusal("Enter your name.");
   if (name.length > 200) return refusal("That name is too long. Use at most 200 characters.");
   if (hasSsn(name)) return refusal("This looks like a Social Security number. Enter your name only.");
-  if (!z.email().max(254).safeParse(email).success) return refusal("That does not look like an email address.");
+  if (!canGetMail(email)) return refusal("That does not look like an email address.");
   const problem = await problemWith(input.password);
   if (problem) return refusal(problem);
   const mail = await countMail(desk, "sign_up_asked", emailMark(desk.secret, email));
@@ -323,7 +378,7 @@ export async function confirm(desk: Desk, input: { token: string; password: stri
 /** The same answer whether or not there is such an account. */
 export async function askReset(desk: Desk, input: string): Promise<Result> {
   const email = input.trim().toLowerCase();
-  if (!z.email().max(254).safeParse(email).success) return refusal("That does not look like an email address.");
+  if (!canGetMail(email)) return refusal("That does not look like an email address.");
   const mail = await countMail(desk, "reset_asked", emailMark(desk.secret, email));
   if (typeof mail === "object") return mail;
   if (mail === "send") desk.later(desk.auth.api.requestPasswordReset({ body: { email } }));
@@ -395,9 +450,12 @@ export async function recentActivity(desk: Desk, account: Account): Promise<{ id
   );
 }
 
-/** The password of someone who is signed in, once more, so a computer left open is not enough. Guesses count as anywhere else. */
+/**
+ * The password of someone who is signed in, once more, so a computer left open is not enough. Guesses count as anywhere
+ * else. Someone who only looks around has it filled in, so theirs do not count for the address: a class shares one.
+ */
 export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Result | null }> {
-  const counted = await countTry(desk, emailMark(desk.secret, account.email));
+  const counted = await countTry(isTrial(account) ? { ...desk, addressMark: null } : desk, emailMark(desk.secret, account.email));
   if (counted.stop) return counted;
   try {
     await desk.auth.api.verifyPassword({ body: { password }, headers: desk.headers });

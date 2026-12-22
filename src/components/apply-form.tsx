@@ -276,7 +276,16 @@ export function WorkForm({ action, first, gap }: { action: Save; first?: boolean
 }
 
 /** The signature. The name appears in ink while it is typed, so nobody signs without noticing. */
-export function SignForm({ action, shown, agrees, children }: { action: (state: FormState, form: FormData) => Promise<FormState>; shown: string; agrees: string; children: ReactNode }) {
+interface SignFormProps {
+  action: (state: FormState, form: FormData) => Promise<FormState>;
+  shown: string;
+  agrees: string;
+  /** Only for someone who looks around without an account of their own. */
+  password: string | null;
+  children: ReactNode;
+}
+
+export function SignForm({ action, shown, agrees, password, children }: SignFormProps) {
   const [state, run, pending] = useActionState(action, null);
   const [name, setName] = useState("");
   const [visible, setVisible] = useState(false);
@@ -303,7 +312,8 @@ export function SignForm({ action, shown, agrees, children }: { action: (state: 
         <label className="label" htmlFor={`${id}password`}>
           Your password, so nobody else can sign for you
         </label>
-        <input id={`${id}password`} name="password" type={visible ? "text" : "password"} autoComplete="current-password" aria-describedby={`${id}error`} className="field" />
+        <input id={`${id}password`} name="password" type={visible ? "text" : "password"} autoComplete={password ? "off" : "current-password"} defaultValue={password ?? undefined} aria-describedby={`${id}error`} className="field" />
+        {password && <p className="mt-2 bg-marker px-3 py-2">You are only looking around, so we filled this in. A provider types their own password here.</p>}
         <label className="mt-2 flex w-fit items-center gap-2">
           <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
           Show password

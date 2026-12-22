@@ -26,6 +26,8 @@ it("has the numbers the documentation promises", () => {
     signUpMailADay: 60,
     leakCheckSeconds: 5,
     unconfirmedDays: 7,
+    trialsPerAddress: 30,
+    trialsADay: 300,
   });
 });
 
