@@ -9,32 +9,25 @@ import type { Reading } from "./types";
  * see it expire. So a value in the wrong form is treated like one nobody has read.
  */
 
-interface Format {
-  fits(value: string): boolean;
-  hint: string;
-  /** Every value of this kind in a piece of text, for the kinds a document can hold several of. */
-  all?(text: string): string[];
-}
-
-const FORMATS = {
+const FREE = {
   text: { fits: (v: string) => v.trim() !== "", hint: "Copy it from the document." },
-  date: { fits: isDate, all: (text) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on." },
-  yes_no: { fits: (v: string) => /^(yes|no)$/i.test(v), all: (text) => text.match(/\b(yes|no)\b/gi) ?? [], hint: "Answer yes or no, and copy the whole question with its answer." },
-  money: { fits: (v: string) => /^\$?(\d+|\d{1,3}(,\d{3})+)$/.test(v), all: (text) => text.match(/\d+(,\d{3})*/g) ?? [], hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on." },
-  state: { fits: (v: string) => /^[A-Z]{2}$/.test(v), all: (text) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on." },
   job: { fits: (v: string) => /^\d{4}-(0[1-9]|1[0-2]) to (\d{4}-(0[1-9]|1[0-2])|present) at \S/i.test(v), hint: "" },
   owner: { fits: (v: string) => readOwner(v) !== null, hint: "" },
-} satisfies Record<string, Format>;
+};
 
-interface Field {
-  label: string;
-  format: keyof typeof FORMATS;
-  /**
-   * The words right in front of the value. A bare "No" could be the answer to any question on the form, and a bare
-   * date could be the day something was issued. After these words, the quote may hold this one value and no other.
-   */
-  about?: RegExp;
-}
+/**
+ * A document can hold several of these, and a bare one says little. A "No" could answer any question on the form, and a
+ * date could be the day something was issued. So each field names the words in front of its value. After those words, the
+ * quote may hold this one value and no other. `all` finds every one in a text, in the form the rules use.
+ */
+const INTRODUCED = {
+  date: { all: (text: string) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on." },
+  yes_no: { all: (text: string) => text.match(/\b(yes|no)\b/gi) ?? [], hint: "Answer yes or no, and copy the whole question with its answer." },
+  money: { all: (text: string) => text.match(/\d+(,\d{3})*/g) ?? [], hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on." },
+  state: { all: (text: string) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on." },
+};
+
+type Field = { label: string } & ({ format: keyof typeof FREE; about?: undefined } | { format: keyof typeof INTRODUCED; about: RegExp });
 
 const ENDS = /expires|ends on|valid until|valid through|accredited through/i;
 
@@ -77,7 +70,7 @@ const FIELDS: Record<string, Field> = {
 };
 
 export const label = (field: string) => FIELDS[field]?.label ?? field;
-export const hint = (field: string) => (FIELDS[field] ? FORMATS[FIELDS[field].format].hint : "");
+export const hint = (field: string) => (FIELDS[field] ? { ...FREE, ...INTRODUCED }[FIELDS[field].format].hint : "");
 export const isDateField = (field: string) => FIELDS[field]?.format === "date";
 
 /** Lists have several readings for one document. One line of a list cannot be corrected by hand, only sent again. */
@@ -87,15 +80,12 @@ export const isList = (field: string) => field === "job" || field === "owner";
 export function fits(field: string, { value, quote }: Pick<Reading, "value" | "quote">): boolean {
   const known = FIELDS[field];
   if (known === undefined) return false;
-  const format: Format = FORMATS[known.format];
-  if (!format.fits(value)) return false;
-  if (!known.about) return true;
+  if (!known.about) return FREE[known.format].fits(value);
   const line = quote.replace(/\s+/g, " ");
   const words = known.about.exec(line);
   if (!words) return false;
-  if (!format.all) return true;
-  const plain = (text: string) => text.replace(/[$,]/g, "").toLowerCase();
-  const found = new Set(format.all(line.slice(words.index + words[0].length)).map(plain));
+  const plain = (text: string) => text.replace(/[$,]/g, "").replace(/^(yes|no)$/i, (answer) => answer.toLowerCase());
+  const found = new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain));
   return found.size === 1 && found.has(plain(value));
 }
 
