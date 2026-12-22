@@ -19,12 +19,12 @@ import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domai
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
-import { getSession } from "@/server/session";
+import { getFileSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "File" };
 
 export default async function CasePage({ params, searchParams }: PageProps<"/cases/[id]">) {
-  const [{ id }, query, session] = await Promise.all([params, searchParams, getSession()]);
+  const [{ id }, query, session] = await Promise.all([params, searchParams, getFileSession()]);
   const { db, workspaceId, person, people, now, owned } = session;
   if (person.role === "applicant" && person.caseId !== id) redirect(`/cases/${person.caseId}`);
 

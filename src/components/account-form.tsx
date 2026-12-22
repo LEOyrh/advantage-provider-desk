@@ -10,6 +10,8 @@ interface Field {
   /** What a password manager should do with it. */
   fill: "name" | "email" | "username" | "current-password" | "new-password";
   hint?: string;
+  /** What we know already. */
+  value?: string;
 }
 
 interface Props {
@@ -67,6 +69,7 @@ export function AccountForm({ action, fields, submit, busy, fromLink, next }: Pr
             name={field.name}
             type={field.name === "password" ? (shown ? "text" : "password") : field.name === "email" ? "email" : "text"}
             autoComplete={field.fill}
+            defaultValue={field.value}
             aria-describedby={`${id}${field.name}-hint ${id}-error`}
             required
             className="field"

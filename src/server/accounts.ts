@@ -5,6 +5,7 @@ import { jwtVerify } from "jose";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { RULES, type Auth } from "./auth";
+import { forgetAccount } from "./invitations";
 import type { Result } from "./commands";
 import type { Email } from "./email";
 
@@ -410,6 +411,7 @@ export async function deleteAccount(desk: Desk, password: string): Promise<Resul
   if (stop) return stop;
   await desk.auth.api.signOut({ headers: desk.headers });
   await desk.db.query("delete from credentialing.one_time_code where value = $1", [account.id]);
+  await forgetAccount(desk.db, account.id);
   await desk.db.query("delete from credentialing.account where id = $1", [account.id]);
   await writeEvent(desk.db, "deleted", { account: account.id, mark, address: desk.addressMark, about: tried });
   return done();

@@ -3,11 +3,12 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { getDb } from "@/db/client";
+import { getDb, type Db } from "@/db/client";
 import { loadPeople } from "@/db/load";
 import type { Person } from "@/domain/types";
 import type { Context } from "./commands";
 import { currentAccount } from "./desk";
+import { findByCode, mayInvite, type Letter } from "./invitations";
 import { findWorkspace } from "./workspace";
 
 /**
@@ -18,6 +19,9 @@ import { findWorkspace } from "./workspace";
 
 const WORKSPACE = "desk_workspace";
 const ACTING_AS = "desk_person";
+/** The sample files someone had open before their own desk, so they can go back to them. */
+const SAMPLES = "desk_samples";
+const INVITATION = "desk_invitation";
 
 const options = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 14 } as const;
 
@@ -45,17 +49,56 @@ export async function getSession(): Promise<Session> {
   return (await findSession()) ?? redirect("/");
 }
 
+/** A file. Whoever recruits has no part in one, and is sent back to the invitations. */
+export async function getFileSession(): Promise<Session> {
+  const session = await getSession();
+  if (session.person.role === "recruiter") redirect("/invitations");
+  return session;
+}
+
 /** Staff pages. An applicant is sent to their own file. */
 export async function getStaffSession(): Promise<Session> {
-  const session = await getSession();
+  const session = await getFileSession();
   if (session.person.role === "applicant") redirect(`/cases/${session.person.caseId}`);
   return session;
 }
 
+/** The invitations, for the roles that may invite. */
+export async function getRecruitingSession(): Promise<Session> {
+  const session = await getSession();
+  if (!mayInvite(session.person.role)) redirect(session.person.role === "applicant" ? `/cases/${session.person.caseId}` : "/queue");
+  return session;
+}
+
+/** The sample files this browser had open, if they are still there. */
+export async function findSamples(db: Db): Promise<string | null> {
+  const found = await findWorkspace(db, (await cookies()).get(SAMPLES)?.value);
+  return found && found.accountId === null ? found.id : null;
+}
+
 export async function rememberWorkspace(id: string) {
   const jar = await cookies();
+  const before = await findSession();
+  if (before && !before.owned && before.workspaceId !== id) jar.set(SAMPLES, before.workspaceId, options);
   jar.set(WORKSPACE, id, options);
   jar.set(ACTING_AS, "nora", options);
+}
+
+/** The link someone came with, kept while they make an account and open the email. */
+export async function rememberInvitation(code: string) {
+  (await cookies()).set(INVITATION, code, options);
+}
+
+export async function forgetInvitation() {
+  (await cookies()).delete(INVITATION);
+}
+
+/** The invitation this browser came with, if somebody can still start with it. */
+export async function currentInvitation(): Promise<{ code: string; letter: Letter } | null> {
+  const code = (await cookies()).get(INVITATION)?.value;
+  if (!code) return null;
+  const letter = await findByCode(await getDb(), code);
+  return letter && letter.startedAt === null ? { code, letter } : null;
 }
 
 export async function rememberPerson(id: string) {

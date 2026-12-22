@@ -12,6 +12,7 @@ import { QUESTIONS, type Question } from "@/domain/form";
 import { PLAN } from "@/domain/policy";
 import { loadDraft, type Draft } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
+import { findTakenUp } from "@/server/invitations";
 import { removeJob, saveAnswers } from "../../actions";
 
 const stepOf = (id: string) => STEPS.find((step) => step.id === id);
@@ -28,7 +29,8 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
   const draft = await loadDraft(await getDb(), account.id);
   const today = dayIn(new Date());
   const at = STEPS.indexOf(step);
-  const { title, help, body } = ask(step.id, draft, today);
+  const invited = draft.answers.npi !== "" && (await findTakenUp(await getDb(), account.id, draft.answers.npi)) !== null;
+  const { title, help, body } = ask(step.id, draft, today, invited);
   const form = <FormSoFar answers={draft.answers} now={step.id} />;
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
@@ -78,7 +80,7 @@ const YES_NO: Partial<Record<StepId, { question: Question; help: string; after?:
   drugs: { question: "drugs", help: HELD, after: { label: "What should the plan know?", hint: "For example, that you are in a treatment program." } },
 };
 
-function ask(step: StepId, draft: Draft, today: string): { title: string; help: ReactNode; body: ReactNode } {
+function ask(step: StepId, draft: Draft, today: string, invited: boolean): { title: string; help: ReactNode; body: ReactNode } {
   const a = draft.answers;
   const yesNo = YES_NO[step];
   if (yesNo) {
@@ -92,7 +94,7 @@ function ask(step: StepId, draft: Draft, today: string): { title: string; help: 
   }
   switch (step) {
     case "you": {
-      const { title, help } = lookedUp(draft);
+      const { title, help } = lookedUp(draft, invited);
       return {
         title,
         help,
@@ -130,7 +132,7 @@ function ask(step: StepId, draft: Draft, today: string): { title: string; help: 
         ),
       };
     case "work":
-      return { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: <p>Add one job at a time, in any order. Months are close enough.</p>, body: <Jobs answers={a} today={today} /> };
+      return { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: <p>Add one job at a time, in any order. The month and year are enough.</p>, body: <Jobs answers={a} today={today} /> };
     default:
       return {
         title: "What is your NPI number?",
@@ -149,11 +151,12 @@ function ask(step: StepId, draft: Draft, today: string): { title: string; help: 
 }
 
 /** What the registry said, before asking someone to type what it did not. */
-function lookedUp({ answers, registry }: Draft): { title: string; help: ReactNode } {
+function lookedUp({ answers, registry }: Draft, invited: boolean): { title: string; help: ReactNode } {
   const title = "Tell us about you";
   const change = <Link href="/apply/npi">Change the number</Link>;
   if (!answers.npi) return { title, help: <p>As it is on your license.</p> };
   if (!couldBeReal(answers.npi)) {
+    if (invited) return { title: "Is this you?", help: <p>This came with your invitation. Change whatever is out of date.</p> };
     return { title, help: <p>{answers.npi} is not a number that anyone can have, so there was nothing to look up. If you made it up to try this out, go on. If it is yours, check the digits. {change}</p> };
   }
   if (!registry) return { title, help: <p>We could not look this number up, so please type this in. The plan can look it up later.</p> };

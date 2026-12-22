@@ -60,8 +60,17 @@ describe("the NPI registry", () => {
     expect(here.asked).toEqual([`https://npiregistry.cms.hhs.gov/api/?version=2.1&number=${REAL}`]);
   });
 
-  it.each([["D.O.", "DO"], ["APRN-CNP", "NP"], ["FNP-C", "NP"], ["PA-C", ""], ["DOCTOR", ""], ["", ""]])("reads the title %s as %s", async (credential, profession) => {
-    here.registry = () => person({ basic: { first_name: "DANA", last_name: "REED", credential, status: "A" } });
+  it.each([
+    ["D.O.", "207Q00000X", "DO"],
+    ["APRN-CNP", "", "NP"],
+    ["FNP-C", "", "NP"],
+    ["APRN, CRNA", "367500000X", ""],
+    ["", "363LF0000X", "NP"],
+    ["PA-C", "363A00000X", ""],
+    ["DOCTOR", "", ""],
+    ["", "207Q00000X", ""],
+  ])("reads the title %j with the code %j as %j", async (credential, code, profession) => {
+    here.registry = () => person({ basic: { first_name: "DANA", last_name: "REED", credential, status: "A" }, taxonomies: [{ code, desc: "Something", primary: true }] });
     const dana = await someone();
     await dana.save("npi", { npi: REAL });
     expect((await dana.draft()).profession).toBe(profession);

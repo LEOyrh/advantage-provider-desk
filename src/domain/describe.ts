@@ -9,6 +9,7 @@ export const ROLE_NAMES: Record<Role, string> = {
   medical_director: "Medical director",
   committee_chair: "Committee chair",
   compliance: "Compliance",
+  recruiter: "Provider recruiting",
   applicant: "Applicant",
 };
 

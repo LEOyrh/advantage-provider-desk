@@ -13,7 +13,7 @@ import { visitorMark } from "./visitor";
 /** Puts the account rules together with this site: its database, its address, its cookies and its email service. */
 
 const HOSTED = Boolean(process.env.VERCEL);
-const SITE = HOSTED ? "https://advantage-provider-desk.vercel.app" : (process.env.SITE_URL || "http://localhost:3000");
+export const siteAddress = HOSTED ? "https://advantage-provider-desk.vercel.app" : (process.env.SITE_URL || "http://localhost:3000");
 const SECRET = process.env.AUTH_SECRET || (HOSTED ? null : "only-on-this-computer-0123456789-0123456789");
 const MAIL_KEY = process.env.RESEND_API_KEY;
 
@@ -31,9 +31,9 @@ const shared = globalThis as unknown as { deskAuth?: { db: Db; auth: Auth } };
 
 function authFor(db: Db, secret: string): Auth {
   if (shared.deskAuth?.db !== db) {
-    const auth = createAuth(db, linksIn(SITE, countingMail(db, secret, send)), {
+    const auth = createAuth(db, linksIn(siteAddress, countingMail(db, secret, send)), {
       secret,
-      baseURL: SITE,
+      baseURL: siteAddress,
       onPasswordChanged: (account) => passwordChanged(db, secret, account),
       plugins: [nextCookies()],
     });

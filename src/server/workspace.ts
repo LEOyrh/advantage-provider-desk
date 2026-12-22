@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
+import { addDays } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
 import { monthlyQuestions } from "@/domain/monitor";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
-import { CASES, DEMO_DATE, MEMBERS, PEOPLE } from "@/seed/world";
+import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE } from "@/seed/world";
 
 /** Each visitor gets a private copy of the sample files, so nobody sees or changes anyone else's. */
 
@@ -60,10 +61,12 @@ export async function createWorkspace(db: Db, openedFrom: string | null): Promis
         results: asked,
       },
     ]);
+    await insert(tx, "invitation", INVITED.map((person) => rows.invitedRow(ws, randomUUID(), person)));
     await insert(
       tx,
       "audit_event",
       [
+        ...INVITED.map(({ name, npi, invited }) => ({ at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`, actor: "tessa", action: "invited", caseId: null, summary: `Invited ${name}, NPI ${npi}, to apply.` })),
         ...built.flatMap(({ events }) => events),
         { at: `${lastRun}T15:00:00Z`, actor: "ruth", action: "monitored", caseId: null, summary: `Asked ${questions} questions about ${MEMBERS.length} providers. Nothing new.` },
       ]

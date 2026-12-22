@@ -10,13 +10,15 @@ import type {
   SourceCheck,
   Subject,
 } from "@/domain/types";
+import { sha256 } from "@/domain/hash";
+import type { Invited } from "@/seed/world";
 import type { Db, Row } from "./client";
 
 /** How each piece of the domain is laid out in its table. Column names appear here and in `load.ts` only. */
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application";
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
@@ -144,6 +146,27 @@ export interface AuditEntry {
   caseId: string | null;
   summary: string;
   detail?: Row;
+}
+
+/** A sample invitation, counted back from now. Nobody has its link, so its code is a hash of nothing. */
+export function invitedRow(ws: string, id: string, i: Invited, now = Date.now()): Row {
+  const daysAgo = (days: number | null) => (days === null ? null : new Date(now - days * 86_400_000).toISOString());
+  return {
+    workspace_id: ws,
+    id,
+    npi: i.npi,
+    name: i.name,
+    profession: i.profession,
+    specialty: i.specialty,
+    city: i.city,
+    invited_by: "tessa",
+    invited_at: daysAgo(i.invited),
+    code_hash: sha256(["nobody has this link", id]),
+    started_at: daysAgo(i.moved),
+    part: i.part,
+    moved_at: daysAgo(i.moved),
+    sent_at: i.sent ? daysAgo(i.moved) : null,
+  };
 }
 
 export const auditRow = (ws: string, e: AuditEntry): Row => ({

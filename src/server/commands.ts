@@ -19,6 +19,7 @@ import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/bu
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
 import { askRegistry } from "@/sources/registry";
+import { noteDecision } from "./invitations";
 
 /**
  * Everything a person can do. Each command checks the role, locks the file, evaluates it fresh, makes the change and
@@ -372,6 +373,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
         [ws, providerId, today],
       );
     }
+    await noteDecision(tx, ws, subject.npi, approved);
     await log("decided", `${approved ? "Approved" : "Declined"} ${subject.name}. ${reason}`, {
       evidenceHash: hash,
       votes: committee ? [input.votesFor, input.votesAgainst] : null,

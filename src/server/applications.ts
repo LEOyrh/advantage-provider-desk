@@ -13,6 +13,7 @@ import type { Practitioner, SourceAnswer } from "@/domain/types";
 import { askRegistry } from "@/sources/registry";
 import { checkPassword, emailMark, findAccount, writeEvent, type Account, type Desk } from "./accounts";
 import type { Result } from "./commands";
+import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
 import { deskOf } from "./workspace";
 
 /**
@@ -51,7 +52,7 @@ export async function loadDraft(db: Db, accountId: string): Promise<Draft> {
 }
 
 /** One change at a time, so two open tabs cannot undo each other. */
-async function change(db: Db, accountId: string, edit: (draft: Draft) => Pick<Draft, "answers"> & Partial<Draft>): Promise<Draft> {
+async function change(db: Db, accountId: string, today: string, edit: (draft: Draft) => Pick<Draft, "answers"> & Partial<Draft>): Promise<Draft> {
   return db.transaction(async (tx) => {
     await tx.query("insert into credentialing.application_draft (account_id) values ($1) on conflict do nothing", [accountId]);
     const [row] = await tx.query<DraftRow>("select answers, registry from credentialing.application_draft where account_id = $1 for update", [accountId]);
@@ -62,6 +63,7 @@ async function change(db: Db, accountId: string, edit: (draft: Draft) => Pick<Dr
       JSON.stringify(after.answers),
       after.registry && JSON.stringify(after.registry),
     ]);
+    await noteProgress(tx, accountId, after.answers, today);
     return after;
   });
 }
@@ -90,7 +92,7 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
   }
 
   let problems: Problem[] = [];
-  const after = await change(db, accountId, (draft) => {
+  const after = await change(db, accountId, today, (draft) => {
     const next = tidy({ ...draft.answers, ...given }, today);
     problems = problemsIn(step, next, today);
     for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });
@@ -126,7 +128,7 @@ export async function addJob(db: Db, accountId: string, job: Job, now = new Date
   const alone = problemsIn("work", tidy({ ...EMPTY, jobs: [job] }, today), today).filter((p) => p.field === "jobs");
   if (alone.length > 0) return { ok: false, problems: alone.map((p) => ({ ...p, text: p.text.replace(/^Job 1: /, "") })) };
   let problems: Problem[] = [];
-  const after = await change(db, accountId, ({ answers }) => {
+  const after = await change(db, accountId, today, ({ answers }) => {
     const next = withJobs(answers, [...answers.jobs, job], today);
     problems = problemsIn("work", next, today).filter((p) => p.field === "jobs");
     return { answers: problems.length > 0 ? answers : next };
@@ -136,14 +138,39 @@ export async function addJob(db: Db, accountId: string, job: Job, now = new Date
 
 /** By what it says and not by its place in the list, which another tab may have changed. */
 export async function removeJob(db: Db, accountId: string, text: string, now = new Date()): Promise<void> {
-  await change(db, accountId, ({ answers }) => ({ answers: withJobs(answers, answers.jobs.filter((job) => jobText(job) !== text), dayIn(now)) }));
+  const today = dayIn(now);
+  await change(db, accountId, today, ({ answers }) => ({ answers: withJobs(answers, answers.jobs.filter((job) => jobText(job) !== text), today) }));
 }
 
 /** Fills in everything for someone who does not exist, so a visitor can see the whole path without typing. */
 export async function fillInSample(db: Db, accountId: string, now = new Date()): Promise<void> {
   let unused = SAMPLE_DOCTORS[0];
   for (const doctor of [...SAMPLE_DOCTORS].reverse()) if (!(await alreadySent(db, accountId, doctor.npi))) unused = doctor;
-  await change(db, accountId, () => ({ answers: sampleAnswers(dayIn(now), unused), registry: null }));
+  const today = dayIn(now);
+  await change(db, accountId, today, () => ({ answers: sampleAnswers(today, unused), registry: null }));
+}
+
+/**
+ * Takes up an invitation: ties it to this account and fills in what the plan already knew. A draft somebody has started
+ * is theirs, so nothing in it is ever replaced.
+ */
+export async function startInvited(db: Db, accountId: string, code: string | undefined, now = new Date()): Promise<{ ok: true; next: StepId | null } | Extract<Result, { ok: false }>> {
+  const today = dayIn(now);
+  const no = (error: string) => ({ ok: false as const, error });
+  const letter = await findByCode(db, code);
+  if (!letter) return no("This link does not work any more. Ask the person who sent it for a new one.");
+  if (await alreadySent(db, accountId, letter.npi)) return no(ALREADY_SENT);
+  const { npi } = (await loadDraft(db, accountId)).answers;
+  if (npi !== "" && npi !== letter.npi) return no(`You have started an application with another NPI number, ${npi}. Send that one first, or change its number to the one on your invitation.`);
+  if (!(await takeUp(db, letter, accountId))) return no("Someone else has used this invitation. Ask the person who sent it.");
+  const saved = await saveStep(db, accountId, "npi", { npi: letter.npi }, now);
+  if (!saved.ok) return no(saved.problems[0].text);
+  const { answers } = await change(db, accountId, today, (draft) => {
+    const next = { ...draft.answers };
+    for (const field of ["name", "profession", "specialty", "city"] as const) if (next[field] === "") next[field] = letter[field];
+    return { answers: tidy(next, today) };
+  });
+  return { ok: true, next: openStep(answers, today) };
 }
 
 /** A mark of what the applicant has in front of them. If the answers change in another tab, it no longer fits. */
@@ -190,6 +217,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
     if (await alreadySent(tx, account.id, draft.answers.npi)) return { ok: false, error: ALREADY_SENT };
     const caseId = await receive(tx, ws, account, draft, input.typedName.trim(), desk.addressMark, now);
     await tx.query("delete from credentialing.application_draft where account_id = $1", [account.id]);
+    await noteSent(tx, account.id, draft.answers.npi);
     return { ok: true, caseId };
   });
 }
