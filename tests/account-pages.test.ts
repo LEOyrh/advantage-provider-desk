@@ -54,15 +54,15 @@ describe("who gets which page", () => {
 
 describe("the forms", () => {
   it.each([
-    ["sign-up", "new-password"],
-    ["sign-in", "current-password"],
-    ["confirm", "current-password"],
-    ["reset", "new-password"],
-  ])("%s hides the password and tells a password manager which one it is", async (name, fill) => {
+    ["sign-up", "new"],
+    ["sign-in", "current"],
+    ["confirm", "current"],
+    ["reset", "new"],
+  ])("%s hides the password and tells a password manager it is the %s one", async (name, which) => {
     const html = await page(name);
     const [input] = /<input[^>]*name="password"[^>]*>/.exec(html)!;
     expect(input).toContain('type="password"');
-    expect(input).toContain(`autoComplete="${fill}"`);
+    expect(input).toContain(`autoComplete="${which}-password"`);
     for (const [, id] of html.matchAll(/<input id="([^"]+)"/g)) expect(html).toContain(`for="${id}"`);
   });
 
