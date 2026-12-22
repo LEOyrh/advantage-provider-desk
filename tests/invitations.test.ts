@@ -333,8 +333,10 @@ describe("taking it up", () => {
     const [robin, first] = [await someone(), await invite()];
     await start(robin.id, first.code);
     await fillInSample(here.site.db, robin.id, NOW);
+    // A yes without its explanation. Coming back with a new link must not show it any more than staying would.
+    await robin.save("felony", { felony: "yes", felonyNote: "" });
     const second = (await invitations.renew(as("tessa"), (await named(ROBIN.name)).id)) as { code: string };
-    expect(await start(robin.id, second.code)).toEqual({ ok: true, next: null });
+    expect(await start(robin.id, second.code)).toEqual({ ok: true, next: "felony" });
     expect(await named(ROBIN.name)).toMatchObject({ part: "sign" });
     no(await start((await someone()).id, second.code), "Someone else has used this invitation");
   });

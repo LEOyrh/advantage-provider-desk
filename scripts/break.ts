@@ -194,7 +194,6 @@ const BREAKS: Break[] = [
     ["sign with somebody else's name", "if (!sameName(typedName, draft.answers.name))", `if (${NEVER})`],
     ["sign after being signed out", "if (!(await stillSignedIn(tx, account)))", `if (${NEVER})`],
     ["sign questions that changed after they were shown", ", printForm(formOf(answers, null))]", "]"],
-    ["store what nobody can see because the registry said it", "answers: tidy(next, today), registry", "answers: next, registry"],
     ["take a list of jobs from a field on a form", 'field !== "jobs" && ', ""],
     ["sign without the password", "if (entered.stop) return entered.stop as { ok: false; error: string };", ""],
     ["sign twice with two taps", "if (problem) return { ok: false, error: problem };", ""],

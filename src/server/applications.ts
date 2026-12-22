@@ -103,7 +103,7 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
       const good = [...problemsIn("you", { ...next, [field]: value }, today), ...problemsIn("place", { ...next, [field]: value }, today)].every((p) => p.field !== field);
       if (value && good && (another || next[field] === "")) next[field] = value;
     }
-    return { answers: tidy(next, today), registry: problems.length === 0 ? registry : draft.registry };
+    return { answers: next, registry: problems.length === 0 ? registry : draft.registry };
   });
   return problems.length > 0 ? { ok: false, problems } : { ok: true, next: openStep(after.answers, today) };
 }
