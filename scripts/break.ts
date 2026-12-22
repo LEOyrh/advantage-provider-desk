@@ -1,0 +1,230 @@
+/**
+ * Passing tests only mean something if they can fail. This breaks one safeguard at a time, runs the tests, and
+ * expects them to go red. A safeguard whose loss nobody notices is listed at the end, and the script exits 1.
+ *
+ *   npm run break            every safeguard
+ *   npm run break -- ground  only the ones whose file or description contains "ground"
+ *
+ * It works on copies of the project in .break, a few at a time, so your own files are never touched. The rules have
+ * quick tests of their own, so those go first, and the slower database tests only run when the quick ones saw nothing.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import path from "node:path";
+
+interface Break {
+  what: string;
+  file: string;
+  find: string;
+  put: string;
+}
+
+const inFile = (file: string, breaks: [what: string, find: string, put: string][]): Break[] => breaks.map(([what, find, put]) => ({ what, file, find, put }));
+const NEVER = "Date.now() < 0";
+
+const BREAKS: Break[] = [
+  ...inFile("src/domain/ground.ts", [
+    ["accept a quote that is not in the document", "!squash(document).includes(quote)", "false"],
+    ["ignore short numbers, the bug from the first AI run", "said.has(word) || JOINERS", "word.length < 3 || said.has(word) || JOINERS"],
+    ["accept a date the quote does not show", "every((date) => stated.has(date))", "every(() => true)"],
+    ["accept yes when the quote says no", "return words(quote).includes(reading.value.toLowerCase())", "return true"],
+  ]),
+  ...inFile("src/domain/fields.ts", [
+    ["use a date in any form", "date: { fits: isDate,", "date: { fits: () => true,"],
+    ["use an amount in any form", "money: { fits: (v: string) => /^\\$?(\\d+|\\d{1,3}(,\\d{3})+)$/.test(v)", "money: { fits: () => true"],
+    ["take a yes from the wrong question", "(known.about === undefined || known.about.test(quote))", "true"],
+    ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],
+  ]),
+  ...inFile("src/domain/policy.ts", [
+    ["let a facility in without a license", 'new Set(["license", "facility_license", "medicare_agreement"])', 'new Set(["license"])'],
+    ["explain a board action away", 'board_action: ["for_committee"]', 'board_action: ["explained", "for_committee"]'],
+    ["explain away a license that is not in effect", 'not_in_effect: ["for_committee"]', 'not_in_effect: ["explained", "for_committee"]'],
+    ["keep federal tort cover from the committee", '  tort_cover: "Federal tort cover in place of a policy.",\n', ""],
+    ["keep the tribal exemption from the committee", '  license_exemption: "A license from another state, used under the tribal health program exemption.",\n', ""],
+  ]),
+  ...inFile("src/domain/evaluate.ts", [
+    ["let a source that is down pass", 'add("source_down",', `if (${NEVER}) add("source_down",`],
+    ["let Inactive pass as active", "const ACTIVE = /^active$/i", "const ACTIVE = /active/i"],
+    ["pass a license when the source has no record", 'add("not_found",', `if (${NEVER}) add("not_found",`],
+    ["pass a record that does not say whether it is in effect", 'unclear("There is a record, but it does not say whether it is in effect.")', "void 0"],
+    ["pass a license that ran out", "} else if (answer.expires && answer.expires < today) {", `} else if (${NEVER}) {`],
+    ["pass an end date nobody can read", "if (answer.expires && !isDate(answer.expires)) {", `if (${NEVER}) {`],
+    ["ignore a different number at the source", "else if (given && !same(given, answer.number!))", `else if (${NEVER})`],
+    ["ignore a different name at the source", "if (!knownAs(name, subject)) add(", `if (${NEVER}) add(`],
+    ["ignore a different name in the Data Bank", "if (!knownAs(answer.name, subject)) add(", `if (${NEVER}) add(`],
+    ["pass a discipline answer that lists nothing at all", 'if (!answer.actions) unclear("It does not say whether any board has acted.");', ""],
+    ["overlook discipline the application left out", "if (shown && !saidYes)", `if (${NEVER})`],
+    ["overlook discipline only the applicant reports", "if (!shown && saidYes)", `if (${NEVER})`],
+    ["put Data Bank content in a finding", '"Open the result to read what it says."', "answer.actions![0].text"],
+    ["accept checks of any age", "age > requirement.maxAgeDays)", "age > 99999)"],
+    ["accept insurance that has ended", 'if (expires < today) add("expired"', `if (${NEVER}) add("expired"`],
+    ["accept cover below the minimum", 'money(value("per_claim")!) < PLAN.minimumCover.perClaim || money(value("aggregate")!) < PLAN.minimumCover.aggregate', NEVER],
+    ["accept a survey of any age", "addMonths(surveyed, PLAN.surveyAcceptedForMonths) >= today", "true"],
+    ["accept a signature from the future", "if (signed > today) {", `if (${NEVER}) {`],
+    ["skip the human review", 'return line.review || line.findings.length > 0 ? "done" : "review"', 'return "done"'],
+    ["keep a review after the evidence changed", "r.lineId === id && r.fingerprint === fingerprint", "r.lineId === id"],
+    ["keep a settlement after the evidence changed", "r.findingId === findingId && r.fingerprint === fingerprint", "r.findingId === findingId"],
+    ["finish a line when one of its problems is settled", 'if (open.length > 0) return "settle";', 'if (open.length > 0 && open.length === line.findings.length) return "settle";'],
+    ["raise only the first problem on a line", "problems.map(({ about, ...p }, i) => {", "problems.slice(0, 1).map(({ about, ...p }, i) => {"],
+    ["approve a license that is not in effect", 'line.findings.some((f) => f.kind === "not_in_effect" && f.resolution)', NEVER],
+    ["approve someone confirmed to be on an exclusion list", 'line.findings.some((f) => f.resolution?.outcome === "same_person")', NEVER],
+    ["stretch the tribal exemption to people it does not employ", "location.tribalProgram && location.employed", "location.tribalProgram"],
+    ["check only the owners in the profile", "...new Map(added.map((o) => [o.id, o])).values()", ""],
+    ["check only the first owner", "return ownersOf(file)\n", "return ownersOf(file).slice(0, 1)\n"],
+    ["ignore owners who differ from the profile", "if (differences.length > 0)", `if (${NEVER})`],
+    ["drop a requirement when the answer is not a clear no", 'r.value.toLowerCase() === "no")', "r.value !== null)"],
+    ["judge an old decision by today's date", "file.decision?.decidedOn ?? asOf", "asOf"],
+    ["keep a monthly finding from the committee", 'file.record.reason === "monitoring" && findings.length > 0', NEVER],
+    ["forget who checked by hand", "...file.checks.map((c) => c.checkedBy),", ""],
+    ["forget who asked the applicant", "...file.requests.map((r) => r.sentBy),", ""],
+  ]),
+  ...inFile("src/domain/evidence.ts", [
+    ["leave the documents out of the fingerprint", "text: sha256(body)", 'text: ""'],
+    ["leave Data Bank answers out of the fingerprint", "sealed: sha256(line.check.answer)", 'sealed: ""'],
+    ["copy Data Bank answers into the decision", "line.check && line.requirement.restricted ?", `line.check && ${NEVER} ?`],
+    ["trust the stored fingerprint", "evidenceHash(decision.evidence) !== decision.evidenceHash", "false"],
+  ]),
+  ...inFile("src/domain/decide.ts", [
+    ["let people decide files they worked on", "if (workedOn.has(person.id))", `if (${NEVER})`],
+    ["let the medical director sign a committee file", 'evaluation.route === "committee" && person.role !== "committee_chair"', NEVER],
+    ["decide while lines are open", 'if (evaluation.stage !== "ready")', `if (${NEVER})`],
+    ["approve a file that is ruled out", "if (evaluation.barred.length > 0)", `if (${NEVER})`],
+    ["decline on board certification alone", 'if (input.grounds === "board_certification_only")', `if (${NEVER})`],
+    ["let the medical director decline", 'input.outcome === "declined" && person.role !== "committee_chair"', NEVER],
+    ["decline a clean file without a vote", 'evaluation.route === "committee" || outcome === "declined"', 'evaluation.route === "committee"'],
+    ["take a second reviewer from any role", '(reviewer.role === "medical_director" || reviewer.role === "committee_chair")', "true"],
+    ["take a second reviewer who worked on the file", " && !workedOn.has(reviewer.id)", ""],
+  ]),
+  ...inFile("src/domain/monitor.ts", [
+    ["flag old discipline again every month", "hits.filter((hit) => !settled.has(hit.finding.sameAs))", "hits"],
+    ["flag nothing in the monthly check", "hits.filter((hit) => !settled.has(hit.finding.sameAs))", "[] as Hit[]"],
+    ["add nothing to a file that is already open", 'check.outcome === "answered" && fingerprintOf(', 'check.outcome === "down" && fingerprintOf('],
+  ]),
+  ...inFile("src/server/commands.ts", [
+    ["let any role run any command", "must(roles.includes(ctx.person.role)", "must(true"],
+    ["let an applicant into someone else's file", 'ctx.person.role !== "applicant" || ctx.person.caseId === caseId', "true"],
+    ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
+    ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
+    ["settle a problem in a way it does not allow", "must(finding.settledBy.includes(input.outcome)", "must(true"],
+    ["take a person's reading without a quote", "must(isGrounded(document.body, reading)", "must(true"],
+    ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
+    ["store a Social Security number", "must(!SSN.test(clean.normalize(\"NFKC\"))", "must(true"],
+    ["store a Social Security number in full-width digits", 'clean.normalize("NFKC")', "clean"],
+    ["open a Data Bank result to compliance", '["coordinator", "medical_director", "committee_chair"], async ({ state, log })', '["coordinator", "medical_director", "committee_chair", "compliance"], async ({ state, log })'],
+    ["ask the applicant about a Data Bank result", "!line.requirement.restricted &&\n", ""],
+    ["ask the monthly questions from the wrong file", ' && f.record.reason !== "monitoring").at(-1)', ").at(-1)"],
+    ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
+    ["keep new owners out of the profile", 'await insert(tx, "owner", added.map(', 'await insert(tx, "owner", added.slice(0, 0).map('],
+  ]),
+  ...inFile("src/server/workspace.ts", [
+    ["let one address fill the demo", " && n.same < LIMITS.fromOneAddressADay", ""],
+    ["let everyone in at once", " && n.recent < LIMITS.fromEveryoneAMinute", ""],
+    ["take away a copy someone is using", "last_used_at < now() - interval '1 day' and id in", "id in"],
+    ["look up a cookie that is not an id", "/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)", "true"],
+  ]),
+  ...inFile("db/migrations/001_init.sql", [
+    ["allow evidence to be edited", "raise exception '% rows cannot be changed or removed', tg_table_name using errcode = 'restrict_violation';", "return new;"],
+    ["take a signature from any role", "if signer is distinct from", "if false and signer is distinct from"],
+    ["take a signature from someone who worked on the file", "if exists (\n    select 1 from (", "if false and exists (\n    select 1 from ("],
+    ["take a second reviewer from any role, in the database", "if new.fairness_reviewer is not null and", "if false and new.fairness_reviewer is not null and"],
+    ["take a second reviewer who worked on the file, in the database", "where who in (new.decided_by, new.fairness_reviewer)", "where who in (new.decided_by)"],
+    ["add evidence to a decided file", "if exists (select 1 from decision where", "if false and exists (select 1 from decision where"],
+    ["accept a committee of one", "coalesce(votes_for + votes_against, 0) >= 3", "coalesce(votes_for + votes_against, 0) >= 1"],
+    ["accept a vote that went the other way", "then votes_for > votes_against else votes_against > votes_for end", "then true else true end"],
+    ["accept the signer as their own second reviewer", "check (fairness_reviewer is distinct from decided_by)", "check (true)"],
+    ["take a check by hand without a name", "(checked_by is not null and coalesce(length(trim(reference)), 0) >= 10)", "true"],
+    ["settle a name match without an identity check", "check ((outcome in ('not_the_same_person', 'same_person')) = (identity_check is not null))", "check (true)"],
+    ["wave a name match through as explained", "finding_id not like '%/possible_match' or outcome", "true or outcome"],
+  ]),
+];
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const HOME = path.join(ROOT, ".break");
+const only = process.argv[2]?.toLowerCase();
+const chosen = BREAKS.filter((b) => !only || `${b.file} ${b.what}`.toLowerCase().includes(only));
+
+const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+const lost = chosen.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);
+if (lost.length > 0) {
+  console.error(`The code moved on. Each of these has to match exactly one place:\n${lost.map((b) => `  ${b.what}: "${b.find}" in ${b.file}`).join("\n")}`);
+  process.exit(1);
+}
+
+/** The project as it is now, without anything git ignores. Packages are found one folder up. */
+function copyProject(to: string) {
+  const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: ROOT }).toString().split("\0").filter(Boolean);
+  for (const file of files.filter((f) => existsSync(path.join(ROOT, f)))) cpSync(path.join(ROOT, file), path.join(to, file));
+}
+
+interface Report {
+  numTotalTests: number;
+  testResults: { assertionResults: { status: string; title: string }[] }[];
+}
+
+const QUICK = ["evaluate", "answers", "extraction"];
+const SLOW = ["commands", "monthly"];
+const covered = readdirSync(path.join(ROOT, "tests")).map((file) => file.replace(".test.ts", ""));
+if (covered.sort().join() !== [...QUICK, ...SLOW].sort().join()) throw new Error("Every file in tests has to be in QUICK or SLOW.");
+
+async function runTests(cwd: string, only: string[]) {
+  const report = path.join(cwd, ".vitest/json/output.json");
+  rmSync(report, { force: true }); // an old report must never stand in for a run that crashed
+  await new Promise((done, fail) => {
+    const run = spawn(process.execPath, [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "run", ...only, "--reporter=json", "--maxWorkers=2"], { cwd, stdio: "ignore" });
+    run.on("exit", done).on("error", fail);
+  });
+  const { numTotalTests, testResults } = JSON.parse(readFileSync(report, "utf8")) as Report;
+  return { total: numTotalTests, failed: testResults.flatMap((file) => file.assertionResults.filter((t) => t.status === "failed").map((t) => t.title)) };
+}
+
+async function main() {
+  rmSync(HOME, { recursive: true, force: true });
+  const lanes = Array.from({ length: Math.min(chosen.length, Math.max(1, Math.floor(availableParallelism() / 3))) }, (_, i) => path.join(HOME, String(i)));
+  lanes.forEach(copyProject);
+
+  const whole = new Map<string[], number>();
+  for (const part of [QUICK, SLOW]) {
+    const { total, failed } = await runTests(lanes[0], part);
+    if (total === 0 || failed.length > 0) throw new Error(`The tests have to pass before anything is broken on purpose. Failing: ${failed.join(" / ")}`);
+    whole.set(part, total);
+  }
+  console.log(`${whole.get(QUICK)! + whole.get(SLOW)!} tests pass with everything in place.\n`);
+
+  const queue = [...chosen];
+  const unnoticed: string[] = [];
+  await Promise.all(
+    lanes.map(async (lane) => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const { what, file, find, put } = next;
+        const target = path.join(lane, file);
+        const original = read(target);
+        writeFileSync(target, original.replace(find, () => put));
+        let failed: string[] = [];
+        for (const part of file.startsWith("src/domain") ? [QUICK, SLOW] : [SLOW]) {
+          if (failed.length > 0) break;
+          const result = await runTests(lane, part);
+          // A file that no longer loads would also go red, and that would prove nothing.
+          if (result.total !== whole.get(part)) throw new Error(`"${what}" stopped the tests from loading.`);
+          failed = result.failed;
+        }
+        writeFileSync(target, original);
+        if (failed.length === 0) unnoticed.push(`${what} (${file})`);
+        console.log(failed.length === 0 ? `MISSED  ${what}` : `caught  ${what}\n        by: ${failed.slice(0, 2).join(" / ")}${failed.length > 2 ? ` and ${failed.length - 2} more` : ""}`);
+      }
+    }),
+  );
+
+  console.log(`\n${chosen.length - unnoticed.length} of ${chosen.length} caught.`);
+  if (unnoticed.length > 0) {
+    console.log(`Nobody noticed:\n${unnoticed.map((u) => `  ${u}`).join("\n")}`);
+    process.exitCode = 1;
+  }
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => rmSync(HOME, { recursive: true, force: true }));

@@ -49,6 +49,9 @@ export interface Requirement {
   rules: Citation[];
 }
 
+/** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
+export const RULES_VERSION = "2026-12-22";
+
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
   minimumCover: { perClaim: 1_000_000, aggregate: 3_000_000 },
@@ -108,7 +111,8 @@ export const REQUIREMENTS: Requirement[] = [
     per: "subject",
     shape: "statement",
     documents: ["application"],
-    fields: ["full_name", "attestation_date", "discipline_disclosed"],
+    // The last two decide which other lines apply, so a file cannot move on until they are read.
+    fields: ["full_name", "attestation_date", "discipline_disclosed", "board_certified", "prescribes_controlled"],
     source: null,
     maxAgeDays: 180,
     monthly: false,
@@ -387,7 +391,7 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "accreditation",
     title: "Accreditation or inspection",
-    asks: "Accredited, or passed a government survey in the last 36 months, or visited by the plan.",
+    asks: "Accredited, or passed a government survey in the last 36 months.",
     track: "organization",
     per: "subject",
     shape: "accreditation",
@@ -486,15 +490,21 @@ export const SOURCE_NAMES: Record<SourceId, string> = {
   plan_records: "Plan quality and complaint records",
 };
 
+/** Without one of these in effect, federal rules leave the plan no choice (42 CFR 422.204(b)). */
+export const MUST_BE_IN_EFFECT: ReadonlySet<string> = new Set(["license", "facility_license", "medicare_agreement"]);
+
 /**
- * How each kind of problem can be settled by a person. A kind that is not listed can only be fixed
- * with new evidence, so nobody can wave through an expired license or a source that is down.
+ * How each kind of problem can be settled by a person. A kind that is not listed can only be fixed with new evidence,
+ * so nobody can wave through ended insurance or a source that is down. A license that is not in effect can go to the
+ * committee, but only to be declined: once a person has confirmed it, the file cannot be approved.
  */
 export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   mismatch: ["explained", "for_committee"],
   gap: ["explained", "for_committee"],
+  not_in_effect: ["for_committee"],
   board_action: ["for_committee"],
   not_disclosed: ["for_committee"],
+  disclosed: ["for_committee"],
   claims_history: ["for_committee"],
   possible_match: ["not_the_same_person", "same_person"],
   license_exemption: ["accepted_alternative", "for_committee"],
@@ -502,12 +512,14 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   accreditation_lapsed: ["accepted_alternative", "for_committee"],
 };
 
-/** Settling one of these takes judgment, so the file stops being clean and goes to the committee. */
-export const NEEDS_COMMITTEE: ReadonlySet<FindingKind> = new Set<FindingKind>([
-  "board_action",
-  "not_disclosed",
-  "claims_history",
-  "license_exemption",
-  "tort_cover",
-  "accreditation_lapsed",
-]);
+/** Settling one of these takes judgment, so the file stops being clean and goes to the committee. The Rules page prints this list. */
+export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
+  not_in_effect: "A license or Medicare agreement that is not in effect. The committee can only decline.",
+  board_action: "Any action by a board or agency, old or new.",
+  not_disclosed: "An action the application left out.",
+  disclosed: "An action the applicant reports and no board shows.",
+  claims_history: "A malpractice or adverse action report in the Data Bank.",
+  license_exemption: "A license from another state, used under the tribal health program exemption.",
+  tort_cover: "Federal tort cover in place of a policy.",
+  accreditation_lapsed: "A government survey in place of accreditation.",
+};

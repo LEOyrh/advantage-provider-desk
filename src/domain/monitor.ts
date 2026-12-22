@@ -1,7 +1,7 @@
-import { longDate } from "./dates";
-import type { Evaluation } from "./evaluate";
-import { REQUIREMENTS, SOURCE_NAMES } from "./policy";
-import type { SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
+import { evaluate, type Evaluation, type Finding } from "./evaluate";
+import { fingerprintOf } from "./hash";
+import { REQUIREMENTS } from "./policy";
+import type { CaseFile, SourceCheck, SourceId, Subject } from "./types";
 
 /** The monthly look at everyone already in the network. */
 
@@ -12,12 +12,13 @@ export interface MonthlyQuestion {
 }
 
 /**
- * What to ask about one provider. If this system approved them, ask the same sources as last time: a tribal clinic's
- * doctor may be licensed in Texas. Otherwise work it out from the profile.
+ * What to ask about one provider. If this system approved them, ask the same sources as in that full review: a tribal
+ * clinic's doctor may be licensed in Texas. Otherwise work it out from the profile. A file the monthly check opened
+ * itself holds only what it found, so it is never the list to go by.
  */
-export function monthlyQuestions(subject: Subject, approved: Evaluation | null): MonthlyQuestion[] {
-  if (approved) {
-    return approved.lines
+export function monthlyQuestions(subject: Subject, fullReview: Evaluation | null): MonthlyQuestion[] {
+  if (fullReview) {
+    return fullReview.lines
       .filter((line) => line.requirement.monthly && line.source)
       .map((line) => ({ requirementId: line.requirement.id, target: line.target, source: line.source! }));
   }
@@ -30,21 +31,41 @@ export function monthlyQuestions(subject: Subject, approved: Evaluation | null):
   });
 }
 
-/** What in this answer needs a person. Actions the committee already knew about when it approved do not count again. */
-export function readHits(check: SourceCheck, since: string): string[] {
-  const name = SOURCE_NAMES[check.source];
-  if (check.outcome === "down") return [`${name} did not answer.`];
-  const answer = check.answer!;
-  const requirement = REQUIREMENTS.find((r) => r.id === check.requirementId)!;
-  if (requirement.shape === "list") return answer.found ? [`Possible match on the ${name}.`] : [];
-  if (answer.status && !/^active$/i.test(answer.status)) return [`${requirement.title}: ${answer.status.toLowerCase()}, according to the ${name}.`];
-  // Data Bank content stays out of this list. Only the fact that there is something to open is shown.
-  if (requirement.restricted) return (answer.actions ?? []).some((a) => a.on > since) ? [`New report in the ${name}.`] : [];
-  return (answer.actions ?? []).filter((a) => a.on > since).map((a) => `${name}, ${longDate(a.on)}: ${a.text}`);
+export interface Hit {
+  check: SourceCheck;
+  finding: Finding;
 }
 
-/** Is this the same listing someone already looked at and cleared? */
-export const sameHit = (a: SourceAnswer, b: SourceAnswer) => {
-  const key = (answer: SourceAnswer) => JSON.stringify((answer.matches ?? []).map((m) => [m.name, m.birthDate ?? null, m.text]).sort());
-  return (a.matches?.length ?? 0) > 0 && key(a) === key(b);
-};
+/**
+ * What in this month's answers needs a person. The answers go through the same rules as a file, so whatever would stop
+ * an approval is noticed here too. What people already settled does not come back: a problem that was weighed in an
+ * approval, or a name that turned out to be someone else. The date on an action plays no part, because boards report late.
+ */
+export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFile[], today: string): { fresh: Hit[]; cleared: Hit[] } {
+  const month: CaseFile = {
+    record: { id: "month", reason: "monitoring", receivedOn: today, assignedTo: "", subject },
+    documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], decision: null,
+  };
+  const settled = new Set(
+    files.flatMap((file) =>
+      evaluate(file, today)
+        .findings.filter((f) => f.resolution && (file.decision?.outcome === "approved" || f.resolution.outcome === "not_the_same_person"))
+        .map((f) => f.sameAs),
+    ),
+  );
+  const hits = evaluate(month, today).lines.flatMap((line) => line.findings.map((finding) => ({ check: line.check!, finding })));
+  return {
+    fresh: hits.filter((hit) => !settled.has(hit.finding.sameAs)),
+    cleared: hits.filter((hit) => settled.has(hit.finding.sameAs) && hit.finding.kind === "possible_match"),
+  };
+}
+
+export const sayHit = ({ finding }: Hit) => `${finding.title}. ${finding.detail}`;
+
+/** The answers a file that is already open does not have yet. A source that was down adds nothing to it. */
+export function newToFile(checks: SourceCheck[], open: Evaluation): SourceCheck[] {
+  return checks.filter((check) => {
+    const line = open.lines.find((l) => l.requirement.id === check.requirementId && l.target === check.target);
+    return check.outcome === "answered" && fingerprintOf(line?.check?.answer) !== fingerprintOf(check.answer);
+  });
+}

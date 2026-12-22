@@ -1,13 +1,14 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles, loadMemberships, loadRuns } from "@/db/load";
-import { evaluate } from "@/domain/evaluate";
+import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
+import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { DecisionInput } from "@/domain/decide";
 import type { Outcome } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
-import { createWorkspace, deleteWorkspace, demoTime } from "@/server/workspace";
+import { LIMITS, addressMark, createWorkspace, deleteWorkspace, demoTime, findWorkspace, hasRoom } from "@/server/workspace";
 
 /** The whole system against a real Postgres, in memory: commands, constraints and triggers together. */
 
@@ -75,7 +76,8 @@ describe("the opening state", () => {
     for (const { file } of buildCases()) {
       const same = stored.find((f) => f.record.id === file.record.id)!;
       expect(evaluate(same, DEMO_DATE).progress).toEqual(evaluate(file, DEMO_DATE).progress);
-      expect(evaluate(same, DEMO_DATE).evidenceHash).toEqual(evaluate(file, DEMO_DATE).evidenceHash);
+      const hash = (f: typeof file) => evidenceHash(evidenceRecord(f, evaluate(f, DEMO_DATE)));
+      expect(hash(same)).toBe(hash(file));
     }
   });
   it("keeps one visitor's work away from everyone else", async () => {
@@ -132,13 +134,27 @@ describe("a source that is down", () => {
     expect((await load("tillery")).file.checks.filter((c) => c.requirementId === "license").map((c) => c.outcome)).toEqual(["down", "down", "answered"]);
   });
   it("can be checked by hand, and then that person cannot decide", async () => {
-    const input = { number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, spoke with licensing at 10:40" };
+    const input = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, spoke with licensing at 10:40" };
     no(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { ...input, reference: "phone" }), /How you checked/);
     ok(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", input));
     await reviewAll("tillery", "ike");
     const [check] = (await load("tillery")).file.checks.filter((c) => c.method === "by_hand");
     expect(check).toMatchObject({ checkedBy: "ike", reference: input.reference });
+    expect(peopleWhoWorkedOn((await load("tillery")).file)).toContain("ike");
     ok(await cmd.decide(as("brandt"), "tillery", approval));
+  });
+  it("shows it when the record a person found has another name", async () => {
+    ok(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { name: "Bob Stranger", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board at 10:40" }));
+    expect((await load("tillery")).state.lines.find((l) => l.id === "license:muskogee")!.findings.map((f) => f.kind)).toEqual(["mismatch"]);
+  });
+  it("cannot approve a license someone found to be expired, whatever else is wrong with it", async () => {
+    ok(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { name: "Owen Tillery", number: "WRONG-1", status: "On probation", expires: "2020-01-01", reference: "Phoned the board at 10:40" }));
+    for (const f of (await load("tillery")).state.findings) ok(await settle("tillery", f.id, "for_committee"));
+    no(await cmd.decide(as("osei"), "tillery", { ...approval, ...vote }), /cannot be approved. State license has expired/);
+  });
+  it("can be asked again after it answered badly, because things change", async () => {
+    ok(await cmd.runChecks(as("nora"), "kessler", "discipline"));
+    no(await cmd.runChecks(as("nora"), "kessler", "identity"), /nothing to ask/);
   });
 });
 
@@ -185,6 +201,117 @@ describe("rules people cannot get around", () => {
   });
 });
 
+describe("what a separate review of the code found", () => {
+  const no5: DecisionInput = { ...approval, outcome: "declined", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, grounds: "conduct", fairnessReviewer: "lund" };
+
+  it("counts asking the applicant and asking a source as work on the file", async () => {
+    ok(await cmd.askApplicant(as("ike"), "marsh", ["state_drug_registration"], "Please send this document to us."));
+    expect([...peopleWhoWorkedOn((await load("marsh")).file)]).toEqual(["ike"]);
+    ok(await cmd.runChecks(as("ike"), "tillery", "license:muskogee"));
+    expect((await load("tillery")).file.checks.at(-1)!.checkedBy).toBe("ike");
+  });
+  it("takes a second reviewer who could decide files, and nobody else", async () => {
+    await settleKessler();
+    for (const id of ["kessler", "ruth", "ike", "nobody-here"]) no(await cmd.decide(as("osei"), "kessler", { ...no5, fairnessReviewer: id }), /second reviewer/);
+    ok(await cmd.decide(as("osei"), "kessler", no5));
+  });
+  it("lets the committee decline a clean file, with a vote", async () => {
+    no(await cmd.decide(as("osei"), "fenwick", { ...no5, votesFor: null, votesAgainst: null }), /Record the committee's vote/);
+    ok(await cmd.decide(as("osei"), "fenwick", no5));
+    expect((await load("fenwick")).file.decision).toMatchObject({ route: "committee", votesAgainst: 5 });
+  });
+  it("can ask for a paper again when the one that came is no longer good", async () => {
+    const line = "malpractice_cover:okmulgee";
+    const at = (id: string, day: string) => ({ ...as(id), now: new Date(`${day}T15:00:00Z`) });
+    ok(await cmd.askApplicant(as("nora"), "marsh", [line], "Please send this document to us."));
+    no(await cmd.askApplicant(as("nora"), "marsh", [line], "Please send this document to us."), /already asked for/);
+    ok(await cmd.sendDocument(as("marsh"), "marsh", "malpractice_cover", "okmulgee"));
+    no(await cmd.sendDocument(as("marsh"), "marsh", "malpractice_cover", "okmulgee"), /Nobody is waiting/);
+    ok(await cmd.askApplicant(at("nora", "2027-07-02"), "marsh", [line], "Your policy ended. Please send the new one."));
+  });
+  it("wants a value in a form the rules can use", async () => {
+    const read = (field: string, value: string, quote: string) => cmd.readByHand(as("nora"), "fenwick", { documentId: field === "policy_expires" ? "fenwick-insurance" : "fenwick-application", field, value, quote });
+    no(await read("policy_expires", "07/01/2027", "07/01/2026 to 07/01/2027"), /Write dates as 2027-06-30/);
+    no(await read("discipline_disclosed", "Yes", "3.1 Are you certified by a specialty board?  Yes"), /copy the whole question/);
+    no(await read("job", "2019-09 to present at Riverside Family Clinic", "09/2019 to present   Riverside Family Clinic"), /Lists are corrected/);
+    ok(await read("policy_expires", "2027-07-01", "07/01/2026 to 07/01/2027"));
+  });
+  it.each(["123-45-6789", "123456789", "123.45.6789", "123 - 45 - 6789", "123\u201345\u20136789", "SSN123-45-6789", "123 45 6789", "\uff11\uff12\uff13-45-6789"])("keeps a Social Security number out of the file: %s", async (number) => {
+    no(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { identityCheck: `His number is ${number}, not listed` }), /Leave out the Social Security number/);
+    const check = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board at 10:40" };
+    for (const field of ["name", "number", "status", "reference"]) no(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { ...check, [field]: `Active ${number}` }), /Leave out the Social Security number/);
+  });
+  it("does not settle a problem whose evidence changed since the page was opened", async () => {
+    no(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { fingerprint: "the page from this morning" }), /evidence changed while you were looking/);
+    ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person"));
+  });
+  it("never asks the applicant about a Data Bank result, whatever is wrong with it", async () => {
+    const { file } = await load("fenwick");
+    const about = (requirementId: string) => {
+      file.checks.find((c) => c.requirementId === requirementId)!.answer!.name = "Bob Stranger";
+      const line = evaluate(file, DEMO_DATE).lines.find((l) => l.requirement.id === requirementId)!;
+      expect(line.findings.map((f) => f.kind)).toEqual(["mismatch"]);
+      return cmd.canRequest(line, file);
+    };
+    expect(about("discipline")).toBe(true);
+    expect(about("claims_history")).toBe(false);
+  });
+  it("does not take a phone or NPI number for one", async () => {
+    ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { identityCheck: "Phoned 405-555-0134 about NPI 1990000053, compared on the OIG page." }));
+  });
+  it("stores the record a decision rests on, and its hash can be made again from what is stored", async () => {
+    await settleKessler();
+    ok(await cmd.decide(as("osei"), "kessler", { ...approval, ...vote }));
+    const { file } = await load("kessler");
+    expect(evidenceHash(file.decision!.evidence)).toBe(file.decision!.evidenceHash);
+    expect(stillMatches(file)).toBe(true);
+    expect(JSON.stringify(file.decision!.evidence)).not.toMatch(/bile duct|185,000/);
+  });
+});
+
+describe("room for every visitor", () => {
+  const add = (n: number, over: { from?: string; created?: string; used?: string } = {}) =>
+    db.query(
+      "insert into credentialing.workspace (id, opened_from, created_at, last_used_at) select gen_random_uuid(), $2, now() - $3::interval, now() - $4::interval from generate_series(1, $1::int)",
+      [n, over.from ?? null, over.created ?? "2 hours", over.used ?? "2 hours"],
+    );
+  beforeEach(() => db.query("delete from credentialing.workspace where id <> $1", [ws]));
+
+  it("stops one address without stopping the others", async () => {
+    await add(LIMITS.fromOneAddressADay, { from: "loop" });
+    expect(await hasRoom(db, "loop")).toBe(false);
+    expect(await hasRoom(db, "someone else")).toBe(true);
+  });
+  it("slows down when everyone comes at once", async () => {
+    await add(LIMITS.fromEveryoneAMinute, { created: "10 seconds", used: "10 seconds" });
+    expect(await hasRoom(db, "someone else")).toBe(false);
+  });
+  it("never takes away a copy someone used today, however many come after it", async () => {
+    await add(LIMITS.workspaces);
+    expect(await hasRoom(db, "someone else")).toBe(false);
+    expect(await findWorkspace(db, ws)).not.toBeNull();
+  });
+  it("makes room by removing the ones idle for longest", async () => {
+    await db.query("update credentialing.workspace set last_used_at = now() - interval '5 days', created_at = now() - interval '9 days' where id = $1", [ws]);
+    await add(LIMITS.workspaces - 1, { used: "2 days", created: "3 days" });
+    expect(await hasRoom(db, "someone else")).toBe(true);
+    expect(await findWorkspace(db, ws)).toBeNull();
+  });
+  it("keeps a copy alive while someone uses it", async () => {
+    await db.query("update credentialing.workspace set last_used_at = now() - interval '13 days', created_at = now() - interval '20 days' where id = $1", [ws]);
+    await findWorkspace(db, ws);
+    const [row] = await db.query<{ fresh: boolean }>("select last_used_at > now() - interval '1 minute' as fresh from credentialing.workspace where id = $1", [ws]);
+    expect(row.fresh).toBe(true);
+  });
+  it("does not store the address", () => {
+    expect(addressMark("203.0.113.7")).not.toContain("203");
+    expect(addressMark("203.0.113.7")).not.toBe(addressMark("203.0.113.8"));
+  });
+  it("treats a made-up cookie as no visitor", async () => {
+    for (const id of ["-".repeat(36), "x", "", undefined]) expect(await findWorkspace(db, id)).toBeNull();
+  });
+});
+
 describe("the monthly check", () => {
   it("opens a file for the new suspension and for nothing else", async () => {
     ok(await cmd.runMonthly(as("ruth")));
@@ -199,7 +326,7 @@ describe("the monthly check", () => {
   it("cannot keep a suspended doctor in the network, whatever the vote", async () => {
     ok(await cmd.runMonthly(as("ruth")));
     const id = `hartwell-${DEMO_DATE}`;
-    ok(await settle(id, "license:claremore/board_action", "for_committee", {}, "nora"));
+    ok(await settle(id, "license:claremore/not_in_effect", "for_committee", {}, "nora"));
     ok(await settle(id, "discipline/board_action", "for_committee", {}, "nora"));
     no(await cmd.decide(as("osei"), id, { ...approval, ...vote }), /cannot be approved. State license: suspended/);
     ok(await cmd.decide(as("osei"), id, { ...approval, outcome: "declined", reviewInMonths: null, grounds: "license", votesFor: 0, votesAgainst: 5, noConflicts: true, fairnessReviewer: "lund" }));
@@ -241,7 +368,6 @@ describe("the log", () => {
     expect(latest).toMatchObject({ actor: "nora", action: "opened_restricted" });
     await settleKessler();
     ok(await cmd.decide(as("osei"), "kessler", { ...approval, ...vote }));
-    ok(await cmd.runMonthly(as("ruth")));
     expect(JSON.stringify([await loadAudit(db, ws, null, 1000), await loadRuns(db, ws)])).not.toMatch(/bile duct|185,000/);
     expect(JSON.stringify((await load("kessler")).state.findings)).not.toMatch(/bile duct|185,000/);
   });
@@ -270,6 +396,7 @@ describe("the database on its own", () => {
   it("accepts a proper decision, once", async () => {
     await decision();
     await expect(decision()).rejects.toThrow(/duplicate key/);
+    await expect(sql("update credentialing.decision set reason = 'Something else entirely.' where workspace_id = $1", [ws])).rejects.toThrow(/cannot be changed/);
   });
   it("will not take a signature from the wrong person", async () => {
     await expect(decision({ decided_by: "ruth" })).rejects.toThrow(/cannot sign/);
@@ -278,6 +405,18 @@ describe("the database on its own", () => {
   });
   it("will not take a signature from someone who worked on the file", async () => {
     await sql("insert into credentialing.line_review (workspace_id, id, case_id, line_id, fingerprint, reviewed_by, reviewed_on) values ($1, 'x', 'fenwick', 'dea', 'f', 'brandt', $2::date)", [ws, DEMO_DATE]);
+    await expect(decision()).rejects.toThrow(/worked on a file/);
+  });
+  it("will not take a second reviewer who worked on the file", async () => {
+    await sql("insert into credentialing.resolution (workspace_id, id, case_id, finding_id, fingerprint, outcome, reason, resolved_by, resolved_on) values ($1, 'r', 'fenwick', 'x', 'f', 'explained', 'Looked at both records.', 'lund', $2::date)", [ws, DEMO_DATE]);
+    await expect(decision({ route: "committee", decided_by: "osei", outcome: "declined", review_in_months: null, votes_for: 0, votes_against: 5, no_conflicts: true, grounds: "conduct", fairness_reviewer: "lund" })).rejects.toThrow(/worked on a file/);
+  });
+  it.each([
+    ["asked the applicant", "insert into credentialing.applicant_request (workspace_id, id, case_id, requirement_id, message, sent_by, sent_on, due_on) values ($1, 'q', 'fenwick', 'dea', 'm', 'brandt', $2::date, $2::date)"],
+    ["asked a source", "insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, source, outcome, checked_on, method, checked_by) values ($1, 's', 'fenwick', 'dea', 'dea', 'down', $2::date, 'automatic', 'brandt')"],
+    ["read a value", "insert into credentialing.reading (workspace_id, id, case_id, document_id, field, value, quote, read_by, reader, grounded) values ($1, 'v', 'fenwick', 'fenwick-dea', 'dea_number', 'x', 'x', 'person', 'brandt', true)"],
+  ])("counts someone who %s as having worked on it", async (_, statement) => {
+    await sql(statement, statement.includes("$2") ? [ws, DEMO_DATE] : [ws]);
     await expect(decision()).rejects.toThrow(/worked on a file/);
   });
   it("wants a full vote, a statement about conflicts, grounds and a second reviewer", async () => {
@@ -289,6 +428,9 @@ describe("the database on its own", () => {
     await expect(decision(declined)).rejects.toThrow(/check constraint/);
     await expect(decision({ ...declined, grounds: "conduct" })).rejects.toThrow(/check constraint/);
     await expect(decision({ ...declined, grounds: "conduct", fairness_reviewer: "osei" })).rejects.toThrow(/check constraint/);
+    await expect(decision({ ...declined, votes_for: 3, votes_against: 2, grounds: "conduct", fairness_reviewer: "lund" })).rejects.toThrow(/check constraint/);
+    await expect(decision({ ...committee, votes_for: 2, votes_against: 3, no_conflicts: true })).rejects.toThrow(/check constraint/);
+    for (const id of ["kessler", "ruth", "nora"]) await expect(decision({ ...declined, grounds: "conduct", fairness_reviewer: id }), id).rejects.toThrow(/cannot check a decision for discrimination/);
     await expect(decision({ ...declined, grounds: "board_certification_only", fairness_reviewer: "lund" })).rejects.toThrow(/check constraint/);
     await decision({ ...declined, grounds: "conduct", fairness_reviewer: "lund" });
   });
@@ -299,6 +441,15 @@ describe("the database on its own", () => {
     await expect(check("null", "'Phoned the board at 10:40'")).rejects.toThrow(/check constraint/);
     await expect(check("'ike'", "null")).rejects.toThrow(/check constraint/);
     await check("'ike'", "'Phoned the board at 10:40'");
+  });
+  it("wants an identity check to settle a name match, and takes no other answer for one", async () => {
+    const settle = (finding: string, outcome: string, identityCheck: string | null) =>
+      sql(`insert into credentialing.resolution (workspace_id, id, case_id, finding_id, fingerprint, outcome, reason, identity_check, resolved_by, resolved_on)
+           values ($1, 'r', 'calloway', $2, 'f', $3, 'Looked at both records.', $4, 'ike', $5::date)`, [ws, finding, outcome, identityCheck, DEMO_DATE]);
+    await expect(settle("exclusion/possible_match", "not_the_same_person", null)).rejects.toThrow(/check constraint/);
+    await expect(settle("exclusion/possible_match", "explained", null)).rejects.toThrow(/check constraint/);
+    await settle("exclusion/possible_match", "not_the_same_person", "Compared on the OIG verify page.");
+    await expect(sql("delete from credentialing.resolution where workspace_id = $1", [ws])).rejects.toThrow(/cannot be changed/);
   });
   it("closes a decided file to new evidence", async () => {
     await decision();

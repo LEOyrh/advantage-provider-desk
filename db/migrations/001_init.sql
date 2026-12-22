@@ -7,9 +7,11 @@ set local search_path to credentialing;
 
 create table workspace (
   id         uuid primary key,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz not null default now(),
+  opened_from text -- a hash that tells one address from another for a day, never the address
 );
-create index on workspace (created_at);
+create index on workspace (last_used_at);
 
 create table person (
   workspace_id uuid not null references workspace on delete cascade,
@@ -98,6 +100,7 @@ create table document (
   target       text,
   body         text not null,
   received_on  date not null,
+  request_id   text, -- the request it answers
   primary key (workspace_id, id),
   foreign key (workspace_id, case_id) references credential_case on delete cascade
 );
@@ -184,11 +187,14 @@ create table applicant_request (
   requirement_id text not null,
   target         text,
   message        text not null,
+  sent_by        text not null,
   sent_on        date not null,
   due_on         date not null,
   primary key (workspace_id, id),
-  foreign key (workspace_id, case_id) references credential_case on delete cascade
+  foreign key (workspace_id, case_id) references credential_case on delete cascade,
+  foreign key (workspace_id, sent_by) references person deferrable initially deferred
 );
+alter table document add foreign key (workspace_id, request_id) references applicant_request deferrable initially deferred;
 
 create table decision (
   workspace_id      uuid not null,
@@ -288,16 +294,22 @@ end $$;
 create function guard_decision() returns trigger language plpgsql set search_path = credentialing as $$
 declare
   signer text;
+  second text;
 begin
   select role into signer from person where workspace_id = new.workspace_id and id = new.decided_by;
   if signer is distinct from 'committee_chair' and not (signer = 'medical_director' and new.route = 'medical_director') then
     raise exception 'a % cannot sign this decision', coalesce(signer, 'stranger') using errcode = 'insufficient_privilege';
+  end if;
+  select role into second from person where workspace_id = new.workspace_id and id = new.fairness_reviewer;
+  if new.fairness_reviewer is not null and coalesce(second, '') not in ('medical_director', 'committee_chair') then
+    raise exception 'a % cannot check a decision for discrimination', coalesce(second, 'stranger') using errcode = 'insufficient_privilege';
   end if;
   if exists (
     select 1 from (
       select reviewed_by as who from line_review where workspace_id = new.workspace_id and case_id = new.case_id
       union select resolved_by from resolution where workspace_id = new.workspace_id and case_id = new.case_id
       union select checked_by from source_check where workspace_id = new.workspace_id and case_id = new.case_id
+      union select sent_by from applicant_request where workspace_id = new.workspace_id and case_id = new.case_id
       union select reader from reading where workspace_id = new.workspace_id and case_id = new.case_id and read_by = 'person'
     ) worked where who in (new.decided_by, new.fairness_reviewer)
   ) then

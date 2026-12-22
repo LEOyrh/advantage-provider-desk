@@ -2,11 +2,12 @@ import Link from "next/link";
 import { askApplicant, askSources, recordHandCheck, recordReading, review, settle } from "@/app/actions";
 import { longDate, monthName } from "@/domain/dates";
 import { LINE_STATES, OUTCOME_NAMES, lineName } from "@/domain/describe";
-import { label, wantedFields, type Finding, type Line } from "@/domain/evaluate";
+import { unread, type Finding, type Line } from "@/domain/evaluate";
+import { hint, isList, label, usable } from "@/domain/fields";
 import { SOURCE_NAMES } from "@/domain/policy";
 import type { CaseFile, Outcome, Person, SourceAnswer } from "@/domain/types";
-import { canAsk } from "@/seed/build";
-import { canRequest, hasRequest } from "@/server/commands";
+import { canAsk, canAskAgain } from "@/seed/build";
+import { canRequest, isWaiting } from "@/server/commands";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
 import { Restricted } from "./restricted";
@@ -52,7 +53,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
         ))}
 
         {works && canRequest(line, file) && <AskFor line={line} caseId={caseId} />}
-        {hasRequest(file, line) && line.state === "with_applicant" && <p className="font-semibold text-wait">Asked for. Waiting for the applicant to send it.</p>}
+        {isWaiting(file, line) && <p className="font-semibold text-wait">Asked for. Waiting for the applicant to send it.</p>}
 
         {line.letters.map((letter) => (
           <div key={letter.id}>
@@ -64,7 +65,8 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
 
         {line.documents.map((document) => {
           const readings = line.readings.filter((r) => r.documentId === document.id);
-          const missing = wantedFields(requirement, document).filter((field) => !readings.some((r) => r.field === field && r.grounded));
+          const missing = unread(line, document);
+          const byHand = missing.filter((field) => !isList(field));
           return (
             <div key={document.id}>
               <h3>What the document says</h3>
@@ -85,16 +87,16 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
                       <th scope="row" className="w-32 py-1 pr-3 font-normal text-soft first-letter:uppercase">
                         {label(r.field)}
                       </th>
-                      <td className={`py-1 pr-3 font-semibold ${r.grounded ? "" : "text-flag line-through"}`}>{pretty(r.value)}</td>
+                      <td className={`py-1 pr-3 font-semibold ${usable(r) ? "" : "text-flag line-through"}`}>{pretty(r.value)}</td>
                       <td className="py-1 text-sm">
-                        <q className={r.grounded ? "quoted" : ""}>{r.quote}</q>
+                        <q className={usable(r) ? "quoted" : ""}>{r.quote}</q>
                         {r.readBy === "person" && <span className="ml-2 text-pen">Read by {name(r.reader)}</span>}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {works && missing.length > 0 && <ReadByHand caseId={caseId} documentId={document.id} fields={missing} />}
+              {works && byHand.length > 0 && <ReadByHand caseId={caseId} documentId={document.id} fields={byHand} />}
               <details className="mt-3" open={missing.length > 0}>
                 <summary className="text-pen">See the whole document</summary>
                 <div className="mt-2">
@@ -111,7 +113,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
             <p className="text-soft">
               {SOURCE_NAMES[line.source]}
               {line.check && `, ${line.check.outcome === "down" ? "tried" : "checked"} ${longDate(line.check.checkedOn)}`}
-              {line.check?.checkedBy && ` by ${name(line.check.checkedBy)}`}
+              {line.check?.checkedBy && (line.check.method === "by_hand" ? ` by ${name(line.check.checkedBy)}` : `, asked by ${name(line.check.checkedBy)}`)}
             </p>
             {line.check?.reference && <p className="mt-1">How: {line.check.reference}</p>}
             <div className="mt-3">
@@ -129,6 +131,11 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
               <div className="mt-4 space-y-4">
                 <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit={line.check ? "Ask again" : "Ask the source"} busy="Asking" />
                 {requirement.shape === "credential" && line.check && <CheckByHand caseId={caseId} line={line} />}
+              </div>
+            )}
+            {works && canAskAgain(line) && (
+              <div className="mt-4">
+                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask again" busy="Asking" quiet />
               </div>
             )}
           </div>
@@ -230,10 +237,13 @@ const CHOICES: Record<Outcome, string> = {
 };
 
 function AskFor({ line, caseId }: { line: Line; caseId: string }) {
-  const wanted = line.state === "ask_applicant" ? `Please send us this: ${lineName(line)}.` : ASK_ABOUT[line.requirement.id] ?? "Please explain this in a short letter.";
+  const wanted =
+    line.state === "ask_applicant" ? `Please send us this: ${lineName(line)}.`
+    : line.state === "read" ? `We could not read all of this: ${lineName(line)}. Please send a clear copy.`
+    : (ASK_ABOUT[line.requirement.id] ?? "Please explain this in a short letter.");
   return (
     <div>
-      <h3>{line.state === "ask_applicant" ? "Ask the applicant for it" : "Ask the applicant to explain"}</h3>
+      <h3>{line.state === "settle" ? "Ask the applicant to explain" : "Ask the applicant for it"}</h3>
       <div className="mt-2">
         <ActionForm action={askApplicant} fields={{ caseId, line: line.id }} submit="Send the request" busy="Sending" quiet={line.state !== "ask_applicant"}>
           <label className="block">
@@ -271,7 +281,7 @@ function ReadByHand({ caseId, documentId, fields }: { caseId: string; documentId
         <label className="block">
           <span className="label first-letter:uppercase">{fields.length === 1 ? label(fields[0]) : "Value"}</span>
           <input name="value" className="field" required />
-          {fields.some((field) => /date|expires|completed/.test(field)) && <span className="text-sm text-soft">Write dates as 2027-06-30.</span>}
+          <span className="block text-sm text-soft">{[...new Set(fields.map(hint))].join(" ")}</span>
         </label>
         <label className="block">
           <span className="label">The words in the document that show it</span>
@@ -283,28 +293,40 @@ function ReadByHand({ caseId, documentId, fields }: { caseId: string; documentId
 }
 
 function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
+  // A training letter has no number and never ends, so the form does not ask for either.
+  const has = (part: RegExp) => line.requirement.fields.some((field) => part.test(field));
   return (
     <details>
       <summary className="font-semibold text-pen">Check it by hand</summary>
       <div className="mt-3">
         <ActionForm action={recordHandCheck} fields={{ caseId, lineId: line.id }} submit="Record and sign" busy="Signing">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label>
-              <span className="label">Number they gave</span>
-              <input name="number" className="field" required />
+              <span className="label">Name on the record</span>
+              <input name="name" className="field" required autoComplete="off" />
             </label>
+            {has(/number|ccn/) && (
+              <label>
+                <span className="label">Number on the record</span>
+                <input name="number" className="field" required autoComplete="off" />
+              </label>
+            )}
             <label>
               <span className="label">Status</span>
               <select name="status" className="field">
                 <option>Active</option>
+                <option>On probation</option>
+                <option>Inactive</option>
                 <option>Suspended</option>
                 <option>Revoked</option>
               </select>
             </label>
-            <label>
-              <span className="label">Expires</span>
-              <input name="expires" type="date" className="field" required />
-            </label>
+            {has(/expires/) && (
+              <label>
+                <span className="label">Expires</span>
+                <input name="expires" type="date" className="field" required />
+              </label>
+            )}
           </div>
           <label className="block">
             <span className="label">How did you check?</span>
@@ -317,7 +339,7 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
 }
 
 function Answer({ answer, shape }: { answer: SourceAnswer; shape: string }) {
-  if (!answer.found) return <p className="font-semibold">{shape === "list" ? "Not on the list." : "No record found."}</p>;
+  if (!answer.found) return <p className="font-semibold">{answer.found === undefined ? "The answer is empty." : shape === "list" ? "Not on the list." : "No record found."}</p>;
   const rows: [string, string | undefined][] = [
     ["Name", answer.name],
     ["Number", answer.number],
@@ -337,9 +359,9 @@ function Answer({ answer, shape }: { answer: SourceAnswer; shape: string }) {
             </div>
           ))}
       </dl>
-      {shape === "discipline" && (answer.actions?.length ?? 0) === 0 && <p className="mt-1 font-semibold">No action in any state.</p>}
+      {shape === "discipline" && answer.actions?.length === 0 && <p className="mt-1 font-semibold">No action in any state.</p>}
       {answer.actions?.map((a) => (
-        <p key={a.on} className="mt-2 border-l-4 border-flag pl-3">
+        <p key={a.on + a.text} className="mt-2 border-l-4 border-flag pl-3">
           <strong>{longDate(a.on)}</strong>: {a.text}
         </p>
       ))}

@@ -4,7 +4,7 @@ import { CLOCK } from "@/domain/policy";
 import type { CaseRecord, Decision, Person } from "@/domain/types";
 
 /** A decision after it was signed, and the notice that follows. */
-export function SignedDecision({ decision, people, record }: { decision: Decision; people: Person[]; record: CaseRecord }) {
+export function SignedDecision({ decision, people, record, intact }: { decision: Decision; people: Person[]; record: CaseRecord; intact: boolean }) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const approved = decision.outcome === "approved";
   // Taking someone out of the network carries more rights than turning down an application (42 CFR 422.202).
@@ -22,15 +22,27 @@ export function SignedDecision({ decision, people, record }: { decision: Decisio
         {decision.grounds && <Fact term="Rests on">{GROUNDS_NAMES[decision.grounds]}</Fact>}
         {decision.fairnessReviewer && <Fact term="Checked for discrimination by">{name(decision.fairnessReviewer)}</Fact>}
         {approved ? (
-          <Fact term="Next full review">In {decision.reviewInMonths} months. Lists and boards are checked every month until then.</Fact>
+          <Fact term="Next full review">
+            {record.reason === "monitoring" ? `When it was already due, or in ${decision.reviewInMonths} months if that is sooner.` : `In ${decision.reviewInMonths} months.`} Lists and
+            boards are checked every month until then.
+          </Fact>
         ) : (
           <Fact term="Written notice">
             Due to {record.subject.name} by {longDate(addDays(decision.decidedOn, CLOCK.denialNotice))}. It gives the reason and{" "}
             {removed ? "the right to a hearing, where most of the panel are peers." : "how to appeal."}
           </Fact>
         )}
-        <Fact term="Fingerprint of the evidence">{decision.evidenceHash}</Fact>
       </dl>
+      <details className="mt-4">
+        <summary className={intact ? "text-pen" : "font-semibold text-flag"}>
+          {intact ? "The evidence is still what was signed" : "The evidence is no longer what was signed"}
+        </summary>
+        <p className="mt-2 max-w-[66ch]">
+          Everything this decision rests on was written down when it was signed, and this fingerprint was made from it. Opening this page made the fingerprint
+          again and compared the two. The rules were the version of {longDate(decision.evidence.rules)}.
+        </p>
+        <p className="mt-1 break-all font-mono text-sm text-soft">{decision.evidenceHash}</p>
+      </details>
       <p className="mt-5 font-signature text-5xl leading-none text-pen" aria-hidden>
         {name(decision.decidedBy).replace(/^Dr\. /, "")}
       </p>

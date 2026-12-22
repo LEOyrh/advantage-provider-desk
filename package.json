@@ -7,11 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "extract": "tsx scripts/extract.ts",
     "eval": "tsx scripts/eval.ts",
     "files": "tsx scripts/peek.ts",
+    "break": "tsx scripts/break.ts",
     "migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {

@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -8,7 +9,7 @@ import type { SourceAnswer } from "@/domain/types";
 import * as commands from "@/server/commands";
 import type { Result } from "@/server/commands";
 import { findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
-import { createWorkspace, deleteWorkspace, tooManyNewWorkspaces } from "@/server/workspace";
+import { addressMark, createWorkspace, deleteWorkspace, hasRoom } from "@/server/workspace";
 
 /**
  * The only way in from the browser. Each action reads the form, checks its shape, finds out who is asking from the
@@ -17,9 +18,11 @@ import { createWorkspace, deleteWorkspace, tooManyNewWorkspaces } from "@/server
 
 export type FormState = Result | null;
 
-const text = z.string().max(2000);
-const short = z.string().max(200);
-const id = z.string().min(1).max(120);
+/** Postgres cannot store this character, and no keyboard types it. */
+const typed = z.string().refine((value) => !value.includes("\0"));
+const text = typed.max(2000);
+const short = typed.max(200);
+const id = typed.min(1).max(120);
 
 /** Reads named fields. A form that was tampered with gets a plain refusal. */
 function read<T extends z.ZodRawShape>(form: FormData, shape: T): z.infer<z.ZodObject<T>> | null {
@@ -39,8 +42,11 @@ async function finish(work: Promise<Result>): Promise<Result> {
 export async function openDemo(): Promise<void> {
   if (!(await findSession())) {
     const db = await getDb();
-    if (await tooManyNewWorkspaces(db)) redirect("/?busy=1");
-    await rememberWorkspace(await createWorkspace(db));
+    // Vercel sets this header itself and drops whatever the visitor sent in it. Locally there is none.
+    const address = (await headers()).get("x-forwarded-for");
+    const from = address && addressMark(address);
+    if (!(await hasRoom(db, from))) redirect("/?busy=1");
+    await rememberWorkspace(await createWorkspace(db, from));
   }
   redirect("/queue");
 }
@@ -69,7 +75,7 @@ export async function askSources(_: FormState, form: FormData): Promise<FormStat
 }
 
 export async function recordHandCheck(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, lineId: id, number: short, status: short, expires: z.union([z.literal(""), z.iso.date()]), reference: text });
+  const input = read(form, { caseId: id, lineId: id, name: short, number: short, status: short, expires: z.union([z.literal(""), z.iso.date()]), reference: text });
   if (!input) return UNREADABLE;
   return finish(commands.checkByHand(await getSession(), input.caseId, input.lineId, input));
 }

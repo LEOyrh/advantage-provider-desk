@@ -46,7 +46,7 @@ flowchart TD
   K --> N
   K --> X[Declined: written reason,<br/>second look for bias, appeal]
   N --> R[Lists checked every month<br/>full review within 36 months]
-  R -- something new --> E
+  R -- something new, on the open file or a new one --> E
 ```
 
 The stage is never stored. It is worked out from the evidence each time the page loads, so a file cannot say "verified" after the proof behind it expired or changed.
@@ -59,7 +59,7 @@ The stage is never stored. It is worked out from the evidence each time the page
 | Core proof | License for each place they work, training, board certification, discipline, claims history | State license, Medicare agreement, accreditation or a recent survey, liability cover |
 | Who else gets checked | Nobody | Every disclosed owner |
 | Who decides | Medical director if clean, otherwise the committee | Always the committee |
-| Extra rule | A license is checked against each location, because tribal health programs can employ someone licensed in another state | If accreditation lapsed, a government survey within 36 months or a site visit can stand in |
+| Extra rule | A license is checked against each location, because tribal health programs can employ someone licensed in another state | If accreditation lapsed, a government survey within 36 months can stand in. The rules also allow the plan's own site visit, which this prototype cannot record |
 
 ## Architecture
 
@@ -111,7 +111,7 @@ erDiagram
 ```
 
 - A case is about one practitioner or one organization, never both. The database enforces it.
-- Evidence can be added but never edited or deleted. A correction is a new row with a reason.
+- Evidence can be added but never edited or deleted. A correction is a new row with the name of the person who made it. The first reading stays next to it.
 - A review or a settled finding is tied to a fingerprint of the exact evidence the person saw. If the evidence changes later, it opens again.
 - Practitioners and organizations share one table, `provider`, with a constraint for what each kind must have. The diagram keeps them apart because the rules do.
 - Every row also carries the id of a demo workspace, so each visitor works on a private copy.
@@ -126,9 +126,11 @@ erDiagram
 | A possible exclusion match is cleared only by a recorded Social Security number check | Database constraint |
 | No decision while anything is open | The file is evaluated again inside the same transaction as the decision |
 | Medical directors sign clean files only. The committee decides the rest | Same step, plus a database trigger on roles |
-| Nobody decides a file they worked on | Database trigger |
-| Declining needs a written reason, a second reviewer for bias, and more than a missing board certification | Database constraint |
-| Every decision keeps the evidence it relied on | A snapshot and its hash are stored with it |
+| Nobody decides a file they worked on. Asking the applicant or a source counts as work | Database trigger |
+| Declining needs a committee vote, a written reason, a second reviewer for bias who could decide files, and more than a missing board certification | Database constraint and trigger |
+| Every decision keeps the evidence it relied on | A record of the evidence and its hash are stored with it. Opening the file makes the hash again and says whether it still matches |
+| A license that is not in effect can only be declined | `evaluate`: once a person has confirmed it, the line rules out approval |
+| One settled problem cannot hide another | `evaluate`: every problem on a line is raised and settled on its own |
 | History cannot be rewritten | Database trigger |
 
 ## What AI does here

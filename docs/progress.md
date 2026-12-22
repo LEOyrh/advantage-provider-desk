@@ -2,6 +2,12 @@
 
 Newest first. Dates are US Central time.
 
+## December 22, 2026: fixes after a separate review
+
+- A second agent attacked the first version and found twelve problems, nine of them serious. All twelve are fixed. The story is in [agent-log.md](agent-log.md).
+- 193 tests, up from 85. The breaking script knows 93 safeguards, up from 37, and a test notices each one.
+- Each visitor's copy of the demo is now safe from someone else opening hundreds of them.
+
 ## December 21, 2026: first working version
 
 **Done**
@@ -14,6 +20,8 @@ Newest first. Dates are US Central time.
 - Screens for coordinators, the medical director, the committee chair, compliance and applicants
 - Monthly check that opens a file when something new turns up
 - Every role walked through in a browser, on a desktop and at phone width
+
+- A script that breaks each safeguard on purpose, to prove the tests would notice
 
 **Changed along the way**
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PLAN, REQUIREMENTS, SOURCE_NAMES, type Requirement } from "@/domain/policy";
+import { NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SOURCE_NAMES, type Requirement } from "@/domain/policy";
 import type { Practitioner } from "@/domain/types";
 import { getStaffSession } from "@/server/session";
 
@@ -13,8 +13,8 @@ export default async function RulesPage() {
     <>
       <h1>Rules</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        This page is printed from the same list the system applies, so it cannot drift from what the system does. &ldquo;Plan choice&rdquo; marks a rule the plan
-        set for itself.
+        The two tables are printed from the same list the system applies, so they cannot drift from what it does. &ldquo;Plan choice&rdquo; marks a rule the plan set
+        for itself.
       </p>
 
       <h2 className="mt-10">Who does what</h2>
@@ -38,16 +38,16 @@ export default async function RulesPage() {
 
       <h2 className="mt-12">What sends a file to the committee</h2>
       <ul className="mt-3 max-w-[66ch] list-disc space-y-1 pl-5">
-        <li>Any board action, or an answer that left one out.</li>
-        <li>A malpractice or adverse action report.</li>
-        <li>A tribal license exemption, or federal tort cover in place of a policy.</li>
+        {Object.values(NEEDS_COMMITTEE).map((why) => (
+          <li key={why}>{why}</li>
+        ))}
         <li>Every facility.</li>
         <li>Anything the monthly check finds.</li>
         <li>Anything a coordinator would rather not settle alone.</li>
       </ul>
       <p className="mt-3 max-w-[66ch]">
         A missing paper that arrives, a source that answers on the second try, or a name match that turns out to be someone else keeps a file clean. A person who is
-        excluded, or whose license is suspended, cannot be approved by anyone. Full reviews happen every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} when
+        excluded, or whose license is not in effect, cannot be approved by anyone. Full reviews happen every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} when
         the committee wants a closer look.
       </p>
     </>

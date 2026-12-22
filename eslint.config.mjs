@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copies made by scripts/break.ts:
+    ".break/**",
   ]),
 ]);
 

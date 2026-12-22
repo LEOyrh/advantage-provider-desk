@@ -1,6 +1,7 @@
-import { createHash } from "node:crypto";
 import { addDays, addMonths, daysBetween, isDate, longDate, monthIndex, monthName } from "./dates";
-import { CLOCK, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, type Requirement } from "./policy";
+import { isList, label, money, readOwner, usable } from "./fields";
+import { fingerprintOf } from "./hash";
+import { CLOCK, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, type Requirement } from "./policy";
 import type {
   CaseDocument,
   CaseFile,
@@ -9,8 +10,10 @@ import type {
   LineReview,
   Location,
   Outcome,
+  Owner,
   Reading,
   Resolution,
+  SourceAnswer,
   SourceCheck,
   SourceId,
 } from "./types";
@@ -29,6 +32,8 @@ export interface Finding {
   /** Ways a person may settle it. Empty means only new evidence can fix it. */
   settledBy: Outcome[];
   fingerprint: string;
+  /** The same problem on another file of this provider gives the same value, so it can be recognized next month. */
+  sameAs: string;
   resolution: Resolution | null;
 }
 
@@ -73,21 +78,25 @@ export interface Evaluation {
   goodUntil: { on: string; line: string } | null;
   progress: { done: number; total: number };
   decision: Decision | null;
-  /** Hash of every line and finding. Stored with the decision, so anyone can prove what was signed. */
-  evidenceHash: string;
 }
 
-/** Same content, same hash. Postgres stores JSON with its keys in a different order, so keys are sorted first. */
-const sorted = (_: string, value: unknown) =>
-  value && typeof value === "object" && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : value;
-const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value, sorted)).digest("hex").slice(0, 16);
-const plain = (text: string) => text.toLowerCase().replace(/\b(dr|md|do|np|aprn|phd)\b\.?/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** Names and numbers without titles, accents, case or punctuation. */
+const plain = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/^dr\.?\s+/, "")
+    .replace(/,\s*(md|do|np|aprn|phd)\b.*$/, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+const same = (a: string, b: string) => plain(a) === plain(b) && plain(a) !== "";
 const last = <T>(items: T[]): T | null => items[items.length - 1] ?? null;
 const stateName = (code: string) => ({ OK: "Oklahoma", TX: "Texas" })[code] ?? code;
-const NOT_IN_EFFECT = /suspended|revoked|surrendered/i;
-const money = (value: string) => Number(value.replace(/[^0-9.]/g, "")) || 0;
+/** Only "Active" passes on its own. Any other word needs a person, including one we have never seen. */
+const ACTIVE = /^active$/i;
+/** Still allowed to work, with strings attached. The committee can weigh these. Anything else rules out approval. */
+const LIMITED = /^(on probation|probation|restricted|conditional)$/i;
 
 export function evaluate(file: CaseFile, asOf: string): Evaluation {
   // A signed file always reads the way it did on the day it was signed.
@@ -99,20 +108,20 @@ export function evaluate(file: CaseFile, asOf: string): Evaluation {
 
   const barred = lines
     .filter((line) => line.state === "barred")
-    .map((line) => `${line.requirement.per === "owner" ? line.targetName : file.record.subject.name} is on the ${SOURCE_NAMES[line.check!.source]}, confirmed by Social Security number.`);
-  // Once a person has reviewed it, a license that is not in effect rules out approval, whoever is deciding.
-  for (const line of lines) {
-    const status = line.check?.answer?.status ?? "";
-    if (line.requirement.id === "license" && line.state === "done" && NOT_IN_EFFECT.test(status)) {
-      barred.push(`${line.requirement.title}: ${status.toLowerCase()}, according to the ${SOURCE_NAMES[line.check!.source]}.`);
-    }
-  }
+    .map((line) => {
+      const source = SOURCE_NAMES[line.check!.source];
+      const notInEffect = line.findings.find((f) => f.kind === "not_in_effect");
+      return notInEffect
+        ? `${notInEffect.title}, according to the ${source}.`
+        : `${line.requirement.per === "owner" ? line.targetName : file.record.subject.name} is on the ${source}, confirmed by Social Security number.`;
+    });
 
   const routeReasons = [
     ...(file.record.subject.kind === "organization" ? ["Facilities always go to the committee."] : []),
-    ...(file.record.reason === "monitoring" ? ["A new finding on an approved provider goes to the committee."] : []),
+    // If a source was only down last month and is clean today, there is nothing for a committee to weigh.
+    ...(file.record.reason === "monitoring" && findings.length > 0 ? ["A new finding on an approved provider goes to the committee."] : []),
     ...findings
-      .filter((f) => NEEDS_COMMITTEE.has(f.kind) || f.resolution?.outcome === "for_committee" || f.resolution?.outcome === "same_person")
+      .filter((f) => NEEDS_COMMITTEE[f.kind] || f.resolution?.outcome === "for_committee" || f.resolution?.outcome === "same_person")
       .map((f) => `${f.title}.`),
   ];
 
@@ -141,7 +150,6 @@ export function evaluate(file: CaseFile, asOf: string): Evaluation {
     goodUntil: aging[0] ?? null,
     progress: { done, total: lines.length },
     decision: file.decision,
-    evidenceHash: hash(lines.map((l) => [l.id, l.fingerprint, l.state, l.findings.map((f) => [f.kind, f.resolution?.id ?? null])])),
   };
 }
 
@@ -155,28 +163,50 @@ interface Target {
 /** Which requirements apply, once for the subject or once for each location or owner. */
 function targetsFor(file: CaseFile): Target[] {
   const { subject, reason } = file.record;
-  const said = (field: string) => last(file.readings.filter((r) => r.field === field))?.value.toLowerCase() ?? null;
+  // Only a clear "no" on the form takes a requirement away. An answer nobody could read does not.
+  const saysNo = (field: string) => onForm(file, field).some((r) => r.value.toLowerCase() === "no");
 
   const applies = (requirement: Requirement) => {
     if (requirement.track !== subject.kind) return false;
     if (requirement.only && requirement.only !== reason) return false;
     if (reason === "monitoring") return file.checks.some((check) => check.requirementId === requirement.id);
-    if (requirement.id === "board_certification") return said("board_certified") === "yes";
-    if (requirement.id === "dea" || requirement.id === "state_drug_registration") return said("prescribes_controlled") !== "no";
+    if (requirement.id === "board_certification") return !saysNo("board_certified");
+    if (requirement.id === "dea" || requirement.id === "state_drug_registration") return !saysNo("prescribes_controlled");
     return true;
   };
+  const inScope = (requirement: Requirement, target: string) =>
+    reason !== "monitoring" || file.checks.some((c) => c.requirementId === requirement.id && c.target === target);
 
   return REQUIREMENTS.filter(applies).flatMap((requirement): Target[] => {
     if (requirement.per === "location") {
       return subject.locations
-        .filter((l) => reason !== "monitoring" || file.checks.some((c) => c.requirementId === requirement.id && c.target === l.id))
+        .filter((l) => inScope(requirement, l.id))
         .map((location) => ({ requirement, target: location.id, targetName: location.name, location }));
     }
     if (requirement.per === "owner" && subject.kind === "organization") {
-      return subject.owners.map((owner) => ({ requirement, target: owner.id, targetName: owner.name, location: null }));
+      return ownersOf(file)
+        .filter((o) => inScope(requirement, o.id))
+        .map((owner) => ({ requirement, target: owner.id, targetName: owner.name, location: null }));
     }
     return [{ requirement, target: null, targetName: null, location: null }];
   });
+}
+
+/** What the signed form says for one field. Nothing counts unless the words are on the page and can be used. */
+function onForm(file: CaseFile, field: string): Reading[] {
+  const form = REQUIREMENTS.find((r) => r.track === file.record.subject.kind && r.shape === "statement")!;
+  return documentsFor(file, form, null, null)
+    .flatMap((doc) => latestReadings(file, doc, form))
+    .filter((r) => r.field === field && usable(r));
+}
+
+/** The owners in the profile, and anyone else the signed form names. All of them are checked. */
+export function ownersOf(file: CaseFile): Owner[] {
+  const { subject } = file.record;
+  if (subject.kind !== "organization") return [];
+  const listed = onForm(file, "owner").map((r) => readOwner(r.value)!);
+  const added = listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => ({ id: plain(o.name).replace(/ /g, "-"), ...o }));
+  return [...subject.owners, ...new Map(added.map((o) => [o.id, o])).values()];
 }
 
 function evaluateLine(
@@ -190,7 +220,7 @@ function evaluateLine(
   const id = target ? `${requirement.id}:${target}` : requirement.id;
   const documents = documentsFor(file, requirement, target, location);
   const readings = documents.flatMap((doc) => latestReadings(file, doc, requirement));
-  const value = (field: string) => readings.find((r) => r.field === field && r.grounded)?.value ?? null;
+  const value = (field: string) => readings.find((r) => r.field === field && usable(r))?.value ?? null;
 
   const licenseState = value("license_state") ?? location?.state ?? "OK";
   const source = requirement.source?.(file.record.subject, licenseState) ?? null;
@@ -202,11 +232,11 @@ function evaluateLine(
   const needsDocument = requirement.documents.length > 0 && file.record.reason !== "monitoring";
   const evidence = {
     documents: [...documents, ...letters].map((d) => d.id),
-    readings: readings.map((r) => [r.field, r.value, r.grounded]),
+    readings: readings.map((r) => [r.id, r.field, r.value]),
     answer: check ? [check.outcome, check.answer] : null,
   };
-  const problems: { kind: FindingKind; title: string; detail: string }[] = [];
-  const add = (kind: FindingKind, title: string, detail: string) => problems.push({ kind, title, detail });
+  const problems: { kind: FindingKind; title: string; detail: string; about: unknown }[] = [];
+  const add: Add = (kind, title, detail, about = detail) => problems.push({ kind, title, detail, about });
 
   if (needsDocument && documents.length === 0) {
     add("missing", `${requirement.title} is missing`, `Nothing on file for this yet. ${requirement.asks}`);
@@ -221,23 +251,25 @@ function evaluateLine(
     checkAnswer({ file, requirement, check, value, documents, targetName, today }, add);
   }
 
-  const findings: Finding[] = problems.map((p) => {
-    const findingId = `${id}/${p.kind}`;
-    const fingerprint = hash([evidence, p.kind, p.detail]);
+  const findings: Finding[] = problems.map(({ about, ...p }, i) => {
+    // Two problems of the same kind on one line are settled one by one, so each has its own id.
+    const nth = problems.slice(0, i).filter((other) => other.kind === p.kind).length + 1;
+    const findingId = nth === 1 ? `${id}/${p.kind}` : `${id}/${nth}/${p.kind}`;
+    const fingerprint = fingerprintOf([evidence, p.kind, p.detail]);
     return {
       ...p,
       id: findingId,
       lineId: id,
       settledBy: SETTLED_BY[p.kind] ?? [],
       fingerprint,
+      sameAs: fingerprintOf([id, p.kind, about]),
       resolution: last(file.resolutions.filter((r) => r.findingId === findingId && r.fingerprint === fingerprint)),
     };
   });
 
-  const fingerprint = hash([evidence, check?.id ?? null]);
+  const fingerprint = fingerprintOf([evidence, check?.id ?? null]);
   const review = last(file.reviews.filter((r) => r.lineId === id && r.fingerprint === fingerprint));
-  const settledByPerson = findings.length > 0 && findings.every((f) => f.resolution);
-  const asked = file.requests.some((r) => r.requirementId === requirement.id && r.target === target);
+  const asked = openRequest(file, requirement.id, target) !== null;
 
   const line: Line = {
     id,
@@ -256,22 +288,30 @@ function evaluateLine(
     state: "done",
     goodUntil: goodUntil(requirement, check, value("attestation_date"), today),
   };
-  line.state = stateOf(line, { asked, settledByPerson });
+  line.state = stateOf(line, asked);
   if (line.state !== "done") line.goodUntil = null;
   return line;
 }
 
-function stateOf(line: Line, { asked, settledByPerson }: { asked: boolean; settledByPerson: boolean }): LineState {
+/** A request the applicant has not answered yet. */
+export const openRequest = (file: CaseFile, requirementId: string, target: string | null) =>
+  last(file.requests.filter((r) => r.requirementId === requirementId && r.target === target && !file.documents.some((d) => d.requestId === r.id)));
+
+function stateOf(line: Line, asked: boolean): LineState {
   const open = line.findings.filter((f) => !f.resolution);
   if (line.findings.some((f) => f.resolution?.outcome === "same_person")) return "barred";
+  // A license that is not in effect rules out approval once a person has looked at it, whoever is deciding. If the
+  // record may belong to someone else, that has to be answered first.
+  if (line.findings.some((f) => f.kind === "not_in_effect" && f.resolution) && !open.some((f) => f.kind === "mismatch")) return "barred";
   if (open.some((f) => f.kind === "unreadable")) return "read";
   const fromApplicant = open.some((f) => f.kind === "missing" || (!line.source && (f.kind === "expired" || f.kind === "out_of_date")));
   if (fromApplicant) return asked ? "with_applicant" : "ask_applicant";
   if (line.source && !line.check) return "check";
-  if (open.some((f) => ["source_down", "out_of_date", "not_found", "expired"].includes(f.kind))) return "check";
+  if (open.some((f) => ["source_down", "out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return "check";
   if (open.length > 0) return "settle";
-  // Settling a finding means the person had the evidence in front of them, so it counts as reviewing the line.
-  return line.review || settledByPerson ? "done" : "review";
+  // By now every problem is settled. Settling one means the person had the evidence in front of them, so it counts as
+  // reviewing the line.
+  return line.review || line.findings.length > 0 ? "done" : "review";
 }
 
 /** The documents that speak to this line. One about this exact location beats a general one. */
@@ -290,7 +330,7 @@ function documentsFor(file: CaseFile, requirement: Requirement, target: string |
 /** A correction is a new row, so the last reading of a field wins. Jobs and owners repeat, so all of them count. */
 function latestReadings(file: CaseFile, doc: CaseDocument, requirement: Requirement): Reading[] {
   const wanted = file.readings.filter((r) => r.documentId === doc.id && wantedFields(requirement, doc).includes(r.field));
-  const repeated = wanted.filter((r) => r.field === "job" || r.field === "owner");
+  const repeated = wanted.filter((r) => isList(r.field));
   const single = new Map(wanted.filter((r) => !repeated.includes(r)).map((r) => [r.field, r]));
   return [...single.values(), ...repeated];
 }
@@ -301,22 +341,27 @@ export function wantedFields(requirement: Requirement, doc: Pick<CaseDocument, "
   return requirement.fields;
 }
 
-type Add = (kind: FindingKind, title: string, detail: string) => void;
+/** `about` is what the problem is about, when that is more than its text says. */
+type Add = (kind: FindingKind, title: string, detail: string, about?: unknown) => void;
 type Value = (field: string) => string | null;
 
+/** What a person still has to read in this document. */
+export const unread = (line: Pick<Line, "requirement" | "readings">, doc: CaseDocument) =>
+  wantedFields(line.requirement, doc).filter((field) => {
+    const found = line.readings.filter((r) => r.documentId === doc.id && r.field === field);
+    return found.length === 0 || !found.every(usable);
+  });
+
+/** The line cannot go on until every value is read, so the first problem is enough here. The screen lists them all. */
 function checkReadings(requirement: Requirement, documents: CaseDocument[], readings: Reading[], add: Add) {
   for (const doc of documents) {
-    for (const field of wantedFields(requirement, doc)) {
-      const found = readings.filter((r) => r.documentId === doc.id && r.field === field);
-      if (found.length === 0) {
-        add("unreadable", `${requirement.title}: could not read it`, `The ${label(field)} was not found in "${doc.title}". A person needs to read it.`);
-        return;
-      }
-      if (found.some((r) => !r.grounded)) {
-        add("unreadable", `${requirement.title}: reading not trusted`, `The words the AI quoted from "${doc.title}" do not show the ${label(field)}. A person needs to read it.`);
-        return;
-      }
-    }
+    const [field] = unread({ requirement, readings }, doc);
+    if (!field) continue;
+    const bad = readings.find((r) => r.documentId === doc.id && r.field === field && !usable(r));
+    if (!bad) add("unreadable", `${requirement.title}: could not read it`, `The ${label(field)} was not found in "${doc.title}". A person needs to read it.`);
+    else if (!bad.grounded) add("unreadable", `${requirement.title}: reading not trusted`, `The words the AI quoted from "${doc.title}" do not show the ${label(field)}. A person needs to read it.`);
+    else add("unreadable", `${requirement.title}: reading cannot be used`, `The ${label(field)} was read as "${bad.value}" from the words "${bad.quote}". The rules cannot use that. A person needs to read it.`);
+    return;
   }
 }
 
@@ -333,11 +378,25 @@ interface DocumentContext {
 function checkDocument({ file, requirement, documents, value, readings, location, today }: DocumentContext, add: Add) {
   switch (requirement.shape) {
     case "statement": {
-      const signed = value("attestation_date");
-      if (!signed || !isDate(signed)) {
-        add("missing", `${requirement.title} is not signed`, "The statement that everything is correct has no signature date.");
+      const { subject } = file.record;
+      const signed = value("attestation_date")!;
+      if (signed > today) {
+        add("missing", `${requirement.title}: the signature date is in the future`, `It is dated ${longDate(signed)}. Ask for one signed and dated correctly.`);
       } else if (daysBetween(signed, today) > requirement.maxAgeDays!) {
         add("out_of_date", `${requirement.title} needs a new signature`, `Signed ${longDate(signed)}, more than ${requirement.maxAgeDays} days ago.`);
+      }
+      checkName(value(subject.kind === "practitioner" ? "full_name" : "legal_name")!, subject, "application", add);
+      if (subject.kind === "organization") {
+        const listed = readings.filter((r) => r.field === "owner").map((r) => readOwner(r.value)!);
+        const differences = [
+          ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => `${o.name} is on the form and not in the profile.`),
+          ...subject.owners.flatMap((known) => {
+            const form = listed.find((o) => same(o.name, known.name));
+            if (!form) return [`${known.name} is in the profile and not on the form.`];
+            return form.share === known.share ? [] : [`${known.name} has ${form.share}% on the form and ${known.share}% in the profile.`];
+          }),
+        ];
+        if (differences.length > 0) add("mismatch", "Owners differ", `${differences.join(" ")} Everyone on either list is checked against the exclusion list.`);
       }
       return;
     }
@@ -349,14 +408,19 @@ function checkDocument({ file, requirement, documents, value, readings, location
     }
     case "cover": {
       if (documents[0]?.kind === "federal_tort_letter") {
+        const employer = value("covered_employer")!;
+        if (location && !same(employer, location.name)) {
+          add("mismatch", "The letter is from another employer", `It covers work at ${employer}. This line is about ${location.name}.`);
+        }
         add("tort_cover", "Federal tort cover instead of a policy", `${location?.name ?? "This employer"} relies on the Federal Tort Claims Act. It covers employees for work inside the program's federal contract. The plan has to accept it in place of a policy.`);
         return;
       }
       const expires = value("policy_expires")!;
       if (expires < today) add("expired", `${requirement.title} has ended`, `The document shows it ended ${longDate(expires)}.`);
-      else if (money(value("per_claim")!) < PLAN.minimumCover.perClaim || money(value("aggregate")!) < PLAN.minimumCover.aggregate) {
+      if (money(value("per_claim")!) < PLAN.minimumCover.perClaim || money(value("aggregate")!) < PLAN.minimumCover.aggregate) {
         add("mismatch", `${requirement.title} is below the plan's minimum`, `The document shows ${value("per_claim")} per claim and ${value("aggregate")} a year.`);
       }
+      checkName(value("insured_name")!, file.record.subject, "certificate", add);
       return;
     }
     case "credential": {
@@ -382,10 +446,12 @@ interface AnswerContext {
   today: string;
 }
 
+/** Goes through the whole answer and raises everything, so that settling one problem can never hide another. */
 function checkAnswer({ file, requirement, check, value, documents, targetName, today }: AnswerContext, add: Add) {
   const source = SOURCE_NAMES[check.source];
+  const next = requirement.shape === "credential" ? "Ask again, or check by hand and record how." : "Ask again.";
   if (check.outcome === "down" || !check.answer) {
-    add("source_down", `${source} did not answer`, `Asked on ${longDate(check.checkedOn)}. No answer is not a pass. Try again, or check by hand and record how.`);
+    add("source_down", `${source} did not answer`, `Asked on ${longDate(check.checkedOn)}. No answer is not a pass. ${next}`);
     return;
   }
   const age = daysBetween(check.checkedOn, today);
@@ -397,70 +463,102 @@ function checkAnswer({ file, requirement, check, value, documents, targetName, t
   const { answer } = check;
   const { subject } = file.record;
   const who = targetName && requirement.per === "owner" ? targetName : subject.name;
+  const unclear = (what: string) => add("unclear", `${source}: the answer is not complete`, `${what} ${next}`);
 
+  if (typeof answer.found !== "boolean") {
+    unclear(`It does not say whether there is a record for ${who}.`);
+    return;
+  }
   if (requirement.shape === "list") {
-    if (answer.found) {
-      const match = answer.matches?.[0];
-      add("possible_match", `Possible match on the ${source}`, `The list has ${match?.name ?? "this name"}. ${match?.text ?? ""} A name is not proof. Someone has to compare the Social Security number.`.replace(/\s+/g, " "));
+    const matches = answer.matches?.length ? answer.matches : answer.found ? [{ name: who, text: "" }] : [];
+    for (const match of matches) {
+      add("possible_match", `Possible match on the ${source}`, `The list has ${match.name}. ${match.text} A name is not proof. Someone has to compare the Social Security number.`.replace(/\s+/g, " "), match);
     }
-    return;
-  }
-  if (requirement.shape === "discipline") {
-    const action = answer.actions?.[0];
-    if (action) {
-      add("board_action", "A board has acted on a license", `${longDate(action.on)}: ${action.text}`);
-      const told = last(file.readings.filter((r) => r.field === "discipline_disclosed" && r.grounded));
-      if (file.record.reason !== "monitoring" && told?.value.toLowerCase() !== "yes") {
-        add("not_disclosed", "The application says there was no discipline", `The application says: "${told?.quote ?? "nothing"}" The ${source} shows otherwise.`);
-      }
-      if (answer.name) checkName(answer.name, subject, source, add);
-    }
-    return;
-  }
-  if (requirement.shape === "performance") return; // Nothing here is right or wrong by rule. A person reads it.
-  if (requirement.shape === "claims") {
-    const report = answer.actions?.[0];
-    // The content stays inside the result, where every opening is logged. A finding is copied into the log, so it only says there is something.
-    if (report) add("claims_history", "Report in the Data Bank", `There is a report from ${longDate(report.on)}. Open the result to read it.`);
     return;
   }
   if (requirement.shape === "accreditation") {
-    if (answer.found && answer.expires && answer.expires >= today) return;
-    const surveyed = value("survey_date");
-    if (surveyed && isDate(surveyed) && addMonths(surveyed, PLAN.surveyAcceptedForMonths) >= today) {
-      add("accreditation_lapsed", "Accreditation has lapsed", `${answer.detail ?? "It is not current."} A government survey finished ${longDate(surveyed)}, inside the ${PLAN.surveyAcceptedForMonths}-month limit. It says: "${value("survey_result")}."`);
-    } else {
-      add("missing", "Accreditation has lapsed and there is no recent survey", "Ask for a government survey report from the last 36 months, or arrange a visit.");
-    }
+    checkAccreditation(answer, { source, value, today, unclear, add });
+    if (answer.found) checkWhose(answer, { requirement, subject, source, unclear, add });
+    return;
+  }
+  if (!answer.found) {
+    add("not_found", `${source} has no record`, `Nothing found for ${who}. Check the name and number first. ${next}`);
     return;
   }
 
-  // Credentials and identity: the record exists, is in effect, and is the same one the applicant gave us.
-  if (!answer.found) {
-    add("not_found", `${source} has no record`, `Nothing found for ${who}. Check the number, then ask again or check by hand.`);
-    return;
+  // Is it in effect? A board can also put a status on a discipline record.
+  const inEffect = MUST_BE_IN_EFFECT.has(requirement.id);
+  if (answer.status && !ACTIVE.test(answer.status)) {
+    const kind = inEffect && !LIMITED.test(answer.status) ? "not_in_effect" : "board_action";
+    add(kind, `${requirement.title}: ${answer.status.toLowerCase()}`, answer.detail ?? `According to the ${source}.`, [answer.status, answer.detail]);
+  } else if (!answer.status && (requirement.shape === "credential" || requirement.shape === "identity")) {
+    unclear("There is a record, but it does not say whether it is in effect.");
   }
-  if (answer.status && NOT_IN_EFFECT.test(answer.status)) {
-    add("board_action", `${requirement.title} is ${answer.status.toLowerCase()}`, answer.detail ?? `According to the ${source}.`);
-    return;
+  if (answer.expires && !isDate(answer.expires)) {
+    unclear(`It gives the end date as "${answer.expires}", which is not a date the rules can use.`);
+  } else if (answer.expires && answer.expires < today) {
+    add(inEffect ? "not_in_effect" : "expired", `${requirement.title} has expired`, `The ${source} shows it ended ${longDate(answer.expires)}. If it was renewed, ask again.`);
   }
-  if (answer.expires && answer.expires < today) {
-    add("expired", `${requirement.title} has expired`, `The ${source} shows it ended ${longDate(answer.expires)}.`);
-    return;
+
+  if (requirement.shape === "discipline") {
+    if (!answer.actions) unclear("It does not say whether any board has acted.");
+    for (const action of answer.actions ?? []) add("board_action", "A board has acted on a license", `${longDate(action.on)}: ${action.text}`, action);
+    if (file.record.reason !== "monitoring") compareDisclosure(file, answer, source, add);
   }
+  if (requirement.shape === "claims") {
+    const reports = answer.actions?.length ?? 0;
+    if (!answer.actions) unclear("It does not say whether there are any reports.");
+    // The content stays inside the result, where every opening is logged. A finding is copied into the log, so it only says there is something.
+    if (reports > 0) add("claims_history", reports === 1 ? "Report in the Data Bank" : `${reports} reports in the Data Bank`, "Open the result to read what it says.", answer.actions);
+  }
+  // Nothing in the plan's own record is right or wrong by rule. A person reads it, so there has to be something to read.
+  if (requirement.shape === "performance" && !answer.detail) unclear("It holds nothing to read.");
+
   const given = documents.length > 0 ? value(requirement.fields.find((f) => /number|npi|ccn/.test(f)) ?? "") : null;
-  if (given && answer.number && plain(given) !== plain(answer.number)) {
-    add("mismatch", `${requirement.title}: numbers differ`, `The document says ${given}. The ${source} says ${answer.number}.`);
-  } else if (answer.name) {
-    checkName(answer.name, subject, source, add);
+  if (given && !answer.number) unclear("It gives no number, so nothing ties this record to the one in the document.");
+  else if (given && !same(given, answer.number!)) add("mismatch", `${requirement.title}: numbers differ`, `The document says ${given}. The ${source} says ${answer.number}.`);
+  checkWhose(answer, { requirement, subject, source, unclear, add });
+}
+
+type Subject = CaseFile["record"]["subject"];
+
+function checkAccreditation(answer: SourceAnswer, { source, value, today, unclear, add }: { source: string; value: Value; today: string; unclear: (what: string) => void; add: Add }) {
+  if (answer.found && /^(active|accredited)$/i.test(answer.status ?? "")) {
+    if (!answer.expires || !isDate(answer.expires)) return unclear("It gives no end date the rules can use.");
+    if (answer.expires >= today) return;
+  }
+  const title = !answer.status || /^(active|accredited|lapsed|expired)$/i.test(answer.status) ? "Accreditation has lapsed" : `Accreditation: ${answer.status.toLowerCase()}`;
+  const says = answer.detail ?? (answer.found ? "It is not current." : `The ${source} has no record.`);
+  const surveyed = value("survey_date");
+  if (surveyed && surveyed <= today && addMonths(surveyed, PLAN.surveyAcceptedForMonths) >= today) {
+    add("accreditation_lapsed", title, `${says} A government survey finished ${longDate(surveyed)}, inside the ${PLAN.surveyAcceptedForMonths}-month limit. It says: "${value("survey_result")}."`);
+  } else {
+    add("missing", `${title}, and there is no recent survey`, `${says} Ask for a government survey report from the last ${PLAN.surveyAcceptedForMonths} months.`);
   }
 }
 
-function checkName(name: string, subject: CaseFile["record"]["subject"], source: string, add: Add) {
-  const known = [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].map(plain);
-  if (!known.includes(plain(name))) {
-    add("mismatch", "Names differ", `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same person.`);
-  }
+/** What the applicant told us about discipline, next to what the boards show. Both directions matter. */
+function compareDisclosure(file: CaseFile, answer: SourceAnswer, source: string, add: Add) {
+  const told = last(onForm(file, "discipline_disclosed"));
+  const saidYes = told?.value.toLowerCase() === "yes";
+  const shown = (answer.actions?.length ?? 0) > 0;
+  if (shown && !saidYes) add("not_disclosed", "The application says there was no discipline", `The application says: "${told?.quote ?? "nothing"}" The ${source} shows otherwise.`);
+  if (!shown && saidYes) add("disclosed", "The applicant reports discipline that no board shows", `The application says: "${told.quote}" The ${source} has nothing. Ask what happened, and where.`);
+}
+
+/** Is this record about the person or facility on this file? */
+function checkWhose(answer: SourceAnswer, { requirement, subject, source, unclear, add }: { requirement: Requirement; subject: Subject; source: string; unclear: (what: string) => void; add: Add }) {
+  if (!answer.name) unclear("It does not say whose record it is.");
+  else if (requirement.restricted) {
+    // The name is part of a restricted result, so it stays there too.
+    if (!knownAs(answer.name, subject)) add("mismatch", "Names differ", `The ${source} has another name. Open the result to compare it with ${subject.name}.`, answer.name);
+  } else checkName(answer.name, subject, source, add);
+}
+
+const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => same(known, name));
+
+function checkName(name: string, subject: Subject, source: string, add: Add) {
+  if (!knownAs(name, subject)) add("mismatch", "Names differ", `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.`);
 }
 
 /** The first gap longer than the limit in the last five years. */
@@ -469,7 +567,7 @@ export function findGap(jobs: string[], receivedOn: string): { from: string; to:
   const start = addMonths(receivedOn, -12 * PLAN.workHistoryYears).slice(0, 7);
   const spans: { from: string; to: string }[] = [];
   for (const job of jobs) {
-    const match = /^(\d{4}-\d{2}) to (\d{4}-\d{2}|present)\b/i.exec(job);
+    const match = /^(\d{4}-(?:0[1-9]|1[0-2])) to (\d{4}-(?:0[1-9]|1[0-2])|present)\b/i.exec(job);
     if (!match) return "unreadable";
     spans.push({ from: match[1], to: match[2].toLowerCase() === "present" ? end : match[2] });
   }
@@ -508,49 +606,14 @@ function clockFor(file: CaseFile, lines: Line[], today: string): Clock | null {
   return decide.dueOn < whole.dueOn ? decide : whole;
 }
 
-const LABELS: Record<string, string> = {
-  full_name: "name",
-  legal_name: "legal name",
-  attestation_date: "signature date",
-  discipline_disclosed: "answer about discipline",
-  board_certified: "answer about board certification",
-  prescribes_controlled: "answer about controlled drugs",
-  npi: "NPI number",
-  license_number: "license number",
-  license_state: "state",
-  license_expires: "expiry date",
-  program: "program",
-  completed_on: "completion date",
-  certified_specialty: "specialty",
-  certificate_expires: "expiry date",
-  dea_number: "DEA number",
-  dea_expires: "expiry date",
-  registration_number: "registration number",
-  registration_expires: "expiry date",
-  insured_name: "insured name",
-  per_claim: "limit per claim",
-  aggregate: "yearly limit",
-  policy_expires: "end date",
-  covered_employer: "employer",
-  coverage_basis: "basis for cover",
-  job: "job",
-  owner: "owner",
-  ccn: "Medicare number",
-  accreditor: "accrediting body",
-  accreditation_expires: "expiry date",
-  survey_date: "survey date",
-  survey_result: "survey result",
-};
-
-export const label = (field: string) => LABELS[field] ?? field;
-
-/** Everyone who touched the evidence. None of them may decide the file. */
+/** Everyone who had a hand in the file. None of them may decide it. */
 export function peopleWhoWorkedOn(file: CaseFile): Set<string> {
   return new Set(
     [
       ...file.reviews.map((r) => r.reviewedBy),
       ...file.resolutions.map((r) => r.resolvedBy),
       ...file.checks.map((c) => c.checkedBy),
+      ...file.requests.map((r) => r.sentBy),
       ...file.readings.filter((r) => r.readBy === "person").map((r) => r.reader),
     ].filter((id): id is string => id !== null),
   );

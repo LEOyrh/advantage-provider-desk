@@ -33,6 +33,39 @@ Claude Code wrote most of this code. This page lists the mistakes that were caug
 
 The order matters. If the instructions had been fixed first, the model would have been right and the hole in the check would still be there.
 
+## A second one: the license that was "Inactive"
+
+**What happened.** The rules stopped a license that was "Suspended", "Revoked" or "Surrendered". A board that answered "Inactive", or gave no status at all, got a pass. A facility whose state license was revoked could also be approved by the committee, because only a practitioner's license could rule out approval.
+
+**How it showed up.** Reading the rules engine again after all 73 tests passed. Every test used a word that was on the list, so no test could see what was missing from it.
+
+**The change.** The list was turned around. Only "Active" passes. Any other word goes to a person, including one nobody has seen before.
+
+**How it was checked.** Tests first: ten of the new ones failed on the old code, and all of them pass on the new code. Then `npm run break` puts the old behavior back and expects red.
+
+That script breaks each safeguard in turn and runs the tests. Its first full run caught 35 of 36. The one it missed was a database rule, that a name match needs an identity check. The rule worked, but no test would have noticed if someone had removed it. Now one does.
+
+## A third one: a separate reviewer found what 85 passing tests did not
+
+**What happened.** The rules, the tests and the breaking script were all green: 85 tests, and 37 of 37 broken safeguards noticed. Then a second agent, which had written none of the code, was told to attack it. It found twelve problems, nine of them serious. Three examples:
+
+- The monthly check found a suspended license and told nobody, because that doctor already had a file open. The file could still be approved.
+- Only the first problem on a line was shown. Settling a small one, such as a spelling difference, hid an expired license behind it.
+- The "fingerprint of the evidence" was not made from the record stored with the decision, so comparing the two proved nothing.
+
+It also broke 18 safeguards that were not on the script's list. No test noticed 17 of them.
+
+**Why the tests missed it.** The same agent wrote the code, the tests and the list of things to break. All three had the same blind spots. "37 of 37" was true and meant less than it sounded like.
+
+**The change.** Fixing twelve examples would have left the next one in place, so the fixes went to what the examples had in common:
+
+- An answer from a source has to say everything the rule needs. Anything missing or unclear stops the line.
+- Every problem on a line is raised, and each is settled on its own.
+- A value has to be in a form the rules can compare before any rule may use it.
+- The monthly check puts its answers through the same rules as a file, and adds what is new to a file that is already open.
+
+**How it was checked.** Tests first again: of 41 new ones, 35 failed on the old code. They try every way an answer can fall short on every line of every sample file, instead of one example each. The reviewer's breaks joined the script's list, together with new ones for each new safeguard.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

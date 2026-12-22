@@ -21,6 +21,7 @@ export const toDocument = (paper: Paper): CaseDocument => ({
   target: paper.target,
   body: paper.body,
   receivedOn: paper.receivedOn,
+  requestId: null,
 });
 
 /**
@@ -40,7 +41,7 @@ export function readPaper(paper: Paper): Reading[] {
   }));
 }
 
-export function askSource(file: CaseFile, line: Line, on: string, id: string): SourceCheck {
+export function askSource(file: CaseFile, line: Line, on: string, id: string, askedBy: string | null): SourceCheck {
   const reply = ask({
     source: line.source!,
     requirementId: line.requirement.id,
@@ -59,12 +60,14 @@ export function askSource(file: CaseFile, line: Line, on: string, id: string): S
     checkedOn: on,
     method: "automatic",
     reference: null,
-    checkedBy: null,
+    checkedBy: askedBy,
   };
 }
 
 /** Lines a source can be asked about now. Nothing is asked until the document side is in order. */
 export const canAsk = (line: Line) => line.source !== null && line.state === "check";
+/** The source answered and something is wrong with it. It may have changed since, so a person can ask again. */
+export const canAskAgain = (line: Line) => line.source !== null && line.check !== null && line.state === "settle";
 
 export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[] } {
   const file: CaseFile = {
@@ -93,7 +96,7 @@ export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[
 
   const checkedOn = seed.checkedOn;
   if (checkedOn) {
-    file.checks = evaluate(file, checkedOn).lines.filter(canAsk).map((line, i) => askSource(file, line, checkedOn, `${seed.id}-c${i + 1}`));
+    file.checks = evaluate(file, checkedOn).lines.filter(canAsk).map((line, i) => askSource(file, line, checkedOn, `${seed.id}-c${i + 1}`, null));
     const down = file.checks.filter((c) => c.outcome === "down").length;
     log(checkedOn, "15:10", "system", "checked", `Asked ${file.checks.length} sources.${down ? ` ${down} did not answer.` : ""}`);
   }

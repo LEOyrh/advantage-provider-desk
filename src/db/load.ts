@@ -76,7 +76,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       only,
     ),
     db.query<CaseDocument & { caseId: string }>(
-      `select case_id as "caseId", id, kind, title, target, body, received_on::text as "receivedOn" from ${S}.document ${where} order by seq`,
+      `select case_id as "caseId", id, kind, title, target, body, received_on::text as "receivedOn", request_id as "requestId" from ${S}.document ${where} order by seq`,
       only,
     ),
     db.query<Reading & { caseId: string }>(
@@ -98,12 +98,12 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       only,
     ),
     db.query<ApplicantRequest & { caseId: string }>(
-      `select case_id as "caseId", id, requirement_id as "requirementId", target, message, sent_on::text as "sentOn", due_on::text as "dueOn" from ${S}.applicant_request ${where} order by seq`,
+      `select case_id as "caseId", id, requirement_id as "requirementId", target, message, sent_by as "sentBy", sent_on::text as "sentOn", due_on::text as "dueOn" from ${S}.applicant_request ${where} order by seq`,
       only,
     ),
     db.query<Decision & { caseId: string }>(
       `select case_id as "caseId", outcome, route, decided_by as "decidedBy", decided_on::text as "decidedOn", reason, grounds, review_in_months as "reviewInMonths",
-              votes_for as "votesFor", votes_against as "votesAgainst", fairness_reviewer as "fairnessReviewer", evidence_hash as "evidenceHash"
+              votes_for as "votesFor", votes_against as "votesAgainst", fairness_reviewer as "fairnessReviewer", evidence, evidence_hash as "evidenceHash"
        from ${S}.decision ${where}`,
       only,
     ),
@@ -118,16 +118,21 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
     requests: group<ApplicantRequest, "caseId">(requests, "caseId"),
     decisions: group<Decision, "caseId">(decisions, "caseId"),
   };
-  return cases.map((c) => ({
-    record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject: subjects.get(c.providerId)! },
-    documents: by.documents.get(c.id) ?? [],
-    readings: by.readings.get(c.id) ?? [],
-    checks: by.checks.get(c.id) ?? [],
-    reviews: by.reviews.get(c.id) ?? [],
-    resolutions: by.resolutions.get(c.id) ?? [],
-    requests: by.requests.get(c.id) ?? [],
-    decision: by.decisions.get(c.id)?.[0] ?? null,
-  }));
+  return cases.map((c) => {
+    const decision = by.decisions.get(c.id)?.[0] ?? null;
+    // A decided file keeps the profile it was decided on. The provider's own profile can change after that.
+    const subject = decision?.evidence.record?.subject ?? subjects.get(c.providerId)!;
+    return {
+      record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject },
+      documents: by.documents.get(c.id) ?? [],
+      readings: by.readings.get(c.id) ?? [],
+      checks: by.checks.get(c.id) ?? [],
+      reviews: by.reviews.get(c.id) ?? [],
+      resolutions: by.resolutions.get(c.id) ?? [],
+      requests: by.requests.get(c.id) ?? [],
+      decision,
+    };
+  });
 }
 
 export interface Membership {
