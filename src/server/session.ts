@@ -7,12 +7,13 @@ import { getDb } from "@/db/client";
 import { loadPeople } from "@/db/load";
 import type { Person } from "@/domain/types";
 import type { Context } from "./commands";
+import { currentAccount } from "./desk";
 import { findWorkspace } from "./workspace";
 
 /**
- * Who is asking, and in which workspace. There is no login in this demo: a random id in a cookie opens a private
- * copy of made-up data, and the person picks who to act as. A real version replaces this one file with the plan's
- * sign-in. Everything behind it already takes the person from here and nowhere else.
+ * Who is asking, and in which workspace. A random id in a cookie opens a private copy of made-up data, and the person
+ * picks who to act as. A desk that belongs to an account also needs that account to be signed in. A real version
+ * replaces this one file with the plan's sign-in. Everything behind it already takes the person from here.
  */
 
 const WORKSPACE = "desk_workspace";
@@ -22,6 +23,8 @@ const options = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV 
 
 export interface Session extends Context {
   people: Person[];
+  /** Does this desk belong to an account? Then it holds something someone signed. */
+  owned: boolean;
 }
 
 export const findSession = cache(async (): Promise<Session | null> => {
@@ -31,9 +34,11 @@ export const findSession = cache(async (): Promise<Session | null> => {
   const db = await getDb();
   const workspace = await findWorkspace(db, id);
   if (!workspace) return null;
+  // Knowing the id is not enough for someone's own desk.
+  if (workspace.accountId !== null && workspace.accountId !== (await currentAccount())?.id) return null;
   const people = await loadPeople(db, workspace.id);
   const person = people.find((p) => p.id === jar.get(ACTING_AS)?.value) ?? people.find((p) => p.id === "nora")!;
-  return { db, workspaceId: workspace.id, person, people, now: workspace.now };
+  return { db, workspaceId: workspace.id, person, people, now: workspace.now, owned: workspace.accountId !== null };
 });
 
 export async function getSession(): Promise<Session> {

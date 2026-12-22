@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { Job } from "@/domain/form";
 import type { CaseReason, Location, Organization, Person, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";
@@ -151,7 +152,7 @@ function fullSet(
   on: string,
   a: {
     signedOn: string;
-    jobs: p.Job[];
+    jobs: Job[];
     license: { number: string; expires: string; board: string; type: string; state?: string };
     program: string;
     completed: string;

@@ -11,7 +11,7 @@ import { CASES, type SeedCase } from "./world";
 
 /** Builds the opening state of every file in memory, using the same rules the app uses. */
 
-export const AI_READER = `${recorded.model}, prompt ${recorded.promptVersion}`;
+const PROMPTS: Record<string, string> = recorded.prompts;
 
 const RECORDED: Record<string, unknown[]> = recorded.readings;
 
@@ -38,7 +38,7 @@ export function readPaper(paper: Paper): Reading[] {
     id: `${document.id}-r${i + 1}`,
     documentId: document.id,
     readBy: "ai",
-    reader: AI_READER,
+    reader: `${recorded.model}, prompt ${PROMPTS[paper.key]}`,
   }));
 }
 
@@ -92,7 +92,7 @@ export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[
     "14:03",
     "system",
     "read",
-    `Read ${file.readings.length} values from ${file.documents.length} documents (${AI_READER}).${refused ? ` ${refused} not trusted, because the quote does not show the value.` : ""}`,
+    `Read ${file.readings.length} values from ${file.documents.length} documents (${recorded.model}).${refused ? ` ${refused} not trusted, because the quote does not show the value.` : ""}`,
   );
 
   const checkedOn = seed.checkedOn;

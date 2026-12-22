@@ -11,7 +11,7 @@ const list = (title: string, misses: Miss[]) => {
   for (const m of misses) console.log(`  ${m.paper} ${m.field}: document says "${m.expected}", model said ${m.got === null ? "nothing" : `"${m.got}"`}`);
 };
 
-console.log(`Model ${recorded.model}, prompt ${recorded.promptVersion}, run on ${recorded.ranOn}`);
+console.log(`Model ${recorded.model}, prompts ${[...new Set(Object.values(recorded.prompts))].sort().join(" and ")}, last run on ${recorded.ranOn}`);
 console.log(`${result.documents} documents, ${result.values} values, ${result.correct} right and backed by a quote`);
 list("Left out", result.missed);
 list("Wrong, stopped by the quote check", result.caught);

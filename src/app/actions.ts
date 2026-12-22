@@ -41,7 +41,8 @@ async function finish(work: Promise<Result>): Promise<Result> {
 }
 
 export async function openDemo(): Promise<void> {
-  if (!(await findSession())) {
+  const session = await findSession();
+  if (!session || session.owned) {
     const db = await getDb();
     const from = await visitorMark();
     if (!(await workspaces.hasRoom(db, from))) redirect("/?busy=1");
@@ -50,8 +51,10 @@ export async function openDemo(): Promise<void> {
   redirect("/queue");
 }
 
+/** Never for a desk that belongs to an account: what someone signed is not a sample to throw away. */
 export async function startOver(): Promise<void> {
   const session = await getSession();
+  if (session.owned) redirect("/queue");
   await rememberWorkspace(await workspaces.startOver(session.db, session.workspaceId, await visitorMark()));
   redirect("/queue");
 }

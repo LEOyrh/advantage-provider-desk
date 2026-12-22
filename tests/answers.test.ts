@@ -178,7 +178,7 @@ describe("what the applicant wrote", () => {
       }
     }
     expect([...seen].sort()).toEqual(
-      ["accreditation_expires", "aggregate", "attestation_date", "board_certified", "certificate_expires", "completed_on", "dea_expires", "discipline_disclosed", "license_expires", "per_claim", "policy_expires", "prescribes_controlled", "registration_expires", "survey_date"].sort(),
+      ["accreditation_expires", "aggregate", "attestation_date", "board_certified", "certificate_expires", "completed_on", "dea_expires", "discipline_disclosed", "felony", "illegal_drugs", "license_expires", "per_claim", "policy_expires", "prescribes_controlled", "privileges_lost", "registration_expires", "survey_date", "work_limits"].sort(),
     );
   });
 

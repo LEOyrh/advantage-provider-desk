@@ -3,13 +3,14 @@ import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { PROMPT_VERSION, ReadingsSchema, SYSTEM_PROMPT, fieldsFor, userPrompt } from "../src/extraction/extract";
+import recorded from "../src/extraction/recorded.json";
+import { ReadingsSchema, SYSTEM_PROMPT, fieldsFor, promptVersion, userPrompt } from "../src/extraction/extract";
 import { ALL_PAPERS } from "../src/seed/world";
 
 /**
- * Reads every sample document with the real model and saves exactly what it said to src/extraction/recorded.json.
- * The app replays that file, so the demo needs no key and costs nothing to run. Run this again after changing the
- * prompt, then run `npm run eval`.
+ * Reads the sample documents with the real model and saves exactly what it said to src/extraction/recorded.json.
+ * The app replays that file, so the demo needs no key and costs nothing to run. Without a name it reads those whose
+ * prompt has changed. With a kind, such as `application`, or `all`, it reads those again. Then run `npm run eval`.
  *
  * It uses the Claude command line tool with every tool switched off, so the model can only answer.
  */
@@ -43,8 +44,10 @@ async function read(paper: (typeof ALL_PAPERS)[number]) {
 }
 
 async function main() {
-  const only = process.argv[2];
-  const papers = ALL_PAPERS.filter((paper) => fieldsFor(paper.kind).length > 0 && (!only || paper.key === only));
+  const which = process.argv[2];
+  const before: Record<string, string> = recorded.prompts;
+  const readable = ALL_PAPERS.filter((paper) => fieldsFor(paper.kind).length > 0);
+  const papers = readable.filter((paper) => (which ? which === "all" || which === paper.kind : before[paper.key] !== promptVersion(paper.kind)));
   const readings: Record<string, z.infer<typeof ReadingsSchema>["readings"]> = {};
   const queue = [...papers];
   await Promise.all(
@@ -55,10 +58,15 @@ async function main() {
       }
     }),
   );
-  if (only) return console.log(JSON.stringify(readings, null, 2));
-  const sorted = Object.fromEntries(papers.map((paper) => [paper.key, readings[paper.key]]));
-  const recorded = { model: MODEL, promptVersion: PROMPT_VERSION, ranOn: new Date().toISOString().slice(0, 10), readings: sorted };
-  await writeFile("src/extraction/recorded.json", `${JSON.stringify(recorded, null, 2)}\n`);
+  if (papers.length === 0) return console.log("Every reading is up to date.");
+  const all: typeof readings = { ...recorded.readings, ...readings };
+  const result = {
+    model: MODEL,
+    ranOn: new Date().toISOString().slice(0, 10),
+    prompts: Object.fromEntries(readable.map((paper) => [paper.key, readings[paper.key] ? promptVersion(paper.kind) : before[paper.key]])),
+    readings: Object.fromEntries(readable.map((paper) => [paper.key, all[paper.key]])),
+  };
+  await writeFile("src/extraction/recorded.json", `${JSON.stringify(result, null, 2)}\n`);
 }
 
 main().catch((error) => {

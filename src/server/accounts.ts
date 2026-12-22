@@ -51,7 +51,7 @@ export interface Desk {
 }
 
 type Ask = "sign_up_asked" | "link_asked" | "reset_asked";
-type Event = Ask | "mail_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "deleted";
+type Event = Ask | "mail_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
 /** What the account page can show. A try that nothing came of was a wrong password. */
 export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "deleted"> | "wrong_password";
 
@@ -118,7 +118,7 @@ interface Tries {
 
 async function tries({ db, addressMark }: Desk, mark: string): Promise<Tries> {
   const [n] = await db.query<Tries>(
-    `with entered as (select coalesce(max(id), 0) as last from credentialing.account_event where email_mark = $1 and what in ('signed_in', 'password_changed')),
+    `with entered as (select coalesce(max(id), 0) as last from credentialing.account_event where email_mark = $1 and what in ('signed_in', 'password_changed', 'password_confirmed')),
      try as (
        select email_mark = $1 and id > last as mine, address_mark = $2 as here, at > now() - make_interval(mins => $3::int) as recent,
               exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused') as refused
@@ -388,19 +388,26 @@ export async function recentActivity(desk: Desk, account: Account): Promise<{ id
   );
 }
 
-/** Asks for the password again, so a computer left open is not enough. The log stays, and names nobody. */
+/** The password of someone who is signed in, once more, so a computer left open is not enough. Guesses count as anywhere else. */
+export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Result | null }> {
+  const counted = await countTry(desk, emailMark(desk.secret, account.email));
+  if (counted.stop) return counted;
+  try {
+    await desk.auth.api.verifyPassword({ body: { password }, headers: desk.headers });
+    return counted;
+  } catch (error) {
+    codeOf(error);
+    return { ...counted, stop: refusal("That is not your password.") };
+  }
+}
+
+/** The log stays, and names nobody. */
 export async function deleteAccount(desk: Desk, password: string): Promise<Result> {
   const account = await findAccount(desk);
   if (!account) return refusal("You were signed out. Sign in and try again.");
   const mark = emailMark(desk.secret, account.email);
-  const { tried, stop } = await countTry(desk, mark);
+  const { tried, stop } = await checkPassword(desk, account, password);
   if (stop) return stop;
-  try {
-    await desk.auth.api.verifyPassword({ body: { password }, headers: desk.headers });
-  } catch (error) {
-    codeOf(error);
-    return refusal("That is not your password.");
-  }
   await desk.auth.api.signOut({ headers: desk.headers });
   await desk.db.query("delete from credentialing.one_time_code where value = $1", [account.id]);
   await desk.db.query("delete from credentialing.account where id = $1", [account.id]);

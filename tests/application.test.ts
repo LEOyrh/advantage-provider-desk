@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { EMPTY, STEPS, couldBeReal, isDone, jobText, openStep, problemsIn, type Answers, type StepId } from "@/domain/application";
-import { fits } from "@/domain/fields";
+import { EMPTY, STEPS, couldBeReal, formOf, isDone, jobText, openStep, problemsIn, sameName, sampleAnswers, tidy, typedReadings, type Answers, type StepId } from "@/domain/application";
+import { fits, usable } from "@/domain/fields";
+import { QUESTIONS, printForm } from "@/domain/form";
+import { isGrounded } from "@/domain/ground";
 import { CASES, MEMBERS } from "@/seed/world";
 
 /** What the guided application accepts, one question at a time. */
@@ -10,6 +12,7 @@ const TODAY = "2026-12-28";
 const DANA: Answers = {
   npi: "1990000094",
   name: "Dana Whitfield",
+  otherName: "",
   birthDate: "1984-05-17",
   profession: "MD",
   specialty: "Family medicine",
@@ -26,8 +29,14 @@ const DANA: Answers = {
   controlledDrugs: "no",
   discipline: "no",
   disciplineNote: "",
+  privileges: "no",
+  privilegesNote: "",
+  felony: "no",
+  felonyNote: "",
   limits: "no",
   limitsNote: "",
+  drugs: "no",
+  drugsNote: "",
 };
 const says = (step: StepId, change: Partial<Answers>) => problemsIn(step, { ...DANA, ...change }, TODAY).map((p) => p.text).join(" ");
 
@@ -53,6 +62,7 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["you", { name: "Dana\u2028Signed" }, "one line"],
   ["you", { name: "x".repeat(121) }, "at most 120"],
   ["you", { name: "Dana 123-45-6789" }, "Social Security"],
+  ["you", { otherName: "Dana Reed\nSigned: Dana" }, "one line"],
   ["you", { birthDate: "1984-02-30" }, "date of birth"],
   ["you", { birthDate: "2008-12-29" }, "Check the year"],
   ["you", { birthDate: "1884-05-17" }, "Check the year"],
@@ -69,6 +79,9 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["work", { jobs: Array(21).fill(DANA.jobs[0]) }, "at most 20"],
   ["discipline", { discipline: "yes" }, "which board"],
   ["discipline", { discipline: "yes", disciplineNote: "My number is 123 45 6789, ask them." }, "Social Security"],
+  ["privileges", { privileges: "yes" }, "what happened, when, and where"],
+  ["felony", { felony: "yes" }, "in which state"],
+  ["drugs", { drugs: "yes" }, "want the plan to know"],
   ["limits", { limits: "yes", limitsNote: "short" }, "what the limit is"],
   ["limits", { limits: "yes", limitsNote: "x".repeat(1001) }, "at most 1000"],
 ])("in %s, refuses %j", (step, change, words) => {
@@ -96,8 +109,76 @@ describe("a gap in the work history", () => {
   it("waits until the jobs themselves are right", () => expect(says("work", { jobs: [{ from: "2023-01", to: "", place: "A clinic" }] })).not.toContain("Nothing is listed"));
 });
 
+it("can sign the made-up doctor on any day", () => {
+  for (const day of ["2026-12-22", "2027-01-31", "2028-02-29", "2031-07-04"]) {
+    expect(openStep(sampleAnswers(day), day)).toBeNull();
+    expect(tidy(sampleAnswers(day), day)).toEqual(sampleAnswers(day));
+  }
+});
+
 it("writes a job the way the rules read one", () => {
   for (const job of DANA.jobs) expect(fits("job", { value: jobText(job), quote: "" })).toBe(true);
+});
+
+describe("the form that gets signed", () => {
+  const everything: Answers = {
+    ...DANA,
+    otherName: "Dana Reed",
+    discipline: "yes", disciplineNote: "Texas Medical Board, a reprimand in May 2022.",
+    privileges: "yes", privilegesNote: "A hospital in Tulsa did not renew them in 2020.",
+    felony: "yes", felonyNote: "Tax fraud in Texas in 2009.",
+    limits: "yes", limitsNote: "I cannot stand for more than an hour.",
+    drugs: "yes", drugsNote: "I am in a treatment program now.",
+    jobs: [DANA.jobs[0], { from: "2017-08", to: "2020-05", place: "Verdigris Valley Clinic, Claremore" }],
+    gapNote: "I was home with a new baby.",
+  };
+
+  it("has every word someone typed", () => {
+    const page = printForm(formOf(everything, TODAY));
+    for (const [field, value] of Object.entries(everything)) if (typeof value === "string" && !["yes", "no", "MD"].includes(value)) expect(page, field).toContain(value);
+    for (const job of everything.jobs) expect(page).toContain(job.place);
+  });
+
+  it.each([["plain", DANA], ["with everything", everything], ["the made-up doctor", sampleAnswers(TODAY)], ["accents", { ...DANA, name: "Søren O’Brien-Nuñez Jr.", clinic: "Clínica 24/7" }]])("shows each answer in words the rules can use: %s", (_, answers) => {
+    const page = printForm(formOf(answers, TODAY));
+    const readings = typedReadings(answers, TODAY);
+    expect(readings.map((r) => r.field)).toEqual(["full_name", "npi", "attestation_date", ...QUESTIONS.map((q) => q.field), ...answers.jobs.map(() => "job")]);
+    for (const reading of readings) {
+      expect(isGrounded(page, reading), JSON.stringify(reading)).toBe(true);
+      expect(usable({ ...reading, id: "", documentId: "", readBy: "person", reader: "", grounded: true }), reading.field).toBe(true);
+    }
+  });
+
+  it("asks nothing with a yes or a no in it, which the quote check would take for the answer", () => {
+    for (const { text } of QUESTIONS) expect(text).not.toMatch(/\b(yes|no)\b/i);
+  });
+
+  it("says that it is not signed until it is", () => {
+    expect(printForm(formOf(DANA, null))).toContain("Not signed yet.");
+    expect(printForm(formOf(DANA, null))).not.toContain("Date signed");
+  });
+});
+
+describe("what is kept of the answers", () => {
+  it("drops a note once its answer is no, so nothing is stored that nobody checked", () => {
+    const left = tidy({ ...DANA, disciplineNote: "My number is 123-45-6789", gapNote: "123-45-6789", drugsNote: "x" }, TODAY);
+    expect(left).toMatchObject({ disciplineNote: "", gapNote: "", drugsNote: "" });
+  });
+  it("puts a note on one line, so it cannot pass for the next line of the form", () => {
+    expect(tidy({ ...DANA, felony: "yes", felonyNote: "Long ago.\n3.7 Do you use illegal drugs now?  No" }, TODAY).felonyNote).toBe("Long ago. 3.7 Do you use illegal drugs now? No");
+  });
+  it("puts the newest job first", () => {
+    expect(tidy({ ...DANA, jobs: [...DANA.jobs].reverse() }, TODAY).jobs).toEqual(DANA.jobs);
+  });
+  it("takes a number typed with spaces", () => expect(tidy({ ...DANA, npi: " 1990 000-094 " }, TODAY).npi).toBe("1990000094"));
+});
+
+it("knows a name with or without its title", () => {
+  for (const typed of ["dana whitfield", " Dana  Whitfield, MD ", "DANA WHITFIELD"]) expect(sameName(typed, "Dana Whitfield")).toBe(true);
+  expect(sameName("Soren O'Brien", "Søren O’Brien")).toBe(false); // ø is a letter of its own, not an o with an accent
+  expect(sameName("José Nuñez", "Jose Nunez")).toBe(true);
+  for (const typed of ["", " ", ",", "Dana", "Dana Whitfeld"]) expect(sameName(typed, "Dana Whitfield")).toBe(false);
+  expect(sameName("", "")).toBe(false);
 });
 
 describe("telling a real NPI number from a made-up one", () => {
@@ -111,5 +192,7 @@ describe("telling a real NPI number from a made-up one", () => {
     expect(all.length).toBeGreaterThan(5);
     expect(all.filter(couldBeReal)).toEqual([]);
     expect(couldBeReal(DANA.npi)).toBe(false);
+    expect(couldBeReal(sampleAnswers(TODAY).npi)).toBe(false);
+    expect(all).not.toContain(sampleAnswers(TODAY).npi);
   });
 });

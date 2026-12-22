@@ -9,7 +9,9 @@ import type { DocumentKind } from "@/domain/types";
  * whether someone should be approved.
  */
 
-export const PROMPT_VERSION = "2026-12-21.2";
+/** The fields are part of the prompt, so a new field makes a new version for that kind of document only. */
+const CHANGED: Partial<Record<DocumentKind, string>> = { application: "2026-12-22.1" };
+export const promptVersion = (kind: DocumentKind) => CHANGED[kind] ?? "2026-12-21.2";
 
 /**
  * What each field means. This text goes to the model, so it is part of the prompt version.
@@ -24,6 +26,10 @@ const FIELDS: Partial<Record<DocumentKind, Record<string, string>>> = {
     discipline_disclosed: "Answer to the question about action by a licensing board: yes or no.",
     board_certified: "Answer to the question about specialty board certification: yes or no.",
     prescribes_controlled: "Answer to the question about prescribing controlled drugs: yes or no.",
+    privileges_lost: "Answer to the question about privileges at a hospital or clinic: yes or no.",
+    felony: "Answer to the question about a felony conviction: yes or no.",
+    work_limits: "Answer to the question about anything that limits the ability to do the work safely: yes or no.",
+    illegal_drugs: "Answer to the question about using illegal drugs now: yes or no.",
     job: 'One reading for each job in the work history, written as "YYYY-MM to YYYY-MM at place" or "YYYY-MM to present at place".',
   },
   license: {

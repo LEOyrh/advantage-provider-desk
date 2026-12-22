@@ -186,6 +186,7 @@ export type FindingKind =
   | "board_action"
   | "not_disclosed"
   | "disclosed"
+  | "declared"
   | "claims_history"
   | "possible_match"
   | "license_exemption"

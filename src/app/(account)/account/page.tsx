@@ -20,6 +20,7 @@ const HAPPENED: Record<Activity, string> = {
   timed_out: "Signed out after a break",
   reset_asked: "Someone asked to reset the password",
   password_changed: "Changed the password",
+  password_confirmed: "Entered your password to sign",
   refused: "Refused, after too many in a short time",
 };
 

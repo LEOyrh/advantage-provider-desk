@@ -1,7 +1,58 @@
 {
   "model": "claude-haiku-5-5",
-  "promptVersion": "2026-12-21.2",
   "ranOn": "2026-12-22",
+  "prompts": {
+    "fenwick/application": "2026-12-22.1",
+    "fenwick/license": "2026-12-21.2",
+    "fenwick/training": "2026-12-21.2",
+    "fenwick/board": "2026-12-21.2",
+    "fenwick/dea": "2026-12-21.2",
+    "fenwick/state-drugs": "2026-12-21.2",
+    "fenwick/insurance": "2026-12-21.2",
+    "marsh/application": "2026-12-22.1",
+    "marsh/license": "2026-12-21.2",
+    "marsh/training": "2026-12-21.2",
+    "marsh/board": "2026-12-21.2",
+    "marsh/dea": "2026-12-21.2",
+    "marsh/insurance": "2026-12-21.2",
+    "marsh/state-drugs": "2026-12-21.2",
+    "kessler/application": "2026-12-22.1",
+    "kessler/license": "2026-12-21.2",
+    "kessler/training": "2026-12-21.2",
+    "kessler/board": "2026-12-21.2",
+    "kessler/dea": "2026-12-21.2",
+    "kessler/state-drugs": "2026-12-21.2",
+    "kessler/insurance": "2026-12-21.2",
+    "tillery/application": "2026-12-22.1",
+    "tillery/license": "2026-12-21.2",
+    "tillery/training": "2026-12-21.2",
+    "tillery/board": "2026-12-21.2",
+    "tillery/dea": "2026-12-21.2",
+    "tillery/state-drugs": "2026-12-21.2",
+    "tillery/insurance": "2026-12-21.2",
+    "calloway/application": "2026-12-22.1",
+    "calloway/license": "2026-12-21.2",
+    "calloway/training": "2026-12-21.2",
+    "calloway/board": "2026-12-21.2",
+    "calloway/dea": "2026-12-21.2",
+    "calloway/state-drugs": "2026-12-21.2",
+    "calloway/insurance": "2026-12-21.2",
+    "redbud/ownership": "2026-12-21.2",
+    "redbud/license": "2026-12-21.2",
+    "redbud/medicare": "2026-12-21.2",
+    "redbud/accreditation": "2026-12-21.2",
+    "redbud/survey": "2026-12-21.2",
+    "redbud/insurance": "2026-12-21.2",
+    "arden/application": "2026-12-22.1",
+    "arden/license": "2026-12-21.2",
+    "arden/training": "2026-12-21.2",
+    "arden/board": "2026-12-21.2",
+    "arden/dea": "2026-12-21.2",
+    "arden/state-drugs": "2026-12-21.2",
+    "arden/insurance": "2026-12-21.2",
+    "arden/tort": "2026-12-21.2",
+    "arden/ok-license": "2026-12-21.2"
+  },
   "readings": {
     "fenwick/application": [
       {
@@ -22,7 +73,7 @@
       {
         "field": "discipline_disclosed",
         "value": "no",
-        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine, probation or loss of the license?  No"
       },
       {
         "field": "board_certified",
@@ -33,6 +84,26 @@
         "field": "prescribes_controlled",
         "value": "yes",
         "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "privileges_lost",
+        "value": "no",
+        "quote": "3.4 Has a hospital or clinic ever ended, limited or refused to renew your privileges?  No"
+      },
+      {
+        "field": "felony",
+        "value": "no",
+        "quote": "3.5 Have you ever been convicted of a felony?  No"
+      },
+      {
+        "field": "work_limits",
+        "value": "no",
+        "quote": "3.6 Is there anything that limits your ability to do this work safely, with or without accommodation?  No"
+      },
+      {
+        "field": "illegal_drugs",
+        "value": "no",
+        "quote": "3.7 Do you use illegal drugs now?  No"
       },
       {
         "field": "job",
@@ -151,7 +222,7 @@
       {
         "field": "discipline_disclosed",
         "value": "no",
-        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine, probation or loss of the license?  No"
       },
       {
         "field": "board_certified",
@@ -162,6 +233,26 @@
         "field": "prescribes_controlled",
         "value": "yes",
         "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "privileges_lost",
+        "value": "no",
+        "quote": "3.4 Has a hospital or clinic ever ended, limited or refused to renew your privileges?  No"
+      },
+      {
+        "field": "felony",
+        "value": "no",
+        "quote": "3.5 Have you ever been convicted of a felony?  No"
+      },
+      {
+        "field": "work_limits",
+        "value": "no",
+        "quote": "3.6 Is there anything that limits your ability to do this work safely, with or without accommodation?  No"
+      },
+      {
+        "field": "illegal_drugs",
+        "value": "no",
+        "quote": "3.7 Do you use illegal drugs now?  No"
       },
       {
         "field": "job",
@@ -280,7 +371,7 @@
       {
         "field": "discipline_disclosed",
         "value": "no",
-        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine, probation or loss of the license?  No"
       },
       {
         "field": "board_certified",
@@ -291,6 +382,26 @@
         "field": "prescribes_controlled",
         "value": "yes",
         "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "privileges_lost",
+        "value": "no",
+        "quote": "3.4 Has a hospital or clinic ever ended, limited or refused to renew your privileges?  No"
+      },
+      {
+        "field": "felony",
+        "value": "no",
+        "quote": "3.5 Have you ever been convicted of a felony?  No"
+      },
+      {
+        "field": "work_limits",
+        "value": "no",
+        "quote": "3.6 Is there anything that limits your ability to do this work safely, with or without accommodation?  No"
+      },
+      {
+        "field": "illegal_drugs",
+        "value": "no",
+        "quote": "3.7 Do you use illegal drugs now?  No"
       },
       {
         "field": "job",
@@ -409,7 +520,7 @@
       {
         "field": "discipline_disclosed",
         "value": "no",
-        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine, probation or loss of the license?  No"
       },
       {
         "field": "board_certified",
@@ -420,6 +531,26 @@
         "field": "prescribes_controlled",
         "value": "yes",
         "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "privileges_lost",
+        "value": "no",
+        "quote": "3.4 Has a hospital or clinic ever ended, limited or refused to renew your privileges?  No"
+      },
+      {
+        "field": "felony",
+        "value": "no",
+        "quote": "3.5 Have you ever been convicted of a felony?  No"
+      },
+      {
+        "field": "work_limits",
+        "value": "no",
+        "quote": "3.6 Is there anything that limits your ability to do this work safely, with or without accommodation?  No"
+      },
+      {
+        "field": "illegal_drugs",
+        "value": "no",
+        "quote": "3.7 Do you use illegal drugs now?  No"
       },
       {
         "field": "job",
@@ -538,7 +669,7 @@
       {
         "field": "discipline_disclosed",
         "value": "no",
-        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine, probation or loss of the license?  No"
       },
       {
         "field": "board_certified",
@@ -549,6 +680,26 @@
         "field": "prescribes_controlled",
         "value": "yes",
         "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "privileges_lost",
+        "value": "no",
+        "quote": "3.4 Has a hospital or clinic ever ended, limited or refused to renew your privileges?  No"
+      },
+      {
+        "field": "felony",
+        "value": "no",
+        "quote": "3.5 Have you ever been convicted of a felony?  No"
+      },
+      {
+        "field": "work_limits",
+        "value": "no",
+        "quote": "3.6 Is there anything that limits your ability to do this work safely, with or without accommodation?  No"
+      },
+      {
+        "field": "illegal_drugs",
+        "value": "no",
+        "quote": "3.7 Do you use illegal drugs now?  No"
       },
       {
         "field": "job",
@@ -754,7 +905,7 @@
       {
         "field": "discipline_disclosed",
         "value": "no",
-        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine, probation or loss of the license?  No"
       },
       {
         "field": "board_certified",
@@ -765,6 +916,26 @@
         "field": "prescribes_controlled",
         "value": "yes",
         "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "privileges_lost",
+        "value": "no",
+        "quote": "3.4 Has a hospital or clinic ever ended, limited or refused to renew your privileges?  No"
+      },
+      {
+        "field": "felony",
+        "value": "no",
+        "quote": "3.5 Have you ever been convicted of a felony?  No"
+      },
+      {
+        "field": "work_limits",
+        "value": "no",
+        "quote": "3.6 Is there anything that limits your ability to do this work safely, with or without accommodation?  No"
+      },
+      {
+        "field": "illegal_drugs",
+        "value": "no",
+        "quote": "3.7 Do you use illegal drugs now?  No"
       },
       {
         "field": "job",

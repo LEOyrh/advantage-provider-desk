@@ -12,11 +12,13 @@ import { fits, hint, isList, label } from "@/domain/fields";
 import { isGrounded } from "@/domain/ground";
 import { monthlyQuestions, newToFile, readMonth, sayHit } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
+import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
+import { askRegistry } from "@/sources/registry";
 
 /**
  * Everything a person can do. Each command checks the role, locks the file, evaluates it fresh, makes the change and
@@ -112,12 +114,33 @@ function safeText(text: string, atLeast: number, what: string): string {
 
 const COORDINATOR: Role[] = ["coordinator"];
 
-export const runChecks = (ctx: Context, caseId: string, lineId: string | null) =>
-  onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
+/**
+ * The other sources are simulated, and nothing may be made up about a real person. So a number that could belong to one
+ * goes to the real registry and nowhere else. The registry is asked before the file is locked, because it can be slow.
+ */
+async function askForReal(ctx: Context, caseId: string): Promise<Awaited<ReturnType<typeof askRegistry>> | null> {
+  if (!COORDINATOR.includes(ctx.person.role)) return null;
+  const [row] = await ctx.db.query<{ npi: string }>(
+    "select p.npi from credentialing.credential_case c join credentialing.provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id where c.workspace_id = $1 and c.id = $2",
+    [ctx.workspaceId, caseId],
+  );
+  return row && couldBeReal(row.npi) ? askRegistry(row.npi) : null;
+}
+
+export const runChecks = async (ctx: Context, caseId: string, lineId: string | null) => {
+  const registry = await askForReal(ctx, caseId);
+  return onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
-    const lines = lineId === null ? state.lines.filter(canAsk) : state.lines.filter((line) => line.id === lineId && (canAsk(line) || canAskAgain(line)));
-    must(lines.length > 0, "There is nothing to ask right now.");
-    const checks = lines.map((line) => askSource(file, line, today, randomUUID(), ctx.person.id));
+    const real = couldBeReal(file.record.subject.npi);
+    const asked = lineId === null ? state.lines.filter(canAsk) : state.lines.filter((line) => line.id === lineId && (canAsk(line) || canAskAgain(line)));
+    must(asked.length > 0, "There is nothing to ask right now.");
+    const lines = real ? asked.filter((line) => line.source === "nppes") : asked;
+    must(lines.length > 0, "This NPI number can belong to a real person. The other sources are simulated in this demo, so they are not asked about real people.");
+    const checks = lines.map((line): SourceCheck => {
+      if (!real) return askSource(file, line, today, randomUUID(), ctx.person.id);
+      const answered = registry?.outcome === "answered" ? registry.answer : null;
+      return { id: randomUUID(), requirementId: line.requirement.id, target: line.target, source: "nppes", outcome: answered ? "answered" : "down", answer: answered, checkedOn: today, method: "automatic", reference: null, checkedBy: ctx.person.id };
+    });
     await insert(tx, "source_check", checks.map((check) => rows.checkRow(ws, caseId, check)));
     const down = checks.filter((check) => check.outcome === "down").map((check) => SOURCE_NAMES[check.source]);
     const summary =
@@ -127,6 +150,7 @@ export const runChecks = (ctx: Context, caseId: string, lineId: string | null) =
     await log("checked", summary, { checks: checks.map((check) => ({ id: check.id, source: check.source, outcome: check.outcome })) });
     return down.length ? `${down.join(", ")} did not answer. Try again, or check by hand.` : checks.length === 1 ? "The source answered." : `${checks.length} sources answered.`;
   });
+};
 
 export interface HandCheck {
   /** Whose record it is, as the source has it. Copied from the source, so a different name shows. */
@@ -265,7 +289,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
 
 export const isWaiting = (file: CaseFile, line: Line) => openRequest(file, line.requirement.id, line.target) !== null;
 
-const EXPLAINABLE = ["gap", "not_disclosed", "disclosed", "mismatch", "low_cover"];
+const EXPLAINABLE = ["gap", "not_disclosed", "disclosed", "declared", "mismatch", "low_cover"];
 
 /**
  * Missing papers, lists the AI could not read, and problems the applicant can explain. One request at a time for each

@@ -2,7 +2,7 @@
 import { addDays, addMonths, daysBetween, isDate, longDate, monthIndex, monthName } from "./dates";
 import { isList, label, money, readOwner, usable } from "./fields";
 import { fingerprintOf } from "./hash";
-import { CLOCK, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, type Requirement } from "./policy";
+import { CLOCK, DECLARED, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, type Requirement } from "./policy";
 import type {
   CaseDocument,
   CaseFile,
@@ -387,6 +387,10 @@ function checkDocument({ file, requirement, documents, value, readings, location
         add("out_of_date", `${requirement.title} needs a new signature`, `Signed ${longDate(signed)}, more than ${requirement.maxAgeDays} days ago.`);
       }
       checkName(value(subject.kind === "practitioner" ? "full_name" : "legal_name")!, subject, "application", add);
+      for (const [field, what] of Object.entries(DECLARED)) {
+        const said = readings.find((r) => r.field === field && r.value.toLowerCase() === "yes");
+        if (said) add("declared", `The applicant reports ${what}`, `The application says: "${said.quote}" What they wrote about it is on the form.`);
+      }
       if (subject.kind === "organization") {
         const listed = readings.filter((r) => r.field === "owner").map((r) => readOwner(r.value)!);
         const differences = [

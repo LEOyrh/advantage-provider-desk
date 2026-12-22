@@ -92,7 +92,7 @@ it("has words for everything that can happen to an account", async () => {
     signed_in: "Signed in",
     signed_out: "Signed out",
     timed_out: "Signed out after a break",
-    password_changed: "Changed the password",
+    password_changed: "Changed the password", password_confirmed: "Entered your password to sign",
     wrong_password: "Someone entered a wrong password",
   };
   for (const [kind, words] of Object.entries(what)) {
