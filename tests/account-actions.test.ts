@@ -95,8 +95,8 @@ describe("the live site", () => {
     holdMail = null;
     await finish();
     expect(sent[0].body).toMatchObject({ to: ["dana@example.com"], subject: "Confirm your email" });
-    expect(sent[0].body.text).toContain("https://advantage-provider-desk.vercel.app/confirm#");
-    expect(sent[0].body.html).toContain(`<a href="https://advantage-provider-desk.vercel.app/confirm#${encodeURIComponent(token())}"`);
+    expect(sent[0].body.text).toContain("https://advantage-provider-desk.leoyrh.com/confirm#");
+    expect(sent[0].body.html).toContain(`<a href="https://advantage-provider-desk.leoyrh.com/confirm#${encodeURIComponent(token())}"`);
     const [event] = await db.query<{ address_mark: string }>("select address_mark from credentialing.account_event order by id limit 1");
     expect(event.address_mark).toBe(addressMark("203.0.113.7"));
 

@@ -2,6 +2,14 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.6.1
+
+December 22, 2026
+
+**Changed**
+
+- The site moved to advantage-provider-desk.leoyrh.com. The old address forwards to it, and links in emails sent before still work. Emails already came from leoyrh.com, so a link now goes to the same domain as its sender. Anyone who was signed in has to sign in once more.
+
 ## 0.6.0
 
 December 22, 2026

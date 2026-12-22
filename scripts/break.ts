@@ -282,7 +282,7 @@ const BREAKS: Break[] = [
     ["open accounts with an empty secret", "process.env.AUTH_SECRET ||", "process.env.AUTH_SECRET ??"],
     ["open accounts with no way to send email", "(Boolean(MAIL_KEY) || !HOSTED)", "true"],
     ["sign someone in without giving them a cookie", "plugins: [nextCookies()]", "plugins: []"],
-    ["send links to the wrong site", "https://advantage-provider-desk.vercel.app", "https://example.com"],
+    ["send links to the wrong site", "https://advantage-provider-desk.leoyrh.com", "https://example.com"],
   ]),
   ...inFile("src/server/email.ts", [
     ["put an address in the system log", "`The email service answered ${answer.status}`", "`The email service answered ${answer.status} for ${to}`"],
