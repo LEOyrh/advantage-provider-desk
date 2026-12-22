@@ -1,69 +1,76 @@
-import Image from "next/image";
+import { Mark } from "@/components/mark";
+import { REASON_NAMES, fullName, what } from "@/domain/describe";
+import { CASES } from "@/seed/world";
+import recorded from "@/extraction/recorded.json";
+import { findSession } from "@/server/session";
+import { openDemo } from "./actions";
 
-export default function Home() {
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const session = await findSession();
+  const busy = (await searchParams).busy !== undefined;
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="mx-auto max-w-5xl px-5 pb-20 pt-14 sm:pt-20">
+      <p className="text-lg font-bold">Countersign</p>
+      <h1 className="mt-6 max-w-[17ch] text-4xl sm:text-5xl">AI reads it. The source confirms it. A person signs for it.</h1>
+      <p className="mt-5 max-w-[62ch] text-lg text-soft">
+        A prototype for credentialing at a small Medicare Advantage plan in Oklahoma. Every fact in a provider&rsquo;s file shows where it came from and who
+        stands behind it.
+      </p>
+
+      <div className="sheet mt-10 p-6 sm:p-8">
+        <p className="text-soft">One line from Alice Fenwick&rsquo;s file</p>
+        <h2 className="mt-1">State license, Riverside Family Clinic</h2>
+        <dl className="mt-6 grid gap-x-8 gap-y-6 md:grid-cols-3">
+          {[
+            { mark: <Mark kind="read" text="AI" says="Read by AI" />, name: "Read", says: "AI copied “Expires June 30, 2027” from the license, and kept the exact words it came from." },
+            { mark: <Mark kind="checked" text="Dec 14" says="Checked on December 14" />, name: "Checked", says: "The Oklahoma Medical Board said the same thing on December 14." },
+            { mark: <Mark kind="reviewed" text="NP" says="Reviewed by Nora Pell" />, name: "Reviewed", says: "Nora Pell put the two side by side the next day and signed for it." },
+          ].map((step) => (
+            <div key={step.name}>
+              <dt className="flex h-9 items-center gap-3 font-bold">
+                {step.mark} {step.name}
+              </dt>
+              <dd className="mt-1 max-w-[34ch]">{step.says}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-7 max-w-[62ch] border-t border-line pt-5">
+          A missing mark is work left to do. A file with one missing cannot be decided, and nobody who worked on a file can be the one who decides it.
+        </p>
+      </div>
+
+      <form action={openDemo} className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <button className="btn px-6 py-3 text-lg">{session ? "Go back to your files" : "Open the demo"}</button>
+        <p className="max-w-[46ch] text-soft">{busy ? "Too many people are opening it right now. Wait a minute and try again." : "You get your own copy, so change anything you like."}</p>
+      </form>
+
+      <h2 className="mt-16 text-2xl">Seven files to try</h2>
+      <ul className="mt-4 border-t border-line">
+        {CASES.map((c) => (
+          <li key={c.id} className="grid gap-x-6 border-b border-line py-3 sm:grid-cols-[17rem_1fr]">
+            <span>
+              <strong>{fullName(c.subject)}</strong>
+              <span className="block text-soft">
+                {what(c.subject)}
+                {c.reason !== "initial" && `, ${REASON_NAMES[c.reason].toLowerCase()}`}
+              </span>
+            </span>
+            <span className="self-center">{c.shows}</span>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="mt-16 text-2xl">What is real here</h2>
+      <div className="mt-4 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-2">
+        <p>
+          <strong>Real:</strong> the federal and Oklahoma rules, each with its citation. The AI&rsquo;s readings, recorded from {recorded.model} on these documents, with
+          its mistakes left in. The database that refuses a decision that breaks a rule.
+        </p>
+        <p>
+          <strong>Made up:</strong> every person, clinic and document. The NPI numbers fail the official check digit, so they cannot belong to anyone. The
+          answers from boards and federal lists are simulated.
+        </p>
+      </div>
+    </main>
   );
 }

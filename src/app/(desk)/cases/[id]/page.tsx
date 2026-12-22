@@ -1,0 +1,178 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { askSources } from "@/app/actions";
+import { ActionForm } from "@/components/action-form";
+import { ApplicantView } from "@/components/applicant";
+import { DecisionForm } from "@/components/decision";
+import { Evidence } from "@/components/evidence";
+import { History } from "@/components/history";
+import { MarkCells } from "@/components/marks";
+import { SignedDecision } from "@/components/signed";
+import { loadAudit, loadFiles } from "@/db/load";
+import { longDate } from "@/domain/dates";
+import { cannotDecide } from "@/domain/decide";
+import { LINE_STATES, REASON_NAMES, due, fullName, what } from "@/domain/describe";
+import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
+import type { Person } from "@/domain/types";
+import { canAsk } from "@/seed/build";
+import { getSession } from "@/server/session";
+
+export const metadata: Metadata = { title: "File" };
+
+export default async function CasePage({ params, searchParams }: PageProps<"/cases/[id]">) {
+  const [{ id }, query, session] = await Promise.all([params, searchParams, getSession()]);
+  const { db, workspaceId, person, people, now } = session;
+  if (person.role === "applicant" && person.caseId !== id) redirect(`/cases/${person.caseId}`);
+
+  const [file] = await loadFiles(db, workspaceId, id);
+  if (!file) notFound();
+  const today = now.toISOString().slice(0, 10);
+  const state = evaluate(file, today);
+  if (person.role === "applicant") return <ApplicantView file={file} state={state} />;
+
+  const { subject, reason, receivedOn } = file.record;
+  const chosen = state.lines.find((line) => line.id === query.line) ?? state.lines.find((line) => needs(person, line)) ?? state.lines[0];
+  const askable = state.lines.filter(canAsk);
+  const refusal = cannotDecide(state, person, peopleWhoWorkedOn(file));
+  const decides = person.role === "medical_director" || person.role === "committee_chair";
+  const events = await loadAudit(db, workspaceId, id);
+
+  return (
+    <>
+      <p className="text-soft">
+        {REASON_NAMES[reason]}, {reason === "monitoring" ? "opened" : "received"} {longDate(receivedOn)}
+      </p>
+      <h1 className="mt-1">
+        <Link href={`/network/${subject.id}`} className="text-ink no-underline hover:underline">
+          {fullName(subject)}
+        </Link>
+      </h1>
+      <p className="mt-1 text-lg text-soft">
+        {what(subject)} at {subject.locations.map((l) => l.name).join(" and ")}
+      </p>
+
+      <Standing state={state} />
+      {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} />}
+
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+        <section aria-label="Lines in this file" className="sheet overflow-x-auto">
+          <table className="w-full text-left">
+            <thead className="border-b border-line text-sm text-soft">
+              <tr>
+                <th className="px-4 py-2 font-normal">
+                  {state.progress.done} of {state.progress.total} lines done
+                </th>
+                <th className="w-14 px-2 py-2 text-center font-normal">Read</th>
+                <th className="w-24 px-2 py-2 text-center font-normal">Checked</th>
+                <th className="w-20 px-2 py-2 text-center font-normal">Reviewed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.lines.map((line) => (
+                <LineRow key={line.id} line={line} caseId={id} people={people} chosen={line.id === chosen.id} />
+              ))}
+            </tbody>
+          </table>
+          {person.role === "coordinator" && !file.decision && askable.length > 1 && (
+            <div className="border-t border-line px-4 py-4">
+              <ActionForm action={askSources} fields={{ caseId: id, lineId: "" }} submit={`Ask all ${askable.length} sources`} busy="Asking" />
+            </div>
+          )}
+        </section>
+        <div id="evidence" className="lg:sticky lg:top-4">
+          <Evidence key={`${chosen.id}-${person.id}`} file={file} line={chosen} people={people} person={person} open={!file.decision} />
+        </div>
+      </div>
+
+      {!file.decision && (
+        <section className="mt-12">
+          <h2>Decision</h2>
+          {decides && refusal === null ? (
+            <div className="sheet mt-3 p-6">
+              <DecisionForm
+                caseId={id}
+                committee={state.route === "committee"}
+                barred={state.barred[0] ?? null}
+                reviewers={people.filter((p) => p.role === "medical_director" && !peopleWhoWorkedOn(file).has(p.id)).map(({ id, name }) => ({ id, name }))}
+                signer={person.name}
+              />
+            </div>
+          ) : (
+            <p className="mt-2 max-w-[62ch]">{decides ? refusal : waitingText(state)}</p>
+          )}
+        </section>
+      )}
+
+      <section className="mt-12">
+        <h2>What happened on this file</h2>
+        <History events={events} people={people} />
+      </section>
+    </>
+  );
+}
+
+/** The line a person most likely came to see. */
+const needs = (person: Person, line: Line) =>
+  person.role === "coordinator" ? !["done", "barred", "with_applicant"].includes(line.state) : line.findings.length > 0;
+
+const waitingText = (state: Evaluation) =>
+  state.stage === "ready"
+    ? `Every line is done. The ${state.route === "committee" ? "committee" : "medical director"} decides from here.`
+    : `Once every line is done, this goes to the ${state.route === "committee" ? "committee" : "medical director"}.`;
+
+function Standing({ state }: { state: Evaluation }) {
+  if (state.stage === "decided") return null;
+  const reasons = state.routeReasons;
+  return (
+    <div className="mt-5 flex flex-wrap gap-x-12 gap-y-4 border-y border-line py-4">
+      {state.barred.length > 0 && (
+        <div className="max-w-[44ch]">
+          <p className="font-bold text-flag">Cannot be approved</p>
+          <p>{state.barred.join(" ")}</p>
+        </div>
+      )}
+      {state.clock && (
+        <div>
+          <p className={`font-bold ${state.clock.daysLeft < 0 ? "text-flag" : state.clock.daysLeft <= 3 ? "text-wait" : ""}`}>{due(state.clock)}</p>
+          <p className="text-soft">
+            {state.clock.label} by {longDate(state.clock.dueOn)}
+          </p>
+        </div>
+      )}
+      <div className="max-w-[60ch]">
+        <p className="font-bold">{state.route === "committee" ? "Goes to the committee" : "Goes to the medical director"}</p>
+        <p className="text-soft">{reasons.length > 0 ? reasons.join(" ") : "Nothing on this file calls for the committee."}</p>
+      </div>
+      {state.goodUntil && (
+        <div className="max-w-[36ch]">
+          <p className="font-bold">Good until {longDate(state.goodUntil.on)}</p>
+          <p className="text-soft">After that, {state.goodUntil.line.toLowerCase()} has to be checked again.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LineRow({ line, caseId, people, chosen }: { line: Line; caseId: string; people: Person[]; chosen: boolean }) {
+  const waiting = !["done", "barred"].includes(line.state);
+  return (
+    <tr className={`border-b border-line last:border-0 ${chosen ? "bg-ground" : "hover:bg-ground/50"}`}>
+      <th scope="row" className="p-0 font-normal">
+        <Link
+          href={`/cases/${caseId}?line=${encodeURIComponent(line.id)}`}
+          scroll={false}
+          aria-current={chosen ? "true" : undefined}
+          className={`block border-l-4 px-3 py-2.5 text-ink no-underline ${chosen ? "border-ink" : "border-transparent"}`}
+        >
+          <span className="font-semibold">{line.requirement.title}</span>
+          {line.targetName && <span className="block text-sm text-soft">{line.targetName}</span>}
+          {(waiting || line.state === "barred") && (
+            <span className={`block text-sm font-semibold ${line.state === "barred" || line.state === "settle" ? "text-flag" : "text-wait"}`}>{LINE_STATES[line.state]}</span>
+          )}
+        </Link>
+      </th>
+      <MarkCells line={line} people={people} />
+    </tr>
+  );
+}

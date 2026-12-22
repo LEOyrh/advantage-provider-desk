@@ -1,0 +1,41 @@
+import type { CaseDocument, Reading } from "@/domain/types";
+
+/** A document as it arrived, with the words behind each reading highlighted. */
+export function Paper({ document, readings }: { document: CaseDocument; readings: Reading[] }) {
+  return (
+    <div className="overflow-x-auto rounded-[3px] border border-line bg-[#fbfcfd] p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap">
+      {highlight(document.body, readings.map((r) => r.quote)).map((part, i) =>
+        part.quoted ? (
+          <mark key={i} className="quoted">
+            {part.text}
+          </mark>
+        ) : (
+          part.text
+        ),
+      )}
+    </div>
+  );
+}
+
+/** Splits text into quoted and plain parts. Spacing in a quote may differ from the page, words may not. */
+export function highlight(body: string, quotes: string[]): { text: string; quoted: boolean }[] {
+  const spans = quotes
+    .map((quote) => {
+      const pattern = quote.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+      const match = pattern ? new RegExp(pattern, "i").exec(body) : null;
+      return match ? { from: match.index, to: match.index + match[0].length } : null;
+    })
+    .filter((span) => span !== null)
+    .sort((a, b) => a.from - b.from);
+  const parts: { text: string; quoted: boolean }[] = [];
+  let at = 0;
+  for (const span of spans) {
+    if (span.to <= at) continue;
+    const from = Math.max(span.from, at);
+    if (from > at) parts.push({ text: body.slice(at, from), quoted: false });
+    parts.push({ text: body.slice(from, span.to), quoted: true });
+    at = span.to;
+  }
+  if (at < body.length) parts.push({ text: body.slice(at), quoted: false });
+  return parts;
+}

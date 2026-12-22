@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { loadFiles } from "@/db/load";
+import { longDate } from "@/domain/dates";
+import { cannotDecide } from "@/domain/decide";
+import { REASON_NAMES, due, fullName, nextSteps, what } from "@/domain/describe";
+import { evaluate, peopleWhoWorkedOn, type Evaluation } from "@/domain/evaluate";
+import type { CaseFile, Person } from "@/domain/types";
+import { getStaffSession } from "@/server/session";
+
+export const metadata: Metadata = { title: "Work queue" };
+
+interface Item {
+  file: CaseFile;
+  state: Evaluation;
+}
+
+export default async function QueuePage() {
+  const { db, workspaceId, person, people, now } = await getStaffSession();
+  const today = now.toISOString().slice(0, 10);
+  const items: Item[] = (await loadFiles(db, workspaceId))
+    .map((file) => ({ file, state: evaluate(file, today) }))
+    .sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
+
+  const [heading, sections] = queueFor(person, items);
+  return (
+    <>
+      <h1>{heading}</h1>
+      {sections.map(([title, list, empty], i) =>
+        list.length > 0 || i === 0 ? (
+          <section key={title} className="mt-8">
+            <h2>{title}</h2>
+            {list.length === 0 ? <p className="mt-2 text-soft">{empty}</p> : <Files items={list} people={people} />}
+          </section>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+type Section = [title: string, items: Item[], empty: string];
+
+/** The same files, sorted by what this person can do about them. */
+function queueFor(person: Person, items: Item[]): [string, Section[]] {
+  const at = (...stages: Evaluation["stage"][]) => items.filter((i) => stages.includes(i.state.stage));
+  if (person.role === "medical_director" || person.role === "committee_chair") {
+    const mine = at("ready").filter((i) => cannotDecide(i.state, person, peopleWhoWorkedOn(i.file)) === null);
+    return [
+      person.role === "committee_chair" ? "Files for the committee" : "Files to sign",
+      [
+        ["Ready for you", mine, "Nothing is waiting for your signature. Files show up here once every line is done."],
+        ["Ready for someone else", at("ready").filter((i) => !mine.includes(i)), ""],
+        ["Still being worked", at("working", "with_applicant"), ""],
+        ["Decided", at("decided"), ""],
+      ],
+    ];
+  }
+  if (person.role === "compliance") {
+    return ["Every file", [["Open", at("working", "with_applicant", "ready"), "No open files."], ["Decided", at("decided"), ""]]];
+  }
+  const working = at("working");
+  return [
+    "Work queue",
+    [
+      ["Your files", working.filter((i) => i.file.record.assignedTo === person.id), "Nothing left to do on your files."],
+      ["Other coordinators' files", working.filter((i) => i.file.record.assignedTo !== person.id), ""],
+      ["Waiting for the applicant", at("with_applicant"), ""],
+      ["Waiting for a decision", at("ready"), ""],
+      ["Decided", at("decided"), ""],
+    ],
+  ];
+}
+
+function Files({ items, people }: { items: Item[]; people: Person[] }) {
+  return (
+    <div className="sheet mt-3 overflow-x-auto">
+      <table className="w-full min-w-[46rem] text-left">
+        <thead className="border-b border-line text-soft">
+          <tr>
+            <th className="px-4 py-2 font-normal">Provider</th>
+            <th className="px-4 py-2 font-normal">Next</th>
+            <th className="px-4 py-2 font-normal">Lines done</th>
+            <th className="px-4 py-2 font-normal">Deadline</th>
+            <th className="px-4 py-2 font-normal">Coordinator</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map(({ file, state }) => (
+            <tr key={file.record.id} className="border-b border-line align-top last:border-0 hover:bg-ground/50">
+              <th scope="row" className="px-4 py-3 font-normal">
+                <Link href={`/cases/${file.record.id}`} className="font-bold">
+                  {fullName(file.record.subject)}
+                </Link>
+                <span className="block text-soft">
+                  {what(file.record.subject)}
+                  {file.record.reason !== "initial" && `. ${REASON_NAMES[file.record.reason]}`}
+                </span>
+              </th>
+              <td className="px-4 py-3">
+                {nextSteps(state).map((step) => (
+                  <span key={step} className="block">
+                    {step}
+                  </span>
+                ))}
+              </td>
+              <td className="px-4 py-3">
+                {state.progress.done} of {state.progress.total}
+              </td>
+              <td className="px-4 py-3">
+                {state.clock ? (
+                  <>
+                    <span className={state.clock.daysLeft < 0 ? "font-bold text-flag" : state.clock.daysLeft <= 3 ? "font-bold text-wait" : ""}>{due(state.clock)}</span>
+                    <span className="block text-soft">
+                      {state.clock.label}, {longDate(state.clock.dueOn)}
+                    </span>
+                  </>
+                ) : state.decision ? (
+                  longDate(state.decision.decidedOn)
+                ) : (
+                  "As soon as possible"
+                )}
+              </td>
+              <td className="px-4 py-3">{people.find((p) => p.id === file.record.assignedTo)?.name}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

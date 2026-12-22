@@ -57,12 +57,12 @@ export async function openEmbedded(folder?: string): Promise<Db> {
   );
 }
 
-export async function migrate(db: Db, folder = path.join(process.cwd(), "db", "migrations")): Promise<string[]> {
+export async function migrate(db: Db, folder = path.join(/* turbopackIgnore: true */ process.cwd(), "db", "migrations")): Promise<string[]> {
   await db.script("create table if not exists public.countersign_migration (name text primary key, ran_at timestamptz not null default now())");
   const done = new Set((await db.query<{ name: string }>("select name from public.countersign_migration")).map((row) => row.name));
-  const pending = (await readdir(folder)).filter((name) => name.endsWith(".sql") && !done.has(name)).sort();
+  const pending = (await readdir(/* turbopackIgnore: true */ folder)).filter((name) => name.endsWith(".sql") && !done.has(name)).sort();
   for (const name of pending) {
-    const text = await readFile(path.join(folder, name), "utf8");
+    const text = await readFile(path.join(/* turbopackIgnore: true */ folder, name), "utf8");
     await db.transaction(async (tx) => {
       await tx.script(text);
       await tx.query("insert into public.countersign_migration (name) values ($1)", [name]);
@@ -75,6 +75,7 @@ export async function migrate(db: Db, folder = path.join(process.cwd(), "db", "m
 const shared = globalThis as unknown as { countersignDb?: Promise<Db> };
 
 export function getDb(): Promise<Db> {
+  if (!HOSTED_URL && process.env.VERCEL) throw new Error("DATABASE_URL is not set. The in-process database is for tests and local work only.");
   shared.countersignDb ??= HOSTED_URL
     ? openHosted(HOSTED_URL)
     : openEmbedded().then(async (db) => {

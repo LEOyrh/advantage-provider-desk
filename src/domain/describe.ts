@@ -1,0 +1,86 @@
+import type { Clock, Evaluation, Line, LineState } from "./evaluate";
+import type { CaseReason, Grounds, Outcome, Role, Subject } from "./types";
+
+/** The words the screens use for things the rules work out. */
+
+export const ROLE_NAMES: Record<Role, string> = {
+  coordinator: "Credentialing coordinator",
+  medical_director: "Medical director",
+  committee_chair: "Committee chair",
+  compliance: "Compliance",
+  applicant: "Applicant",
+};
+
+export const REASON_NAMES: Record<CaseReason, string> = {
+  initial: "First application",
+  recredentialing: "Three-year review",
+  monitoring: "Found by the monthly check",
+};
+
+export const OUTCOME_NAMES: Record<Outcome, string> = {
+  explained: "Explained",
+  not_the_same_person: "Not the same person",
+  same_person: "The same person",
+  accepted_alternative: "Accepted in its place",
+  for_committee: "Left for the committee",
+};
+
+export const GROUNDS_NAMES: Record<Grounds, string> = {
+  excluded: "Excluded from federal health programs",
+  license: "No license in effect",
+  conduct: "Professional conduct",
+  standards: "Does not meet the plan's standards",
+  board_certification_only: "No board certification, and nothing else",
+};
+
+export const what = (subject: Subject) =>
+  subject.kind === "practitioner" ? subject.specialty : subject.facilityType;
+
+export const fullName = (subject: Subject) => (subject.kind === "practitioner" ? `${subject.name}, ${subject.profession}` : subject.name);
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What to do next on a file, in the order it should happen. */
+export function nextSteps(state: Evaluation): string[] {
+  if (state.stage === "decided") return [state.decision!.outcome === "approved" ? "Approved" : "Declined"];
+  if (state.stage === "ready") return [state.route === "committee" ? "Committee decides" : "Medical director signs"];
+  const count = (wanted: LineState) => state.lines.filter((line) => line.state === wanted).length;
+  const down = state.lines.filter((line) => line.state === "check" && line.findings.some((f) => f.kind === "source_down")).length;
+  const steps = [
+    count("ask_applicant") && `Ask for ${plural(count("ask_applicant"), "document")}`,
+    count("read") && `Read ${plural(count("read"), "value")} by hand`,
+    down && `Try ${plural(down, "source")} again`,
+    count("check") - down && `Ask ${plural(count("check") - down, "source")}`,
+    count("settle") && `Settle ${plural(state.findings.filter((f) => !f.resolution && f.settledBy.length > 0).length, "problem")}`,
+    count("review") && `Review ${plural(count("review"), "line")}`,
+    count("with_applicant") && `Waiting for ${plural(count("with_applicant"), "document")}`,
+  ];
+  return steps.filter((step): step is string => Boolean(step));
+}
+
+export const LINE_STATES: Record<LineState, string> = {
+  ask_applicant: "Ask the applicant",
+  with_applicant: "With the applicant",
+  read: "Read by hand",
+  check: "Ask the source",
+  settle: "Settle",
+  review: "Review",
+  done: "Done",
+  barred: "Rules out approval",
+};
+
+export const lineName = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
+
+export function due(clock: Clock): string {
+  if (clock.daysLeft < 0) return `${plural(-clock.daysLeft, "day")} late`;
+  if (clock.daysLeft === 0) return "Due today";
+  return `${plural(clock.daysLeft, "day")} left`;
+}
+
+export const initials = (name: string) =>
+  name
+    .replace(/^Dr\.? /, "")
+    .split(/[\s-]+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 3);

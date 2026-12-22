@@ -66,6 +66,12 @@ export async function createWorkspace(db: Db): Promise<string> {
   return ws;
 }
 
+/** A simple brake on someone opening workspaces in a loop. */
+export async function tooManyNewWorkspaces(db: Db): Promise<boolean> {
+  const [row] = await db.query<{ n: number }>("select count(*)::int as n from credentialing.workspace where created_at > now() - interval '1 minute'");
+  return row.n >= 30;
+}
+
 export const deleteWorkspace = (db: Db, ws: string) => db.query("delete from credentialing.workspace where id = $1", [ws]);
 
 async function sweepOldWorkspaces(db: Db) {

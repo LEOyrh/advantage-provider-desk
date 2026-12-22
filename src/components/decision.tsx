@@ -1,0 +1,116 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { decide } from "@/app/actions";
+import { GROUNDS_NAMES } from "@/domain/describe";
+import type { Grounds } from "@/domain/types";
+
+interface Props {
+  caseId: string;
+  committee: boolean;
+  /** Why this file cannot be approved, if it cannot. */
+  barred: string | null;
+  reviewers: { id: string; name: string }[];
+  signer: string;
+}
+
+/** The form a medical director or committee chair signs. The server and the database check all of it again. */
+export function DecisionForm({ caseId, committee, barred, reviewers, signer }: Props) {
+  const [state, run, pending] = useActionState(decide, null);
+  const [outcome, setOutcome] = useState<"approved" | "declined" | "">(barred ? "declined" : "");
+  const declining = outcome === "declined";
+  return (
+    <form action={run} onReset={(event) => event.preventDefault()} className="max-w-2xl space-y-5">
+      <input type="hidden" name="caseId" value={caseId} />
+      {barred && <p className="border-l-4 border-flag pl-3">This file cannot be approved. {barred}</p>}
+
+      <fieldset className="flex flex-wrap gap-3">
+        <legend className="label">Decision</legend>
+        {(["approved", "declined"] as const).map((choice) => {
+          const off = (choice === "approved" && barred !== null) || (choice === "declined" && !committee);
+          return (
+            <label key={choice} className={`sheet flex items-center gap-2 px-4 py-2.5 font-semibold ${off ? "opacity-50" : ""}`}>
+              <input type="radio" name="outcome" value={choice} required disabled={off} checked={outcome === choice} onChange={() => setOutcome(choice)} />
+              {choice === "approved" ? "Approve" : "Decline"}
+            </label>
+          );
+        })}
+      </fieldset>
+      {!committee && <p className="text-soft">Only the committee can decline a provider.</p>}
+
+      {committee && (
+        <>
+          <div className="grid max-w-md grid-cols-2 gap-3">
+            <label>
+              <span className="label">Votes for approval</span>
+              <input name="votesFor" type="number" min={0} max={50} required className="field" />
+            </label>
+            <label>
+              <span className="label">Votes against</span>
+              <input name="votesAgainst" type="number" min={0} max={50} required className="field" />
+            </label>
+          </div>
+          <label className="flex items-baseline gap-2">
+            <input type="checkbox" name="noConflicts" value="yes" required />
+            <span>Nobody who voted competes with this provider or has another conflict.</span>
+          </label>
+        </>
+      )}
+
+      {declining && (
+        <>
+          <label className="block">
+            <span className="label">What does it rest on?</span>
+            <select name="grounds" className="field" required defaultValue="">
+              <option value="" disabled>
+                Choose one
+              </option>
+              {(Object.keys(GROUNDS_NAMES) as Grounds[]).map((g) => (
+                <option key={g} value={g}>
+                  {GROUNDS_NAMES[g]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="label">Who checked this decision for discrimination?</span>
+            <select name="fairnessReviewer" className="field" required defaultValue="">
+              <option value="" disabled>
+                Choose a second reviewer
+              </option>
+              {reviewers.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      {outcome === "approved" && (
+        <label className="block">
+          <span className="label">Next full review</span>
+          <select name="reviewInMonths" className="field" defaultValue="36">
+            <option value="36">In three years</option>
+            <option value="12">In one year, to keep a closer eye on it</option>
+          </select>
+        </label>
+      )}
+
+      <label className="block">
+        <span className="label">Reason</span>
+        <textarea name="reason" rows={3} className="field" required minLength={15} />
+        <span className="text-sm text-soft">{declining ? "This goes in the written notice to the provider." : "An auditor will read this without you in the room."}</span>
+      </label>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <button className="btn" disabled={pending}>
+          {pending ? "Signing" : `Sign as ${signer}`}
+        </button>
+        <p role="status" className="font-semibold text-flag">
+          {!pending && state?.ok === false ? state.error : ""}
+        </p>
+      </div>
+    </form>
+  );
+}
