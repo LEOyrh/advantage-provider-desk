@@ -1,0 +1,191 @@
+import type {
+  ApplicantRequest,
+  CaseDocument,
+  CaseFile,
+  CaseReason,
+  Decision,
+  LineReview,
+  Location,
+  Owner,
+  Person,
+  Reading,
+  Resolution,
+  SourceCheck,
+  Subject,
+} from "@/domain/types";
+import type { Db } from "./client";
+
+/** Reads whole files back out. Every query is limited to one workspace. */
+
+const S = "credentialing";
+
+const group = <T, K extends string>(rows: (T & Record<K, string>)[], key: K): Map<string, T[]> => {
+  const map = new Map<string, T[]>();
+  for (const row of rows) {
+    const { [key]: owner, ...rest } = row;
+    map.set(owner, [...(map.get(owner) ?? []), rest as T]);
+  }
+  return map;
+};
+
+export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
+  return db.query<Person>(`select id, name, role, case_id as "caseId" from ${S}.person where workspace_id = $1`, [ws]);
+}
+
+export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subject>> {
+  const [providers, locations, owners] = await Promise.all([
+    db.query<Record<string, never>>(
+      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType"
+       from ${S}.provider where workspace_id = $1`,
+      [ws],
+    ),
+    db.query<Location & { providerId: string }>(
+      `select pl.provider_id as "providerId", l.id, l.name, l.city, l.state, l.tribal_program as "tribalProgram", pl.employed
+       from ${S}.provider_location pl join ${S}.location l on l.workspace_id = pl.workspace_id and l.id = pl.location_id
+       where pl.workspace_id = $1 order by pl.position`,
+      [ws],
+    ),
+    db.query<Owner & { providerId: string }>(
+      `select provider_id as "providerId", id, name, share::float8 as share from ${S}.owner where workspace_id = $1 order by share desc`,
+      [ws],
+    ),
+  ]);
+  const at = group<Location, "providerId">(locations, "providerId");
+  const ownedBy = group<Owner, "providerId">(owners, "providerId");
+  return new Map(
+    providers.map((p) => {
+      const { id, kind, name, npi } = p as Record<string, string>;
+      const places = at.get(id) ?? [];
+      const subject =
+        kind === "practitioner"
+          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places }
+          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [] };
+      return [id, subject as Subject];
+    }),
+  );
+}
+
+export async function loadFiles(db: Db, ws: string, caseId: string | null = null): Promise<CaseFile[]> {
+  const only = [ws, caseId];
+  const where = "where workspace_id = $1 and ($2::text is null or case_id = $2::text)";
+  const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, decisions] = await Promise.all([
+    loadSubjects(db, ws),
+    db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string }>(
+      `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo"
+       from ${S}.credential_case where workspace_id = $1 and ($2::text is null or id = $2::text) order by received_on, id`,
+      only,
+    ),
+    db.query<CaseDocument & { caseId: string }>(
+      `select case_id as "caseId", id, kind, title, target, body, received_on::text as "receivedOn" from ${S}.document ${where} order by seq`,
+      only,
+    ),
+    db.query<Reading & { caseId: string }>(
+      `select case_id as "caseId", id, document_id as "documentId", field, value, quote, read_by as "readBy", reader, grounded from ${S}.reading ${where} order by seq`,
+      only,
+    ),
+    db.query<SourceCheck & { caseId: string }>(
+      `select case_id as "caseId", id, requirement_id as "requirementId", target, source, outcome, answer, checked_on::text as "checkedOn", method, reference, checked_by as "checkedBy"
+       from ${S}.source_check ${where} order by seq`,
+      only,
+    ),
+    db.query<LineReview & { caseId: string }>(
+      `select case_id as "caseId", id, line_id as "lineId", fingerprint, reviewed_by as "reviewedBy", reviewed_on::text as "reviewedOn" from ${S}.line_review ${where} order by seq`,
+      only,
+    ),
+    db.query<Resolution & { caseId: string }>(
+      `select case_id as "caseId", id, finding_id as "findingId", fingerprint, outcome, reason, identity_check as "identityCheck", resolved_by as "resolvedBy", resolved_on::text as "resolvedOn"
+       from ${S}.resolution ${where} order by seq`,
+      only,
+    ),
+    db.query<ApplicantRequest & { caseId: string }>(
+      `select case_id as "caseId", id, requirement_id as "requirementId", target, message, sent_on::text as "sentOn", due_on::text as "dueOn" from ${S}.applicant_request ${where} order by seq`,
+      only,
+    ),
+    db.query<Decision & { caseId: string }>(
+      `select case_id as "caseId", outcome, route, decided_by as "decidedBy", decided_on::text as "decidedOn", reason, grounds, review_in_months as "reviewInMonths",
+              votes_for as "votesFor", votes_against as "votesAgainst", fairness_reviewer as "fairnessReviewer", evidence_hash as "evidenceHash"
+       from ${S}.decision ${where}`,
+      only,
+    ),
+  ]);
+
+  const by = {
+    documents: group<CaseDocument, "caseId">(documents, "caseId"),
+    readings: group<Reading, "caseId">(readings, "caseId"),
+    checks: group<SourceCheck, "caseId">(checks, "caseId"),
+    reviews: group<LineReview, "caseId">(reviews, "caseId"),
+    resolutions: group<Resolution, "caseId">(resolutions, "caseId"),
+    requests: group<ApplicantRequest, "caseId">(requests, "caseId"),
+    decisions: group<Decision, "caseId">(decisions, "caseId"),
+  };
+  return cases.map((c) => ({
+    record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject: subjects.get(c.providerId)! },
+    documents: by.documents.get(c.id) ?? [],
+    readings: by.readings.get(c.id) ?? [],
+    checks: by.checks.get(c.id) ?? [],
+    reviews: by.reviews.get(c.id) ?? [],
+    resolutions: by.resolutions.get(c.id) ?? [],
+    requests: by.requests.get(c.id) ?? [],
+    decision: by.decisions.get(c.id)?.[0] ?? null,
+  }));
+}
+
+export interface Membership {
+  providerId: string;
+  status: "active" | "ended";
+  since: string;
+  nextReviewOn: string | null;
+  endedOn: string | null;
+}
+
+export async function loadMemberships(db: Db, ws: string): Promise<Membership[]> {
+  return db.query<Membership>(
+    `select provider_id as "providerId", status, since::text as since, next_review_on::text as "nextReviewOn", ended_on::text as "endedOn"
+     from ${S}.membership where workspace_id = $1 order by next_review_on nulls last`,
+    [ws],
+  );
+}
+
+export interface MonitoringResult {
+  providerId: string;
+  asked: number;
+  /** What came back that was not clear. Empty is good news. */
+  hits: string[];
+  /** Hits a person already cleared, so nobody has to clear them again each month. */
+  knownHits: string[];
+  caseId: string | null;
+}
+
+export interface MonitoringRun {
+  id: string;
+  ranOn: string;
+  ranBy: string;
+  providers: number;
+  questions: number;
+  results: MonitoringResult[];
+}
+
+export async function loadRuns(db: Db, ws: string): Promise<MonitoringRun[]> {
+  return db.query<MonitoringRun>(
+    `select id, ran_on::text as "ranOn", ran_by as "ranBy", providers, questions, results from ${S}.monitoring_run where workspace_id = $1 order by seq desc`,
+    [ws],
+  );
+}
+
+export interface AuditEvent {
+  seq: number;
+  at: string;
+  actor: string;
+  action: string;
+  caseId: string | null;
+  summary: string;
+  detail: Record<string, unknown>;
+}
+
+export async function loadAudit(db: Db, ws: string, caseId: string | null = null, limit = 200): Promise<AuditEvent[]> {
+  return db.query<AuditEvent>(
+    `select seq::int as seq, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, actor, action, case_id as "caseId", summary, detail
+     from ${S}.audit_event where workspace_id = $1 and ($2::text is null or case_id = $2::text) order by at desc, seq desc limit $3::int`,
+    [ws, caseId, limit],
+  );
+}

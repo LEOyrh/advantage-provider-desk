@@ -1,0 +1,897 @@
+{
+  "model": "claude-haiku-5-5",
+  "promptVersion": "2026-12-21.2",
+  "ranOn": "2026-12-22",
+  "readings": {
+    "fenwick/application": [
+      {
+        "field": "full_name",
+        "value": "Alice Fenwick, MD",
+        "quote": "Full legal name: Alice Fenwick, MD"
+      },
+      {
+        "field": "npi",
+        "value": "1990000011",
+        "quote": "National Provider Identifier: 1990000011"
+      },
+      {
+        "field": "attestation_date",
+        "value": "2026-11-24",
+        "quote": "Date signed: November 24, 2026"
+      },
+      {
+        "field": "discipline_disclosed",
+        "value": "no",
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+      },
+      {
+        "field": "board_certified",
+        "value": "yes",
+        "quote": "3.1 Are you certified by a specialty board?  Yes"
+      },
+      {
+        "field": "prescribes_controlled",
+        "value": "yes",
+        "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "job",
+        "value": "2019-09 to present at Riverside Family Clinic",
+        "quote": "09/2019 to present   Riverside Family Clinic"
+      },
+      {
+        "field": "job",
+        "value": "2009-08 to 2019-08 at Arrowhead Primary Care, Tulsa",
+        "quote": "08/2009 to 08/2019   Arrowhead Primary Care, Tulsa"
+      }
+    ],
+    "fenwick/license": [
+      {
+        "field": "license_number",
+        "value": "OK-DEMO-20417",
+        "quote": "License No.   OK-DEMO-20417"
+      },
+      {
+        "field": "license_state",
+        "value": "OK",
+        "quote": "is licensed to practice as a physician in the State of Oklahoma (OK)."
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-06-30",
+        "quote": "Expires       June 30, 2027"
+      }
+    ],
+    "fenwick/training": [
+      {
+        "field": "program",
+        "value": "Green Hills Family Medicine Residency",
+        "quote": "Green Hills Family Medicine Residency"
+      },
+      {
+        "field": "completed_on",
+        "value": "2009-06-30",
+        "quote": "Alice Fenwick, MD completed all requirements of this program on June 30, 2009 and left in good standing."
+      }
+    ],
+    "fenwick/board": [
+      {
+        "field": "certified_specialty",
+        "value": "Family Medicine",
+        "quote": "Family Medicine"
+      },
+      {
+        "field": "certificate_expires",
+        "value": "2030-12-31",
+        "quote": "Certification valid through 12/31/2030"
+      }
+    ],
+    "fenwick/dea": [
+      {
+        "field": "dea_number",
+        "value": "XX0000011",
+        "quote": "DEA REGISTRATION NUMBER   XX0000011"
+      },
+      {
+        "field": "dea_expires",
+        "value": "2028-06-30",
+        "quote": "THIS REGISTRATION EXPIRES 06/30/2028"
+      }
+    ],
+    "fenwick/state-drugs": [
+      {
+        "field": "registration_number",
+        "value": "OBN-DEMO-0011",
+        "quote": "Registration: OBN-DEMO-0011"
+      },
+      {
+        "field": "registration_expires",
+        "value": "2027-10-31",
+        "quote": "Valid until: October 31, 2027"
+      }
+    ],
+    "fenwick/insurance": [
+      {
+        "field": "insured_name",
+        "value": "Alice Fenwick, MD",
+        "quote": "Named insured:    Alice Fenwick, MD"
+      },
+      {
+        "field": "per_claim",
+        "value": "$1,000,000",
+        "quote": "Each claim:       $1,000,000"
+      },
+      {
+        "field": "aggregate",
+        "value": "$3,000,000",
+        "quote": "Annual aggregate: $3,000,000"
+      },
+      {
+        "field": "policy_expires",
+        "value": "2027-07-01",
+        "quote": "Policy period:    07/01/2026 to 07/01/2027"
+      }
+    ],
+    "marsh/application": [
+      {
+        "field": "full_name",
+        "value": "Joel Marsh, NP",
+        "quote": "Full legal name: Joel Marsh, NP"
+      },
+      {
+        "field": "npi",
+        "value": "1990000029",
+        "quote": "National Provider Identifier: 1990000029"
+      },
+      {
+        "field": "attestation_date",
+        "value": "2026-12-18",
+        "quote": "Date signed: December 18, 2026"
+      },
+      {
+        "field": "discipline_disclosed",
+        "value": "no",
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+      },
+      {
+        "field": "board_certified",
+        "value": "yes",
+        "quote": "3.1 Are you certified by a specialty board?  Yes"
+      },
+      {
+        "field": "prescribes_controlled",
+        "value": "yes",
+        "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "job",
+        "value": "2024-02 to present at Okmulgee Community Clinic",
+        "quote": "02/2024 to present   Okmulgee Community Clinic"
+      },
+      {
+        "field": "job",
+        "value": "2017-06 to 2023-05 at Lakeside Urgent Care, Tulsa",
+        "quote": "06/2017 to 05/2023   Lakeside Urgent Care, Tulsa"
+      }
+    ],
+    "marsh/license": [
+      {
+        "field": "license_number",
+        "value": "APRN-DEMO-2207",
+        "quote": "License No.   APRN-DEMO-2207"
+      },
+      {
+        "field": "license_state",
+        "value": "OK",
+        "quote": "licensed to practice as a nurse practitioner in the State of Oklahoma (OK)."
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-11-30",
+        "quote": "Expires       November 30, 2027"
+      }
+    ],
+    "marsh/training": [
+      {
+        "field": "program",
+        "value": "Northeastern Plains University, Nurse Practitioner Program",
+        "quote": "Northeastern Plains University, Nurse Practitioner Program"
+      },
+      {
+        "field": "completed_on",
+        "value": "2017-05-12",
+        "quote": "Joel Marsh, NP completed all requirements of this program on May 12, 2017 and left in good standing."
+      }
+    ],
+    "marsh/board": [
+      {
+        "field": "certified_specialty",
+        "value": "Adult-Gerontology Primary Care",
+        "quote": "is certified in"
+      },
+      {
+        "field": "certificate_expires",
+        "value": "2030-12-31",
+        "quote": "Certification valid through 12/31/2030"
+      }
+    ],
+    "marsh/dea": [
+      {
+        "field": "dea_number",
+        "value": "XX0000029",
+        "quote": "DEA REGISTRATION NUMBER   XX0000029"
+      },
+      {
+        "field": "dea_expires",
+        "value": "2028-06-30",
+        "quote": "THIS REGISTRATION EXPIRES 06/30/2028"
+      }
+    ],
+    "marsh/insurance": [
+      {
+        "field": "insured_name",
+        "value": "Joel Marsh, NP",
+        "quote": "Named insured:    Joel Marsh, NP"
+      },
+      {
+        "field": "per_claim",
+        "value": "$1,000,000",
+        "quote": "Each claim:       $1,000,000"
+      },
+      {
+        "field": "aggregate",
+        "value": "$3,000,000",
+        "quote": "Annual aggregate: $3,000,000"
+      },
+      {
+        "field": "policy_expires",
+        "value": "2027-07-01",
+        "quote": "Policy period:    07/01/2026 to 07/01/2027"
+      }
+    ],
+    "marsh/state-drugs": [
+      {
+        "field": "registration_number",
+        "value": "OBN-DEMO-0029",
+        "quote": "Registration: OBN-DEMO-0029"
+      },
+      {
+        "field": "registration_expires",
+        "value": "2027-10-31",
+        "quote": "Valid until: October 31, 2027"
+      }
+    ],
+    "kessler/application": [
+      {
+        "field": "full_name",
+        "value": "Renata Kessler-Boyd, MD",
+        "quote": "Full legal name: Renata Kessler-Boyd, MD"
+      },
+      {
+        "field": "npi",
+        "value": "1990000037",
+        "quote": "National Provider Identifier: 1990000037"
+      },
+      {
+        "field": "attestation_date",
+        "value": "2026-11-12",
+        "quote": "Date signed: November 12, 2026"
+      },
+      {
+        "field": "discipline_disclosed",
+        "value": "no",
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+      },
+      {
+        "field": "board_certified",
+        "value": "yes",
+        "quote": "3.1 Are you certified by a specialty board?  Yes"
+      },
+      {
+        "field": "prescribes_controlled",
+        "value": "yes",
+        "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "job",
+        "value": "2023-04 to present at Eastside Surgical Group",
+        "quote": "04/2023 to present   Eastside Surgical Group"
+      },
+      {
+        "field": "job",
+        "value": "2010-09 to 2023-02 at Bluebonnet Surgical Associates, Plano, Texas",
+        "quote": "09/2010 to 02/2023   Bluebonnet Surgical Associates, Plano, Texas"
+      }
+    ],
+    "kessler/license": [
+      {
+        "field": "license_number",
+        "value": "OK-DEMO-31866",
+        "quote": "License No.   OK-DEMO-31866"
+      },
+      {
+        "field": "license_state",
+        "value": "OK",
+        "quote": "is licensed to practice as a physician in the State of Oklahoma (OK)."
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-03-31",
+        "quote": "Expires       March 31, 2027"
+      }
+    ],
+    "kessler/training": [
+      {
+        "field": "program",
+        "value": "Lone Star General Surgery Residency",
+        "quote": "Lone Star General Surgery Residency"
+      },
+      {
+        "field": "completed_on",
+        "value": "2010-06-30",
+        "quote": "Renata Kessler-Boyd, MD completed all requirements of this program on June 30, 2010 and left in good standing."
+      }
+    ],
+    "kessler/board": [
+      {
+        "field": "certified_specialty",
+        "value": "Surgery",
+        "quote": "Surgery"
+      },
+      {
+        "field": "certificate_expires",
+        "value": "2030-12-31",
+        "quote": "Certification valid through 12/31/2030"
+      }
+    ],
+    "kessler/dea": [
+      {
+        "field": "dea_number",
+        "value": "XX0000037",
+        "quote": "DEA REGISTRATION NUMBER   XX0000037"
+      },
+      {
+        "field": "dea_expires",
+        "value": "2028-06-30",
+        "quote": "THIS REGISTRATION EXPIRES 06/30/2028"
+      }
+    ],
+    "kessler/state-drugs": [
+      {
+        "field": "registration_number",
+        "value": "OBN-DEMO-0037",
+        "quote": "Registration: OBN-DEMO-0037"
+      },
+      {
+        "field": "registration_expires",
+        "value": "2027-10-31",
+        "quote": "Valid until: October 31, 2027"
+      }
+    ],
+    "kessler/insurance": [
+      {
+        "field": "insured_name",
+        "value": "Renata Kessler-Boyd, MD",
+        "quote": "Named insured:    Renata Kessler-Boyd, MD"
+      },
+      {
+        "field": "per_claim",
+        "value": "$1,000,000",
+        "quote": "Each claim:       $1,000,000"
+      },
+      {
+        "field": "aggregate",
+        "value": "$3,000,000",
+        "quote": "Annual aggregate: $3,000,000"
+      },
+      {
+        "field": "policy_expires",
+        "value": "2027-07-01",
+        "quote": "Policy period:    07/01/2026 to 07/01/2027"
+      }
+    ],
+    "tillery/application": [
+      {
+        "field": "full_name",
+        "value": "Owen Tillery, DO",
+        "quote": "Full legal name: Owen Tillery, DO"
+      },
+      {
+        "field": "npi",
+        "value": "1990000045",
+        "quote": "National Provider Identifier: 1990000045"
+      },
+      {
+        "field": "attestation_date",
+        "value": "2026-11-30",
+        "quote": "Date signed: November 30, 2026"
+      },
+      {
+        "field": "discipline_disclosed",
+        "value": "no",
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+      },
+      {
+        "field": "board_certified",
+        "value": "yes",
+        "quote": "3.1 Are you certified by a specialty board?  Yes"
+      },
+      {
+        "field": "prescribes_controlled",
+        "value": "yes",
+        "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "job",
+        "value": "2018-07 to present at Three Rivers Internal Medicine",
+        "quote": "07/2018 to present   Three Rivers Internal Medicine"
+      },
+      {
+        "field": "job",
+        "value": "2012-08 to 2018-06 at Fort Gibson Medical Group",
+        "quote": "08/2012 to 06/2018   Fort Gibson Medical Group"
+      }
+    ],
+    "tillery/license": [
+      {
+        "field": "license_number",
+        "value": "DO-DEMO-5512",
+        "quote": "License No.   DO-DEMO-5512"
+      },
+      {
+        "field": "license_state",
+        "value": "OK",
+        "quote": "is licensed to practice as a osteopathic physician in the State of Oklahoma (OK)."
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-06-30",
+        "quote": "Expires       June 30, 2027"
+      }
+    ],
+    "tillery/training": [
+      {
+        "field": "program",
+        "value": "Arkansas Valley Internal Medicine Residency",
+        "quote": "Arkansas Valley Internal Medicine Residency"
+      },
+      {
+        "field": "completed_on",
+        "value": "2012-06-30",
+        "quote": "Owen Tillery, DO completed all requirements of this program on June 30, 2012 and left in good standing."
+      }
+    ],
+    "tillery/board": [
+      {
+        "field": "certified_specialty",
+        "value": "Internal Medicine",
+        "quote": "Internal Medicine"
+      },
+      {
+        "field": "certificate_expires",
+        "value": "2030-12-31",
+        "quote": "Certification valid through 12/31/2030"
+      }
+    ],
+    "tillery/dea": [
+      {
+        "field": "dea_number",
+        "value": "XX0000045",
+        "quote": "DEA REGISTRATION NUMBER   XX0000045"
+      },
+      {
+        "field": "dea_expires",
+        "value": "2028-06-30",
+        "quote": "THIS REGISTRATION EXPIRES 06/30/2028"
+      }
+    ],
+    "tillery/state-drugs": [
+      {
+        "field": "registration_number",
+        "value": "OBN-DEMO-0045",
+        "quote": "Registration: OBN-DEMO-0045"
+      },
+      {
+        "field": "registration_expires",
+        "value": "2027-10-31",
+        "quote": "Valid until: October 31, 2027"
+      }
+    ],
+    "tillery/insurance": [
+      {
+        "field": "insured_name",
+        "value": "Owen Tillery, DO",
+        "quote": "Named insured:    Owen Tillery, DO"
+      },
+      {
+        "field": "per_claim",
+        "value": "$1,000,000",
+        "quote": "Each claim:       $1,000,000"
+      },
+      {
+        "field": "aggregate",
+        "value": "$3,000,000",
+        "quote": "Annual aggregate: $3,000,000"
+      },
+      {
+        "field": "policy_expires",
+        "value": "2027-07-01",
+        "quote": "Policy period:    07/01/2026 to 07/01/2027"
+      }
+    ],
+    "calloway/application": [
+      {
+        "field": "full_name",
+        "value": "James Calloway, MD",
+        "quote": "Full legal name: James Calloway, MD"
+      },
+      {
+        "field": "npi",
+        "value": "1990000053",
+        "quote": "National Provider Identifier: 1990000053"
+      },
+      {
+        "field": "attestation_date",
+        "value": "2026-11-25",
+        "quote": "Date signed: November 25, 2026"
+      },
+      {
+        "field": "discipline_disclosed",
+        "value": "no",
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+      },
+      {
+        "field": "board_certified",
+        "value": "yes",
+        "quote": "3.1 Are you certified by a specialty board?  Yes"
+      },
+      {
+        "field": "prescribes_controlled",
+        "value": "yes",
+        "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "job",
+        "value": "2015-10 to present at Heartland Cardiology",
+        "quote": "10/2015 to present   Heartland Cardiology"
+      },
+      {
+        "field": "job",
+        "value": "2011-07 to 2015-09 at Cimarron Heart Associates, Edmond",
+        "quote": "07/2011 to 09/2015   Cimarron Heart Associates, Edmond"
+      }
+    ],
+    "calloway/license": [
+      {
+        "field": "license_number",
+        "value": "OK-DEMO-27750",
+        "quote": "License No.   OK-DEMO-27750"
+      },
+      {
+        "field": "license_state",
+        "value": "OK",
+        "quote": "is licensed to practice as a physician in the State of Oklahoma (OK)."
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-09-30",
+        "quote": "Expires       September 30, 2027"
+      }
+    ],
+    "calloway/training": [
+      {
+        "field": "program",
+        "value": "Great Plains Cardiovascular Disease Fellowship",
+        "quote": "Great Plains Cardiovascular Disease Fellowship"
+      },
+      {
+        "field": "completed_on",
+        "value": "2011-06-30",
+        "quote": "James Calloway, MD completed all requirements of this program on June 30, 2011 and left in good standing."
+      }
+    ],
+    "calloway/board": [
+      {
+        "field": "certified_specialty",
+        "value": "Cardiovascular Disease",
+        "quote": "Cardiovascular Disease"
+      },
+      {
+        "field": "certificate_expires",
+        "value": "2030-12-31",
+        "quote": "Certification valid through 12/31/2030"
+      }
+    ],
+    "calloway/dea": [
+      {
+        "field": "dea_number",
+        "value": "XX0000053",
+        "quote": "DEA REGISTRATION NUMBER   XX0000053"
+      },
+      {
+        "field": "dea_expires",
+        "value": "2028-06-30",
+        "quote": "THIS REGISTRATION EXPIRES 06/30/2028"
+      }
+    ],
+    "calloway/state-drugs": [
+      {
+        "field": "registration_number",
+        "value": "OBN-DEMO-0053",
+        "quote": "Registration: OBN-DEMO-0053"
+      },
+      {
+        "field": "registration_expires",
+        "value": "2027-10-31",
+        "quote": "Valid until: October 31, 2027"
+      }
+    ],
+    "calloway/insurance": [
+      {
+        "field": "insured_name",
+        "value": "James Calloway, MD",
+        "quote": "Named insured:    James Calloway, MD"
+      },
+      {
+        "field": "per_claim",
+        "value": "$1,000,000",
+        "quote": "Each claim:       $1,000,000"
+      },
+      {
+        "field": "aggregate",
+        "value": "$3,000,000",
+        "quote": "Annual aggregate: $3,000,000"
+      },
+      {
+        "field": "policy_expires",
+        "value": "2027-07-01",
+        "quote": "Policy period:    07/01/2026 to 07/01/2027"
+      }
+    ],
+    "redbud/ownership": [
+      {
+        "field": "legal_name",
+        "value": "Redbud Trail Home Health",
+        "quote": "Legal name of organization: Redbud Trail Home Health"
+      },
+      {
+        "field": "attestation_date",
+        "value": "2026-11-19",
+        "quote": "Date signed: November 19, 2026"
+      },
+      {
+        "field": "owner",
+        "value": "Carol Winslow, 65%",
+        "quote": "1. Carol Winslow, 65%"
+      },
+      {
+        "field": "owner",
+        "value": "Victor Stroud, 35%",
+        "quote": "2. Victor Stroud, 35%"
+      }
+    ],
+    "redbud/license": [
+      {
+        "field": "license_number",
+        "value": "HH-DEMO-0391",
+        "quote": "License number: HH-DEMO-0391"
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-07-31",
+        "quote": "This license ends on July 31, 2027 unless renewed."
+      }
+    ],
+    "redbud/medicare": [
+      {
+        "field": "ccn",
+        "value": "37-DEMO-88",
+        "quote": "CMS Certification Number (CCN): 37-DEMO-88"
+      }
+    ],
+    "redbud/accreditation": [
+      {
+        "field": "accreditor",
+        "value": "Community Health Accreditation Partner",
+        "quote": "Community Health Accreditation Partner"
+      },
+      {
+        "field": "accreditation_expires",
+        "value": "2026-09-30",
+        "quote": "Accredited through September 30, 2026"
+      }
+    ],
+    "redbud/survey": [
+      {
+        "field": "survey_date",
+        "value": "2025-06-11",
+        "quote": "Date survey completed: 06/11/2025"
+      },
+      {
+        "field": "survey_result",
+        "value": "No deficiencies were cited",
+        "quote": "No deficiencies were cited."
+      }
+    ],
+    "redbud/insurance": [
+      {
+        "field": "insured_name",
+        "value": "Redbud Trail Home Health",
+        "quote": "Named insured:    Redbud Trail Home Health"
+      },
+      {
+        "field": "per_claim",
+        "value": "$1,000,000",
+        "quote": "Each claim:       $1,000,000"
+      },
+      {
+        "field": "aggregate",
+        "value": "$3,000,000",
+        "quote": "Annual aggregate: $3,000,000"
+      },
+      {
+        "field": "policy_expires",
+        "value": "2027-04-01",
+        "quote": "Policy period:    04/01/2026 to 04/01/2027"
+      }
+    ],
+    "arden/application": [
+      {
+        "field": "full_name",
+        "value": "Samuel Arden, MD",
+        "quote": "Full legal name: Samuel Arden, MD"
+      },
+      {
+        "field": "npi",
+        "value": "1990000061",
+        "quote": "National Provider Identifier: 1990000061"
+      },
+      {
+        "field": "attestation_date",
+        "value": "2026-12-02",
+        "quote": "Date signed: December 2, 2026"
+      },
+      {
+        "field": "discipline_disclosed",
+        "value": "no",
+        "quote": "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  No"
+      },
+      {
+        "field": "board_certified",
+        "value": "yes",
+        "quote": "3.1 Are you certified by a specialty board?  Yes"
+      },
+      {
+        "field": "prescribes_controlled",
+        "value": "yes",
+        "quote": "3.2 Do you prescribe controlled drugs?  Yes"
+      },
+      {
+        "field": "job",
+        "value": "2025-09 to present at Green Country Tribal Health Clinic",
+        "quote": "09/2025 to present   Green Country Tribal Health Clinic"
+      },
+      {
+        "field": "job",
+        "value": "2016-08 to 2025-08 at Red River Family Practice, Denton, Texas",
+        "quote": "08/2016 to 08/2025   Red River Family Practice, Denton, Texas"
+      }
+    ],
+    "arden/license": [
+      {
+        "field": "license_number",
+        "value": "TX-DEMO-88213",
+        "quote": "License No.   TX-DEMO-88213"
+      },
+      {
+        "field": "license_state",
+        "value": "TX",
+        "quote": "is licensed to practice as a physician in the State of Texas (TX)."
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-08-31",
+        "quote": "Expires       August 31, 2027"
+      }
+    ],
+    "arden/training": [
+      {
+        "field": "program",
+        "value": "Trinity Basin Family Medicine Residency",
+        "quote": "Trinity Basin Family Medicine Residency"
+      },
+      {
+        "field": "completed_on",
+        "value": "2016-06-30",
+        "quote": "Samuel Arden, MD completed all requirements of this program on June 30, 2016 and left in good standing."
+      }
+    ],
+    "arden/board": [
+      {
+        "field": "certified_specialty",
+        "value": "Family Medicine",
+        "quote": "Family Medicine"
+      },
+      {
+        "field": "certificate_expires",
+        "value": "2030-12-31",
+        "quote": "Certification valid through 12/31/2030"
+      }
+    ],
+    "arden/dea": [
+      {
+        "field": "dea_number",
+        "value": "XX0000061",
+        "quote": "DEA REGISTRATION NUMBER   XX0000061"
+      },
+      {
+        "field": "dea_expires",
+        "value": "2028-06-30",
+        "quote": "THIS REGISTRATION EXPIRES 06/30/2028"
+      }
+    ],
+    "arden/state-drugs": [
+      {
+        "field": "registration_number",
+        "value": "OBN-DEMO-0061",
+        "quote": "Registration: OBN-DEMO-0061"
+      },
+      {
+        "field": "registration_expires",
+        "value": "2027-10-31",
+        "quote": "Valid until: October 31, 2027"
+      }
+    ],
+    "arden/insurance": [
+      {
+        "field": "insured_name",
+        "value": "Samuel Arden, MD",
+        "quote": "Named insured:    Samuel Arden, MD"
+      },
+      {
+        "field": "per_claim",
+        "value": "$1,000,000",
+        "quote": "Each claim:       $1,000,000"
+      },
+      {
+        "field": "aggregate",
+        "value": "$3,000,000",
+        "quote": "Annual aggregate: $3,000,000"
+      },
+      {
+        "field": "policy_expires",
+        "value": "2027-07-01",
+        "quote": "Policy period:    07/01/2026 to 07/01/2027"
+      }
+    ],
+    "arden/tort": [
+      {
+        "field": "covered_employer",
+        "value": "Green Country Tribal Health Clinic",
+        "quote": "This letter confirms that Samuel Arden, MD is an employee of Green Country Tribal Health Clinic."
+      },
+      {
+        "field": "coverage_basis",
+        "value": "Federal Tort Claims Act",
+        "quote": "Samuel Arden, MD is covered under the Federal Tort Claims Act and does not carry a separate malpractice policy for this work."
+      }
+    ],
+    "arden/ok-license": [
+      {
+        "field": "license_number",
+        "value": "OK-DEMO-40952",
+        "quote": "License No.   OK-DEMO-40952"
+      },
+      {
+        "field": "license_state",
+        "value": "OK",
+        "quote": "is licensed to practice as a physician in the State of Oklahoma (OK)."
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-12-31",
+        "quote": "Expires       December 31, 2027"
+      }
+    ]
+  }
+}

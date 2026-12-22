@@ -1,0 +1,154 @@
+import type {
+  ApplicantRequest,
+  CaseDocument,
+  CaseRecord,
+  LineReview,
+  Person,
+  Reading,
+  Resolution,
+  SourceCheck,
+  Subject,
+} from "@/domain/types";
+import type { Db, Row } from "./client";
+
+/** How each piece of the domain is laid out in its table. Column names appear here and in `load.ts` only. */
+
+export type Table =
+  | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event";
+
+/** Inserts any number of rows with one statement. Every row has to have the same columns. */
+export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
+  if (rows.length === 0) return;
+  const columns = Object.keys(rows[0]).join(", ");
+  await db.query(
+    `insert into credentialing.${table} (${columns})
+     select ${columns} from jsonb_populate_recordset(null::credentialing.${table}, $1::text::jsonb)`,
+    [JSON.stringify(rows)],
+  );
+}
+
+export const personRow = (ws: string, p: Person): Row => ({ workspace_id: ws, id: p.id, name: p.name, role: p.role, case_id: p.caseId });
+
+export const providerRow = (ws: string, s: Subject): Row => ({
+  workspace_id: ws,
+  id: s.id,
+  kind: s.kind,
+  name: s.name,
+  npi: s.npi,
+  former_names: s.kind === "practitioner" ? s.formerNames : [],
+  birth_date: s.kind === "practitioner" ? s.birthDate : null,
+  profession: s.kind === "practitioner" ? s.profession : null,
+  specialty: s.kind === "practitioner" ? s.specialty : null,
+  facility_type: s.kind === "organization" ? s.facilityType : null,
+});
+
+export const locationRows = (ws: string, s: Subject): Row[] =>
+  s.locations.map((l) => ({ workspace_id: ws, id: l.id, name: l.name, city: l.city, state: l.state, tribal_program: l.tribalProgram }));
+
+export const providerLocationRows = (ws: string, s: Subject): Row[] =>
+  s.locations.map((l, position) => ({ workspace_id: ws, provider_id: s.id, location_id: l.id, position, employed: l.employed }));
+
+export const ownerRows = (ws: string, s: Subject): Row[] =>
+  s.kind === "organization" ? s.owners.map((o) => ({ workspace_id: ws, provider_id: s.id, id: o.id, name: o.name, share: o.share })) : [];
+
+export const caseRow = (ws: string, r: CaseRecord): Row => ({
+  workspace_id: ws,
+  id: r.id,
+  provider_id: r.subject.id,
+  reason: r.reason,
+  received_on: r.receivedOn,
+  assigned_to: r.assignedTo,
+});
+
+export const documentRow = (ws: string, caseId: string, d: CaseDocument): Row => ({
+  workspace_id: ws,
+  id: d.id,
+  case_id: caseId,
+  kind: d.kind,
+  title: d.title,
+  target: d.target,
+  body: d.body,
+  received_on: d.receivedOn,
+});
+
+export const readingRow = (ws: string, caseId: string, r: Reading): Row => ({
+  workspace_id: ws,
+  id: r.id,
+  case_id: caseId,
+  document_id: r.documentId,
+  field: r.field,
+  value: r.value,
+  quote: r.quote,
+  read_by: r.readBy,
+  reader: r.reader,
+  grounded: r.grounded,
+});
+
+export const checkRow = (ws: string, caseId: string, c: SourceCheck): Row => ({
+  workspace_id: ws,
+  id: c.id,
+  case_id: caseId,
+  requirement_id: c.requirementId,
+  target: c.target,
+  source: c.source,
+  outcome: c.outcome,
+  answer: c.answer,
+  checked_on: c.checkedOn,
+  method: c.method,
+  reference: c.reference,
+  checked_by: c.checkedBy,
+});
+
+export const reviewRow = (ws: string, caseId: string, r: LineReview): Row => ({
+  workspace_id: ws,
+  id: r.id,
+  case_id: caseId,
+  line_id: r.lineId,
+  fingerprint: r.fingerprint,
+  reviewed_by: r.reviewedBy,
+  reviewed_on: r.reviewedOn,
+});
+
+export const resolutionRow = (ws: string, caseId: string, r: Resolution): Row => ({
+  workspace_id: ws,
+  id: r.id,
+  case_id: caseId,
+  finding_id: r.findingId,
+  fingerprint: r.fingerprint,
+  outcome: r.outcome,
+  reason: r.reason,
+  identity_check: r.identityCheck,
+  resolved_by: r.resolvedBy,
+  resolved_on: r.resolvedOn,
+});
+
+export const requestRow = (ws: string, caseId: string, r: ApplicantRequest): Row => ({
+  workspace_id: ws,
+  id: r.id,
+  case_id: caseId,
+  requirement_id: r.requirementId,
+  target: r.target,
+  message: r.message,
+  sent_on: r.sentOn,
+  due_on: r.dueOn,
+});
+
+export interface AuditEntry {
+  at: string;
+  actor: string;
+  action: string;
+  caseId: string | null;
+  summary: string;
+  detail?: Row;
+}
+
+export const auditRow = (ws: string, e: AuditEntry): Row => ({
+  workspace_id: ws,
+  at: e.at,
+  actor: e.actor,
+  action: e.action,
+  case_id: e.caseId,
+  summary: e.summary,
+  detail: e.detail ?? {},
+});

@@ -1,0 +1,235 @@
+/** The words this system uses. Everything here is plain data, so the rules can be tested without a database. */
+
+export type Role = "coordinator" | "medical_director" | "committee_chair" | "compliance" | "applicant";
+
+export interface Person {
+  id: string;
+  name: string;
+  role: Role;
+  /** Set only for applicants: the one case they may open. */
+  caseId: string | null;
+}
+
+export interface Location {
+  id: string;
+  name: string;
+  city: string;
+  state: string;
+  /** Run by a tribal health program under a self-determination contract or compact. */
+  tribalProgram: boolean;
+  /** Is the practitioner employed there? The tribal license exemption covers employees only. */
+  employed: boolean;
+}
+
+export interface Practitioner {
+  kind: "practitioner";
+  id: string;
+  name: string;
+  formerNames: string[];
+  birthDate: string;
+  npi: string;
+  profession: "MD" | "DO" | "NP";
+  specialty: string;
+  locations: Location[];
+}
+
+export interface Owner {
+  id: string;
+  name: string;
+  share: number;
+}
+
+export interface Organization {
+  kind: "organization";
+  id: string;
+  name: string;
+  npi: string;
+  facilityType: string;
+  locations: Location[];
+  owners: Owner[];
+}
+
+export type Subject = Practitioner | Organization;
+
+export type CaseReason = "initial" | "recredentialing" | "monitoring";
+
+export interface CaseRecord {
+  id: string;
+  reason: CaseReason;
+  receivedOn: string;
+  /** The coordinator who works the file. */
+  assignedTo: string;
+  subject: Subject;
+}
+
+export type DocumentKind =
+  | "application"
+  | "license"
+  | "board_certificate"
+  | "training_letter"
+  | "dea_certificate"
+  | "state_drug_registration"
+  | "insurance"
+  | "federal_tort_letter"
+  | "explanation"
+  | "facility_license"
+  | "medicare_agreement"
+  | "accreditation"
+  | "survey_report"
+  | "ownership";
+
+export interface CaseDocument {
+  id: string;
+  kind: DocumentKind;
+  title: string;
+  /** Which location or owner this document is about, when that matters. */
+  target: string | null;
+  body: string;
+  receivedOn: string;
+}
+
+/** A value copied out of a document, with the words it came from. */
+export interface Reading {
+  id: string;
+  documentId: string;
+  field: string;
+  value: string;
+  quote: string;
+  readBy: "ai" | "person";
+  /** Model and prompt version for AI, person id for a person. */
+  reader: string;
+  grounded: boolean;
+}
+
+export type SourceId =
+  | "nppes"
+  | "ok_medical_board"
+  | "ok_osteopathic_board"
+  | "ok_nursing_board"
+  | "tx_medical_board"
+  | "fsmb"
+  | "nursys"
+  | "specialty_board"
+  | "training_program"
+  | "dea"
+  | "ok_narcotics_bureau"
+  | "insurer"
+  | "npdb"
+  | "oig_exclusions"
+  | "sam"
+  | "cms_preclusion"
+  | "cms_opt_out"
+  | "ok_health_department"
+  | "cms_certification"
+  | "accreditor"
+  | "plan_records";
+
+export interface SourceAnswer {
+  /** Is there a record? For exclusion lists this means a name matched. */
+  found: boolean;
+  name?: string;
+  number?: string;
+  status?: string;
+  expires?: string;
+  detail?: string;
+  actions?: { on: string; text: string }[];
+  matches?: { name: string; birthDate?: string; text: string }[];
+}
+
+export interface SourceCheck {
+  id: string;
+  requirementId: string;
+  target: string | null;
+  source: SourceId;
+  /** "down" is an answer about the source, never about the provider. */
+  outcome: "answered" | "down";
+  answer: SourceAnswer | null;
+  checkedOn: string;
+  method: "automatic" | "by_hand";
+  /** How a person did it, when done by hand. */
+  reference: string | null;
+  /** The person who did it by hand. Null when the system asked the source. */
+  checkedBy: string | null;
+}
+
+/** A named person confirming one line of the file. Tied to the evidence they saw. */
+export interface LineReview {
+  id: string;
+  lineId: string;
+  fingerprint: string;
+  reviewedBy: string;
+  reviewedOn: string;
+}
+
+export type FindingKind =
+  | "missing"
+  | "unreadable"
+  | "expired"
+  | "out_of_date"
+  | "source_down"
+  | "not_found"
+  | "mismatch"
+  | "gap"
+  | "board_action"
+  | "not_disclosed"
+  | "claims_history"
+  | "possible_match"
+  | "license_exemption"
+  | "tort_cover"
+  | "accreditation_lapsed";
+
+export type Outcome = "explained" | "not_the_same_person" | "same_person" | "accepted_alternative" | "for_committee";
+
+export interface Resolution {
+  id: string;
+  findingId: string;
+  /** Hash of the evidence the person was looking at. If the evidence changes, this stops counting. */
+  fingerprint: string;
+  outcome: Outcome;
+  reason: string;
+  /** Record of the Social Security number check. Required to settle a possible exclusion match. */
+  identityCheck: string | null;
+  resolvedBy: string;
+  resolvedOn: string;
+}
+
+export interface ApplicantRequest {
+  id: string;
+  requirementId: string;
+  target: string | null;
+  message: string;
+  sentOn: string;
+  dueOn: string;
+}
+
+export type Grounds = "excluded" | "license" | "conduct" | "standards" | "board_certification_only";
+
+export interface Decision {
+  outcome: "approved" | "declined";
+  route: "medical_director" | "committee";
+  decidedBy: string;
+  decidedOn: string;
+  reason: string;
+  /** Declines only: what the decision rests on. */
+  grounds: Grounds | null;
+  /** Approvals only: when the next full review is due. */
+  reviewInMonths: number | null;
+  /** Committee only. */
+  votesFor: number | null;
+  votesAgainst: number | null;
+  /** Declines only: the second person, who checked the decision for discrimination. */
+  fairnessReviewer: string | null;
+  /** Hash of every line and finding as they stood when this was signed. */
+  evidenceHash: string;
+}
+
+export interface CaseFile {
+  record: CaseRecord;
+  documents: CaseDocument[];
+  readings: Reading[];
+  checks: SourceCheck[];
+  reviews: LineReview[];
+  resolutions: Resolution[];
+  requests: ApplicantRequest[];
+  decision: Decision | null;
+}

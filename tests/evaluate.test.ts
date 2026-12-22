@@ -1,0 +1,229 @@
+import { describe, expect, it } from "vitest";
+import { addDays, addMonths } from "@/domain/dates";
+import { cannotDecide, refuseDecision, type DecisionInput } from "@/domain/decide";
+import { evaluate, findGap } from "@/domain/evaluate";
+import type { CaseFile, Person } from "@/domain/types";
+import { buildCases } from "@/seed/build";
+import { DEMO_DATE, PEOPLE } from "@/seed/world";
+
+const files = () => Object.fromEntries(buildCases().map(({ file }) => [file.record.id, file])) as Record<string, CaseFile>;
+const at = (file: CaseFile, today = DEMO_DATE) => evaluate(file, today);
+const line = (file: CaseFile, id: string, today = DEMO_DATE) => at(file, today).lines.find((l) => l.id === id)!;
+const kinds = (file: CaseFile, id: string) => line(file, id).findings.map((f) => f.kind);
+const person = (id: string): Person => PEOPLE.find((p) => p.id === id)!;
+const nobody = new Set<string>();
+
+describe("a clean file", () => {
+  it("is ready for the medical director", () => {
+    const result = at(files().fenwick);
+    expect(result.stage).toBe("ready");
+    expect(result.findings).toEqual([]);
+    expect(result.route).toBe("medical_director");
+  });
+
+  it("stops being ready when a check gets too old", () => {
+    const { fenwick } = files();
+    const checked = fenwick.checks.find((c) => c.requirementId === "exclusion")!.checkedOn;
+    expect(at(fenwick, addDays(checked, 30)).stage).toBe("ready");
+    const late = at(fenwick, addDays(checked, 31));
+    expect(late.stage).toBe("working");
+    expect(late.findings.map((f) => f.kind)).toContain("out_of_date");
+  });
+
+  it("still reads the same years after it was signed", () => {
+    const { fenwick } = files();
+    const signed = at(fenwick);
+    fenwick.decision = { outcome: "approved", route: "medical_director", decidedBy: "brandt", decidedOn: DEMO_DATE, reason: "In order.", grounds: null, reviewInMonths: 36, votesFor: null, votesAgainst: null, fairnessReviewer: null, evidenceHash: signed.evidenceHash };
+    const later = at(fenwick, "2029-12-01");
+    expect(later.findings).toEqual([]);
+    expect(later.evidenceHash).toBe(signed.evidenceHash);
+  });
+
+  it("stops being ready when the license ends before the decision", () => {
+    const { fenwick } = files();
+    const check = fenwick.checks.find((c) => c.requirementId === "license")!;
+    check.answer = { ...check.answer!, expires: addDays(DEMO_DATE, -1) };
+    expect(kinds(fenwick, "license:riverside")).toEqual(["expired"]);
+    expect(at(fenwick).stage).toBe("working");
+  });
+
+  it("drops a review when the evidence under it changes", () => {
+    const { fenwick } = files();
+    expect(line(fenwick, "license:riverside").state).toBe("done");
+    const check = fenwick.checks.find((c) => c.requirementId === "license")!;
+    fenwick.checks.push({ ...check, id: "again", answer: { ...check.answer!, detail: "Address updated." } });
+    expect(line(fenwick, "license:riverside").state).toBe("review");
+  });
+
+  it("does not count an application signed more than 180 days ago", () => {
+    const { fenwick } = files();
+    fenwick.readings = fenwick.readings.map((r) => (r.field === "attestation_date" ? { ...r, value: addDays(DEMO_DATE, -181) } : r));
+    expect(kinds(fenwick, "application")).toEqual(["out_of_date"]);
+    // A new signature can only come from the applicant.
+    expect(line(fenwick, "application").state).toBe("ask_applicant");
+  });
+});
+
+describe("problems", () => {
+  it("asks the applicant only for what is missing", () => {
+    const result = at(files().marsh);
+    expect(result.lines.filter((l) => l.state === "ask_applicant").map((l) => l.id)).toEqual(["state_drug_registration", "malpractice_cover:okmulgee"]);
+    expect(kinds(files().marsh, "work_history")).toEqual(["gap"]);
+  });
+
+  it("does not ask a source until the document side is in order", () => {
+    const { fenwick } = files();
+    fenwick.documents = fenwick.documents.filter((d) => d.kind !== "dea_certificate");
+    fenwick.checks = fenwick.checks.filter((c) => c.requirementId !== "dea");
+    expect(line(fenwick, "dea").state).toBe("ask_applicant");
+  });
+
+  it("finds an action in another state, the wrong answer about it, and the old name", () => {
+    expect(kinds(files().kessler, "discipline")).toEqual(["board_action", "not_disclosed", "mismatch"]);
+    expect(at(files().kessler).route).toBe("committee");
+  });
+
+  it("treats a source that is down as no answer, never as a pass or a fail", () => {
+    const { tillery } = files();
+    expect(kinds(tillery, "license:muskogee")).toEqual(["source_down"]);
+    expect(line(tillery, "license:muskogee").findings[0].settledBy).toEqual([]);
+    expect(at(tillery).stage).toBe("working");
+  });
+
+  it("never clears or confirms a name match by itself", () => {
+    const { calloway } = files();
+    expect(kinds(calloway, "exclusion")).toEqual(["possible_match"]);
+    expect(at(calloway).barred).toEqual([]);
+    expect(at(calloway).stage).toBe("working");
+  });
+
+  it("checks every owner, not only the facility", () => {
+    const { redbud } = files();
+    expect(kinds(redbud, "facility_exclusion")).toEqual([]);
+    expect(kinds(redbud, "facility_preclusion")).toEqual([]);
+    expect(kinds(redbud, "owner_exclusion:winslow")).toEqual([]);
+    expect(kinds(redbud, "owner_exclusion:stroud")).toEqual(["possible_match"]);
+  });
+
+  it("applies the tribal license exemption at the tribal clinic and nowhere else", () => {
+    const { arden } = files();
+    expect(kinds(arden, "license:tribal")).toEqual(["license_exemption"]);
+    expect(kinds(arden, "license:bristow")).toEqual(["missing"]);
+  });
+
+  it("does not stretch the exemption to someone the tribal clinic does not employ", () => {
+    const { arden } = files();
+    const subject = arden.record.subject;
+    subject.locations = subject.locations.map((l) => ({ ...l, employed: false }));
+    expect(kinds(arden, "license:tribal")).toEqual(["missing"]);
+    subject.locations = subject.locations.map((l) => ({ ...l, employed: l.id === "tribal" }));
+  });
+
+  it("skips training and work history at a three-year review, and looks at the record with the plan", () => {
+    const ids = at(files().calloway).lines.map((l) => l.requirement.id);
+    expect(ids).not.toContain("training");
+    expect(ids).not.toContain("work_history");
+    expect(ids).toContain("performance");
+    expect(at(files().fenwick).lines.map((l) => l.requirement.id)).not.toContain("performance");
+  });
+
+  it("does not trust a reading whose quote does not show the value", () => {
+    expect(kinds(files().marsh, "board_certification")).toEqual(["unreadable"]);
+    expect(line(files().marsh, "board_certification").state).toBe("read");
+  });
+});
+
+describe("gaps in work history", () => {
+  const today = "2026-12-28";
+  it("allows six months and stops at seven", () => {
+    expect(findGap(["2024-07 to present at B", "2018-01 to 2024-01 at A"], today)).toBeNull();
+    expect(findGap(["2024-08 to present at B", "2018-01 to 2024-01 at A"], today)).toMatchObject({ months: 7 });
+  });
+  it("sees a gap at the start of the five years and at the end", () => {
+    expect(findGap(["2023-01 to present at A"], today)).toMatchObject({ from: "2021-12" });
+    expect(findGap(["2018-01 to 2026-04 at A"], today)).toMatchObject({ to: "2026-12", months: 8 });
+  });
+  it("is not fooled by jobs that overlap", () => {
+    expect(findGap(["2020-01 to present at A", "2022-01 to 2022-03 at B"], today)).toBeNull();
+  });
+  it("asks for a person when a date cannot be read", () => {
+    expect(findGap(["sometime in 2020 at A"], today)).toBe("unreadable");
+  });
+});
+
+describe("who may decide, and what a decision needs", () => {
+  const yes: DecisionInput = {
+    outcome: "approved",
+    reason: "Everything was checked at the source and nothing is open.",
+    grounds: null,
+    reviewInMonths: 36,
+    votesFor: null,
+    votesAgainst: null,
+    noConflicts: false,
+    fairnessReviewer: null,
+  };
+
+  it("lets the medical director sign a clean file", () => {
+    expect(refuseDecision(at(files().fenwick), yes, person("brandt"), new Set(["nora"]))).toBeNull();
+  });
+  it("keeps coordinators, compliance and applicants from deciding", () => {
+    for (const id of ["nora", "ruth", "marsh"]) expect(cannotDecide(at(files().fenwick), person(id), nobody)).toMatch(/Only the medical director/);
+  });
+  it("keeps anyone who worked on the file from deciding it", () => {
+    expect(cannotDecide(at(files().fenwick), person("brandt"), new Set(["brandt"]))).toMatch(/You worked on this file/);
+  });
+  it("refuses while anything is open", () => {
+    expect(cannotDecide(at(files().tillery), person("brandt"), nobody)).toBe("1 line is still open.");
+  });
+
+  const settled = (id: string, outcomes: Record<string, "same_person" | "accepted_alternative">) => {
+    const file = files()[id];
+    file.resolutions = at(file)
+      .findings.filter((f) => outcomes[f.id])
+      .map((f, i) => ({ id: `s${i}`, findingId: f.id, fingerprint: f.fingerprint, outcome: outcomes[f.id], reason: "Compared with the source record.", identityCheck: null, resolvedBy: "ike", resolvedOn: DEMO_DATE }));
+    return file;
+  };
+
+  it("cannot approve a facility with an excluded owner, even with every vote", () => {
+    const redbud = at(settled("redbud", { "owner_exclusion:stroud/possible_match": "same_person" }));
+    expect(redbud.stage).toBe("ready"); // It can be declined even though accreditation is still open.
+    const vote = { ...yes, votesFor: 5, votesAgainst: 0, noConflicts: true };
+    expect(refuseDecision(redbud, vote, person("osei"), nobody)).toMatch(/cannot be approved/);
+  });
+
+  it("asks a decline for grounds and a second reviewer, and never accepts board certification alone", () => {
+    const redbud = at(settled("redbud", { "owner_exclusion:stroud/possible_match": "same_person" }));
+    const no: DecisionInput = { ...yes, outcome: "declined", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true };
+    const refuse = (input: Partial<DecisionInput>, worked = nobody) => refuseDecision(redbud, { ...no, ...input }, person("osei"), worked);
+    expect(refuse({})).toMatch(/what the decision rests on/);
+    expect(refuse({ grounds: "board_certification_only", fairnessReviewer: "lund" })).toMatch(/36 O.S. 4405.1/);
+    expect(refuse({ grounds: "excluded" })).toMatch(/second reviewer/);
+    expect(refuse({ grounds: "excluded", fairnessReviewer: "osei" })).toMatch(/did not decide/);
+    expect(refuse({ grounds: "excluded", fairnessReviewer: "lund" }, new Set(["lund"]))).toMatch(/did not decide/);
+    expect(refuse({ grounds: "excluded", fairnessReviewer: "lund" })).toBeNull();
+  });
+
+  it("asks the committee for a vote that matches and a statement about conflicts", () => {
+    const redbud = settled("redbud", { "accreditation/accreditation_lapsed": "accepted_alternative" });
+    redbud.checks = redbud.checks.map((c) => (c.target === "stroud" ? { ...c, answer: { found: false } } : c));
+    redbud.reviews.push({ id: "v", lineId: "owner_exclusion:stroud", fingerprint: line(redbud, "owner_exclusion:stroud").fingerprint, reviewedBy: "ike", reviewedOn: DEMO_DATE });
+    const ready = at(redbud);
+    expect(ready.stage).toBe("ready");
+    expect(refuseDecision(ready, yes, person("brandt"), nobody)).toMatch(/goes to the committee/);
+    expect(refuseDecision(ready, yes, person("osei"), nobody)).toMatch(/Record the committee's vote/);
+    expect(refuseDecision(ready, { ...yes, votesFor: 2, votesAgainst: 3, noConflicts: true }, person("osei"), nobody)).toMatch(/does not match/);
+    expect(refuseDecision(ready, { ...yes, votesFor: 4, votesAgainst: 1 }, person("osei"), nobody)).toMatch(/competes/);
+    expect(refuseDecision(ready, { ...yes, votesFor: 4, votesAgainst: 1, noConflicts: true }, person("osei"), nobody)).toBeNull();
+  });
+});
+
+describe("clocks and dates", () => {
+  it("counts the ten days to tell the applicant", () => {
+    expect(at(files().marsh).clock).toEqual({ label: "Tell the applicant what is missing", dueOn: "2026-12-31", daysLeft: 3 });
+    expect(at(files().marsh, "2027-01-02").clock!.daysLeft).toBe(-2);
+  });
+  it("adds months without running past the end of a short month", () => {
+    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonths("2026-12-28", 36)).toBe("2029-12-28");
+  });
+});

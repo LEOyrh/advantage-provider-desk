@@ -1,0 +1,513 @@
+import type { DocumentKind, FindingKind, Outcome, Practitioner, SourceId, Subject } from "./types";
+
+/**
+ * What the plan requires, written as data. Compliance can read this file, the Rules page prints it,
+ * and `evaluate` applies it. Nothing about a requirement lives anywhere else.
+ * Sources for every rule: docs/regulations.md
+ */
+
+export type Strength = "Federal" | "State" | "NCQA" | "Plan choice";
+
+export interface Citation {
+  text: string;
+  cite: string;
+  strength: Strength;
+}
+
+export type Shape =
+  | "statement" // only the applicant can say it
+  | "work_history"
+  | "credential" // a source confirms it is real and in effect
+  | "discipline"
+  | "cover" // an insurance document
+  | "claims"
+  | "list" // exclusion-type list: no record is the good answer
+  | "accreditation"
+  | "identity"
+  | "performance"; // the plan's own quality and complaint records
+
+export interface Requirement {
+  id: string;
+  title: string;
+  asks: string;
+  track: Subject["kind"];
+  per: "subject" | "location" | "owner";
+  shape: Shape;
+  /** Documents that can supply the applicant's side, best first. Empty when nothing is needed from them. */
+  documents: DocumentKind[];
+  fields: string[];
+  /** Null when CMS accepts the document itself. Then a person confirms the reading against the page. */
+  source: ((subject: Subject, state: string) => SourceId) | null;
+  /** How old the proof may be on the day of the decision. */
+  maxAgeDays: number | null;
+  /** Leave out to apply to both a first application and a later full review. */
+  only?: "initial" | "recredentialing";
+  /** Checked again every month after approval. */
+  monthly: boolean;
+  /** Data Bank results: hidden from applicants, never sent to a model. */
+  restricted?: boolean;
+  rules: Citation[];
+}
+
+export const PLAN = {
+  /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
+  minimumCover: { perClaim: 1_000_000, aggregate: 3_000_000 },
+  workHistoryYears: 5,
+  longestUnexplainedGapMonths: 6,
+  surveyAcceptedForMonths: 36,
+  reviewMonths: 36,
+  closerReviewMonths: 12,
+} as const;
+
+/** Oklahoma's clock (36 O.S. 4405.1), kept as the plan's own service target. */
+export const CLOCK = {
+  tellApplicant: 10,
+  startChecks: 7,
+  decideClean: 45,
+  whole: 180,
+  denialNotice: 10,
+  payableWithin: 31,
+} as const;
+
+const PSV: Citation = {
+  text: "Verify licensure or certification from primary sources, disciplinary status, and eligibility for payment under Medicare.",
+  cite: "42 CFR 422.204(b)(2)(i)",
+  strength: "Federal",
+};
+const NO_EXCLUDED: Citation = {
+  text: "No contract with, and no payment to, anyone excluded from federal programs.",
+  cite: "42 CFR 422.204(b)(4), 422.224",
+  strength: "Federal",
+};
+const MONTHLY: Citation = {
+  text: "Look again at least every 30 calendar days between reviews.",
+  cite: "NCQA CR 5, Element A",
+  strength: "NCQA",
+};
+const DAYS_120: Citation = { text: "Proof no more than 120 days old on the decision date.", cite: "NCQA CR 3", strength: "NCQA" };
+const STANDARDS: Citation = {
+  text: "Licensed to operate in the state, and in compliance with state and federal requirements.",
+  cite: "42 CFR 422.204(b)(1)(i)",
+  strength: "Federal",
+};
+
+const licensingBoard = (subject: Subject, state: string): SourceId => {
+  if (state === "TX") return "tx_medical_board";
+  const profession = (subject as Practitioner).profession;
+  if (profession === "DO") return "ok_osteopathic_board";
+  return profession === "NP" ? "ok_nursing_board" : "ok_medical_board";
+};
+const from = (id: SourceId) => () => id;
+
+export const REQUIREMENTS: Requirement[] = [
+  {
+    id: "application",
+    title: "Signed application",
+    asks: "Complete, signed and dated by the practitioner, with a statement that it is correct.",
+    track: "practitioner",
+    per: "subject",
+    shape: "statement",
+    documents: ["application"],
+    fields: ["full_name", "attestation_date", "discipline_disclosed"],
+    source: null,
+    maxAgeDays: 180,
+    monthly: false,
+    rules: [
+      { text: "Written application, signed and dated, with an attestation that it is correct and complete.", cite: "42 CFR 422.204(b)(2)(i)", strength: "Federal" },
+      { text: "Information no more than six months old when the decision is made.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+    ],
+  },
+  {
+    id: "identity",
+    title: "NPI number",
+    asks: "The number belongs to this practitioner. It identifies them. It does not prove they are licensed.",
+    track: "practitioner",
+    per: "subject",
+    shape: "identity",
+    documents: ["application"],
+    fields: ["npi"],
+    source: from("nppes"),
+    maxAgeDays: 120,
+    monthly: false,
+    rules: [{ text: "Match every record to the right person before relying on it.", cite: "Plan procedure", strength: "Plan choice" }],
+  },
+  {
+    id: "license",
+    title: "State license",
+    asks: "In effect on the decision date, in the state where this location is.",
+    track: "practitioner",
+    per: "location",
+    shape: "credential",
+    documents: ["license"],
+    fields: ["license_number", "license_state", "license_expires"],
+    source: licensingBoard,
+    maxAgeDays: 120,
+    monthly: true,
+    rules: [
+      PSV,
+      { text: "Primary source only. The license must be in effect at the time of the decision.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "A tribal health program may employ someone licensed in any state.", cite: "25 U.S.C. 1621t", strength: "Federal" },
+    ],
+  },
+  {
+    id: "discipline",
+    title: "Board discipline, every state",
+    asks: "Any action against a license anywhere, compared with what the practitioner told us.",
+    track: "practitioner",
+    per: "subject",
+    shape: "discipline",
+    documents: [],
+    fields: [],
+    source: (subject) => ((subject as Practitioner).profession === "NP" ? "nursys" : "fsmb"),
+    maxAgeDays: 120,
+    monthly: true,
+    rules: [
+      PSV,
+      { text: "Sanctions and license limits come from the state board or the Federation of State Medical Boards.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      MONTHLY,
+    ],
+  },
+  {
+    id: "training",
+    only: "initial",
+    title: "Highest training",
+    asks: "Residency, or the last program completed.",
+    track: "practitioner",
+    per: "subject",
+    shape: "credential",
+    documents: ["training_letter"],
+    fields: ["program", "completed_on"],
+    source: from("training_program"),
+    maxAgeDays: null,
+    monthly: false,
+    rules: [{ text: "Verify the highest level of education or training with the program itself.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" }],
+  },
+  {
+    id: "board_certification",
+    title: "Board certification",
+    asks: "Checked because the practitioner claims it. Lacking it is never a reason to decline on its own.",
+    track: "practitioner",
+    per: "subject",
+    shape: "credential",
+    documents: ["board_certificate"],
+    fields: ["certified_specialty", "certificate_expires"],
+    source: from("specialty_board"),
+    maxAgeDays: 120,
+    monthly: false,
+    rules: [
+      { text: "Verify with the certifying board if the practitioner says they are certified.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "A denial may not rest solely on a lack of board certification.", cite: "36 O.S. 4405.1(E)(4)", strength: "State" },
+    ],
+  },
+  {
+    id: "dea",
+    title: "DEA registration",
+    asks: "Needed only if they prescribe controlled drugs.",
+    track: "practitioner",
+    per: "subject",
+    shape: "credential",
+    documents: ["dea_certificate"],
+    fields: ["dea_number", "dea_expires"],
+    source: from("dea"),
+    maxAgeDays: 120,
+    monthly: false,
+    rules: [{ text: "A valid DEA or state controlled drug certificate, unless the practitioner does not prescribe.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" }],
+  },
+  {
+    id: "state_drug_registration",
+    title: "Oklahoma drug registration",
+    asks: "Oklahoma's own registration, on top of the federal one.",
+    track: "practitioner",
+    per: "subject",
+    shape: "credential",
+    documents: ["state_drug_registration"],
+    fields: ["registration_number", "registration_expires"],
+    source: from("ok_narcotics_bureau"),
+    maxAgeDays: 120,
+    monthly: false,
+    rules: [{ text: "Anyone who prescribes controlled drugs in Oklahoma registers with the Bureau of Narcotics.", cite: "63 O.S. 2-302", strength: "State" }],
+  },
+  {
+    id: "malpractice_cover",
+    title: "Malpractice cover",
+    asks: "In force, and at least the plan's minimum of $1 million per claim and $3 million a year.",
+    track: "practitioner",
+    per: "location",
+    shape: "cover",
+    documents: ["insurance", "federal_tort_letter"],
+    fields: ["insured_name", "per_claim", "aggregate", "policy_expires"],
+    source: null,
+    maxAgeDays: null,
+    monthly: false,
+    rules: [
+      { text: "Current cover that meets the plan's requirement. The certificate is acceptable proof.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "Employees of a tribal health program are covered by the Federal Tort Claims Act for work inside its federal contract.", cite: "25 U.S.C. 5321(d)", strength: "Federal" },
+    ],
+  },
+  {
+    id: "claims_history",
+    title: "Malpractice and adverse action reports",
+    asks: "What the National Practitioner Data Bank holds.",
+    track: "practitioner",
+    per: "subject",
+    shape: "claims",
+    documents: [],
+    fields: [],
+    source: from("npdb"),
+    maxAgeDays: 120,
+    monthly: true,
+    restricted: true,
+    rules: [
+      { text: "Settlements and judgments come from the insurer or the Data Bank.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "Data Bank results are used only for this review and are not passed on.", cite: "45 CFR 60.20", strength: "Federal" },
+      DAYS_120,
+    ],
+  },
+  {
+    id: "work_history",
+    only: "initial",
+    title: "Work history",
+    asks: "The last five years, with any gap over six months explained.",
+    track: "practitioner",
+    per: "subject",
+    shape: "work_history",
+    documents: ["application"],
+    fields: ["job"],
+    source: null,
+    maxAgeDays: 180,
+    monthly: false,
+    rules: [
+      { text: "The application covers at least five years of work history.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "Gaps over six months are explained.", cite: "NCQA CR 3 (secondary sources)", strength: "NCQA" },
+    ],
+  },
+  {
+    id: "exclusion",
+    title: "Federal exclusion list",
+    asks: "Not barred from federal health programs by the Office of Inspector General.",
+    track: "practitioner",
+    per: "subject",
+    shape: "list",
+    documents: [],
+    fields: [],
+    source: from("oig_exclusions"),
+    maxAgeDays: 30,
+    monthly: true,
+    rules: [
+      NO_EXCLUDED,
+      { text: "A name match has to be confirmed with a Social Security number before it means anything.", cite: "OIG search guidance", strength: "Federal" },
+      MONTHLY,
+    ],
+  },
+  {
+    id: "preclusion",
+    title: "Medicare Preclusion List",
+    asks: "Not on the CMS list of providers who cannot be paid.",
+    track: "practitioner",
+    per: "subject",
+    shape: "list",
+    documents: [],
+    fields: [],
+    source: from("cms_preclusion"),
+    maxAgeDays: 30,
+    monthly: true,
+    rules: [{ text: "Follow the Preclusion List rules.", cite: "42 CFR 422.204(c), 422.222", strength: "Federal" }, MONTHLY],
+  },
+  {
+    id: "opt_out",
+    title: "Medicare opt-out",
+    asks: "Has not opted out of Medicare.",
+    track: "practitioner",
+    per: "subject",
+    shape: "list",
+    documents: [],
+    fields: [],
+    source: from("cms_opt_out"),
+    maxAgeDays: 30,
+    monthly: true,
+    rules: [{ text: "A plan may not pay practitioners who opted out, apart from emergency and urgent care.", cite: "42 CFR 422.220", strength: "Federal" }],
+  },
+  {
+    id: "performance",
+    only: "recredentialing",
+    title: "Record with this plan",
+    asks: "Complaints, appeals and quality results since the last full review.",
+    track: "practitioner",
+    per: "subject",
+    shape: "performance",
+    documents: [],
+    fields: [],
+    source: from("plan_records"),
+    maxAgeDays: 120,
+    monthly: false,
+    rules: [{ text: "A full review at least every three years, looking at quality, complaint and appeal data as well as new checks.", cite: "42 CFR 422.204(b)(2)(ii)", strength: "Federal" }],
+  },
+  {
+    id: "facility_application",
+    title: "Signed application and ownership",
+    asks: "Signed by an officer, naming everyone who owns 5% or more.",
+    track: "organization",
+    per: "subject",
+    shape: "statement",
+    documents: ["ownership"],
+    fields: ["legal_name", "attestation_date", "owner"],
+    source: null,
+    maxAgeDays: 180,
+    monthly: false,
+    rules: [{ text: "A documented process for every contracted provider. The 5% line is this plan's choice.", cite: "42 CFR 422.204(b)", strength: "Plan choice" }],
+  },
+  {
+    id: "facility_license",
+    title: "State facility license",
+    asks: "Licensed by the Oklahoma State Department of Health.",
+    track: "organization",
+    per: "location",
+    shape: "credential",
+    documents: ["facility_license"],
+    fields: ["license_number", "license_expires"],
+    source: from("ok_health_department"),
+    maxAgeDays: 120,
+    monthly: true,
+    rules: [STANDARDS],
+  },
+  {
+    id: "medicare_agreement",
+    title: "Medicare provider agreement",
+    asks: "Home health agencies, hospitals and nursing facilities need one with CMS.",
+    track: "organization",
+    per: "subject",
+    shape: "credential",
+    documents: ["medicare_agreement"],
+    fields: ["ccn"],
+    source: from("cms_certification"),
+    maxAgeDays: 120,
+    monthly: true,
+    rules: [{ text: "Basic benefits may only come from providers of services that have an agreement with CMS.", cite: "42 CFR 422.204(b)(3)", strength: "Federal" }],
+  },
+  {
+    id: "accreditation",
+    title: "Accreditation or inspection",
+    asks: "Accredited, or passed a government survey in the last 36 months, or visited by the plan.",
+    track: "organization",
+    per: "subject",
+    shape: "accreditation",
+    documents: ["accreditation", "survey_report"],
+    fields: ["accreditor", "accreditation_expires"],
+    source: from("accreditor"),
+    maxAgeDays: 120,
+    monthly: false,
+    rules: [
+      { text: "Approved by an accrediting body, or meets standards the plan sets itself.", cite: "42 CFR 422.204(b)(1)(ii)", strength: "Federal" },
+      { text: "Without accreditation, an on-site assessment. A recent government survey can stand in.", cite: "NCQA CR 7", strength: "NCQA" },
+    ],
+  },
+  {
+    id: "facility_cover",
+    title: "Liability cover",
+    asks: "In force, and at least the plan's minimum.",
+    track: "organization",
+    per: "subject",
+    shape: "cover",
+    documents: ["insurance"],
+    fields: ["insured_name", "per_claim", "aggregate", "policy_expires"],
+    source: null,
+    maxAgeDays: null,
+    monthly: false,
+    rules: [{ text: "Current liability insurance.", cite: "Common plan policy", strength: "Plan choice" }],
+  },
+  {
+    id: "facility_exclusion",
+    title: "Exclusion list, the facility",
+    asks: "The organization itself is not excluded.",
+    track: "organization",
+    per: "subject",
+    shape: "list",
+    documents: [],
+    fields: [],
+    source: from("oig_exclusions"),
+    maxAgeDays: 30,
+    monthly: true,
+    rules: [NO_EXCLUDED, MONTHLY],
+  },
+  {
+    id: "facility_preclusion",
+    title: "Preclusion List, the facility",
+    asks: "The organization is not on the CMS list.",
+    track: "organization",
+    per: "subject",
+    shape: "list",
+    documents: [],
+    fields: [],
+    source: from("cms_preclusion"),
+    maxAgeDays: 30,
+    monthly: true,
+    rules: [{ text: "Follow the Preclusion List rules.", cite: "42 CFR 422.204(c), 422.222", strength: "Federal" }],
+  },
+  {
+    id: "owner_exclusion",
+    title: "Exclusion list, each owner",
+    asks: "Nobody who owns the facility is excluded. The Preclusion List alone has missed this.",
+    track: "organization",
+    per: "owner",
+    shape: "list",
+    documents: [],
+    fields: [],
+    source: from("oig_exclusions"),
+    maxAgeDays: 30,
+    monthly: true,
+    rules: [
+      NO_EXCLUDED,
+      { text: "Plans paid $72 million to providers missing from the Preclusion List, some because an excluded owner was not caught.", cite: "OIG data brief A-02-24-01013, Sept 2026", strength: "Plan choice" },
+    ],
+  },
+];
+
+export const SOURCE_NAMES: Record<SourceId, string> = {
+  nppes: "NPI registry (NPPES)",
+  ok_medical_board: "Oklahoma Medical Board",
+  ok_osteopathic_board: "Oklahoma Board of Osteopathic Examiners",
+  ok_nursing_board: "Oklahoma Board of Nursing",
+  tx_medical_board: "Texas Medical Board",
+  fsmb: "Federation of State Medical Boards",
+  nursys: "Nursys, the national nurse license database",
+  specialty_board: "Certifying board",
+  training_program: "Training program",
+  dea: "DEA registration check",
+  ok_narcotics_bureau: "Oklahoma Bureau of Narcotics",
+  insurer: "Insurer",
+  npdb: "National Practitioner Data Bank",
+  oig_exclusions: "OIG exclusion list",
+  sam: "SAM.gov",
+  cms_preclusion: "CMS Preclusion List",
+  cms_opt_out: "CMS opt-out list",
+  ok_health_department: "Oklahoma State Department of Health",
+  cms_certification: "CMS certification records",
+  accreditor: "Accrediting body",
+  plan_records: "Plan quality and complaint records",
+};
+
+/**
+ * How each kind of problem can be settled by a person. A kind that is not listed can only be fixed
+ * with new evidence, so nobody can wave through an expired license or a source that is down.
+ */
+export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
+  mismatch: ["explained", "for_committee"],
+  gap: ["explained", "for_committee"],
+  board_action: ["for_committee"],
+  not_disclosed: ["for_committee"],
+  claims_history: ["for_committee"],
+  possible_match: ["not_the_same_person", "same_person"],
+  license_exemption: ["accepted_alternative", "for_committee"],
+  tort_cover: ["accepted_alternative", "for_committee"],
+  accreditation_lapsed: ["accepted_alternative", "for_committee"],
+};
+
+/** Settling one of these takes judgment, so the file stops being clean and goes to the committee. */
+export const NEEDS_COMMITTEE: ReadonlySet<FindingKind> = new Set<FindingKind>([
+  "board_action",
+  "not_disclosed",
+  "claims_history",
+  "license_exemption",
+  "tort_cover",
+  "accreditation_lapsed",
+]);
