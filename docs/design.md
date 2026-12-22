@@ -1,6 +1,6 @@
 # Design
 
-Countersign is a prototype credentialing desk for a Medicare Advantage plan. This page is the plan it was built from. The rules it applies, with sources, are in [regulations.md](regulations.md). The choices and what they cost are in [decisions.md](decisions.md).
+Countersign is a prototype credentialing desk for a Medicare Advantage plan. This page was written before the code as the plan for it, and updated to match what was built. The rules it applies, with sources, are in [regulations.md](regulations.md). The choices and what they cost are in [decisions.md](decisions.md).
 
 ## The problem
 
@@ -101,15 +101,20 @@ erDiagram
   CASE ||--o{ DOCUMENT : holds
   DOCUMENT ||--o{ READING : "AI or person reads"
   CASE ||--o{ SOURCE_CHECK : "asks a source"
-  SOURCE_CHECK ||--o{ CHECK_REVIEW : "person reviews"
+  CASE ||--o{ LINE_REVIEW : "person reviews a line"
   CASE ||--o{ RESOLUTION : "person settles a finding"
+  CASE ||--o{ REQUEST : "asks the applicant"
   CASE ||--o| DECISION : "ends in"
   CASE ||--o{ EVENT : "history"
+  PRACTITIONER |o--o| MEMBERSHIP : "in network since"
+  ORGANIZATION |o--o| MEMBERSHIP : "in network since"
 ```
 
 - A case is about one practitioner or one organization, never both. The database enforces it.
 - Evidence can be added but never edited or deleted. A correction is a new row with a reason.
-- A resolution is tied to a fingerprint of the exact evidence the person saw. If the source's answer changes later, the finding opens again.
+- A review or a settled finding is tied to a fingerprint of the exact evidence the person saw. If the evidence changes later, it opens again.
+- Practitioners and organizations share one table, `provider`, with a constraint for what each kind must have. The diagram keeps them apart because the rules do.
+- Every row also carries the id of a demo workspace, so each visitor works on a private copy.
 
 ## Where accountability is enforced
 
@@ -117,7 +122,7 @@ erDiagram
 |---|---|
 | AI output is only a reading with a quote | The reading table has no status, and a quote that is not in the document is thrown out |
 | A source that is down is never a pass | `evaluate`: no answer blocks the decision |
-| Every source answer is reviewed by a named person | `evaluate`: an unreviewed answer blocks the decision |
+| Every source answer is reviewed by a named person | `evaluate`: an unreviewed line blocks the decision |
 | A possible exclusion match is cleared only by a recorded Social Security number check | Database constraint |
 | No decision while anything is open | The file is evaluated again inside the same transaction as the decision |
 | Medical directors sign clean files only. The committee decides the rest | Same step, plus a database trigger on roles |
@@ -142,22 +147,25 @@ Data Bank results never go to the model, and applicants cannot see them here. Th
 1. **Work queue.** What needs me, what is waiting on someone else, and how many days are left. It changes with the role.
 2. **Case file.** The three marks for each requirement, the document with the quoted line highlighted, open findings, the decision and the history.
 3. **Network.** Practitioners, organizations, locations, and how they connect.
-4. **Monitoring.** The monthly list check, and who is due for review.
+4. **Monthly check.** Lists and boards asked again about everyone in the network, and who is due for a full review.
 5. **Rules.** Every requirement with its source, its age limit and the regulation behind it, so Compliance can read what the system does without asking an engineer.
+6. **Log.** Who did what, when and why, across all files.
+
+An applicant sees none of these. They see their own file: what is needed from them, what they sent, and the decision.
 
 ## The first round
 
-**Eight made-up files**, each there to test one thing:
+**Seven made-up files**, and an eighth that the monthly check opens. Each is there to test one thing:
 
 | File | What it shows |
 |---|---|
-| Family doctor, everything in order | The clean path to a medical director |
-| Nurse practitioner, papers missing | Incomplete application and the 10-day notice |
-| Surgeon with a board reprimand they left off | Conflicting records: one file, two findings |
-| Osteopath whose state board site is down | Failed source check |
-| Doctor who shares a name with an excluded person | A possible match that only a person can clear |
-| Home health agency, lapsed accreditation, excluded owner | Institutional path |
-| Texas-licensed doctor at a tribal clinic and a private one | License checked for each location |
-| Approved doctor with a new suspension | Monthly monitoring |
+| Alice Fenwick, family doctor, everything in order | The clean path to a medical director |
+| Joel Marsh, nurse practitioner, papers missing | Incomplete application, the 10-day notice, a gap in work history, and a reading the quote check refused |
+| Renata Kessler-Boyd, surgeon, a board reprimand she left off | Conflicting records: the application, two boards and an old name. Her application also hides an instruction to the AI |
+| Owen Tillery, osteopath whose state board is down | Failed source check: try again, or check by hand |
+| James Calloway, cardiologist due for his three-year review | He shares a name with an excluded person. Only a person can clear that |
+| Redbud Trail Home Health | Facility path: accreditation lapsed, and one owner may be excluded |
+| Samuel Arden, Texas license, one tribal clinic and one private | The same license is fine at one location and not at the other |
+| Lena Hartwell, already in the network | The monthly check finds a new suspension and opens a file |
 
 **Left out on purpose**, with reasons in [decisions.md](decisions.md): sign-in, file upload and scanning, live connections to sources, live AI calls from the public site, sending letters, appeal hearings, and delegated credentialing.

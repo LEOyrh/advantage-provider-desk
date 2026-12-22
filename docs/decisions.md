@@ -1,0 +1,90 @@
+# Decisions, assumptions and what was left out
+
+## Decisions
+
+Each one had a real alternative. This is what was chosen, why, and what it costs.
+
+### 1. Status is worked out, never stored
+
+There is no "verified" column anywhere. Each time a page loads, `evaluate` reads the evidence and says what is true today. A check that turns 121 days old stops counting on its own, with no nightly job to forget.
+
+**Cost:** every page load does the work again, and a queue of thousands of files would need a cache. For a small plan the files number in the hundreds.
+
+### 2. AI reads documents and does nothing else
+
+The model copies values and must quote the words they came from. It cannot set a status, settle a problem or suggest a decision, because the table it writes to has nowhere to put one. It never sees what a source answered, so it cannot bend a reading to agree.
+
+**Cost:** people do more reviewing than they would with an "AI recommends approval" button. An auditor will ask who approved a provider and on what evidence, and "the model suggested it" is a poor answer.
+
+### 3. Plain code checks the AI, not a second AI
+
+A reading counts only if its quote is in the document and the quote shows the value. That is about 45 lines of ordinary code with tests ([ground.ts](../src/domain/ground.ts)).
+
+**Cost:** it is strict. In the recorded run it refused one correct value out of 158, and a person had to read that one. It also cannot tell whether a real quote was taken from the wrong place on the page. The person who reviews the line is there for that.
+
+### 4. No "review all" button
+
+Lines are reviewed one at a time, with the evidence open. A button that signs fourteen lines at once would make the third mark meaningless.
+
+**Cost:** a clean file takes about fourteen clicks. If that turns out to be too slow, the answer is to group lines that share a source, not to sign without looking.
+
+### 5. The rules are data with citations
+
+Every requirement is one entry in [policy.ts](../src/domain/policy.ts): what is needed, who confirms it, how old it may be, and which rule says so. The Rules page prints that same list.
+
+**Cost:** changing a rule still takes a code change and a review. That is on purpose for now. An editing screen would need its own approvals and history.
+
+### 6. The database refuses bad decisions too
+
+The app checks every rule first and explains it in plain words. The database checks the ones that matter most again: evidence cannot be edited, nobody signs a file they worked on, and a decline needs grounds and a second reviewer.
+
+**Cost:** some rules live in two places. Tests go around the app and talk to the database directly, so the two cannot drift apart unnoticed.
+
+### 7. Problems can only be settled in ways the policy allows
+
+A name match can be "same person" or "not the same person", and nothing else. An expired license cannot be explained away at all. Only a new check fixes it. The list is in `SETTLED_BY`.
+
+**Cost:** someone will meet a case the list did not foresee. "Leave it for the committee" covers judgment calls. Anything beyond that needs a policy change.
+
+### 8. A failed check is its own state
+
+"The board did not answer" is not a pass and not a fail. The file waits, and the person can try again or phone the board and record who they spoke to. That check carries their name, and they can no longer decide the file.
+
+### 9. Data Bank results are kept apart
+
+Federal law limits these reports to the review they were requested for. The page shows only that a report exists. Opening it is logged. Applicants and compliance staff cannot open it, and it never goes to the model or into the log.
+
+**Cost:** reviewers click once more. Whether compliance should have access is a question for counsel, and the prototype takes the strict side.
+
+### 10. One Next.js app and one Postgres
+
+No queue, no workflow engine, no microservices. Actions, rules and pages sit in one codebase that one person can read in an afternoon. Tests run the same SQL on a real Postgres inside the test process.
+
+**Cost:** source checks run while the user waits. Real sources are slow, so a real version needs background jobs. That is the first thing I would add.
+
+## Assumptions
+
+| Assumption | Why it matters | Who can confirm it |
+|---|---|---|
+| The plan follows NCQA time limits, whether or not it is accredited | They are stricter than CMS, so they are safe either way | Compliance |
+| License checks count for 120 days | Sources disagree: 120 or 180. The prototype uses the stricter one | Compliance |
+| Oklahoma's credentialing clock is a target, not a duty | Federal rules may replace it for Medicare Advantage | Counsel |
+| The malpractice minimum is $1 million per claim and $3 million a year | CMS leaves the amount to the plan | Medical director, risk |
+| Owners of 5% or more get checked against the exclusion list | OIG found plans paying providers whose excluded owners were missed | Compliance |
+| Every facility goes to the committee | Common practice, not a rule | Medical director |
+| A committee vote needs at least three members | No rule read for this sets a number | Medical director |
+| Federal tort cover and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
+
+## Left out, and why
+
+| Left out | Why | What it would take |
+|---|---|---|
+| Sign-in | The demo lets you act as anyone, which shows the roles better. Real use needs it first | The plan's own sign-in, behind [session.ts](../src/server/session.ts) |
+| Live source checks | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
+| Live AI calls on the public site | An open page that spends money on every visit is a bad idea. The recorded output is real, mistakes included | Call the same [extract.ts](../src/extraction/extract.ts) when a document arrives |
+| Uploading and scanning documents | Text samples were enough to test the reading and checking | File storage, virus scanning, text recognition, and quotes tied to a spot on the page |
+| Sending letters | The deadlines are tracked, the letters are not sent | Templates approved by Compliance, and certified mail for some of them |
+| Appeals and hearings | They start after a decision and have their own rules | A second kind of file |
+| Delegated credentialing | It is an oversight job more than a file job | Audits of the delegate, in its own section |
+| Provider directory | Approval should update it within 30 days | A feed out of the membership table |
+| Ten-year retention | The evidence is add-only, but demo copies are deleted after 14 days | Backups, legal holds and a retention schedule |

@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Countersign
 
-## Getting Started
+A prototype for credentialing at a small Medicare Advantage plan in Oklahoma: checking that doctors, nurses and facilities are who they say they are before the plan pays them.
 
-First, run the development server:
+**AI reads it. The source confirms it. A person signs for it.**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Each requirement in a provider's file carries three marks:
+
+| Mark | Who makes it | What it means |
+|---|---|---|
+| Read | AI | It copied this value from a document, with the exact words it came from |
+| Checked | A licensing board, registry or federal list | It gave this answer, on this date |
+| Reviewed | A named person | They compared the two and signed for it |
+
+A missing mark is work left to do. A file with one missing cannot be approved, and nobody who worked on a file can be the one who decides it.
+
+## A five-minute tour
+
+Open the demo and you get your own copy of the data, so change anything. The menu at the top right switches who you are.
+
+1. **Nora Pell, coordinator.** Open Joel Marsh. The AI's reading of his board certificate was refused because its quote did not show the value. Read it yourself, ask him for the missing papers, then switch to **Joel Marsh** and send them.
+2. **Nora Pell** again. Open Renata Kessler-Boyd. Her application says she was never disciplined. Texas says otherwise, under an earlier name.
+3. **Ike Sandoval, coordinator.** Open Redbud Trail Home Health and look at its second owner. Confirm he is the person on the exclusion list, and see what that does to the file.
+4. **Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason.
+5. **Ruth Adair, compliance.** Run the monthly check. A doctor approved last year has been suspended since.
+
+## What is real and what is not
+
+- **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, recorded from Claude Haiku 5.5 on these documents, mistakes included. The database rules.
+- **Made up:** every person, clinic and document. The NPI numbers fail the official check digit, so they cannot belong to anyone.
+- **Simulated:** the answers from boards and federal lists. They sit behind [one function](src/sources/index.ts) that a real connection would replace.
+
+This is a prototype. It has no sign-in, and it must not hold real provider data.
+
+## Read more
+
+| | |
+|---|---|
+| [Design](docs/design.md) | Workflow, architecture and data diagrams. Individual and facility files side by side |
+| [Decisions](docs/decisions.md) | What was chosen and what it costs, assumptions, what was left out |
+| [Build or buy](docs/build-or-buy.md) | What to get from a vendor and what to build |
+| [Rules](docs/regulations.md) | Every rule with its source, and what could not be confirmed |
+| [Agent log](docs/agent-log.md) | Mistakes made while building with an AI agent, and what caught them |
+| [Progress](docs/progress.md) | What is done and what comes next |
+
+## Where things are
+
+```
+src/domain       The rules. No AI, no database, no clock. Start with evaluate.ts
+src/extraction   What the AI is asked, how its answer is checked, what it said
+src/server       Everything a person can do, each in one transaction with its log line
+src/sources      Simulated boards, registries and federal lists
+src/db, db       Loading and saving, and the tables with their guards
+src/seed         The made-up people and documents
+src/app          Pages
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Run it
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Needs Node 24. Nothing else: without a `DATABASE_URL` it runs a real Postgres inside the process, and the data is gone when you stop it.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+npm install
+npm run dev
+```
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | What it does |
+|---|---|
+| `npm test` | Rules, commands and database guards, against a real Postgres |
+| `npm run eval` | Scores the recorded AI readings against the known answers |
+| `npm run extract` | Runs the model on every document again. Needs the Claude command line tool, signed in |
+| `npm run migrate` | Sets up a hosted database. Needs `DATABASE_URL` |

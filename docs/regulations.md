@@ -134,7 +134,7 @@ The prototype holds itself to the stricter reading: AI never decides, and never 
 
 ## On the way
 
-CMS proposed in November 2026 (CMS-6098-P) that all eligible providers billing Medicare Advantage be enrolled in Original Medicare. If finalized, it would start with the first plan year beginning two years after publication. It is a proposal, so the prototype shows it as a note and enforces nothing.
+CMS proposed in November 2026 (CMS-6098-P) that all eligible providers billing Medicare Advantage be enrolled in Original Medicare. If finalized, it would start with the first plan year beginning two years after publication. It is a proposal, so the prototype does nothing with it.
 
 ## Sources
 
