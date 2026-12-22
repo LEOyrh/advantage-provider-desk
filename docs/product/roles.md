@@ -32,4 +32,4 @@ An applicant sees what is needed from them, what they sent, and the decision. NC
 
 ## In the demo
 
-There is no sign-in. The menu at the top right lets you act as any of nine people, which shows the roles faster than nine passwords would. [Version 2](../version-2/design.md) adds real accounts. Every permission above already takes the person from [one file](../../src/server/session.ts), so sign-in replaces that file and nothing else.
+There is no sign-in. The menu at the top right lets you act as any of nine people, which shows the roles faster than nine passwords would. [Version 2](../version-2/design.md) adds real accounts. Every permission above already takes the person from [one file](../../src/server/session.ts), so the rules stay as they are when sign-in replaces it.

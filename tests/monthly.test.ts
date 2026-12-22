@@ -4,6 +4,7 @@ import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles, loadMemberships, loadRuns } from "@/db/load";
 import type { DecisionInput } from "@/domain/decide";
 import { evaluate } from "@/domain/evaluate";
+import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import type { SourceAnswer } from "@/domain/types";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
@@ -29,7 +30,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   says.answers = {};
-  ws = await createWorkspace(db);
+  ws = await createWorkspace(db, null);
 });
 
 const JANUARY = "2027-01-27";
@@ -41,6 +42,10 @@ const load = async (id: string, day = DEMO_DATE) => {
 const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
 const approval: DecisionInput = { outcome: "approved", reason: "Everything was checked at the source and is in order.", grounds: null, reviewInMonths: 36, votesFor: null, votesAgainst: null, noConflicts: false, fairnessReviewer: null };
 const vote = { votesFor: 4, votesAgainst: 1, noConflicts: true };
+const decide = async (who: string, id: string, input: DecisionInput) => {
+  const { file, state } = await load(id);
+  return cmd.decide(as(who), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, state)) });
+};
 const run = async (day = DEMO_DATE) => {
   ok(await cmd.runMonthly(as("ruth", day)));
   const [latest] = await loadRuns(db, ws);
@@ -73,8 +78,8 @@ describe("something new about a provider whose file is already open", () => {
 
     await work("calloway");
     expect((await load("calloway")).state).toMatchObject({ route: "committee", stage: "ready" });
-    expect(await cmd.decide(as("brandt"), "calloway", approval)).toMatchObject({ ok: false });
-    expect(await cmd.decide(as("osei"), "calloway", { ...approval, ...vote })).toMatchObject({ ok: false, error: expect.stringMatching(/cannot be approved. State license: suspended/) });
+    expect(await decide("brandt", "calloway", approval)).toMatchObject({ ok: false });
+    expect(await decide("osei", "calloway", { ...approval, ...vote })).toMatchObject({ ok: false, error: expect.stringMatching(/cannot be approved. State license: suspended/) });
   });
   it("is not added twice when the file already has the same answer", async () => {
     const before = (await load("calloway")).file.checks.length;
@@ -118,7 +123,7 @@ describe("what the monthly check notices", () => {
     says.answers = {};
     ok(await cmd.runChecks(as("nora"), id, null));
     await work(id);
-    ok(await cmd.decide(as("brandt"), id, approval));
+    ok(await decide("brandt", id, approval));
   });
 });
 
@@ -130,7 +135,7 @@ describe("after the committee looked at a monthly finding", () => {
     answer("lindqvist", "fsmb", fine);
     await run();
     await work(id);
-    ok(await cmd.decide(as("osei"), id, { ...approval, ...vote, reviewInMonths: months }));
+    ok(await decide("osei", id, { ...approval, ...vote, reviewInMonths: months }));
   };
 
   it("asks everything again the next month, and does not bring the same finding back", async () => {
@@ -173,7 +178,7 @@ describe("an owner the profile did not have", () => {
     const { state } = await load("redbud");
     expect(state.lines.find((l) => l.targetName === "Harold Quill")!.check).toMatchObject({ target: "harold-quill" });
     await work("redbud");
-    ok(await cmd.decide(as("osei"), "redbud", { ...approval, ...vote }));
+    ok(await decide("osei", "redbud", { ...approval, ...vote }));
 
     // The signed file still shows the profile as it was that day.
     const { file } = await load("redbud");

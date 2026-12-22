@@ -1,6 +1,6 @@
 # Testing
 
-Tests run against a real Postgres, inside the test process. Nothing is mocked, and there is nothing to install.
+Tests run against a real Postgres, inside the test process. There is nothing to install. The database is never faked. One file replaces the simulated sources, to try answers the samples do not have, and one stands in for the web framework.
 
 ```bash
 npm test
@@ -14,6 +14,7 @@ npm test
 | [answers.test.ts](../../tests/answers.test.ts) | Every way a source's answer can fall short, on every line of every sample file |
 | [extraction.test.ts](../../tests/extraction.test.ts) | The quote check, the recorded AI run, and that made-up data stays made up |
 | [commands.test.ts](../../tests/commands.test.ts) | Whole journeys, permissions, the log, and the database guards on their own |
+| [actions.test.ts](../../tests/actions.test.ts) | The step between a form in the browser and a command |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
 
@@ -28,9 +29,9 @@ npm run break
 npm run break -- ground
 ```
 
-The first line breaks each safeguard in the project, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
+The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once and takes about 90 seconds. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once and takes one to two minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 

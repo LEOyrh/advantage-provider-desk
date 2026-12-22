@@ -115,11 +115,12 @@ export const REQUIREMENTS: Requirement[] = [
     // The last two decide which other lines apply, so a file cannot move on until they are read.
     fields: ["full_name", "attestation_date", "discipline_disclosed", "board_certified", "prescribes_controlled"],
     source: null,
-    maxAgeDays: 180,
+    maxAgeDays: 120,
     monthly: false,
     rules: [
       { text: "Written application, signed and dated, with an attestation that it is correct and complete.", cite: "42 CFR 422.204(b)(2)(i)", strength: "Federal" },
       { text: "Information no more than six months old when the decision is made.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "Signed no more than 120 days before the decision. NCQA's public pages disagree on 120 or 180, so the plan uses the stricter.", cite: "NCQA CR 3", strength: "NCQA" },
     ],
   },
   {
@@ -510,6 +511,7 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   possible_match: ["not_the_same_person", "same_person"],
   license_exemption: ["accepted_alternative", "for_committee"],
   tort_cover: ["accepted_alternative", "for_committee"],
+  low_cover: ["for_committee"],
   accreditation_lapsed: ["accepted_alternative", "for_committee"],
 };
 
@@ -522,5 +524,6 @@ export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
   tort_cover: "Federal tort cover in place of a policy.",
+  low_cover: "Malpractice or liability cover below the plan's minimum.",
   accreditation_lapsed: "A government survey in place of accreditation.",
 };

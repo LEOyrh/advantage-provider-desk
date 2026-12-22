@@ -10,7 +10,7 @@ import type { SourceAnswer } from "@/domain/types";
 import * as commands from "@/server/commands";
 import type { Result } from "@/server/commands";
 import { findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
-import { addressMark, createWorkspace, deleteWorkspace, hasRoom } from "@/server/workspace";
+import * as workspaces from "@/server/workspace";
 
 /**
  * The only way in from the browser. Each action reads the form, checks its shape, finds out who is asking from the
@@ -40,22 +40,25 @@ async function finish(work: Promise<Result>): Promise<Result> {
   return result;
 }
 
+async function visitorMark(): Promise<string | null> {
+  // Vercel sets this header itself and drops whatever the visitor sent in it. Locally there is none.
+  const address = (await headers()).get("x-forwarded-for");
+  return address && workspaces.addressMark(address);
+}
+
 export async function openDemo(): Promise<void> {
   if (!(await findSession())) {
     const db = await getDb();
-    // Vercel sets this header itself and drops whatever the visitor sent in it. Locally there is none.
-    const address = (await headers()).get("x-forwarded-for");
-    const from = address && addressMark(address);
-    if (!(await hasRoom(db, from))) redirect("/?busy=1");
-    await rememberWorkspace(await createWorkspace(db, from));
+    const from = await visitorMark();
+    if (!(await workspaces.hasRoom(db, from))) redirect("/?busy=1");
+    await rememberWorkspace(await workspaces.createWorkspace(db, from));
   }
   redirect("/queue");
 }
 
 export async function startOver(): Promise<void> {
   const session = await getSession();
-  await deleteWorkspace(session.db, session.workspaceId);
-  await rememberWorkspace(await createWorkspace(session.db));
+  await rememberWorkspace(await workspaces.startOver(session.db, session.workspaceId, await visitorMark()));
   redirect("/queue");
 }
 
@@ -124,6 +127,7 @@ const count = z.union([z.literal("").transform(() => null), z.coerce.number().in
 export async function decide(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, {
     caseId: id,
+    fingerprint: id,
     outcome: z.enum(["approved", "declined"]),
     reason: text,
     grounds: z.union([z.literal("").transform(() => null), z.enum(["excluded", "license", "conduct", "standards", "board_certification_only"])]),

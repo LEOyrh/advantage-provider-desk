@@ -62,14 +62,14 @@ Federal law limits these reports to the review they were requested for. The page
 
 No queue, no workflow engine, no microservices. Actions, rules and pages sit in one codebase that one person can read in an afternoon. Tests run the same SQL on a real Postgres inside the test process.
 
-**Cost:** source checks run while the user waits. Real sources are slow, so a real version needs background jobs. That is the first thing I would add.
+**Cost:** source checks run while the user waits. Real sources are slow, so a real version needs background jobs. They are part of [version 2](version-2/design.md#order-of-work).
 
 ## Assumptions
 
 | Assumption | Why it matters | Who can confirm it |
 |---|---|---|
 | The plan follows NCQA time limits, whether or not it is accredited | They are stricter than CMS, so they are safe either way | Compliance |
-| License checks count for 120 days | Sources disagree: 120 or 180. The prototype uses the stricter one | Compliance |
+| License checks and signed applications count for 120 days | Sources disagree: 120 or 180. The prototype uses the stricter one | Compliance |
 | Oklahoma's credentialing clock is a target, not a duty | Federal rules may replace it for Medicare Advantage | Counsel |
 | The malpractice minimum is $1 million per claim and $3 million a year | CMS leaves the amount to the plan | Medical director, risk |
 | Owners of 5% or more get checked against the exclusion list | OIG found plans paying providers whose excluded owners were missed | Compliance |

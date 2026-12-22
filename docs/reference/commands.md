@@ -1,8 +1,8 @@
 # Commands
 
-Every change a person can make. There is no other way to write to the database from a browser. The code is in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
+Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. Nothing else in a browser writes to the database. The code is in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
 
-Each returns either a message for the person, or a reason it was refused. Every one is refused when the role is wrong, the file does not exist, or an applicant names a file that is not theirs. Those are left out below.
+Each returns either a message for the person, or a reason it was refused. Every one is refused when the role is wrong, the file does not exist, an applicant names a file that is not theirs, or the text contains a Social Security number. Those are left out below.
 
 ## On a file
 
@@ -54,7 +54,7 @@ Says what a problem means.
 |---|---|
 | Who | Coordinator |
 | Writes | A `resolution` with a reason, and an identity check for a name match |
-| Refused when | The policy does not allow that answer. The evidence changed. Someone already settled it. The reason is too short. The text contains a Social Security number |
+| Refused when | The policy does not allow that answer. The evidence changed. Someone already settled it. The reason is too short |
 
 ### askApplicant
 
@@ -94,9 +94,9 @@ Approves or declines, and closes the file.
 |---|---|
 | Who | Medical director for clean practitioner files. Committee chair for anything |
 | Writes | A `decision` with the full evidence and its hash, and the `membership` |
-| Refused when | Anything is open. The person worked on the file. The file is not clean and the person is not the chair. The reason is too short |
+| Refused when | The evidence changed since the page was opened. A line is open, unless the file cannot be approved and is being declined. The person worked on the file. The file is not clean and the person is not the chair. The reason is too short |
 
-A committee decision also needs at least three votes that match the outcome and a statement about conflicts. An approval needs a review in 12 or 36 months, and is refused when the provider is excluded or a license is not in effect. A decline needs grounds and a second reviewer who could have decided the file and did not work on it. A missing board certification is not enough on its own under Oklahoma law.
+A committee decision also needs at least three votes that match the outcome and a statement about conflicts. An approval needs a review in 12 or 36 months, and is refused when the provider is excluded or a license is not in effect. A decline needs grounds and a second reviewer: another medical director or committee chair who did not work on the file. A missing board certification is not enough on its own under Oklahoma law.
 
 ## On everyone
 

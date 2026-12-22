@@ -52,10 +52,11 @@ A source is not asked until the document side is in order. Asking a board about 
 
 ## An answer has to be complete
 
-Early versions looked for bad answers. That let an answer through if it was bad in a way nobody had listed. Now an answer has to say everything the rule needs, and anything missing or unclear stops the line.
+Early versions looked for bad answers. That let an answer through if it was bad in a way nobody had listed. Now an answer has to say everything the rule needs, and a missing or unclear one stops the line.
 
-- Only "Active" passes. "Inactive", "Pending" and a word nobody has seen before all go to a person.
+- Only "Active" passes, or "Accredited" from an accrediting body. "Inactive", "Pending" and a word nobody has seen before all go to a person.
 - No status, no name, no number, or an end date that is not a date: each stops the line.
+- No end date is allowed only while the copy on file is still in date.
 - No answer is not a pass.
 
 ## Every problem is raised
@@ -70,6 +71,7 @@ A line can have several problems, and each is settled on its own. Clearing a spe
 | License not in effect | For the committee, which can only decline |
 | Board action, or discipline left off the form | For the committee |
 | Report in the Data Bank | For the committee |
+| Malpractice cover below the plan's minimum | For the committee |
 | Licensed elsewhere, working at a tribal program | Accepted, or for the committee. The file goes to the committee either way |
 | Federal tort cover instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
 | Accreditation lapsed, recent survey on file | Accepted, or for the committee. The file goes to the committee either way |
@@ -79,7 +81,7 @@ The list is `SETTLED_BY` in the policy. A command refuses any answer that is not
 
 ## Who decides
 
-A file is clean when nothing on it needed judgment. A medical director may sign a clean practitioner file. The committee gets everything else: every facility, anything the monthly check found, and any problem a coordinator would rather not settle alone.
+A file is clean when nothing on it needed judgment. A medical director may sign a clean practitioner file. The committee gets everything else: every facility, every file the monthly check opened that still shows a problem, and any problem a coordinator would rather not settle alone.
 
 ## Time
 

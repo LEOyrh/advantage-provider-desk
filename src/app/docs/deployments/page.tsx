@@ -28,8 +28,8 @@ export default async function DeploymentsPage() {
     <DocFrame page={page} headings={[]}>
       <h1>Deployments</h1>
       <p>
-        Each row is one time a version went live, starting with 0.3.0. The last step of a production build writes it, so nobody has to remember to. Rows cannot be
-        edited or removed. The{" "}
+        Each row is one production release, starting with 0.3.0. The last step of the build writes it, moments before the version goes live, so nobody has to remember
+        to. Going back to an older version adds none. Rows cannot be edited or removed. The{" "}
         <Link href="/docs/changelog">changelog</Link> says what each version changed. Times are US Central.
       </p>
       {list === null ? (

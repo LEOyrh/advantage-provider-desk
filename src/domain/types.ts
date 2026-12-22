@@ -190,6 +190,7 @@ export type FindingKind =
   | "possible_match"
   | "license_exemption"
   | "tort_cover"
+  | "low_cover"
   | "accreditation_lapsed";
 
 export type Outcome = "explained" | "not_the_same_person" | "same_person" | "accepted_alternative" | "for_committee";

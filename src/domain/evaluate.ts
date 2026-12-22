@@ -419,7 +419,7 @@ function checkDocument({ file, requirement, documents, value, readings, location
       const expires = value("policy_expires")!;
       if (expires < today) add("expired", `${requirement.title} has ended`, `The document shows it ended ${longDate(expires)}.`);
       if (money(value("per_claim")!) < PLAN.minimumCover.perClaim || money(value("aggregate")!) < PLAN.minimumCover.aggregate) {
-        add("mismatch", `${requirement.title} is below the plan's minimum`, `The document shows ${value("per_claim")} per claim and ${value("aggregate")} a year.`);
+        add("low_cover", `${requirement.title} is below the plan's minimum`, `The document shows ${value("per_claim")} per claim and ${value("aggregate")} a year.`);
       }
       checkName(value("insured_name")!, file.record.subject, "certificate", add);
       return;
@@ -500,6 +500,8 @@ function checkAnswer({ file, requirement, check, value, documents, targetName, t
   } else if (answer.expires && answer.expires < today) {
     add(inEffect ? "not_in_effect" : "expired", `${requirement.title} has expired`, `The ${source} shows it ended ${longDate(answer.expires)}. If it was renewed, ask again.`);
   }
+  const copyEnds = value(requirement.fields.find((f) => f.endsWith("_expires")) ?? "");
+  if (!answer.expires && copyEnds && copyEnds < today) unclear(`It gives no end date, and the copy on file ended ${longDate(copyEnds)}.`);
 
   if (requirement.shape === "discipline") {
     if (!answer.actions) unclear("It does not say whether any board has acted.");

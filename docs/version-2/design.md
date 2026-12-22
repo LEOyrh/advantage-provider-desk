@@ -10,7 +10,7 @@ Version 1 answers one question: can AI do the reading while people keep the deci
 |---|---|
 | Pick a person from a menu | Sign up, sign in, get invited |
 | The application is already there | A guided application, one question at a time |
-| A signature is a date in a sample | A signature with proof of who signed what |
+| A signature is a date in a sample | A signature tied to an account, a time and the exact statement |
 | Sample documents | Upload a file, see what the AI read, confirm it |
 | You look to find out what changed | A notification tray and email |
 | A log you can read | A log that raises an alarm |
@@ -41,7 +41,7 @@ It borrows what tax software got right: one question on a screen, saved as you g
 - **Ask only what applies.** Someone who does not prescribe is never asked for a DEA number.
 - **Find problems while they can still be fixed.** A seven-month gap in work history is explained on the spot, not in a letter ten days later. An expired certificate is caught at upload.
 - **Leave and come back.** Every answer is saved. The home page says what is left.
-- **A deadline you can see.** The common complaint about existing portals is that nothing tells you when something is about to lapse.
+- **A deadline you can see.** The applicant hears about an expiring paper before it lapses. Vendors and trade articles call this a common complaint about existing portals. I found no doctors saying it first-hand.
 
 The questions come from Oklahoma's [uniform application](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), which has 14 sections. It has no questions about discipline, health or malpractice. CMS requires some of those, so the plan adds a short supplement.
 
@@ -60,20 +60,24 @@ What the applicant confirms is still only a claim. The source confirms it, and a
 
 Federal guidance ([NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)) says a code sent by email does not count as a second step, so email is used to confirm an address and to recover an account, and not as the second step.
 
+Two parts are ours to write and test. Better Auth documents no limit on idle time, and by default its second step covers password sign-ins only.
+
 A plan with its own sign-in for staff would connect it here instead.
 
 ## Signing
 
-No signing vendor is needed. Federal and Oklahoma law accept an electronic signature when the person meant to sign and it can be tied to them. NCQA asks for an identifier that only the signer can use.
+No signing vendor is needed, as far as I can tell. Federal and Oklahoma law accept an electronic signature when the person meant to sign and it can be tied to them. Oklahoma's applies when both sides agree to sign electronically, so the form asks for that first. NCQA asks for an identifier that only the signer can use. The CMS manual asks for a signature and a date, and I found nothing in it about electronic ones. This is a reading of public sources, not legal advice.
 
 Each signature stores:
 
 - the exact statement they agreed to, its version, and every answer as it stood
 - their agreement to sign electronically, with paper as an option
 - a separate "I sign" step and their typed name
-- which account, how they proved it was them minutes before, and from where
+- which account, how they signed in again minutes before, and from where
 - the time, from the server
 - a hash of all of it
+
+This proves who controls the account. It does not prove who they are, so the photo ID that Oklahoma's form asks for stays, and a person compares it.
 
 The signer gets a copy. The stored copy cannot be changed. An application has to be signed again before it is too old, and the applicant hears about it in time.
 
@@ -82,14 +86,14 @@ The signer gets a copy. The stored copy cannot be changed. An application has to
 **Vision model or text recognition? Both, for different jobs.**
 
 ```mermaid
-%% Each uploaded page becomes an image. The model reads the image. Separate text recognition reads the same image and checks the model's quote. Agreement makes a reading, disagreement goes to a person.
+%% Each uploaded page becomes an image. Text recognition on our own server finds the words, and Social Security numbers are blacked out. The model reads what is left. Its quote is checked against the recognized words. Agreement makes a reading, disagreement goes to a person.
 flowchart TD
   U[Upload] --> S[Scan for viruses]
   S --> I[Page as an image]
-  I --> V[Vision model:<br/>value and quote]
-  I --> O[Text recognition:<br/>words and positions]
-  V --> C{Quote found<br/>in the words?}
-  O --> C
+  I --> O[Text recognition<br/>on our own server]
+  O --> B[Black out Social<br/>Security numbers]
+  B --> V[Vision model:<br/>value and quote]
+  V --> C{Quote found in the<br/>recognized words?}
   C -- yes --> R[Reading, with the<br/>spot highlighted]
   C -- no --> P[A person reads it]
 ```
@@ -100,7 +104,9 @@ flowchart TD
 | Says where on the page | Not reliably | Yes | Yes |
 | Something checks it | No, it vouches for itself | No, and it cannot say which date is the expiry date | Each checks the other |
 
-Turning each page into an image first matters. A PDF can carry hidden text, and a model given the PDF would read it. Rendering leaves only what a person would see. Social Security numbers are blacked out on the image before it leaves the server.
+Turning each page into an image first matters. A PDF can carry hidden text, and a model given the PDF would read it. Rendering leaves only what a person would see.
+
+Text recognition runs on our own server and goes first, so Social Security numbers can be blacked out before the page goes to anyone else. It will miss some on a bad scan, so the form also asks people not to send them.
 
 The model is Claude Haiku 5.5, behind one function, so it can be changed. [Prices and the alternatives](costs.md).
 
@@ -124,7 +130,7 @@ sequenceDiagram
   S->>D: List the failure
 ```
 
-The key is the id of the outbox row. The email service drops a second message with the same key, so a retry cannot send twice.
+The key is the id of the outbox row. Resend drops a second message with the same key for 24 hours. A sent row is marked and never picked up again, and a row that is still unsent near the end of that day goes to a person instead of being tried again.
 
 | When | Who hears | How |
 |---|---|---|
@@ -140,7 +146,7 @@ The key is the id of the outbox row. The email service drops a second message wi
 
 **Emails say almost nothing.** "You have a new item. Sign in to view it." No findings, no license problems, no reasons, no Data Bank results. Email is easy to forward and hard to take back.
 
-**Choice: [Resend](https://resend.com/pricing)**, free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function.
+**Choice: [Resend](https://resend.com/pricing)**, free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function. I could not confirm that SES drops duplicates, so that would need its own check.
 
 ## Logging and alerts
 

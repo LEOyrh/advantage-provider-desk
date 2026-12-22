@@ -44,7 +44,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     title: "Version 2",
     pages: [
       { path: "version-2/design", title: "Version 2 design", about: "Accounts, a guided application, signing, live reading and notifications" },
-      { path: "version-2/costs", title: "What it costs to run", about: "Prices for reading, storage, email and hosting" },
+      { path: "version-2/costs", title: "What it costs to run", about: "Prices for reading, email, hosting and accounts" },
     ],
   },
   {
@@ -68,7 +68,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     title: "Releases",
     pages: [
       { path: "changelog", title: "Changelog", about: "What changed in each version, and how it was checked" },
-      { path: "deployments", title: "Deployments", about: "Every time a version went live, recorded by the system itself", live: true },
+      { path: "deployments", title: "Deployments", about: "Every production release, recorded by the system itself", live: true },
       { path: "roadmap", title: "Roadmap", about: "What comes next, in order" },
     ],
   },

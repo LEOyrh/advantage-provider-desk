@@ -36,7 +36,7 @@ A missing mark is work left to do. A file with one missing cannot be approved.
 
 ## What is real
 
-- **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, recorded from Claude Haiku 5.5 on these documents, mistakes included. The database that refuses a decision that breaks a rule.
+- **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, recorded from Claude Haiku 5.5 on these documents, mistakes included. The database guards on who may decide and what may change.
 - **Made up:** every person, clinic and document. The NPI numbers fail the official check digit, so they cannot belong to anyone.
 - **Simulated:** the answers from boards and federal lists. They sit behind [one function](../src/sources/index.ts) that a real connection would replace.
 

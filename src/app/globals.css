@@ -253,6 +253,18 @@
   .doc-table thead th {
     border-bottom: 2px solid var(--color-ink);
   }
+  /* A table with no headings is a list of facts. The first column names each one. */
+  .doc-table table:not(:has(th:not(:empty))) {
+    min-width: 0;
+    border-top: 1px solid var(--color-line);
+    & thead {
+      display: none;
+    }
+    & td:first-child {
+      width: 8.5rem;
+      color: var(--color-soft);
+    }
+  }
   .doc-code {
     position: relative;
   }

@@ -1,6 +1,6 @@
 # Credentialing rules
 
-Each rule below was read at its source in December 2026. Nothing here is legal advice. A real plan would have Compliance and counsel confirm every row before go-live.
+Each federal and state rule below was read at its source in December 2026. NCQA's come from its public guides and, where marked, from others writing about them. Nothing here is legal advice. A real plan would have Compliance and counsel confirm every row before go-live.
 
 **How strong is each rule?**
 
@@ -42,7 +42,7 @@ Medicare Managed Care Manual, chapter 6, section 60.3. A primary source is the b
 
 Oklahoma requires its own registration to prescribe controlled drugs, from the state Bureau of Narcotics, on top of the federal DEA number (63 O.S. 2-302).
 
-**License age is unsettled.** NCQA's 2025 guide prints 180 days for licenses. A secondary source and at least one plan policy use 120. The prototype uses 120, the stricter of the two.
+**Two age limits are unsettled.** NCQA's 2025 guide prints 180 days for licenses and for the signed application. For licenses, a secondary source and at least one plan policy use 120. For the application, [a 2024 correction](https://ncqa.org/wp-content/uploads/2025-CRPN-Policy-Updates_11-18-24.pdf) changes a note from 90 days to 120. The prototype uses 120 for both, the stricter reading.
 
 ## Facilities
 

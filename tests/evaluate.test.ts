@@ -17,7 +17,8 @@ const kinds = (file: CaseFile, id: string) => line(file, id).findings.map((f) =>
 const person = (id: string): Person => PEOPLE.find((p) => p.id === id)!;
 const nobody = new Set<string>();
 const sign = (file: CaseFile) => {
-  const evidence = evidenceRecord(file, at(file));
+  // A real copy, as the database would keep. Sharing objects with the file would change both at once.
+  const evidence = structuredClone(evidenceRecord(file, at(file)));
   file.decision = { outcome: "approved", route: "medical_director", decidedBy: "brandt", decidedOn: DEMO_DATE, reason: "In order.", grounds: null, reviewInMonths: 36, votesFor: null, votesAgainst: null, fairnessReviewer: null, evidence, evidenceHash: evidenceHash(evidence) };
 };
 /** Ike settles everything still open, in the first way the policy allows. */
@@ -99,9 +100,29 @@ describe("a clean file", () => {
     expect(line(fenwick, "license:riverside").state).toBe("review");
   });
 
-  it("does not count an application signed more than 180 days ago", () => {
+  it("does not pass an expired copy because the board left out the end date", () => {
     const { fenwick } = files();
-    fenwick.readings = fenwick.readings.map((r) => (r.field === "attestation_date" ? { ...r, value: addDays(DEMO_DATE, -181) } : r));
+    const license = fenwick.checks.find((c) => c.requirementId === "license")!;
+    delete license.answer!.expires;
+    expect(kinds(fenwick, "license:riverside")).toEqual([]);
+    const copy = fenwick.readings.find((r) => r.field === "license_expires")!;
+    Object.assign(copy, { value: "2020-06-30", quote: "Expires June 30, 2020" });
+    expect(line(fenwick, "license:riverside")).toMatchObject({ state: "check", findings: [{ kind: "unclear", detail: expect.stringContaining("ended Jun 30, 2020") }] });
+  });
+
+  it("sends cover below the plan's minimum to the committee, whatever a coordinator thinks of it", () => {
+    const { fenwick } = files();
+    Object.assign(fenwick.readings.find((r) => r.field === "per_claim")!, { value: "$500,000", quote: "Each claim $500,000" });
+    const id = at(fenwick).lines.find((l) => l.requirement.shape === "cover")!.id;
+    expect(kinds(fenwick, id)).toEqual(["low_cover"]);
+    expect(line(fenwick, id).findings[0].settledBy).toEqual(["for_committee"]);
+    settleAll(fenwick);
+    expect(at(fenwick)).toMatchObject({ stage: "ready", route: "committee" });
+  });
+
+  it("does not count an application signed more than 120 days ago", () => {
+    const { fenwick } = files();
+    fenwick.readings = fenwick.readings.map((r) => (r.field === "attestation_date" ? { ...r, value: addDays(DEMO_DATE, -121) } : r));
     expect(kinds(fenwick, "application")).toEqual(["out_of_date"]);
     // A new signature can only come from the applicant.
     expect(line(fenwick, "application").state).toBe("ask_applicant");
@@ -328,6 +349,28 @@ describe("the evidence behind a signature", () => {
     change(fenwick);
     expect(evidenceHash(evidenceRecord(fenwick, at(fenwick)))).not.toBe(before);
   });
+  // The profile moves on after a decision. The signed copy keeps it as it was.
+  it.each(CHANGES.filter(([what]) => what !== "the profile"))("no longer matches once someone changes %s after the signature", (_, change) => {
+    const { fenwick } = files();
+    sign(fenwick);
+    expect(stillMatches(fenwick)).toBe(true);
+    change(fenwick);
+    expect(stillMatches(fenwick)).toBe(false);
+  });
+  it("no longer matches once someone changes how a problem was settled, or removes a row", () => {
+    const { arden } = files();
+    settleAll(arden);
+    sign(arden);
+    expect(stillMatches(arden)).toBe(true);
+    const reworded = structuredClone(arden);
+    reworded.resolutions[0].reason = "A better reason.";
+    expect(stillMatches(reworded)).toBe(false);
+    for (const rows of ["checks", "readings", "documents", "resolutions"] as const) {
+      const without = structuredClone(arden);
+      without[rows].splice(0);
+      expect(stillMatches(without), rows).toBe(false);
+    }
+  });
   it("is compared again when the file is opened later", () => {
     const { fenwick } = files();
     expect(stillMatches(fenwick)).toBe(false); // nothing is signed yet
@@ -343,6 +386,10 @@ describe("the evidence behind a signature", () => {
     const record = structuredClone(fenwick);
     record.decision!.evidence.lines[0].review!.reviewedBy = "ike";
     expect(stillMatches(record)).toBe(false);
+    // Conclusions have no row of their own to compare with. Only the hash covers them.
+    const conclusion = structuredClone(fenwick);
+    conclusion.decision!.evidence.routeReasons = ["Nothing to see here."];
+    expect(stillMatches(conclusion)).toBe(false);
   });
   it("does not hold a second copy of what the Data Bank said", () => {
     const { kessler } = files();

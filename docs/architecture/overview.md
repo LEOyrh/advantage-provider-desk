@@ -40,7 +40,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 
 **3. Evidence only grows.** Rows are added, never edited. A correction sits next to what it corrects. [Data model](data-model.md).
 
-**4. The rules about who signs and what may change are held twice.** The app explains them and the database enforces them, so a bug in the app cannot take a signature from the wrong person or rewrite history. [Security](security.md#where-each-rule-is-enforced).
+**4. The rules about who signs and what may change are held twice.** The app explains them and the database enforces them, so a bug in the app cannot take a signature from someone who worked on the file, or rewrite history. [Security](security.md#where-each-rule-is-enforced).
 
 ## What is replaceable
 

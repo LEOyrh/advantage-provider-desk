@@ -75,7 +75,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <div className="mt-4 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-2">
           <p>
             <strong>Real:</strong> the federal and Oklahoma rules, each with its citation. The AI&rsquo;s readings, recorded from {recorded.model} on these documents, with
-            its mistakes left in. The database that refuses a decision that breaks a rule.
+            its mistakes left in. The database guards on who may decide and what may change.
           </p>
           <p>
             <strong>Made up:</strong> every person, clinic and document. The NPI numbers fail the official check digit, so they cannot belong to anyone. The

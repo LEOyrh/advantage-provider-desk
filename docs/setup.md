@@ -19,7 +19,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm test` | Rules, commands, database guards and these docs, against a real Postgres | 5 seconds |
 | `npm run typecheck` | Checks types | 10 seconds |
 | `npm run lint` | Checks style and common mistakes | 10 seconds |
-| `npm run break` | Breaks each safeguard on purpose, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 90 seconds |
+| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 1 to 2 minutes |
 | `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
 | `npm run extract` | Runs the model on every sample document again. Needs the Claude command line tool, signed in | |
 | `npm run files` | Prints every sample file and what the rules say about it | 1 second |

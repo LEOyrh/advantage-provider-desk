@@ -36,7 +36,7 @@ A file is a list of lines. Each line is one requirement for the person, for one 
 stateDiagram-v2
   [*] --> Ask: paper missing
   Ask --> Waiting: asked
-  Waiting --> Read: it arrives
+  Waiting --> Check: it arrives
   [*] --> Read: AI could not read it
   Read --> Check: a person read it
   [*] --> Check: paper in order
@@ -59,7 +59,9 @@ stateDiagram-v2
 | Done | Nobody | All marks are there |
 | Barred | Committee chair | A confirmed exclusion, or a license not in effect. The file can only be declined |
 
-None of these states is saved. They are worked out from the evidence each time a page loads. [How](../architecture/rules-engine.md).
+A new paper stops at Read first if the AI could not read all of it. A line with no source, such as work history, skips Check.
+
+None of these states is saved while a file is open. They are worked out from the evidence each time a page loads. [How](../architecture/rules-engine.md).
 
 ## Individuals and facilities
 
@@ -75,16 +77,16 @@ None of these states is saved. They are worked out from the evidence each time a
 
 | What happens | What the system does | What a person does |
 |---|---|---|
-| The application is incomplete | Lists what is missing and starts a 10-day clock | Sends one request. It covers as many lines as they pick |
+| The application is incomplete | Lists what is missing and starts a 10-day clock | Asks the applicant for each one. Every request has a due date |
 | Two records disagree | Raises a problem with both sides quoted | Explains it, or leaves it for the committee. The policy lists which problems allow which answer |
-| A source does not answer | Counts it as no answer, never as a pass | Tries again, or phones and records who they spoke to |
+| A source does not answer | Counts it as no answer, never as a pass | Tries again. For a license or certificate, they can phone and record who they spoke to |
 | A name is on an exclusion list | Calls it a possible match | Compares the Social Security number and records how. The number itself is refused |
 | The evidence changes after a review | Reopens the line | Reviews it again |
 | A check gets too old before the decision | Reopens the line | Asks the source again |
 
 ## After approval
 
-- **Every month** the lists and boards are asked again about everyone in the network. The answers go through the same rules as a file.
-- Something new goes onto the provider's open file, or opens one. That file goes to the committee.
+- **Every month** someone presses one button, and the lists and boards are asked again about everyone in the network. The answers go through the same rules as a file. The prototype does not start it by itself.
+- Something new goes onto the provider's open file, or opens one. A file opened this way goes to the committee, unless a source was only down and now answers cleanly.
 - What people already settled does not come back. A name that turned out to be someone else stays settled until the record changes.
-- **Every 36 months**, or 12 if the committee chose a closer look, a full review starts. Training and work history are skipped, because they do not change. The plan's own quality and complaint record is added.
+- **Every 36 months**, or 12 if the signer chose a closer look, a full review is due. The network page shows the date, and nothing opens the file by itself yet. Training and work history are skipped, because they do not change. The plan's own quality and complaint record is added.

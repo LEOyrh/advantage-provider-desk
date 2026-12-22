@@ -96,8 +96,8 @@ function lineOf(state: Evaluation, lineId: string): Line {
 
 const nameOf = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
-/** Nine digits grouped 3, 2 and 4, whatever stands between the groups. */
-const SSN = /(?<!\d)\d{3}[^\p{L}\d]{0,3}\d{2}[^\p{L}\d]{0,3}\d{4}(?!\d)/u;
+/** Nine digits in groups of 3, 2 and 4, or one at a time, with anything but letters between them. */
+const SSN = /(?<!\d)(\d{3}[^\p{L}\d]*\d{2}[^\p{L}\d]*\d{4}|\d([^\p{L}\d]+\d){8})(?!\d)/u;
 
 /** Nothing a person types may hold a Social Security number. They record that they compared it, not the number itself. */
 function noSsn(text: string): string {
@@ -267,7 +267,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
 
 export const isWaiting = (file: CaseFile, line: Line) => openRequest(file, line.requirement.id, line.target) !== null;
 
-const EXPLAINABLE = ["gap", "not_disclosed", "disclosed", "mismatch"];
+const EXPLAINABLE = ["gap", "not_disclosed", "disclosed", "mismatch", "low_cover"];
 
 /**
  * Missing papers, lists the AI could not read, and problems the applicant can explain. One request at a time for each
@@ -297,7 +297,12 @@ export const sendDocument = (ctx: Context, caseId: string, requirementId: string
     return "Sent. The credentialing team can see it now.";
   });
 
-export const decide = (ctx: Context, caseId: string, input: DecisionInput) =>
+export interface Signature extends DecisionInput {
+  /** Hash of all the evidence on the page the person is signing. */
+  fingerprint: string;
+}
+
+export const decide = (ctx: Context, caseId: string, input: Signature) =>
   onFile(ctx, caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
     const refusal = refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), await loadPeople(tx, ws));
     must(!refusal, refusal ?? "");
@@ -306,6 +311,7 @@ export const decide = (ctx: Context, caseId: string, input: DecisionInput) =>
     const committee = needsVote(state, input.outcome);
     const evidence = evidenceRecord(file, state);
     const hash = evidenceHash(evidence);
+    must(input.fingerprint === hash, "The evidence changed while you were looking. Reload the page and read it again.");
     await insert(tx, "decision", [
       {
         workspace_id: ws,

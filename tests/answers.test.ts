@@ -132,7 +132,7 @@ describe("several problems on one line", () => {
     reading(fenwick, "policy_expires").value = "2020-07-01";
     reading(fenwick, "per_claim").value = "$100,000";
     reading(fenwick, "insured_name").value = "Bob Stranger, MD";
-    expect(kinds(fenwick, "malpractice_cover:riverside")).toEqual(["expired", "mismatch", "mismatch"]);
+    expect(kinds(fenwick, "malpractice_cover:riverside")).toEqual(["expired", "low_cover", "mismatch"]);
   });
 });
 

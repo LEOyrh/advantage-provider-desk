@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each version, why, and how it was checked. Newest first, with US Central dates. The exact moment each version went live is on the [Deployments](/docs/deployments) page.
+What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
 ## 0.3.0
 
@@ -13,8 +13,21 @@ December 22, 2026
 - A deployment history that the release script writes by itself.
 - A restrictive [license](reference/license.md), a copyright line in every source file, and a notice on every page.
 
+**Fixed**
+
+A second reader compared every sentence in these pages with the code. Some of the differences were mistakes in the pages. These were holes in the app:
+
+- Someone with an old page open could sign evidence that had changed since. A signature now carries a fingerprint of what was on the page.
+- An expired license passed if the board said "Active" and gave no end date.
+- A coordinator could explain away malpractice cover below the plan's minimum. It now goes to the committee.
+- The database took the app's word that a file was clean and finished. It now reads the evidence saved with the decision, and refuses to approve anyone confirmed on an exclusion list.
+- A signed file said its evidence was unchanged after comparing only the documents and the Data Bank answers. It now compares all of it.
+- Starting over got around the limit on demo copies.
+- A Social Security number with wide gaps, or typed one digit at a time, was accepted.
+
 **Changed**
 
+- A signed application counts for 120 days, down from 180. NCQA's public pages disagree, and this is [the stricter reading](reference/rules.md#what-cms-wants-checked-and-where).
 - A production build now also updates the database, after the build succeeds. Before, that was a separate step that a person had to remember.
 - The progress page became this changelog and the [roadmap](roadmap.md).
 
@@ -24,9 +37,10 @@ December 22, 2026
 
 **How it was checked**
 
-- New tests check every link and diagram in the docs, and that every command, table and setting is written down. Another fails if a source file has no copyright line.
-- New breaks for each of those, and for the guard on the deployment history. A test notices every one.
-- Every page opened in a browser at desktop and phone width.
+- The tests for the seven holes were written first. All of them failed on the old code. 277 tests in total, up from 193.
+- New tests check every link between pages, every diagram, and that every command, table and setting is written down. Another fails if a source file has no copyright line.
+- 123 safeguards broken on purpose, up from 93. A test notices each one.
+- Every page opened in a browser at desktop and phone width. A file signed there, and a signature from an old page refused.
 
 ## 0.2.0
 
@@ -48,7 +62,7 @@ A second AI agent, which had written none of the code, was asked to attack it. I
 
 **How it was checked**
 
-- 41 new tests were written first, and 35 of them failed on the old code. 193 tests in total, up from 85.
+- 41 new tests were written first, and 35 of them failed on the old code. 193 tests in total by the end, up from 85.
 - 93 safeguards broken on purpose, up from 37. A test notices each one.
 - Two people signing at once, and the monthly check running during a signature, tried on the hosted database.
 

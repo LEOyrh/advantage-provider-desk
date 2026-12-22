@@ -16,7 +16,7 @@ import { longDate } from "@/domain/dates";
 import { canCheckFairness, cannotDecide } from "@/domain/decide";
 import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
-import { stillMatches } from "@/domain/evidence";
+import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
 import { getSession } from "@/server/session";
@@ -105,6 +105,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
             <div className="sheet mt-3 p-6">
               <DecisionForm
                 caseId={id}
+                fingerprint={evidenceHash(evidenceRecord(file, state))}
                 committee={state.route === "committee"}
                 chair={person.role === "committee_chair"}
                 monitoring={reason === "monitoring"}

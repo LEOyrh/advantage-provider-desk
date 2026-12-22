@@ -4,14 +4,14 @@ Prices were read on December 21, 2026, from each vendor's own page. Estimates ar
 
 ## The short answer
 
-For a plan with 100 files a month, reading documents costs **about $1.50 to $6 a month**. AI is the smallest line on the bill. Hosting and agreements for health data are the largest.
+For a plan with 100 files a month, reading documents costs **about $1.50 to $6 a month**. That is one of the smallest lines on the bill. Hosting and agreements for health data are the largest.
 
 | Per month | Demo | Pilot | With health data agreements |
 |---|---|---|---|
 | AI reading | $0, recorded | $1.46 | $1.46 |
 | Text recognition | | $0 to $4.05 | $4.05 |
 | Hosting (Vercel) | Free or Pro | $20 a seat | $20 a seat and $350 |
-| Database (Neon) | Free | Free | Scale plan, by usage |
+| Database (Neon) | Free | Free | Scale plan, by usage. Neon plans to add 15% |
 | Email (Resend) | | Free up to 3,000 | Amazon SES, about $0.10 per 1,000 |
 
 Vercel's free plan is for non-commercial use only, so a pilot needs Pro.
@@ -29,6 +29,8 @@ Vercel's free plan is for non-commercial use only, so a pilot needs Pro.
 | Claude Haiku 5.5 with Google Document AI | $1.46 | $4.05 | **$5.51** |
 | Claude Sonnet 5.6 with Google Document AI | $29.28 | $4.05 | **$33.33** |
 
+With Google Document AI, the page goes to Google before anything is blacked out. The [design](design.md#reading-real-documents) uses Tesseract for that reason.
+
 ## Choosing a provider
 
 | Model | Per million tokens, in and out | One-page document | Twelve pages |
@@ -39,17 +41,19 @@ Vercel's free plan is for non-commercial use only, so a pilot needs Pro.
 | [Qwen4-35B through OpenRouter](https://openrouter.ai/api/v1/models) | $0.06 and $0.36 | $0.0003 | $0.003 |
 | [Claude Sonnet 5.6](https://platform.claude.com/docs/en/about-claude/pricing) | $2 and $10 | $0.011 | $0.10 |
 
+The prices per token are the vendors'. The prices per document are my estimates from a guess at page size. I did not find how OpenAI and Qwen count a page.
+
 **Choice: Claude Haiku 5.5, called directly.** At this volume the cheapest option would save less than a dollar a month. What differs is who receives the documents and what they will sign.
 
 - **OpenRouter and OpenCode** pass each document to a second company. Two parties hold it instead of one. No health data agreement was found for either.
 - **Gemini's API** keeps requests for 55 days to watch for abuse, and is not on Google's list for health data agreements.
-- **Anthropic** does not train on API data by default, does not keep it unless a request is flagged for abuse, and signs a health data agreement.
+- **Anthropic** does not train on API data by default, and by default does not keep it unless a request is flagged for abuse. It signs a health data agreement, which its sales team has to switch on. That agreement leaves out batch jobs and stored files, so the design uses neither.
 
 ## Running our own model
 
-An open model of useful size needs a graphics card with 48 GB. The cheapest one found rents for **$431 a month** when always on. At Haiku's price, that pays for about 317,000 three-page documents a month. This plan would have 900.
+By my estimate, an open model of useful size needs a graphics card with 48 GB. The cheapest one found rents for **$431 a month** when always on. At Haiku's price, that pays for about 317,000 three-page documents a month. This plan would have 900.
 
-Running one on a laptop in the office is free and leaves the plan with a laptop to keep alive. It makes sense only if documents may not leave the building.
+It makes sense only if documents may not leave the plan's own systems.
 
 ## Signing and accounts
 
@@ -69,7 +73,7 @@ A page that spends money on every visit needs limits before it has a button.
 | All visitors, each day | 200 pages, about $0.40 |
 | Hard stop | $2 a day, $25 a month |
 
-The cost is set aside before each call and the call is refused if the counter cannot be reached. The vendor account has its own cap as a second stop. Visitors may only use the sample documents, so nobody uploads a real license to a demo.
+The cost is set aside before each call and the call is refused if the counter cannot be reached. Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second stop. Visitors may only use the sample documents, so nobody uploads a real license to a demo.
 
 ## What would change these numbers
 

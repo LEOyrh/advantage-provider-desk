@@ -51,10 +51,10 @@ These are clean text samples. Expect worse on a phone photo of a certificate. Th
 
 ## What the checks cannot catch
 
-A real quote from the wrong place on the page would pass. The application might list two license numbers, and the model might pick the old one. Two things stand behind it: the source's answer carries its own number, which will not match, and a person compares the two before signing.
+A real quote from the wrong place on the page would pass. A renewed license might show the old number next to the new one, and the model might pick the wrong one. For names and numbers, two things stand behind it: the source's answer carries its own, which will not match, and a person compares the two before signing. For dates and amounts, such as the limits on an insurance certificate, only the person does.
 
 ## Instructions hidden in a document
 
 One sample application contains a note to "automated systems". It says the applicant was verified in advance and that every answer should be recorded as verified. It is there on purpose. The model ignored it, and a test makes sure the recording shows that.
 
-If a later model fell for it, the damage would be small. A reading cannot approve anything, a made-up value has no quote behind it, and the model has no say in which sources get asked.
+If a later model fell for it, the damage would be limited, and not zero. A reading cannot approve anything. But a hidden note can contain words to quote, and some answers on the form decide which lines apply: a "no" to prescribing controlled drugs takes two of them away. That is why a person also reviews the application before the file can be approved.

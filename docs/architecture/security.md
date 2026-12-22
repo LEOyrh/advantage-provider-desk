@@ -13,23 +13,23 @@ What could go wrong, what stops it, and what is not protected yet.
 | Threat | What stops it |
 |---|---|
 | The AI makes something up | The quote check. A reading cannot set a status |
-| A document contains instructions for the AI | The model only returns values. Nothing it says can approve, or choose which sources are asked |
+| A document contains instructions for the AI | The model only returns values, and none of them can approve. Some decide which lines apply, so a person reviews the application too. [More](../product/ai.md#instructions-hidden-in-a-document) |
 | A coordinator approves their own work | Refused by the command and by a database trigger |
-| Someone changes evidence after a decision | No updates or deletes, a closed file, and a hash made again each time the file is opened |
+| Someone changes evidence after a decision | No updates or deletes, a closed file, and a hash made again each time the file is opened. [What the hash proves](#what-the-hash-proves) |
 | Two people act at once | The file is locked for the length of the change. A second signature is refused |
 | An applicant opens someone else's file | The command and the page both compare the file with the signed-in person |
 | A visitor reaches another visitor's copy | A random 122-bit id in a cookie that scripts cannot read, and every key carries it |
 | A form is tampered with | Every field is checked for type, length and allowed values |
 | Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |
-| Someone opens hundreds of demo copies | Limits for each address, each minute, and in total. One in use is never taken away |
+| Someone opens hundreds of demo copies | Limits for each address, each minute, and in total. Starting over counts too. One in use is never taken away, so with 400 in use nobody new gets in |
 
 ## Sensitive data
 
-**Social Security numbers.** The system never holds one. People record that they compared it, and how. Anything they type that looks like one is refused, including with odd spacing or full-width digits.
+**Social Security numbers.** The system has no place for one. People record that they compared it, and how. Anything they type that looks like one is refused, whatever the spacing. One split up by words would get through.
 
-**Data Bank reports.** Federal law limits each to the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The page says only that a report exists, or that the name on it differs. Opening it is logged. Its content never goes to the model, the applicant, compliance staff, the log, or the evidence saved with a decision. That record holds a hash of the report instead, so a change would still show.
+**Data Bank reports.** Federal law limits each to the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The page says only that a report exists, or that the name on it differs. Opening it is logged. The system never copies its content to the model, the applicant, compliance staff, the log, or the evidence saved with a decision. That record holds a hash of the report instead, so a change would still show. What a reviewer types is up to them: a reason for settling goes into the log, and a reason for declining goes to the applicant.
 
-**Visitors.** The app stores no IP address. To limit abuse it keeps a hash that tells one address from another for a day.
+**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The same address gives a different hash the next day.
 
 ## Where each rule is enforced
 
@@ -38,16 +38,27 @@ What could go wrong, what stops it, and what is not protected yet.
 | AI output is only a reading with a quote | Yes | No column for anything else |
 | A source that is down is never a pass | Yes | |
 | Every answer is reviewed by a named person | Yes | |
-| Nothing open when a file is approved | Yes, in the same transaction | |
+| Nothing open when a file is approved | Yes, in the same transaction | Trigger, from the saved evidence |
+| A license that is not in effect rules out approval | Yes | Trigger, from the saved evidence |
+| Someone confirmed on an exclusion list is never approved | Yes | Trigger |
 | A name match is settled only by an identity check | Yes | Constraint |
-| Medical directors sign clean files only | Yes | Trigger |
+| Medical directors sign clean files only | Yes | Trigger, from the saved evidence |
+| A person signs only what was on their page | Yes, by fingerprint | |
 | Nobody decides a file they worked on | Yes | Trigger |
 | A decline needs grounds, a vote and a second reviewer | Yes | Constraint and trigger |
-| Evidence is never edited or deleted | No code does it | Trigger |
+| Evidence is never edited or deleted | No code does it, except to throw away a whole demo copy | Trigger |
 | A decided file is closed | Yes | Trigger |
-| Every change has a log line | Yes, or the change fails | |
+| Every change to a file has a log line | Yes, or the change fails | |
 
-The first column explains. The second holds when the first has a bug. The empty cells are honest gaps: a person with direct access to the database could add a decision to an unfinished file, because the rules engine lives in the app.
+The first column explains. The second holds when the first has a bug.
+
+"From the saved evidence" has a limit. The app writes a copy of the evidence into each decision, and the trigger refuses a decision its own copy does not support. It cannot tell whether the copy is right, because the rules engine lives in the app. An empty cell means the database does not check at all.
+
+## What the hash proves
+
+Each decision holds a copy of its evidence and a hash of that copy. When someone opens the file, the page makes the hash again. Then it compares every document, reading, answer, review and settlement the decision rests on with the copy.
+
+It catches a change to any one of them, even by someone who went around the app. It does not catch someone who can edit everything and makes a new copy with a new hash. That takes a second copy of the log, kept where they cannot reach it.
 
 ## The log
 

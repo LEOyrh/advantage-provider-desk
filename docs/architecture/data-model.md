@@ -128,7 +128,7 @@ The diagrams show the columns that matter most. The [SQL](../../db/migrations/00
 | `applicant_request` | One thing asked of the applicant | With a due date |
 | `decision` | The end of a file | One for each file, with the full evidence and its hash |
 
-There is no status column anywhere. [Why](../decisions.md#1-status-is-worked-out-never-stored).
+No table stores whether a line is checked, reviewed or done while a file is open. [Why](../decisions.md#1-status-is-worked-out-never-stored). The copy of the evidence inside a decision keeps each line's state as it was that day, and `membership` says whether a provider is in the network.
 
 ## Everything else
 
@@ -139,7 +139,7 @@ There is no status column anywhere. [Why](../decisions.md#1-status-is-worked-out
 | `membership` | A provider's place in the network, and when their next review is due |
 | `monitoring_run` | One monthly check, with what was asked and what came back |
 | `audit_event` | Who did what, when and why |
-| `deployment` | One version going live. Belongs to the site, not to a visitor |
+| `deployment` | One production release. Belongs to the site, not to a visitor |
 
 ## Keys
 
@@ -147,7 +147,7 @@ Every key starts with `workspace_id`, and every link carries it too. A row in on
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on nine tables raises an error on update and delete. The only way rows go away is when a whole demo workspace is thrown out.
+**Editing or deleting evidence.** A trigger on nine tables raises an error on update and delete, and another refuses to empty them. The only way rows go away is when a whole demo workspace is thrown out.
 
 **Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists.
 
@@ -155,7 +155,9 @@ Every key starts with `workspace_id`, and every link carries it too. A row in on
 
 **An incomplete decision.** Constraints require grounds and a second reviewer for a decline, a review date for an approval, and at least three votes that match the outcome for the committee.
 
-**A name match settled without an identity check.** So is a check by hand without a name or a method.
+**A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. With a line open, or a problem that needs the committee, it refuses a signature that ignores it. Nobody confirmed on an exclusion list can be approved, whatever the copy says.
+
+**A name match settled without saying how the numbers were compared.** A check by hand without a name or a method is refused too.
 
 Tests talk to the database directly, around the app, to prove each of these.
 

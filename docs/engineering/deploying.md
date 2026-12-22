@@ -5,13 +5,14 @@ How a change gets to the live site, and how to take it back.
 ## The path
 
 ```mermaid
-%% A branch becomes a pull request, passes the checks, is merged, and is deployed. The build runs first, then migrations, then the deployment is recorded, then it goes live.
+%% A branch becomes a pull request, passes the checks and is merged. A person starts the release. The build runs first, then migrations, then the deployment is recorded, then it goes live.
 flowchart TD
   A[Branch] --> B[Pull request]
   B --> C{Types, lint, tests,<br/>build}
   C -- red --> A
   C -- green --> D[Merge]
-  D --> E[Build on Vercel]
+  D --> R[A person starts<br/>the release]
+  R --> E[Build on Vercel]
   E --> F[Update the database]
   F --> G[Record the deployment]
   G --> H[Goes live]
@@ -30,11 +31,13 @@ flowchart TD
 vercel deploy --prod
 ```
 
+It uploads the folder you run it from, so run it from an up-to-date `main`.
+
 Vercel runs [release.ts](../../scripts/release.ts) instead of a plain build. It does three things in order:
 
 1. **Builds.** If that fails, nothing else happens.
 2. **Runs new migrations**, each in a transaction.
-3. **Records the deployment**: its id, version, commit and message. They appear on the Deployments page.
+3. **Records the deployment**: its id, version, commit and message. They appear on the Deployments page. The row is written moments before the version goes live, so in the rare case that Vercel fails after that, the page shows a release that never served anyone.
 
 If any step fails, the last version stays live. Previews only build. They never touch the live database.
 
@@ -65,5 +68,5 @@ This puts that deployment back in seconds. The database keeps its newer tables, 
 |---|---|---|
 | The demo shows an error, the docs load | Neon's status page, then the runtime logs | If the database is fine, go back one version |
 | The build failed | The build log | Fix it. Nothing changed for visitors |
-| "Too many people are opening it" | The limits in [workspace.ts](../../src/server/workspace.ts) | Wait a minute, or raise them |
-| A decided file says its evidence no longer matches | That file's log | Treat it as an incident. Somebody changed stored evidence around the app |
+| "Too many people are opening it" | The limits in [workspace.ts](../../src/server/workspace.ts) | Wait a minute, or up to a day for one address. Or raise them |
+| A decided file says its evidence no longer matches | That file's log | Treat it as an incident. Somebody changed the decision or its evidence around the app |
