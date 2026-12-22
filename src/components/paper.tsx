@@ -4,6 +4,7 @@ import type { CaseDocument, Reading } from "@/domain/types";
 export function Paper({ document, readings }: { document: CaseDocument; readings: Reading[] }) {
   return (
     <div className="overflow-x-auto rounded-[3px] border border-line bg-[#fbfcfd] p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap">
+      <p className="mb-3 border-b border-line pb-2 font-sans text-soft">Sample. Made up for this demo.</p>
       {highlight(document.body, readings.map((r) => r.quote)).map((part, i) =>
         part.quoted ? (
           <mark key={i} className="quoted">

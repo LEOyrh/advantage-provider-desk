@@ -11,7 +11,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto max-w-5xl px-5 pb-20 pt-14 sm:pt-20">
       <p className="text-lg font-bold">Countersign</p>
-      <h1 className="mt-6 max-w-[17ch] text-4xl sm:text-5xl">AI reads it. The source confirms it. A person signs for it.</h1>
+      <h1 className="mt-6 text-4xl sm:text-5xl">
+        <span className="block">AI reads it.</span> <span className="block">The source confirms it.</span> <span className="block">A person signs for it.</span>
+      </h1>
       <p className="mt-5 max-w-[62ch] text-lg text-soft">
         A prototype for credentialing at a small Medicare Advantage plan in Oklahoma. Every fact in a provider&rsquo;s file shows where it came from and who
         stands behind it.
@@ -20,23 +22,25 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       <div className="sheet mt-10 p-6 sm:p-8">
         <p className="text-soft">One line from Alice Fenwick&rsquo;s file</p>
         <h2 className="mt-1">State license, Riverside Family Clinic</h2>
-        <dl className="mt-6 grid gap-x-8 gap-y-6 md:grid-cols-3">
+        <dl className="marks-large mt-7 grid gap-x-8 gap-y-7 md:grid-cols-3">
           {[
             { mark: <Mark kind="read" text="AI" says="Read by AI" />, name: "Read", says: "AI copied “Expires June 30, 2027” from the license, and kept the exact words it came from." },
             { mark: <Mark kind="checked" text="Dec 14" says="Checked on December 14" />, name: "Checked", says: "The Oklahoma Medical Board said the same thing on December 14." },
             { mark: <Mark kind="reviewed" text="NP" says="Reviewed by Nora Pell" />, name: "Reviewed", says: "Nora Pell put the two side by side the next day and signed for it." },
           ].map((step) => (
             <div key={step.name}>
-              <dt className="flex h-9 items-center gap-3 font-bold">
+              <dt className="flex h-12 items-center gap-4 text-lg font-bold">
                 {step.mark} {step.name}
               </dt>
-              <dd className="mt-1 max-w-[34ch]">{step.says}</dd>
+              <dd className="mt-2 max-w-[34ch]">{step.says}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-7 max-w-[62ch] border-t border-line pt-5">
-          A missing mark is work left to do. A file with one missing cannot be decided, and nobody who worked on a file can be the one who decides it.
-        </p>
+        <div className="mt-8 border-t border-line pt-5">
+          <p className="max-w-[66ch]">
+            A missing mark is work left to do. A file with one missing cannot be approved, and nobody who worked on a file can be the one who decides it.
+          </p>
+        </div>
       </div>
 
       <form action={openDemo} className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">

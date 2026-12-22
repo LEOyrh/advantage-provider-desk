@@ -70,7 +70,7 @@ export const REDBUD: Organization = {
   name: "Redbud Trail Home Health",
   npi: "1990000086",
   facilityType: "Home health agency",
-  locations: [place("wagoner", "Redbud Trail, Wagoner office", "Wagoner")],
+  locations: [place("wagoner", "Redbud Trail main office", "Wagoner")],
   owners: [
     { id: "winslow", name: "Carol Winslow", share: 65 },
     { id: "stroud", name: "Victor Stroud", share: 35 },
@@ -115,7 +115,7 @@ export const MEMBERS: Member[] = [
       name: "Cedar Fork Dialysis Center",
       npi: "1990000128",
       facilityType: "Dialysis facility",
-      locations: [place("henryetta", "Cedar Fork, Henryetta", "Henryetta")],
+      locations: [place("henryetta", "Cedar Fork treatment center", "Henryetta")],
       owners: [{ id: "holt", name: "Denise Holt", share: 100 }],
     },
     since: "2025-05-09",
@@ -360,7 +360,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-12-02",
     assignedTo: "ike",
     subject: CALLOWAY,
-    shows: "Three-year review. Shares a name with someone on the federal exclusion list.",
+    shows: "Shares a name with someone on the federal exclusion list.",
     papers: fullSet("calloway", CALLOWAY, "2026-12-02", {
       signedOn: "2026-11-25",
       jobs: [

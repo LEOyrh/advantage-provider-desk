@@ -25,7 +25,7 @@ export function DecisionForm({ caseId, committee, barred, reviewers, signer }: P
       {barred && <p className="border-l-4 border-flag pl-3">This file cannot be approved. {barred}</p>}
 
       <fieldset className="flex flex-wrap gap-3">
-        <legend className="label">Decision</legend>
+        <legend className="sr-only">Approve or decline</legend>
         {(["approved", "declined"] as const).map((choice) => {
           const off = (choice === "approved" && barred !== null) || (choice === "declined" && !committee);
           return (

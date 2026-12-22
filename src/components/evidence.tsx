@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { askApplicant, askSources, recordHandCheck, recordReading, review, settle } from "@/app/actions";
-import { longDate } from "@/domain/dates";
+import { longDate, monthName } from "@/domain/dates";
 import { LINE_STATES, OUTCOME_NAMES, lineName } from "@/domain/describe";
 import { label, wantedFields, type Finding, type Line } from "@/domain/evaluate";
 import { SOURCE_NAMES } from "@/domain/policy";
@@ -16,10 +17,11 @@ interface Props {
   people: Person[];
   person: Person;
   open: boolean;
+  next: { id: string; name: string } | null;
 }
 
 /** Everything behind one line: the problem if there is one, the applicant's side, the source's side, and the signature. */
-export function Evidence({ file, line, people, person, open }: Props) {
+export function Evidence({ file, line, people, person, open, next }: Props) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const works = open && person.role === "coordinator";
   const caseId = file.record.id;
@@ -55,7 +57,7 @@ export function Evidence({ file, line, people, person, open }: Props) {
         {line.letters.map((letter) => (
           <div key={letter.id}>
             <h3>{letter.title}</h3>
-            <p className="mb-2 text-soft">Received {longDate(letter.receivedOn)}. Their own words, so it still needs a decision from you.</p>
+            <p className="mb-2 text-soft">Received {longDate(letter.receivedOn)}. This is what they told us. It is not proof.</p>
             <Paper document={letter} readings={[]} />
           </div>
         ))}
@@ -96,7 +98,7 @@ export function Evidence({ file, line, people, person, open }: Props) {
               <details className="mt-3" open={missing.length > 0}>
                 <summary className="text-pen">See the whole document</summary>
                 <div className="mt-2">
-                  <Paper document={document} readings={readings} />
+                  <Paper document={document} readings={readings.filter((r) => r.grounded)} />
                 </div>
               </details>
             </div>
@@ -144,13 +146,24 @@ export function Evidence({ file, line, people, person, open }: Props) {
             <ActionForm action={review} fields={{ caseId, lineId: line.id, fingerprint: line.fingerprint }} submit="Mark as reviewed" busy="Signing" />
           </div>
         )}
+        {next && (
+          <p>
+            Next:{" "}
+            <Link href={`/cases/${caseId}?line=${encodeURIComponent(next.id)}`} scroll={false} className="font-bold">
+              {next.name}
+            </Link>
+          </p>
+        )}
         {!works && open && line.state !== "done" && person.role !== "coordinator" && <p className="text-soft">Next for a coordinator: {LINE_STATES[line.state].toLowerCase()}.</p>}
       </div>
     </section>
   );
 }
 
-const pretty = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? longDate(value) : value.replace(/^(yes|no)$/, (word) => word[0].toUpperCase() + word.slice(1)));
+const pretty = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? longDate(value)
+    : value.replace(/^(yes|no)$/, (word) => word[0].toUpperCase() + word.slice(1)).replace(/\b\d{4}-\d{2}\b/g, (month) => monthName(month));
 
 function question(line: Line): string {
   if (line.documents.length > 0 && line.source) return "Compare the document with the source. Your name goes on this line, so take the look you would want someone to take.";
@@ -217,7 +230,7 @@ const CHOICES: Record<Outcome, string> = {
 };
 
 function AskFor({ line, caseId }: { line: Line; caseId: string }) {
-  const wanted = line.state === "ask_applicant" ? `Please send your ${line.requirement.title.toLowerCase()}${line.targetName ? ` for ${line.targetName}` : ""}.` : ASK_ABOUT[line.requirement.id] ?? "Please explain this in a short letter.";
+  const wanted = line.state === "ask_applicant" ? `Please send us this: ${lineName(line)}.` : ASK_ABOUT[line.requirement.id] ?? "Please explain this in a short letter.";
   return (
     <div>
       <h3>{line.state === "ask_applicant" ? "Ask the applicant for it" : "Ask the applicant to explain"}</h3>
@@ -258,7 +271,7 @@ function ReadByHand({ caseId, documentId, fields }: { caseId: string; documentId
         <label className="block">
           <span className="label first-letter:uppercase">{fields.length === 1 ? label(fields[0]) : "Value"}</span>
           <input name="value" className="field" required />
-          <span className="text-sm text-soft">Write dates as 2027-06-30.</span>
+          {fields.some((field) => /date|expires|completed/.test(field)) && <span className="text-sm text-soft">Write dates as 2027-06-30.</span>}
         </label>
         <label className="block">
           <span className="label">The words in the document that show it</span>

@@ -6,13 +6,14 @@ import { ActionForm } from "@/components/action-form";
 import { ApplicantView } from "@/components/applicant";
 import { DecisionForm } from "@/components/decision";
 import { Evidence } from "@/components/evidence";
+import { Follow } from "@/components/follow";
 import { History } from "@/components/history";
 import { MarkCells } from "@/components/marks";
 import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadFiles } from "@/db/load";
 import { longDate } from "@/domain/dates";
 import { cannotDecide } from "@/domain/decide";
-import { LINE_STATES, REASON_NAMES, due, fullName, what } from "@/domain/describe";
+import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
@@ -33,6 +34,8 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
 
   const { subject, reason, receivedOn } = file.record;
   const chosen = state.lines.find((line) => line.id === query.line) ?? state.lines.find((line) => needs(person, line)) ?? state.lines[0];
+  // Once a line is finished, offer the next one that needs this person.
+  const next = person.role === "coordinator" && !needs(person, chosen) ? (state.lines.find((line) => needs(person, line)) ?? null) : null;
   const askable = state.lines.filter(canAsk);
   const refusal = cannotDecide(state, person, peopleWhoWorkedOn(file));
   const decides = person.role === "medical_director" || person.role === "committee_chair";
@@ -53,6 +56,13 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       </p>
 
       <Standing state={state} />
+      {decides && refusal === null && (
+        <p className="mt-5">
+          <a href="#decision" className="btn inline-block no-underline" style={{ color: "white" }}>
+            Go to the decision
+          </a>
+        </p>
+      )}
       {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} />}
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
@@ -80,13 +90,13 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
             </div>
           )}
         </section>
-        <div id="evidence" className="lg:sticky lg:top-4">
-          <Evidence key={`${chosen.id}-${person.id}`} file={file} line={chosen} people={people} person={person} open={!file.decision} />
-        </div>
+        <Follow watch={chosen.id}>
+          <Evidence key={`${chosen.id}-${person.id}`} file={file} line={chosen} people={people} person={person} open={!file.decision} next={next && { id: next.id, name: lineName(next) }} />
+        </Follow>
       </div>
 
       {!file.decision && (
-        <section className="mt-12">
+        <section id="decision" className="mt-12 scroll-mt-6">
           <h2>Decision</h2>
           {decides && refusal === null ? (
             <div className="sheet mt-3 p-6">
@@ -147,7 +157,7 @@ function Standing({ state }: { state: Evaluation }) {
       {state.goodUntil && (
         <div className="max-w-[36ch]">
           <p className="font-bold">Good until {longDate(state.goodUntil.on)}</p>
-          <p className="text-soft">After that, {state.goodUntil.line.toLowerCase()} has to be checked again.</p>
+          <p className="text-soft">That is when the oldest check runs out: {state.goodUntil.line}.</p>
         </div>
       )}
     </div>

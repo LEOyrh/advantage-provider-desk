@@ -74,14 +74,14 @@ function queueFor(person: Person, items: Item[]): [string, Section[]] {
 function Files({ items, people }: { items: Item[]; people: Person[] }) {
   return (
     <div className="sheet mt-3 overflow-x-auto">
-      <table className="w-full min-w-[46rem] text-left">
+      <table className="w-full min-w-[54rem] table-fixed text-left">
         <thead className="border-b border-line text-soft">
           <tr>
-            <th className="px-4 py-2 font-normal">Provider</th>
-            <th className="px-4 py-2 font-normal">Next</th>
-            <th className="px-4 py-2 font-normal">Lines done</th>
-            <th className="px-4 py-2 font-normal">Deadline</th>
-            <th className="px-4 py-2 font-normal">Coordinator</th>
+            <th className="w-[26%] px-4 py-2 font-normal">Provider</th>
+            <th className="w-[21%] px-4 py-2 font-normal">Next</th>
+            <th className="w-[11%] px-4 py-2 font-normal">Lines done</th>
+            <th className="w-[28%] px-4 py-2 font-normal">Deadline</th>
+            <th className="w-[14%] px-4 py-2 font-normal">Coordinator</th>
           </tr>
         </thead>
         <tbody>

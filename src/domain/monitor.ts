@@ -37,7 +37,7 @@ export function readHits(check: SourceCheck, since: string): string[] {
   const answer = check.answer!;
   const requirement = REQUIREMENTS.find((r) => r.id === check.requirementId)!;
   if (requirement.shape === "list") return answer.found ? [`Possible match on the ${name}.`] : [];
-  if (answer.status && !/^active$/i.test(answer.status)) return [`${name}: ${requirement.title.toLowerCase()} is ${answer.status.toLowerCase()}.`];
+  if (answer.status && !/^active$/i.test(answer.status)) return [`${requirement.title}: ${answer.status.toLowerCase()}, according to the ${name}.`];
   // Data Bank content stays out of this list. Only the fact that there is something to open is shown.
   if (requirement.restricted) return (answer.actions ?? []).some((a) => a.on > since) ? [`New report in the ${name}.`] : [];
   return (answer.actions ?? []).filter((a) => a.on > since).map((a) => `${name}, ${longDate(a.on)}: ${a.text}`);

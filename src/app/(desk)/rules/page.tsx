@@ -63,7 +63,7 @@ function Column({ title, children }: { title: string; children: React.ReactNode 
   );
 }
 
-const age = (r: Requirement) => (r.maxAgeDays === null ? "No limit" : `${r.maxAgeDays} days`);
+const age = (r: Requirement) => (r.maxAgeDays !== null ? `${r.maxAgeDays} days` : r.shape === "cover" ? "In force on the day" : "Any age, it does not change");
 
 function RuleTable({ title, track }: { title: string; track: Requirement["track"] }) {
   return (

@@ -21,7 +21,8 @@ export function MarkCells({ line, people }: { line: Line; people: Person[] }) {
 }
 
 function readMark(line: Line, name: (id: string) => string) {
-  if (line.requirement.documents.length === 0) return <Mark kind="none" says="No document needed" />;
+  const missing = line.findings.some((f) => f.kind === "missing");
+  if (line.requirement.documents.length === 0 || (line.documents.length === 0 && !missing)) return <Mark kind="none" says="No document needed" />;
   if (line.findings.some((f) => f.kind === "unreadable")) return <Mark kind="problem" text="?" says="The AI's reading is not trusted" />;
   if (line.readings.length === 0) return <Mark kind="empty" says="Nothing to read yet" />;
   const byHand = line.readings.find((r) => r.readBy === "person");

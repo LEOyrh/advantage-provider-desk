@@ -113,7 +113,7 @@ export const runChecks = (ctx: Context, caseId: string, lineId: string | null) =
     const down = checks.filter((check) => check.outcome === "down").map((check) => SOURCE_NAMES[check.source]);
     const summary =
       checks.length === 1
-        ? `Asked the ${SOURCE_NAMES[checks[0].source]} about ${nameOf(lines[0]).toLowerCase()}. ${down.length ? "No answer." : "It answered."}`
+        ? `Asked for "${nameOf(lines[0])}". Source: ${SOURCE_NAMES[checks[0].source]}. ${down.length ? "No answer." : "It answered."}`
         : `Asked ${checks.length} sources.${down.length ? ` No answer from: ${down.join(", ")}.` : " All answered."}`;
     await log("checked", summary, { checks: checks.map((check) => ({ id: check.id, source: check.source, outcome: check.outcome })) });
     return down.length ? `${down.join(", ")} did not answer. Try again, or check by hand.` : checks.length === 1 ? "The source answered." : `${checks.length} sources answered.`;
@@ -156,7 +156,7 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
       checkedBy: ctx.person.id,
     };
     await insert(tx, "source_check", [rows.checkRow(ws, caseId, check)]);
-    await log("checked_by_hand", `Checked ${nameOf(line).toLowerCase()} with the ${SOURCE_NAMES[source]} by hand: ${check.reference}`, { check: check.id });
+    await log("checked_by_hand", `Checked "${nameOf(line)}" by hand. Source: ${SOURCE_NAMES[source]}. How: ${check.reference}`, { check: check.id });
     return "Recorded, with your name on it.";
   });
 
@@ -186,7 +186,7 @@ export const reviewLine = (ctx: Context, caseId: string, lineId: string, fingerp
     must(line.fingerprint === fingerprint, "The evidence changed while you were looking. Read it again.");
     must(line.state === "review", "This line is not ready for review.");
     await insert(tx, "line_review", [rows.reviewRow(ws, caseId, { id: randomUUID(), lineId, fingerprint, reviewedBy: ctx.person.id, reviewedOn: today })]);
-    await log("reviewed", `Reviewed ${nameOf(line).toLowerCase()}.`, { line: lineId, fingerprint });
+    await log("reviewed", `Reviewed "${nameOf(line)}".`, { line: lineId, fingerprint });
     return `${nameOf(line)} is reviewed.`;
   });
 
@@ -245,7 +245,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
       "applicant_request",
       lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentOn: today, dueOn })),
     );
-    await log("asked_applicant", `Asked the applicant for: ${lines.map((line) => nameOf(line).toLowerCase()).join("; ")}.`, { message: text, dueOn });
+    await log("asked_applicant", `Asked the applicant about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { message: text, dueOn });
     return "Sent. The applicant can see it now.";
   });
 

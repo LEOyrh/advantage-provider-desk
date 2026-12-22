@@ -97,9 +97,9 @@ export function evaluate(file: CaseFile, asOf: string): Evaluation {
   );
   const findings = lines.flatMap((line) => line.findings);
 
-  const barred = findings
-    .filter((f) => f.resolution?.outcome === "same_person")
-    .map((f) => `${f.title}: confirmed as the same person.`);
+  const barred = lines
+    .filter((line) => line.state === "barred")
+    .map((line) => `${line.requirement.per === "owner" ? line.targetName : file.record.subject.name} is on the ${SOURCE_NAMES[line.check!.source]}, confirmed by Social Security number.`);
   // Once a person has reviewed it, a license that is not in effect rules out approval, whoever is deciding.
   for (const line of lines) {
     const status = line.check?.answer?.status ?? "";
