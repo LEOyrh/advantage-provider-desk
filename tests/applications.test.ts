@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAudit, loadFiles, loadPeople } from "@/db/load";
-import { EMPTY, jobText, sampleAnswers, type Answers } from "@/domain/application";
+import { EMPTY, SAMPLE_DOCTORS, jobText, sampleAnswers, type Answers } from "@/domain/application";
+import { dayIn } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
 import { runChecks } from "@/server/commands";
 import { recentActivity } from "@/server/accounts";
-import { MOST, addJob, dayIn, fillInSample, loadDraft, loadSigned, removeJob, saveStep, shownMark, sign } from "@/server/applications";
+import { MOST, addJob, fillInSample, loadDraft, loadSigned, removeJob, saveStep, shownMark, sign } from "@/server/applications";
 import { LIMITS, createWorkspace, findWorkspace, hasRoom } from "@/server/workspace";
 import { PASSWORD, openSite } from "./support/accounts";
 
@@ -188,6 +189,20 @@ describe("the NPI registry", () => {
     await sql("update credentialing.application_draft set lookups = $2 where account_id = $1", [dana.id, MOST.lookups - 1]);
     for (let i = 0; i < 3; i += 1) expect(await dana.save("npi", { npi: REAL })).toMatchObject({ ok: true });
     expect(asked).toHaveLength(2);
+    // Nobody was asked the last time, so the file must not say that somebody was and did not answer.
+    expect((await loadDraft(site.db, dana.id)).registry).toBeNull();
+  });
+
+  it("goes on record with the day it was asked, not the day of the signature", async () => {
+    const dana = await someone();
+    await fillInSample(site.db, dana.id, NOW);
+    await saveStep(site.db, dana.id, "npi", { npi: REAL }, new Date("2026-11-03T18:00:00Z"));
+    const result = await dana.sign();
+    if (!result.ok) throw new Error(result.error);
+    const [{ workspaceId }] = await dana.signed();
+    const [file] = await loadFiles(site.db, workspaceId, result.caseId);
+    expect(file.checks).toMatchObject([{ source: "nppes", checkedOn: "2026-11-03" }]);
+    expect((await loadAudit(site.db, workspaceId, result.caseId)).map((e) => e.summary).join()).toContain("Asked the NPI registry about this number on Nov 3, 2026. It answered.");
   });
 
   it("never hears about a made-up number", async () => {
@@ -213,14 +228,14 @@ describe("the NPI registry", () => {
     registry = reply;
     const dana = await someone();
     expect(await dana.save("npi", { npi: REAL })).toEqual({ ok: true, next: "you" });
-    expect((await loadDraft(site.db, dana.id)).registry).toEqual({ npi: REAL, outcome: "down", answer: null });
+    expect((await loadDraft(site.db, dana.id)).registry).toEqual({ npi: REAL, askedOn: TODAY, outcome: "down", answer: null });
   });
 
   it("keeps that there is nobody with this number", async () => {
     registry = () => Response.json({ result_count: 0, results: [] });
     const dana = await someone();
     await dana.save("npi", { npi: REAL });
-    expect((await loadDraft(site.db, dana.id)).registry).toEqual({ npi: REAL, outcome: "answered", answer: { found: false } });
+    expect((await loadDraft(site.db, dana.id)).registry).toEqual({ npi: REAL, askedOn: TODAY, outcome: "answered", answer: { found: false } });
   });
 });
 
@@ -264,20 +279,28 @@ describe("signing", () => {
 
   it("refuses a second application with the same number, and takes one with another", async () => {
     const dana = await applicant();
+    expect(await dana.save("npi", { npi: "1990000300" })).toMatchObject({ ok: false, problems: [{ field: "npi", text: expect.stringContaining("already sent") }] });
     await fillInSample(site.db, dana.id, NOW);
+    await sql("update credentialing.application_draft set answers = answers || '{\"npi\":\"1990000300\"}' where account_id = $1", [dana.id]);
     expect(await dana.sign()).toMatchObject({ ok: false, error: expect.stringContaining("already sent") });
     await dana.save("npi", { npi: "1990000301" });
     expect(await dana.sign()).toMatchObject({ ok: true });
     expect(await dana.signed()).toHaveLength(2);
+    // Someone else may have the same number: only this account's own applications count.
+    expect(await (await someone()).save("npi", { npi: "1990000300" })).toMatchObject({ ok: true });
   });
 
   it("stops at a number of applications no real person needs", async () => {
     const dana = await applicant();
-    for (let i = 1; i <= MOST.applications; i += 1) {
+    for (let i = 1; i < MOST.applications; i += 1) {
       await fillInSample(site.db, dana.id, NOW);
-      await dana.save("npi", { npi: `199000040${[1, 3, 4, 5, 6][i - 1]}` });
-      expect(await dana.sign()).toMatchObject({ ok: i < MOST.applications });
+      expect(await dana.sign()).toMatchObject({ ok: true });
     }
+    // Each time the button brought someone else, so nobody has to think of a new number.
+    expect((await dana.signed()).map((s) => s.typedName).sort()).toEqual(SAMPLE_DOCTORS.map((d) => d.name).sort());
+    await fillInSample(site.db, dana.id, NOW);
+    await dana.save("npi", { npi: "1990000401" });
+    expect(await dana.sign()).toMatchObject({ ok: false, error: expect.stringContaining("One account can send") });
     expect(await dana.signed()).toHaveLength(MOST.applications);
   });
 
@@ -349,7 +372,7 @@ describe("the file that arrives", () => {
     expect([...lines].filter(([, state]) => state === "ask_applicant").map(([id]) => id.split(":")[0])).toEqual(["license", "training", "board_certification", "dea", "state_drug_registration", "malpractice_cover"]);
   });
 
-  it.each([["privileges", "lost or limited privileges"], ["felony", "a felony conviction"], ["limits", "a limit on doing the work"], ["drugs", "current illegal drug use"]] as const)("sends a yes about %s to the committee", async (field, words) => {
+  it.each([["discipline", "action against a license"], ["privileges", "lost or limited privileges"], ["felony", "a felony conviction"], ["limits", "a limit on doing the work"], ["drugs", "current illegal drug use"]] as const)("sends a yes about %s to the committee", async (field, words) => {
     const dana = await someone();
     await fillInSample(site.db, dana.id, NOW);
     await dana.save(field, { [field]: "yes", [`${field}Note`]: "It was a long time ago, in Texas." });
@@ -370,6 +393,20 @@ describe("the file that arrives", () => {
     const [{ workspaceId }] = await dana.signed();
     const { findings } = evaluate((await loadFiles(site.db, workspaceId))[0], TODAY);
     expect(findings.filter((f) => f.kind === "declared").map((f) => f.id)).toEqual(["application/declared", "application/2/declared"]);
+  });
+
+  it("has every gap, not only the first", async () => {
+    const dana = await someone();
+    await fillInSample(site.db, dana.id, NOW);
+    await removeJob(site.db, dana.id, jobText((await dana.draft()).jobs[0]), NOW);
+    expect((await dana.draft()).gapNote).toBe(""); // it was about another gap
+    await dana.save("work", { gapNote: "I looked after a parent, and then I moved." });
+    await addJob(site.db, dana.id, { from: "2025-03", to: "2025-06", place: "A clinic" }, NOW);
+    await dana.save("work", { gapNote: "I looked after a parent, and then I moved." });
+    await dana.sign();
+    const [{ workspaceId }] = await dana.signed();
+    const { findings } = evaluate((await loadFiles(site.db, workspaceId))[0], TODAY);
+    expect(findings.filter((f) => f.kind === "gap").map((f) => f.id)).toEqual(["work_history/gap", "work_history/2/gap"]);
   });
 
   it("is in the log, by the person who signed", async () => {

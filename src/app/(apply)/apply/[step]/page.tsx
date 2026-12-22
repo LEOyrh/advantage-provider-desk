@@ -4,15 +4,15 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { FormSoFar, jobDates } from "@/components/answers";
-import { JobForm, QuestionForm, StepForm } from "@/components/apply-form";
+import { QuestionForm, StepForm, WorkForm } from "@/components/apply-form";
 import { getDb } from "@/db/client";
-import { PROFESSIONS, STEPS, couldBeReal, gapIn, isDone, jobText, type Answers, type StepId } from "@/domain/application";
-import { monthName } from "@/domain/dates";
+import { PROFESSIONS, STEPS, couldBeReal, gapText, gapsIn, isDone, jobText, type Answers, type StepId } from "@/domain/application";
+import { dayIn } from "@/domain/dates";
 import { QUESTIONS, type Question } from "@/domain/form";
 import { PLAN } from "@/domain/policy";
-import { dayIn, loadDraft, type Draft } from "@/server/applications";
+import { loadDraft, type Draft } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
-import { addJob, removeJob, saveAnswers } from "../../actions";
+import { removeJob, saveAnswers } from "../../actions";
 
 const stepOf = (id: string) => STEPS.find((step) => step.id === id);
 
@@ -71,7 +71,7 @@ const HELD = "A yes does not decide anything by itself. A committee of clinician
 const YES_NO: Partial<Record<StepId, { question: Question; help: string; after?: { label: string; hint: string } }>> = {
   board: { question: "boardCertified", help: "Many good clinicians are not. In Oklahoma a plan may not turn you down for that alone." },
   controlled: { question: "controlledDrugs", help: "If you do, we will ask you for your DEA certificate and your Oklahoma registration." },
-  discipline: { question: "discipline", help: `${HELD} We ask the boards too, so an old case is better told here.`, after: { label: "What happened?", hint: "One or two sentences. What it was, when, and which board." } },
+  discipline: { question: "discipline", help: `${HELD} A plan asks the boards too, so an old case is better told here.`, after: { label: "What happened?", hint: "One or two sentences. What it was, when, and which board." } },
   privileges: { question: "privileges", help: HELD, after: { label: "What happened?", hint: "One or two sentences. What it was, when, and where." } },
   felony: { question: "felony", help: HELD, after: { label: "What was it for?", hint: "One or two sentences. What it was for, when, and in which state." } },
   limits: { question: "limits", help: "We ask so that you can get what you need. Please do not write a diagnosis.", after: { label: "What do you need to work safely?", hint: "For example, no night shifts, or a stool in the exam room." } },
@@ -87,7 +87,7 @@ function ask(step: StepId, draft: Draft, today: string): { title: string; help: 
     return {
       title: QUESTIONS.find((q) => q.answer === question)!.text,
       help: <p>{help}</p>,
-      body: <QuestionForm key={step} action={saveAnswers} step={step} name={question} value={a[question]} after={after && { ...after, name: note, value: String(a[note]) }} />,
+      body: <QuestionForm key={`${step} ${a[question]} ${a[note]}`} action={saveAnswers} step={step} name={question} value={a[question]} after={after && { ...after, name: note, value: String(a[note]) }} />,
     };
   }
   switch (step) {
@@ -156,16 +156,16 @@ function lookedUp({ answers, registry }: Draft): { title: string; help: ReactNod
   if (!couldBeReal(answers.npi)) {
     return { title, help: <p>{answers.npi} is not a number that anyone can have, so there was nothing to look up. If you made it up to try this out, go on. If it is yours, check the digits. {change}</p> };
   }
-  if (registry?.outcome !== "answered") return { title, help: <p>The national registry did not answer, so please type this in. The plan will ask it again.</p> };
+  if (!registry) return { title, help: <p>We could not look this number up, so please type this in. The plan can look it up later.</p> };
+  if (registry.outcome !== "answered") return { title, help: <p>The national registry did not answer, so please type this in. The plan can ask it again.</p> };
   if (!registry.answer?.found) return { title, help: <p>The national registry has nobody with the number {answers.npi}. Please check it. {change}</p> };
   return { title: "Is this you?", help: <p>We filled this in from the national registry. Change whatever is out of date. {change}</p> };
 }
 
 function Jobs({ answers, today }: { answers: Answers; today: string }) {
   const { jobs, gapNote } = answers;
-  const gap = jobs.length > 0 ? gapIn(jobs, today) : null;
-  const add = <JobForm action={addJob} />;
-  if (jobs.length === 0) return add;
+  const gaps = gapsIn(jobs, today);
+  if (jobs.length === 0) return <WorkForm action={saveAnswers} first />;
   return (
     <>
       <ul className="divide-y divide-line border-y border-line">
@@ -184,26 +184,19 @@ function Jobs({ answers, today }: { answers: Answers; today: string }) {
           </li>
         ))}
       </ul>
-      <details key={jobs.map(jobText).join()} className="mt-4 mb-7">
-        <summary className="font-semibold text-pen">Add another job</summary>
-        <div className="mt-4">{add}</div>
-      </details>
-      <StepForm
-        key={gap?.from}
+      <WorkForm
+        key={jobs.map(jobText).join()}
         action={saveAnswers}
-        step="work"
-        ask={
-          gap
-            ? [
-                {
-                  name: "gapNote",
-                  label: `What did you do from ${monthName(gap.from)} to ${monthName(gap.to)}?`,
-                  hint: `Gaps are normal. Rules ask for a sentence about any that are ${PLAN.longestUnexplainedGapMonths} months or longer. If it was a job, add it above.`,
-                  value: gapNote,
-                  kind: "note",
-                },
-              ]
-            : []
+        gap={
+          gaps.length > 0
+            ? {
+                name: "gapNote",
+                label: `What did you do ${gapText(gaps)}?`,
+                hint: `Gaps are normal. Rules ask for a sentence about any that are longer than ${PLAN.longestUnexplainedGapMonths} months. If it was a job, add it above.`,
+                value: gapNote,
+                kind: "note",
+              }
+            : undefined
         }
       />
     </>

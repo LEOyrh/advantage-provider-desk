@@ -4,7 +4,7 @@ import type { Db, Row } from "@/db/client";
 import { loadFiles, loadMemberships, loadPeople, loadRuns, loadSubjects, type MonitoringResult } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { addDays, addMonths, isDate } from "@/domain/dates";
+import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
 import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, unread, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
@@ -50,7 +50,6 @@ interface Desk {
   log(action: string, summary: string, detail?: Row): Promise<void>;
 }
 
-const dateOf = (now: Date) => now.toISOString().slice(0, 10);
 
 async function attempt(work: () => Promise<string>): Promise<Result> {
   try {
@@ -70,7 +69,7 @@ function onFile(ctx: Context, caseId: string, roles: Role[], work: (desk: Desk) 
       const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for update", [ws, caseId]);
       must(found.length === 1, "This file does not exist.");
       const [file] = await loadFiles(tx, ws, caseId);
-      const today = dateOf(ctx.now);
+      const today = dayIn(ctx.now);
       let logged = 0;
       const message = await work({
         tx,
@@ -405,7 +404,7 @@ export const runMonthly = (ctx: Context) =>
     must(["coordinator", "compliance"].includes(ctx.person.role), "Your role cannot do this.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
-      const today = dateOf(ctx.now);
+      const today = dayIn(ctx.now);
       await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ws]);
       await tx.query("select id from credentialing.credential_case where workspace_id = $1 order by id for update", [ws]);
       const [subjects, memberships, files, runs] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws)]);

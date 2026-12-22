@@ -28,7 +28,7 @@ export function rowsOf(step: StepId, a: Answers): [asked: string, answer: string
         ["Run by a tribal health program", said(a.tribal)],
       ];
     case "work":
-      return a.jobs.length === 0 ? [["Jobs", ""]] : [...a.jobs.map((job): [string, string] => [jobDates(job), job.place]), ...(a.gapNote ? [["About the gap", a.gapNote] as [string, string]] : [])];
+      return a.jobs.length === 0 ? [["Jobs", ""]] : [...a.jobs.map((job): [string, string] => [jobDates(job), job.place]), ...(a.gapNote ? [["Time with no job listed", a.gapNote] as [string, string]] : [])];
     default: {
       const question = QUESTIONS.find((q) => (STEPS.find((s) => s.id === step)!.fields as readonly string[]).includes(q.answer))!;
       const note = question.answer === "boardCertified" || question.answer === "controlledDrugs" ? "" : a[`${question.answer}Note`];

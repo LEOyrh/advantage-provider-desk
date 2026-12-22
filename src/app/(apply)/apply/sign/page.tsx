@@ -4,9 +4,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignForm } from "@/components/apply-form";
 import { getDb } from "@/db/client";
+import { dayIn } from "@/domain/dates";
 import { STATEMENT, formOf, openStep } from "@/domain/application";
 import { printForm } from "@/domain/form";
-import { dayIn, loadDraft, shownMark } from "@/server/applications";
+import { loadDraft, shownMark } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
 import { signApplication } from "../../actions";
 

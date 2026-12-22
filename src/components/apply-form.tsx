@@ -80,58 +80,61 @@ export interface Ask {
 
 const YES_NO = { yes: "Yes", no: "No" };
 
-export function StepForm({ action, step, ask, submit = "Save and continue" }: { action: Save; step: string; ask: Ask[]; submit?: string }) {
-  const { props, pending, problem } = useSave(action);
+function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off", wrong }: Ask & { wrong?: string }) {
   const id = useId();
+  const about = `${id}${name}-hint ${id}${name}-wrong`;
+  const input = { id: `${id}${name}`, name, defaultValue: value, "aria-invalid": Boolean(wrong), "aria-describedby": about, autoComplete: fill, className: "field" };
+  const below = (
+    <>
+      {hint && (
+        <p id={`${id}${name}-hint`} className="mt-1 text-soft">
+          {hint}
+        </p>
+      )}
+      <Wrong id={`${id}${name}-wrong`}>{wrong}</Wrong>
+    </>
+  );
+  if (kind === "birthday" || kind === "choice") {
+    return (
+      <fieldset>
+        <legend className="label">{label}</legend>
+        {kind === "birthday" ? (
+          <DateInputs name={name} value={value} wrong={Boolean(wrong)} about={about} birthday />
+        ) : (
+          <div className={options === YES_NO ? "flex gap-6" : "space-y-1"}>
+            {Object.entries(options).map(([key, text]) => (
+              <label key={key} className="flex items-center gap-2 py-1">
+                <input type="radio" name={name} value={key} defaultChecked={value === key} data-wrong={Boolean(wrong)} aria-describedby={about} className="size-5" />
+                {text}
+              </label>
+            ))}
+          </div>
+        )}
+        {below}
+      </fieldset>
+    );
+  }
+  return (
+    <div>
+      <label className="label" htmlFor={input.id}>
+        {label}
+      </label>
+      {kind === "note" ? <textarea {...input} rows={3} /> : <input {...input} {...(kind === "digits" && { inputMode: "numeric", className: "field max-w-60 text-lg" })} />}
+      {below}
+    </div>
+  );
+}
+
+export function StepForm({ action, step, ask }: { action: Save; step: string; ask: Ask[] }) {
+  const { props, pending, problem } = useSave(action);
   return (
     <form {...props} className="space-y-6">
       <input type="hidden" name="step" value={step} />
-      {ask.map(({ name, label, hint, value, kind, options = YES_NO, fill = "off" }) => {
-        const wrong = problem(name);
-        const about = `${id}${name}-hint ${id}${name}-wrong`;
-        const input = { id: `${id}${name}`, name, defaultValue: value, "aria-invalid": Boolean(wrong), "aria-describedby": about, autoComplete: fill, className: "field" };
-        const below = (
-          <>
-            {hint && (
-              <p id={`${id}${name}-hint`} className="mt-1 text-soft">
-                {hint}
-              </p>
-            )}
-            <Wrong id={`${id}${name}-wrong`}>{wrong}</Wrong>
-          </>
-        );
-        if (kind === "birthday" || kind === "choice") {
-          return (
-            <fieldset key={name}>
-              <legend className="label">{label}</legend>
-              {kind === "birthday" ? (
-                <DateInputs name={name} value={value} wrong={Boolean(wrong)} about={about} birthday />
-              ) : (
-                <div className={options === YES_NO ? "flex gap-6" : "space-y-1"}>
-                  {Object.entries(options).map(([key, text]) => (
-                    <label key={key} className="flex items-center gap-2 py-1">
-                      <input type="radio" name={name} value={key} defaultChecked={value === key} data-wrong={Boolean(wrong)} aria-describedby={about} className="size-5" />
-                      {text}
-                    </label>
-                  ))}
-                </div>
-              )}
-              {below}
-            </fieldset>
-          );
-        }
-        return (
-          <div key={name}>
-            <label className="label" htmlFor={input.id}>
-              {label}
-            </label>
-            {kind === "note" ? <textarea {...input} rows={3} /> : <input {...input} {...(kind === "digits" && { inputMode: "numeric", className: "field max-w-60 text-lg" })} />}
-            {below}
-          </div>
-        );
-      })}
+      {ask.map((question) => (
+        <Field key={question.name} {...question} wrong={problem(question.name)} />
+      ))}
       <button type="submit" disabled={pending} className="btn px-6 py-2.5 text-lg">
-        {pending ? "Saving" : submit}
+        {pending ? "Saving" : "Save and continue"}
       </button>
     </form>
   );
@@ -146,6 +149,9 @@ interface Question {
   after?: { name: string; label: string; hint?: string; value: string };
 }
 
+/** The next question appears where the last one was. A second tap on that one must not answer this one before anyone has read it. */
+const READ_FIRST_MS = 700;
+
 /** One question, two buttons of the same size. A yes that needs a sentence asks for it right there. */
 export function QuestionForm({ action, step, name, value, after }: Question) {
   const { props, pending, problem } = useSave(action);
@@ -153,6 +159,15 @@ export function QuestionForm({ action, step, name, value, after }: Question) {
   const note = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const wrong = after && problem(after.name);
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, []);
+  const tooSoon = (event: React.MouseEvent) => {
+    if (performance.now() - shownAt.current >= READ_FIRST_MS) return false;
+    event.preventDefault();
+    return true;
+  };
   const choice = (chosen: boolean) => `btn min-h-16 text-xl ${chosen ? "" : "btn-quiet"}`;
   return (
     <form {...props}>
@@ -166,7 +181,7 @@ export function QuestionForm({ action, step, name, value, after }: Question) {
           aria-expanded={after ? yes : undefined}
           className={choice(after ? yes : value === "yes")}
           onClick={(event) => {
-            if (!after) return;
+            if (tooSoon(event) || !after) return;
             event.preventDefault();
             setYes(true);
             setTimeout(() => note.current?.focus());
@@ -174,7 +189,7 @@ export function QuestionForm({ action, step, name, value, after }: Question) {
         >
           Yes
         </button>
-        <button type="submit" name={name} value="no" disabled={pending} className={choice(value === "no" && !yes)}>
+        <button type="submit" name={name} value="no" disabled={pending} className={choice(value === "no" && !yes)} onClick={tooSoon}>
           No
         </button>
       </div>
@@ -200,13 +215,11 @@ export function QuestionForm({ action, step, name, value, after }: Question) {
 }
 
 /** One job at a time. They are put in order for you. */
-export function JobForm({ action }: { action: Save }) {
-  const { props, pending, problem } = useSave(action);
+function JobFields({ wrong, pending }: { wrong?: string; pending: boolean }) {
   const [still, setStill] = useState(false);
   const id = useId();
-  const wrong = problem("jobs");
   return (
-    <form {...props} className="space-y-4">
+    <div className="space-y-4">
       <div>
         <label className="label" htmlFor={id}>
           Where you worked, and the city
@@ -228,9 +241,36 @@ export function JobForm({ action }: { action: Save }) {
         </fieldset>
       )}
       <Wrong id={`${id}-wrong`}>{wrong}</Wrong>
-      <button type="submit" disabled={pending} className="btn btn-quiet">
+      <button type="submit" name="add" value="job" disabled={pending} className="btn btn-quiet">
         {pending ? "Adding it" : "Add this job"}
       </button>
+    </div>
+  );
+}
+
+/** Another job and the question about a gap are one form, so whatever was typed is sent with either button. */
+export function WorkForm({ action, first, gap }: { action: Save; first?: boolean; gap?: Ask }) {
+  const { props, pending, problem } = useSave(action);
+  const [open, setOpen] = useState(false);
+  const wrong = problem("jobs");
+  const job = <JobFields wrong={wrong} pending={pending} />;
+  return (
+    <form {...props} className={first ? "" : "mt-4 space-y-7"}>
+      <input type="hidden" name="step" value="work" />
+      {first ? (
+        job
+      ) : (
+        <>
+          <details open={open || Boolean(wrong)} onToggle={(event) => setOpen(event.currentTarget.open)}>
+            <summary className="font-semibold text-pen">Add another job</summary>
+            <div className="mt-4">{job}</div>
+          </details>
+          {gap && <Field {...gap} wrong={problem(gap.name)} />}
+          <button type="submit" disabled={pending} className="btn px-6 py-2.5 text-lg">
+            {pending ? "Saving" : "Save and continue"}
+          </button>
+        </>
+      )}
     </form>
   );
 }

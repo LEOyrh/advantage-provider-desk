@@ -12,7 +12,7 @@ import { History } from "@/components/history";
 import { MarkCells } from "@/components/marks";
 import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadFiles } from "@/db/load";
-import { longDate } from "@/domain/dates";
+import { dayIn, longDate } from "@/domain/dates";
 import { canCheckFairness, cannotDecide } from "@/domain/decide";
 import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
@@ -30,7 +30,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
 
   const [file] = await loadFiles(db, workspaceId, id);
   if (!file) notFound();
-  const today = now.toISOString().slice(0, 10);
+  const today = dayIn(now);
   const state = evaluate(file, today);
   if (person.role === "applicant") return <ApplicantView file={file} state={state} owned={owned} />;
 

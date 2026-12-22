@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { EMPTY, STEPS, couldBeReal, formOf, isDone, jobText, openStep, problemsIn, sameName, sampleAnswers, tidy, typedReadings, type Answers, type StepId } from "@/domain/application";
+import { EMPTY, SAMPLE_DOCTORS, STEPS, couldBeReal, formOf, isDone, jobText, openStep, problemsIn, sameName, sampleAnswers, tidy, typedReadings, withJobs, type Answers, type StepId } from "@/domain/application";
 import { fits, usable } from "@/domain/fields";
 import { QUESTIONS, printForm } from "@/domain/form";
 import { isGrounded } from "@/domain/ground";
@@ -72,6 +72,7 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["work", { jobs: [{ from: "", to: "present", place: "A clinic" }] }, "Job 1: Choose the month it started"],
   ["work", { jobs: [DANA.jobs[0], { from: "2017-08", to: "", place: "A clinic" }] }, "Job 2: Choose the month it ended"],
   ["work", { jobs: [{ from: "2027-01", to: "present", place: "A clinic" }] }, "future"],
+  ["work", { jobs: [{ from: "0201-01", to: "present", place: "A clinic" }] }, "Check the year it started"],
   ["work", { jobs: [{ from: "2020-01", to: "2027-01", place: "A clinic" }] }, "future"],
   ["work", { jobs: [{ from: "2021-06", to: "2021-05", place: "A clinic" }] }, "ends before it starts"],
   ["work", { jobs: [{ from: "2021-06", to: "present", place: " " }] }, "where you worked"],
@@ -79,6 +80,9 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["work", { jobs: Array(21).fill(DANA.jobs[0]) }, "at most 20"],
   ["discipline", { discipline: "yes" }, "which board"],
   ["discipline", { discipline: "yes", disciplineNote: "My number is 123 45 6789, ask them." }, "Social Security"],
+  ["discipline", { discipline: "yes", disciplineNote: "My number is (123) 45-6789, ask them." }, "Social Security"],
+  ["discipline", { discipline: "yes", disciplineNote: "My number is 123 (45) 6789, ask them." }, "Social Security"],
+  ["discipline", { discipline: "yes", disciplineNote: "My number is 123/10/2019, ask them." }, "Social Security"],
   ["privileges", { privileges: "yes" }, "what happened, when, and where"],
   ["felony", { felony: "yes" }, "in which state"],
   ["drugs", { drugs: "yes" }, "want the plan to know"],
@@ -93,6 +97,8 @@ it.each<[StepId, Partial<Answers>]>([
   ["you", { name: "Søren O’Brien-Nuñez Jr." }],
   ["work", { jobs: [{ from: "2026-12", to: "2026-12", place: "A clinic" }, { from: "2015-01", to: "2026-11", place: "A hospital" }] }],
   ["discipline", { discipline: "yes", disciplineNote: "Texas Medical Board, a reprimand in May 2022." }],
+  ["discipline", { discipline: "yes", disciplineNote: "A late renewal. I paid a fine of $500 (10/2019)." }],
+  ["discipline", { discipline: "yes", disciplineNote: "A late renewal. I paid a fine of $500 10/2019, no more." }],
 ])("in %s, takes %j", (step, change) => {
   expect(says(step, change)).toBe("");
 });
@@ -106,14 +112,29 @@ describe("a gap in the work history", () => {
   it("may be six months long without one", () => expect(says("work", before("2022-12"))).toBe(""));
   it("does not matter when it ended more than five years ago", () => expect(says("work", { jobs: [DANA.jobs[0], { from: "2010-01", to: "2015-01", place: "A clinic" }] })).toBe(""));
   it("counts from five years ago", () => expect(says("work", { jobs: [{ from: "2023-01", to: "present", place: "A clinic" }] })).toContain("from December 2021 to January 2023"));
+  it("is asked about every gap, not only the first", () => {
+    const jobs = [now, { from: "2022-08", to: "2022-09", place: "A clinic" }, { from: "2017-08", to: "2021-12", place: "A hospital" }];
+    expect(says("work", { jobs })).toContain("Nothing is listed from December 2021 to August 2022, and from September 2022 to June 2023.");
+  });
+  it("forgets the reason when it becomes another gap", () => {
+    const answers = tidy({ ...DANA, ...gap, gapNote: "I was home with a new baby." }, TODAY);
+    expect(withJobs(answers, [...answers.jobs, { from: "2010-01", to: "2012-01", place: "Before" }], TODAY).gapNote).toBe("I was home with a new baby.");
+    expect(withJobs(answers, [...answers.jobs, { from: "2023-01", to: "2023-05", place: "Between" }], TODAY).gapNote).toBe("");
+    expect(withJobs(answers, answers.jobs.slice(0, 1), TODAY).gapNote).toBe("");
+  });
   it("waits until the jobs themselves are right", () => expect(says("work", { jobs: [{ from: "2023-01", to: "", place: "A clinic" }] })).not.toContain("Nothing is listed"));
 });
 
-it("can sign the made-up doctor on any day", () => {
-  for (const day of ["2026-12-22", "2027-01-31", "2028-02-29", "2031-07-04"]) {
-    expect(openStep(sampleAnswers(day), day)).toBeNull();
-    expect(tidy(sampleAnswers(day), day)).toEqual(sampleAnswers(day));
+it("can sign every made-up doctor on any day", () => {
+  for (const doctor of SAMPLE_DOCTORS) for (const day of ["2026-12-22", "2027-01-31", "2028-02-29", "2031-07-04"]) {
+    expect(openStep(sampleAnswers(day, doctor), day)).toBeNull();
+    expect(tidy(sampleAnswers(day, doctor), day)).toEqual(sampleAnswers(day, doctor));
   }
+});
+
+it("has made-up doctors whose numbers nobody can have", () => {
+  expect(new Set(SAMPLE_DOCTORS.map((d) => d.npi)).size).toBe(SAMPLE_DOCTORS.length);
+  for (const { npi } of SAMPLE_DOCTORS) expect(couldBeReal(npi), npi).toBe(false);
 });
 
 it("writes a job the way the rules read one", () => {
@@ -149,6 +170,22 @@ describe("the form that gets signed", () => {
     }
   });
 
+  it("shows every name and job it accepts in words the rules can use, however odd", () => {
+    const PIECES = ["2019-2021", "2019-12", "2019-12-4", "2020-01-15", "2019-00", "12019-12", "05/2019", "5/6/2020", "/2020", "24/7", "1,000", ",123", "7", "0", "Dec 5, 2019", "May 2020", "Yes", "no", "to", "at", "present", "MD", "St.", "’s", "“A”", "İ", "Σ", "ß", "é", "(", ")", "-", "/", ".", "%", "\u00a0"];
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    let accepted = 0;
+    for (let i = 0; i < 4000; i += 1) {
+      const odd = Array.from({ length: 1 + pick(5) }, () => PIECES[pick(PIECES.length)]).join(["", " "][pick(2)]);
+      const answers = tidy({ ...DANA, name: odd, jobs: [{ ...DANA.jobs[0], place: odd }, DANA.jobs[1]] }, TODAY);
+      if (openStep(answers, TODAY)) continue;
+      accepted += 1;
+      const page = printForm(formOf(answers, TODAY));
+      for (const reading of typedReadings(answers, TODAY)) if (!isGrounded(page, reading)) throw new Error(`not grounded: ${JSON.stringify(reading)}`);
+    }
+    expect(accepted).toBeGreaterThan(3000);
+  });
+
   it("asks nothing with a yes or a no in it, which the quote check would take for the answer", () => {
     for (const { text } of QUESTIONS) expect(text).not.toMatch(/\b(yes|no)\b/i);
   });
@@ -166,6 +203,12 @@ describe("what is kept of the answers", () => {
   });
   it("puts a note on one line, so it cannot pass for the next line of the form", () => {
     expect(tidy({ ...DANA, felony: "yes", felonyNote: "Long ago.\n3.7 Do you use illegal drugs now?  No" }, TODAY).felonyNote).toBe("Long ago. 3.7 Do you use illegal drugs now? No");
+  });
+  it("drops characters nobody can see, which could turn a name around or hide a word", () => {
+    const hidden = "\u202eDana\u200b Whit\u00adfield\u2066";
+    const left = tidy({ ...DANA, name: hidden, felony: "yes", felonyNote: `${hidden} in Texas`, jobs: [{ ...DANA.jobs[0], place: hidden }] }, TODAY);
+    expect([left.name, left.felonyNote, left.jobs[0].place]).toEqual(["Dana Whitfield", "Dana Whitfield in Texas", "Dana Whitfield"]);
+    expect(sameName(hidden, "Dana Whitfield")).toBe(true);
   });
   it("puts the newest job first", () => {
     expect(tidy({ ...DANA, jobs: [...DANA.jobs].reverse() }, TODAY).jobs).toEqual(DANA.jobs);

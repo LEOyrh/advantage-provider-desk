@@ -360,7 +360,7 @@ function checkReadings(requirement: Requirement, documents: CaseDocument[], read
     if (!field) continue;
     const bad = readings.find((r) => r.documentId === doc.id && r.field === field && !usable(r));
     if (!bad) add("unreadable", `${requirement.title}: could not read it`, `The ${label(field)} was not found in "${doc.title}". A person needs to read it.`);
-    else if (!bad.grounded) add("unreadable", `${requirement.title}: reading not trusted`, `The words the AI quoted from "${doc.title}" do not show the ${label(field)}. A person needs to read it.`);
+    else if (!bad.grounded) add("unreadable", `${requirement.title}: reading not trusted`, `The words quoted from "${doc.title}" do not show the ${label(field)}. A person needs to read it.`);
     else add("unreadable", `${requirement.title}: reading cannot be used`, `The ${label(field)} was read as "${bad.value}" from the words "${bad.quote}". The rules cannot use that. A person needs to read it.`);
     return;
   }
@@ -406,9 +406,9 @@ function checkDocument({ file, requirement, documents, value, readings, location
       return;
     }
     case "work_history": {
-      const gap = findGap(readings.filter((r) => r.field === "job").map((r) => r.value), file.record.receivedOn);
-      if (gap === "unreadable") add("unreadable", "Work history: dates unclear", "One of the jobs has no clear start or end month. A person needs to read it.");
-      else if (gap) add("gap", "Gap in work history", `Nothing listed from ${monthName(gap.from)} to ${monthName(gap.to)}, ${gap.months} months.`);
+      const gaps = findGaps(readings.filter((r) => r.field === "job").map((r) => r.value), file.record.receivedOn);
+      if (gaps === "unreadable") add("unreadable", "Work history: dates unclear", "One of the jobs has no clear start or end month. A person needs to read it.");
+      else for (const gap of gaps) add("gap", "Gap in work history", `Nothing listed from ${monthName(gap.from)} to ${monthName(gap.to)}, ${gap.months} months.`);
       return;
     }
     case "cover": {
@@ -568,8 +568,14 @@ function checkName(name: string, subject: Subject, source: string, add: Add) {
   if (!knownAs(name, subject)) add("mismatch", "Names differ", `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.`);
 }
 
-/** The first gap longer than the limit in the last five years. */
-export function findGap(jobs: string[], receivedOn: string): { from: string; to: string; months: number } | "unreadable" | null {
+export interface Gap {
+  from: string;
+  to: string;
+  months: number;
+}
+
+/** Every gap longer than the limit in the last five years. */
+export function findGaps(jobs: string[], receivedOn: string): Gap[] | "unreadable" {
   const end = receivedOn.slice(0, 7);
   const start = addMonths(receivedOn, -12 * PLAN.workHistoryYears).slice(0, 7);
   const spans: { from: string; to: string }[] = [];
@@ -579,13 +585,14 @@ export function findGap(jobs: string[], receivedOn: string): { from: string; to:
     spans.push({ from: match[1], to: match[2].toLowerCase() === "present" ? end : match[2] });
   }
   spans.sort((a, b) => a.from.localeCompare(b.from));
+  const gaps: Gap[] = [];
   let coveredTo = start;
   for (const span of [...spans, { from: end, to: end }]) {
     const months = monthIndex(span.from) - monthIndex(coveredTo);
-    if (months > PLAN.longestUnexplainedGapMonths) return { from: coveredTo, to: span.from, months };
+    if (months > PLAN.longestUnexplainedGapMonths) gaps.push({ from: coveredTo, to: span.from, months });
     if (span.to > coveredTo) coveredTo = span.to;
   }
-  return null;
+  return gaps;
 }
 
 function goodUntil(requirement: Requirement, check: SourceCheck | null, signedOn: string | null, today: string): string | null {

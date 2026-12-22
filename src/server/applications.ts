@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { EMPTY, STATEMENT, STEPS, couldBeReal, formOf, jobText, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, type Answers, type Problem, type StepId } from "@/domain/application";
+import { EMPTY, SAMPLE_DOCTORS, STATEMENT, STEPS, couldBeReal, formOf, jobText, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, withJobs, type Answers, type Problem, type StepId } from "@/domain/application";
+import { dayIn, longDate } from "@/domain/dates";
 import type { Job } from "@/domain/form";
 import { printForm } from "@/domain/form";
 import { isGrounded } from "@/domain/ground";
@@ -22,6 +23,8 @@ import { deskOf } from "./workspace";
 /** What the registry said about one number. Asked by the server and kept with the draft, so a browser cannot make it up. */
 export interface RegistryNote {
   npi: string;
+  /** The day it was asked, which can be long before the application is signed. */
+  askedOn: string;
   outcome: "answered" | "down";
   answer: SourceAnswer | null;
 }
@@ -38,12 +41,6 @@ export const MOST = { lookups: 20, applications: 5 } as const;
 export type Saved = { ok: true; next: StepId | null } | { ok: false; problems: Problem[] };
 
 const refusal = (error: string): Result => ({ ok: false, error });
-
-/** The day it is in Oklahoma. An application signed at eight in the evening is not signed tomorrow. */
-export const dayIn = (now: Date) => {
-  const part = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now).map((p) => [p.type, p.value]));
-  return `${part.year}-${part.month}-${part.day}`;
-};
 
 type DraftRow = { answers: Partial<Answers>; registry: RegistryNote | null };
 const draftOf = (row: DraftRow | undefined): Draft => ({ answers: { ...EMPTY, ...row?.answers }, registry: row?.registry ?? null, started: row !== undefined });
@@ -81,13 +78,14 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
   let known: Record<string, string> = {};
   if (step === "npi" && problemsIn("npi", tidy({ ...EMPTY, ...given }, today), today).length === 0) {
     const npi = tidy({ ...EMPTY, ...given }, today).npi;
+    if (await alreadySent(db, accountId, npi)) return { ok: false, problems: [{ field: "npi", text: ALREADY_SENT }] };
     // A made-up number is not looked up. A real one is, and only here and nowhere else in this prototype.
     const before = (await loadDraft(db, accountId)).registry;
     const alreadyKnown = before?.npi === npi && before.outcome === "answered";
     const reply = !couldBeReal(npi) || alreadyKnown ? null : await lookUp(db, accountId, npi);
     if (reply?.outcome === "organization") return { ok: false, problems: [{ field: "npi", text: "This number belongs to an organization. Use your own." }] };
     if (alreadyKnown) registry = before;
-    if (reply) registry = { npi, outcome: reply.outcome, answer: reply.outcome === "answered" ? reply.answer : null };
+    if (reply) registry = { npi, askedOn: today, outcome: reply.outcome, answer: reply.outcome === "answered" ? reply.answer : null };
     if (reply?.outcome === "answered" && reply.facts) known = { ...reply.facts };
   }
 
@@ -108,12 +106,18 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
   return problems.length > 0 ? { ok: false, problems } : { ok: true, next: openStep(after.answers, today) };
 }
 
+const ALREADY_SENT = "You already sent an application with this NPI number.";
+
+const alreadySent = async (db: Db, accountId: string, npi: string) =>
+  (await db.query("select 1 from credentialing.provider p join credentialing.workspace w on w.id = p.workspace_id where w.account_id = $1 and p.npi = $2", [accountId, npi])).length > 0;
+
+/** Null when this draft has asked too often. Nobody was asked then, so nothing goes on record. */
 async function lookUp(db: Db, accountId: string, npi: string) {
   const [{ lookups }] = await db.query<{ lookups: number }>(
     "insert into credentialing.application_draft (account_id, lookups) values ($1, 1) on conflict (account_id) do update set lookups = application_draft.lookups + 1 returning lookups",
     [accountId],
   );
-  return lookups > MOST.lookups ? ({ outcome: "down" } as const) : askRegistry(npi);
+  return lookups > MOST.lookups ? null : askRegistry(npi);
 }
 
 /** Jobs are added one at a time, newest first, so nobody has to sort them. */
@@ -122,22 +126,24 @@ export async function addJob(db: Db, accountId: string, job: Job, now = new Date
   const alone = problemsIn("work", tidy({ ...EMPTY, jobs: [job] }, today), today).filter((p) => p.field === "jobs");
   if (alone.length > 0) return { ok: false, problems: alone.map((p) => ({ ...p, text: p.text.replace(/^Job 1: /, "") })) };
   let problems: Problem[] = [];
-  await change(db, accountId, ({ answers }) => {
-    const next = tidy({ ...answers, jobs: [...answers.jobs, job] }, today);
+  const after = await change(db, accountId, ({ answers }) => {
+    const next = withJobs(answers, [...answers.jobs, job], today);
     problems = problemsIn("work", next, today).filter((p) => p.field === "jobs");
     return { answers: problems.length > 0 ? answers : next };
   });
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, next: "work" };
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, next: openStep(after.answers, today) };
 }
 
 /** By what it says and not by its place in the list, which another tab may have changed. */
 export async function removeJob(db: Db, accountId: string, text: string, now = new Date()): Promise<void> {
-  await change(db, accountId, ({ answers }) => ({ answers: tidy({ ...answers, jobs: answers.jobs.filter((job) => jobText(job) !== text) }, dayIn(now)) }));
+  await change(db, accountId, ({ answers }) => ({ answers: withJobs(answers, answers.jobs.filter((job) => jobText(job) !== text), dayIn(now)) }));
 }
 
 /** Fills in everything for someone who does not exist, so a visitor can see the whole path without typing. */
 export async function fillInSample(db: Db, accountId: string, now = new Date()): Promise<void> {
-  await change(db, accountId, () => ({ answers: sampleAnswers(dayIn(now)), registry: null }));
+  let unused = SAMPLE_DOCTORS[0];
+  for (const doctor of [...SAMPLE_DOCTORS].reverse()) if (!(await alreadySent(db, accountId, doctor.npi))) unused = doctor;
+  await change(db, accountId, () => ({ answers: sampleAnswers(dayIn(now), unused), registry: null }));
 }
 
 /** A mark of what the applicant has in front of them. If the answers change in another tab, it no longer fits. */
@@ -181,8 +187,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
     const [{ sent }] = await tx.query<{ sent: number }>("select count(*)::int as sent from credentialing.signed_application where account_id = $1", [account.id]);
     if (sent >= MOST.applications) return { ok: false, error: `One account can send ${MOST.applications} applications here, and you have.` };
     const ws = await deskOf(tx, account.id);
-    const same = await tx.query("select 1 from credentialing.provider where workspace_id = $1 and npi = $2", [ws, draft.answers.npi]);
-    if (same.length > 0) return { ok: false, error: "You already sent an application with this NPI number." };
+    if (await alreadySent(tx, account.id, draft.answers.npi)) return { ok: false, error: ALREADY_SENT };
     const caseId = await receive(tx, ws, account, draft, input.typedName.trim(), desk.addressMark, now);
     await tx.query("delete from credentialing.application_draft where account_id = $1", [account.id]);
     return { ok: true, caseId };
@@ -226,9 +231,9 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   const at = now.toISOString();
   const events: rows.AuditEntry[] = [{ at, actor: key, action: "received", caseId: key, summary: "Signed the application and sent it.", detail: { document: document.id, statement: STATEMENT.version } }];
   if (registry?.npi === answers.npi) {
-    const check = { id: randomUUID(), requirementId: "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: today, method: "automatic" as const, reference: null, checkedBy: null };
+    const check = { id: randomUUID(), requirementId: "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
     await insert(tx, "source_check", [rows.checkRow(ws, key, check)]);
-    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Asked the NPI registry about this number. ${registry.outcome === "down" ? "No answer." : "It answered."}`, detail: { check: check.id } });
+    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Asked the NPI registry about this number on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "No answer." : "It answered."}`, detail: { check: check.id } });
   }
   await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
 

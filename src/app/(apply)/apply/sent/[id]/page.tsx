@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: "Sent" };
 const time = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "America/Chicago" });
 
 const NEXT = [
-  ["We check what you wrote", "Licensing boards and federal lists have the last word on it, so we ask them."],
-  ["We ask you for papers", "Your file shows which ones, such as your license and your insurance, and by when."],
+  ["The plan checks what you wrote", "Licensing boards and federal lists have the last word. In this prototype their answers are made up, so nobody is asked about a real person."],
+  ["It asks you for papers", "Your file shows which ones, such as your license and your insurance, and by when."],
   ["People decide", `A medical director or a committee of clinicians, never software. The plan aims for ${CLOCK.decideClean} days once your file is complete.`],
 ] as const;
 

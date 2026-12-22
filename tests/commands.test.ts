@@ -139,6 +139,11 @@ describe("a source that is down", () => {
     expect((await load("tillery")).state.lines.find((l) => l.id === "license:muskogee")!.state).toBe("review");
     expect((await load("tillery")).file.checks.filter((c) => c.requirementId === "license").map((c) => c.outcome)).toEqual(["down", "down", "answered"]);
   });
+  it("is dated on the day it is in Oklahoma, in the evening too", async () => {
+    const input = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, spoke with licensing at 10:40" };
+    ok(await cmd.checkByHand({ ...as("ike"), now: new Date("2026-12-29T03:30:00Z") }, "tillery", "license:muskogee", input));
+    expect((await load("tillery")).file.checks.find((c) => c.method === "by_hand")).toMatchObject({ checkedOn: "2026-12-28" });
+  });
   it("can be checked by hand, and then that person cannot decide", async () => {
     const input = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, spoke with licensing at 10:40" };
     no(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { ...input, reference: "phone" }), /How you checked/);

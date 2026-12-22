@@ -75,6 +75,7 @@ export const CLOCK = {
 
 /** A yes to one of these does not rule anyone out. It has to reach the committee, with what the person wrote about it. */
 export const DECLARED: Record<string, string> = {
+  discipline_disclosed: "action against a license",
   privileges_lost: "lost or limited privileges",
   felony: "a felony conviction",
   work_limits: "a limit on doing the work",
@@ -121,7 +122,7 @@ export const REQUIREMENTS: Requirement[] = [
     shape: "statement",
     documents: ["application"],
     // Certification and controlled drugs decide which other lines apply, so a file cannot move on until they are read.
-    fields: ["full_name", "attestation_date", "discipline_disclosed", "board_certified", "prescribes_controlled", ...Object.keys(DECLARED)],
+    fields: ["full_name", "attestation_date", "board_certified", "prescribes_controlled", ...Object.keys(DECLARED)],
     source: null,
     maxAgeDays: 120,
     monthly: false,
@@ -532,7 +533,7 @@ export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   board_action: "Any action by a board or agency, old or new.",
   not_disclosed: "An action the application left out.",
   disclosed: "An action the applicant reports and no board shows.",
-  declared: "Lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",
+  declared: "Action against a license, lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
   tort_cover: "Federal tort cover in place of a policy.",

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { getDb } from "@/db/client";
-import { dayIn, loadSigned } from "@/server/applications";
+import { dayIn } from "@/domain/dates";
+import { loadSigned } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
 
 /** In Oklahoma, a record that the signer cannot store or print does not hold against them (12A O.S. 15-108). */

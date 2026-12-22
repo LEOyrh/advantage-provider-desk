@@ -26,6 +26,7 @@ const NEVER = "Date.now() < 0";
 
 const BREAKS: Break[] = [
   ...inFile("src/domain/ground.ts", [
+    ["take a range of years for a date", "const DATE = /(?<!\\d)\\d{4}-(?:0[1-9]|1[0-2])", "const DATE = /\\d{4}-\\d{2}"],
     ["accept a quote that is not in the document", "!squash(document).includes(quote)", "false"],
     ["ignore short numbers, the bug from the first AI run", "said.has(word) || JOINERS", "word.length < 3 || said.has(word) || JOINERS"],
     ["accept a date the quote does not show", "every((date) => stated.has(date))", "every(() => true)"],
@@ -41,11 +42,15 @@ const BREAKS: Break[] = [
     ["store a Social Security number in full-width digits", 'text.normalize("NFKC")', "text"],
     ["store a Social Security number typed one digit at a time", "|\\d([^\\p{L}\\d]+\\d){8}", ""],
   ]),
+  ...inFile("src/domain/dates.ts", [["date an evening signature tomorrow", 'timeZone: "America/Chicago"', 'timeZone: "UTC"']]),
   ...inFile("src/domain/application.ts", [
     ["let a name add lines to the application", 'if (/[\\p{Cc}\\u2028\\u2029]/u.test(text)) return "Write this on one line.";', ""],
     ["take a Social Security number on the application", "hasSsn(text) ?", "false ?"],
     ["take a real NPI number for a made-up one", "% 10 === 0", "% 10 === 11"],
-    ["skip the question about a gap", "return gap ? note(", "return false ? note("],
+    ["skip the question about a gap", "return gaps.length > 0 ? note(", "return false ? note("],
+    ["keep a reason that was given for another gap", "gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today))", "true"],
+    ["store characters that nobody can see", 'text.replace(/\\p{Cf}/gu, "")', "text"],
+    ["take a job that started in the year 201", "job.from < EARLIEST_JOB", "false"],
     ["take a yes about discipline without a word on what happened", 'a.discipline === "yes" ? note(', "false ? note("],
     ["take a job that ends before it starts", "job.to < job.from", "false"],
   ]),
@@ -54,7 +59,7 @@ const BREAKS: Break[] = [
     ["explain a board action away", 'board_action: ["for_committee"]', 'board_action: ["explained", "for_committee"]'],
     ["explain away a license that is not in effect", 'not_in_effect: ["for_committee"]', 'not_in_effect: ["explained", "for_committee"]'],
     ["explain a felony away", 'declared: ["for_committee"]', 'declared: ["explained", "for_committee"]'],
-    ["keep lost privileges from the committee", '  declared: "Lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",\n', ""],
+    ["keep lost privileges from the committee", '  declared: "Action against a license, lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",\n', ""],
     ["keep federal tort cover from the committee", '  tort_cover: "Federal tort cover in place of a policy.",\n', ""],
     ["let a coordinator explain cover below the minimum", 'low_cover: ["for_committee"]', 'low_cover: ["explained", "for_committee"]'],
     ["keep the tribal exemption from the committee", '  license_exemption: "A license from another state, used under the tribal health program exemption.",\n', ""],
@@ -73,6 +78,8 @@ const BREAKS: Break[] = [
     ["pass a discipline answer that lists nothing at all", 'if (!answer.actions) unclear("It does not say whether any board has acted.");', ""],
     ["overlook discipline the application left out", "if (shown && !saidYes)", `if (${NEVER})`],
     ["overlook a felony the applicant reports", 'if (said) add("declared",', `if (${NEVER}) add("declared",`],
+    ["wait for a board before the committee hears of discipline", 'if (said) add("declared",', 'if (said && field !== "discipline_disclosed") add("declared",'],
+    ["see only the first gap in the work history", "else for (const gap of gaps) add(", "else for (const gap of gaps.slice(0, 1)) add("],
     ["overlook discipline only the applicant reports", "if (!shown && saidYes)", `if (${NEVER})`],
     ["put Data Bank content in a finding", '"Open the result to read what it says."', "answer.actions![0].text"],
     ["accept checks of any age", "age > requirement.maxAgeDays)", "age > 99999)"],
@@ -171,7 +178,8 @@ const BREAKS: Break[] = [
     ["ask the registry about a made-up number", "!couldBeReal(npi) || alreadyKnown ? null", "alreadyKnown ? null"],
     ["let one account keep the registry busy", "lookups > MOST.lookups ?", "false ?"],
     ["take the number of an organization", "if (reply?.outcome === \"organization\") return", `if (${NEVER}) return`],
-    ["date an evening signature tomorrow", "timeZone: \"America/Chicago\"", "timeZone: \"UTC\""],
+    ["say that the registry did not answer when nobody asked it", "lookups > MOST.lookups ? null :", "lookups > MOST.lookups ? ({ outcome: \"down\" } as const) :"],
+    ["date the registry's answer on the day of the signature", "checkedOn: registry.askedOn", "checkedOn: today"],
     ["sign with a question still open", "if (open) return `One", "if (Date.now() < 0) return `One"],
     ["sign answers that changed after they were shown", "if (shownMark(draft.answers) !== input.shown)", `if (${NEVER})`],
     ["sign without agreeing to sign on screen", "if (!input.agreed)", `if (${NEVER})`],
@@ -179,7 +187,7 @@ const BREAKS: Break[] = [
     ["sign without the password", "if (entered.stop) return entered.stop as { ok: false; error: string };", ""],
     ["sign twice with two taps", "if (problem) return { ok: false, error: problem };", ""],
     ["let one account send applications without end", "if (sent >= MOST.applications)", `if (${NEVER})`],
-    ["send two applications for one NPI number", "if (same.length > 0)", `if (${NEVER})`],
+    ["send two applications for one NPI number", "if (await alreadySent(tx, account.id, draft.answers.npi))", `if (${NEVER})`],
     ["call a changed application intact", "intact: sha256(signed) === hash", "intact: true"],
     ["show one account what another has signed", "where account_id = $1 order by signed_at desc", "where $1::text is not null order by signed_at desc"],
     ["show a signature as a wrong password", "  await writeEvent(desk.db, \"password_confirmed\"", "  if (Date.now() < 0) await writeEvent(desk.db, \"password_confirmed\""],
@@ -193,6 +201,11 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/components/apply-form.tsx", [
     ["make no look chosen before anyone chose", "choice(value === \"no\" && !yes)", "choice(value !== \"yes\")"],
+    ["send a yes for a no", "name={name} value=\"no\"", "name={name} value=\"yes\""],
+  ]),
+  ...inFile("src/app/(apply)/actions.ts", [
+    ["lose a job that was typed beside the other button", " || JOB_FIELDS.some((name) => field(form, name) !== \"\")", ""],
+    ["show an old answer after the back button", "  revalidatePath(\"/(apply)\", \"layout\");\n", ""],
   ]),
   ...inFile("src/app/(apply)/apply/sent/[id]/copy/route.ts", [["leave the form out of the copy", "[signed.document, ", "["]]),
   ...inFile("src/app/(apply)/layout.tsx", [
@@ -353,7 +366,7 @@ const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-page
 const APPLYING = ["applications", "apply"];
 const DOCS = ["docs"];
 const PARTS = [RULES, DATABASE, APPLYING, ACCOUNTS, DOCS];
-const first = (file: string) => (file.startsWith("src/domain") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /appl|registry|session/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const first = (file: string) => (file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

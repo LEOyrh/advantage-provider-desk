@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
-import { longDate } from "@/domain/dates";
+import { dayIn, longDate } from "@/domain/dates";
 import { REASON_NAMES, fullName, nextSteps, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { getStaffSession } from "@/server/session";
@@ -91,7 +91,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
                 <Link href={`/cases/${file.record.id}`} className="font-bold">
                   {REASON_NAMES[file.record.reason]}, {longDate(file.record.receivedOn)}
                 </Link>
-                <span className="block text-soft">{nextSteps(evaluate(file, now.toISOString().slice(0, 10))).join(". ")}</span>
+                <span className="block text-soft">{nextSteps(evaluate(file, dayIn(now))).join(". ")}</span>
               </li>
             ))}
           </ul>

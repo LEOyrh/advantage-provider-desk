@@ -4,18 +4,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { STATEMENT, STEPS, sampleAnswers, type StepId } from "@/domain/application";
 import { QUESTIONS } from "@/domain/form";
-import { dayIn, loadDraft, loadSigned, shownMark } from "@/server/applications";
+import { dayIn } from "@/domain/dates";
+import { loadDraft, loadSigned, shownMark } from "@/server/applications";
 import { createWorkspace } from "@/server/workspace";
 import { PASSWORD, openSite } from "./support/accounts";
 
 /** The pages and forms of the guided application, on top of real accounts and a real database. */
 
 type Site = Awaited<ReturnType<typeof openSite>>;
-const browser = vi.hoisted(() => ({ open: true, visitor: null as unknown, db: null as unknown, cookies: new Map<string, string>() }));
+const browser = vi.hoisted(() => ({ open: true, visitor: null as unknown, db: null as unknown, cookies: new Map<string, string>(), renewed: [] as string[][] }));
 const visitor = () => browser.visitor as ReturnType<Site["visitor"]> | null;
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ refresh: () => {} }));
+vi.mock("next/cache", () => ({ refresh: () => {}, revalidatePath: (...what: string[]) => browser.renewed.push(what) }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/queue",
@@ -55,6 +56,7 @@ beforeAll(async () => {
 beforeEach(() => {
   Object.assign(browser, { open: true, visitor: dana });
   browser.cookies.clear();
+  browser.renewed.length = 0;
 });
 
 const form = (fields: Record<string, string>) => {
@@ -76,6 +78,7 @@ const page = async (path: keyof typeof PAGES, params: Record<string, string> = {
 };
 const step = (name: string) => page("[step]/", { step: name });
 const save = (fields: Record<string, string>) => actions.saveAnswers(null, form(fields));
+const addJob = (fields: Record<string, string>) => save({ step: "work", add: "job", ...fields });
 const useDoctor = () => expect(actions.useMadeUpDoctor()).rejects.toThrow("went to /apply/check");
 const signForm = async (change: Record<string, string> = {}) => {
   const now = await answers();
@@ -97,7 +100,7 @@ describe("without an account", () => {
     await expect(page("sent/[id]/", { id: "x" })).rejects.toThrow("went to /sign-in?note=ended");
   });
   it("accepts nothing", async () => {
-    const calls = [save({ step: "npi", npi: "1990000300" }), actions.addJob(null, form({})), actions.removeJob(form({})), actions.useMadeUpDoctor(), actions.signApplication(null, form({})), actions.openFile(form({}))];
+    const calls = [save({ step: "npi", npi: "1990000300" }), addJob({}), actions.removeJob(form({})), actions.useMadeUpDoctor(), actions.signApplication(null, form({})), actions.openFile(form({}))];
     for (const call of calls) await expect(call).rejects.toThrow("went to /sign-in?note=ended");
   });
   it("is closed while accounts are", async () => {
@@ -125,12 +128,25 @@ describe("filling it in", () => {
     });
   });
   it("adds a job, with or without an end, and removes it again", async () => {
-    await expect(actions.addJob(null, form({ place: "A clinic", fromMonth: "05", fromYear: "2019", still: "on", toMonth: "01", toYear: "2020" }))).rejects.toThrow("went to /apply/work");
-    await expect(actions.addJob(null, form({ place: "Another", fromMonth: "01", fromYear: "2016", toMonth: "04", toYear: "2019" }))).rejects.toThrow("went to /apply/work");
+    await expect(addJob({ place: "A clinic", fromMonth: "05", fromYear: "2019", still: "on", toMonth: "01", toYear: "2020" })).rejects.toThrow("went to /apply/work");
+    await expect(addJob({ place: "Another", fromMonth: "01", fromYear: "2016", toMonth: "04", toYear: "2019" })).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toEqual([{ from: "2019-05", to: "present", place: "A clinic" }, { from: "2016-01", to: "2019-04", place: "Another" }]);
-    expect(await actions.addJob(null, form({ place: "Third", fromMonth: "05", fromYear: "2019" }))).toEqual({ problems: [{ field: "jobs", text: "Choose the month it ended, or say you still work there." }] });
+    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", text: "Choose the month it ended, or say you still work there." }] });
     await expect(actions.removeJob(form({ job: "2016-01 to 2019-04 at Another" }))).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toHaveLength(1);
+  });
+  it("adds a job that was typed, whichever button was pressed", async () => {
+    await expect(save({ step: "work", place: "Typed in", fromMonth: "03", fromYear: "2012", toMonth: "04", toYear: "2014" })).rejects.toThrow("went to /apply/place");
+    expect((await answers()).jobs.map((job) => job.place)).toContain("Typed in");
+    expect(await save({ step: "work", place: "Half a job" })).toEqual({ problems: [{ field: "jobs", text: "Choose the month it started." }] });
+    await expect(save({ step: "work", place: "", fromMonth: "", fromYear: "", toMonth: "", toYear: "" })).rejects.toThrow("went to /apply/place");
+    expect((await answers()).jobs).toHaveLength(2);
+  });
+  it("tells the browser to forget the pages it keeps for its back button", async () => {
+    await expect(save({ step: "felony", felony: "no" })).rejects.toThrow("went to");
+    expect(browser.renewed).toEqual([["/(apply)", "layout"]]);
+    expect(await save({ step: "felony", felony: "maybe" })).toMatchObject({ problems: [{ field: "felony" }] });
+    expect(browser.renewed).toHaveLength(1);
   });
   it("ignores a step that does not exist", async () => {
     await expect(save({ step: "everything", npi: "1" })).rejects.toThrow("went to /apply");
@@ -170,6 +186,11 @@ describe("the questions on the screen", () => {
     expect(buttons[0]).toBe(buttons[1]);
   });
 
+  it.each(STEPS.filter((s) => QUESTIONS.some((q) => q.answer === s.fields[0])).map((s) => [s.id, s.fields[0]]))("sends yes for Yes and no for No in %s", async (name, answer) => {
+    const sent = [...(await step(name)).matchAll(/<button ([^>]*)>(Yes|No)</g)].map(([, tag, word]) => [/ name="(\w+)"/.exec(tag)![1], / value="(\w+)"/.exec(tag)![1], word].join(" "));
+    expect(sent).toEqual([`${answer} yes Yes`, `${answer} no No`]);
+  });
+
   it("asks what happened after a yes, and keeps it", async () => {
     await expect(save({ step: "felony", felony: "yes", felonyNote: "Tax fraud in Texas in 2009." })).rejects.toThrow("went to /apply/check");
     expect(await step("felony")).toContain(">Tax fraud in Texas in 2009.</textarea>");
@@ -179,12 +200,22 @@ describe("the questions on the screen", () => {
   it("asks about a gap by its months, and not when there is none", async () => {
     expect(await step("work")).toMatch(/What did you do from \w+ \d{4} to \w+ \d{4}\?/);
     const { jobs } = await answers();
-    await expect(actions.addJob(null, form({ place: "In between", fromMonth: jobs[1].to.slice(5), fromYear: jobs[1].to.slice(0, 4), toMonth: jobs[0].from.slice(5), toYear: jobs[0].from.slice(0, 4) }))).rejects.toThrow("went to /apply/work");
+    const between = { place: "In between", fromMonth: jobs[1].to.slice(5), fromYear: jobs[1].to.slice(0, 4), toMonth: jobs[0].from.slice(5), toYear: jobs[0].from.slice(0, 4) };
+    await expect(addJob({ ...between, gapNote: "I looked after a parent then." })).rejects.toThrow("went to /apply/work");
     expect(await step("work")).not.toContain("What did you do from");
+    expect((await answers()).gapNote).toBe("");
+  });
+
+  it("keeps a sentence about a gap that was typed beside a job", async () => {
+    await expect(addJob({ place: "Long ago", fromMonth: "01", fromYear: "2009", toMonth: "02", toYear: "2010", gapNote: "I looked after a parent then." })).rejects.toThrow("went to /apply/work");
+    expect(await answers()).toMatchObject({ gapNote: "I looked after a parent then." });
+    expect(await addJob({ place: "Longer ago", fromMonth: "01", gapNote: "My number is 123-45-6789, really." })).toMatchObject({ problems: [{ field: "jobs" }] });
+    expect(await answers()).toMatchObject({ gapNote: "I looked after a parent then." });
   });
 
   it.each<[string, object | null, string]>([
     ["1990000300", null, "is not a number that anyone can have"],
+    ["1234567893", null, "We could not look this number up"],
     ["1234567893", { npi: "1234567893", outcome: "down", answer: null }, "did not answer"],
     ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: false } }, "has nobody with the number"],
     ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: true } }, "Is this you?"],

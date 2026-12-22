@@ -4,7 +4,7 @@ import Link from "next/link";
 import { runMonthly } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { loadMemberships, loadRuns, loadSubjects } from "@/db/load";
-import { addDays, daysBetween, longDate } from "@/domain/dates";
+import { addDays, dayIn, daysBetween, longDate } from "@/domain/dates";
 import { fullName } from "@/domain/describe";
 import { getStaffSession } from "@/server/session";
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Monthly check" };
 
 export default async function MonitoringPage() {
   const { db, workspaceId, person, people, now } = await getStaffSession();
-  const today = now.toISOString().slice(0, 10);
+  const today = dayIn(now);
   const [runs, memberships, subjects] = await Promise.all([loadRuns(db, workspaceId), loadMemberships(db, workspaceId), loadSubjects(db, workspaceId)]);
   const [latest] = runs;
   const dueOn = addDays(latest.ranOn, 30);

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { StepState } from "@/components/apply-form";
@@ -26,13 +27,21 @@ async function applicant() {
   return { db: await getDb(), id: account.id };
 }
 
+const JOB_FIELDS = ["place", "fromMonth", "fromYear", "toMonth", "toYear"];
+
 /** As 1984-05-17, or 2021-06 without a day. Whatever does not add up to a date is refused by the rules. */
 function dateFrom(form: FormData, name: string, withDay: boolean): string {
   const parts = [field(form, `${name}Year`), field(form, `${name}Month`), ...(withDay ? [field(form, `${name}Day`).padStart(2, "0")] : [])];
   return parts.join("-");
 }
 
-const go = (next: StepId | null) => redirect(next ? `/apply/${next}` : "/apply/check");
+/** The browser keeps pages for its back button. After a change, those show an answer that is no longer there. */
+function go(to: string): never {
+  revalidatePath("/(apply)", "layout");
+  redirect(to);
+}
+
+const onTo = (next: StepId | null) => go(next ? `/apply/${next}` : "/apply/check");
 
 export async function saveAnswers(_: StepState, form: FormData): Promise<StepState> {
   const { db, id } = await applicant();
@@ -41,27 +50,28 @@ export async function saveAnswers(_: StepState, form: FormData): Promise<StepSta
   const typed: Record<string, string> = {};
   for (const name of step.fields) if (form.has(name)) typed[name] = field(form, name);
   if (step.id === "you") typed.birthDate = dateFrom(form, "birthDate", true);
+  // Whoever typed a job and pressed the other button still meant to add it. The sentence about a gap goes first: adding the job drops it if that gap is gone.
+  if (step.id === "work" && (form.has("add") || JOB_FIELDS.some((name) => field(form, name) !== ""))) {
+    if (typed.gapNote) await applications.saveStep(db, id, "work", typed);
+    const job = { from: dateFrom(form, "from", false), to: form.has("still") ? "present" : dateFrom(form, "to", false), place: field(form, "place") };
+    const added = await applications.addJob(db, id, job);
+    if (!added.ok) return { problems: added.problems };
+    return form.has("add") ? go("/apply/work") : onTo(added.next);
+  }
   const saved = await applications.saveStep(db, id, step.id, typed);
-  return saved.ok ? go(saved.next) : { problems: saved.problems };
-}
-
-export async function addJob(_: StepState, form: FormData): Promise<StepState> {
-  const { db, id } = await applicant();
-  const job = { from: dateFrom(form, "from", false), to: form.has("still") ? "present" : dateFrom(form, "to", false), place: field(form, "place") };
-  const saved = await applications.addJob(db, id, job);
-  return saved.ok ? redirect("/apply/work") : { problems: saved.problems };
+  return saved.ok ? onTo(saved.next) : { problems: saved.problems };
 }
 
 export async function removeJob(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   await applications.removeJob(db, id, field(form, "job"));
-  redirect("/apply/work");
+  go("/apply/work");
 }
 
 export async function useMadeUpDoctor(): Promise<void> {
   const { db, id } = await applicant();
   await applications.fillInSample(db, id);
-  redirect("/apply/check");
+  go("/apply/check");
 }
 
 export async function signApplication(_: FormState, form: FormData): Promise<FormState> {
@@ -73,7 +83,7 @@ export async function signApplication(_: FormState, form: FormData): Promise<For
     agreed: form.get("agreed") === "yes",
     shown: field(form, "shown"),
   });
-  return result.ok ? redirect(`/apply/sent/${result.caseId}`) : result;
+  return result.ok ? go(`/apply/sent/${result.caseId}`) : result;
 }
 
 /** Opens the desk a signed application arrived on, as the applicant or as someone at the plan. */

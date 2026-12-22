@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addMonths, isDate, monthName } from "./dates";
-import { findGap } from "./evaluate";
+import { findGaps, type Gap } from "./evaluate";
 import { QUESTIONS, answerLine, dateLine, jobLine, nameLine, npiLine, type Form, type Job } from "./form";
 import { PLAN } from "./policy";
 import { hasSsn } from "./ssn";
@@ -92,6 +92,7 @@ export interface Problem {
 }
 
 export const MOST_JOBS = 20;
+const EARLIEST_JOB = "1950-01";
 const LONGEST = { line: 120, note: 1000 };
 
 /**
@@ -118,7 +119,7 @@ function note(text: string, empty: string): string | null {
   return ssn(text);
 }
 
-const ssn = (text: string) => (hasSsn(text) ? "Leave out the Social Security number. We never need it here." : null);
+const ssn = (text: string) => (hasSsn(text) ? "This looks like a Social Security number. We never need one here, so leave it out." : null);
 const yesNo = (value: string) => (value === "yes" || value === "no" ? null : "Choose yes or no.");
 const isMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 
@@ -128,15 +129,25 @@ export const jobText = (job: Job) => `${job.from} to ${job.to} at ${job.place.tr
 function jobProblem(job: Job, month: string): string | null {
   if (!isMonth(job.from)) return "Choose the month it started.";
   if (job.to !== "present" && !isMonth(job.to)) return "Choose the month it ended, or say you still work there.";
+  if (job.from < EARLIEST_JOB) return "Check the year it started.";
   if (job.from > month || (job.to !== "present" && job.to > month)) return "A job cannot start or end in the future.";
   if (job.to !== "present" && job.to < job.from) return "It ends before it starts.";
   return line(job.place, "Write where you worked.");
 }
 
-/** The gap an applicant is asked about, or null. The same rule decides later whether the file has one. */
-export function gapIn(jobs: Job[], today: string): { from: string; to: string; months: number } | null {
-  const gap = findGap(jobs.map(jobText), today);
-  return gap === "unreadable" ? null : gap;
+/** The gaps an applicant is asked about. The same rule decides later whether the file has any. */
+export function gapsIn(jobs: Job[], today: string): Gap[] {
+  const gaps = jobs.length > 0 ? findGaps(jobs.map(jobText), today) : [];
+  return gaps === "unreadable" ? [] : gaps;
+}
+
+/** "from March 2020 to May 2021, and from ..." */
+export const gapText = (gaps: Gap[]) => gaps.map((gap) => `from ${monthName(gap.from)} to ${monthName(gap.to)}`).join(", and ");
+
+/** The same answers with another list of jobs. What someone wrote about a gap is not an answer about a different one. */
+export function withJobs(answers: Answers, jobs: Job[], today: string): Answers {
+  const next = tidy({ ...answers, jobs }, today);
+  return gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today)) ? next : { ...next, gapNote: "" };
 }
 
 function check(field: keyof Answers, a: Answers, today: string): string | null {
@@ -166,8 +177,8 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
     }
     case "gapNote": {
       if (a.jobs.length === 0 || check("jobs", a, today)) return null; // one thing at a time
-      const gap = gapIn(a.jobs, today);
-      return gap ? note(a.gapNote, `Nothing is listed from ${monthName(gap.from)} to ${monthName(gap.to)}. Say in a sentence what you did then.`) : null;
+      const gaps = gapsIn(a.jobs, today);
+      return gaps.length > 0 ? note(a.gapNote, `Nothing is listed ${gapText(gaps)}. Say in a sentence what you did then.`) : null;
     }
     case "disciplineNote":
       return a.discipline === "yes" ? note(a.disciplineNote, "Say in a sentence what happened, when, and which board it was.") : null;
@@ -200,24 +211,27 @@ export const STATEMENT = {
   agrees: "I agree to sign on this screen instead of on paper. My typed name counts as my signature.",
 } as const;
 
+/** Characters that take no room on the screen. Nobody can check or sign what they cannot see. */
+const visible = (text: string) => text.replace(/\p{Cf}/gu, "");
+
 /** Titles, accents, case and punctuation do not make it another name. */
 const plainName = (name: string) =>
-  name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/,.*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  visible(name).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/,.*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 export const sameName = (typed: string, name: string) => plainName(typed) !== "" && plainName(typed) === plainName(name);
 
 /**
- * The answers as they are stored: on one line, without loose spaces, and without a note that no question asks for any
+ * The answers as they are stored: on one line, without loose spaces or characters nobody can see, and without a note that no question asks for any
  * more. A note left behind by a changed answer would be stored without ever being checked.
  */
 export function tidy(answers: Answers, today: string): Answers {
-  const oneLine = (text: string) => text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(/ {2,}/g, " ").trim();
-  const tidied = { ...answers, jobs: answers.jobs.map((job) => ({ ...job, place: job.place.trim() })).sort((a, b) => `${b.to}${b.from}`.localeCompare(`${a.to}${a.from}`)) };
-  for (const field of ["npi", "name", "otherName", "specialty", "clinic", "city"] as const) tidied[field] = answers[field].trim();
+  const oneLine = (text: string) => visible(text).replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(/ {2,}/g, " ").trim();
+  const tidied = { ...answers, jobs: answers.jobs.map((job) => ({ ...job, place: visible(job.place).trim() })).sort((a, b) => `${b.to}${b.from}`.localeCompare(`${a.to}${a.from}`)) };
+  for (const field of ["npi", "name", "otherName", "specialty", "clinic", "city"] as const) tidied[field] = visible(answers[field]).trim();
   tidied.npi = tidied.npi.replace(/[\s-]/g, "");
   for (const field of ["discipline", "privileges", "felony", "limits", "drugs"] as const) {
     tidied[`${field}Note`] = answers[field] === "yes" ? oneLine(answers[`${field}Note`]) : "";
   }
-  tidied.gapNote = check("jobs", tidied, today) === null && gapIn(tidied.jobs, today) ? oneLine(answers.gapNote) : "";
+  tidied.gapNote = check("jobs", tidied, today) === null && gapsIn(tidied.jobs, today).length > 0 ? oneLine(answers.gapNote) : "";
   return tidied;
 }
 
@@ -240,7 +254,7 @@ export function formOf(a: Answers, signedOn: string | null): Form {
     ],
     jobs: a.jobs,
     yes,
-    comments: a.gapNote ? `About the gap in my work history: ${a.gapNote}` : undefined,
+    comments: a.gapNote ? `About the time with no job listed: ${a.gapNote}` : undefined,
     statement: `${STATEMENT.says} ${STATEMENT.agrees}`,
     copy: "Filled in on screen. A prototype, not a real plan.",
     signedOn,
@@ -259,13 +273,21 @@ export function typedReadings(a: Answers, signedOn: string): { field: string; va
   ];
 }
 
+/** Nobody has these numbers: they fail the check digit. Several, so that one account can send more than one. */
+export const SAMPLE_DOCTORS = [
+  { npi: "1990000300", name: "Robin Ashby" },
+  { npi: "1990000318", name: "Casey Merrill" },
+  { npi: "1990000326", name: "Jordan Teague" },
+  { npi: "1990000334", name: "Avery Colbert" },
+  { npi: "1990000342", name: "Quinn Halloran" },
+];
+
 /** Someone who does not exist, with a gap in the work history so the plan has something to look at. */
-export function sampleAnswers(today: string): Answers {
+export function sampleAnswers(today: string, doctor = SAMPLE_DOCTORS[0]): Answers {
   const monthsAgo = (months: number) => addMonths(`${today.slice(0, 7)}-01`, -months).slice(0, 7);
   return {
     ...EMPTY,
-    npi: "1990000300",
-    name: "Robin Ashby",
+    ...doctor,
     birthDate: "1986-03-09",
     profession: "MD",
     specialty: "Family medicine",

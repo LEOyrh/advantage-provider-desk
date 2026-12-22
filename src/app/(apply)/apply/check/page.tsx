@@ -4,8 +4,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AllAnswers } from "@/components/answers";
 import { getDb } from "@/db/client";
+import { dayIn } from "@/domain/dates";
 import { STEPS, openStep } from "@/domain/application";
-import { dayIn, loadDraft } from "@/server/applications";
+import { loadDraft } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
 
 export const metadata: Metadata = { title: "Check your answers" };
