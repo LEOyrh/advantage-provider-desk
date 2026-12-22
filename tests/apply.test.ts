@@ -165,8 +165,9 @@ describe("the questions on the screen", () => {
 
   it("does not favor an answer before there is one", async () => {
     await site.db.query("update credentialing.application_draft set answers = answers - 'felony' where account_id = $1", [id]);
-    const [yes, no] = [...(await step("felony")).matchAll(/<button type="submit" name="felony" value="(yes|no)"[^>]*class="([^"]*)"/g)].map(([, , style]) => style);
-    expect(yes).toBe(no);
+    const buttons = [...(await step("felony")).matchAll(/<button [^>]*>(?=Yes|No)/g)].map(([tag]) => /class="([^"]+)"/.exec(tag)![1]);
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toBe(buttons[1]);
   });
 
   it("asks what happened after a yes, and keeps it", async () => {

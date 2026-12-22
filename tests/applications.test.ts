@@ -159,6 +159,17 @@ describe("the NPI registry", () => {
     expect((await dana.draft()).name).toBe("Sam Hill");
   });
 
+  it("does not undo what they wrote while it was down", async () => {
+    const answer = registry;
+    registry = () => new Response("down", { status: 503 });
+    const dana = await someone();
+    await dana.save("npi", { npi: REAL });
+    await dana.save("you", { name: "Dana Reed" });
+    registry = answer;
+    await dana.save("npi", { npi: REAL });
+    expect(await dana.draft()).toMatchObject({ name: "Dana Reed", specialty: expect.stringMatching(/./) });
+  });
+
   it("is asked once about a number, and again only if it did not answer", async () => {
     const dana = await someone();
     for (let i = 0; i < 3; i += 1) await dana.save("npi", { npi: REAL });
@@ -401,6 +412,8 @@ describe("a desk that belongs to an account", () => {
     const { workspaceId } = await applicant();
     await sql("update credentialing.workspace set last_used_at = now() - make_interval(days => $2::int), created_at = now() where id = $1", [workspaceId, LIMITS.keepDays * 10]);
     await sql("update credentialing.workspace set created_at = now() - interval '1 hour' where account_id is null");
+    await sql("insert into credentialing.account (id, name, email) select 'crowd-' || n, 'Crowd', 'crowd-' || n || '@example.com' from generate_series(1, $1::int) n", [LIMITS.fromEveryoneAMinute]);
+    await sql("insert into credentialing.workspace (id, account_id) select gen_random_uuid(), id from credentialing.account where id like 'crowd-%'");
     expect(await hasRoom(site.db, null)).toBe(true);
     expect(await findWorkspace(site.db, workspaceId)).not.toBeNull();
   });
