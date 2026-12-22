@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# copies made by scripts/break.ts
+/.break/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

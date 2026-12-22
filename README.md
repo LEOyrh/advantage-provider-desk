@@ -67,7 +67,7 @@ npm run dev
 | Command | What it does |
 |---|---|
 | `npm test` | Rules, commands and database guards, against a real Postgres |
-| `npm run break` | Breaks each safeguard on purpose, one at a time, and checks that a test goes red |
+| `npm run break` | Breaks a list of safeguards on purpose, one at a time in a copy of the project, and checks that a test goes red |
 | `npm run eval` | Scores the recorded AI readings against the known answers |
 | `npm run extract` | Runs the model on every document again. Needs the Claude command line tool, signed in |
 | `npm run migrate` | Sets up a hosted database. Needs `DATABASE_URL` |

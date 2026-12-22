@@ -241,6 +241,21 @@ describe("what a separate review of the code found", () => {
     const check = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board at 10:40" };
     for (const field of ["name", "number", "status", "reference"]) no(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { ...check, [field]: `Active ${number}` }), /Leave out the Social Security number/);
   });
+  it("does not settle a problem whose evidence changed since the page was opened", async () => {
+    no(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { fingerprint: "the page from this morning" }), /evidence changed while you were looking/);
+    ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person"));
+  });
+  it("never asks the applicant about a Data Bank result, whatever is wrong with it", async () => {
+    const { file } = await load("fenwick");
+    const about = (requirementId: string) => {
+      file.checks.find((c) => c.requirementId === requirementId)!.answer!.name = "Bob Stranger";
+      const line = evaluate(file, DEMO_DATE).lines.find((l) => l.requirement.id === requirementId)!;
+      expect(line.findings.map((f) => f.kind)).toEqual(["mismatch"]);
+      return cmd.canRequest(line, file);
+    };
+    expect(about("discipline")).toBe(true);
+    expect(about("claims_history")).toBe(false);
+  });
   it("does not take a phone or NPI number for one", async () => {
     ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { identityCheck: "Phoned 405-555-0134 about NPI 1990000053, compared on the OIG page." }));
   });

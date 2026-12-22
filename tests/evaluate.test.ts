@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths } from "@/domain/dates";
 import { cannotDecide, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, findGap } from "@/domain/evaluate";
+import { evaluate, findGap, peopleWhoWorkedOn } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { CaseFile, Person } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 
-const files = () => Object.fromEntries(buildCases().map(({ file }) => [file.record.id, structuredClone(file)])) as Record<string, CaseFile>;
+const SAMPLES = Object.fromEntries(buildCases().map(({ file }) => [file.record.id, file])) as Record<string, CaseFile>;
+/** A fresh copy each time, so a test can change anything. */
+const files = () => structuredClone(SAMPLES);
 const at = (file: CaseFile, today = DEMO_DATE) => evaluate(file, today);
 const line = (file: CaseFile, id: string, today = DEMO_DATE) => at(file, today).lines.find((l) => l.id === id)!;
 const kinds = (file: CaseFile, id: string) => line(file, id).findings.map((f) => f.kind);
@@ -110,6 +112,38 @@ describe("problems", () => {
     const result = at(files().marsh);
     expect(result.lines.filter((l) => l.state === "ask_applicant").map((l) => l.id)).toEqual(["state_drug_registration", "malpractice_cover:okmulgee"]);
     expect(kinds(files().marsh, "work_history")).toEqual(["gap"]);
+  });
+
+  it("can only be settled in the ways the policy allows", () => {
+    const { kessler, calloway, arden } = files();
+    const ways = (file: CaseFile, kind: string) => at(file).findings.find((f) => f.kind === kind)!.settledBy;
+    expect(ways(kessler, "board_action")).toEqual(["for_committee"]);
+    expect(ways(kessler, "not_disclosed")).toEqual(["for_committee"]);
+    expect(ways(kessler, "claims_history")).toEqual(["for_committee"]);
+    expect(ways(calloway, "possible_match")).toEqual(["not_the_same_person", "same_person"]);
+    expect(ways(arden, "license_exemption")).toEqual(["accepted_alternative", "for_committee"]);
+    calloway.checks.find((c) => c.requirementId === "license")!.answer!.status = "Suspended";
+    expect(ways(calloway, "not_in_effect")).toEqual(["for_committee"]);
+  });
+
+  it("sends anything the monthly check found to the committee, even a small thing someone explained", () => {
+    const { fenwick } = files();
+    fenwick.record.reason = "monitoring";
+    fenwick.checks = fenwick.checks.filter((c) => c.requirementId === "license");
+    expect(at(fenwick)).toMatchObject({ route: "medical_director", findings: [] });
+    fenwick.checks[0].answer!.name = "Alice Fenwick-Bell";
+    settleAll(fenwick);
+    expect(at(fenwick)).toMatchObject({ route: "committee", stage: "ready", routeReasons: ["A new finding on an approved provider goes to the committee."] });
+  });
+
+  it("remembers everyone who had a hand in a file", () => {
+    const { fenwick } = files();
+    fenwick.reviews = [];
+    expect([...peopleWhoWorkedOn(fenwick)]).toEqual([]);
+    fenwick.checks[0].checkedBy = "checked";
+    fenwick.requests.push({ id: "r", requirementId: "dea", target: null, message: "", sentBy: "asked", sentOn: DEMO_DATE, dueOn: DEMO_DATE });
+    fenwick.readings[0] = { ...fenwick.readings[0], readBy: "person", reader: "read" };
+    expect([...peopleWhoWorkedOn(fenwick)].sort()).toEqual(["asked", "checked", "read"]);
   });
 
   it("does not ask a source until the document side is in order", () => {

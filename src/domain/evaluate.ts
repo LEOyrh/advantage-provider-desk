@@ -269,7 +269,6 @@ function evaluateLine(
 
   const fingerprint = fingerprintOf([evidence, check?.id ?? null]);
   const review = last(file.reviews.filter((r) => r.lineId === id && r.fingerprint === fingerprint));
-  const settledByPerson = findings.length > 0 && findings.every((f) => f.resolution);
   const asked = openRequest(file, requirement.id, target) !== null;
 
   const line: Line = {
@@ -289,7 +288,7 @@ function evaluateLine(
     state: "done",
     goodUntil: goodUntil(requirement, check, value("attestation_date"), today),
   };
-  line.state = stateOf(line, { asked, settledByPerson });
+  line.state = stateOf(line, asked);
   if (line.state !== "done") line.goodUntil = null;
   return line;
 }
@@ -298,7 +297,7 @@ function evaluateLine(
 export const openRequest = (file: CaseFile, requirementId: string, target: string | null) =>
   last(file.requests.filter((r) => r.requirementId === requirementId && r.target === target && !file.documents.some((d) => d.requestId === r.id)));
 
-function stateOf(line: Line, { asked, settledByPerson }: { asked: boolean; settledByPerson: boolean }): LineState {
+function stateOf(line: Line, asked: boolean): LineState {
   const open = line.findings.filter((f) => !f.resolution);
   if (line.findings.some((f) => f.resolution?.outcome === "same_person")) return "barred";
   // A license that is not in effect rules out approval once a person has looked at it, whoever is deciding. If the
@@ -310,8 +309,9 @@ function stateOf(line: Line, { asked, settledByPerson }: { asked: boolean; settl
   if (line.source && !line.check) return "check";
   if (open.some((f) => ["source_down", "out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return "check";
   if (open.length > 0) return "settle";
-  // Settling a finding means the person had the evidence in front of them, so it counts as reviewing the line.
-  return line.review || settledByPerson ? "done" : "review";
+  // By now every problem is settled. Settling one means the person had the evidence in front of them, so it counts as
+  // reviewing the line.
+  return line.review || line.findings.length > 0 ? "done" : "review";
 }
 
 /** The documents that speak to this line. One about this exact location beats a general one. */

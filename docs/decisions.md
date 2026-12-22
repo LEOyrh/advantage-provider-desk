@@ -18,7 +18,7 @@ The model copies values and must quote the words they came from. It cannot set a
 
 ### 3. Plain code checks the AI, not a second AI
 
-A reading counts only if its quote is in the document and the quote shows the value. That is about 45 lines of ordinary code with tests ([ground.ts](../src/domain/ground.ts)).
+A reading counts only if its quote is in the document and the quote shows the value. It also has to be in a form the rules can use: "June 30, 2027" compared as text would never expire. Both are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
 
 **Cost:** it is strict. In the recorded run it refused one correct value out of 158, and a person had to read that one. It also cannot tell whether a real quote was taken from the wrong place on the page. The person who reviews the line is there for that.
 
@@ -42,7 +42,7 @@ The app checks every rule first and explains it in plain words. The database che
 
 ### 7. Problems can only be settled in ways the policy allows
 
-A name match can be "same person" or "not the same person", and nothing else. An expired license cannot be explained away at all. Only a new check fixes it. The list is in `SETTLED_BY`.
+A name match can be "same person" or "not the same person", and nothing else. A license that is not in effect cannot be explained away. A new check can clear it, or a coordinator can pass it to the committee, which can then only decline. The list is in `SETTLED_BY`.
 
 **Cost:** someone will meet a case the list did not foresee. "Leave it for the committee" covers judgment calls. Anything beyond that needs a policy change.
 
@@ -52,7 +52,7 @@ A name match can be "same person" or "not the same person", and nothing else. An
 
 ### 9. Data Bank results are kept apart
 
-Federal law limits these reports to the review they were requested for. The page shows only that a report exists. Opening it is logged. Applicants and compliance staff cannot open it, and it never goes to the model or into the log.
+Federal law limits these reports to the review they were requested for. The page shows only that a report exists, or that the name on it differs. Opening it is logged. Applicants and compliance staff cannot open it, and it never goes to the model or into the log.
 
 **Cost:** reviewers click once more. Whether compliance should have access is a question for counsel, and the prototype takes the strict side.
 
@@ -79,6 +79,9 @@ No queue, no workflow engine, no microservices. Actions, rules and pages sit in 
 
 | Left out | Why | What it would take |
 |---|---|---|
+| Site visits by the plan | They can stand in for a lapsed accreditation, and need their own form and visitor | One more kind of evidence on the accreditation line |
+| Closing a file nobody finishes | An applicant who never answers, or withdraws, stays in the queue | An end state that is not a decision, with its own notice |
+| The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
 | Sign-in | The demo lets you act as anyone, which shows the roles better. Real use needs it first | The plan's own sign-in, behind [session.ts](../src/server/session.ts) |
 | Live source checks | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
 | Live AI calls on the public site | An open page that spends money on every visit is a bad idea. The recorded output is real, mistakes included | Call the same [extract.ts](../src/extraction/extract.ts) when a document arrives |

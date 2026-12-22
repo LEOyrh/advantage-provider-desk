@@ -10,7 +10,9 @@ import { DEMO_DATE } from "@/seed/world";
  * expect every one of them to stop in front of a person.
  */
 
-const files = () => Object.fromEntries(buildCases().map(({ file }) => [file.record.id, structuredClone(file)])) as Record<string, CaseFile>;
+const SAMPLES = Object.fromEntries(buildCases().map(({ file }) => [file.record.id, file])) as Record<string, CaseFile>;
+/** A fresh copy each time, so a test can change anything. */
+const files = () => structuredClone(SAMPLES);
 const at = (file: CaseFile) => evaluate(file, DEMO_DATE);
 const line = (file: CaseFile, id: string): Line => at(file).lines.find((l) => l.id === id)!;
 const kinds = (file: CaseFile, id: string) => line(file, id).findings.map((f) => f.kind).sort();
