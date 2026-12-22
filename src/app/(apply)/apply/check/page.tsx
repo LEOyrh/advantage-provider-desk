@@ -33,7 +33,7 @@ export default async function Check() {
             </>
           ) : (
             <Link href="/apply/sign" className="btn inline-block px-6 py-2.5 text-lg text-white no-underline">
-              It is all right, go on to sign
+              Everything is right, go on to sign
             </Link>
           )}
         </div>

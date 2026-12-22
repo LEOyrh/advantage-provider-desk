@@ -164,7 +164,7 @@ function lookedUp({ answers, registry }: Draft): { title: string; help: ReactNod
 function Jobs({ answers, today }: { answers: Answers; today: string }) {
   const { jobs, gapNote } = answers;
   const gap = jobs.length > 0 ? gapIn(jobs, today) : null;
-  const add = <JobForm key={jobs.map(jobText).join()} action={addJob} />;
+  const add = <JobForm action={addJob} />;
   if (jobs.length === 0) return add;
   return (
     <>
@@ -184,7 +184,7 @@ function Jobs({ answers, today }: { answers: Answers; today: string }) {
           </li>
         ))}
       </ul>
-      <details className="mt-4 mb-7">
+      <details key={jobs.map(jobText).join()} className="mt-4 mb-7">
         <summary className="font-semibold text-pen">Add another job</summary>
         <div className="mt-4">{add}</div>
       </details>

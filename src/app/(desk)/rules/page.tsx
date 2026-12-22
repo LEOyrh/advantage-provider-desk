@@ -97,7 +97,7 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
                 </td>
                 <td className="px-4 py-3">
                   {r.rules.map((rule) => (
-                    <p key={rule.cite} className="mb-1 last:mb-0">
+                    <p key={rule.text} className="mb-1 last:mb-0">
                       {rule.text}{" "}
                       <span className="text-soft">
                         {rule.cite} ({rule.strength})

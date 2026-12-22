@@ -37,7 +37,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
           <summary className="text-pen">Where this rule comes from</summary>
           <ul className="mt-2 space-y-2">
             {requirement.rules.map((rule) => (
-              <li key={rule.cite} className="max-w-[62ch]">
+              <li key={rule.text} className="max-w-[62ch]">
                 {rule.text}{" "}
                 <span className="text-soft">
                   {rule.cite} ({rule.strength})
@@ -91,7 +91,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
                       <td className={`py-1 pr-3 font-semibold ${usable(r) ? "" : "text-flag line-through"}`}>{pretty(r.value)}</td>
                       <td className="py-1 text-sm">
                         <q className={usable(r) ? "quoted" : ""}>{r.quote}</q>
-                        {r.readBy === "person" && <span className="ml-2 text-pen">Read by {name(r.reader)}</span>}
+                        {r.readBy === "person" && <span className="ml-2 text-pen">{r.reader === caseId ? "Typed" : "Read"} by {name(r.reader)}</span>}
                       </td>
                     </tr>
                   ))}

@@ -194,7 +194,7 @@ export const REQUIREMENTS: Requirement[] = [
     documents: ["training_letter"],
     fields: ["program", "completed_on"],
     source: from("training_program"),
-    maxAgeDays: null,
+    maxAgeDays: 180,
     monthly: false,
     rules: [{ text: "Verify the highest level of education or training with the program itself.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" }],
   },

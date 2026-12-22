@@ -28,7 +28,7 @@ function readMark(line: Line, name: (id: string) => string) {
   if (line.readings.length === 0) return <Mark kind="empty" says="Nothing to read yet" />;
   const byHand = line.readings.find((r) => r.readBy === "person");
   return byHand ? (
-    <Mark kind="reviewed" text={initials(name(byHand.reader))} says={`Read by ${name(byHand.reader)}`} />
+    <Mark kind="reviewed" text={initials(name(byHand.reader))} says={`Read or typed by ${name(byHand.reader)}`} />
   ) : (
     <Mark kind="read" text="AI" says="Read by AI, with quotes" />
   );

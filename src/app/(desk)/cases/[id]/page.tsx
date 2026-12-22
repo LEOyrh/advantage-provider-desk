@@ -158,7 +158,7 @@ function Standing({ state }: { state: Evaluation }) {
       )}
       <div className="max-w-[60ch]">
         <p className="font-bold">{state.route === "committee" ? "Goes to the committee" : "Goes to the medical director"}</p>
-        <p className="text-soft">{reasons.length > 0 ? reasons.join(" ") : "Nothing on this file calls for the committee."}</p>
+        <p className="text-soft">{reasons.length > 0 ? reasons.join(" ") : `Nothing on this file calls for the committee${state.stage === "ready" ? "" : " so far"}.`}</p>
       </div>
       {state.goodUntil && (
         <div className="max-w-[36ch]">
