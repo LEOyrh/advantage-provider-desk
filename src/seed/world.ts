@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { CaseReason, Location, Organization, Person, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";

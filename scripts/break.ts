@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 /**
  * Passing tests only mean something if they can fail. This breaks one safeguard at a time, runs the tests, and
  * expects them to go red. A safeguard whose loss nobody notices is listed at the end, and the script exits 1.
@@ -137,6 +138,21 @@ const BREAKS: Break[] = [
     ["settle a name match without an identity check", "check ((outcome in ('not_the_same_person', 'same_person')) = (identity_check is not null))", "check (true)"],
     ["wave a name match through as explained", "finding_id not like '%/possible_match' or outcome", "true or outcome"],
   ]),
+  ...inFile("db/migrations/002_deployment.sql", [["rewrite the deployment history", "raise exception '% rows cannot be changed or removed', tg_table_name using errcode = 'restrict_violation';", "return new;"]]),
+  ...inFile("src/db/deployments.ts", [["record one deployment twice", " on conflict (id) do nothing", ""]]),
+  ...inFile("src/docs/read.ts", [
+    ["send a link in the docs to the wrong page", "path.posix.dirname(from)", '"."'],
+    ["leave half a page out of search", "headings.map((heading, i) => {", "headings.slice(0, 1).map((heading, i) => {"],
+  ]),
+  ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
+  ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
+  ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.3.0", "## 0.2.9"]]),
+  ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
+  ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
+  ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),
+  ...inFile("src/db/load.ts", [["drop the copyright line from a file", "All rights reserved.", ""]]),
+  ...inFile("LICENSE", [["publish without a license", "All rights reserved.", "MIT."]]),
 ];
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -163,7 +179,7 @@ interface Report {
 }
 
 const QUICK = ["evaluate", "answers", "extraction"];
-const SLOW = ["commands", "monthly"];
+const SLOW = ["commands", "monthly", "docs"];
 const covered = readdirSync(path.join(ROOT, "tests")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== [...QUICK, ...SLOW].sort().join()) throw new Error("Every file in tests has to be in QUICK or SLOW.");
 

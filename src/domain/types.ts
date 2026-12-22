@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { EvidenceRecord } from "./evidence";
 
 /** The words this system uses. Everything here is plain data, so the rules can be tested without a database. */

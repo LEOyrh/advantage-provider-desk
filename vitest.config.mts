@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 

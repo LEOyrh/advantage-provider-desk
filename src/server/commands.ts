@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
 import type { Db, Row } from "@/db/client";
 import { loadFiles, loadMemberships, loadPeople, loadRuns, loadSubjects, type MonitoringResult } from "@/db/load";

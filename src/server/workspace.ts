@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";

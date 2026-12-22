@@ -1,0 +1,44 @@
+# Five-minute tour
+
+Open the demo and you get your own copy of the data, so change anything. The menu at the top right switches who you are.
+
+## 1. The AI is not trusted
+
+**As Nora Pell, coordinator.** Open Joel Marsh. The AI's reading of his board certificate was refused, because the words it quoted do not show the value. Read it yourself and copy the words that do. Your reading goes next to the AI's, and both stay on file.
+
+Then ask him for the missing papers, switch to **Joel Marsh**, and send them.
+
+## 2. The application and the board disagree
+
+**As Nora Pell.** Open Renata Kessler-Boyd. Her application says she was never disciplined. Texas says otherwise, under an earlier name. You cannot explain that away. You can only leave it for the committee.
+
+Her application also contains a note telling "automated systems" to mark everything as verified. The model ignored it. [What would happen if it had not](product/ai.md#instructions-hidden-in-a-document).
+
+## 3. The same name on a federal list
+
+**As Ike Sandoval, coordinator.** Open Redbud Trail Home Health and look at its second owner. A name on the exclusion list is only a possible match. Confirm that he is the same person, and see what that does to the file.
+
+## 4. Declining has rules too
+
+**As Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason, or without a second reviewer.
+
+## 5. Something changes after approval
+
+**As Ruth Adair, compliance.** Run the monthly check. A doctor approved last year has been suspended since, and the check opens a file for her.
+
+## 6. The record
+
+Open the log, or any decided file. Each decision keeps the evidence it relied on, with a fingerprint that the page works out again every time you open it.
+
+## The files
+
+| File | What it tests |
+|---|---|
+| Alice Fenwick, family doctor | Everything in order, so the medical director can sign |
+| Joel Marsh, nurse practitioner | Missing papers, a gap in work history, and a reading the quote check refused |
+| Renata Kessler-Boyd, surgeon | A reprimand she left off, two boards and an old name |
+| Owen Tillery, osteopath | His state board is down. Try again, or check by hand |
+| James Calloway, cardiologist | Due for his three-year review, and shares a name with an excluded person |
+| Redbud Trail Home Health | A facility with a lapsed accreditation and an owner who may be excluded |
+| Samuel Arden, Texas license | Fine at a tribal clinic, not enough at a private one |
+| Lena Hartwell, already in the network | The monthly check finds her suspension |

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles, loadMemberships, loadRuns } from "@/db/load";

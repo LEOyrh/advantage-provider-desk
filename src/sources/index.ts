@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { SourceAnswer, SourceId, Subject } from "@/domain/types";
 import { ALL_PAPERS, CASES } from "@/seed/world";
 

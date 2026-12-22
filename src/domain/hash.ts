@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { createHash } from "node:crypto";
 
 /** Same content, same text. Postgres stores JSON with its keys in a different order, so keys are sorted first. */

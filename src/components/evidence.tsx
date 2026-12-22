@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
 import { askApplicant, askSources, recordHandCheck, recordReading, review, settle } from "@/app/actions";
 import { longDate, monthName } from "@/domain/dates";

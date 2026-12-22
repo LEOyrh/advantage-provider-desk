@@ -1,3 +1,4 @@
+-- Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 -- Countersign. Everything lives in a private schema that no public API exposes.
 -- Every visitor to the demo gets a workspace of their own, and every key starts with it, so a row in one
 -- workspace cannot point at a row in another.

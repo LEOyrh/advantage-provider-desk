@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Paper } from "@/seed/papers";
 import { checkReadings } from "./extract";
 

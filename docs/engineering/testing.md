@@ -1,0 +1,64 @@
+# Testing
+
+Tests run against a real Postgres, inside the test process. Nothing is mocked, and there is nothing to install.
+
+```bash
+npm test
+```
+
+## What is tested
+
+| File | What it covers |
+|---|---|
+| [evaluate.test.ts](../../tests/evaluate.test.ts) | The rules: what makes a file clean, who decides, clocks, gaps, exemptions |
+| [answers.test.ts](../../tests/answers.test.ts) | Every way a source's answer can fall short, on every line of every sample file |
+| [extraction.test.ts](../../tests/extraction.test.ts) | The quote check, the recorded AI run, and that made-up data stays made up |
+| [commands.test.ts](../../tests/commands.test.ts) | Whole journeys, permissions, the log, and the database guards on their own |
+| [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
+| [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
+
+GitHub runs types, lint, tests and a production build on every pull request.
+
+## Breaking things on purpose
+
+A passing test proves something only if it can fail.
+
+```bash
+npm run break
+npm run break -- ground
+```
+
+The first line breaks each safeguard in the project, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
+
+It runs several copies at once and takes about 90 seconds. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+
+> "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
+
+## Scoring the AI
+
+```bash
+npm run eval
+```
+
+Every sample document has a list of its true values. The script compares them with the recorded run and sorts the differences into four groups:
+
+| Group | What it means |
+|---|---|
+| Left out | The document has it and the model did not say |
+| Wrong, stopped | The quote check refused it. A person reads it |
+| Wrong, got past | The dangerous one. A test fails if there are any |
+| Right, refused | Costs a person a look |
+
+## Rules for new tests
+
+1. **Write the test first and watch it fail** on the old code. A test that never failed might be testing nothing.
+2. **Test the kind of mistake, not the one example.** The answers file builds its cases from every requirement, so a new requirement is covered the day it is added.
+3. **Go around the app** when testing a database guard. Otherwise the app's own check hides whether the guard works.
+4. **Add the break** to [break.ts](../../scripts/break.ts) in the same change as the safeguard.
+
+## Checked by hand
+
+- **Every role in a real browser**, at desktop and phone width, before each release.
+- **Two people at once** on the hosted database. The test database takes one connection at a time and cannot show it.
+
+Browser tests that run on every change are on the [roadmap](../roadmap.md).

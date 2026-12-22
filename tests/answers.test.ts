@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/domain/dates";
 import { evaluate, type Line } from "@/domain/evaluate";

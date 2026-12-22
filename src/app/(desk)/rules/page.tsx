@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import { NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SOURCE_NAMES, type Requirement } from "@/domain/policy";
 import type { Practitioner } from "@/domain/types";

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays } from "@/domain/dates";
 import { evaluate, type Line } from "@/domain/evaluate";
 import type { CaseDocument, CaseFile, Reading, SourceCheck } from "@/domain/types";

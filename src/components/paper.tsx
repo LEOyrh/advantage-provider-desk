@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { CaseDocument, Reading } from "@/domain/types";
 
 /** A document as it arrived, with the words behind each reading highlighted. */

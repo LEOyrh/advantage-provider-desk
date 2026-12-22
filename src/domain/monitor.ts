@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { evaluate, type Evaluation, type Finding } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { REQUIREMENTS } from "./policy";

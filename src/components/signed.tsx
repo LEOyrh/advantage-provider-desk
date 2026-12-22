@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES } from "@/domain/describe";
 import { CLOCK } from "@/domain/policy";

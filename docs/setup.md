@@ -1,0 +1,55 @@
+# Run it yourself
+
+You need Node 24 and nothing else. The [license](reference/license.md) lets you run an unmodified copy to evaluate it.
+
+```bash
+git clone https://github.com/LEOyrh/countersign
+cd countersign
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgres inside its own process ([PGlite](https://pglite.dev)). The data is gone when you stop it.
+
+## Commands
+
+| Command | What it does | Takes about |
+|---|---|---|
+| `npm run dev` | Starts the app on your computer | |
+| `npm test` | Rules, commands, database guards and these docs, against a real Postgres | 5 seconds |
+| `npm run typecheck` | Checks types | 10 seconds |
+| `npm run lint` | Checks style and common mistakes | 10 seconds |
+| `npm run break` | Breaks each safeguard on purpose, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 90 seconds |
+| `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
+| `npm run extract` | Runs the model on every sample document again. Needs the Claude command line tool, signed in | |
+| `npm run files` | Prints every sample file and what the rules say about it | 1 second |
+| `npm run migrate` | Brings a hosted database up to date. Needs `DATABASE_URL` | |
+
+## Settings
+
+| Variable | Needed | What it does |
+|---|---|---|
+| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |
+
+Vercel adds a few of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYMENT_ID`. The [release script](engineering/deploying.md) uses them to record each deployment. There are no API keys, because the public site makes no AI calls.
+
+## Where things are
+
+```text
+src/domain       The rules. No AI, no database, no clock. Start with evaluate.ts
+src/extraction   What the AI is asked, how its answer is checked, what it said
+src/server       Everything a person can do, each in one transaction with its log line
+src/sources      Simulated boards, registries and federal lists
+src/db, db       Loading and saving, and the tables with their guards
+src/seed         The made-up people and documents
+src/app          Pages
+src/docs, docs   This documentation, and the pages it is made from
+```
+
+## Read the code in this order
+
+1. [types.ts](../src/domain/types.ts): the words the system uses.
+2. [policy.ts](../src/domain/policy.ts): what the plan requires, as data.
+3. [evaluate.ts](../src/domain/evaluate.ts): evidence in, status and problems out.
+4. [commands.ts](../src/server/commands.ts): what people can do.
+5. [001_init.sql](../db/migrations/001_init.sql): what the database refuses.

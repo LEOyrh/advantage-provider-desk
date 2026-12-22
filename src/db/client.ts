@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 

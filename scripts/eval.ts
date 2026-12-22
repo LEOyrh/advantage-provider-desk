@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import recorded from "../src/extraction/recorded.json";
 import { score, type Miss } from "../src/extraction/score";
 import { ALL_PAPERS } from "../src/seed/world";

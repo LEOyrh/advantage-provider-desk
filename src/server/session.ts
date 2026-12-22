@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";

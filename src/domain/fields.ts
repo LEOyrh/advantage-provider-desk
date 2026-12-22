@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { isDate } from "./dates";
 import type { Reading } from "./types";
 

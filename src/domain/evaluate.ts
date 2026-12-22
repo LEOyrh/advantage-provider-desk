@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, addMonths, daysBetween, isDate, longDate, monthIndex, monthName } from "./dates";
 import { isList, label, money, readOwner, usable } from "./fields";
 import { fingerprintOf } from "./hash";

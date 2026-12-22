@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import { History } from "@/components/history";
 import { loadAudit, loadFiles } from "@/db/load";

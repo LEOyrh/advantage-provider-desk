@@ -1,9 +1,10 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { DocumentKind, FindingKind, Outcome, Practitioner, SourceId, Subject } from "./types";
 
 /**
  * What the plan requires, written as data. Compliance can read this file, the Rules page prints it,
  * and `evaluate` applies it. Nothing about a requirement lives anywhere else.
- * Sources for every rule: docs/regulations.md
+ * Sources for every rule: docs/reference/rules.md
  */
 
 export type Strength = "Federal" | "State" | "NCQA" | "Plan choice";

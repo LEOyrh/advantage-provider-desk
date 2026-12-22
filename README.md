@@ -14,6 +14,8 @@ Each requirement in a provider's file carries three marks:
 
 A missing mark is work left to do. A file with one missing cannot be approved, and nobody who worked on a file can be the one who decides it.
 
+**[Open the demo](https://countersign-sandy.vercel.app)** or **[read the docs](https://countersign-sandy.vercel.app/docs)**. The docs are also here, in [docs](docs/index.md).
+
 ## A five-minute tour
 
 Open the demo and you get your own copy of the data, so change anything. The menu at the top right switches who you are.
@@ -36,12 +38,15 @@ This is a prototype. It has no sign-in, and it must not hold real provider data.
 
 | | |
 |---|---|
-| [Design](docs/design.md) | Workflow, architecture and data diagrams. Individual and facility files side by side |
+| [How a file moves](docs/product/workflow.md) | The process, for individuals and for facilities, and what happens when something goes wrong |
+| [What AI may do](docs/product/ai.md) | Where AI helps, what a source must confirm, what a person decides |
+| [System overview](docs/architecture/overview.md) | The parts, with diagrams. Data model, security and failures follow it |
 | [Decisions](docs/decisions.md) | What was chosen and what it costs, assumptions, what was left out |
-| [Build or buy](docs/build-or-buy.md) | What to get from a vendor and what to build |
-| [Rules](docs/regulations.md) | Every rule with its source, and what could not be confirmed |
-| [Agent log](docs/agent-log.md) | Mistakes made while building with an AI agent, and what caught them |
-| [Progress](docs/progress.md) | What is done and what comes next |
+| [Build or buy](docs/product/build-or-buy.md) | What to get from a vendor and what to build |
+| [Rules](docs/reference/rules.md) | Every rule with its source, and what could not be confirmed |
+| [Working with an AI agent](docs/engineering/agent-log.md) | Mistakes made while building, and what caught them |
+| [Version 2](docs/version-2/design.md) | Accounts, a guided application, live reading and notifications, with [costs](docs/version-2/costs.md) |
+| [Changelog](docs/changelog.md) | What changed in each version, and how it was checked |
 
 ## Where things are
 
@@ -53,6 +58,7 @@ src/sources      Simulated boards, registries and federal lists
 src/db, db       Loading and saving, and the tables with their guards
 src/seed         The made-up people and documents
 src/app          Pages
+src/docs, docs   The documentation site, and the pages it is made from
 ```
 
 ## Run it
@@ -71,3 +77,7 @@ npm run dev
 | `npm run eval` | Scores the recorded AI readings against the known answers |
 | `npm run extract` | Runs the model on every document again. Needs the Claude command line tool, signed in |
 | `npm run migrate` | Sets up a hosted database. Needs `DATABASE_URL` |
+
+## License
+
+Copyright (c) 2026 Leo Yong. All rights reserved. You may read this and run an unmodified copy to evaluate it. You may not copy, change, reuse or publish any of it without written permission. [LICENSE](LICENSE) has the terms.

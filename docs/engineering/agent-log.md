@@ -1,11 +1,11 @@
-# Working with a coding agent
+# Working with an AI agent
 
 Claude Code wrote most of this code. This page lists the mistakes that were caught on the way, and what caught them. Most of them now have a test.
 
 ## The order of work
 
-1. **Read the rules first.** Federal regulations, the CMS manual, Oklahoma law and public NCQA guidance, each read at its source. The result is [regulations.md](regulations.md), including a list of what could not be confirmed.
-2. **Write the design** before the code: [design.md](design.md).
+1. **Read the rules first.** Federal regulations, the CMS manual, Oklahoma law and public NCQA guidance, each read at its source. The result is [the rules page](../reference/rules.md), including a list of what could not be confirmed.
+2. **Write the design** before the code: [how a file moves](../product/workflow.md) and [the parts](../architecture/overview.md).
 3. **Rules engine and database**, with tests, before any screen.
 4. **Screens**, then a walk through every role in a real browser.
 
@@ -22,8 +22,8 @@ Claude Code wrote most of this code. This page lists the mistakes that were caug
 
 **The change.**
 
-1. The check now compares every word and number, however short ([ground.ts](../src/domain/ground.ts)).
-2. The instructions describe formats in words, with no made-up values ([extract.ts](../src/extraction/extract.ts)).
+1. The check now compares every word and number, however short ([ground.ts](../../src/domain/ground.ts)).
+2. The instructions describe formats in words, with no made-up values ([extract.ts](../../src/extraction/extract.ts)).
 
 **How it was checked.**
 

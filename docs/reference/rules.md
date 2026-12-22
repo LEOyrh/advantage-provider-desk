@@ -1,4 +1,4 @@
-# Rules this prototype follows
+# Credentialing rules
 
 Each rule below was read at its source in December 2026. Nothing here is legal advice. A real plan would have Compliance and counsel confirm every row before go-live.
 

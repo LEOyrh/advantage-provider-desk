@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";

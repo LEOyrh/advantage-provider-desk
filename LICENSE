@@ -1,0 +1,70 @@
+COUNTERSIGN EVALUATION LICENSE
+Version 1.0, December 2026
+
+Copyright (c) 2026 Leo Yong. All rights reserved.
+
+1. What this covers
+
+"The Work" means everything in this repository and everything the running
+site shows: source code for the browser, the server and the database, tests,
+scripts, screens and visual design, text, documentation, diagrams, prompts,
+sample documents and data. It covers every version, past and future.
+
+2. What you may do
+
+You may, at no charge:
+
+  (a) read the Work;
+  (b) use the public demo as it is offered; and
+  (c) download and run an unmodified copy on computers you control,
+
+only to evaluate the Work or its author, for example while considering the
+author for employment or a contract. You may show it to colleagues who take
+part in that evaluation. This permission is personal, cannot be passed on,
+and ends when the evaluation ends or when you break any term of this license.
+
+3. What you may not do
+
+Without written permission from the copyright holder, you may not:
+
+  (a) copy, modify, translate, merge, publish, distribute, sublicense, rent
+      or sell the Work or any part of it;
+  (b) use the Work or any part of it in a product, a service, a website or
+      internal operations, whether or not money is involved;
+  (c) make something new that is based on the Work's code, screens, text,
+      documentation, prompts or database design;
+  (d) use the Work to train, fine-tune, test or prompt an artificial
+      intelligence system so that it reproduces the Work or a substitute
+      for it; or
+  (e) remove or change a copyright notice.
+
+4. GitHub
+
+This repository is public on GitHub. GitHub's Terms of Service let other
+GitHub users view it and fork it inside GitHub. This license does not take
+that away, and gives nothing beyond it.
+
+5. Other people's work
+
+Packages this project installs, and the fonts it uses, belong to their
+authors and stay under their own licenses. Nothing here limits the rights
+those licenses give you.
+
+6. Ownership
+
+The Work is licensed, not sold. No right is given by silence, by implication
+or because the Work can be seen in public. Nothing here limits a right that
+the law gives you and does not allow a license to remove.
+
+7. No warranty
+
+THE WORK IS A PROTOTYPE AND IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. IT IS NOT LEGAL OR COMPLIANCE ADVICE, AND IT
+MUST NOT BE USED TO CREDENTIAL ANYONE. TO THE EXTENT THE LAW ALLOWS, THE
+COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM OR DAMAGE ARISING FROM THE WORK.
+
+8. Permission
+
+For any other use, ask first: open an issue at
+https://github.com/LEOyrh/countersign/issues

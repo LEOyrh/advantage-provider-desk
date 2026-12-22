@@ -1,0 +1,173 @@
+# Data model
+
+Seventeen tables hold a visitor's files, plus one for [deployments](../engineering/deploying.md). They live in a private `credentialing` schema that no public API exposes.
+
+## Profiles
+
+```mermaid
+%% A provider is a practitioner or an organization. It works at locations, may have owners, and has a membership once approved.
+erDiagram
+  provider ||--o{ provider_location : "works at"
+  location ||--o{ provider_location : "hosts"
+  provider ||--o{ owner : "discloses"
+  provider ||--o| membership : "in network"
+  provider ||--o{ credential_case : "is reviewed in"
+  provider {
+    text id PK
+    text kind
+    text name
+    text npi UK
+    date birth_date
+    text profession
+    text facility_type
+  }
+  location {
+    text id PK
+    text name
+    text state
+    boolean tribal_program
+  }
+  provider_location {
+    text provider_id FK
+    text location_id FK
+    boolean employed
+  }
+  owner {
+    text id PK
+    text name
+    numeric share
+  }
+  membership {
+    text provider_id PK
+    text status
+    date since
+    date next_review_on
+  }
+  credential_case {
+    text id PK
+    text reason
+    date received_on
+  }
+```
+
+Practitioners and organizations share the `provider` table, and a constraint says what each kind must have. A practitioner has a birth date, a profession and a specialty. An organization has a facility type. One table means a file, a membership and a monthly check each point to one place.
+
+`provider_location` records whether the person is employed there. The tribal license exemption depends on it.
+
+## A file and its evidence
+
+```mermaid
+%% A case holds documents, readings of them, source checks, reviews, resolutions, requests and at most one decision
+erDiagram
+  credential_case ||--o{ document : "holds"
+  document ||--o{ reading : "is read into"
+  credential_case ||--o{ source_check : "asks"
+  credential_case ||--o{ line_review : "is reviewed in"
+  credential_case ||--o{ resolution : "settles"
+  credential_case ||--o{ applicant_request : "requests"
+  credential_case ||--o| decision : "ends in"
+  credential_case {
+    text id PK
+    text reason
+  }
+  document {
+    text id PK
+    text kind
+    text body
+    text request_id FK
+  }
+  reading {
+    text field
+    text value
+    text quote
+    text read_by
+    boolean grounded
+  }
+  source_check {
+    text source
+    text outcome
+    jsonb answer
+    date checked_on
+    text method
+  }
+  line_review {
+    text line_id
+    text fingerprint
+    text reviewed_by FK
+  }
+  resolution {
+    text finding_id
+    text outcome
+    text reason
+    text identity_check
+  }
+  applicant_request {
+    text requirement_id
+    text message
+    date due_on
+  }
+  decision {
+    text outcome
+    text decided_by FK
+    text reason
+    text evidence_hash
+    jsonb evidence
+  }
+```
+
+The diagrams show the columns that matter most. The [SQL](../../db/migrations/001_init.sql) has all of them.
+
+| Table | One row is | Worth knowing |
+|---|---|---|
+| `credential_case` | One review of one provider | First application, three-year review, or a monthly finding |
+| `document` | A paper the applicant sent | Points to the request it answers |
+| `reading` | One value from one document | Value, quote, who read it, whether the quote held up |
+| `source_check` | One question to one source | Answered or down. A check by hand needs a name and a method |
+| `line_review` | A person signed for a line | Carries the fingerprint of what they saw |
+| `resolution` | A person settled a problem | Carries a fingerprint, a reason, and an identity check for name matches |
+| `applicant_request` | One thing asked of the applicant | With a due date |
+| `decision` | The end of a file | One for each file, with the full evidence and its hash |
+
+There is no status column anywhere. [Why](../decisions.md#1-status-is-worked-out-never-stored).
+
+## Everything else
+
+| Table | One row is |
+|---|---|
+| `workspace` | One visitor's private copy of the demo |
+| `person` | Someone who can act in that copy |
+| `membership` | A provider's place in the network, and when their next review is due |
+| `monitoring_run` | One monthly check, with what was asked and what came back |
+| `audit_event` | Who did what, when and why |
+| `deployment` | One version going live. Belongs to the site, not to a visitor |
+
+## Keys
+
+Every key starts with `workspace_id`, and every link carries it too. A row in one visitor's copy cannot point at a row in another's, even if the code has a bug. A real version would use the same column for the plan.
+
+## What the database refuses
+
+**Editing or deleting evidence.** A trigger on nine tables raises an error on update and delete. The only way rows go away is when a whole demo workspace is thrown out.
+
+**Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists.
+
+**A decision by the wrong person.** A trigger checks the signer's role, the second reviewer's role, and that neither of them worked on the file.
+
+**An incomplete decision.** Constraints require grounds and a second reviewer for a decline, a review date for an approval, and at least three votes that match the outcome for the committee.
+
+**A name match settled without an identity check.** So is a check by hand without a name or a method.
+
+Tests talk to the database directly, around the app, to prove each of these.
+
+## Changing the tables
+
+Migrations are plain SQL files in [db/migrations](../../db/migrations), run once each and in order. The SQL in a file that has run is never changed. A new file is added. Each runs in a transaction, so half a migration is not possible.
+
+## Growing
+
+| When | What to do |
+|---|---|
+| Hundreds of providers | Nothing. The queue loads every open file and evaluates it |
+| Thousands of open files | Save each file's evaluation next to it, and replace it whenever evidence is added |
+| Ten years of records | Split evidence by year. Federal rules require keeping it that long |
+| Several plans | The workspace column becomes the plan, with row-level security as a second fence |

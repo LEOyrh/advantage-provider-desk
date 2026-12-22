@@ -1,0 +1,249 @@
+# Version 2 design
+
+> Designed, not built. This page is the plan for taking the prototype to something a plan could pilot. The [changelog](../changelog.md) says what has shipped.
+
+Version 1 answers one question: can AI do the reading while people keep the decisions? Version 2 answers the next one: would a doctor and a coordinator use it on a normal Tuesday?
+
+## What it adds
+
+| Today | Version 2 |
+|---|---|
+| Pick a person from a menu | Sign up, sign in, get invited |
+| The application is already there | A guided application, one question at a time |
+| A signature is a date in a sample | A signature with proof of who signed what |
+| Sample documents | Upload a file, see what the AI read, confirm it |
+| You look to find out what changed | A notification tray and email |
+| A log you can read | A log that raises an alarm |
+
+What does not change: the rules engine, the three marks, the decision, and the database guards.
+
+## The applicant's path
+
+```mermaid
+%% An applicant creates an account, finds their NPI record, answers questions, uploads documents, confirms what was read, signs, and lands in a coordinator's queue
+flowchart TD
+  A[Create an account] --> B[Enter NPI number]
+  B --> C[Name, address and specialty<br/>filled in. Confirm each]
+  C --> D[Answer one question<br/>at a time]
+  D --> E[Add each document]
+  E --> F[AI reads it]
+  F --> G[Right? Confirm or fix]
+  G --> H{Anything missing?}
+  H -- yes --> D
+  H -- no --> I[Review everything]
+  I --> J[Sign]
+  J --> K[Receipt, and into<br/>the coordinator's queue]
+```
+
+It borrows what tax software got right: one question on a screen, saved as you go, and the next question depends on the last answer.
+
+- **Start with the NPI number.** The [public registry](https://npiregistry.cms.hhs.gov/api-page) is free and fills in name, address, phone, specialty and often the license number. It can be years out of date, so the applicant confirms each value. It is a starting point, not verification.
+- **Ask only what applies.** Someone who does not prescribe is never asked for a DEA number.
+- **Find problems while they can still be fixed.** A seven-month gap in work history is explained on the spot, not in a letter ten days later. An expired certificate is caught at upload.
+- **Leave and come back.** Every answer is saved. The home page says what is left.
+- **A deadline you can see.** The common complaint about existing portals is that nothing tells you when something is about to lapse.
+
+The questions come from Oklahoma's [uniform application](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), which has 14 sections. It has no questions about discipline, health or malpractice. CMS requires some of those, so the plan adds a short supplement.
+
+What the applicant confirms is still only a claim. The source confirms it, and a person reviews both, as today.
+
+## Accounts
+
+**Choice: [Better Auth](https://better-auth.com), with users in our own database.** It is free, handles passkeys, authenticator codes and invitations, and leaves no second company holding the user list.
+
+| | Applicants | Staff |
+|---|---|---|
+| How they get in | Sign up, confirm their email | Invited by an administrator, for one role |
+| Sign in with | A passkey, or a password and an authenticator code | The same, and always both steps |
+| Signed out after | 30 minutes idle, 24 hours at most | 15 minutes idle, 12 hours at most |
+| Again before | Signing the application | Deciding a file, opening a Data Bank result |
+
+Federal guidance ([NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)) says a code sent by email does not count as a second step, so email is used to confirm an address and to recover an account, and not as the second step.
+
+A plan with its own sign-in for staff would connect it here instead.
+
+## Signing
+
+No signing vendor is needed. Federal and Oklahoma law accept an electronic signature when the person meant to sign and it can be tied to them. NCQA asks for an identifier that only the signer can use.
+
+Each signature stores:
+
+- the exact statement they agreed to, its version, and every answer as it stood
+- their agreement to sign electronically, with paper as an option
+- a separate "I sign" step and their typed name
+- which account, how they proved it was them minutes before, and from where
+- the time, from the server
+- a hash of all of it
+
+The signer gets a copy. The stored copy cannot be changed. An application has to be signed again before it is too old, and the applicant hears about it in time.
+
+## Reading real documents
+
+**Vision model or text recognition? Both, for different jobs.**
+
+```mermaid
+%% Each uploaded page becomes an image. The model reads the image. Separate text recognition reads the same image and checks the model's quote. Agreement makes a reading, disagreement goes to a person.
+flowchart TD
+  U[Upload] --> S[Scan for viruses]
+  S --> I[Page as an image]
+  I --> V[Vision model:<br/>value and quote]
+  I --> O[Text recognition:<br/>words and positions]
+  V --> C{Quote found<br/>in the words?}
+  O --> C
+  C -- yes --> R[Reading, with the<br/>spot highlighted]
+  C -- no --> P[A person reads it]
+```
+
+| | Vision model alone | Text recognition alone | Both |
+|---|---|---|---|
+| Understands layout, stamps, checkboxes | Yes | Poorly | Yes |
+| Says where on the page | Not reliably | Yes | Yes |
+| Something checks it | No, it vouches for itself | No, and it cannot say which date is the expiry date | Each checks the other |
+
+Turning each page into an image first matters. A PDF can carry hidden text, and a model given the PDF would read it. Rendering leaves only what a person would see. Social Security numbers are blacked out on the image before it leaves the server.
+
+The model is Claude Haiku 5.5, behind one function, so it can be changed. [Prices and the alternatives](costs.md).
+
+## Notifications
+
+Every change that someone else needs to know about writes a notification in the same transaction as the change. If the change is saved, so is the notice.
+
+```mermaid
+%% A command saves the change, a tray item and an outbox row together. A sender claims outbox rows, sends each email with a key that stops duplicates, and lists the ones that failed.
+sequenceDiagram
+  participant C as Command
+  participant D as Postgres
+  participant S as Sender
+  participant E as Email service
+  C->>D: Change, tray, outbox
+  S->>D: Claim a row
+  S->>E: Send, with a key
+  E-->>S: Accepted
+  S->>D: Mark as sent
+  E-->>S: Bounced, later
+  S->>D: List the failure
+```
+
+The key is the id of the outbox row. The email service drops a second message with the same key, so a retry cannot send twice.
+
+| When | Who hears | How |
+|---|---|---|
+| Application signed | Applicant, coordinator | Email now, tray |
+| Something is missing | Applicant | Email now, tray |
+| The applicant answers | The coordinator on the file | Tray, daily summary |
+| A source has not answered for a day | The coordinator on the file | Tray |
+| A file is ready to decide | Medical director or committee chair | Tray, daily summary |
+| A deadline is five days away | Whoever has the next step | Email now, tray |
+| A decision is signed | Applicant, coordinator | Email now, tray. A decline also starts the written notice |
+| The monthly check finds something | Compliance, medical director | Email now, tray |
+| An email bounces | Coordinator | Tray |
+
+**Emails say almost nothing.** "You have a new item. Sign in to view it." No findings, no license problems, no reasons, no Data Bank results. Email is easy to forward and hard to take back.
+
+**Choice: [Resend](https://resend.com/pricing)**, free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function.
+
+## Logging and alerts
+
+Two logs, because two people read them.
+
+- **The file history** is for auditors. It exists today: who did what to which file and why. Version 2 adds sign-ins, failed sign-ins, role changes, exports and every view of a sensitive document.
+- **The system log** is for whoever runs it: errors, slow sources, failed emails, model spending.
+
+| Alert | When | Who |
+|---|---|---|
+| A signed file no longer matches its hash | Once | Administrator and compliance, at once |
+| Many failed sign-ins on one account | 10 in 15 minutes | Administrator |
+| Someone opens far more Data Bank results than usual | 20 in an hour | Compliance |
+| A source has been down | 24 hours | Coordinators |
+| Emails are failing | 5 in an hour | Administrator |
+| Model spending is near its limit | 80% | Administrator |
+| A legal deadline will be missed | 2 days before | Coordinator and compliance |
+| The monthly check has not run | Day 28 | Compliance |
+
+The numbers are starting points. The admin page shows each alert, who saw it and what they did about it.
+
+## New tables
+
+```mermaid
+%% An account belongs to a plan with a role. An application has answers and a signature. A notification can have an email in the outbox.
+erDiagram
+  account ||--o{ membership_role : "acts as"
+  plan ||--o{ membership_role : "grants"
+  account ||--o{ application : "fills in"
+  application ||--o{ answer : "saves"
+  application ||--o| signature : "is signed with"
+  application ||--o| credential_case : "becomes"
+  document ||--o{ page_image : "is rendered to"
+  account ||--o{ notification : "receives"
+  notification ||--o| outbox : "is emailed by"
+  account {
+    text email UK
+    timestamptz confirmed_at
+  }
+  plan {
+    text name
+  }
+  membership_role {
+    text role
+    text invited_by FK
+  }
+  application {
+    text form_version
+    text status
+  }
+  answer {
+    text question
+    jsonb value
+    timestamptz saved_at
+  }
+  signature {
+    text statement
+    text typed_name
+    timestamptz signed_at
+    text hash
+  }
+  document {
+    text file_key
+    text scan_result
+  }
+  page_image {
+    int page
+    jsonb words
+  }
+  notification {
+    text kind
+    timestamptz read_at
+  }
+  outbox {
+    text id PK
+    int attempts
+    timestamptz sent_at
+    text failed_because
+  }
+  credential_case {
+    text id PK
+  }
+```
+
+## Order of work
+
+Each step ships on its own, with its tests, its changelog entry and its deployment.
+
+1. **Accounts.** Sign up, sign in, invitations, sessions. The demo menu stays, in its own area.
+2. **Guided application**, with the NPI registry and signing.
+3. **Upload and live reading**, with spending limits from the first day.
+4. **Notifications and email.**
+5. **Admin log and alerts.**
+6. **Background source checks**, starting with the one real source that is free.
+
+Accounts come first because everything else needs to know who is asking.
+
+## Questions for the plan
+
+| Question | Who can answer | What depends on it |
+|---|---|---|
+| Is this health data under HIPAA? Most of it is about providers, but applicants answer health questions | Privacy officer | Hosting plan, agreements with vendors |
+| Does the plan have its own sign-in for staff? | IT | Accounts |
+| Which application form does the plan accept? | Compliance | The questions |
+| Who should get each alert, and how fast? | Compliance | Alerts |
+| May the system send a denial notice, or does counsel send it? | Counsel | Notices |

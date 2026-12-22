@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
 import type { AuditEvent } from "@/db/load";
 import type { Person } from "@/domain/types";

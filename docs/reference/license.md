@@ -1,0 +1,35 @@
+# License
+
+You may look at this work and try it. You may not reuse it.
+
+This page is a summary. The [license itself](../../LICENSE) is what counts.
+
+| You may | You may not, without written permission |
+|---|---|
+| Read the code, the docs and the design | Copy any of it into something else |
+| Use the public demo | Change it, publish it, sell it or host your own |
+| Download and run an unmodified copy to evaluate it | Use it in a product, a service or your own operations |
+| Show it to colleagues who are part of that evaluation | Rebuild it from its code, screens, text, prompts or tables |
+| | Use it to train or prompt an AI to make a copy or a substitute |
+
+It covers everything: browser code, server code, database, tests, visual design, text, diagrams, prompts and sample data.
+
+## Where it says so
+
+- The `LICENSE` file, and `UNLICENSED` in `package.json`
+- One line at the top of every source file, with a test that fails if one is missing
+- The foot of every page on this site
+
+## Other people's work
+
+The packages this project uses keep their own licenses. Most are MIT. The database driver is in the public domain (Unlicense), and the database that runs inside tests is Apache 2.0. The fonts, Atkinson Hyperlegible Next and Mrs Saint Delafield, are under the SIL Open Font License.
+
+Laws and regulations are public. Nobody owns the rules this prototype follows, including me.
+
+## What a license cannot do
+
+It does not stop someone from reading. GitHub's [terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users) let any GitHub user view and fork a public repository inside GitHub. Copyright protects this code, this text and these screens. It does not protect the idea of a file with three marks.
+
+## Asking
+
+Want to use something here? [Open an issue](https://github.com/LEOyrh/countersign/issues).

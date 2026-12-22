@@ -33,7 +33,7 @@ That is the part this prototype builds.
 
 ## What keeps the choice open
 
-Every answer has the same shape, whether it came from a vendor, an API or a person on the phone: who was asked, what they said, when, and how ([SourceCheck](../src/domain/types.ts)). A plan could start with a vendor for everything, then move the free sources in-house, or change vendors, without touching the rules or the screens.
+Every answer has the same shape, whether it came from a vendor, an API or a person on the phone: who was asked, what they said, when, and how ([SourceCheck](../../src/domain/types.ts)). A plan could start with a vendor for everything, then move the free sources in-house, or change vendors, without touching the rules or the screens.
 
 ## What to ask a vendor
 

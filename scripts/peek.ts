@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { evaluate } from "../src/domain/evaluate";
 import { buildCases } from "../src/seed/build";
 import { DEMO_DATE } from "../src/seed/world";
