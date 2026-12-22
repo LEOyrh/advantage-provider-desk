@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
 import { connection } from "next/server";
+import { Closed } from "@/components/closed";
 import { Notice } from "@/components/notice";
 import { accountsOpen } from "@/server/desk";
 
@@ -17,12 +18,7 @@ export default async function AccountLayout({ children }: LayoutProps<"/">) {
           {accountsOpen() ? (
             children
           ) : (
-            <>
-              <h1>Accounts are not open yet</h1>
-              <p className="mt-3">
-                Until they are, you can <Link href="/">try the demo</Link>. It needs no account.
-              </p>
-            </>
+            <Closed />
           )}
         </div>
       </main>

@@ -12,7 +12,7 @@ import { Paper } from "./paper";
  * What the applicant sees about their own file: what we need, what we have, and the decision. Reviewers' notes,
  * committee votes and Data Bank results are never passed to this page.
  */
-export function ApplicantView({ file, state }: { file: CaseFile; state: Evaluation }) {
+export function ApplicantView({ file, state, owned }: { file: CaseFile; state: Evaluation; owned: boolean }) {
   const { subject } = file.record;
   const place = (target: string | null) => subject.locations.find((l) => l.id === target)?.name;
   const open = file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id));
@@ -69,12 +69,16 @@ export function ApplicantView({ file, state }: { file: CaseFile; state: Evaluati
             </h3>
             <p className="mt-1">{request.message}</p>
             <p className="mb-4 mt-1 text-soft">Please send it by {longDate(request.dueOn)}.</p>
-            <ActionForm
-              action={sendDocument}
-              fields={{ caseId: file.record.id, requirementId: request.requirementId, target: request.target ?? "" }}
-              submit="Send the sample document"
-              busy="Sending"
-            />
+            {owned ? (
+              <p className="border-t border-line pt-3">You will be able to send it here. That part is being built next.</p>
+            ) : (
+              <ActionForm
+                action={sendDocument}
+                fields={{ caseId: file.record.id, requirementId: request.requirementId, target: request.target ?? "" }}
+                submit="Send the sample document"
+                busy="Sending"
+              />
+            )}
           </section>
         );
       })}
@@ -92,7 +96,7 @@ export function ApplicantView({ file, state }: { file: CaseFile; state: Evaluati
                   <span className="text-soft"> received {longDate(document.receivedOn)}</span>
                 </summary>
                 <div className="mt-3">
-                  <Paper document={document} readings={[]} />
+                  <Paper document={document} readings={[]} typed={owned} />
                 </div>
               </details>
             </li>

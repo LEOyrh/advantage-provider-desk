@@ -73,6 +73,15 @@ export const CLOCK = {
   payableWithin: 31,
 } as const;
 
+/** A yes to one of these does not rule anyone out. It has to reach the committee, with what the person wrote about it. */
+export const DECLARED: Record<string, string> = {
+  discipline_disclosed: "action against a license",
+  privileges_lost: "lost or limited privileges",
+  felony: "a felony conviction",
+  work_limits: "a limit on doing the work",
+  illegal_drugs: "current illegal drug use",
+};
+
 const PSV: Citation = {
   text: "Verify licensure or certification from primary sources, disciplinary status, and eligibility for payment under Medicare.",
   cite: "42 CFR 422.204(b)(2)(i)",
@@ -112,13 +121,15 @@ export const REQUIREMENTS: Requirement[] = [
     per: "subject",
     shape: "statement",
     documents: ["application"],
-    // The last two decide which other lines apply, so a file cannot move on until they are read.
-    fields: ["full_name", "attestation_date", "discipline_disclosed", "board_certified", "prescribes_controlled"],
+    // Certification and controlled drugs decide which other lines apply, so a file cannot move on until they are read.
+    fields: ["full_name", "attestation_date", "board_certified", "prescribes_controlled", ...Object.keys(DECLARED)],
     source: null,
     maxAgeDays: 120,
     monthly: false,
     rules: [
       { text: "Written application, signed and dated, with an attestation that it is correct and complete.", cite: "42 CFR 422.204(b)(2)(i)", strength: "Federal" },
+      { text: "A statement about limits on doing the work, a lost license or felony conviction, and lost privileges or discipline.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "A statement about current illegal drug use.", cite: "NCQA CR 3 (secondary sources)", strength: "NCQA" },
       { text: "Information no more than six months old when the decision is made.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
       { text: "Signed no more than 120 days before the decision. NCQA's public pages disagree on 120 or 180, so the plan uses the stricter.", cite: "NCQA CR 3", strength: "NCQA" },
     ],
@@ -184,7 +195,7 @@ export const REQUIREMENTS: Requirement[] = [
     documents: ["training_letter"],
     fields: ["program", "completed_on"],
     source: from("training_program"),
-    maxAgeDays: null,
+    maxAgeDays: 180,
     monthly: false,
     rules: [{ text: "Verify the highest level of education or training with the program itself.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" }],
   },
@@ -507,6 +518,7 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   board_action: ["for_committee"],
   not_disclosed: ["for_committee"],
   disclosed: ["for_committee"],
+  declared: ["for_committee"],
   claims_history: ["for_committee"],
   possible_match: ["not_the_same_person", "same_person"],
   license_exemption: ["accepted_alternative", "for_committee"],
@@ -521,6 +533,7 @@ export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   board_action: "Any action by a board or agency, old or new.",
   not_disclosed: "An action the application left out.",
   disclosed: "An action the applicant reports and no board shows.",
+  declared: "Action against a license, lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
   tort_cover: "Federal tort cover in place of a policy.",

@@ -100,7 +100,7 @@ describe("the live site", () => {
     const [event] = await db.query<{ address_mark: string }>("select address_mark from credentialing.account_event order by id limit 1");
     expect(event.address_mark).toBe(addressMark("203.0.113.7"));
 
-    await expect(confirm(null, form({ token: token(), password: PASSWORD }))).rejects.toThrow("went to /account");
+    await expect(confirm(null, form({ token: token(), password: PASSWORD }))).rejects.toThrow("went to /apply");
     expect([...browser.cookies]).toEqual([["__Secure-desk.session_token", { value: expect.any(String), options: expect.objectContaining({ httpOnly: true, secure: true, sameSite: "lax", path: "/" }) }]]);
     const { findAccount } = await import("@/server/accounts");
     expect(await findAccount(await getDesk())).toMatchObject({ email: "dana@example.com" });
@@ -116,7 +116,7 @@ describe("the live site", () => {
     await finish();
     expect(await reset(null, form({ token: token(), password: "a different long password" }))).toMatchObject({ ok: true });
     expect(await db.query("select id from credentialing.account_event where what = 'password_changed' and account_id is not null")).toHaveLength(1);
-    await expect(signIn(null, form({ email: "dana@example.com", password: "a different long password" }))).rejects.toThrow("went to /account");
+    await expect(signIn(null, form({ email: "dana@example.com", password: "a different long password" }))).rejects.toThrow("went to /apply");
     await expect(deleteAccount(null, form({ password: "a different long password" }))).rejects.toThrow("went to /sign-in?note=deleted");
     expect(await db.query("select id from credentialing.account")).toEqual([]);
     expect([...browser.cookies]).toEqual([]);

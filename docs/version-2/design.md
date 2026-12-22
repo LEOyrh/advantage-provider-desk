@@ -1,6 +1,6 @@
 # Version 2 design
 
-> Mostly designed, not built. Accounts for applicants [are built](../architecture/accounts.md). This page is the plan for taking the prototype to something a plan could pilot. The [changelog](../changelog.md) says what has shipped.
+> Partly built. [Accounts](../architecture/accounts.md) for applicants and [the guided application](../product/applying.md) are done. This page is the plan for taking the prototype to something a plan could pilot. The [changelog](../changelog.md) says what has shipped.
 
 Version 1 answers one question: can AI do the reading while people keep the decisions? Version 2 answers the next one: would a doctor and a coordinator use it on a normal Tuesday?
 
@@ -45,6 +45,8 @@ It borrows what tax software got right: one question on a screen, saved as you g
 - **A deadline you can see.** The applicant hears about an expiring paper before it lapses. Vendors and trade articles call this a common complaint about existing portals. I found no doctors saying it first-hand.
 
 The questions come from Oklahoma's [uniform application](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), which has 14 sections. It has no questions about discipline, health or malpractice. CMS requires some of those, so the plan adds a short supplement.
+
+**Built so far:** the NPI lookup, eleven parts, one at a time, the check at the end and the signature, for doctors and nurse practitioners. Documents, the plan's own form and the deadlines come next.
 
 What the applicant confirms is still only a claim. The source confirms it, and a person reviews both, as today.
 
@@ -93,6 +95,8 @@ Each signature stores:
 - a hash of all of it
 
 This proves who controls the account. It does not prove who they are, so the photo ID that Oklahoma's form asks for stays, and a person compares it.
+
+**Built so far:** all of it apart from paper as an option. The photo ID and signing again come with uploads.
 
 The signer gets a copy. The stored copy cannot be changed. An application has to be signed again before it is too old, and the applicant hears about it in time.
 
@@ -251,7 +255,7 @@ erDiagram
 Each step ships on its own, with its tests, its changelog entry and its deployment.
 
 1. **Accounts.** Sign up, sign in, invitations, sessions. The demo menu stays, in its own area.
-2. **Guided application**, with the NPI registry and signing.
+2. **Guided application**, with the NPI registry and signing. Done for individuals.
 3. **Recruiting.** Look up, invite, follow.
 4. **Upload and live reading**, with spending limits from the first day.
 5. **Notifications and email.**

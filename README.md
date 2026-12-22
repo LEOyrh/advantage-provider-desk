@@ -25,20 +25,22 @@ Open the demo and you get your own copy of the data, so change anything. The men
 3. **Ike Sandoval, coordinator.** Open Redbud Trail Home Health and look at its second owner. Confirm he is the person on the exclusion list, and see what that does to the file.
 4. **Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason.
 5. **Ruth Adair, compliance.** Run the monthly check. A doctor approved last year has been suspended since.
+6. **Yourself.** Go back to the home page and choose Apply. Answer the questions, or let the button fill them in for a doctor who does not exist. Sign, then open the file as the plan.
 
 ## What is real and what is not
 
 - **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, recorded from Claude Haiku 5.5 on these documents, mistakes included. The database rules.
 - **Made up:** every person, clinic and document. The NPI numbers fail the official check digit, so they cannot belong to anyone.
-- **Simulated:** the answers from boards and federal lists. They sit behind [one function](src/sources/index.ts) that a real connection would replace.
+- **Simulated:** the answers from boards and federal lists. They sit behind [one function](src/sources/index.ts) that a real connection would replace. The NPI registry is the exception: when an applicant enters a number that can belong to a real person, [the real one is asked](docs/product/applying.md#the-npi-registry-is-real).
 
-This is a prototype. Applicants can make an account, staff cannot yet, and it must not hold real provider data.
+This is a prototype. Applicants can make an account and sign an application. Staff cannot sign in yet, and it must not hold real provider data.
 
 ## Read more
 
 | | |
 |---|---|
 | [How a file moves](docs/product/workflow.md) | The process, for individuals and for facilities, and what happens when something goes wrong |
+| [Applying](docs/product/applying.md) | The application, one question at a time, and what signing it means |
 | [What AI may do](docs/product/ai.md) | Where AI helps, what a source must confirm, what a person decides |
 | [System overview](docs/architecture/overview.md) | The parts, with diagrams. Data model, security and failures follow it |
 | [Decisions](docs/decisions.md) | What was chosen and what it costs, assumptions, what was left out |
@@ -48,7 +50,7 @@ This is a prototype. Applicants can make an account, staff cannot yet, and it mu
 | [Costs](docs/version-2/costs.md) | The bill if every provider in Oklahoma joined, and where each number comes from |
 | [Working with an AI agent](docs/engineering/agent-log.md) | Mistakes made while building, and what caught them |
 | [Accounts](docs/architecture/accounts.md) | Signing up and in, the limits, and what is kept |
-| [Version 2](docs/version-2/design.md) | Staff accounts, a guided application, live reading and notifications |
+| [Version 2](docs/version-2/design.md) | Staff accounts, recruiting, live reading and notifications |
 | [Changelog](docs/changelog.md) | What changed in each version, and how it was checked |
 
 ## Where things are
@@ -57,7 +59,7 @@ This is a prototype. Applicants can make an account, staff cannot yet, and it mu
 src/domain       The rules. No AI, no database, no clock. Start with evaluate.ts
 src/extraction   What the AI is asked, how its answer is checked, what it said
 src/server       Everything a person can do, each in one transaction with its log line
-src/sources      Simulated boards, registries and federal lists
+src/sources      Simulated boards and federal lists, and the real NPI registry
 src/db, db       Loading and saving, and the tables with their guards
 src/seed         The made-up people and documents
 src/app          Pages

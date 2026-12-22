@@ -28,7 +28,7 @@ const layout = async (children: ReactNode) => {
   const { default: Layout } = await import("@/app/(account)/layout");
   return renderToStaticMarkup(await Layout({ children, params: Promise.resolve({}) }));
 };
-const DANA: Account = { id: "1", name: "Dana Whitfield", email: "dana@example.com", signedInAt: new Date() };
+const DANA: Account = { id: "1", name: "Dana Whitfield", email: "dana@example.com", signedInAt: new Date(), sessionId: "s1" };
 
 beforeEach(() => Object.assign(state, { open: true, account: null, activity: [] }));
 
@@ -40,15 +40,15 @@ it("shows no form while accounts are closed", async () => {
   expect(await layout(inside)).not.toContain("the form");
 });
 
-it("asks people not to enter real license details, where they enter their own", async () => {
-  expect(await layout(null)).toContain("Do not enter license numbers or health information");
+it("asks people to leave out anything private, where they enter their own details", async () => {
+  expect(await layout(null)).toContain("Leave out anything private");
 });
 
 describe("who gets which page", () => {
   it("sends someone who is not signed in to sign in", async () => await expect(page("account")).rejects.toThrow("went to /sign-in"));
-  it.each(["sign-in", "sign-up"])("sends someone who is signed in from %s to their account", async (name) => {
+  it.each(["sign-in", "sign-up"])("sends someone who is signed in from %s to their application", async (name) => {
     state.account = DANA;
-    await expect(page(name)).rejects.toThrow("went to /account");
+    await expect(page(name)).rejects.toThrow("went to /apply");
   });
 });
 
@@ -92,7 +92,7 @@ it("has words for everything that can happen to an account", async () => {
     signed_in: "Signed in",
     signed_out: "Signed out",
     timed_out: "Signed out after a break",
-    password_changed: "Changed the password",
+    password_changed: "Changed the password", password_confirmed: "Entered your password to sign",
     wrong_password: "Someone entered a wrong password",
   };
   for (const [kind, words] of Object.entries(what)) {

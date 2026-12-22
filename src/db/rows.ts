@@ -16,7 +16,7 @@ import type { Db, Row } from "./client";
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event";
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {

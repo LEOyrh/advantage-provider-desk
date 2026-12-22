@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths } from "@/domain/dates";
 import { cannotDecide, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, findGap, peopleWhoWorkedOn } from "@/domain/evaluate";
+import { evaluate, findGaps, peopleWhoWorkedOn } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { CaseFile, Person } from "@/domain/types";
 import { buildCases } from "@/seed/build";
@@ -122,7 +122,7 @@ describe("a clean file", () => {
 
   it("does not count an application signed more than 120 days ago", () => {
     const { fenwick } = files();
-    fenwick.readings = fenwick.readings.map((r) => (r.field === "attestation_date" ? { ...r, value: addDays(DEMO_DATE, -121) } : r));
+    fenwick.readings = fenwick.readings.map((r) => (r.field === "attestation_date" ? { ...r, value: addDays(DEMO_DATE, -121), quote: `Date signed: ${addDays(DEMO_DATE, -121)}` } : r));
     expect(kinds(fenwick, "application")).toEqual(["out_of_date"]);
     // A new signature can only come from the applicant.
     expect(line(fenwick, "application").state).toBe("ask_applicant");
@@ -232,18 +232,25 @@ describe("problems", () => {
 describe("gaps in work history", () => {
   const today = "2026-12-28";
   it("allows six months and stops at seven", () => {
-    expect(findGap(["2024-07 to present at B", "2018-01 to 2024-01 at A"], today)).toBeNull();
-    expect(findGap(["2024-08 to present at B", "2018-01 to 2024-01 at A"], today)).toMatchObject({ months: 7 });
+    expect(findGaps(["2024-07 to present at B", "2018-01 to 2024-01 at A"], today)).toEqual([]);
+    expect(findGaps(["2024-08 to present at B", "2018-01 to 2024-01 at A"], today)).toMatchObject([{ months: 7 }]);
   });
   it("sees a gap at the start of the five years and at the end", () => {
-    expect(findGap(["2023-01 to present at A"], today)).toMatchObject({ from: "2021-12" });
-    expect(findGap(["2018-01 to 2026-04 at A"], today)).toMatchObject({ to: "2026-12", months: 8 });
+    expect(findGaps(["2023-01 to present at A"], today)).toMatchObject([{ from: "2021-12" }]);
+    expect(findGaps(["2018-01 to 2026-04 at A"], today)).toMatchObject([{ to: "2026-12", months: 8 }]);
+  });
+  it("sees every gap, not only the first", () => {
+    expect(findGaps(["2025-06 to 2026-04 at C", "2024-01 to 2024-08 at B", "2018-01 to 2023-04 at A"], today)).toEqual([
+      { from: "2023-04", to: "2024-01", months: 9 },
+      { from: "2024-08", to: "2025-06", months: 10 },
+      { from: "2026-04", to: "2026-12", months: 8 },
+    ]);
   });
   it("is not fooled by jobs that overlap", () => {
-    expect(findGap(["2020-01 to present at A", "2022-01 to 2022-03 at B"], today)).toBeNull();
+    expect(findGaps(["2020-01 to present at A", "2022-01 to 2022-03 at B"], today)).toEqual([]);
   });
   it("asks for a person when a date cannot be read", () => {
-    expect(findGap(["sometime in 2020 at A"], today)).toBe("unreadable");
+    expect(findGaps(["sometime in 2020 at A"], today)).toBe("unreadable");
   });
 });
 

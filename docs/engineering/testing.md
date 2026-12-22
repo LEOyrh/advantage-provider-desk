@@ -1,6 +1,6 @@
 # Testing
 
-Tests run against a real Postgres, inside the test process. There is nothing to install. The database is never faked. One file replaces the simulated sources, to try answers the samples do not have, and three stand in for the web framework. The email service and the list of leaked passwords are stood in for too.
+Tests run against a real Postgres, inside the test process. There is nothing to install. The database is never faked. One file replaces the simulated sources, to try answers the samples do not have, and three stand in for the web framework. The email service, the list of leaked passwords and the NPI registry are stood in for too.
 
 ```bash
 npm test
@@ -19,6 +19,10 @@ npm test
 | [account-limits.test.ts](../../tests/account-limits.test.ts) | Every limit, and that none can be turned against the owner |
 | [account-pages.test.ts](../../tests/account-pages.test.ts) | What the account pages show in each state |
 | [account-actions.test.ts](../../tests/account-actions.test.ts) | The step between those forms and the rules: cookies, settings and emails |
+| [application.test.ts](../../tests/application.test.ts) | The questions: what a good answer is, what is still open, and the form it makes |
+| [applications.test.ts](../../tests/applications.test.ts) | Saving answers, and the NPI registry |
+| [signing.test.ts](../../tests/signing.test.ts) | The signature: who can sign, what is kept, and the file that arrives |
+| [apply.test.ts](../../tests/apply.test.ts) | The pages and forms of the application, and that nobody else can open one |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
@@ -36,7 +40,7 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once and takes one to two minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 250 safeguards on the list, so it takes about 9 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 
@@ -65,6 +69,7 @@ Every sample document has a list of its true values. The script compares them wi
 ## Checked by hand
 
 - **Every role in a real browser**, at desktop and phone width, before each release.
+- **The application the way people use a browser:** two quick taps in the same place, the back button, no JavaScript, a job half typed when the other button is pressed, and a session that ends in the middle.
 - **Two people at once** on the hosted database. The test database takes one connection at a time and cannot show it.
 
 Browser tests that run on every change are on the [roadmap](../roadmap.md).

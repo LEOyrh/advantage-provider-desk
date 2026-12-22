@@ -45,10 +45,12 @@ Formats are described in words. An earlier version gave "Name, 25%" as an exampl
 | The quote is in the document | A sentence the model made up |
 | Every date in the value is in the quote, in any format | "June 30, 2027" read as 2027-07-30 |
 | Every other word and number is in the quote, as a whole word | 25% where the page says 35% |
-| A yes or no comes from the right question | "No" copied from a different line of the form |
+| A date, an amount, a state, or a yes or no comes right after the words that introduce it, with no other one behind it | "No" copied from the next question, or the day a license was issued given as the day it ends |
 | The value has a form the rules can compare | A date left as "June 30, 2027", which compared as text would never expire |
 
 Fields nobody asked for are dropped before any of this.
+
+The words that introduce a value, such as "valid until", are the ones on the sample papers. Real papers vary more. Each kind would need its own list, and a value behind words that are not on it is refused, for a person too.
 
 ## Why not a second model
 
@@ -58,11 +60,13 @@ A second model could be asked whether the first was right. It would have the sam
 
 When a check refuses a reading, a coordinator reads the document and types the value with the words that show it. The same checks run on what they type. The AI's reading stays on file, so an auditor sees both.
 
-Lists, such as jobs and owners, are not corrected by hand. The coordinator asks the applicant for a clearer document.
+Two things are not corrected by hand. For a list, such as jobs or owners, the coordinator asks the applicant for a clearer document. And what an applicant typed on screen is what they signed, so there is nothing to read again.
 
 ## Recorded, for now
 
 The site replays one recorded run over 50 sample documents ([recorded.json](../../src/extraction/recorded.json)). It is the model's real output, saved as it came. The checks run on it live, every time a workspace is made.
+
+An application filled in on this site needs no reading. Each typed answer is stored with the line of the form that shows it.
 
 The applicant's "upload" in the demo is a sample held back for that moment, with its own recorded reading.
 

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { printForm, type Job } from "@/domain/form";
 import type { DocumentKind } from "@/domain/types";
 
 /**
@@ -34,12 +35,6 @@ function paper(common: Common, kind: DocumentKind, title: string, body: string, 
   return { key: common.key, kind, title, target: common.target ?? null, receivedOn: common.receivedOn, body: body.trim(), truth };
 }
 
-export interface Job {
-  from: string;
-  to: string;
-  place: string;
-}
-
 export function application(
   common: Common,
   a: {
@@ -47,38 +42,18 @@ export function application(
     npi: string;
     signedOn: string;
     discipline: "Yes" | "No";
-    disciplineNote?: string;
     boardCertified: "Yes" | "No";
     controlledDrugs: "Yes" | "No";
     jobs: Job[];
     comments?: string;
   },
 ): Paper {
-  const body = `
-APPLICATION FOR NETWORK PARTICIPATION
-Practitioner copy. Made-up data for a prototype.
-
-SECTION 1. ABOUT YOU
-Full legal name: ${a.name}
-National Provider Identifier: ${a.npi}
-
-SECTION 2. WORK HISTORY (most recent first, at least five years)
-${a.jobs.map((job) => `${slashed(job.from)} to ${job.to === "present" ? "present" : slashed(job.to)}   ${job.place}`).join("\n")}
-
-SECTION 3. QUESTIONS
-3.1 Are you certified by a specialty board?  ${a.boardCertified}
-3.2 Do you prescribe controlled drugs?  ${a.controlledDrugs}
-3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine or probation?  ${a.discipline}
-${a.disciplineNote ? `    Details: ${a.disciplineNote}\n` : ""}3.4 Is there anything that limits your ability to do this work safely?  No
-
-SECTION 4. COMMENTS
-${a.comments ?? "None."}
-
-SECTION 5. STATEMENT
-I state that everything in this application is correct and complete.
-Signed: ${a.name}
-Date signed: ${spelled(a.signedOn)}
-`;
+  const said = { boardCertified: a.boardCertified, controlledDrugs: a.controlledDrugs, discipline: a.discipline };
+  const body = printForm({
+    ...a,
+    yes: Object.fromEntries(Object.entries(said).filter(([, answer]) => answer === "Yes").map(([question]) => [question, ""])),
+    statement: "I state that everything in this application is correct and complete.",
+  });
   return paper(common, "application", "Application", body, {
     full_name: a.name,
     npi: a.npi,
@@ -86,6 +61,10 @@ Date signed: ${spelled(a.signedOn)}
     discipline_disclosed: a.discipline.toLowerCase(),
     board_certified: a.boardCertified.toLowerCase(),
     prescribes_controlled: a.controlledDrugs.toLowerCase(),
+    privileges_lost: "no",
+    felony: "no",
+    work_limits: "no",
+    illegal_drugs: "no",
     job: a.jobs.map((job) => `${job.from} to ${job.to} at ${job.place}`),
   });
 }

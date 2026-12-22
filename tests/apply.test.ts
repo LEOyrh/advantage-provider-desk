@@ -1,0 +1,345 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { STATEMENT, STEPS, sampleAnswers, type StepId } from "@/domain/application";
+import { QUESTIONS } from "@/domain/form";
+import { dayIn } from "@/domain/dates";
+import { loadDraft, loadSigned, shownMark } from "@/server/applications";
+import { createWorkspace } from "@/server/workspace";
+import { PASSWORD, openSite } from "./support/accounts";
+
+/** The pages and forms of the guided application, on top of real accounts and a real database. */
+
+type Site = Awaited<ReturnType<typeof openSite>>;
+const browser = vi.hoisted(() => ({ open: true, visitor: null as unknown, db: null as unknown, cookies: new Map<string, string>(), renewed: [] as string[][] }));
+const visitor = () => browser.visitor as ReturnType<Site["visitor"]> | null;
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ refresh: () => {}, revalidatePath: (...what: string[]) => browser.renewed.push(what) }));
+vi.mock("next/server", () => ({ connection: async () => {} }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/queue",
+  notFound: () => {
+    throw new Error("not found");
+  },
+  redirect: (to: string) => {
+    throw new Error(`went to ${to}`);
+  },
+}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }),
+  cookies: async () => ({
+    get: (name: string) => (browser.cookies.has(name) ? { value: browser.cookies.get(name) } : undefined),
+    set: (name: string, value: string) => browser.cookies.set(name, value),
+  }),
+}));
+vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
+vi.mock("@/server/desk", () => ({ accountsOpen: () => browser.open, currentAccount: async () => visitor()?.who() ?? null, getDesk: async () => visitor()!.desk() }));
+
+const actions = await import("@/app/(apply)/actions");
+const demo = await import("@/app/actions");
+const { findSession } = await import("@/server/session");
+
+let site: Site;
+let dana: ReturnType<Site["visitor"]>;
+let sam: ReturnType<Site["visitor"]>;
+let id: string;
+
+beforeAll(async () => {
+  site = await openSite();
+  browser.db = site.db;
+  dana = await site.member("dana@example.com");
+  sam = await site.member("sam@example.com");
+  id = (await dana.who())!.id;
+});
+beforeEach(() => {
+  Object.assign(browser, { open: true, visitor: dana });
+  browser.cookies.clear();
+  browser.renewed.length = 0;
+});
+
+const form = (fields: Record<string, string>) => {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  return data;
+};
+const answers = async () => (await loadDraft(site.db, id)).answers;
+const PAGES = {
+  "": () => import("@/app/(apply)/apply/page"),
+  "[step]/": () => import("@/app/(apply)/apply/[step]/page"),
+  "check/": () => import("@/app/(apply)/apply/check/page"),
+  "sign/": () => import("@/app/(apply)/apply/sign/page"),
+  "sent/[id]/": () => import("@/app/(apply)/apply/sent/[id]/page"),
+};
+const page = async (path: keyof typeof PAGES, params: Record<string, string> = {}) => {
+  const Page = (await PAGES[path]()).default as (props: object) => Promise<ReactNode>;
+  return renderToStaticMarkup(await Page({ params: Promise.resolve(params), searchParams: Promise.resolve({}) })).replaceAll("&#x27;", "'");
+};
+const step = (name: string) => page("[step]/", { step: name });
+const save = (fields: Record<string, string>) => actions.saveAnswers(null, form(fields));
+const addJob = (fields: Record<string, string>) => save({ step: "work", add: "job", ...fields });
+const useDoctor = () => expect(actions.useMadeUpDoctor()).rejects.toThrow("went to /apply/check");
+const signForm = async (change: Record<string, string> = {}) => {
+  const now = await answers();
+  return form({ typedName: now.name, password: PASSWORD, agreed: "yes", shown: shownMark(now), ...change });
+};
+
+describe("without an account", () => {
+  beforeEach(() => void (browser.visitor = null));
+
+  it("shows what to expect, and how to start", async () => {
+    const html = await page("");
+    expect(html).toContain('href="/sign-up"');
+    expect(html).toContain("This is a prototype, not a real plan.");
+    expect(html).not.toContain("<form");
+  });
+  it.each(["check/", "sign/"] as const)("asks to sign in before %s", async (path) => await expect(page(path)).rejects.toThrow("went to /sign-in?note=ended"));
+  it("asks to sign in before a question or a receipt", async () => {
+    await expect(step("npi")).rejects.toThrow("went to /sign-in?note=ended");
+    await expect(page("sent/[id]/", { id: "x" })).rejects.toThrow("went to /sign-in?note=ended");
+  });
+  it("accepts nothing", async () => {
+    const calls = [save({ step: "npi", npi: "1990000300" }), addJob({}), actions.removeJob(form({})), actions.useMadeUpDoctor(), actions.signApplication(null, form({})), actions.openFile(form({}))];
+    for (const call of calls) await expect(call).rejects.toThrow("went to /sign-in?note=ended");
+  });
+  it("is closed while accounts are", async () => {
+    browser.open = false;
+    const { default: Layout } = await import("@/app/(apply)/layout");
+    const html = renderToStaticMarkup(await Layout({ children: "the application" as ReactNode, params: Promise.resolve({}) }));
+    expect(html).toContain("Accounts are not open yet");
+    expect(html).not.toContain("the application<");
+  });
+});
+
+describe("filling it in", () => {
+  it("puts a date together from its parts, and goes on to the next open question", async () => {
+    await expect(save({ step: "npi", npi: "1990000300" })).rejects.toThrow("went to /apply/you");
+    await expect(save({ step: "you", name: " Dana Whitfield ", birthDateMonth: "05", birthDateDay: "7", birthDateYear: "1984", profession: "MD", specialty: "Surgery" })).rejects.toThrow("went to /apply/place");
+    expect(await answers()).toMatchObject({ name: "Dana Whitfield", birthDate: "1984-05-07", profession: "MD" });
+  });
+  it.each([
+    [{}],
+    [{ birthDateMonth: "02", birthDateDay: "30", birthDateYear: "1984" }],
+    [{ birthDateMonth: "05", birthDateDay: "7", birthDateYear: "84" }],
+  ])("does not make up a date from %j", async (parts) => {
+    expect(await save({ step: "you", name: "Dana Whitfield", profession: "MD", specialty: "Surgery", ...(parts as Record<string, string>) })).toEqual({
+      problems: [{ field: "birthDate", text: "Enter your date of birth, with all four digits of the year." }],
+    });
+  });
+  it("adds a job, with or without an end, and removes it again", async () => {
+    await expect(addJob({ place: "A clinic", fromMonth: "05", fromYear: "2019", still: "on", toMonth: "01", toYear: "2020" })).rejects.toThrow("went to /apply/work");
+    await expect(addJob({ place: "Another", fromMonth: "01", fromYear: "2016", toMonth: "04", toYear: "2019" })).rejects.toThrow("went to /apply/work");
+    expect((await answers()).jobs).toEqual([{ from: "2019-05", to: "present", place: "A clinic" }, { from: "2016-01", to: "2019-04", place: "Another" }]);
+    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", text: "Choose the month it ended, or say you still work there." }] });
+    await expect(actions.removeJob(form({ job: "2016-01 to 2019-04 at Another" }))).rejects.toThrow("went to /apply/work");
+    expect((await answers()).jobs).toHaveLength(1);
+  });
+  it("adds a job that was typed, whichever button was pressed", async () => {
+    await expect(save({ step: "work", place: "Typed in", fromMonth: "03", fromYear: "2012", toMonth: "04", toYear: "2014" })).rejects.toThrow("went to /apply/place");
+    expect((await answers()).jobs.map((job) => job.place)).toContain("Typed in");
+    expect(await save({ step: "work", place: "Half a job" })).toEqual({ problems: [{ field: "jobs", text: "Choose the month it started." }] });
+    await expect(save({ step: "work", place: "", fromMonth: "", fromYear: "", toMonth: "", toYear: "" })).rejects.toThrow("went to /apply/place");
+    expect((await answers()).jobs).toHaveLength(2);
+  });
+  it("tells the browser to forget the pages it keeps for its back button", async () => {
+    await expect(save({ step: "felony", felony: "no" })).rejects.toThrow("went to");
+    expect(browser.renewed).toEqual([["/(apply)", "layout"]]);
+    expect(await save({ step: "felony", felony: "maybe" })).toMatchObject({ problems: [{ field: "felony" }] });
+    expect(browser.renewed).toHaveLength(1);
+  });
+  it("ignores a step that does not exist", async () => {
+    await expect(save({ step: "everything", npi: "1" })).rejects.toThrow("went to /apply");
+    await expect(step("everything")).rejects.toThrow("not found");
+  });
+  it("does not trip over something no browser sends", async () => {
+    expect(await save({ step: "npi", npi: "19900\0" })).toMatchObject({ problems: [{ field: "npi" }] });
+    expect(await save({ step: "npi", npi: "1".repeat(10_000) })).toMatchObject({ problems: [{ field: "npi" }] });
+    const { jobs } = await answers();
+    expect(jobs.length).toBeGreaterThan(0);
+    await expect(save({ step: "work", jobs: "x" })).rejects.toThrow("went to /apply/");
+    expect((await answers()).jobs).toEqual(jobs);
+  });
+});
+
+describe("the questions on the screen", () => {
+  beforeEach(useDoctor);
+
+  it.each(STEPS.map((s) => s.id))("%s has a heading, a form, the answer so far and a way back", async (name) => {
+    const html = await step(name);
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html).toContain(`<input type="hidden" name="step" value="${name}"/>`);
+    expect(html).toContain('aria-current="step"');
+    expect(html).toMatch(/href="\/apply(\/\w+)?">Back</);
+    for (const [, inputId] of html.matchAll(/<(?:input|textarea) (?:id="([^"]+)")/g)) expect(html).toContain(`for="${inputId}"`);
+  });
+
+  it.each(QUESTIONS.map((q) => q.answer))("asks about %s in the words that get signed", async (answer) => {
+    const { id: name } = STEPS.find((s) => (s.fields as readonly string[]).includes(answer))!;
+    const text = QUESTIONS.find((q) => q.answer === answer)!.text;
+    expect(await step(name)).toContain(`<h1>${text}</h1>`);
+    const check = await page("check/");
+    expect(check).toContain(text);
+    expect(check).toContain(`href="/apply/${name}"`);
+  });
+
+  it("does not favor an answer before there is one", async () => {
+    await site.db.query("update credentialing.application_draft set answers = answers - 'felony' where account_id = $1", [id]);
+    const buttons = [...(await step("felony")).matchAll(/<button [^>]*>(?=Yes|No)/g)].map(([tag]) => /class="([^"]+)"/.exec(tag)![1]);
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toBe(buttons[1]);
+  });
+
+  it.each(STEPS.filter((s) => QUESTIONS.some((q) => q.answer === s.fields[0])).map((s) => [s.id, s.fields[0]]))("sends yes for Yes and no for No in %s", async (name, answer) => {
+    const sent = [...(await step(name)).matchAll(/<button ([^>]*)>(Yes|No)</g)].map(([, tag, word]) => [/ name="(\w+)"/.exec(tag)![1], / value="(\w+)"/.exec(tag)![1], word].join(" "));
+    expect(sent).toEqual([`${answer} yes Yes`, `${answer} no No`]);
+  });
+
+  it("asks what happened after a yes, and keeps it", async () => {
+    await expect(save({ step: "felony", felony: "yes", felonyNote: "Tax fraud in Texas in 2009." })).rejects.toThrow("went to /apply/check");
+    expect(await step("felony")).toContain(">Tax fraud in Texas in 2009.</textarea>");
+    expect(await step("limits")).not.toContain("<textarea");
+  });
+
+  it("asks about a gap by its months, and not when there is none", async () => {
+    expect(await step("work")).toMatch(/What did you do from \w+ \d{4} to \w+ \d{4}\?/);
+    const { jobs } = await answers();
+    const between = { place: "In between", fromMonth: jobs[1].to.slice(5), fromYear: jobs[1].to.slice(0, 4), toMonth: jobs[0].from.slice(5), toYear: jobs[0].from.slice(0, 4) };
+    await expect(addJob({ ...between, gapNote: "I looked after a parent then." })).rejects.toThrow("went to /apply/work");
+    expect(await step("work")).not.toContain("What did you do from");
+    expect((await answers()).gapNote).toBe("");
+  });
+
+  it("keeps a sentence about a gap that was typed beside a job", async () => {
+    await expect(addJob({ place: "Long ago", fromMonth: "01", fromYear: "2009", toMonth: "02", toYear: "2010", gapNote: "I looked after a parent then." })).rejects.toThrow("went to /apply/work");
+    expect(await answers()).toMatchObject({ gapNote: "I looked after a parent then." });
+    expect(await addJob({ place: "Longer ago", fromMonth: "01", gapNote: "My number is 123-45-6789, really." })).toMatchObject({ problems: [{ field: "jobs" }] });
+    expect(await answers()).toMatchObject({ gapNote: "I looked after a parent then." });
+  });
+
+  it.each<[string, object | null, string]>([
+    ["1990000300", null, "is not a number that anyone can have"],
+    ["1234567893", null, "We could not look this number up"],
+    ["1234567893", { npi: "1234567893", outcome: "down", answer: null }, "did not answer"],
+    ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: false } }, "has nobody with the number"],
+    ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: true } }, "Is this you?"],
+  ])("says what came of looking up %s: %j", async (npi, registry, words) => {
+    await site.db.query("update credentialing.application_draft set registry = $2::text::jsonb, answers = answers || jsonb_build_object('npi', $3::text) where account_id = $1", [id, registry && JSON.stringify(registry), npi]);
+    expect(await step("you")).toContain(words);
+  });
+
+  it("shows nothing to sign while a question is open", async () => {
+    await site.db.query("update credentialing.application_draft set answers = answers - 'drugs' where account_id = $1", [id]);
+    expect(await page("check/")).toContain("Something is still open: Illegal drugs.");
+    expect(await page("check/")).not.toContain('href="/apply/sign"');
+    await expect(page("sign/")).rejects.toThrow("went to /apply/check");
+    expect(await page("")).toContain("10 of 11 parts are done.");
+  });
+});
+
+describe("signing and after", () => {
+  it("shows the statement and the whole form that gets signed", async () => {
+    await useDoctor();
+    const html = await page("sign/");
+    expect(html).toContain(STATEMENT.says);
+    expect(html).toContain(STATEMENT.agrees);
+    expect(html).toContain("Not signed yet.");
+    for (const { text } of QUESTIONS) expect(html).toContain(text);
+    expect(html).toContain(shownMark(sampleAnswers(dayIn(new Date()))));
+  });
+
+  it("says what is wrong and keeps the answers", async () => {
+    await useDoctor();
+    expect(await actions.signApplication(null, await signForm({ agreed: "" }))).toMatchObject({ ok: false, error: expect.stringContaining("Tick the box") });
+    expect(await actions.signApplication(null, await signForm({ shown: "x" }))).toMatchObject({ ok: false });
+    expect(await loadSigned(site.db, id)).toEqual([]);
+  });
+
+  describe("once it is signed", () => {
+    let caseId: string;
+    let workspaceId: string;
+    beforeAll(async () => {
+      browser.visitor = dana;
+      await useDoctor();
+      await expect(actions.signApplication(null, await signForm())).rejects.toThrow("went to /apply/sent/application-");
+      [{ caseId, workspaceId }] = await loadSigned(site.db, id);
+    });
+    const copy = async () => (await import("@/app/(apply)/apply/sent/[id]/copy/route")).GET(new Request("https://desk.example"), { params: Promise.resolve({ id: caseId }) });
+
+    it("gives a receipt and a copy to keep", async () => {
+      const html = await page("sent/[id]/", { id: caseId });
+      expect(html).toContain("Signed by Robin Ashby");
+      expect(html).toContain("It is still exactly what you signed");
+      const answer = await copy();
+      expect(answer.headers.get("content-disposition")).toMatch(/^attachment; filename="application-\d{4}-\d\d-\d\d\.txt"$/);
+      expect(answer.headers.get("cache-control")).toBe("private, no-store");
+      const [{ document, hash }] = await loadSigned(site.db, id);
+      expect(await answer.text()).toContain(document);
+      expect(await (await copy()).text()).toContain(hash);
+      expect(await page("")).toContain(`href="/apply/sent/${caseId}"`);
+    });
+
+    it("opens the file as the applicant, or as the plan", async () => {
+      await expect(actions.openFile(form({ application: caseId, as: "applicant" }))).rejects.toThrow(`went to /cases/${caseId}`);
+      expect(await findSession()).toMatchObject({ workspaceId, owned: true, person: { id: caseId, role: "applicant" } });
+      await expect(actions.openFile(form({ application: caseId, as: "plan" }))).rejects.toThrow(`went to /cases/${caseId}`);
+      expect(await findSession()).toMatchObject({ person: { id: "nora" } });
+    });
+
+    it("stays closed to everyone else, even with the right cookie", async () => {
+      browser.cookies.set("desk_workspace", workspaceId);
+      expect(await findSession()).not.toBeNull();
+      for (const other of [sam, null]) {
+        browser.visitor = other;
+        expect(await findSession()).toBeNull();
+        expect((await copy()).status).toBe(404);
+      }
+      browser.visitor = sam;
+      await expect(page("sent/[id]/", { id: caseId })).rejects.toThrow("not found");
+      await expect(actions.openFile(form({ application: caseId }))).rejects.toThrow("went to /apply");
+      expect(browser.cookies.get("desk_person")).toBeUndefined();
+    });
+
+    it("cannot be started over, and the sample files open beside it", async () => {
+      browser.cookies.set("desk_workspace", workspaceId);
+      await expect(demo.startOver()).rejects.toThrow("went to /queue");
+      expect(browser.cookies.get("desk_workspace")).toBe(workspaceId);
+      expect(await loadSigned(site.db, id)).toHaveLength(1);
+      await expect(demo.openDemo()).rejects.toThrow("went to /queue");
+      expect(browser.cookies.get("desk_workspace")).not.toBe(workspaceId);
+      expect(await findSession()).toMatchObject({ owned: false });
+    });
+
+    it("offers the right ways out of the desk", async () => {
+      const { default: Layout } = await import("@/app/(desk)/layout");
+      const frame = async () => renderToStaticMarkup(await Layout({ children: null, params: Promise.resolve({}) }));
+      browser.cookies.set("desk_workspace", workspaceId);
+      expect(await frame()).toContain("Back to your application");
+      expect(await frame()).not.toContain("Start over with fresh files");
+      expect(await frame()).not.toContain("made up");
+      browser.cookies.set("desk_workspace", await createWorkspace(site.db, null));
+      expect(await frame()).toContain("Start over with fresh files");
+      expect(await frame()).not.toContain("Back to your application");
+    });
+
+    it("shows the applicant their own words, and no sample to send", async () => {
+      await expect(actions.openFile(form({ application: caseId, as: "plan" }))).rejects.toThrow();
+      const asked = form({ caseId, message: "Please send a copy of your license." });
+      asked.append("line", `license:${caseId}-place`);
+      expect(await demo.askApplicant(null, asked)).toMatchObject({ ok: true });
+      await expect(actions.openFile(form({ application: caseId, as: "applicant" }))).rejects.toThrow();
+      const { default: Case } = await import("@/app/(desk)/cases/[id]/page");
+      const html = renderToStaticMarkup(await Case({ params: Promise.resolve({ id: caseId }), searchParams: Promise.resolve({}) }));
+      expect(html).toContain("Please send a copy of your license.");
+      expect(html).toContain("You will be able to send it here.");
+      expect(html).toContain("Filled in and signed on this site.");
+      expect(html).not.toMatch(/Send the sample document|Sample\. Made up/);
+    });
+  });
+});
+
+it("has something to say for every step", async () => {
+  await useDoctor();
+  const titles = await Promise.all(STEPS.map(async ({ id: name }: { id: StepId }) => /<h1>([^<]+)/.exec(await step(name))![1]));
+  expect(new Set(titles).size).toBe(STEPS.length);
+});

@@ -37,7 +37,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
           <summary className="text-pen">Where this rule comes from</summary>
           <ul className="mt-2 space-y-2">
             {requirement.rules.map((rule) => (
-              <li key={rule.cite} className="max-w-[62ch]">
+              <li key={rule.text} className="max-w-[62ch]">
                 {rule.text}{" "}
                 <span className="text-soft">
                   {rule.cite} ({rule.strength})
@@ -60,7 +60,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
           <div key={letter.id}>
             <h3>{letter.title}</h3>
             <p className="mb-2 text-soft">Received {longDate(letter.receivedOn)}. This is what they told us. It is not proof.</p>
-            <Paper document={letter} readings={[]} />
+            <Paper document={letter} readings={[]} typed={false} />
           </div>
         ))}
 
@@ -91,7 +91,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
                       <td className={`py-1 pr-3 font-semibold ${usable(r) ? "" : "text-flag line-through"}`}>{pretty(r.value)}</td>
                       <td className="py-1 text-sm">
                         <q className={usable(r) ? "quoted" : ""}>{r.quote}</q>
-                        {r.readBy === "person" && <span className="ml-2 text-pen">Read by {name(r.reader)}</span>}
+                        {r.readBy === "person" && <span className="ml-2 text-pen">{r.reader === caseId ? "Typed" : "Read"} by {name(r.reader)}</span>}
                       </td>
                     </tr>
                   ))}
@@ -101,7 +101,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
               <details className="mt-3" open={missing.length > 0}>
                 <summary className="text-pen">See the whole document</summary>
                 <div className="mt-2">
-                  <Paper document={document} readings={readings.filter((r) => r.grounded)} />
+                  <Paper document={document} readings={readings.filter((r) => r.grounded)} typed={readings.some((r) => r.reader === caseId)} />
                 </div>
               </details>
             </div>

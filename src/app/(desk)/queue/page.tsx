@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { loadFiles } from "@/db/load";
-import { longDate } from "@/domain/dates";
+import { dayIn, longDate } from "@/domain/dates";
 import { cannotDecide } from "@/domain/decide";
 import { REASON_NAMES, due, fullName, nextSteps, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation } from "@/domain/evaluate";
@@ -18,7 +18,7 @@ interface Item {
 
 export default async function QueuePage() {
   const { db, workspaceId, person, people, now } = await getStaffSession();
-  const today = now.toISOString().slice(0, 10);
+  const today = dayIn(now);
   const items: Item[] = (await loadFiles(db, workspaceId))
     .map((file) => ({ file, state: evaluate(file, today) }))
     .sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));

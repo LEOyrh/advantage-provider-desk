@@ -54,6 +54,17 @@ Oklahoma requires its own registration to prescribe controlled drugs, from the s
 | Current documentation at least every 3 years | Federal (CMS manual) | Medicare Managed Care Manual, ch. 6, §70 |
 | On-site assessment when the facility is not accredited. Plans commonly accept a recent CMS or state survey instead | NCQA, Practice | CR 7, Element A; Network Health policy n00265 |
 
+## Signing on a screen
+
+| Rule | Strength | Source |
+|---|---|---|
+| An electronic signature counts where a law requires a signature | State | 12A O.S. 15-107 |
+| Only when both sides agreed to do it electronically | State | 12A O.S. 15-105(b) |
+| It belongs to the person whose act it was. How well the sign-in works is one way to show that | State | 12A O.S. 15-109 |
+| A record that the signer cannot store or print does not hold against them | State | 12A O.S. 15-108(c) |
+
+These four are from Oklahoma's Uniform Electronic Transactions Act, read in the [legislature's text of Title 12A](https://oklegislature.gov/OK_Statutes/CompleteTitles/os12A.pdf) in December 2026. Whether it or the federal law on electronic signatures governs here is a question for counsel.
+
 ## Exclusions, preclusion and opt-out
 
 | Rule | Strength | Source |

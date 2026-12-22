@@ -1,20 +1,20 @@
 # Commands
 
-Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. Nothing else in a browser writes to the database. The code is in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
+Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. [Accounts](../architecture/accounts.md) and [applications](../product/applying.md) have their own code. Nothing else in a browser writes to the database. The commands are in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
 
-Each returns either a message for the person, or a reason it was refused. Every one is refused when the role is wrong, the file does not exist, an applicant names a file that is not theirs, or the text contains a Social Security number. Those are left out below.
+Each returns either a message for the person, or a reason it was refused. Every one is refused when the role is wrong, the file does not exist, an applicant names a file that is not theirs, the text contains a Social Security number, or the desk has had 2,000 changes. Those are left out below.
 
 ## On a file
 
 ### runChecks
 
-Asks a source about one line, or about every line that is waiting.
+Asks a source about one line, or about every line that is waiting. When the NPI number can belong to a real person, it asks the real registry and leaves the simulated sources alone.
 
 | | |
 |---|---|
 | Who | Coordinator |
 | Writes | A `source_check` for each question |
-| Refused when | Nothing is waiting for a source, or the file is decided |
+| Refused when | Nothing is waiting for a source, or the file is decided. The desk has asked the real registry 60 times |
 
 ### checkByHand
 
@@ -34,7 +34,7 @@ Reads a value the AI missed or got wrong.
 |---|---|
 | Who | Coordinator |
 | Writes | A `reading`. The AI's stays |
-| Refused when | The words are not in the document, do not show the value, or the value is in a form the rules cannot use. The value is a list |
+| Refused when | The words are not in the document, do not show the value, or show another one beside it. The value is in a form the rules cannot use, or is a list. The applicant typed and signed the document |
 
 ### reviewLine
 

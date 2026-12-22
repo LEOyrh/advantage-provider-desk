@@ -26,21 +26,44 @@ const NEVER = "Date.now() < 0";
 
 const BREAKS: Break[] = [
   ...inFile("src/domain/ground.ts", [
+    ["take a range of years for a date", "const DATE = /(?<!\\d)\\d{4}-(?:0[1-9]|1[0-2])", "const DATE = /\\d{4}-\\d{2}"],
     ["accept a quote that is not in the document", "!squash(document).includes(quote)", "false"],
     ["ignore short numbers, the bug from the first AI run", "said.has(word) || JOINERS", "word.length < 3 || said.has(word) || JOINERS"],
     ["accept a date the quote does not show", "every((date) => stated.has(date))", "every(() => true)"],
     ["accept yes when the quote says no", "return words(quote).includes(reading.value.toLowerCase())", "return true"],
   ]),
   ...inFile("src/domain/fields.ts", [
-    ["use a date in any form", "date: { fits: isDate,", "date: { fits: () => true,"],
-    ["use an amount in any form", "money: { fits: (v: string) => /^\\$?(\\d+|\\d{1,3}(,\\d{3})+)$/.test(v)", "money: { fits: () => true"],
-    ["take a yes from the wrong question", "(known.about === undefined || known.about.test(quote))", "true"],
+    ["take a yes from the wrong question", "if (!words) return false;", "if (!words) return true;"],
+    ["take a no that answers the next question", "found.size === 1 && found.has(plain(value))", "found.has(plain(value))"],
     ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],
+  ]),
+  ...inFile("src/domain/ssn.ts", [
+    ["store a Social Security number in raised digits", 'text.normalize("NFKC")', "text"],
+    ["store a Social Security number in groups of another size", " || makesNine(plain)", ""],
+    ["store a Social Security number that ends like a year", "SSN.test(plain) || ", ""],
+    ["store a Social Security number in Arabic digits", '.replace(/\\p{Nd}/gu, (digit) => (/[0-9]/.test(digit) ? digit : "0"))', ""],
+  ]),
+  ...inFile("src/domain/dates.ts", [["date an evening signature tomorrow", 'timeZone: "America/Chicago"', 'timeZone: "UTC"']]),
+  ...inFile("src/domain/application.ts", [
+    ["let a name add lines to the application", 'if (/[\\p{Cc}\\u2028\\u2029]/u.test(text)) return "Write this on one line.";', ""],
+    ["take a Social Security number on the application", "hasSsn(text) ?", "false ?"],
+    ["take a real NPI number for a made-up one", "% 10 === 0", "% 10 === 11"],
+    ["skip the question about a gap", "return gaps.length > 0 ? note(", "return false ? note("],
+    ["keep a reason that was given for another gap", "gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today))", "true"],
+    ["store characters that nobody can see", 'text.replace(/[\\p{Cf}\\u115f\\u1160\\u2800\\u3164\\uffa0]/gu, "")', "text"],
+    ["store a gap that can pass for the space in front of an answer", '.replace(/\\p{Zs}+/gu, " ")', ""],
+    ["sign with a sentence after the name", '.replace(TITLES, "")', '.replace(/,.*$/, "")'],
+    ["sign with a drawing after the name", "(typed === name || NAME.test(typed)) && ", ""],
+    ["take a job that started in the year 201", "job.from < EARLIEST_JOB", "false"],
+    ["take a yes about discipline without a word on what happened", 'a.discipline === "yes" ? note(', "false ? note("],
+    ["take a job that ends before it starts", "job.to < job.from", "false"],
   ]),
   ...inFile("src/domain/policy.ts", [
     ["let a facility in without a license", 'new Set(["license", "facility_license", "medicare_agreement"])', 'new Set(["license"])'],
     ["explain a board action away", 'board_action: ["for_committee"]', 'board_action: ["explained", "for_committee"]'],
     ["explain away a license that is not in effect", 'not_in_effect: ["for_committee"]', 'not_in_effect: ["explained", "for_committee"]'],
+    ["explain a felony away", 'declared: ["for_committee"]', 'declared: ["explained", "for_committee"]'],
+    ["keep lost privileges from the committee", '  declared: "Action against a license, lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",\n', ""],
     ["keep federal tort cover from the committee", '  tort_cover: "Federal tort cover in place of a policy.",\n', ""],
     ["let a coordinator explain cover below the minimum", 'low_cover: ["for_committee"]', 'low_cover: ["explained", "for_committee"]'],
     ["keep the tribal exemption from the committee", '  license_exemption: "A license from another state, used under the tribal health program exemption.",\n', ""],
@@ -58,6 +81,9 @@ const BREAKS: Break[] = [
     ["ignore a different name in the Data Bank", "if (!knownAs(answer.name, subject)) add(", `if (${NEVER}) add(`],
     ["pass a discipline answer that lists nothing at all", 'if (!answer.actions) unclear("It does not say whether any board has acted.");', ""],
     ["overlook discipline the application left out", "if (shown && !saidYes)", `if (${NEVER})`],
+    ["overlook a felony the applicant reports", 'if (said) add("declared",', `if (${NEVER}) add("declared",`],
+    ["wait for a board before the committee hears of discipline", 'if (said) add("declared",', 'if (said && field !== "discipline_disclosed") add("declared",'],
+    ["see only the first gap in the work history", "else for (const gap of gaps) add(", "else for (const gap of gaps.slice(0, 1)) add("],
     ["overlook discipline only the applicant reports", "if (!shown && saidYes)", `if (${NEVER})`],
     ["put Data Bank content in a finding", '"Open the result to read what it says."', "answer.actions![0].text"],
     ["accept checks of any age", "age > requirement.maxAgeDays)", "age > 99999)"],
@@ -118,6 +144,11 @@ const BREAKS: Break[] = [
     ["add nothing to a file that is already open", 'check.outcome === "answered" && fingerprintOf(', 'check.outcome === "down" && fingerprintOf('],
   ]),
   ...inFile("src/server/commands.ts", [
+    ["let the plan change an answer the applicant typed", "file.readings.some((r) => r.documentId === document.id && r.reader === caseId)", "false"],
+    ["ask the registry without end", '(await mayAskRegistry(ctx.db, ctx.workspaceId)) ? askRegistry(row.npi) : "too often"', "askRegistry(row.npi)"],
+    ["ask the registry about a line it knows nothing of", "if (!wanted) return null;", "if (!line) return null;"],
+    ["let one desk fill the database", "must(await mayChange(tx, ws), ", "must(true, "],
+    ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
     ["let any role run any command", "must(roles.includes(ctx.person.role)", "must(true"],
     ["let an applicant into someone else's file", 'ctx.person.role !== "applicant" || ctx.person.caseId === caseId', "true"],
     ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
@@ -125,27 +156,78 @@ const BREAKS: Break[] = [
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
     ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
     ["sign evidence nobody looked at", "must(input.fingerprint === hash", "must(true"],
-    ["store a Social Security number typed one digit at a time", "|\\d([^\\p{L}\\d]+\\d){8}", ""],
     ["settle a problem in a way it does not allow", "must(finding.settledBy.includes(input.outcome)", "must(true"],
     ["take a person's reading without a quote", "must(isGrounded(document.body, reading)", "must(true"],
     ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
-    ["store a Social Security number", "must(!SSN.test(clean.normalize(\"NFKC\"))", "must(true"],
-    ["store a Social Security number in full-width digits", 'clean.normalize("NFKC")', "clean"],
+    ["store a Social Security number", "must(!hasSsn(clean)", "must(true"],
     ["open a Data Bank result to compliance", '["coordinator", "medical_director", "committee_chair"], async ({ state, log })', '["coordinator", "medical_director", "committee_chair", "compliance"], async ({ state, log })'],
     ["ask the applicant about a Data Bank result", "!line.requirement.restricted &&\n", ""],
     ["ask the monthly questions from the wrong file", ' && f.record.reason !== "monitoring").at(-1)', ").at(-1)"],
     ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
     ["keep new owners out of the profile", 'await insert(tx, "owner", added.map(', 'await insert(tx, "owner", added.slice(0, 0).map('],
   ]),
-  ...inFile("src/app/actions.ts", [["forget the address when someone starts over", "session.workspaceId, await visitorMark()", "session.workspaceId, null"]]),
+  ...inFile("src/app/actions.ts", [
+    ["forget the address when someone starts over", "session.workspaceId, await visitorMark()", "session.workspaceId, null"],
+    ["throw away what someone signed by starting over", 'if (session.owned) redirect("/queue");', ""],
+  ]),
   ...inFile("src/server/workspace.ts", [
     ["let starting over get around the limit", "  return createWorkspace(db, openedFrom);", "  return createWorkspace(db, null);"],
     ["let one address fill the demo", " && n.same < LIMITS.fromOneAddressADay", ""],
     ["let everyone in at once", " && n.recent < LIMITS.fromEveryoneAMinute", ""],
     ["take away a copy someone is using", "last_used_at < now() - interval '1 day' and id in", "id in"],
+    ["sweep away what someone signed", "where account_id is null and (last_used_at", "where (last_used_at"],
+    ["sign on a made-up day", "now: row.accountId ? new Date() : ", "now: "],
+    ["let signed applications take the place of visitors", "from credentialing.workspace where account_id is null`", "from credentialing.workspace`"],
     ["look up a cookie that is not an id", "/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)", "true"],
   ]),
+  ...inFile("src/server/applications.ts", [
+    ["store an answer that has a problem", "for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });", ""],
+    ["undo what someone corrected about themselves", "(another || next[field] === \"\")", "true"],
+    ["ask the registry about a made-up number", "!couldBeReal(npi) || alreadyKnown ? null", "alreadyKnown ? null"],
+    ["let one account keep the registry busy", "lookups > MOST.lookups ?", "false ?"],
+    ["take the number of an organization", "if (reply?.outcome === \"organization\") return", `if (${NEVER}) return`],
+    ["say that the registry did not answer when nobody asked it", "lookups > MOST.lookups ? null :", "lookups > MOST.lookups ? ({ outcome: \"down\" } as const) :"],
+    ["date the registry's answer on the day of the signature", "checkedOn: registry.askedOn", "checkedOn: today"],
+    ["sign with a question still open", "if (open) return `One", "if (Date.now() < 0) return `One"],
+    ["sign answers that changed after they were shown", "if (shownMark(draft.answers) !== input.shown)", `if (${NEVER})`],
+    ["sign without agreeing to sign on screen", "if (!input.agreed)", `if (${NEVER})`],
+    ["sign with somebody else's name", "if (!sameName(typedName, draft.answers.name))", `if (${NEVER})`],
+    ["sign after being signed out", "if (!(await stillSignedIn(tx, account)))", `if (${NEVER})`],
+    ["sign questions that changed after they were shown", ", printForm(formOf(answers, null))]", "]"],
+    ["store what nobody can see because the registry said it", "answers: tidy(next, today), registry", "answers: next, registry"],
+    ["take a list of jobs from a field on a form", 'field !== "jobs" && ', ""],
+    ["sign without the password", "if (entered.stop) return entered.stop as { ok: false; error: string };", ""],
+    ["sign twice with two taps", "if (problem) return { ok: false, error: problem };", ""],
+    ["let one account send applications without end", "if (sent >= MOST.applications)", `if (${NEVER})`],
+    ["send two applications for one NPI number", "if (await alreadySent(tx, account.id, draft.answers.npi))", `if (${NEVER})`],
+    ["call a changed application intact", "intact: sha256(signed) === hash", "intact: true"],
+    ["show one account what another has signed", "where account_id = $1 order by signed_at desc", "where $1::text is not null order by signed_at desc"],
+    ["show a signature as a wrong password", "  await writeEvent(desk.db, \"password_confirmed\"", "  if (Date.now() < 0) await writeEvent(desk.db, \"password_confirmed\""],
+    ["leave the registry's answer off the file", "if (registry?.npi === answers.npi) {", `if (${NEVER}) {`],
+  ]),
+  ...inFile("src/sources/registry.ts", [
+    ["take an error from the registry for an answer", "if (!response.ok) return { outcome: \"down\" };", "if (!response.ok) return { outcome: \"answered\", answer: { found: false }, facts: null };"],
+  ]),
+  ...inFile("src/server/session.ts", [
+    ["open somebody's own desk to anyone with its number", "if (workspace.accountId !== null && workspace.accountId !== (await currentAccount())?.id) return null;", ""],
+  ]),
+  ...inFile("src/components/apply-form.tsx", [
+    ["make no look chosen before anyone chose", "choice(value === \"no\" && !yes)", "choice(value !== \"yes\")"],
+    ["send a yes for a no", "name={name} value=\"no\"", "name={name} value=\"yes\""],
+  ]),
+  ...inFile("src/app/(apply)/actions.ts", [
+    ["lose a job that was typed beside the other button", " || JOB_FIELDS.some((name) => field(form, name) !== \"\")", ""],
+    ["show an old answer after the back button", "  revalidatePath(\"/(apply)\", \"layout\");\n", ""],
+  ]),
+  ...inFile("src/app/(apply)/apply/sent/[id]/copy/route.ts", [["leave the form out of the copy", "[signed.document, ", "["]]),
+  ...inFile("src/app/(apply)/layout.tsx", [
+    ["show the application while accounts are closed", "{accountsOpen() ? ", "{accountsOpen() || true ? "],
+  ]),
+  ...inFile("db/migrations/005_application.sql", [
+    ["change an application after it was signed", "before update or delete on signed_application for each row", "before update or delete on signed_application for each row when (false)"],
+  ]),
   ...inFile("src/server/accounts.ts", [
+    ["take a Social Security number as somebody's name", "if (hasSsn(name))", `if (${NEVER})`],
     ["let someone guess one password forever", "account > LIMITS.triesPerAccount || ", ""],
     ["let one address try every account", " || address > LIMITS.triesPerAddress", ""],
     ["let slow guessing go on for good", "wrong > LIMITS.wrongInARow ? LOCKED : ", ""],
@@ -180,8 +262,8 @@ const BREAKS: Break[] = [
     ["stay signed in when nobody is there", " and last_seen_at > now() - make_interval(mins => $2::int)", " and $2::int > 0"],
     ["keep every old session", "where expires_at < now() or last_seen_at < now() - make_interval(mins => $1::int)", "where $1::int < 0"],
     ["keep people who never confirmed", "where not email_confirmed and created_at", "where false and created_at"],
-    ["delete an account without its password", "return refusal(\"That is not your password.\");", ""],
-    ["guess a password at the delete button", "const { tried, stop } = await countTry(desk, mark);\n  if (stop) return stop;\n  try {\n    await desk.auth.api.verifyPassword", "const { tried } = await countTry(desk, mark);\n  try {\n    await desk.auth.api.verifyPassword"],
+    ["delete an account without its password", "return { ...counted, stop: refusal(\"That is not your password.\") };", "return counted;"],
+    ["guess a password at the delete button", "if (counted.stop) return counted;\n  try {\n    await desk.auth.api.verifyPassword", "try {\n    await desk.auth.api.verifyPassword"],
     ["guess a password at the link in the email", "const { tried, stop } = await countTry(desk, mark);\n  if (stop) return stop;\n  let entered", "const { tried } = await countTry(desk, mark);\n  let entered"],
     ["show wrong guesses as nothing", "(what <> 'sign_in_tried' or not exists (", "(what <> 'sign_in_tried' and not exists ("],
     ["push a sign-in off the list by guessing", "partition by what in ('sign_in_tried', 'refused', 'sign_up_asked', 'reset_asked') order", "order"],
@@ -260,7 +342,7 @@ const BREAKS: Break[] = [
   ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
   ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
   ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
-  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.4.1", "## 0.2.9"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.5.0", "## 0.2.9"]]),
   ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
   ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
   ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),
@@ -291,20 +373,22 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
-const RULES = ["cost", "evaluate", "answers", "extraction"];
+const RULES = ["application", "cost", "evaluate", "answers", "extraction"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages"];
+const APPLYING = ["applications", "signing", "apply"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, ACCOUNTS, DOCS];
-const first = (file: string) => (file.startsWith("src/domain") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [RULES, DATABASE, APPLYING, ACCOUNTS, DOCS];
+const first = (file: string) => (file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
+/** One red test is enough, so a run stops there. */
 async function runTests(cwd: string, only: string[]) {
   const report = path.join(cwd, ".vitest/json/output.json");
   rmSync(report, { force: true }); // an old report must never stand in for a run that crashed
   await new Promise((done, fail) => {
-    const run = spawn(process.execPath, [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "run", ...only, "--reporter=json", "--maxWorkers=2"], { cwd, stdio: "ignore" });
+    const run = spawn(process.execPath, [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "run", ...only, "--reporter=json", "--maxWorkers=2", "--bail=1"], { cwd, stdio: "ignore" });
     run.on("exit", done).on("error", fail);
   });
   const { numTotalTests, testResults } = JSON.parse(readFileSync(report, "utf8")) as Report;
@@ -337,13 +421,13 @@ async function main() {
         for (const part of new Set([first(file), ...PARTS])) {
           if (failed.length > 0) break;
           const result = await runTests(lane, part);
-          // A file that no longer loads would also go red, and that would prove nothing.
-          if (result.total !== whole.get(part)) throw new Error(`"${what}" stopped the tests from loading.`);
           failed = result.failed;
+          // A file that no longer loads would also go red, and that would prove nothing. It has no failing test of its own.
+          if (failed.length === 0 && result.total !== whole.get(part)) throw new Error(`"${what}" stopped the tests from loading.`);
         }
         writeFileSync(target, original);
         if (failed.length === 0) unnoticed.push(`${what} (${file})`);
-        console.log(failed.length === 0 ? `MISSED  ${what}` : `caught  ${what}\n        by: ${failed.slice(0, 2).join(" / ")}${failed.length > 2 ? ` and ${failed.length - 2} more` : ""}`);
+        console.log(failed.length === 0 ? `MISSED  ${what}` : `caught  ${what}\n        by: ${failed[0]}`);
       }
     }),
   );

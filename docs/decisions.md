@@ -22,7 +22,7 @@ The model copies values and must quote the words they came from. It cannot set a
 
 A reading counts only if its quote is in the document and the quote shows the value. It also has to be in a form the rules can use: "June 30, 2027" compared as text would never expire. Both are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
 
-**Cost:** it is strict. In the recorded run it refused one correct value out of 158, and a person had to read that one. It also cannot tell whether a real quote was taken from the wrong place on the page. The person who reviews the line is there for that.
+**Cost:** it is strict. In the recorded run it refused one correct value out of 182, and a person had to read that one. It also cannot tell whether a name or number was taken from the wrong place on the page. The person who reviews the line is there for that.
 
 ### 4. No "review all" button
 
@@ -70,6 +70,18 @@ A [library](https://better-auth.com) inside the app hashes passwords and makes s
 
 **Cost:** the limits on guesses, the idle sign-out and the log are ours to write and to keep right. A hosted service brings its own. A plan with its own sign-in would use that for staff.
 
+### 12. A signed application gets a desk of its own
+
+Each account has one desk, with the plan's made-up staff and only what that person sent in. The visitor can sit on both sides of it. Everything behind it is the same code as for the sample files, so a typed application goes through the same rules, reviews and decision.
+
+**Cost:** nobody at a plan sees all applicants at once. A real version has one desk for the plan, and staff who sign in to it.
+
+### 13. Nothing is made up about a real person
+
+A number that passes the NPI check digit can belong to somebody. The real registry is asked about it, and the simulated boards and lists are not.
+
+**Cost:** a file with a real number cannot be finished in this prototype. A made-up number shows the whole path.
+
 ## Assumptions
 
 | Assumption | Why it matters | Who can confirm it |
@@ -90,8 +102,8 @@ A [library](https://better-auth.com) inside the app hashes passwords and makes s
 | Site visits by the plan | They can stand in for a lapsed accreditation, and need their own form and visitor | One more kind of evidence on the accreditation line |
 | Closing a file nobody finishes | An applicant who never answers, or withdraws, stays in the queue | An end state that is not a decision, with its own notice |
 | The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
-| Sign-in for staff | The demo lets you act as anyone, which shows the roles better. Real use needs it first | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
-| Live source checks | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
+| Sign-in for staff | You can act as anyone, which shows the roles better. Real use needs it first | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
+| Live source checks, apart from the NPI registry | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
 | Live AI calls on the public site | An open page that spends money on every visit is a bad idea. The recorded output is real, mistakes included | Call the same [extract.ts](../src/extraction/extract.ts) when a document arrives |
 | Uploading and scanning documents | Text samples were enough to test the reading and checking | [Storage, virus scanning, text recognition](version-2/design.md#reading-real-documents), and quotes tied to a spot on the page |
 | Sending letters | The deadlines are tracked, the letters are not sent | Templates approved by Compliance, and certified mail for some of them |

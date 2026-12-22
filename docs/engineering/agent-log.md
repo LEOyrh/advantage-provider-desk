@@ -66,6 +66,16 @@ It also broke 18 safeguards that were not on the script's list. No test noticed 
 
 **How it was checked.** Tests first again: of 41 new ones, 35 failed on the old code. They try every way an answer can fall short on every line of every sample file, instead of one example each. The reviewer's breaks joined the script's list, together with new ones for each new safeguard.
 
+## A fourth one: the yes that could be turned into a no
+
+**What happened.** The application asks seven yes or no questions, one below the other. When a person corrects a reading, they copy the words that show it. The check wanted two things in those words: the question, and the answer. So someone could copy from "Do you prescribe controlled drugs? Yes" down to the "No" of the next question, and call it a no. That takes two lines off the file, and the file could be approved without them. Every release before 0.5.0 had it.
+
+**How it showed up.** An agent that had not written the code was told to break in. Every test was green. The list of safeguards to break had one for a yes from the wrong question, and none for a quote with two answers.
+
+**The change.** The agent sent a fix for yes and no: take the first answer after the question. The same hole was open for dates and amounts, where the day a license was issued could pass for the day it ends. So the rule became wider. A value counts only right after the words that introduce it, with no other one behind it. The AI's readings go through the same rule.
+
+**How it was checked.** One example would have proved one example. The new test takes all 50 sample documents and tries every run of lines as a quote, for every date, amount, state, yes and no on the page. Only the true value may come out, and it has to come out. Nine older tests failed at first. Seven of those had changed a value and left the quote as it was, which is what the new rule refuses, so their quotes were corrected.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

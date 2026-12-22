@@ -2,6 +2,49 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.5.0
+
+December 22, 2026
+
+**Added**
+
+- [A guided application](product/applying.md) for doctors and nurse practitioners. It asks one thing at a time, saves each answer, and finds a gap in the work history while it can still be explained.
+- The real NPI registry fills in the name, specialty and city. It is asked only about a number that can belong to a real person, and no simulated source is.
+- Signing, with a password. The signed form cannot be changed, and you can download a copy.
+- A desk for each account. The signed form arrives there as a file, and you can open it as yourself or as the plan.
+- Questions about lost privileges, felonies, limits on the work and illegal drugs. A yes goes to the committee.
+- A button that fills everything in for a doctor who does not exist.
+
+**Changed**
+
+- A training check counts for 180 days, and then it is done again. It had no last day before.
+- The sample applications have the new questions too, so the model read them again: 182 values, none wrong.
+- Dates follow the day in Oklahoma. After six in the evening, a check used to carry tomorrow's date.
+
+**Fixed before it went live**
+
+A reviewer who had not written the code went through it with every test green. Among what it found:
+
+- A yes about discipline reached the committee only after a board had answered. For a real person no board is asked here, so it never would have.
+- Two quick taps answered two questions. The second one could be about a felony.
+- Only the first gap in a work history was noticed. A second one went through without a question.
+- A job written as "Lakeside Clinic (2019-2021)" made the form disagree with itself, because the years looked like a date.
+- The reason for one gap stayed when a new job turned it into another gap.
+- A job that was typed but not added was lost when the other button was pressed.
+- The registry's answer carried the day of the signature and not the day it was asked.
+
+A second reviewer was told to break in, and could not reach anyone else's application. It did find ten other things:
+
+- **A coordinator could turn a yes into a no.** The check wanted the question and a "No" in the same quote. A quote that ran on to the next answer had both. Every release before this one had it. A value now counts only when it comes right after the words that introduce it, and an answer an applicant typed can no longer be read again by anyone.
+- You could sign as "Robin Ashby, who agrees to nothing". Everything after a comma was ignored.
+- After signing, the real NPI registry could be asked without end.
+- A Social Security number got in when it was grouped as 12 345 6789, written in Arabic digits, or typed as the name on an account.
+- One desk could fill the log. It now stops at 2,000 changes.
+- A new password, set while someone else was signing, did not stop that signature.
+- Four smaller ones: hidden characters from the registry, wide spaces, a form field that no browser sends, and a signature that did not cover the wording of the questions.
+
+Each one is now a test, and most are on the list of things that get broken on purpose. Where one example stood for many, the test tries them all. One goes through thousands of odd names, and turned up one more. Another takes all 50 sample documents and tries every run of lines as a quote. None shows anything but what the document says.
+
 ## 0.4.1
 
 December 22, 2026

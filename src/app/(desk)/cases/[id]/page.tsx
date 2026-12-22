@@ -12,7 +12,7 @@ import { History } from "@/components/history";
 import { MarkCells } from "@/components/marks";
 import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadFiles } from "@/db/load";
-import { longDate } from "@/domain/dates";
+import { dayIn, longDate } from "@/domain/dates";
 import { canCheckFairness, cannotDecide } from "@/domain/decide";
 import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
@@ -25,14 +25,14 @@ export const metadata: Metadata = { title: "File" };
 
 export default async function CasePage({ params, searchParams }: PageProps<"/cases/[id]">) {
   const [{ id }, query, session] = await Promise.all([params, searchParams, getSession()]);
-  const { db, workspaceId, person, people, now } = session;
+  const { db, workspaceId, person, people, now, owned } = session;
   if (person.role === "applicant" && person.caseId !== id) redirect(`/cases/${person.caseId}`);
 
   const [file] = await loadFiles(db, workspaceId, id);
   if (!file) notFound();
-  const today = now.toISOString().slice(0, 10);
+  const today = dayIn(now);
   const state = evaluate(file, today);
-  if (person.role === "applicant") return <ApplicantView file={file} state={state} />;
+  if (person.role === "applicant") return <ApplicantView file={file} state={state} owned={owned} />;
 
   const { subject, reason, receivedOn } = file.record;
   const chosen = state.lines.find((line) => line.id === query.line) ?? state.lines.find((line) => needs(person, line)) ?? state.lines[0];
@@ -158,7 +158,7 @@ function Standing({ state }: { state: Evaluation }) {
       )}
       <div className="max-w-[60ch]">
         <p className="font-bold">{state.route === "committee" ? "Goes to the committee" : "Goes to the medical director"}</p>
-        <p className="text-soft">{reasons.length > 0 ? reasons.join(" ") : "Nothing on this file calls for the committee."}</p>
+        <p className="text-soft">{reasons.length > 0 ? reasons.join(" ") : `Nothing on this file calls for the committee${state.stage === "ready" ? "" : " so far"}.`}</p>
       </div>
       {state.goodUntil && (
         <div className="max-w-[36ch]">

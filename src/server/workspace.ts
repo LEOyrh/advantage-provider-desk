@@ -19,6 +19,10 @@ export const LIMITS = {
   /** One office can share an address, so this leaves room for a full meeting. */
   fromOneAddressADay: 40,
   fromEveryoneAMinute: 60,
+  /** Questions from one desk to the real NPI registry. */
+  lookups: 60,
+  /** Lines in the log of one desk. Every change writes one, so this is also how much a desk can change. */
+  changes: 2000,
 } as const;
 
 export async function createWorkspace(db: Db, openedFrom: string | null): Promise<string> {
@@ -80,6 +84,17 @@ export async function createWorkspace(db: Db, openedFrom: string | null): Promis
  */
 export const addressMark = (address: string, now = new Date()) => sha256([process.env.AUTH_SECRET || process.env.DATABASE_URL || process.env.POSTGRES_URL || "", now.toISOString().slice(0, 10), address]);
 
+/** Counts a question to the real registry. Counted before asking, so two at once cannot slip through. */
+export async function mayAskRegistry(db: Db, ws: string): Promise<boolean> {
+  const [{ lookups }] = await db.query<{ lookups: number }>("update credentialing.workspace set lookups = lookups + 1 where id = $1 returning lookups", [ws]);
+  return lookups <= LIMITS.lookups;
+}
+
+export async function mayChange(db: Db, ws: string): Promise<boolean> {
+  const [{ full }] = await db.query<{ full: boolean }>("select exists (select from credentialing.audit_event where workspace_id = $1 offset $2) as full", [ws, LIMITS.changes - 1]);
+  return !full;
+}
+
 /** Is there room for one more? One address opening them in a loop uses up its own share and nobody else's. */
 export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolean> {
   await sweepOldWorkspaces(db);
@@ -87,7 +102,7 @@ export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolea
     `select count(*)::int as "all",
             count(*) filter (where created_at > now() - interval '1 minute')::int as recent,
             count(*) filter (where opened_from = $1 and created_at > now() - interval '1 day')::int as same
-     from credentialing.workspace`,
+     from credentialing.workspace where account_id is null`,
     [openedFrom],
   );
   return n.all < LIMITS.workspaces && n.recent < LIMITS.fromEveryoneAMinute && n.same < LIMITS.fromOneAddressADay;
@@ -101,10 +116,21 @@ export async function startOver(db: Db, ws: string, openedFrom: string | null): 
   return createWorkspace(db, openedFrom);
 }
 
+/** The desk of an account, made the first time it is needed. The plan's people are on it, and none of the sample files. */
+export async function deskOf(tx: Db, accountId: string): Promise<string> {
+  const [found] = await tx.query<{ id: string }>("select id from credentialing.workspace where account_id = $1", [accountId]);
+  if (found) return found.id;
+  const ws = randomUUID();
+  await tx.query("insert into credentialing.workspace (id, account_id) values ($1, $2)", [ws, accountId]);
+  await insert(tx, "person", PEOPLE.filter((person) => person.role !== "applicant").map((person) => rows.personRow(ws, person)));
+  return ws;
+}
+
+/** Copies that belong to an account are never swept away. They go when the account does. */
 async function sweepOldWorkspaces(db: Db) {
   await db.query(
-    `delete from credentialing.workspace where last_used_at < now() - make_interval(days => $1::int)
-       or (last_used_at < now() - interval '1 day' and id in (select id from credentialing.workspace order by last_used_at desc offset $2::int))`,
+    `delete from credentialing.workspace where account_id is null and (last_used_at < now() - make_interval(days => $1::int)
+       or (last_used_at < now() - interval '1 day' and id in (select id from credentialing.workspace where account_id is null order by last_used_at desc offset $2::int)))`,
     [LIMITS.keepDays, LIMITS.workspaces - 1],
   );
 }
@@ -113,12 +139,13 @@ async function sweepOldWorkspaces(db: Db) {
 export const demoTime = (createdAt: Date, realNow = new Date()) =>
   new Date(Date.parse(`${DEMO_DATE}T15:00:00Z`) + Math.max(0, realNow.getTime() - createdAt.getTime()));
 
-export async function findWorkspace(db: Db, id: string | undefined): Promise<{ id: string; now: Date } | null> {
+export async function findWorkspace(db: Db, id: string | undefined): Promise<{ id: string; now: Date; accountId: string | null } | null> {
   if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
   await db.query("update credentialing.workspace set last_used_at = now() where id = $1 and last_used_at < now() - interval '10 minutes'", [id]);
-  const [row] = await db.query<{ createdAt: string }>(
-    `select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt" from credentialing.workspace where id = $1`,
+  const [row] = await db.query<{ createdAt: string; accountId: string | null }>(
+    `select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt", account_id as "accountId" from credentialing.workspace where id = $1`,
     [id],
   );
-  return row ? { id, now: demoTime(new Date(row.createdAt)) } : null;
+  // Real people sign on real days, so an account's desk keeps real time.
+  return row ? { id, now: row.accountId ? new Date() : demoTime(new Date(row.createdAt)), accountId: row.accountId } : null;
 }

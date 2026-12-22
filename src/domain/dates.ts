@@ -25,6 +25,12 @@ export const monthIndex = (yearMonth: string) => {
   return year * 12 + (month - 1);
 };
 
+/** The day it is in Oklahoma. Something done at eight in the evening is not done tomorrow. */
+export const dayIn = (now: Date) => {
+  const part = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now).map((p) => [p.type, p.value]));
+  return `${part.year}-${part.month}-${part.day}`;
+};
+
 /** For people to read. Text that is not a date is shown as it is. */
 export const longDate = (date: string) =>
   isDate(date) ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(toTime(date)) : date;

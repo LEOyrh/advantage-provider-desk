@@ -10,11 +10,11 @@ import { signUp } from "../actions";
 export const metadata: Metadata = { title: "Sign up" };
 
 export default async function SignUp() {
-  if (await currentAccount()) redirect("/account");
+  if (await currentAccount()) redirect("/apply");
   return (
     <>
-      <h1>Sign up</h1>
-      <p className="mt-2 mb-6 text-soft">For doctors, nurses and facilities who want to apply to the plan&rsquo;s network.</p>
+      <h1>Create your account</h1>
+      <p className="mt-2 mb-6 text-soft">So you can save your application, stop, and come back to it.</p>
       <AccountForm
         action={signUp}
         submit="Sign up"

@@ -14,7 +14,7 @@ const NOTES: Record<string, string> = {
 };
 
 export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
-  if (await currentAccount()) redirect("/account");
+  if (await currentAccount()) redirect("/apply");
   const { note } = await searchParams;
   return (
     <>

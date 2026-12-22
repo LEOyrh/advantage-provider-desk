@@ -139,6 +139,11 @@ describe("a source that is down", () => {
     expect((await load("tillery")).state.lines.find((l) => l.id === "license:muskogee")!.state).toBe("review");
     expect((await load("tillery")).file.checks.filter((c) => c.requirementId === "license").map((c) => c.outcome)).toEqual(["down", "down", "answered"]);
   });
+  it("is dated on the day it is in Oklahoma, in the evening too", async () => {
+    const input = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, spoke with licensing at 10:40" };
+    ok(await cmd.checkByHand({ ...as("ike"), now: new Date("2026-12-29T03:30:00Z") }, "tillery", "license:muskogee", input));
+    expect((await load("tillery")).file.checks.find((c) => c.method === "by_hand")).toMatchObject({ checkedOn: "2026-12-28" });
+  });
   it("can be checked by hand, and then that person cannot decide", async () => {
     const input = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, spoke with licensing at 10:40" };
     no(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { ...input, reference: "phone" }), /How you checked/);
@@ -237,10 +242,28 @@ describe("what a separate review of the code found", () => {
   });
   it("wants a value in a form the rules can use", async () => {
     const read = (field: string, value: string, quote: string) => cmd.readByHand(as("nora"), "fenwick", { documentId: field === "policy_expires" ? "fenwick-insurance" : "fenwick-application", field, value, quote });
-    no(await read("policy_expires", "07/01/2027", "07/01/2026 to 07/01/2027"), /Write dates as 2027-06-30/);
+    no(await read("policy_expires", "07/01/2027", "07/01/2026 to 07/01/2027"), /Write it as 2027-06-30/);
     no(await read("discipline_disclosed", "Yes", "3.1 Are you certified by a specialty board?  Yes"), /copy the whole question/);
     no(await read("job", "2019-09 to present at Riverside Family Clinic", "09/2019 to present   Riverside Family Clinic"), /Lists are corrected/);
-    ok(await read("policy_expires", "2027-07-01", "07/01/2026 to 07/01/2027"));
+    no(await read("policy_expires", "2027-07-01", "07/01/2026 to 07/01/2027"), /copy the whole line/);
+    no(await read("policy_expires", "2026-07-01", "Policy period:    07/01/2026 to 07/01/2027"), /does not look like the end date/);
+    ok(await read("policy_expires", "2027-07-01", "Policy period:    07/01/2026 to 07/01/2027"));
+  });
+  it("does not let a yes on the form be turned into a no with a longer quote", async () => {
+    const { file } = await load("fenwick");
+    const form = file.documents.find((d) => d.id === "fenwick-application")!.body;
+    for (const [field, question] of [["board_certified", "3.1 Are"], ["prescribes_controlled", "3.2 Do"]]) {
+      const quote = form.slice(form.indexOf(question), form.indexOf("3.4 Has"));
+      expect(quote).toMatch(/Yes[^]*No\s*$/);
+      no(await cmd.readByHand(as("nora"), "fenwick", { documentId: "fenwick-application", field, value: "no", quote }), /copy the whole question/);
+    }
+    expect((await load("fenwick")).file.readings).toEqual(file.readings);
+  });
+  it("stops one desk from filling the database", async () => {
+    const [{ lines }] = await db.query<{ lines: number }>("select count(*)::int as lines from credentialing.audit_event where workspace_id = $1", [ws]);
+    await db.query("insert into credentialing.audit_event (workspace_id, at, actor, action, summary) select $1::uuid, now(), 'nora', 'opened', 'Again.' from generate_series(1, $2::int)", [ws, LIMITS.changes - lines - 1]);
+    ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person"));
+    no(await cmd.runChecks(as("nora"), "marsh", null), /had 2000 changes/);
   });
   it.each(["123-45-6789", "123456789", "123.45.6789", "123 - 45 - 6789", "123\u201345\u20136789", "SSN123-45-6789", "123 45 6789", "\uff11\uff12\uff13-45-6789", "123    45    6789", "123.....45.....6789", "1 2 3 4 5 6 7 8 9", "1-2-3-4-5-6-7-8-9"])("keeps a Social Security number out of the file: %s", async (number) => {
     no(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { identityCheck: `His number is ${number}, not listed` }), /Leave out the Social Security number/);
