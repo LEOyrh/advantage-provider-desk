@@ -48,7 +48,17 @@ A reviewer who had not written the code went through it with every test green. A
 - A job that was typed but not added was lost when the other button was pressed.
 - The registry's answer carried the day of the signature and not the day it was asked.
 
-Each one is now a test, and most are on the list of things that get broken on purpose. For the fourth, a test tries thousands of odd names instead of the one that was found, and it turned up one more.
+A second reviewer was told to break in, and could not reach anyone else's application. It did find ten other things:
+
+- **A coordinator could turn a yes into a no.** The check wanted the question and a "No" in the same quote. A quote that ran on to the next answer had both. Every release before this one had it. A value now counts only when it comes right after the words that introduce it, and an answer an applicant typed can no longer be read again by anyone.
+- You could sign as "Robin Ashby, who agrees to nothing". Everything after a comma was ignored.
+- After signing, the real NPI registry could be asked without end.
+- A Social Security number got in when it was grouped as 12 345 6789, written in Arabic digits, or typed as the name on an account.
+- One desk could fill the log. It now stops at 2,000 changes.
+- A new password, set while someone else was signing, did not stop that signature.
+- Four smaller ones: hidden characters from the registry, wide spaces, a form field that no browser sends, and a signature that did not cover the wording of the questions.
+
+Each one is now a test, and most are on the list of things that get broken on purpose. Where one example stood for many, the test tries them all. One goes through thousands of odd names, and turned up one more. Another takes all 50 sample documents and tries every run of lines as a quote. None shows anything but what the document says.
 
 ## 0.4.1
 

@@ -90,6 +90,8 @@ describe("guessing", () => {
     const dana = await site.member("every-door@example.com");
     await site.past("sign_in_tried", { email: "every-door@example.com", minutes: 5, times: 10 });
     no(await dana.remove(), "Too many tries");
+    // A wrong one gets the same answer. Any other would tell a right guess from a wrong one, and guessing could go on.
+    no(await dana.remove(OTHER), "Too many tries");
     await site.visitor().signUp("link-door@example.com");
     await site.past("sign_in_tried", { email: "link-door@example.com", minutes: 5, times: 10 });
     no(await site.visitor().confirm(), "Too many tries");

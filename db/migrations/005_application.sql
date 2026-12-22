@@ -5,6 +5,8 @@ set local search_path to credentialing;
 
 -- A desk that belongs to an account. It has no sample files, and only that account can open it.
 alter table workspace add column account_id text unique references account on delete cascade;
+-- How often this desk asked the NPI registry, so that nobody can keep it busy through us.
+alter table workspace add column lookups integer not null default 0;
 
 -- What someone has answered so far. One at a time, and gone once it is signed.
 create table application_draft (

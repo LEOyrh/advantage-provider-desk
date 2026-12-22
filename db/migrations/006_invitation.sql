@@ -7,9 +7,6 @@ alter table person drop constraint person_role_check;
 alter table person add constraint person_role_check check (role in ('coordinator', 'medical_director', 'committee_chair', 'compliance', 'recruiter', 'applicant'));
 insert into person (workspace_id, id, name, role) select id, 'tessa', 'Tessa Boone', 'recruiter' from workspace;
 
--- How often this desk asked the registry, so that nobody can keep it busy through us.
-alter table workspace add column lookups integer not null default 0;
-
 create table invitation (
   workspace_id uuid not null references workspace on delete cascade,
   id           uuid not null,

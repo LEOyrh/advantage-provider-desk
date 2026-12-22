@@ -18,8 +18,9 @@ import type { CaseFile, Outcome, Person, Role, SourceAnswer, SourceCheck } from 
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
-import { askRegistry } from "@/sources/registry";
+import { askRegistry, type RegistryReply } from "@/sources/registry";
 import { noteDecision } from "./invitations";
+import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
  * Everything a person can do. Each command checks the role, locks the file, evaluates it fresh, makes the change and
@@ -69,6 +70,7 @@ function onFile(ctx: Context, caseId: string, roles: Role[], work: (desk: Desk) 
       const ws = ctx.workspaceId;
       const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for update", [ws, caseId]);
       must(found.length === 1, "This file does not exist.");
+      must(await mayChange(tx, ws), `This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
       const [file] = await loadFiles(tx, ws, caseId);
       const today = dayIn(ctx.now);
       let logged = 0;
@@ -118,17 +120,22 @@ const COORDINATOR: Role[] = ["coordinator"];
  * The other sources are simulated, and nothing may be made up about a real person. So a number that could belong to one
  * goes to the real registry and nowhere else. The registry is asked before the file is locked, because it can be slow.
  */
-async function askForReal(ctx: Context, caseId: string): Promise<Awaited<ReturnType<typeof askRegistry>> | null> {
+async function askForReal(ctx: Context, caseId: string, lineId: string | null): Promise<RegistryReply | "too often" | null> {
   if (!COORDINATOR.includes(ctx.person.role)) return null;
   const [row] = await ctx.db.query<{ npi: string }>(
     "select p.npi from credentialing.credential_case c join credentialing.provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id where c.workspace_id = $1 and c.id = $2",
     [ctx.workspaceId, caseId],
   );
-  return row && couldBeReal(row.npi) ? askRegistry(row.npi) : null;
+  if (!row || !couldBeReal(row.npi)) return null;
+  const [file] = await loadFiles(ctx.db, ctx.workspaceId, caseId);
+  const line = evaluate(file, dayIn(ctx.now)).lines.find((l) => l.source === "nppes");
+  const wanted = line && !file.decision && (lineId === null ? canAsk(line) : line.id === lineId && (canAsk(line) || canAskAgain(line)));
+  if (!wanted) return null;
+  return (await mayAskRegistry(ctx.db, ctx.workspaceId)) ? askRegistry(row.npi) : "too often";
 }
 
 export const runChecks = async (ctx: Context, caseId: string, lineId: string | null) => {
-  const registry = await askForReal(ctx, caseId);
+  const registry = await askForReal(ctx, caseId, lineId);
   return onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const real = couldBeReal(file.record.subject.npi);
@@ -136,9 +143,11 @@ export const runChecks = async (ctx: Context, caseId: string, lineId: string | n
     must(asked.length > 0, "There is nothing to ask right now.");
     const lines = real ? asked.filter((line) => line.source === "nppes") : asked;
     must(lines.length > 0, "This NPI number can belong to a real person. The other sources are simulated in this demo, so they are not asked about real people.");
+    must(registry !== "too often", `This desk has asked the registry ${LIMITS.lookups} times, and that is the most it can.`);
+    must(!real || registry, "The file changed just now, so nobody was asked. Try again.");
     const checks = lines.map((line): SourceCheck => {
       if (!real) return askSource(file, line, today, randomUUID(), ctx.person.id);
-      const answered = registry?.outcome === "answered" ? registry.answer : null;
+      const answered = registry !== "too often" && registry?.outcome === "answered" ? registry.answer : null;
       return { id: randomUUID(), requirementId: line.requirement.id, target: line.target, source: "nppes", outcome: answered ? "answered" : "down", answer: answered, checkedOn: today, method: "automatic", reference: null, checkedBy: ctx.person.id };
     });
     await insert(tx, "source_check", checks.map((check) => rows.checkRow(ws, caseId, check)));
@@ -206,6 +215,7 @@ export const readByHand = (ctx: Context, caseId: string, input: { documentId: st
     const line = state.lines.find((l) => l.documents.some((d) => d.id === document.id) && wantedFields(l.requirement, document).includes(input.field));
     must(line, "That value does not belong to this document.");
     must(!isList(input.field), "Lists are corrected by asking for a new document.");
+    must(!file.readings.some((r) => r.documentId === document.id && r.reader === caseId), "The applicant typed and signed this, so there is nothing to read again.");
     const reading = { value: noSsn(input.value), quote: noSsn(input.quote) };
     must(fits(input.field, reading), `That does not look like the ${label(input.field)}. ${hint(input.field)}`);
     must(isGrounded(document.body, reading), "Those words are not in the document, or they do not show this value. Copy them exactly.");

@@ -85,7 +85,7 @@ The last column names what was broken on purpose. `npm run break` removes each o
 |---|---|---|---|
 | A Data Bank report is used only for the review it was requested for | 45 CFR 60.20 | Compliance can see that there is a report, not what it says. The applicant sees neither. Opening it is logged | `open a Data Bank result to compliance`, `ask the applicant about a Data Bank result` |
 | It does not spread | 45 CFR 60.20 | What it says is not copied into findings or decisions | `put Data Bank content in a finding`, `copy Data Bank answers into the decision` |
-| Social Security numbers stay out | Practice. A leak means notices under 24 O.S. 162-166 | There is no place for one, and typing one is refused | `store a Social Security number`, `store a Social Security number typed one digit at a time` |
+| Social Security numbers stay out | Practice. A leak means notices under 24 O.S. 162-166 | There is no place for one, and typing one is refused | `take a Social Security number on the application`, `store a Social Security number in groups of another size`, `take a Social Security number as somebody's name` |
 | An applicant sees only their own file | Practice | Checked by the page and by every command | `let an applicant into someone else's file` |
 | People can do only what their role allows | NCQA CR 8 | Each command has a list of roles | `let any role run any command` |
 
@@ -94,8 +94,8 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | Rule | Source | What the app does | Broken to prove it |
 |---|---|---|---|
 | AI never decides | Our choice. We found no rule about AI in credentialing. NCQA points to the NIST AI framework | It can only return a value with a quote. There is no field for anything else | `use a reading whose words are not on the page` |
-| AI does not make things up unnoticed | Our choice, guided by the same framework | The quote has to be in the document and has to show the value | `accept a quote that is not in the document`, `accept a date the quote does not show` |
-| A person can take over | Our choice, guided by the same framework | They type the value with its quote, and the same checks run | `take a person's reading without a quote` |
+| AI does not make things up unnoticed | Our choice, guided by the same framework | The quote has to be in the document and has to show the value, and no other | `accept a quote that is not in the document`, `accept a date the quote does not show`, `take a no that answers the next question` |
+| A person can take over | Our choice, guided by the same framework | They type the value with its quote, and the same checks run. They cannot change what an applicant typed | `take a person's reading without a quote`, `let the plan change an answer the applicant typed` |
 
 ## Accounts
 

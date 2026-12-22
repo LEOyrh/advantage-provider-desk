@@ -8,8 +8,8 @@ import { DEMO_DATE, INVITED, PEOPLE } from "@/seed/world";
 import { fillInSample, startInvited } from "@/server/applications";
 import * as commands from "@/server/commands";
 import * as invitations from "@/server/invitations";
-import { MOST } from "@/server/invitations";
-import { createWorkspace } from "@/server/workspace";
+import { MOST_INVITATIONS } from "@/server/invitations";
+import { LIMITS, createWorkspace } from "@/server/workspace";
 import { NOW, REAL, here, openForApplicants, person, someone, sql } from "./support/applicants";
 
 /** Finding, inviting and following a provider, against a real database. The NPI registry is stood in for. */
@@ -161,7 +161,7 @@ describe("finding someone", () => {
   });
 
   it("stops asking for a desk that has asked too often, for names and numbers alike", async () => {
-    await sql("update credentialing.workspace set lookups = $2 where id = $1", [ws, MOST.lookups - 1]);
+    await sql("update credentialing.workspace set lookups = $2 where id = $1", [ws, LIMITS.lookups - 1]);
     expect(await find("reed")).toMatchObject({ ok: true });
     no(await find("reed"), "the most it can");
     no(await find(REAL), "the most it can");
@@ -180,6 +180,11 @@ describe("inviting", () => {
     expect(everything).toContain(REAL);
     expect(everything).not.toContain(made.code);
     expect(await invitations.findByCode(here.site.db, made.code)).toMatchObject({ npi: REAL, from: "Tessa Boone", workspaceId: ws });
+  });
+
+  it("keeps nothing from the registry that nobody can see", async () => {
+    here.registry = () => person({ basic: { first_name: "DANA\u200b", last_name: "\u202eREED", credential: "MD", status: "A" } });
+    expect((await invite(REAL)).name).toMatch(/^dana reed$/i);
   });
 
   it("invites nobody twice, not even at the same moment", async () => {
@@ -206,9 +211,19 @@ describe("inviting", () => {
     await sql(
       `insert into credentialing.invitation (workspace_id, id, npi, name, profession, specialty, city, invited_by, code_hash)
        select $1::uuid, gen_random_uuid(), (1990001000 + n)::text, 'Someone', '', '', '', 'tessa', md5(($1::uuid)::text || n) || md5(n::text) from generate_series(1, $2::int) n`,
-      [ws, MOST.invitations - INVITED.length],
+      [ws, MOST_INVITATIONS - INVITED.length],
     );
     no(await invitations.invite(as("tessa"), REAL), "the most it can have");
+  });
+
+  it("stops one desk from filling the log with new links", async () => {
+    const [{ lines }] = await sql("select count(*)::int as lines from credentialing.audit_event where workspace_id = $1", [ws]) as { lines: number }[];
+    await sql("insert into credentialing.audit_event (workspace_id, at, actor, action, summary) select $1::uuid, now(), 'tessa', 'invited', 'Again.' from generate_series(1, $2::int)", [ws, LIMITS.changes - lines - 1]);
+    const { code } = await invite();
+    const { id } = await named(SAMPLE_DOCTORS[0].name);
+    no(await invitations.renew(as("tessa"), id), "had 2000 changes");
+    no(await invitations.invite(as("tessa"), null), "had 2000 changes");
+    expect(await invitations.findByCode(here.site.db, code)).not.toBeNull();
   });
 
   it("makes a new link, and the old one stops working", async () => {

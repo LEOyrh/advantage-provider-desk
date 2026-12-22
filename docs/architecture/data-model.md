@@ -134,7 +134,7 @@ No table stores whether a line is checked, reviewed or done while a file is open
 
 | Table | One row is |
 |---|---|
-| `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account |
+| `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account. It counts its questions to the real registry |
 | `person` | Someone who can act on that desk |
 | `membership` | A provider's place in the network, and when their next review is due |
 | `monitoring_run` | One monthly check, with what was asked and what came back |

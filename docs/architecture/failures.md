@@ -9,7 +9,7 @@ The rule for all of these: a failure stops the file, and never moves it forward.
 | A source is down | "The board did not answer" becomes a problem on the line. The file cannot be approved | Tries again. A license or certificate can also be checked by hand. Try Owen Tillery in the demo |
 | A source answers without saying enough | The line stops and says what is missing | Asks again, or checks a license or certificate by hand |
 | The AI leaves a value out | The line asks for a person | Reads the document |
-| The AI gets a value wrong | The quote check refuses it. If a real quote came from the wrong place, a wrong name or number will differ from the source's. A wrong date or amount has only the reviewer behind it | Reads the document |
+| The AI gets a value wrong | The quote check refuses it. If a real quote came from the wrong place, a wrong name or number will differ from the source's. A date or amount is refused unless it comes right after its own words | Reads the document |
 | Two people review the same line | The second is told it is not ready for review | Nothing |
 | Two people sign the same file | One signature counts. The other is told the file has a decision | Nothing |
 | The monthly check runs twice in a day | The second run is refused | Nothing |

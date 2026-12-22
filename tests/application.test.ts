@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { EMPTY, SAMPLE_DOCTORS, STEPS, couldBeReal, formOf, isDone, jobText, openStep, problemsIn, sameName, sampleAnswers, tidy, typedReadings, withJobs, type Answers, type StepId } from "@/domain/application";
+import { EMPTY, SAMPLE_DOCTORS, STEPS, couldBeReal, formOf, isDone, jobText, oneLine, openStep, problemsIn, sameName, sampleAnswers, tidy, typedReadings, withJobs, type Answers, type StepId } from "@/domain/application";
 import { fits, usable } from "@/domain/fields";
 import { QUESTIONS, printForm } from "@/domain/form";
 import { isGrounded } from "@/domain/ground";
+import { hasSsn } from "@/domain/ssn";
 import { CASES, MEMBERS } from "@/seed/world";
 
 /** What the guided application accepts, one question at a time. */
@@ -208,7 +209,12 @@ describe("what is kept of the answers", () => {
     const hidden = "\u202eDana\u200b Whit\u00adfield\u2066";
     const left = tidy({ ...DANA, name: hidden, felony: "yes", felonyNote: `${hidden} in Texas`, jobs: [{ ...DANA.jobs[0], place: hidden }] }, TODAY);
     expect([left.name, left.felonyNote, left.jobs[0].place]).toEqual(["Dana Whitfield", "Dana Whitfield in Texas", "Dana Whitfield"]);
-    expect(sameName(hidden, "Dana Whitfield")).toBe(true);
+    expect(sameName(oneLine(hidden), "Dana Whitfield")).toBe(true);
+  });
+  it.each(["\u00a0", "\u2003", "\u3000", "\u3164", "\u2800", "  "])("leaves no gap that could pass for the space in front of an answer: %j", (gap) => {
+    const text = `Ever fined?${gap}${gap} No`;
+    const left = tidy({ ...DANA, clinic: text, felony: "yes", felonyNote: text, jobs: [{ ...DANA.jobs[0], place: text }] }, TODAY);
+    for (const kept of [left.clinic, left.felonyNote, left.jobs[0].place]) expect(kept).toBe("Ever fined? No");
   });
   it("puts the newest job first", () => {
     expect(tidy({ ...DANA, jobs: [...DANA.jobs].reverse() }, TODAY).jobs).toEqual(DANA.jobs);
@@ -222,6 +228,25 @@ it("knows a name with or without its title", () => {
   expect(sameName("José Nuñez", "Jose Nunez")).toBe(true);
   for (const typed of ["", " ", ",", "Dana", "Dana Whitfeld"]) expect(sameName(typed, "Dana Whitfield")).toBe(false);
   expect(sameName("", "")).toBe(false);
+});
+
+it("signs with a name and nothing else", () => {
+  for (const typed of ["Dana Whitfield, MD", "Dana Whitfield, M.D., Ph.D.", "Dana Whitfield, DNP, APRN", "Dana Whitfield, DO."]) expect(sameName(typed, "Dana Whitfield"), typed).toBe(true);
+  for (const typed of ["Dana Whitfield, who agrees to nothing", "Dana Whitfield, 123-45-6789", "Dana Whitfield, MD, under protest", "Dana Whitfield \u263a", "Dana Whitfield <>", "Dana\nWhitfield", `Dana${" ".repeat(120)}Whitfield`]) {
+    expect(sameName(typed, "Dana Whitfield"), typed).toBe(false);
+  }
+  expect(sameName("Jan de Vries, Jr.", "Jan de Vries")).toBe(false);
+  expect(sameName("Jan de Vries, Jr.", "Jan de Vries, Jr.")).toBe(true);
+  expect(sameName("Dana Whitfield 3rd", "Dana Whitfield 3rd")).toBe(true);
+});
+
+describe("a Social Security number", () => {
+  it.each(["123-45-6789", "123-45-2019", "12 345 6789", "1234 56789", "123 456 789", "12.34.56.789", "1 2 3 4 5 6 7 8 9", "(123) 45 6789", "\u0661\u0662\u0663-\u0664\u0665-\u0666\u0667\u0668\u0669", "\u0967\u0968\u0969\u096a\u096b\u096c\u096d\u096e\u096f", "\uff11\uff12\uff13 \uff14\uff15 \uff16\uff17\uff18\uff19", "\u00b9\u00b2\u00b3-\u2074\u2075-\u2076\u2077\u2078\u2079", "born 1970, 123 45 6789"])("is seen in %j", (text) => {
+    expect(hasSsn(`It is ${text}.`)).toBe(true);
+  });
+  it.each(["405-555-0134", "(405) 555-0134", "1990000053", "fined $500 (10/2019)", "$1,000,000 and $3,000,000", "06/2017 to 05/2023", "06/2017 - 05/2023", "2019, 2020 and 2021", "2019-2021, 24 months", "on 12/31/2030", "2026-11-24, 2026-12-18", "case 20-417, 2019", "Suite 1200, 3 days a week"])("is not seen in %j", (text) => {
+    expect(hasSsn(text)).toBe(false);
+  });
 });
 
 describe("telling a real NPI number from a made-up one", () => {

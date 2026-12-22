@@ -122,7 +122,7 @@ describe("a clean file", () => {
 
   it("does not count an application signed more than 120 days ago", () => {
     const { fenwick } = files();
-    fenwick.readings = fenwick.readings.map((r) => (r.field === "attestation_date" ? { ...r, value: addDays(DEMO_DATE, -121) } : r));
+    fenwick.readings = fenwick.readings.map((r) => (r.field === "attestation_date" ? { ...r, value: addDays(DEMO_DATE, -121), quote: `Date signed: ${addDays(DEMO_DATE, -121)}` } : r));
     expect(kinds(fenwick, "application")).toEqual(["out_of_date"]);
     // A new signature can only come from the applicant.
     expect(line(fenwick, "application").state).toBe("ask_applicant");

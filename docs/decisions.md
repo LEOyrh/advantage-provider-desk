@@ -22,7 +22,7 @@ The model copies values and must quote the words they came from. It cannot set a
 
 A reading counts only if its quote is in the document and the quote shows the value. It also has to be in a form the rules can use: "June 30, 2027" compared as text would never expire. Both are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
 
-**Cost:** it is strict. In the recorded run it refused one correct value out of 182, and a person had to read that one. It also cannot tell whether a real quote was taken from the wrong place on the page. The person who reviews the line is there for that.
+**Cost:** it is strict. In the recorded run it refused one correct value out of 182, and a person had to read that one. It also cannot tell whether a name or number was taken from the wrong place on the page. The person who reviews the line is there for that.
 
 ### 4. No "review all" button
 

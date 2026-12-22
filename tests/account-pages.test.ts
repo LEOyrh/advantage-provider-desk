@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/server/desk", () => ({ accountsOpen: () => state.open, currentAccount: async () => state.account, getDesk: async () => ({}) }));
+vi.mock("@/server/session", () => ({ currentInvitation: async () => null }));
 vi.mock("@/server/accounts", async (load) => ({ ...(await load<object>()), recentActivity: async () => state.activity }));
 
 const page = async (name: string, search: Record<string, string> = {}) => {
@@ -28,7 +29,7 @@ const layout = async (children: ReactNode) => {
   const { default: Layout } = await import("@/app/(account)/layout");
   return renderToStaticMarkup(await Layout({ children, params: Promise.resolve({}) }));
 };
-const DANA: Account = { id: "1", name: "Dana Whitfield", email: "dana@example.com", signedInAt: new Date() };
+const DANA: Account = { id: "1", name: "Dana Whitfield", email: "dana@example.com", signedInAt: new Date(), sessionId: "s1" };
 
 beforeEach(() => Object.assign(state, { open: true, account: null, activity: [] }));
 

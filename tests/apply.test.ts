@@ -155,6 +155,10 @@ describe("filling it in", () => {
   it("does not trip over something no browser sends", async () => {
     expect(await save({ step: "npi", npi: "19900\0" })).toMatchObject({ problems: [{ field: "npi" }] });
     expect(await save({ step: "npi", npi: "1".repeat(10_000) })).toMatchObject({ problems: [{ field: "npi" }] });
+    const { jobs } = await answers();
+    expect(jobs.length).toBeGreaterThan(0);
+    await expect(save({ step: "work", jobs: "x" })).rejects.toThrow("went to /apply/");
+    expect((await answers()).jobs).toEqual(jobs);
   });
 });
 

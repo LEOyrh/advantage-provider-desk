@@ -117,6 +117,7 @@ describe("signing up", () => {
   it.each([
     ["", PASSWORD, "Enter your name"],
     ["x".repeat(201), PASSWORD, "at most 200"],
+    ["Dana 123-45-6789", PASSWORD, "looks like a Social Security number"],
     ["Dana", "fourteen chars", "at least 15"],
     ["Dana", "🙂".repeat(8), "at least 15"],
     ["Dana", "x".repeat(129), "at most 128"],

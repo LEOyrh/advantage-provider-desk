@@ -10,6 +10,7 @@ import { partOf, type Invitation } from "@/domain/invitation";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import type { Context } from "./commands";
+import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
  * Finding a provider in the public registry, inviting them, and following how far they are. Whoever recruits has no part
@@ -19,19 +20,16 @@ import type { Context } from "./commands";
 const MAY_INVITE: Role[] = ["recruiter", "compliance"];
 export const mayInvite = (role: Role) => MAY_INVITE.includes(role);
 
-/** So that one desk cannot keep the registry busy, or fill the database. */
-export const MOST = { lookups: 60, invitations: 40 } as const;
+/** For each desk. */
+export const MOST_INVITATIONS = 40;
 
 type No = { ok: false; error: string };
 const no = (error: string): No => ({ ok: false, error });
 const NOT_YOURS = no("Your role cannot do this.");
 const NO_ANSWER = no("The national registry did not answer. Try again in a minute.");
 
-/** How often this desk may still ask. Counted before asking, so two at once cannot slip through. */
-async function mayAsk({ db, workspaceId }: Context): Promise<No | null> {
-  const [{ lookups }] = await db.query<{ lookups: number }>("update credentialing.workspace set lookups = lookups + 1 where id = $1 returning lookups", [workspaceId]);
-  return lookups > MOST.lookups ? no(`This desk has asked the registry ${MOST.lookups} times, and that is the most it can.`) : null;
-}
+const ASKED_ENOUGH = no(`This desk has asked the registry ${LIMITS.lookups} times, and that is the most it can.`);
+const CHANGED_ENOUGH = no(`This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
 
 export type Found = Listed & { here: "invited" | "file" | null };
 
@@ -40,8 +38,7 @@ export async function find(ctx: Context, typed: { last: string; first: string; c
   const digits = typed.last.replace(/[\s-]/g, "");
   if (/^\d+$/.test(digits)) return findByNumber(ctx, digits);
   if (typed.last.trim().length < 2) return no("Type at least two letters of the last name, or an NPI number.");
-  const stop = await mayAsk(ctx);
-  if (stop) return stop;
+  if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;
   const reply = await searchRegistry(typed);
   if (reply.outcome === "down") return NO_ANSWER;
   return { ok: true, people: await markKnown(ctx, reply.people), more: reply.more };
@@ -55,8 +52,7 @@ async function findByNumber(ctx: Context, npi: string): Promise<No | { ok: true;
 }
 
 async function lookUp(ctx: Context, npi: string): Promise<No | { ok: true; npi: string; facts: Facts }> {
-  const stop = await mayAsk(ctx);
-  if (stop) return stop;
+  if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;
   const reply = await askRegistry(npi);
   if (reply.outcome === "down") return NO_ANSWER;
   if (reply.outcome === "organization") return no("This number belongs to an organization. The application for facilities is not built yet.");
@@ -100,7 +96,8 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
       [ws, number],
     );
     if (file) return no(`${answers.name} already has a file here. Ask credentialing about it.`);
-    if (sent >= MOST.invitations) return no(`This desk has ${MOST.invitations} invitations, and that is the most it can have.`);
+    if (sent >= MOST_INVITATIONS) return no(`This desk has ${MOST_INVITATIONS} invitations, and that is the most it can have.`);
+    if (!(await mayChange(tx, ws))) return CHANGED_ENOUGH;
     const added = await tx.query(
       `insert into credentialing.invitation (workspace_id, id, npi, name, profession, specialty, city, invited_by, code_hash) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        on conflict (workspace_id, npi) do nothing returning id`,
@@ -128,6 +125,7 @@ export async function renew(ctx: Context, id: string): Promise<Invited> {
   if (!mayInvite(ctx.person.role)) return NOT_YOURS;
   const code = newCode();
   return ctx.db.transaction(async (tx) => {
+    if (!(await mayChange(tx, ctx.workspaceId))) return CHANGED_ENOUGH;
     const [found] = await tx.query<{ name: string }>("update credentialing.invitation set code_hash = $3 where workspace_id = $1 and id::text = $2 and sent_at is null returning name", [ctx.workspaceId, id, sha256(code)]);
     if (!found) return no("This person does not need a link any more.");
     await writeDown(tx, ctx, `Made a new link for ${found.name}. The old one stopped working.`);
