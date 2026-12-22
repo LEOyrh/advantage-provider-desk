@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { Notice } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { longDate } from "@/domain/dates";
 import { getSession } from "@/server/session";
@@ -7,8 +9,8 @@ export default async function DeskLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <Shell person={person} people={people} today={longDate(now.toISOString().slice(0, 10))} />
-      <main className="mx-auto max-w-[84rem] px-5 pb-20 pt-8">{children}</main>
-      <footer className="mx-auto max-w-[84rem] px-5 pb-8 text-sm text-soft">Everyone and everything in here is made up.</footer>
+      <main className="mx-auto max-w-[84rem] px-5 pt-8">{children}</main>
+      <Notice width="max-w-[84rem]" />
     </>
   );
 }

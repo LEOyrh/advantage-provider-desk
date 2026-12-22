@@ -1,0 +1,80 @@
+# Security and privacy
+
+What could go wrong, what stops it, and what is not protected yet.
+
+## What is worth protecting
+
+1. **The decision.** Someone unqualified gets approved, or someone qualified gets declined for a bad reason.
+2. **The record.** Someone changes history so that nobody can tell what was known at the time.
+3. **The person.** Social Security numbers, malpractice reports and health answers reach someone who should not see them.
+
+## Threats and controls
+
+| Threat | What stops it |
+|---|---|
+| The AI makes something up | The quote check. A reading cannot set a status |
+| A document contains instructions for the AI | The model only returns values, and none of them can approve. Some decide which lines apply, so a person reviews the application too. [More](../product/ai.md#instructions-hidden-in-a-document) |
+| A coordinator approves their own work | Refused by the command and by a database trigger |
+| Someone changes evidence after a decision | No updates or deletes, a closed file, and a hash made again each time the file is opened. [What the hash proves](#what-the-hash-proves) |
+| Two people act at once | The file is locked for the length of the change. A second signature is refused |
+| An applicant opens someone else's file | The command and the page both compare the file with the signed-in person |
+| A visitor reaches another visitor's copy | A random 122-bit id in a cookie that scripts cannot read, and every key carries it |
+| A form is tampered with | Every field is checked for type, length and allowed values |
+| Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |
+| Someone opens hundreds of demo copies | Limits for each address, each minute, and in total. Starting over counts too. One in use is never taken away, so with 400 in use nobody new gets in |
+
+## Sensitive data
+
+**Social Security numbers.** The system has no place for one. People record that they compared it, and how. Anything they type that looks like one is refused, whatever the spacing. One split up by words would get through.
+
+**Data Bank reports.** Federal law limits each to the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The page says only that a report exists, or that the name on it differs. Opening it is logged. The system never copies its content to the model, the applicant, compliance staff, the log, or the evidence saved with a decision. That record holds a hash of the report instead, so a change would still show. What a reviewer types is up to them: a reason for settling goes into the log, and a reason for declining goes to the applicant.
+
+**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The same address gives a different hash the next day.
+
+## Where each rule is enforced
+
+| Rule | App | Database |
+|---|---|---|
+| AI output is only a reading with a quote | Yes | No column for anything else |
+| A source that is down is never a pass | Yes | |
+| Every answer is reviewed by a named person | Yes | |
+| Nothing open when a file is approved | Yes, in the same transaction | Trigger, from the saved evidence |
+| A license that is not in effect rules out approval | Yes | Trigger, from the saved evidence |
+| Someone confirmed on an exclusion list is never approved | Yes | Trigger |
+| A name match is settled only by an identity check | Yes | Constraint |
+| Medical directors sign clean files only | Yes | Trigger, from the saved evidence |
+| A person signs only what was on their page | Yes, by fingerprint | |
+| Nobody decides a file they worked on | Yes | Trigger |
+| A decline needs grounds, a vote and a second reviewer | Yes | Constraint and trigger |
+| Evidence is never edited or deleted | No code does it, except to throw away a whole demo copy | Trigger |
+| A decided file is closed | Yes | Trigger |
+| Every change to a file has a log line | Yes, or the change fails | |
+
+The first column explains. The second holds when the first has a bug.
+
+"From the saved evidence" has a limit. The app writes a copy of the evidence into each decision, and the trigger refuses a decision its own copy does not support. It cannot tell whether the copy is right, because the rules engine lives in the app. An empty cell means the database does not check at all.
+
+## What the hash proves
+
+Each decision holds a copy of its evidence and a hash of that copy. When someone opens the file, the page makes the hash again. Then it compares every document, reading, answer, review and settlement the decision rests on with the copy.
+
+It catches a change to any one of them, even by someone who went around the app. It does not catch someone who can edit everything and makes a new copy with a new hash. That takes a second copy of the log, kept where they cannot reach it.
+
+## The log
+
+Every change writes one line in the same transaction: who, what, when, on which file and why. Opening a Data Bank result is logged too. Lines cannot be edited. NCQA names false dates, and crediting a check to someone who did not do it, as violations, so the log keeps both the working date and the moment the row was written.
+
+## In the browser
+
+Pages send a content security policy, `nosniff`, a same-origin referrer policy, no framing, and no camera, microphone or location. Search engines are told to stay out. Next.js needs small inline scripts, so the policy allows those. A real version would use a one-time code for each page load.
+
+## Not protected yet
+
+| Gap | Why it is open | Before real data |
+|---|---|---|
+| No sign-in | The demo lets you act as anyone | [Accounts](../version-2/design.md#accounts) |
+| No alerts | Nobody is on call for a demo | [Admin log and alerts](../version-2/design.md#logging-and-alerts) |
+| The database owner can switch off triggers | One database login does everything | A second login for the app that cannot change tables |
+| The log can be deleted with the database | One copy | Copy it to separate storage that only accepts new lines |
+| No virus scan | There is no upload | Files stay locked until scanned |
+| No contracts for health data | Everything is made up | Signed agreements with hosting, database and any AI vendor, if the plan's privacy officer says they apply |

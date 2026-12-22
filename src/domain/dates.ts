@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 /** Calendar dates as YYYY-MM-DD text. Deadlines here are counted in days, so time zones stay out of it. */
 
 const DAY = 86_400_000;

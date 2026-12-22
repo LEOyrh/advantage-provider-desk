@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 /**
  * Passing tests only mean something if they can fail. This breaks one safeguard at a time, runs the tests, and
  * expects them to go red. A safeguard whose loss nobody notices is listed at the end, and the script exits 1.
@@ -5,8 +6,8 @@
  *   npm run break            every safeguard
  *   npm run break -- ground  only the ones whose file or description contains "ground"
  *
- * It works on copies of the project in .break, a few at a time, so your own files are never touched. The rules have
- * quick tests of their own, so those go first, and the slower database tests only run when the quick ones saw nothing.
+ * It works on copies of the project in .break, a few at a time, so your own files are never touched. The tests most
+ * likely to notice go first. The others run only when those saw nothing, so a break is missed only if every test misses it.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -41,6 +42,7 @@ const BREAKS: Break[] = [
     ["explain a board action away", 'board_action: ["for_committee"]', 'board_action: ["explained", "for_committee"]'],
     ["explain away a license that is not in effect", 'not_in_effect: ["for_committee"]', 'not_in_effect: ["explained", "for_committee"]'],
     ["keep federal tort cover from the committee", '  tort_cover: "Federal tort cover in place of a policy.",\n', ""],
+    ["let a coordinator explain cover below the minimum", 'low_cover: ["for_committee"]', 'low_cover: ["explained", "for_committee"]'],
     ["keep the tribal exemption from the committee", '  license_exemption: "A license from another state, used under the tribal health program exemption.",\n', ""],
   ]),
   ...inFile("src/domain/evaluate.ts", [
@@ -49,6 +51,7 @@ const BREAKS: Break[] = [
     ["pass a license when the source has no record", 'add("not_found",', `if (${NEVER}) add("not_found",`],
     ["pass a record that does not say whether it is in effect", 'unclear("There is a record, but it does not say whether it is in effect.")', "void 0"],
     ["pass a license that ran out", "} else if (answer.expires && answer.expires < today) {", `} else if (${NEVER}) {`],
+    ["pass an expired copy when the source gives no end date", "if (!answer.expires && copyEnds && copyEnds < today)", `if (${NEVER})`],
     ["pass an end date nobody can read", "if (answer.expires && !isDate(answer.expires)) {", `if (${NEVER}) {`],
     ["ignore a different number at the source", "else if (given && !same(given, answer.number!))", `else if (${NEVER})`],
     ["ignore a different name at the source", "if (!knownAs(name, subject)) add(", `if (${NEVER}) add(`],
@@ -81,8 +84,13 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/domain/evidence.ts", [
     ["leave the documents out of the fingerprint", "text: sha256(body)", 'text: ""'],
-    ["leave Data Bank answers out of the fingerprint", "sealed: sha256(line.check.answer)", 'sealed: ""'],
+    ["leave Data Bank answers out of the fingerprint", "sealed: sha256(check.answer)", 'sealed: ""'],
     ["copy Data Bank answers into the decision", "line.check && line.requirement.restricted ?", `line.check && ${NEVER} ?`],
+    ["overlook a source's answer changed after the signature", "same(check, isSealed(check) ? file.checks.map(seal) : file.checks) &&", ""],
+    ["overlook a review changed after the signature", "same(review, file.reviews) &&", ""],
+    ["overlook a value changed after the signature", "readings.every((reading) => same(reading, file.readings)) &&", ""],
+    ["overlook a settlement changed after the signature", "findings.every(({ resolution }) => same(resolution, file.resolutions))", "true"],
+    ["overlook a document changed after the signature", "sha256(file.documents.find((d) => d.id === id)?.body) === text", "true"],
     ["trust the stored fingerprint", "evidenceHash(decision.evidence) !== decision.evidenceHash", "false"],
   ]),
   ...inFile("src/domain/decide.ts", [
@@ -106,6 +114,8 @@ const BREAKS: Break[] = [
     ["let an applicant into someone else's file", 'ctx.person.role !== "applicant" || ctx.person.caseId === caseId', "true"],
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
     ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
+    ["sign evidence nobody looked at", "must(input.fingerprint === hash", "must(true"],
+    ["store a Social Security number typed one digit at a time", "|\\d([^\\p{L}\\d]+\\d){8}", ""],
     ["settle a problem in a way it does not allow", "must(finding.settledBy.includes(input.outcome)", "must(true"],
     ["take a person's reading without a quote", "must(isGrounded(document.body, reading)", "must(true"],
     ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
@@ -117,7 +127,9 @@ const BREAKS: Break[] = [
     ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
     ["keep new owners out of the profile", 'await insert(tx, "owner", added.map(', 'await insert(tx, "owner", added.slice(0, 0).map('],
   ]),
+  ...inFile("src/app/actions.ts", [["forget the address when someone starts over", "session.workspaceId, await visitorMark()", "session.workspaceId, null"]]),
   ...inFile("src/server/workspace.ts", [
+    ["let starting over get around the limit", "  return createWorkspace(db, openedFrom);", "  return createWorkspace(db, null);"],
     ["let one address fill the demo", " && n.same < LIMITS.fromOneAddressADay", ""],
     ["let everyone in at once", " && n.recent < LIMITS.fromEveryoneAMinute", ""],
     ["take away a copy someone is using", "last_used_at < now() - interval '1 day' and id in", "id in"],
@@ -137,6 +149,29 @@ const BREAKS: Break[] = [
     ["settle a name match without an identity check", "check ((outcome in ('not_the_same_person', 'same_person')) = (identity_check is not null))", "check (true)"],
     ["wave a name match through as explained", "finding_id not like '%/possible_match' or outcome", "true or outcome"],
   ]),
+  ...inFile("db/migrations/003_decision_evidence.sql", [
+    ["take a decision with no evidence in it", "if jsonb_typeof(new.evidence -> 'lines') is distinct from 'array' or", "if false and"],
+    ["let the medical director sign a file that is not clean, in the database", "if new.route = 'medical_director' and", "if false and"],
+    ["approve a file with a line open, in the database", "line ->> 'state' is distinct from 'done'", "false"],
+    ["approve someone confirmed on an exclusion list, in the database", "case_id = new.case_id and outcome = 'same_person'", "false"],
+    ["take an empty identity check", "check (identity_check is null or length(trim(identity_check)) >= 10)", "check (true)"],
+    ["empty a whole table of evidence", "for each statement execute function credentialing.keep_history()", "for each statement when (false) execute function credentialing.keep_history()"],
+  ]),
+  ...inFile("db/migrations/002_deployment.sql", [["rewrite the deployment history", "raise exception '% rows cannot be changed or removed', tg_table_name using errcode = 'restrict_violation';", "return new;"]]),
+  ...inFile("src/db/deployments.ts", [["record one deployment twice", " on conflict (id) do nothing", ""]]),
+  ...inFile("src/docs/read.ts", [
+    ["send a link in the docs to the wrong page", "path.posix.dirname(from)", '"."'],
+    ["leave half a page out of search", "headings.map((heading, i) => {", "headings.slice(0, 1).map((heading, i) => {"],
+  ]),
+  ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
+  ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
+  ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.3.0", "## 0.2.9"]]),
+  ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
+  ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
+  ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),
+  ...inFile("src/db/load.ts", [["drop the copyright line from a file", "All rights reserved.", ""]]),
+  ...inFile("LICENSE", [["publish without a license", "All rights reserved.", "MIT."]]),
 ];
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -162,10 +197,13 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
-const QUICK = ["evaluate", "answers", "extraction"];
-const SLOW = ["commands", "monthly"];
+const RULES = ["evaluate", "answers", "extraction"];
+const DATABASE = ["actions", "commands", "monthly"];
+const DOCS = ["docs"];
+const PARTS = [RULES, DATABASE, DOCS];
+const first = (file: string) => (file.startsWith("src/domain") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).map((file) => file.replace(".test.ts", ""));
-if (covered.sort().join() !== [...QUICK, ...SLOW].sort().join()) throw new Error("Every file in tests has to be in QUICK or SLOW.");
+if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
 async function runTests(cwd: string, only: string[]) {
   const report = path.join(cwd, ".vitest/json/output.json");
@@ -184,12 +222,12 @@ async function main() {
   lanes.forEach(copyProject);
 
   const whole = new Map<string[], number>();
-  for (const part of [QUICK, SLOW]) {
+  for (const part of PARTS) {
     const { total, failed } = await runTests(lanes[0], part);
     if (total === 0 || failed.length > 0) throw new Error(`The tests have to pass before anything is broken on purpose. Failing: ${failed.join(" / ")}`);
     whole.set(part, total);
   }
-  console.log(`${whole.get(QUICK)! + whole.get(SLOW)!} tests pass with everything in place.\n`);
+  console.log(`${[...whole.values()].reduce((a, b) => a + b)} tests pass with everything in place.\n`);
 
   const queue = [...chosen];
   const unnoticed: string[] = [];
@@ -201,7 +239,7 @@ async function main() {
         const original = read(target);
         writeFileSync(target, original.replace(find, () => put));
         let failed: string[] = [];
-        for (const part of file.startsWith("src/domain") ? [QUICK, SLOW] : [SLOW]) {
+        for (const part of new Set([first(file), ...PARTS])) {
           if (failed.length > 0) break;
           const result = await runTests(lane, part);
           // A file that no longer loads would also go red, and that would prove nothing.

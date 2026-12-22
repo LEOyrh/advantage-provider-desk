@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE. */
 @import "tailwindcss";
 
 /* The desk is cool grey, the file is white paper. Color belongs to the marks: pencil for what AI read,
@@ -159,6 +160,167 @@
     background: var(--color-marker);
     color: inherit;
     padding: 0.05em 0.1em;
+  }
+
+  .skip {
+    position: absolute;
+    left: -100vw;
+  }
+  .skip:focus {
+    left: 1rem;
+    top: 1rem;
+    z-index: 30;
+    background: var(--color-paper);
+    padding: 0.5rem 1rem;
+  }
+
+  /* A page of the docs, written in Markdown. */
+  .doc {
+    overflow-wrap: break-word;
+  }
+  .doc > :is(p, ul, ol, blockquote) {
+    max-width: 72ch;
+  }
+  .doc > * + * {
+    margin-top: 1rem;
+  }
+  .doc h1 {
+    font-size: 2.25rem;
+  }
+  .doc > h1 + p {
+    font-size: 1.125rem;
+    color: var(--color-soft);
+  }
+  .doc h2 {
+    font-size: 1.5rem;
+    margin-top: 2.75rem;
+  }
+  .doc h3 {
+    font-size: 1.125rem;
+    margin-top: 2rem;
+  }
+  .doc h4 {
+    font-weight: 700;
+    margin-top: 1.5rem;
+  }
+  .doc :is(h2, h3, h4) {
+    scroll-margin-top: 6rem;
+  }
+  .doc :is(h2, h3, h4) > a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .doc :is(h2, h3, h4) > a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+  .doc ul {
+    list-style: disc;
+    padding-left: 1.4rem;
+  }
+  .doc ol {
+    list-style: decimal;
+    padding-left: 1.6rem;
+  }
+  .doc li + li {
+    margin-top: 0.35rem;
+  }
+  .doc code {
+    font-size: 0.9em;
+    background: var(--color-ground);
+    border-radius: 3px;
+    padding: 0.1em 0.3em;
+  }
+  .doc blockquote {
+    background: var(--color-marker);
+    padding: 0.75rem 1rem;
+  }
+  .doc-table {
+    overflow-x: auto;
+  }
+  .doc-table table {
+    width: 100%;
+    min-width: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .doc-table :is(th, td) {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.6rem 1.25rem 0.6rem 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .doc-table thead th {
+    border-bottom: 2px solid var(--color-ink);
+  }
+  /* A table with no headings is a list of facts. The first column names each one. */
+  .doc-table table:not(:has(th:not(:empty))) {
+    min-width: 0;
+    border-top: 1px solid var(--color-line);
+    & thead {
+      display: none;
+    }
+    & td:first-child {
+      width: 8.5rem;
+      color: var(--color-soft);
+    }
+  }
+  .doc-code {
+    position: relative;
+  }
+  .doc-code pre {
+    background: var(--color-ground) !important;
+    border-radius: 3px;
+    padding: 1rem 5rem 1rem 1.1rem;
+    overflow-x: auto;
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+  .doc-code pre code {
+    background: none;
+    padding: 0;
+    font-size: inherit;
+  }
+  .doc-copy {
+    position: absolute;
+    right: 0.6rem;
+    top: 0.6rem;
+    font-size: 0.8125rem;
+    color: var(--color-soft);
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    padding: 0.15rem 0.5rem;
+  }
+  .doc-copy:hover {
+    color: var(--color-ink);
+    border-color: var(--color-ink);
+  }
+  .doc-diagram {
+    border: 1px solid var(--color-line);
+    border-radius: 3px;
+    padding: 1.25rem;
+    overflow-x: auto;
+  }
+  .doc-diagram svg {
+    display: block;
+    margin: 0 auto;
+    width: var(--drawn);
+    max-width: 100%;
+    min-width: min(var(--drawn), 40rem); /* on a phone it scrolls before the words get too small */
+    height: auto;
+  }
+  .doc-search {
+    width: min(42rem, calc(100vw - 2rem));
+    margin: 10vh auto auto;
+    padding: 0;
+    color: var(--color-ink);
+  }
+  aside > .sticky {
+    scrollbar-width: thin;
+  }
+  .doc-search::backdrop {
+    background: rgb(23 35 58 / 0.45);
   }
 }
 

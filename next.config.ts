@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { NextConfig } from "next";
 
 const production = process.env.NODE_ENV === "production";

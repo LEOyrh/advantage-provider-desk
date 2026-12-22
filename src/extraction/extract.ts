@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { z } from "zod";
 import { isGrounded } from "@/domain/ground";
 import type { DocumentKind } from "@/domain/types";

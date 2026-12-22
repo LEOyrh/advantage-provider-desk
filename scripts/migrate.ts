@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { getDb, migrate } from "../src/db/client";
 
 /** Brings the hosted database up to date. Needs DATABASE_URL. */

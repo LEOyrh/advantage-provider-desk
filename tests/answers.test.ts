@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/domain/dates";
 import { evaluate, type Line } from "@/domain/evaluate";
@@ -131,7 +132,7 @@ describe("several problems on one line", () => {
     reading(fenwick, "policy_expires").value = "2020-07-01";
     reading(fenwick, "per_claim").value = "$100,000";
     reading(fenwick, "insured_name").value = "Bob Stranger, MD";
-    expect(kinds(fenwick, "malpractice_cover:riverside")).toEqual(["expired", "mismatch", "mismatch"]);
+    expect(kinds(fenwick, "malpractice_cover:riverside")).toEqual(["expired", "low_cover", "mismatch"]);
   });
 });
 

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { runMonthly } from "@/app/actions";

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Evaluation } from "./evaluate";
 import { PLAN } from "./policy";
 import type { Grounds, Person } from "./types";

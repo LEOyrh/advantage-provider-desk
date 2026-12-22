@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
@@ -20,7 +21,7 @@ export const LIMITS = {
   fromEveryoneAMinute: 60,
 } as const;
 
-export async function createWorkspace(db: Db, openedFrom: string | null = null): Promise<string> {
+export async function createWorkspace(db: Db, openedFrom: string | null): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
     await tx.query("insert into credentialing.workspace (id, opened_from) values ($1, $2)", [ws, openedFrom]);
@@ -90,6 +91,12 @@ export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolea
 }
 
 export const deleteWorkspace = (db: Db, ws: string) => db.query("delete from credentialing.workspace where id = $1", [ws]);
+
+/** A fresh copy in place of this one. It still counts toward the same address. */
+export async function startOver(db: Db, ws: string, openedFrom: string | null): Promise<string> {
+  await deleteWorkspace(db, ws);
+  return createWorkspace(db, openedFrom);
+}
 
 async function sweepOldWorkspaces(db: Db) {
   await db.query(

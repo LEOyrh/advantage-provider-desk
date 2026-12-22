@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Clock, Evaluation, Line, LineState } from "./evaluate";
 import type { CaseReason, Grounds, Outcome, Role, Subject } from "./types";
 

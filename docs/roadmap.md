@@ -1,0 +1,34 @@
+# Roadmap
+
+What comes next, in order. The order follows one question: what does the next step need to exist first? What has shipped is in the [changelog](changelog.md).
+
+## Next: version 2
+
+| Step | What it adds | Why in this place |
+|---|---|---|
+| 1. Accounts | Sign up, sign in, invitations | Everything after it needs to know who is asking |
+| 2. Guided application | One question at a time, NPI registry, signing | It creates the files that the rest of the system works on |
+| 3. Upload and live reading | Real scans, with spending limits | It needs an account to limit and an application to attach to |
+| 4. Notifications | A tray and email | Now there are events worth telling people about |
+| 5. Admin log and alerts | Sign-ins, failures, unusual access, spending | Now there is something to watch |
+| 6. Background source checks | A slow board no longer holds up a page | It ends with a notification, so those come first |
+
+[The design for all six](version-2/design.md).
+
+## Before a pilot with real data
+
+- An answer from the plan's privacy officer and counsel to [the open questions](version-2/design.md#questions-for-the-plan)
+- Signed agreements with every company that would hold the data
+- A second database login that cannot change tables or triggers
+- Browser tests on every change
+- A security test by someone who did not build it
+- An hour next to a coordinator, watching where this gets in their way
+
+## Later
+
+- One real source at a time, or [a verification vendor](product/build-or-buy.md) for all of them
+- Site visits, withdrawn applications, appeals and hearings
+- A feed to the provider directory
+- Backups, legal holds and ten years of records
+
+[Why each of these was left out so far](decisions.md#left-out-and-why).

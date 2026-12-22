@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import { Atkinson_Hyperlegible_Next, Mrs_Saint_Delafield } from "next/font/google";
 import "./globals.css";

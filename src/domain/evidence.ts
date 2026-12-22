@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Evaluation, Line } from "./evaluate";
 import { sha256 } from "./hash";
 import { RULES_VERSION } from "./policy";
@@ -9,8 +10,9 @@ import type { CaseFile, SourceCheck } from "./types";
  */
 
 /** Data Bank answers are not copied. Their hash is, so a change would still show. */
+const seal = (check: SourceCheck) => ({ ...check, answer: { sealed: sha256(check.answer) } });
 const sealed = (line: Line): (Omit<SourceCheck, "answer"> & { answer: unknown }) | null =>
-  line.check && line.requirement.restricted ? { ...line.check, answer: { sealed: sha256(line.check.answer) } } : line.check;
+  line.check && line.requirement.restricted ? seal(line.check) : line.check;
 
 export const evidenceRecord = (file: CaseFile, state: Evaluation) => ({
   rules: RULES_VERSION,
@@ -35,16 +37,23 @@ export type EvidenceRecord = ReturnType<typeof evidenceRecord>;
 export const evidenceHash = (record: EvidenceRecord) => sha256(record);
 
 /**
- * Is a signed file still what was signed? The stored record has to give the stored hash, and the documents and Data
- * Bank answers it points to have to be unchanged.
+ * Is a signed file still what was signed? The stored record has to give the stored hash, and every row it was made
+ * from has to be there, unchanged.
  */
 export function stillMatches(file: CaseFile): boolean {
   const { decision } = file;
   if (!decision || evidenceHash(decision.evidence) !== decision.evidenceHash) return false;
-  const documents = decision.evidence.documents.every(({ id, text }) => sha256(file.documents.find((d) => d.id === id)?.body) === text);
-  const answers = decision.evidence.lines.every(({ check }) => {
-    const seal = (check?.answer as { sealed?: string } | null)?.sealed;
-    return !seal || sha256(file.checks.find((c) => c.id === check!.id)?.answer) === seal;
-  });
-  return documents && answers;
+  const { documents, lines } = decision.evidence;
+  const same = (signed: { id: string } | null, rows: { id: string }[]) => signed === null || sha256(signed) === sha256(rows.find((row) => row.id === signed.id));
+  const isSealed = (check: { answer: unknown } | null) => (check?.answer as { sealed?: string } | null)?.sealed !== undefined;
+  return (
+    documents.every(({ id, text }) => sha256(file.documents.find((d) => d.id === id)?.body) === text) &&
+    lines.every(
+      ({ check, readings, findings, review }) =>
+        same(check, isSealed(check) ? file.checks.map(seal) : file.checks) &&
+        same(review, file.reviews) &&
+        readings.every((reading) => same(reading, file.readings)) &&
+        findings.every(({ resolution }) => same(resolution, file.resolutions)),
+    )
+  );
 }

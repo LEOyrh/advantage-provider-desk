@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { sendDocument } from "@/app/actions";
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES, REASON_NAMES, fullName } from "@/domain/describe";

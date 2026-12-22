@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 /**
  * The check between the model and the file. A reading counts only if its quote is really in the document
  * and the quote really shows the value. A model that makes something up fails here, not in front of a committee.

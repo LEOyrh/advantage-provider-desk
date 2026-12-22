@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES } from "@/domain/describe";
 import { CLOCK } from "@/domain/policy";
@@ -39,7 +40,7 @@ export function SignedDecision({ decision, people, record, intact }: { decision:
         </summary>
         <p className="mt-2 max-w-[66ch]">
           Everything this decision rests on was written down when it was signed, and this fingerprint was made from it. Opening this page made the fingerprint
-          again and compared the two. The rules were the version of {longDate(decision.evidence.rules)}.
+          again, compared the two, and compared every document, value, answer and review with the copy. The rules were the version of {longDate(decision.evidence.rules)}.
         </p>
         <p className="mt-1 break-all font-mono text-sm text-soft">{decision.evidenceHash}</p>
       </details>

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "@/domain/dates";
 import { initials } from "@/domain/describe";
 import type { Line } from "@/domain/evaluate";

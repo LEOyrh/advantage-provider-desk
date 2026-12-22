@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
 import { useActionState, useState } from "react";
@@ -7,6 +8,8 @@ import type { Grounds } from "@/domain/types";
 
 interface Props {
   caseId: string;
+  /** Hash of the evidence on this page. If it changes before they sign, the server refuses. */
+  fingerprint: string;
   /** This file needs a committee vote whatever the outcome. */
   committee: boolean;
   /** Only the committee chair can record a decline. */
@@ -23,7 +26,7 @@ interface Props {
  * The form a medical director or committee chair signs. The server checks all of it again. The database checks who
  * signed, the vote, the grounds and the second reviewer once more.
  */
-export function DecisionForm({ caseId, committee, chair, monitoring, barred, reviewers, signer }: Props) {
+export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring, barred, reviewers, signer }: Props) {
   const [state, run, pending] = useActionState(decide, null);
   const [outcome, setOutcome] = useState<"approved" | "declined" | "">(barred ? "declined" : "");
   const declining = outcome === "declined";
@@ -31,6 +34,7 @@ export function DecisionForm({ caseId, committee, chair, monitoring, barred, rev
   return (
     <form action={run} onReset={(event) => event.preventDefault()} className="max-w-2xl space-y-5">
       <input type="hidden" name="caseId" value={caseId} />
+      <input type="hidden" name="fingerprint" value={fingerprint} />
       {barred && <p className="border-l-4 border-flag pl-3">This file cannot be approved. {barred}</p>}
 
       <fieldset className="flex flex-wrap gap-3">

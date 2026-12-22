@@ -1,0 +1,35 @@
+# Roles and permissions
+
+Five roles. Each sees a different queue, and each is limited by the server on every request, not by what the screen shows.
+
+| | Coordinator | Medical director | Committee chair | Compliance | Applicant |
+|---|---|---|---|---|---|
+| See all files, the network, rules and log | Yes | Yes | Yes | Yes | No |
+| See their own file | | | | | Yes |
+| Ask a source, or check by hand | Yes | | | | |
+| Correct a reading | Yes | | | | |
+| Review a line, settle a problem | Yes | | | | |
+| Ask the applicant for something | Yes | | | | |
+| Send a document | | | | | Yes |
+| Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No |
+| Approve a clean file | | Yes | Yes | | |
+| Approve anything else | | | Yes, with a vote | | |
+| Decline | | | Yes, with a vote | | |
+| Run the monthly check | Yes | | | Yes | |
+
+## Rules that hold for everyone
+
+- **Nobody decides a file they worked on.** Reviewing, settling, correcting, asking a source and asking the applicant all count as work. The second reviewer on a decline is held to the same rule.
+- **Nobody can approve** a provider who is confirmed to be on an exclusion list, or whose license is not in effect.
+- **Nobody can edit or delete evidence.** A correction is a new row with a name on it.
+- **A decided file is closed.**
+
+The app explains each of these in plain words. The database refuses most of them a second time, on its own. [Which rule is enforced where](../architecture/security.md#where-each-rule-is-enforced).
+
+## Why the applicant sees less
+
+An applicant sees what is needed from them, what they sent, and the decision. NCQA gives practitioners a right to see what they submitted, correct it and ask for status. References, peer review and Data Bank results stay closed to them. [The rules](../reference/rules.md#records-privacy-and-vendors).
+
+## In the demo
+
+There is no sign-in. The menu at the top right lets you act as any of nine people, which shows the roles faster than nine passwords would. [Version 2](../version-2/design.md) adds real accounts. Every permission above already takes the person from [one file](../../src/server/session.ts), so the rules stay as they are when sign-in replaces it.
