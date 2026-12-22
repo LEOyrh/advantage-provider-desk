@@ -42,7 +42,10 @@ export default async function SignUp() {
         Have an account? <Link href="/sign-in">Sign in</Link>
       </p>
       <div className="mt-6 bg-marker p-4">
-        <p className="mb-3">Only looking around? You need no email and no password. Everything you do there goes away after a day.</p>
+        <p className="mb-3">
+          Only looking around? You need no email and no password. It closes after a day, or when you are away for {RULES.idleMinutes} minutes.
+          {invited && " After that day the invitation can be used again."}
+        </p>
         <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
       </div>
     </>

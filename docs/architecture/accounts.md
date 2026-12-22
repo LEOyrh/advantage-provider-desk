@@ -29,12 +29,13 @@ If a stranger did start one with your email, sign up yourself. An account nobody
 
 ## Looking around
 
-Someone who wants to see the application first can choose **Look around without an account**. They get an account that lasts a day and has no email. It is an ordinary account in every other way. It signs with a password, opens its own desk and no other, and every limit counts for it too.
+Someone who wants to see the application first can choose **Look around without an account**. They get an account with no email. It closes after a day, or after 30 minutes without use, and then nobody can open it again. Otherwise it is like any account: it signs with a password, and opens its own desk and no other.
 
-There is no way around the sign-in, for us or for anyone else. A back door for demonstrations would be one more thing to guard, and this code is public.
+The code has no way around the sign-in. A back door for demonstrations would be one more thing to guard, and this code is public.
 
-- **Its password is worked out from the site's secret**, never stored, and filled in where one is needed. So the signing step is the real one.
-- **Its address ends in `trial.invalid`.** The [rules of the internet](https://www.rfc-editor.org/rfc/rfc6761#section-6.4) keep that ending from ever existing, so no person can confirm such an address and no email goes to one.
+- **Its password is worked out from the site's secret**, and filled in where one is needed. The database has only the usual hash. So the signing step is the real one.
+- **Entering that password does not count as a try from its address.** Otherwise a class that shares one would lock itself out. Ten wrong ones still stop the account.
+- **Its address ends in `trial.invalid`.** The [rules of the internet](https://www.rfc-editor.org/rfc/rfc6761#section-6.4) keep that ending from ever existing. No email goes to such an address, and nobody can sign up with one.
 - **It proves nothing about who signed.** A real plan would switch it off, or keep it on a copy with no real applicants.
 
 ## The rules
@@ -52,7 +53,7 @@ There is no way around the sign-in, for us or for anyone else. A back door for d
 | Signed out when idle | 30 minutes after you last opened your account, your application or your desk | Reading the docs or the sample files does not count |
 | Signed out no matter what | 24 hours | |
 | An account nobody confirms | Forgotten after 7 days | |
-| An account for looking around | Works for 24 hours. 30 a day from one address, 300 a day in all | A class can share an address. A program cannot fill the database |
+| Accounts for looking around | 30 a day from one address, 300 a day in all | A class can share an address. A program cannot fill the database |
 
 Each number is in one place: [auth.ts](../../src/server/auth.ts) or the top of [accounts.ts](../../src/server/accounts.ts).
 
@@ -78,14 +79,14 @@ The code in a link comes after a `#`. A browser keeps that part to itself, so a 
 
 | Table | What | How long |
 |---|---|---|
-| `account` | Name and email | Until deleted, or 7 days if never confirmed. An account for looking around goes when someone next signs in or up after its day is over |
+| `account` | Name and email | Until deleted, or 7 days if never confirmed. An account for looking around goes after 24 hours, when someone next signs in, signs up or looks around |
 | `credential` | A slow hash of the password (scrypt) | As long as the account |
 | `account_session` | One row for each place someone is signed in. No address, no browser | Stops working after 30 minutes idle or 24 hours. The row goes when someone next signs in or up |
 | `one_time_code` | Links for a new password, with the code stored as a hash | Works for 60 minutes. The row goes when used, or when someone next signs in or up |
 | `account_event` | What happened and when, with marks in place of the email and address | Not decided yet |
-| `application_draft` | Your answers so far, and what the NPI registry said | Until you sign, or delete the account |
-| `signed_application` | What you signed, and the file on your desk | Until you delete the account. A real plan has to keep it |
-| `invitation_progress` | If the plan invited you: which part you are at, and the day you moved on | Until you delete the account. That you were invited stays |
+| `application_draft` | Your answers so far, and what the NPI registry said | Until you sign, or the account goes |
+| `signed_application` | What you signed, and the file on your desk | Until the account goes. A real plan has to keep it |
+| `invitation_progress` | If the plan invited you: which part you are at, and the day you moved on | Until the account goes. That you were invited stays |
 
 Anyone can delete their account from the account page, with their password. The name, email, password, answers and desk go at once. The log stays, because someone who broke in should not be able to erase it by deleting the account.
 
@@ -103,8 +104,9 @@ This project adds what it lacks or leaves open: the limits, the idle sign-out, t
 
 - **Someone can make you reset your password.** Ten wrong guesses stop everyone from signing in to your account for a while, you included. A reset gets you back in. When someone has used up your three reset emails for the hour, the links in them still work. The other choice is to let the guessing go on.
 - **Someone with many addresses can use up the day's emails**, or hold up one person's sign-up. A paid email plan and a test for humans would raise the bar.
+- **Someone with ten internet addresses can use up the day's places for looking around.** Signing up and signing in still work then.
 - **One inbox can have many addresses.** Some services deliver dana+1 and dana+2 to the same person, and here they are two people, each with three emails.
 - **A password is the only step.** A passkey or a code from an app comes next, and staff will always need one.
-- **An email address is not an identity.** An account proves that someone reads an inbox. A person still compares the photo ID.
+- **An email address is not an identity.** An account proves that someone reads an inbox, and one for looking around not even that. A person still compares the photo ID.
 - **The log keeps growing.** How long to keep it is a question for the plan.
 - **The links need JavaScript**, to read the part after the `#`.

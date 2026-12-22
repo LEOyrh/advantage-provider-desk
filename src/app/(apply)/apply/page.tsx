@@ -7,6 +7,7 @@ import { STEPS, isDone, openStep } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
 import { PLAN } from "@/domain/policy";
 import { loadDraft, loadSigned } from "@/server/applications";
+import { RULES } from "@/server/auth";
 import { currentAccount } from "@/server/desk";
 import { findTakenUp } from "@/server/invitations";
 import { currentInvitation } from "@/server/session";
@@ -60,6 +61,13 @@ export default async function Apply() {
               It takes about ten minutes. We ask one thing at a time and save each answer, so you can stop at any point and come back.
             </p>
           )}
+          {!account && (
+            <ol className="mt-4 list-decimal space-y-1 pl-6">
+              <li>Create an account. It keeps your answers, and nobody else can sign for you.</li>
+              <li>Answer {STEPS.length} short parts about your license, your work and your record.</li>
+              <li>Look it over and sign. Then the plan’s staff check it.</li>
+            </ol>
+          )}
           {invitedBy && <p className="mt-2 text-soft">{invitedBy} invited you, and sees how far you are. Never what you answer.</p>}
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
             {account ? (
@@ -89,7 +97,7 @@ export default async function Apply() {
             ) : (
               <div className="mt-3">
                 <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
-                <p className="mt-2">No email and no password. Everything you do there goes away after a day.</p>
+                <p className="mt-2">No email and no password. It closes after a day, or when you are away for {RULES.idleMinutes} minutes.</p>
               </div>
             )}
           </div>

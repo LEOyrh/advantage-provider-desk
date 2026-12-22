@@ -35,6 +35,8 @@ The link is shown once. The database keeps only a hash of it, so nobody can take
 
 If a link gets lost, make a new one, and the old one stops working. That also helps when a link reached the wrong person and they started with it. Whoever starts with the new link has the invitation from then on, and the list follows them.
 
+Someone can also open an invitation while only [looking around](../architecture/accounts.md#looking-around). The list follows them like anyone else. When their account goes, a day later, the list says **Has not started** again and the link can be used again.
+
 The provider sees who invited them, what is filled in already and how long it takes. **Nothing starts until they press the button.** Mail filters open every link to look for viruses, and that must not look like a doctor who has started.
 
 Then they make an account. The first answers are there already: name, NPI number, profession, specialty and city. If they had started an application before, nothing they typed is replaced.

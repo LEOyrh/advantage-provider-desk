@@ -208,16 +208,20 @@ async function tidy(db: Db) {
   await db.query("delete from credentialing.account where email like '%' || $1::text and created_at < now() - make_interval(hours => $2::int)", [TRIALS, RULES.sessionHours]);
 }
 
-/** No email can ever go to this domain (RFC 6761). So nobody can confirm such an address, and only tryOut makes one that works. */
+/** No email can ever go to this domain (RFC 6761). Nobody can sign up with it. Only tryOut makes such an account. */
 const TRIALS = "@trial.invalid";
 export const isTrial = ({ email }: { email: string }) => email.endsWith(TRIALS);
-
-/** Worked out from the site's secret each time, so it is stored nowhere. Null for the account of a person. */
-export const trialPassword = (secret: string, { email }: { email: string }) => (isTrial({ email }) ? createHmac("sha256", secret).update(`trial ${email}`).digest("base64url") : null);
+const canGetMail = (email: string) => z.email().max(254).safeParse(email).success && !isTrial({ email });
 
 /**
- * An account for someone who only wants to look around. It has no email, and lasts as long as one session. Nothing else
- * is special about it: it signs with a password, sees its own desk and no other, and every limit counts for it too.
+ * Worked out from the site's secret each time, so only its hash is stored. Null for the account of a person. The capital
+ * letter keeps it apart from emailMark, which uses the same secret on whatever someone types, in small letters.
+ */
+export const trialPassword = (secret: string, { email }: { email: string }) => (isTrial({ email }) ? createHmac("sha256", secret).update(`Trial ${email}`).digest("base64url") : null);
+
+/**
+ * An account for someone who only wants to look around. It has no email, and lasts as long as one session.
+ * Otherwise it is like any account: it signs with a password, and sees its own desk and no other.
  */
 export async function tryOut(desk: Desk): Promise<Result> {
   const { db, auth, secret, addressMark, headers } = desk;
@@ -232,18 +236,26 @@ export async function tryOut(desk: Desk): Promise<Result> {
   return done();
 }
 
-/** Written down before it is counted, like a guess, so that many at once cannot slip through. */
+/**
+ * Takes one of the day's places. One visitor at a time, so that a crowd gets exactly what is left. Only someone who gets
+ * in is written down: otherwise one computer that presses 400 times at once would use up the day for everyone.
+ */
 async function roomForTrial({ db, addressMark }: Desk): Promise<boolean> {
-  const opened = async () =>
-    (await db.query<{ here: number; all: number }>(
+  const full = async (inside: Db) => {
+    const [n] = await inside.query<{ here: number; all: number }>(
       `select count(*) filter (where address_mark = $1)::int as here, count(*)::int as "all" from credentialing.account_event where what = 'trial_opened' and at > now() - interval '1 day'`,
       [addressMark],
-    ))[0];
-  const before = await opened();
-  if (before.here >= LIMITS.trialsPerAddress || before.all >= LIMITS.trialsADay) return false;
-  await writeEvent(db, "trial_opened", { address: addressMark });
-  const now = await opened();
-  return now.here <= LIMITS.trialsPerAddress && now.all <= LIMITS.trialsADay;
+    );
+    return n.here >= LIMITS.trialsPerAddress || n.all >= LIMITS.trialsADay;
+  };
+  // Asked first without the lock, so that nobody waits in line for a no.
+  if (await full(db)) return false;
+  return db.transaction(async (tx) => {
+    await tx.query("select pg_advisory_xact_lock(hashtext('trial_opened'))");
+    if (await full(tx)) return false;
+    await writeEvent(tx, "trial_opened", { address: addressMark });
+    return true;
+  });
 }
 
 /**
@@ -272,7 +284,7 @@ export async function signUp(desk: Desk, input: { name: string; email: string; p
   if (!name) return refusal("Enter your name.");
   if (name.length > 200) return refusal("That name is too long. Use at most 200 characters.");
   if (hasSsn(name)) return refusal("This looks like a Social Security number. Enter your name only.");
-  if (!z.email().max(254).safeParse(email).success) return refusal("That does not look like an email address.");
+  if (!canGetMail(email)) return refusal("That does not look like an email address.");
   const problem = await problemWith(input.password);
   if (problem) return refusal(problem);
   const mail = await countMail(desk, "sign_up_asked", emailMark(desk.secret, email));
@@ -366,7 +378,7 @@ export async function confirm(desk: Desk, input: { token: string; password: stri
 /** The same answer whether or not there is such an account. */
 export async function askReset(desk: Desk, input: string): Promise<Result> {
   const email = input.trim().toLowerCase();
-  if (!z.email().max(254).safeParse(email).success) return refusal("That does not look like an email address.");
+  if (!canGetMail(email)) return refusal("That does not look like an email address.");
   const mail = await countMail(desk, "reset_asked", emailMark(desk.secret, email));
   if (typeof mail === "object") return mail;
   if (mail === "send") desk.later(desk.auth.api.requestPasswordReset({ body: { email } }));
@@ -438,9 +450,12 @@ export async function recentActivity(desk: Desk, account: Account): Promise<{ id
   );
 }
 
-/** The password of someone who is signed in, once more, so a computer left open is not enough. Guesses count as anywhere else. */
+/**
+ * The password of someone who is signed in, once more, so a computer left open is not enough. Guesses count as anywhere
+ * else. Someone who only looks around has it filled in, so theirs do not count for the address: a class shares one.
+ */
 export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Result | null }> {
-  const counted = await countTry(desk, emailMark(desk.secret, account.email));
+  const counted = await countTry(isTrial(account) ? { ...desk, addressMark: null } : desk, emailMark(desk.secret, account.email));
   if (counted.stop) return counted;
   try {
     await desk.auth.api.verifyPassword({ body: { password }, headers: desk.headers });

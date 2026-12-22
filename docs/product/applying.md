@@ -2,7 +2,7 @@
 
 How a doctor or nurse practitioner fills in the application, what signing means here, and what is kept.
 
-To try it, choose **Apply** on the home page. Create an account, or [look around without one](../architecture/accounts.md#looking-around). A button fills everything in for a doctor who does not exist. Someone who was [invited](recruiting.md) finds the first answers there already.
+To try it, choose **Apply to join** on the home page. Create an account, or [look around without one](../architecture/accounts.md#looking-around). A button fills everything in for a doctor who does not exist. Someone who was [invited](recruiting.md) finds the first answers there already.
 
 ## From the first question to the file
 
@@ -72,7 +72,7 @@ The database refuses to change that row. The receipt works out the fingerprint a
 
 The form arrives on a desk that belongs to your account. The plan's made-up staff are on it, and no sample files. You can open it as yourself, or as the plan and check your own file.
 
-Only your account can open that desk. It keeps real dates, it is never swept away like a demo copy, and nobody can start it over. It goes when you delete your account. A real plan would have to keep it for ten years.
+Only your account can open that desk. It keeps real dates, it is never swept away like a demo copy, and nobody can start it over. It goes when the account does. A real plan would have to keep it for ten years.
 
 Nothing you typed goes to an AI. Each answer is stored next to the line of the form that shows it, and passes [the same check](ai.md#how-a-reading-is-checked) as a reading by AI.
 

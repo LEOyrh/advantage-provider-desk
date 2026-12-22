@@ -13,7 +13,7 @@ import { visitorMark } from "./visitor";
 /** Puts the account rules together with this site: its database, its address, its cookies and its email service. */
 
 const HOSTED = Boolean(process.env.VERCEL);
-export const siteAddress = HOSTED ? "https://advantage-provider-desk.vercel.app" : (process.env.SITE_URL || "http://localhost:3000");
+export const siteAddress = HOSTED ? "https://advantage-provider-desk.leoyrh.com" : (process.env.SITE_URL || "http://localhost:3000");
 const SECRET = process.env.AUTH_SECRET || (HOSTED ? null : "only-on-this-computer-0123456789-0123456789");
 const MAIL_KEY = process.env.RESEND_API_KEY;
 

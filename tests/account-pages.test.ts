@@ -90,7 +90,7 @@ describe("someone who only looks around", () => {
     state.account = GUEST;
     const html = await page("account");
     expect(html).toContain("You are looking around");
-    expect(html).toContain("It goes away after a day");
+    expect(html).toContain("you cannot get back in");
     expect(html).not.toContain("trial.invalid");
     expect(html).not.toContain('href="/forgot"');
     expect(html).toContain(`value="${trialPassword("a-secret", GUEST)}"`);

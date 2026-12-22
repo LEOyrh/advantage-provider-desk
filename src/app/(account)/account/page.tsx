@@ -35,7 +35,7 @@ export default async function AccountPage() {
   return (
     <>
       <h1 className="break-words">{trial ? "You are looking around" : account.name}</h1>
-      <p className="mt-1 break-words text-soft">{trial ? "This account has no email. It goes away after a day, and once you sign out you cannot get back in." : account.email}</p>
+      <p className="mt-1 break-words text-soft">{trial ? "This account has no email. Once it closes, or you sign out, you cannot get back in." : account.email}</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/apply" className="btn text-white no-underline">
           Go to your application
@@ -45,7 +45,7 @@ export default async function AccountPage() {
         </form>
       </div>
       <p className="mt-3 text-soft">
-        We sign you out after {RULES.idleMinutes} minutes without use, and after {RULES.sessionHours} hours at most.
+        {trial ? "It closes" : "We sign you out"} after {RULES.idleMinutes} minutes without use, and after {RULES.sessionHours} hours at most.
       </p>
 
       <h2 className="mt-8 border-t border-line pt-6">Recent activity</h2>
