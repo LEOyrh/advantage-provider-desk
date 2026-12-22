@@ -44,9 +44,11 @@ This is a prototype. Applicants can make an account, staff cannot yet, and it mu
 | [Decisions](docs/decisions.md) | What was chosen and what it costs, assumptions, what was left out |
 | [Build or buy](docs/product/build-or-buy.md) | What to get from a vendor and what to build |
 | [Rules](docs/reference/rules.md) | Every rule with its source, and what could not be confirmed |
+| [Proof](docs/reference/proof.md) | What the app does about each rule, how we know it works, and what is not done yet |
+| [Costs](docs/version-2/costs.md) | The bill if every provider in Oklahoma joined, and where each number comes from |
 | [Working with an AI agent](docs/engineering/agent-log.md) | Mistakes made while building, and what caught them |
 | [Accounts](docs/architecture/accounts.md) | Signing up and in, the limits, and what is kept |
-| [Version 2](docs/version-2/design.md) | Staff accounts, a guided application, live reading and notifications, with [costs](docs/version-2/costs.md) |
+| [Version 2](docs/version-2/design.md) | Staff accounts, a guided application, live reading and notifications |
 | [Changelog](docs/changelog.md) | What changed in each version, and how it was checked |
 
 ## Where things are

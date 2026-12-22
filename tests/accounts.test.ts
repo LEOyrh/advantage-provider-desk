@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { signIn, signUp, writeEvent, emailMark } from "@/server/accounts";
 import { RULES } from "@/server/auth";
-import { sendWithResend } from "@/server/email";
+import { linksIn, sendWithResend, withButtons, type Email } from "@/server/email";
 import { LEAKED, OTHER, PASSWORD, SECRET, SITE, no, ok, openSite, token } from "./support/accounts";
 
 /** Signing up and in, a forgotten password, staying signed in, and what is kept. The limits have a file of their own. */
@@ -379,6 +379,26 @@ it("does not put the address in the error when an email fails", async () => {
   const failed = await sendWithResend("key", { to: "private@example.com", subject: "s", text: "t" }).catch((e: Error) => e.message);
   vi.stubGlobal("fetch", fetch);
   expect(failed).toBe("The email service answered 422");
+});
+
+it("puts a button in an email where the text has a link", async () => {
+  const emails: Email[] = [];
+  const links = linksIn(SITE, async (email) => void emails.push(email));
+  const dana = { email: "dana@example.com" };
+  await Promise.all([links.confirm(dana, "a.b-c"), links.alreadyHere(dana), links.reset(dana, "a.b-c")]);
+  expect(emails).toHaveLength(3);
+  for (const { text } of emails) {
+    const page = withButtons(text);
+    const inText = text.split("\n").filter((line) => line.startsWith("http"));
+    expect(inText.length).toBeGreaterThan(0);
+    expect([...page.matchAll(/<a href="([^"]+)"/g)].map(([, href]) => href)).toEqual(inText);
+    expect(page.replace(/<[^>]*>/g, "")).not.toContain("http"); // no long link left to read
+    expect(page).not.toContain("undefined");
+  }
+});
+
+it("shows words in an email as words", () => {
+  expect(withButtons('<img src="x"> & more')).toContain("&#60;img src=&#34;x&#34;&#62; &#38; more");
 });
 
 it("has the rules the documentation promises", () => {

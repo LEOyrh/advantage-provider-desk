@@ -26,7 +26,7 @@ vi.mock("next/headers.js", () => nextHeaders); // the sign-in library asks for i
 vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
 
 let db: Db;
-let sent: { url: string; body: { to: string[]; subject: string; text: string } }[] = [];
+let sent: { url: string; body: { to: string[]; subject: string; text: string; html: string } }[] = [];
 let mailWorks = true;
 /** Set to make the email service slow. */
 let holdMail: Promise<void> | null = null;
@@ -96,6 +96,7 @@ describe("the live site", () => {
     await finish();
     expect(sent[0].body).toMatchObject({ to: ["dana@example.com"], subject: "Confirm your email" });
     expect(sent[0].body.text).toContain("https://advantage-provider-desk.vercel.app/confirm#");
+    expect(sent[0].body.html).toContain(`<a href="https://advantage-provider-desk.vercel.app/confirm#${encodeURIComponent(token())}"`);
     const [event] = await db.query<{ address_mark: string }>("select address_mark from credentialing.account_event order by id limit 1");
     expect(event.address_mark).toBe(addressMark("203.0.113.7"));
 

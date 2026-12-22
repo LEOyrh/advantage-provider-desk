@@ -22,6 +22,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 1 to 2 minutes |
 | `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
 | `npm run extract` | Runs the model on every sample document again. Needs the Claude command line tool, signed in | |
+| `npm run count` | Counts Oklahoma's Medicare providers again, from CMS. The [costs](version-2/costs.md) start from it | 10 seconds |
 | `npm run files` | Prints every sample file and what the rules say about it | 1 second |
 | `npm run migrate` | Brings a hosted database up to date. Needs `DATABASE_URL` | |
 

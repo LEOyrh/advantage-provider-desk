@@ -10,6 +10,7 @@ Version 1 answers one question: can AI do the reading while people keep the deci
 |---|---|
 | Pick a person from a menu | Sign up, sign in, get invited |
 | The application is already there | A guided application, one question at a time |
+| Providers find the plan themselves | Staff invite them, and see who is stuck and on what |
 | A signature is a date in a sample | A signature tied to an account, a time and the exact statement |
 | Sample documents | Upload a file, see what the AI read, confirm it |
 | You look to find out what changed | A notification tray and email |
@@ -46,6 +47,18 @@ It borrows what tax software got right: one question on a screen, saved as you g
 The questions come from Oklahoma's [uniform application](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), which has 14 sections. It has no questions about discipline, health or malpractice. CMS requires some of those, so the plan adds a short supplement.
 
 What the applicant confirms is still only a claim. The source confirms it, and a person reviews both, as today.
+
+## Recruiting
+
+A plan that builds a network has people who go out and ask providers to join. They need three things, and none of them is a credentialing term.
+
+1. **Look someone up.** Type an NPI number. The public registry fills in the name, specialty and address, so nobody retypes them.
+2. **Invite them.** A personal link that opens the application with those answers already in it, for the provider to confirm.
+3. **See where each one is.** Invited, started, stuck, sent, approved. "Stuck" names the question, so the call is short: "You are two questions from the end. Do you have your insurance certificate?"
+
+What they do not see: discipline, Data Bank results, or anything a source answered. Recruiting needs to know that a file is waiting, not why a doctor was sued.
+
+The person who recruited a provider does not work on or decide that provider's file. They have a reason to want a yes.
 
 ## Accounts
 
@@ -239,10 +252,11 @@ Each step ships on its own, with its tests, its changelog entry and its deployme
 
 1. **Accounts.** Sign up, sign in, invitations, sessions. The demo menu stays, in its own area.
 2. **Guided application**, with the NPI registry and signing.
-3. **Upload and live reading**, with spending limits from the first day.
-4. **Notifications and email.**
-5. **Admin log and alerts.**
-6. **Background source checks**, starting with the one real source that is free.
+3. **Recruiting.** Look up, invite, follow.
+4. **Upload and live reading**, with spending limits from the first day.
+5. **Notifications and email.**
+6. **Admin log and alerts.**
+7. **Background source checks**, starting with the one real source that is free.
 
 Accounts come first because everything else needs to know who is asking.
 

@@ -2,6 +2,30 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.4.1
+
+December 22, 2026
+
+**Added**
+
+- [What it costs to run](version-2/costs.md) starts from real counts: 24,114 clinicians and 1,298 facilities enrolled in Medicare from Oklahoma. What a page costs is measured, no longer a guess.
+- [Proof for each rule](reference/proof.md): what the app does about each one, what was broken on purpose to check it, and what is not done yet.
+- `npm run count` counts the providers again, from CMS.
+- A design for [recruiting](version-2/design.md#recruiting): staff look a provider up, invite them, and see who is stuck.
+- Emails have a button in place of the long link. The plain text still goes along.
+
+**Corrected**
+
+- The old estimate had 100 files a month and priced a page from a formula. The new page shows the whole state and what changes if a guess is wrong.
+- Two papers will never go to the model: the W-9 and the photo ID.
+
+**Checked**
+
+- A test compares every number in the cost tables with the calculation, and every safeguard named on the proof page with the list that breaks them.
+- Writing the proof page found a gap. The app refused a decline without a reason, and no test would have noticed if it stopped. Now two do.
+- The same page found another. Every line in the log could have carried the wrong name without a test noticing. Now one does.
+- Someone who did not write the proof and cost pages checked them against the law and the code. Ten statements were wrong or said too much, and are corrected. The applicant's page no longer says that a letter "is on its way", because nothing sends one yet.
+
 ## 0.4.0
 
 December 22, 2026

@@ -39,7 +39,7 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
                   <strong>{decision.grounds && GROUNDS_NAMES[decision.grounds]}.</strong> {decision.reason}
                 </p>
                 <p className="mt-3">
-                  You can appeal this decision. A letter with the reason and the steps to appeal is on its way, and it will be sent by{" "}
+                  You can appeal this decision. You should get a letter with the reason and the steps to appeal by{" "}
                   {longDate(addDays(decision.decidedOn, CLOCK.denialNotice))}.
                 </p>
               </>

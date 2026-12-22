@@ -20,6 +20,7 @@ npm test
 | [account-pages.test.ts](../../tests/account-pages.test.ts) | What the account pages show in each state |
 | [account-actions.test.ts](../../tests/account-actions.test.ts) | The step between those forms and the rules: cookies, settings and emails |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
+| [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
 
 GitHub runs types, lint, tests and a production build on every pull request.
