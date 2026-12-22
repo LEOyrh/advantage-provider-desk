@@ -1,6 +1,6 @@
 # Commands
 
-Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. Nothing else in a browser writes to the database. The code is in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
+Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. [Accounts](../architecture/accounts.md) and [applications](../product/applying.md) have their own code. Nothing else in a browser writes to the database. The commands are in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
 
 Each returns either a message for the person, or a reason it was refused. Every one is refused when the role is wrong, the file does not exist, an applicant names a file that is not theirs, or the text contains a Social Security number. Those are left out below.
 
@@ -8,7 +8,7 @@ Each returns either a message for the person, or a reason it was refused. Every 
 
 ### runChecks
 
-Asks a source about one line, or about every line that is waiting.
+Asks a source about one line, or about every line that is waiting. When the NPI number can belong to a real person, it asks the real registry and leaves the simulated sources alone.
 
 | | |
 |---|---|

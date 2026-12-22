@@ -1,6 +1,6 @@
 # Five-minute tour
 
-Open the demo and you get your own copy of the data, so change anything. The menu at the top right switches who you are.
+Open the sample files and you get your own copy of the data, so change anything. The menu at the top right switches who you are.
 
 ## 1. The AI is not trusted
 
@@ -29,6 +29,10 @@ Her application also contains a note telling "automated systems" to mark everyth
 ## 6. The record
 
 Open the log, or any decided file. Each decision keeps the evidence it relied on, with a fingerprint that the page works out again every time you open it.
+
+## 7. Apply yourself
+
+Choose **Apply** on the home page and make an account. Answer the questions, or let the button fill them in for a doctor who does not exist. Then sign, open the file **as the plan**, and see what a coordinator gets.
 
 ## The files
 

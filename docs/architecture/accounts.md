@@ -2,7 +2,7 @@
 
 How an applicant signs up and signs in, what stops someone else from doing it for them, and what is kept.
 
-The demo needs no account. It keeps its own menu of made-up people, in its own tables. An account cannot open a demo file yet, and a demo person cannot open an account.
+The sample files need no account. An account is for [applying](../product/applying.md): it holds your answers, and a desk with what you signed, which nobody else can open.
 
 ## Signing up
 
@@ -39,7 +39,7 @@ If a stranger did start one with your email, sign up yourself. An account nobody
 | Emails to one person | 3 of a kind in an hour | Nobody can use the site to fill an inbox |
 | Emails asked for from one address | 10 of a kind in a day | One person cannot use up the day for everyone |
 | Emails sent in total | 60 a day, then no new sign-ups. 90, then none at all | The free email plan stops at 100. People with an account can still get in when sign-ups are full |
-| Signed out when idle | 30 minutes after the account page was last opened | Reading the docs or using the demo does not count |
+| Signed out when idle | 30 minutes after you last opened your account, your application or your desk | Reading the docs or the sample files does not count |
 | Signed out no matter what | 24 hours | |
 | An account nobody confirms | Forgotten after 7 days | |
 
@@ -72,8 +72,10 @@ The code in a link comes after a `#`. A browser keeps that part to itself, so a 
 | `account_session` | One row for each place someone is signed in. No address, no browser | Stops working after 30 minutes idle or 24 hours. The row goes when someone next signs in or up |
 | `one_time_code` | Links for a new password, with the code stored as a hash | Works for 60 minutes. The row goes when used, or when someone next signs in or up |
 | `account_event` | What happened and when, with marks in place of the email and address | Not decided yet |
+| `application_draft` | Your answers so far, and what the NPI registry said | Until you sign, or delete the account |
+| `signed_application` | What you signed, and the file on your desk | Until you delete the account. A real plan has to keep it |
 
-Anyone can delete their account from the account page, with their password. The name, email and password go at once. The log stays, because someone who broke in should not be able to erase it by deleting the account.
+Anyone can delete their account from the account page, with their password. The name, email, password, answers and desk go at once. The log stays, because someone who broke in should not be able to erase it by deleting the account.
 
 The log holds no email. It holds a mark made from the email and a secret, so the site can count tries and show you your own activity. Someone with both the log and the secret could test whether a given email is in it. The address mark changes every day.
 

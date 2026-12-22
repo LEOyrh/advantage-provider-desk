@@ -24,13 +24,14 @@ Everything above the database adds evidence. Everything below it reads. Commands
 | Part | Job | Code |
 |---|---|---|
 | Pages | Load a file, evaluate it, show it | [src/app](../../src/app) |
-| Server actions | The only way in from a browser. Check the shape of the form, find out who is asking | [actions.ts](../../src/app/actions.ts), and a file like it for accounts |
-| Accounts | Sign up, sign in, limits and their log. Apart from the demo | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
+| Server actions | The only way in from a browser. Check the shape of the form, find out who is asking | [actions.ts](../../src/app/actions.ts), and files like it for accounts and applications |
+| Accounts | Sign up, sign in, limits and their log | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
+| Application | One question at a time, then a signature that turns the answers into a file | [applications.ts](../../src/server/applications.ts), [explained](../product/applying.md) |
 | Commands | Everything a person can do. One transaction each, with its log line | [commands.ts](../../src/server/commands.ts) |
 | Evaluate | Evidence and a date in, lines, problems and next steps out | [evaluate.ts](../../src/domain/evaluate.ts) |
 | Policy | What the plan requires, with the regulation behind each rule | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Is the value really in the document? | [ground.ts](../../src/domain/ground.ts) |
-| Sources | One function that asks the outside world. Simulated here | [sources](../../src/sources/index.ts) |
+| Sources | One function that asks the outside world. Simulated here, apart from [the NPI registry](../../src/sources/registry.ts) | [sources](../../src/sources/index.ts) |
 | Database | Keeps evidence, and refuses changes that break a rule | [001_init.sql](../../db/migrations/001_init.sql) |
 
 ## Four properties the design protects

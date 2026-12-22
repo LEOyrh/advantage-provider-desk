@@ -43,7 +43,7 @@ export default async function AccountPage() {
         </form>
       </div>
       <p className="mt-3 text-soft">
-        We sign you out {RULES.idleMinutes} minutes after you last opened this page, and after {RULES.sessionHours} hours at most.
+        We sign you out after {RULES.idleMinutes} minutes without use, and after {RULES.sessionHours} hours at most.
       </p>
 
       <h2 className="mt-8 border-t border-line pt-6">Recent activity</h2>

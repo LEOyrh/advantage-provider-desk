@@ -3,7 +3,7 @@ import { getDb } from "@/db/client";
 import { dayIn, loadSigned } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
 
-/** Whoever signs on a screen has to be able to keep a copy (Oklahoma's electronic transactions law, 12A O.S. 15-108). */
+/** In Oklahoma, a record that the signer cannot store or print does not hold against them (12A O.S. 15-108). */
 export async function GET(_: Request, { params }: RouteContext<"/apply/sent/[id]/copy">) {
   const account = await currentAccount();
   const { id } = await params;

@@ -32,4 +32,4 @@ An applicant sees what is needed from them, what they sent, and the decision. NC
 
 ## In the demo
 
-The demo has no sign-in. The menu at the top right lets you act as any of nine people, which shows the roles faster than nine passwords would. Applicants can [make an account](../architecture/accounts.md), which does not open a file yet. Every permission above already takes the person from [one file](../../src/server/session.ts), so the rules stay as they are when sign-in replaces it.
+The sample files need no sign-in. The menu at the top right lets you act as any of nine people, which shows the roles faster than nine passwords would. With [an account](../architecture/accounts.md) you can [apply](applying.md), and then act as the plan's staff on your own file. Every permission above already takes the person from [one file](../../src/server/session.ts), so the rules stay as they are when sign-in replaces it.

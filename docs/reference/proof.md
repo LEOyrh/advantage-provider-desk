@@ -17,8 +17,24 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | A facility is licensed | 42 CFR 422.204(b)(1) | A facility without a license stays open | `let a facility in without a license` |
 | A facility meets a recognized standard | 42 CFR 422.204(b)(1) | It is accredited, or was inspected in the last 36 months. The 36 is our number | `accept a survey of any age` |
 | A facility's owners are checked too | Practice, after OIG data brief A-02-24-01013 | Every owner on the form, even one missing from the profile | `check only the first owner`, `ignore owners who differ from the profile` |
-| Checks are recent when the decision is made | CMS manual §60.3, NCQA | Most checks have a last day. After that they are done again. Training and insurance [do not yet](#not-done-yet) | `accept checks of any age` |
+| Checks are recent when the decision is made | CMS manual §60.3, NCQA | Most checks have a last day. After that they are done again. Insurance [does not yet](#not-done-yet) | `accept checks of any age` |
 | A tribal program's license exemption belongs to the job | 25 U.S.C. 1621t | It applies only where the program employs the person, and the committee decides | `stretch the tribal exemption to people it does not employ`, `keep the tribal exemption from the committee` |
+
+## The application
+
+[How it works](../product/applying.md).
+
+| Rule | Source | What the app does | Broken to prove it |
+|---|---|---|---|
+| The applicant states whether they had discipline, lost privileges, a felony, or have a limit on the work | CMS manual §60.3 | Nobody can sign with a question open. A yes goes to the committee with what the person wrote, and staff cannot explain it away | `sign with a question still open`, `overlook a felony the applicant reports`, `explain a felony away` |
+| A gap in work history of more than six months is explained | NCQA CR 3 | The applicant is asked on the spot | `skip the question about a gap` |
+| Only the applicant signs | 12A O.S. 15-109, NCQA CR 3 | On their own account, with their name and their password again | `sign without the password`, `sign with somebody else's name` |
+| They agree to sign on a screen | 12A O.S. 15-105(b) | A box they tick themselves, with the words kept | `sign without agreeing to sign on screen` |
+| They sign what they saw | Practice | A change in another tab stops the signature | `sign answers that changed after they were shown` |
+| What they signed stays as it was | NCQA CR 8 | The database refuses changes, and the receipt compares the hash | `change an application after it was signed`, `call a changed application intact` |
+| They can keep a copy | 12A O.S. 15-108(c) | A download with the form, the time and the hash | `leave the form out of the copy` |
+| It is theirs alone | Practice | Only their account opens it | `show one account what another has signed`, `open somebody's own desk to anyone with its number` |
+| Nothing is made up about a real person | Practice | Real numbers go to the real registry only | `make something up about a real person` |
 
 ## When something goes wrong
 
@@ -85,15 +101,14 @@ Built to [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), wh
 | Rule | Source | What is missing |
 |---|---|---|
 | Staff sign in, with a second step | NIST, and any security review | Applicants have accounts. Staff are still a menu in the demo |
-| Only the applicant signs, and signs again when an answer changes | NCQA, 12A O.S. 15-107 | [Designed](../version-2/design.md#signing), being built now |
-| The application also asks about felonies, lost privileges and limits on the work | CMS manual §60.3 | Being added with the guided application |
+| An applicant signs again when an answer changes, or when the signature gets too old | NCQA CR 3 | A signed form cannot be changed, and an old one holds up the file. There is no way to sign again |
 | The hospital privileges someone has now | CMS manual §60.3 | Not asked for. A list from the applicant would do |
 | A letter with the reason after a decline, and an appeal | 42 CFR 422.202 and 422.205 | The file shows when the letter is due. Nothing writes or sends it |
 | Who sat on the committee, and its minutes | NCQA CR 2 | Its chair records the count of votes, without names |
 | The next full review starts by itself | 42 CFR 422.204(b)(2)(ii) | The date is shown. Nothing opens the file when it comes |
-| No information is older than six months at the decision | CMS manual §60.3 | True for what a source confirms again. Training and insurance have no last day |
+| No information is older than six months at the decision | CMS manual §60.3 | True for what a source confirms again. Insurance has an end date and no last day for the check |
 | Every profession a plan contracts with | 42 CFR 422.204 | Doctors and nurse practitioners only |
-| Applicants can see what was sent in and correct it | NCQA CR 1 | They see their status and what is missing. There is no way to dispute a source's answer yet |
+| Applicants can see what was sent in and correct it | NCQA CR 1 | They see what they signed, their status and what is missing. There is no way to dispute a source's answer yet |
 | Records are kept 10 years, counted from the end of the contract | 42 CFR 422.504(d) and (e) | Nothing is deleted from a file, but there is no schedule, legal hold or export |
 | A yearly audit of changes, from a random sample | NCQA CR 8 | The log has what it needs. Nothing draws the sample |
 | The provider directory is updated within 30 days | 42 CFR 422.111(m) | An approval does not leave this system |

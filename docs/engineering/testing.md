@@ -1,6 +1,6 @@
 # Testing
 
-Tests run against a real Postgres, inside the test process. There is nothing to install. The database is never faked. One file replaces the simulated sources, to try answers the samples do not have, and three stand in for the web framework. The email service and the list of leaked passwords are stood in for too.
+Tests run against a real Postgres, inside the test process. There is nothing to install. The database is never faked. One file replaces the simulated sources, to try answers the samples do not have, and three stand in for the web framework. The email service, the list of leaked passwords and the NPI registry are stood in for too.
 
 ```bash
 npm test
@@ -19,6 +19,9 @@ npm test
 | [account-limits.test.ts](../../tests/account-limits.test.ts) | Every limit, and that none can be turned against the owner |
 | [account-pages.test.ts](../../tests/account-pages.test.ts) | What the account pages show in each state |
 | [account-actions.test.ts](../../tests/account-actions.test.ts) | The step between those forms and the rules: cookies, settings and emails |
+| [application.test.ts](../../tests/application.test.ts) | The questions: what a good answer is, what is still open, and the form it makes |
+| [applications.test.ts](../../tests/applications.test.ts) | Saving, the NPI registry, signing, and the file that arrives |
+| [apply.test.ts](../../tests/apply.test.ts) | The pages and forms of the application, and that nobody else can open one |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |

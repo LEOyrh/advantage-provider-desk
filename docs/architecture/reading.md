@@ -64,6 +64,8 @@ Lists, such as jobs and owners, are not corrected by hand. The coordinator asks 
 
 The site replays one recorded run over 50 sample documents ([recorded.json](../../src/extraction/recorded.json)). It is the model's real output, saved as it came. The checks run on it live, every time a workspace is made.
 
+An application filled in on this site needs no reading. Each typed answer is stored with the line of the form that shows it.
+
 The applicant's "upload" in the demo is a sample held back for that moment, with its own recorded reading.
 
 ## Real documents

@@ -1,0 +1,87 @@
+# Applying
+
+How a doctor or nurse practitioner fills in the application, what signing means here, and what is kept.
+
+To try it, choose **Apply** on the home page. You need an account, and there is a button that fills everything in for a doctor who does not exist.
+
+## From the first question to the file
+
+```mermaid
+%% The applicant enters an NPI number. A number that can belong to a real person is looked up in the registry, which fills in the name. They answer one question at a time. An answer with a problem is explained and not saved. When all eleven parts are done they check everything, sign with their name and password, and the form arrives as a file on their own desk.
+flowchart TD
+  N[NPI number] --> R{Can it belong to<br/>a real person?}
+  R -- yes --> G[Ask the registry,<br/>fill in the name]
+  R -- no --> Q[One question<br/>at a time]
+  G --> Q
+  Q --> C{A good answer?}
+  C -- no --> W[Say what is wrong.<br/>Save nothing] --> Q
+  C -- yes --> S[Save it] --> D{All 11 parts done?}
+  D -- no --> Q
+  D -- yes --> K[Check your answers]
+  K --> P[Sign: box, name,<br/>password]
+  P --> F[A file on<br/>your own desk]
+```
+
+## What it asks, and why
+
+| Part | Why |
+|---|---|
+| NPI number | It finds you in the public registry, so there is less to type |
+| Name, date of birth, profession, specialty | Boards and federal lists are searched by these. An earlier name finds older records |
+| Where you see patients | It decides which state license is needed, and whether [a tribal program's exemption](../reference/rules.md) can apply |
+| Five years of work history | CMS asks for it. A gap of more than six months needs a reason |
+| Board certification | Proof is asked for only if you say you have it |
+| Controlled drugs | Someone who does not prescribe them is never asked for the papers |
+| Discipline, lost privileges, felonies, limits on the work | The CMS manual requires a statement about each (chapter 6, section 60.3) |
+| Illegal drugs | NCQA asks for it |
+
+A yes does not end the application. It asks for a sentence or two about what happened, and sends the file to the committee, which reads it. A coordinator cannot explain it away.
+
+This is shorter than Oklahoma's uniform application, which has 14 sections. A plan would decide which form it accepts. [That question is open](../version-2/design.md#questions-for-the-plan).
+
+## What happens to an answer
+
+- **It is saved when you continue.** You can stop and come back, on another device too.
+- **An answer with a problem is not saved.** Something that looks like a Social Security number never reaches the database, whichever box it was typed into.
+- **A gap is asked about on the spot**, with its months, instead of in a letter ten days later. The same rule later decides whether the file has a gap.
+- **A note goes when its answer changes to no.** Nothing is stored that you can no longer see.
+
+## The NPI registry is real
+
+It is the only source in this prototype that is. It is public, free and needs no key.
+
+An NPI number has a check digit. When the number passes, it can belong to a real person, and two things follow. The registry is asked, by the server, so nobody can send in an answer of their own. And no simulated source is ever asked about that person, because its answer would be made up. The file stays open on those lines.
+
+A number that fails cannot belong to anyone. It gets simulated answers, like the sample files.
+
+If the registry does not answer, the applicant goes on and the file says that it did not answer. One application can ask 20 times.
+
+## Signing
+
+Signing takes three things: a ticked box that says you agree to sign on the screen, your name as it is on the form, and your password again. If an answer changed in another tab after the page was opened, it asks you to look again.
+
+What is kept:
+
+- the form and the statement, word for word, and every answer
+- the name you typed, the account, and the time from the server
+- a mark made from the internet address, which is different the next day
+- a SHA-256 fingerprint of all of it
+
+The database refuses to change that row. The receipt works out the fingerprint again each time you open it, and says if anything is different. You can download a copy. In Oklahoma, a record that someone cannot store or print does not hold against them (12A O.S. 15-108).
+
+> A signature proves that someone with this account's password agreed to these words at this time. It does not prove who they are. In a real plan a person compares a photo ID.
+
+## Where it goes
+
+The form arrives on a desk that belongs to your account. The plan's made-up staff are on it, and no sample files. You can open it as yourself, or as the plan and check your own file.
+
+Only your account can open that desk. It keeps real dates, it is never swept away like a demo copy, and nobody can start it over. It goes when you delete your account. A real plan would have to keep it for ten years.
+
+Nothing you typed goes to an AI. Each answer is stored next to the line of the form that shows it, and passes [the same check](ai.md#how-a-reading-is-checked) as a reading by AI.
+
+## Not built yet
+
+- Sending papers. The file says which ones are missing, and that part comes next.
+- Correcting an answer after signing, and signing again when a signature gets too old.
+- An application for hospitals and other facilities.
+- Education and hospital privileges. The form does not ask about them.

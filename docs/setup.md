@@ -37,7 +37,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 
 Without the secret or the email key, a hosted site says that accounts are not open yet. On your own computer, emails are printed in the terminal.
 
-Vercel adds a few of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYMENT_ID`. The [release script](engineering/deploying.md) uses them to record each deployment. There is no key for an AI model, because the public site makes no AI calls.
+Vercel adds a few of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYMENT_ID`. The [release script](engineering/deploying.md) uses them to record each deployment. There is no key for an AI model, because the public site makes no AI calls, and none for the NPI registry, which needs no key.
 
 ## Where things are
 
@@ -45,7 +45,7 @@ Vercel adds a few of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYMENT_ID`. T
 src/domain       The rules. No AI, no database, no clock. Start with evaluate.ts
 src/extraction   What the AI is asked, how its answer is checked, what it said
 src/server       Everything a person can do, each in one transaction with its log line
-src/sources      Simulated boards, registries and federal lists
+src/sources      Simulated boards and federal lists, and the real NPI registry
 src/db, db       Loading and saving, and the tables with their guards
 src/seed         The made-up people and documents
 src/app          Pages

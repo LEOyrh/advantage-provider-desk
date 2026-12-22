@@ -134,8 +134,8 @@ No table stores whether a line is checked, reviewed or done while a file is open
 
 | Table | One row is |
 |---|---|
-| `workspace` | One visitor's private copy of the demo |
-| `person` | Someone who can act in that copy |
+| `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account |
+| `person` | Someone who can act on that desk |
 | `membership` | A provider's place in the network, and when their next review is due |
 | `monitoring_run` | One monthly check, with what was asked and what came back |
 | `audit_event` | Who did what, when and why |
@@ -150,16 +150,18 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `account_session` | One place where they are signed in |
 | `one_time_code` | A link for a new password that was not used yet. Links that confirm an email are signed, and need no row |
 | `account_event` | A try, a request for an email, or what came of one, with a pointer from the second to the first. It outlives the account |
+| `application_draft` | The answers so far, one row for each account. Gone once it is signed |
+| `signed_application` | What was signed: the form, the statement, the answers, the typed name, the time and a hash of them all |
 
-[How they work together](accounts.md). They have no link to the demo's tables.
+[How they work together](accounts.md), and [what signing does](../product/applying.md#signing). A desk points to the account it belongs to. A copy of the demo points to none.
 
 ## Keys
 
-In the demo's tables every key starts with `workspace_id`, and every link carries it too. A row in one visitor's copy cannot point at a row in another's, even if the code has a bug. A real version would use the same column for the plan.
+In a file's tables every key starts with `workspace_id`, and every link carries it too. A row on one desk cannot point at a row on another, even if the code has a bug. A real version would use the same column for the plan.
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on nine tables raises an error on update and delete, and another refuses to empty them. The only way rows go away is when a whole demo workspace is thrown out. The log of sign-ins has the same guard and no such exception.
+**Editing or deleting evidence.** A trigger on ten tables, signed applications included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
 
 **Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists.
 

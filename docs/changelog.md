@@ -2,6 +2,24 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.5.0
+
+December 22, 2026
+
+**Added**
+
+- [A guided application](product/applying.md) for doctors and nurse practitioners. It asks one thing at a time, saves each answer, and finds a gap in the work history while it can still be explained.
+- The real NPI registry fills in the name, specialty and city. It is asked only about a number that can belong to a real person, and no simulated source is.
+- Signing, with a password. The signed form cannot be changed, and you can download a copy.
+- A desk for each account. The signed form arrives there as a file, and you can open it as yourself or as the plan.
+- Questions about lost privileges, felonies, limits on the work and illegal drugs. A yes goes to the committee.
+- A button that fills everything in for a doctor who does not exist.
+
+**Changed**
+
+- A training check counts for 180 days, and then it is done again. It had no last day before.
+- The sample applications have the new questions too, so the model read them again: 182 values, none wrong.
+
 ## 0.4.1
 
 December 22, 2026

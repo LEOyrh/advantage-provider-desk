@@ -15,7 +15,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     title: "Start here",
     pages: [
       { path: "index", title: "Introduction", about: "What this is, and the idea everything else follows from" },
-      { path: "tour", title: "Five-minute tour", about: "Six things to try in the demo" },
+      { path: "tour", title: "Five-minute tour", about: "Seven things to try" },
       { path: "setup", title: "Run it yourself", about: "Set up a copy, and what each command does" },
     ],
   },
@@ -23,6 +23,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     title: "Product",
     pages: [
       { path: "product/workflow", title: "How a file moves", about: "From application to decision to the next review, for people and for facilities" },
+      { path: "product/applying", title: "Applying", about: "The application, one question at a time, and what signing it means" },
       { path: "product/roles", title: "Roles and permissions", about: "Who can do what, and what nobody can do" },
       { path: "product/ai", title: "What AI may do", about: "Where AI helps, what a source must confirm, what a person decides" },
       { path: "product/build-or-buy", title: "Build or buy", about: "What to get from a vendor and what to build" },

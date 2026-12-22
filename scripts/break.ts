@@ -37,7 +37,10 @@ const BREAKS: Break[] = [
     ["take a yes from the wrong question", "(known.about === undefined || known.about.test(quote))", "true"],
     ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],
   ]),
-  ...inFile("src/domain/ssn.ts", [["store a Social Security number in full-width digits", 'text.normalize("NFKC")', "text"]]),
+  ...inFile("src/domain/ssn.ts", [
+    ["store a Social Security number in full-width digits", 'text.normalize("NFKC")', "text"],
+    ["store a Social Security number typed one digit at a time", "|\\d([^\\p{L}\\d]+\\d){8}", ""],
+  ]),
   ...inFile("src/domain/application.ts", [
     ["let a name add lines to the application", 'if (/[\\p{Cc}\\u2028\\u2029]/u.test(text)) return "Write this on one line.";', ""],
     ["take a Social Security number on the application", "hasSsn(text) ?", "false ?"],
@@ -50,6 +53,8 @@ const BREAKS: Break[] = [
     ["let a facility in without a license", 'new Set(["license", "facility_license", "medicare_agreement"])', 'new Set(["license"])'],
     ["explain a board action away", 'board_action: ["for_committee"]', 'board_action: ["explained", "for_committee"]'],
     ["explain away a license that is not in effect", 'not_in_effect: ["for_committee"]', 'not_in_effect: ["explained", "for_committee"]'],
+    ["explain a felony away", 'declared: ["for_committee"]', 'declared: ["explained", "for_committee"]'],
+    ["keep lost privileges from the committee", '  declared: "Lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",\n', ""],
     ["keep federal tort cover from the committee", '  tort_cover: "Federal tort cover in place of a policy.",\n', ""],
     ["let a coordinator explain cover below the minimum", 'low_cover: ["for_committee"]', 'low_cover: ["explained", "for_committee"]'],
     ["keep the tribal exemption from the committee", '  license_exemption: "A license from another state, used under the tribal health program exemption.",\n', ""],
@@ -67,6 +72,7 @@ const BREAKS: Break[] = [
     ["ignore a different name in the Data Bank", "if (!knownAs(answer.name, subject)) add(", `if (${NEVER}) add(`],
     ["pass a discipline answer that lists nothing at all", 'if (!answer.actions) unclear("It does not say whether any board has acted.");', ""],
     ["overlook discipline the application left out", "if (shown && !saidYes)", `if (${NEVER})`],
+    ["overlook a felony the applicant reports", 'if (said) add("declared",', `if (${NEVER}) add("declared",`],
     ["overlook discipline only the applicant reports", "if (!shown && saidYes)", `if (${NEVER})`],
     ["put Data Bank content in a finding", '"Open the result to read what it says."', "answer.actions![0].text"],
     ["accept checks of any age", "age > requirement.maxAgeDays)", "age > 99999)"],
@@ -127,6 +133,7 @@ const BREAKS: Break[] = [
     ["add nothing to a file that is already open", 'check.outcome === "answered" && fingerprintOf(', 'check.outcome === "down" && fingerprintOf('],
   ]),
   ...inFile("src/server/commands.ts", [
+    ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
     ["let any role run any command", "must(roles.includes(ctx.person.role)", "must(true"],
     ["let an applicant into someone else's file", 'ctx.person.role !== "applicant" || ctx.person.caseId === caseId', "true"],
     ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
@@ -134,7 +141,6 @@ const BREAKS: Break[] = [
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
     ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
     ["sign evidence nobody looked at", "must(input.fingerprint === hash", "must(true"],
-    ["store a Social Security number typed one digit at a time", "|\\d([^\\p{L}\\d]+\\d){8}", ""],
     ["settle a problem in a way it does not allow", "must(finding.settledBy.includes(input.outcome)", "must(true"],
     ["take a person's reading without a quote", "must(isGrounded(document.body, reading)", "must(true"],
     ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
@@ -145,13 +151,55 @@ const BREAKS: Break[] = [
     ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
     ["keep new owners out of the profile", 'await insert(tx, "owner", added.map(', 'await insert(tx, "owner", added.slice(0, 0).map('],
   ]),
-  ...inFile("src/app/actions.ts", [["forget the address when someone starts over", "session.workspaceId, await visitorMark()", "session.workspaceId, null"]]),
+  ...inFile("src/app/actions.ts", [
+    ["forget the address when someone starts over", "session.workspaceId, await visitorMark()", "session.workspaceId, null"],
+    ["throw away what someone signed by starting over", 'if (session.owned) redirect("/queue");', ""],
+  ]),
   ...inFile("src/server/workspace.ts", [
     ["let starting over get around the limit", "  return createWorkspace(db, openedFrom);", "  return createWorkspace(db, null);"],
     ["let one address fill the demo", " && n.same < LIMITS.fromOneAddressADay", ""],
     ["let everyone in at once", " && n.recent < LIMITS.fromEveryoneAMinute", ""],
     ["take away a copy someone is using", "last_used_at < now() - interval '1 day' and id in", "id in"],
+    ["sweep away what someone signed", "where account_id is null and (last_used_at", "where (last_used_at"],
+    ["sign on a made-up day", "now: row.accountId ? new Date() : ", "now: "],
+    ["let signed applications take the place of visitors", "from credentialing.workspace where account_id is null`", "from credentialing.workspace`"],
     ["look up a cookie that is not an id", "/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)", "true"],
+  ]),
+  ...inFile("src/server/applications.ts", [
+    ["store an answer that has a problem", "for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });", ""],
+    ["undo what someone corrected about themselves", "(another || next[field] === \"\")", "true"],
+    ["ask the registry about a made-up number", "!couldBeReal(npi) || alreadyKnown ? null", "alreadyKnown ? null"],
+    ["let one account keep the registry busy", "lookups > MOST.lookups ?", "false ?"],
+    ["take the number of an organization", "if (reply?.outcome === \"organization\") return", `if (${NEVER}) return`],
+    ["date an evening signature tomorrow", "timeZone: \"America/Chicago\"", "timeZone: \"UTC\""],
+    ["sign with a question still open", "if (open) return `One", "if (Date.now() < 0) return `One"],
+    ["sign answers that changed after they were shown", "if (shownMark(draft.answers) !== input.shown)", `if (${NEVER})`],
+    ["sign without agreeing to sign on screen", "if (!input.agreed)", `if (${NEVER})`],
+    ["sign with somebody else's name", "if (!sameName(input.typedName, draft.answers.name))", `if (${NEVER})`],
+    ["sign without the password", "if (entered.stop) return entered.stop as { ok: false; error: string };", ""],
+    ["sign twice with two taps", "if (problem) return { ok: false, error: problem };", ""],
+    ["let one account send applications without end", "if (sent >= MOST.applications)", `if (${NEVER})`],
+    ["send two applications for one NPI number", "if (same.length > 0)", `if (${NEVER})`],
+    ["call a changed application intact", "intact: sha256(signed) === hash", "intact: true"],
+    ["show one account what another has signed", "where account_id = $1 order by signed_at desc", "where $1::text is not null order by signed_at desc"],
+    ["show a signature as a wrong password", "  await writeEvent(desk.db, \"password_confirmed\"", "  if (Date.now() < 0) await writeEvent(desk.db, \"password_confirmed\""],
+    ["leave the registry's answer off the file", "if (registry?.npi === answers.npi) {", `if (${NEVER}) {`],
+  ]),
+  ...inFile("src/sources/registry.ts", [
+    ["take an error from the registry for an answer", "if (!response.ok) return { outcome: \"down\" };", "if (!response.ok) return { outcome: \"answered\", answer: { found: false }, facts: null };"],
+  ]),
+  ...inFile("src/server/session.ts", [
+    ["open somebody's own desk to anyone with its number", "if (workspace.accountId !== null && workspace.accountId !== (await currentAccount())?.id) return null;", ""],
+  ]),
+  ...inFile("src/components/apply-form.tsx", [
+    ["make no look chosen before anyone chose", "choice(value === \"no\" && !yes)", "choice(value !== \"yes\")"],
+  ]),
+  ...inFile("src/app/(apply)/apply/sent/[id]/copy/route.ts", [["leave the form out of the copy", "[signed.document, ", "["]]),
+  ...inFile("src/app/(apply)/layout.tsx", [
+    ["show the application while accounts are closed", "{accountsOpen() ? ", "{accountsOpen() || true ? "],
+  ]),
+  ...inFile("db/migrations/005_application.sql", [
+    ["change an application after it was signed", "before update or delete on signed_application for each row", "before update or delete on signed_application for each row when (false)"],
   ]),
   ...inFile("src/server/accounts.ts", [
     ["let someone guess one password forever", "account > LIMITS.triesPerAccount || ", ""],
@@ -188,8 +236,8 @@ const BREAKS: Break[] = [
     ["stay signed in when nobody is there", " and last_seen_at > now() - make_interval(mins => $2::int)", " and $2::int > 0"],
     ["keep every old session", "where expires_at < now() or last_seen_at < now() - make_interval(mins => $1::int)", "where $1::int < 0"],
     ["keep people who never confirmed", "where not email_confirmed and created_at", "where false and created_at"],
-    ["delete an account without its password", "return refusal(\"That is not your password.\");", ""],
-    ["guess a password at the delete button", "const { tried, stop } = await countTry(desk, mark);\n  if (stop) return stop;\n  try {\n    await desk.auth.api.verifyPassword", "const { tried } = await countTry(desk, mark);\n  try {\n    await desk.auth.api.verifyPassword"],
+    ["delete an account without its password", "return { ...counted, stop: refusal(\"That is not your password.\") };", "return counted;"],
+    ["guess a password at the delete button", "if (counted.stop) return counted;\n  try {\n    await desk.auth.api.verifyPassword", "try {\n    await desk.auth.api.verifyPassword"],
     ["guess a password at the link in the email", "const { tried, stop } = await countTry(desk, mark);\n  if (stop) return stop;\n  let entered", "const { tried } = await countTry(desk, mark);\n  let entered"],
     ["show wrong guesses as nothing", "(what <> 'sign_in_tried' or not exists (", "(what <> 'sign_in_tried' and not exists ("],
     ["push a sign-in off the list by guessing", "partition by what in ('sign_in_tried', 'refused', 'sign_up_asked', 'reset_asked') order", "order"],
@@ -268,7 +316,7 @@ const BREAKS: Break[] = [
   ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
   ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
   ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
-  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.4.1", "## 0.2.9"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.5.0", "## 0.2.9"]]),
   ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
   ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
   ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),
@@ -302,9 +350,10 @@ interface Report {
 const RULES = ["application", "cost", "evaluate", "answers", "extraction"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages"];
+const APPLYING = ["applications", "apply"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, ACCOUNTS, DOCS];
-const first = (file: string) => (file.startsWith("src/domain") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [RULES, DATABASE, APPLYING, ACCOUNTS, DOCS];
+const first = (file: string) => (file.startsWith("src/domain") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /appl|registry|session/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

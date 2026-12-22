@@ -33,7 +33,7 @@ Three checks run in order. They are ordinary code, not a second model.
 2. **The quote shows the value.** Every word, number and date in the value has to be in the quote. "25%" is not "35%".
 3. **The value is usable.** A date has to be a date the rules can compare.
 
-A reading that fails any of these goes to a person. A person's own reading is held to the same three checks.
+A reading that fails any of these goes to a person. A person's own reading is held to the same three checks, and so is every answer typed into [an application](applying.md).
 
 ## How well it does
 
@@ -42,8 +42,8 @@ A reading that fails any of these goes to a person. A person's own reading is he
 | | |
 |---|---|
 | Documents | 50 |
-| Values in them | 158 |
-| Right, with a quote that shows it | 157 |
+| Values in them | 182 |
+| Right, with a quote that shows it | 181 |
 | Wrong | 0 |
 | Right, but refused by the quote check | 1 |
 
