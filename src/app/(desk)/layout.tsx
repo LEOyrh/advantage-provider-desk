@@ -2,13 +2,16 @@
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { dayIn, longDate } from "@/domain/dates";
+import { countUnread, loadTray } from "@/server/notices";
 import { getSession } from "@/server/session";
 
 export default async function DeskLayout({ children }: LayoutProps<"/">) {
-  const { person, people, now, owned } = await getSession();
+  const session = await getSession();
+  const { db, workspaceId, person, people, now, owned } = session;
+  const [latest, unread] = await Promise.all([loadTray(session, 5), countUnread(db, workspaceId)]);
   return (
     <>
-      <Shell person={person} people={people} today={longDate(dayIn(now))} owned={owned} />
+      <Shell person={person} people={people} today={longDate(dayIn(now))} owned={owned} latest={latest} unread={unread} />
       <main className="mx-auto max-w-[84rem] px-5 pt-8">{children}</main>
       <Notice width="max-w-[84rem]" real={owned} />
     </>

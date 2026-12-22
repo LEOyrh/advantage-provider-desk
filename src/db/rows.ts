@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { randomUUID } from "node:crypto";
 import type {
   ApplicantRequest,
   CaseDocument,
@@ -12,6 +13,7 @@ import type {
 } from "@/domain/types";
 import { addDays, dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
+import type { Notice } from "@/domain/notices";
 import type { Invited } from "@/seed/world";
 import type { Db, Row } from "./client";
 
@@ -19,7 +21,7 @@ import type { Db, Row } from "./client";
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress";
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
@@ -171,6 +173,20 @@ export function progressRows(ws: string, id: string, i: Invited, today = dayIn(n
   const moved = addDays(today, -i.moved);
   return [{ workspace_id: ws, invitation_id: id, npi: i.npi, code_hash: nobodysLink(id), part: i.part, moved_on: moved, sent_on: i.sent ? moved : null }];
 }
+
+/** For sample files, where people were told before the desk was opened. Everyone else is told through server/notices.ts. */
+export type NoticeEntry = Notice & { at: string; read: boolean };
+export const noticeRow = (ws: string, n: NoticeEntry): Row => ({
+  workspace_id: ws,
+  id: randomUUID(),
+  person_id: n.to,
+  kind: n.kind,
+  case_id: n.caseId,
+  about: n.about,
+  says: n.says,
+  at: n.at,
+  read_at: n.read ? n.at : null,
+});
 
 export const auditRow = (ws: string, e: AuditEntry): Row => ({
   workspace_id: ws,

@@ -20,11 +20,12 @@ import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
 import { askRegistry, type RegistryReply } from "@/sources/registry";
 import { noteDecision } from "./invitations";
+import { tell, tellNews } from "./notices";
 import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
- * Everything a person can do. Each command checks the role, locks the file, evaluates it fresh, makes the change and
- * writes the log line, all in one transaction. If any part fails, none of it happened.
+ * Everything a person can do. Each command checks the role, locks the file, evaluates it fresh, makes the change, writes
+ * the log line and tells whoever has to know, all in one transaction. If any part fails, none of it happened.
  */
 
 export interface Context {
@@ -52,7 +53,6 @@ interface Desk {
   log(action: string, summary: string, detail?: Row): Promise<void>;
 }
 
-
 async function attempt(work: () => Promise<string>): Promise<Result> {
   try {
     return { ok: true, message: await work() };
@@ -73,19 +73,21 @@ function onFile(ctx: Context, caseId: string, roles: Role[], work: (desk: Desk) 
       must(await mayChange(tx, ws), `This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
       const [file] = await loadFiles(tx, ws, caseId);
       const today = dayIn(ctx.now);
+      const state = evaluate(file, today);
       let logged = 0;
       const message = await work({
         tx,
         ws,
         today,
         file,
-        state: evaluate(file, today),
+        state,
         log: async (action, summary, detail) => {
           logged += 1;
           await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);
         },
       });
       if (logged === 0) throw new Error("A change was made without a log line.");
+      await tellNews(tx, ws, caseId, { file, state }, ctx.now);
       return message;
     });
   });
@@ -419,7 +421,7 @@ export const runMonthly = (ctx: Context) =>
       const today = dayIn(ctx.now);
       await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ws]);
       await tx.query("select id from credentialing.credential_case where workspace_id = $1 order by id for update", [ws]);
-      const [subjects, memberships, files, runs] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws)]);
+      const [subjects, memberships, files, runs, people] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws), loadPeople(tx, ws)]);
       must(!runs.some((run) => run.ranOn === today), "This already ran today.");
 
       const results: MonitoringResult[] = [];
@@ -455,6 +457,8 @@ export const runMonthly = (ctx: Context) =>
           await insert(tx, "audit_event", [
             rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? "The monthly check added to this file" : "Opened a file because of the monthly check"}: ${what}` }),
           ]);
+          const told = new Set([open?.record.assignedTo ?? "nora", ...people.filter((p) => ["compliance", "medical_director"].includes(p.role)).map((p) => p.id)]);
+          await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `The monthly check found something new about ${subject.name}.` })), ctx.now);
         }
         results.push({
           providerId: subject.id,

@@ -6,7 +6,7 @@ Open the sample files and you get your own copy of the data, so change anything.
 
 **As Nora Pell, coordinator.** Open Joel Marsh. The AI's reading of his board certificate was refused, because the words it quoted do not show the value. Read it yourself and copy the words that do. Your reading goes next to the AI's, and both stay on file.
 
-Then ask him for the missing papers, switch to **Joel Marsh**, and send them.
+Then ask him for the missing papers and switch to **Joel Marsh**. His **Notices** button has a number on it now. Send the papers, and Nora hears about it.
 
 ## 2. The application and the board disagree
 

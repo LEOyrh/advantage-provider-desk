@@ -61,6 +61,7 @@ This puts that deployment back in seconds. The database keeps its newer tables, 
 | Database | Neon Postgres, same region |
 | Secrets | Vercel's environment settings. None are in the repository, and GitGuardian scans every pull request for them |
 | Logs | Vercel's runtime logs |
+| Hourly run | A cron job in [vercel.json](../../vercel.json). It runs for the live site only, and [what it does](../architecture/notifications.md#deadlines-and-silence) is safe to repeat |
 
 ## If something is wrong
 
@@ -69,4 +70,6 @@ This puts that deployment back in seconds. The database keeps its newer tables, 
 | The demo shows an error, the docs load | Neon's status page, then the runtime logs | If the database is fine, go back one version |
 | The build failed | The build log | Fix it. Nothing changed for visitors |
 | "Too many people are opening it" | The limits in [workspace.ts](../../src/server/workspace.ts) | Wait a minute, or up to a day for one address. Or raise them |
+| Emails do not arrive | The spam folder, then `failed_because` in the `outbox` table | Fix the cause. Whatever is less than 20 hours old goes out by itself |
+| The hourly run answers 401 | `CRON_SECRET` in Vercel's settings | Set it and deploy again |
 | A decided file says its evidence no longer matches | That file's log | Treat it as an incident. Somebody changed the decision or its evidence around the app |

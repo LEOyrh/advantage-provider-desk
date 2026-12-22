@@ -10,6 +10,7 @@ import { PARTS, partOf, type Invitation } from "@/domain/invitation";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import type { Context } from "./commands";
+import { tellInviter } from "./notices";
 import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
@@ -200,13 +201,19 @@ export const noteProgress = (tx: Db, accountId: string, answers: Answers, today:
     [accountId, answers.npi, partOf(answers, today), today, Object.keys(PARTS)],
   );
 
-export const noteSent = (tx: Db, accountId: string, npi: string, today: string) =>
-  tx.query("update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null", [accountId, npi, today]);
+const TELL = 'returning workspace_id as ws, invitation_id as "id"';
+
+export async function noteSent(tx: Db, accountId: string, npi: string, today: string): Promise<void> {
+  const sent = await tx.query<{ ws: string; id: string }>(`update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null ${TELL}`, [accountId, npi, today]);
+  for (const invitation of sent) await tellInviter(tx, invitation, "sent");
+}
 
 /** That it was decided, and not how. The file may be on this desk, or on the desk of the account that was invited from another one. */
-export const noteDecision = (tx: Db, ws: string, npi: string) =>
-  tx.query(
+export async function noteDecision(tx: Db, ws: string, npi: string): Promise<void> {
+  const decided = await tx.query<{ ws: string; id: string }>(
     `update credentialing.invitation_progress set decided = true where npi = $2 and sent_on is not null
-       and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))`,
+       and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1)) ${TELL}`,
     [ws, npi],
   );
+  for (const invitation of decided) await tellInviter(tx, invitation, "decided");
+}

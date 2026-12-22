@@ -30,6 +30,10 @@ What could go wrong, what stops it, and what is not protected yet.
 | A mail filter opens a link, and it looks like a provider who has started | Only the button counts |
 | Someone guesses a password | Ten wrong guesses in 15 minutes. A hundred in a row, then only a new password helps. [Accounts](accounts.md#the-rules) |
 | Someone signs up as you | The link in your inbox and the password are both needed |
+| Someone changes your password | You get an email about it at once, with the way to take the account back |
+| Someone reads or forwards an email about your application | It says that something is new or needed. Not what, and not for whom |
+| Someone else's notice is opened by its number | Reading one and marking one both ask whose it is |
+| A stranger starts the hourly run | It answers only to a secret that the host has. Starting it twice does nothing the second time |
 | Someone asks which emails have accounts | The same answer either way. Only the inbox's owner learns more |
 | A form is tampered with | Every field is checked for type, length and allowed values |
 | Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |
@@ -70,6 +74,8 @@ What could go wrong, what stops it, and what is not protected yet.
 | A desk opens only for the account it belongs to | Yes | |
 | Nothing is made up about a real person | Yes | |
 | Every change to a file has a log line | Yes, or the change fails | |
+| Whoever has to know about a change is told | Yes, or the change fails | |
+| What someone was told is never edited | No code does it | Trigger |
 
 The first column explains. The second holds when the first has a bug.
 

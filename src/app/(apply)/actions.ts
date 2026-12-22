@@ -8,8 +8,9 @@ import type { StepState } from "@/components/apply-form";
 import { getDb } from "@/db/client";
 import { STEPS, type StepId } from "@/domain/application";
 import * as applications from "@/server/applications";
-import { currentAccount, getDesk } from "@/server/desk";
+import { currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import { findByCode, type Letter } from "@/server/invitations";
+import { loadNews, markRead } from "@/server/notices";
 import { forgetInvitation, rememberInvitation, rememberPerson, rememberWorkspace } from "@/server/session";
 import type { FormState } from "../actions";
 
@@ -117,7 +118,20 @@ export async function signApplication(_: FormState, form: FormData): Promise<For
     agreed: form.get("agreed") === "yes",
     shown: field(form, "shown"),
   });
-  return result.ok ? go(`/apply/sent/${result.caseId}`) : result;
+  if (!result.ok) return result;
+  deliverSoon();
+  return go(`/apply/sent/${result.caseId}`);
+}
+
+/** From the list of what is new: opens the file it is about, as the applicant. */
+export async function openNews(form: FormData): Promise<void> {
+  const { db, id } = await applicant();
+  const news = (await loadNews(db, id)).find((n) => n.id === form.get("notice"));
+  if (!news) go("/apply");
+  await markRead({ db, workspaceId: news.workspaceId, person: { id: news.to }, now: new Date() }, news.id);
+  await rememberWorkspace(news.workspaceId);
+  await rememberPerson(news.to);
+  redirect(`/cases/${news.to}`);
 }
 
 /** Opens the desk a signed application arrived on, as the applicant or as someone at the plan. */

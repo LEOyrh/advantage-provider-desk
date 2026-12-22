@@ -24,6 +24,7 @@ it("has the numbers the documentation promises", () => {
     mailPerAddress: 10,
     mailADay: 90,
     signUpMailADay: 60,
+    noticeMailADay: 75,
     leakCheckSeconds: 5,
     unconfirmedDays: 7,
     trialsPerAddress: 30,

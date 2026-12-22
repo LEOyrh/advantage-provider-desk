@@ -14,6 +14,8 @@ The rule for all of these: a failure stops the file, and never moves it forward.
 | Two people sign the same file | One signature counts. The other is told the file has a decision | Nothing |
 | The monthly check runs twice in a day | The second run is refused | Nothing |
 | The monthly check finds something while someone signs | The check waits for the signature or the signature waits for the check. Neither misses the other | Nothing |
+| Nobody does anything until a deadline is close | Whoever has the next step gets a notice five days before | The next step |
+| An email does not go out | It is tried again for 20 hours, and never sent twice. Then the coordinator gets a notice | Calls the applicant |
 | Evidence changes while someone reads it, or is about to sign | "The evidence changed while you were looking." | Reloads and reads it again |
 
 The two-people cases were tried on the hosted database with two real connections. They are not part of the automatic tests, which run on a database that takes one connection at a time.
@@ -24,6 +26,8 @@ The two-people cases were tried on the hosted database with two real connections
 |---|---|---|
 | The database is unreachable | The docs still work. The demo shows an error | Check Neon's status. Nothing is half saved |
 | A database that has been idle | The first page takes a moment longer | Nothing. Neon wakes it up |
+| The email service is down | Everything works. Notices are on the page, and their emails wait. A link for signing up or a new password does not arrive | Check Resend's status. Notices go out by themselves later. People ask for a new link |
+| The hourly run does not come | Nothing. Reminders come when someone opens the desk, and emails go out with the next change | Look at the cron job in Vercel. The next run does what this one missed |
 | A build fails | Nothing. The last version keeps running | Fix it and deploy again |
 | A migration fails | Nothing. It runs in one transaction and the deployment stops | Fix the file. It never ran, so it can be edited |
 | A bad version goes live | The bug | [Go back to the one before](../engineering/deploying.md#going-back) |
@@ -31,4 +35,4 @@ The two-people cases were tried on the hosted database with two real connections
 
 ## What would need work first
 
-Source checks run while the person waits. With real boards, some of which take a minute or need a phone call, that breaks down first. The fix is a background job: the click records the question, a worker asks it, and the answer arrives as a new row. The rules do not change, because a line without an answer already stops the file. It is step 6 of the [roadmap](../roadmap.md), because the answer arrives as a notification.
+Source checks run while the person waits. With real boards, some of which take a minute or need a phone call, that breaks down first. The fix is a background job: the click records the question, a worker asks it, and the answer arrives as a new row. The rules do not change, because a line without an answer already stops the file. It is step 7 of the [roadmap](../roadmap.md). The answer will arrive as a [notification](notifications.md).

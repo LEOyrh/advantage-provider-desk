@@ -19,7 +19,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm test` | Rules, commands, accounts, database guards and these docs, against a real Postgres | 30 seconds |
 | `npm run typecheck` | Checks types | 10 seconds |
 | `npm run lint` | Checks style and common mistakes | 10 seconds |
-| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 9 minutes |
+| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 12 minutes |
 | `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
 | `npm run extract` | Runs the model on every sample document again. Needs the Claude command line tool, signed in | |
 | `npm run count` | Counts Oklahoma's Medicare providers again, from CMS. The [costs](version-2/costs.md) start from it | 10 seconds |
@@ -33,6 +33,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |
 | `AUTH_SECRET` | Only when hosted | Signs cookies and links. Any 32 random characters or more. Changing it signs everyone out and resets the count of tries |
 | `RESEND_API_KEY` | Only when hosted | Sends the emails. A key that can only send, for one domain, is enough |
+| `CRON_SECRET` | Only when hosted | Lets the host, and nobody else, start [the hourly run](architecture/notifications.md#deadlines-and-silence). Any 16 random characters or more. Without it, that address answers nobody |
 | `SITE_URL` | No | Where links in emails point on your own computer. `http://localhost:3000` if not set |
 
 Without the secret or the email key, a hosted site says that accounts are not open yet. On your own computer, emails are printed in the terminal.

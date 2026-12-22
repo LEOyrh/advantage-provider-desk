@@ -10,7 +10,8 @@ import { DEMO_DATE } from "@/seed/world";
 
 const browser = vi.hoisted(() => ({ cookies: new Map<string, string>(), address: "203.0.113.7" as string | null, db: null as unknown }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ refresh: () => {} }));
+vi.mock("next/cache", () => ({ refresh: () => {}, revalidatePath: () => {} }));
+vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`went to ${to}`);

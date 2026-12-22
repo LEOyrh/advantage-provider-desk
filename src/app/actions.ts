@@ -1,16 +1,17 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { SourceAnswer } from "@/domain/types";
 import * as commands from "@/server/commands";
-import { siteAddress } from "@/server/desk";
+import { deliverSoon, siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
 import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
+import { markRead } from "@/server/notices";
 import { findSamples, findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
@@ -40,7 +41,10 @@ const UNREADABLE: Result = { ok: false, error: "That form was not complete. Relo
 
 async function finish(work: Promise<Result>): Promise<Result> {
   const result = await work;
-  if (result.ok) refresh();
+  if (result.ok) {
+    refresh();
+    deliverSoon();
+  }
   return result;
 }
 
@@ -80,7 +84,22 @@ export async function actAs(form: FormData): Promise<void> {
   if (person.role === "recruiter") redirect("/invitations");
   const from = String(form.get("from") ?? "");
   if (from === "/invitations" && mayInvite(person.role)) redirect(from);
-  redirect(/^\/(cases|network|monitoring|rules|log)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
+  redirect(/^\/(cases|network|monitoring|rules|log|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
+}
+
+/** Opens what a notice is about, and marks it as read. */
+export async function openNotice(form: FormData): Promise<void> {
+  const session = await getSession();
+  const input = read(form, { notice: id });
+  const notice = input && (await markRead(session, input.notice));
+  // The bar on top is kept between pages. It has to count again.
+  revalidatePath("/(desk)", "layout");
+  redirect(!notice ? "/notices" : notice.caseId ? `/cases/${notice.caseId}` : "/invitations");
+}
+
+export async function readAllNotices(): Promise<void> {
+  await markRead(await getSession(), null);
+  refresh();
 }
 
 export async function askSources(_: FormState, form: FormData): Promise<FormState> {

@@ -8,7 +8,9 @@ import { loadPeople } from "@/db/load";
 import type { Person } from "@/domain/types";
 import type { Context } from "./commands";
 import { currentAccount } from "./desk";
+import { dayIn } from "@/domain/dates";
 import { findByCode, mayInvite, type Letter } from "./invitations";
+import { remind } from "./notices";
 import { findWorkspace } from "./workspace";
 
 /**
@@ -40,6 +42,8 @@ export const findSession = cache(async (): Promise<Session | null> => {
   if (!workspace) return null;
   // Knowing the id is not enough for someone's own desk.
   if (workspace.accountId !== null && workspace.accountId !== (await currentAccount())?.id) return null;
+  // The first look of the day. If it fails, the page is still worth more than the reminder.
+  if (workspace.remindedOn === null || workspace.remindedOn < dayIn(workspace.now)) await remind(db, workspace.id, workspace.now).catch((error) => console.error("Could not look over a desk for deadlines.", error));
   const people = await loadPeople(db, workspace.id);
   const person = people.find((p) => p.id === jar.get(ACTING_AS)?.value) ?? people.find((p) => p.id === "nora")!;
   return { db, workspaceId: workspace.id, person, people, now: workspace.now, owned: workspace.accountId !== null };

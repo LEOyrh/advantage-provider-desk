@@ -7,7 +7,8 @@ import type { Db } from "@/db/client";
 import { hasSsn } from "@/domain/ssn";
 import { RULES, type Auth } from "./auth";
 import type { Result } from "./commands";
-import type { Email } from "./email";
+import { TRIALS, isTrial, type Email } from "./email";
+import { queueMail } from "./outbox";
 
 /**
  * What an account may do, around the sign-in library: how many guesses someone gets, when they are signed out, and a
@@ -27,6 +28,8 @@ export const LIMITS = {
   /** The email service stops at 100 a day. Sign-ups stop earlier, so people who have an account can still get in. */
   mailADay: 90,
   signUpMailADay: 60,
+  /** Notices stop in between. Whoever cannot get in needs an email more than whoever has news. */
+  noticeMailADay: 75,
   leakCheckSeconds: 5,
   /** Someone who never confirms their email is forgotten after this. */
   unconfirmedDays: 7,
@@ -201,16 +204,13 @@ export const countingMail = (db: Db, secret: string, send: (email: Email) => Pro
 };
 
 /** Removes what is no longer of use. Sessions and links stop working by themselves. This takes the rows away too. */
-async function tidy(db: Db) {
+export async function tidy(db: Db) {
   await db.query("delete from credentialing.account_session where expires_at < now() or last_seen_at < now() - make_interval(mins => $1::int)", [RULES.idleMinutes]);
   await db.query("delete from credentialing.one_time_code where expires_at < now()");
   await db.query("delete from credentialing.account where not email_confirmed and created_at < now() - make_interval(days => $1::int)", [LIMITS.unconfirmedDays]);
   await db.query("delete from credentialing.account where email like '%' || $1::text and created_at < now() - make_interval(hours => $2::int)", [TRIALS, RULES.sessionHours]);
 }
 
-/** No email can ever go to this domain (RFC 6761). Nobody can sign up with it. Only tryOut makes such an account. */
-const TRIALS = "@trial.invalid";
-export const isTrial = ({ email }: { email: string }) => email.endsWith(TRIALS);
 const canGetMail = (email: string) => z.email().max(254).safeParse(email).success && !isTrial({ email });
 
 /**
@@ -400,12 +400,14 @@ export async function reset(desk: Desk, input: { token: string; password: string
 
 /**
  * After a new password. The line in the log comes first, because a sign-in that is under way looks for it. Then
- * everything the old password or an older link could still open is closed.
+ * everything the old password or an older link could still open is closed. The owner always gets an email about it
+ * (NIST SP 800-63B-4, section 4.2).
  */
 export async function passwordChanged(db: Db, secret: string, { id, email }: { id: string; email: string }): Promise<void> {
   await writeEvent(db, "password_changed", { account: id, mark: emailMark(secret, email) });
   await db.query("delete from credentialing.account_session where account_id = $1", [id]);
   await db.query("delete from credentialing.one_time_code where value = $1", [id]);
+  await queueMail(db, id, "password");
 }
 
 /**

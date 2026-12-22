@@ -1,8 +1,8 @@
 # Commands
 
-Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. [Accounts](../architecture/accounts.md), [applications](../product/applying.md) and [invitations](../product/recruiting.md) have their own code. Nothing else in a browser writes to the database. The commands are in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
+Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. [Accounts](../architecture/accounts.md), [applications](../product/applying.md) and [invitations](../product/recruiting.md) have their own code. The only other thing a browser can write is that you opened a [notice](../architecture/notifications.md). The commands are in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
 
-Each returns either a message for the person, or a reason it was refused. Every one is refused when the role is wrong, the file does not exist, an applicant names a file that is not theirs, the text contains a Social Security number, or the desk has had 2,000 changes. Those are left out below.
+Each returns either a message for the person, or a reason it was refused. Every one is refused when the role is wrong, the file does not exist, an applicant names a file that is not theirs, the text contains a Social Security number, or the desk has had 2,000 changes. Those are left out below. So are the notices, because [they follow from the change](../architecture/notifications.md#nobody-can-forget-to-tell-someone) and not from the command.
 
 ## On a file
 

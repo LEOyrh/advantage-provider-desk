@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { NoticeList } from "@/components/notices";
 import { getDb } from "@/db/client";
 import { STEPS, isDone, openStep } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
@@ -10,16 +11,17 @@ import { loadDraft, loadSigned } from "@/server/applications";
 import { RULES } from "@/server/auth";
 import { currentAccount } from "@/server/desk";
 import { findTakenUp } from "@/server/invitations";
+import { loadNews } from "@/server/notices";
 import { currentInvitation } from "@/server/session";
 import { tryOut } from "../../(account)/actions";
-import { acceptInvitation, useMadeUpDoctor as fillInMadeUpDoctor } from "../actions";
+import { acceptInvitation, openNews, useMadeUpDoctor as fillInMadeUpDoctor } from "../actions";
 
 export const metadata: Metadata = { title: "Apply" };
 
 export default async function Apply() {
   const account = await currentAccount();
   const db = account && (await getDb());
-  const [draft, sent] = db ? await Promise.all([loadDraft(db, account.id), loadSigned(db, account.id)]) : [null, []];
+  const [draft, sent, news] = db ? await Promise.all([loadDraft(db, account.id), loadSigned(db, account.id), loadNews(db, account.id)]) : [null, [], []];
   const today = dayIn(new Date());
   const done = draft?.started ? STEPS.filter((step) => isDone(step.id, draft.answers, today)).length : 0;
   const next = draft && openStep(draft.answers, today);
@@ -28,6 +30,12 @@ export default async function Apply() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-8">
+        {news.length > 0 && (
+          <section className="sheet overflow-hidden">
+            <h2 className="px-6 pt-6 pb-3 sm:px-8">New for you</h2>
+            <NoticeList notices={news} action={openNews} wide />
+          </section>
+        )}
         {sent.length > 0 && (
           <section className="sheet p-6 sm:p-8">
             <h2>What you sent</h2>

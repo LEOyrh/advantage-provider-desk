@@ -51,6 +51,8 @@ The list has three groups, and the first one is the work for today.
 | On their way | They moved in the last week. No need to do anything |
 | Sent | Signed, and with credentialing |
 
+You also get a [notice](../architecture/notifications.md) when someone you invited sends their application, and when it is decided.
+
 ## What you do not see
 
 **Never an answer.** The list says which part comes next: number, details, place, work history, questions, signature. For the yes-or-no questions it does not say which one. If someone stops at the question about felonies, that alone says something about them. The database has no column where an answer could go, and refuses the name of a question.

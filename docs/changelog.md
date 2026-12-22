@@ -2,6 +2,28 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.8.0
+
+December 22, 2026
+
+**Added**
+
+- [Notifications](architecture/notifications.md). Everyone has a **Notices** button that counts what is new: a signature, a request, an answer, a file that is ready, a decision, a close deadline, a find of the monthly check.
+- Email for applicants when something is needed or new. It never says what about.
+- An email when your password changes, so you notice if it was not you.
+- **Who was told** on each file, and when they opened it.
+- An hourly run that looks for deadlines, sends what is still waiting, and removes sign-ins that have run out.
+
+**Changed**
+
+- The menu for switching people shows who has something new.
+- Accounts for looking around are removed within an hour of running out. Before, that waited until the next person signed in.
+
+**Not added**
+
+- A daily summary for staff. They have no accounts yet.
+- Reports of emails that bounce. Until then, one that bounces looks like one that arrived.
+
 ## 0.7.0
 
 December 22, 2026
