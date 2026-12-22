@@ -1,0 +1,41 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { AccountForm } from "@/components/account-form";
+import { RULES } from "@/server/auth";
+import { currentAccount } from "@/server/desk";
+import { signUp } from "../actions";
+
+export const metadata: Metadata = { title: "Sign up" };
+
+export default async function SignUp() {
+  if (await currentAccount()) redirect("/account");
+  return (
+    <>
+      <h1>Sign up</h1>
+      <p className="mt-2 mb-6 text-soft">For doctors, nurses and facilities who want to apply to the plan&rsquo;s network.</p>
+      <AccountForm
+        action={signUp}
+        submit="Sign up"
+        busy="Signing you up"
+        fields={[
+          { name: "name", label: "Your name", fill: "name" },
+          { name: "email", label: "Email", fill: "email" },
+          { name: "password", label: "Password", fill: "new-password", hint: `At least ${RULES.passwordMin} characters. A few words in a row work well.` },
+        ]}
+        next={
+          <p>
+            Nothing there? Look in your junk folder, or <Link href="/sign-in">sign in</Link> to get a new link.
+          </p>
+        }
+      />
+      <p className="mt-6 border-t border-line pt-5 text-soft">
+        We keep your name, your email and a scrambled form of your password. You can delete all three from your account page.
+      </p>
+      <p className="mt-3">
+        Have an account? <Link href="/sign-in">Sign in</Link>
+      </p>
+    </>
+  );
+}

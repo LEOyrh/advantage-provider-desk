@@ -2,6 +2,25 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.4.0
+
+December 22, 2026
+
+**Added**
+
+- [Accounts](architecture/accounts.md) for applicants: sign up, confirm an email, sign in, reset a password, see recent activity, delete the account. They open once the site has an email service to send from.
+- Limits on guesses and on emails, a check against leaked passwords, and a sign-out after 30 minutes without use.
+- A log of every sign-in and every refused try. Like the log of a file, nobody can edit it.
+
+**Kept**
+
+- The demo needs no account and works as before.
+
+**Not yet**
+
+- An account cannot send an application. That is [the next step](roadmap.md).
+- Staff have no accounts, and there is no second step at sign-in.
+
 ## 0.3.1
 
 December 22, 2026

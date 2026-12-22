@@ -16,7 +16,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       <main className="mx-auto max-w-5xl px-5 pt-14 sm:pt-20">
         <div className="flex items-baseline justify-between text-lg">
           <p className="font-bold">Advantage Provider Desk</p>
-          <Link href="/docs">Docs</Link>
+          <nav aria-label="Site" className="flex gap-5">
+            <Link href="/docs">Docs</Link>
+            <Link href="/sign-in">Sign in</Link>
+          </nav>
         </div>
         <h1 className="mt-6 text-4xl sm:text-5xl">
           <span className="block">AI reads it.</span> <span className="block">The source confirms it.</span> <span className="block">A person signs for it.</span>

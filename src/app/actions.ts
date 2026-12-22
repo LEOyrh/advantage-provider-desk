@@ -2,7 +2,6 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -10,6 +9,7 @@ import type { SourceAnswer } from "@/domain/types";
 import * as commands from "@/server/commands";
 import type { Result } from "@/server/commands";
 import { findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
+import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
 
 /**
@@ -38,12 +38,6 @@ async function finish(work: Promise<Result>): Promise<Result> {
   const result = await work;
   if (result.ok) refresh();
   return result;
-}
-
-async function visitorMark(): Promise<string | null> {
-  // Vercel sets this header itself and drops whatever the visitor sent in it. Locally there is none.
-  const address = (await headers()).get("x-forwarded-for");
-  return address && workspaces.addressMark(address);
 }
 
 export async function openDemo(): Promise<void> {

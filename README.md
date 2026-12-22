@@ -32,7 +32,7 @@ Open the demo and you get your own copy of the data, so change anything. The men
 - **Made up:** every person, clinic and document. The NPI numbers fail the official check digit, so they cannot belong to anyone.
 - **Simulated:** the answers from boards and federal lists. They sit behind [one function](src/sources/index.ts) that a real connection would replace.
 
-This is a prototype. It has no sign-in, and it must not hold real provider data.
+This is a prototype. Applicants can make an account, staff cannot yet, and it must not hold real provider data.
 
 ## Read more
 
@@ -45,7 +45,8 @@ This is a prototype. It has no sign-in, and it must not hold real provider data.
 | [Build or buy](docs/product/build-or-buy.md) | What to get from a vendor and what to build |
 | [Rules](docs/reference/rules.md) | Every rule with its source, and what could not be confirmed |
 | [Working with an AI agent](docs/engineering/agent-log.md) | Mistakes made while building, and what caught them |
-| [Version 2](docs/version-2/design.md) | Accounts, a guided application, live reading and notifications, with [costs](docs/version-2/costs.md) |
+| [Accounts](docs/architecture/accounts.md) | Signing up and in, the limits, and what is kept |
+| [Version 2](docs/version-2/design.md) | Staff accounts, a guided application, live reading and notifications, with [costs](docs/version-2/costs.md) |
 | [Changelog](docs/changelog.md) | What changed in each version, and how it was checked |
 
 ## Where things are

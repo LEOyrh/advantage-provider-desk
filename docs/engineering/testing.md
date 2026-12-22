@@ -1,6 +1,6 @@
 # Testing
 
-Tests run against a real Postgres, inside the test process. There is nothing to install. The database is never faked. One file replaces the simulated sources, to try answers the samples do not have, and one stands in for the web framework.
+Tests run against a real Postgres, inside the test process. There is nothing to install. The database is never faked. One file replaces the simulated sources, to try answers the samples do not have, and two stand in for the web framework. The email service and the list of leaked passwords are stood in for too.
 
 ```bash
 npm test
@@ -15,6 +15,8 @@ npm test
 | [extraction.test.ts](../../tests/extraction.test.ts) | The quote check, the recorded AI run, and that made-up data stays made up |
 | [commands.test.ts](../../tests/commands.test.ts) | Whole journeys, permissions, the log, and the database guards on their own |
 | [actions.test.ts](../../tests/actions.test.ts) | The step between a form in the browser and a command |
+| [accounts.test.ts](../../tests/accounts.test.ts) | Signing up and in, every limit, what a stranger can learn, and what is kept |
+| [account-actions.test.ts](../../tests/account-actions.test.ts) | The step between those forms and the rules: cookies, settings and emails |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
 

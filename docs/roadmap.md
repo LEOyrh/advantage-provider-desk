@@ -6,7 +6,7 @@ What comes next, in order. The order follows one question: what does the next st
 
 | Step | What it adds | Why in this place |
 |---|---|---|
-| 1. Accounts | Sign up, sign in, invitations | Everything after it needs to know who is asking |
+| 1. Accounts | Sign up and sign in are [done](architecture/accounts.md). Next: invitations for staff, and a second step | Everything after it needs to know who is asking |
 | 2. Guided application | One question at a time, NPI registry, signing | It creates the files that the rest of the system works on |
 | 3. Upload and live reading | Real scans, with spending limits | It needs an account to limit and an application to attach to |
 | 4. Notifications | A tray and email | Now there are events worth telling people about |

@@ -25,6 +25,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 |---|---|---|
 | Pages | Load a file, evaluate it, show it | [src/app](../../src/app) |
 | Server actions | The only way in from a browser. Check the shape of the form, find out who is asking | [actions.ts](../../src/app/actions.ts) |
+| Accounts | Sign up, sign in, limits and their log. Apart from the demo | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
 | Commands | Everything a person can do. One transaction each, with its log line | [commands.ts](../../src/server/commands.ts) |
 | Evaluate | Evidence and a date in, lines, problems and next steps out | [evaluate.ts](../../src/domain/evaluate.ts) |
 | Policy | What the plan requires, with the regulation behind each rule | [policy.ts](../../src/domain/policy.ts) |
@@ -46,7 +47,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 
 | Piece | Today | Could become | What changes |
 |---|---|---|---|
-| Who is asking | A menu | Accounts, or the plan's sign-in | [session.ts](../../src/server/session.ts) |
+| Who is asking | A menu, in the demo | [Accounts](accounts.md), or the plan's sign-in | [session.ts](../../src/server/session.ts) |
 | Reading | A recorded run | A live call | [extract.ts](../../src/extraction/extract.ts) is already the code that made the recording |
 | A source | Simulated answers | An API, a monthly file, a vendor, or a person | One adapter behind [ask](../../src/sources/index.ts) |
 | Database | Neon | Any hosted Postgres | A connection string |

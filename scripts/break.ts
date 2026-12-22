@@ -135,6 +135,45 @@ const BREAKS: Break[] = [
     ["take away a copy someone is using", "last_used_at < now() - interval '1 day' and id in", "id in"],
     ["look up a cookie that is not an id", "/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)", "true"],
   ]),
+  ...inFile("src/server/accounts.ts", [
+    ["let someone guess one password forever", "n.account <= LIMITS.triesPerAccount && ", ""],
+    ["let one address try every account", " && n.address <= LIMITS.triesPerAddress", ""],
+    ["let slow guessing go on for good", " && n.wrong <= LIMITS.wrongInARow", ""],
+    ["let refused tries lock an account for good", "case what when 'try_refused' then -1 else 1 end", "case what when 'try_refused' then 0 else 1 end"],
+    ["count tries only after they were made", '  await writeEvent(desk.db, "sign_in_tried", { email: mark, address: desk.addressMark });\n', ""],
+    ["fill someone's inbox", "n.person <= LIMITS.mailPerPerson && ", ""],
+    ["let one address send every email", " && n.address <= LIMITS.mailPerAddress", ""],
+    ["send more than the email service allows", " && n.everyone <= LIMITS.mailPerDay", ""],
+    ["let refused requests use up everyone's emails", "case what when 'mail_refused' then -1 else 1 end", "case what when 'mail_refused' then 0 else 1 end"],
+    ["take a leaked password", "(await Promise.race([isPasswordCompromised(password), late]))", "false"],
+    ["take any password when leaks cannot be looked up", 'return "We check new passwords against known leaks, and that check is not answering. Try again in a few minutes.";', "return null;"],
+    ["take a short password", "password.length < RULES.passwordMin", NEVER],
+    ["confirm an account without its password", 'if (codeOf(error) !== "EMAIL_NOT_VERIFIED") return WRONG;\n  }\n  if (!entered)', "codeOf(error);\n  }\n  if (!entered)"],
+    ["send a new link to someone with the wrong password", 'if (codeOf(error) !== "EMAIL_NOT_VERIFIED") return WRONG;\n  }\n  // Only', "codeOf(error);\n  }\n  // Only"],
+    ["stay signed in when nobody is there", " and last_seen_at > now() - make_interval(mins => $2::int)", " and $2::int > 0"],
+    ["delete an account without its password", 'return refusal("That is not your password.");', ""],
+    ["leave wrong guesses out of recent activity", "next is null or next not in", "next in"],
+  ]),
+  ...inFile("src/server/auth.ts", [
+    ["let someone in before they confirm their email", "requireEmailVerification: true", "requireEmailVerification: false"],
+    ["stay signed in for a week", "expiresIn: RULES.sessionHours * 60 * 60", "expiresIn: 7 * 24 * 60 * 60"],
+    ["stay signed in elsewhere after a new password", "revokeSessionsOnPasswordReset: true", "revokeSessionsOnPasswordReset: false"],
+    ["store links that anyone with the table can use", 'storeIdentifier: "hashed"', 'storeIdentifier: "plain"'],
+    ["keep the owner in the dark when someone uses their email", "links.alreadyHere(user)", "Promise.resolve()"],
+    ["make the answer wait for the email", "...(later && { backgroundTasks: { handler: later } })", ""],
+  ]),
+  ...inFile("src/server/desk.ts", [
+    ["open accounts without a secret", "SECRET !== null && (", "("],
+    ["open accounts with no way to send email", "(Boolean(MAIL_KEY) || !HOSTED)", "true"],
+    ["leave a changed password out of the log", 'await writeEvent(db, "password_changed", { accountId: id, email: emailMark(secret, email) });', ""],
+    ["sign someone in without giving them a cookie", "plugins: [nextCookies()]", "plugins: []"],
+    ["send links to the wrong site", "https://advantage-provider-desk.vercel.app", "https://example.com"],
+  ]),
+  ...inFile("src/server/email.ts", [["put an address in the system log", "`The email service answered ${answer.status}`", "`The email service answered ${answer.status} for ${to}`"]]),
+  ...inFile("db/migrations/004_accounts.sql", [
+    ["rewrite the log of sign-ins", "before update or delete on account_event", "before insert on account_event for each row when (false) execute function keep_history();\ncreate trigger spare before update on one_time_code"],
+    ["empty the log of sign-ins", "create trigger keep_all before truncate on account_event for each statement", "create trigger keep_all before truncate on one_time_code for each statement"],
+  ]),
   ...inFile("db/migrations/001_init.sql", [
     ["allow evidence to be edited", "raise exception '% rows cannot be changed or removed', tg_table_name using errcode = 'restrict_violation';", "return new;"],
     ["take a signature from any role", "if signer is distinct from", "if false and signer is distinct from"],
@@ -166,7 +205,7 @@ const BREAKS: Break[] = [
   ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
   ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
   ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
-  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.3.1", "## 0.2.9"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.4.0", "## 0.2.9"]]),
   ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
   ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
   ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),
@@ -199,9 +238,10 @@ interface Report {
 
 const RULES = ["evaluate", "answers", "extraction"];
 const DATABASE = ["actions", "commands", "monthly"];
+const ACCOUNTS = ["accounts", "account-actions"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, DOCS];
-const first = (file: string) => (file.startsWith("src/domain") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : DATABASE);
+const PARTS = [RULES, DATABASE, ACCOUNTS, DOCS];
+const first = (file: string) => (file.startsWith("src/domain") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

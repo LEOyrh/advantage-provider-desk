@@ -1,6 +1,6 @@
 # Data model
 
-Seventeen tables hold a visitor's files, plus one for [deployments](../engineering/deploying.md). They live in a private `credentialing` schema that no public API exposes.
+Seventeen tables hold a visitor's files, five hold accounts, and one lists [deployments](../engineering/deploying.md). They live in a private `credentialing` schema that no public API exposes.
 
 ## Profiles
 
@@ -141,13 +141,25 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `audit_event` | Who did what, when and why |
 | `deployment` | One production release. Belongs to the site, not to a visitor |
 
+## Accounts
+
+| Table | One row is |
+|---|---|
+| `account` | Someone who signed up |
+| `credential` | How they prove it is them. Today that is the hash of a password |
+| `account_session` | One place where they are signed in |
+| `one_time_code` | A link that was sent and not used yet |
+| `account_event` | A sign-in, a wrong guess, a refusal. It outlives the account |
+
+[How they work together](accounts.md). They have no link to the demo's tables.
+
 ## Keys
 
-Every key starts with `workspace_id`, and every link carries it too. A row in one visitor's copy cannot point at a row in another's, even if the code has a bug. A real version would use the same column for the plan.
+In the demo's tables every key starts with `workspace_id`, and every link carries it too. A row in one visitor's copy cannot point at a row in another's, even if the code has a bug. A real version would use the same column for the plan.
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on nine tables raises an error on update and delete, and another refuses to empty them. The only way rows go away is when a whole demo workspace is thrown out.
+**Editing or deleting evidence.** A trigger on nine tables raises an error on update and delete, and another refuses to empty them. The only way rows go away is when a whole demo workspace is thrown out. The log of sign-ins has the same guard and no such exception.
 
 **Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists.
 
