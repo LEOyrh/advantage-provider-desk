@@ -2,6 +2,26 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.4.1
+
+December 22, 2026
+
+**Added**
+
+- [What it costs to run](version-2/costs.md) starts from real counts: 24,114 clinicians and 1,298 facilities enrolled in Medicare from Oklahoma. What a page costs is measured, no longer a guess.
+- [Proof for each rule](reference/proof.md): what the app does about each one, what was broken on purpose to check it, and what is not done yet.
+- `npm run count` counts the providers again, from CMS.
+- Emails have a button in place of the long link. The plain text still goes along.
+
+**Corrected**
+
+- The old estimate had 100 files a month and priced a page from a formula. The new page shows the whole state and what changes if a guess is wrong.
+- Two papers will never go to the model: the W-9 and the photo ID.
+
+**Checked**
+
+- A test compares every number in the cost tables with the calculation, and every safeguard named on the proof page with the list that breaks them.
+
 ## 0.4.0
 
 December 22, 2026

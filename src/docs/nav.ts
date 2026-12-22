@@ -45,7 +45,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     title: "Version 2",
     pages: [
       { path: "version-2/design", title: "Version 2 design", about: "Accounts, a guided application, signing, live reading and notifications" },
-      { path: "version-2/costs", title: "What it costs to run", about: "Prices for reading, email, hosting and accounts" },
+      { path: "version-2/costs", title: "What it costs to run", about: "The bill if all of Oklahoma joined, and where each number comes from" },
     ],
   },
   {
@@ -61,6 +61,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     title: "Reference",
     pages: [
       { path: "reference/rules", title: "Credentialing rules", about: "Every rule with its source, and what could not be confirmed" },
+      { path: "reference/proof", title: "Proof for each rule", about: "What the app does about each rule, and how we know it still works" },
       { path: "reference/commands", title: "Commands", about: "Every change a person can make, and when it is refused" },
       { path: "reference/license", title: "License", about: "What you may and may not do with this work" },
     ],

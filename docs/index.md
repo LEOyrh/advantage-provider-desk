@@ -32,6 +32,8 @@ A missing mark is work left to do. A file with one missing cannot be approved.
 | See how it is built | [System overview](architecture/overview.md) |
 | Question the choices | [Decisions](decisions.md) |
 | Check the regulations | [Credentialing rules](reference/rules.md) |
+| See each rule proven | [Proof for each rule](reference/proof.md) |
+| Know what it would cost | [What it costs to run](version-2/costs.md) |
 | See what would go to production | [Version 2 design](version-2/design.md) |
 
 ## What is real

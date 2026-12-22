@@ -1,49 +1,118 @@
 # What it costs to run
 
-Prices were read on December 21, 2026, from each vendor's own page. Estimates are marked as estimates. No model was tested for accuracy to make this table.
+Counts and prices on this page were looked up on December 21 and 22, 2026, and each has its source. What a page costs was measured. The number of pages per document is an estimate, and says so.
 
 ## The short answer
 
-For a plan with 100 files a month, reading documents costs **about $1.50 to $6 a month**. That is one of the smallest lines on the bill. Hosting and agreements for health data are the largest.
+If every clinician and facility enrolled in Medicare from Oklahoma joined in the same year, a model would read about 700,000 pages.
 
-| Per month | Demo | Pilot | With health data agreements |
+- **With Claude Haiku 5.5, that costs about $790 in the first year and $390 a year after that.**
+- **With Claude Sonnet 5.6, a stronger model, it is about $16,000 and then $7,800.** This is the number to put in a budget until Haiku has been tested on real scans.
+- A network of 2,500 clinicians and 150 facilities costs about $82 in the first year with Haiku, and $1,600 with Sonnet.
+
+Reading is not the expensive part. Watching the same clinicians in the National Practitioner Data Bank costs about $60,000 a year, and the time of the people who review the files costs more than either.
+
+## How many providers
+
+| Who | Count | Where it comes from |
+|---|---|---|
+| Everyone in Oklahoma with a national provider number | 95,124 | The national registry, counted by ZIP area through [the National Library of Medicine](https://clinicaltables.nlm.nih.gov/apidoc/npi_idv/v3/doc.html) |
+| Clinicians enrolled in Medicare from Oklahoma | 24,114 | [CMS's quarterly list](https://data.cms.gov/provider-characteristics/medicare-provider-supplier-enrollment/medicare-fee-for-service-public-provider-enrollment), October 2026 |
+| Facilities a plan has to review | 1,298 | The same list: hospitals, nursing homes, home health, hospices, clinics for rural and underserved areas, dialysis, surgery centers, laboratories, therapy and x-ray |
+
+**The ceiling is the second and third row together.** The first row includes students, technicians and nurses whom a plan does not review one by one.
+
+Medicare enrollment is a stand-in, not a rule. Today a Medicare Advantage plan may contract with someone who is not enrolled. In November 2026 CMS [proposed to require it](https://www.cms.gov/newsroom/fact-sheets/comprehensive-regulations-uncover-suspicious-healthcare-crush-proposed-rule-cms-6098-p).
+
+Two groups are not in the count: clinicians across the state line who treat Oklahomans, and medical groups. A group signs the contract, but each clinician in it has their own file.
+
+Anyone can count the last two rows again with `npm run count`.
+
+## What each one sends
+
+| Who | Documents | Pages | Which |
 |---|---|---|---|
-| AI reading | $0, recorded | $1.46 | $1.46 |
-| Text recognition | | $0 to $4.05 | $4.05 |
-| Hosting (Vercel) | Free or Pro | $20 a seat | $20 a seat and $350 |
-| Database (Neon) | Free | Free | Scale plan, by usage. Neon plans to add 15% |
-| Email (Resend) | | Free up to 3,000 | Amazon SES, about $0.10 per 1,000 |
+| A clinician joins | 9 | 27 | Application, CV, license, state and federal drug registration, malpractice cover, training or board certificate, supervision agreement, emergency care card |
+| A clinician, every year | 3 | 4 | License, state drug registration, malpractice cover |
+| A facility joins | 8 | 43 | Application, liability insurance, licenses and permits, accreditation or survey report, ownership form |
+| A facility, every year | 5 | 6 | Insurance, licenses and permits |
 
-Vercel's free plan is for non-commercial use only, so a pilot needs Pro.
+The list comes from [Oklahoma's own application form](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), section 12, and from the checklist one Oklahoma plan publishes for [clinicians](https://oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/Credentialing%20Application%20Checklist_R.pdf) and [facilities](https://www.oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/OK%20Credentialing%20Checklist.pdf). The application form has 13 pages. The other page counts are my estimates, on the high side: most clinicians have no supervision agreement, and many facilities send a one-page accreditation letter instead of a survey report.
 
-## How the reading estimate is made
+**Two papers never go to the model:** the W-9, which can carry a Social Security number, and the photo ID. A person looks at those.
 
-- 100 files a month, 60 new and 40 returning
-- 9 documents each, 3 pages on average: 2,700 pages
-- One in five is read twice, because the first one was unclear
-- 13.0 million tokens in, 0.32 million out
+## What a page costs
 
-| Model | Reading | Text recognition | Total |
+| Model | A million tokens in | A million tokens out | A clinician's first file |
 |---|---|---|---|
-| Claude Haiku 5.5 with Tesseract on our own server | $1.46 | $0 | **$1.46** |
-| Claude Haiku 5.5 with Google Document AI | $1.46 | $4.05 | **$5.51** |
-| Claude Sonnet 5.6 with Google Document AI | $29.28 | $4.05 | **$33.33** |
+| Claude Haiku 5.5 | $0.11 | $0.55 | $0.03 |
+| Claude Sonnet 5.6 | $2.20 | $11 | $0.60 |
+| Claude Opus 5.6 | $4.40 | $22 | $1.20 |
 
-With Google Document AI, the page goes to Google before anything is blacked out. The [design](design.md#reading-real-documents) uses Tesseract for that reason.
+These are [Google Cloud's prices](https://cloud.google.com/model-garden/partner-models/pricing) with the 10% it adds to keep every page in the United States.
+
+- **A page is 4,806 tokens.** Measured on Haiku with the blank state form, scanned at 200 dots an inch. [Anthropic's formula](https://platform.claude.com/docs/en/build-with-claude/vision) gives 4,784 for the image.
+- **The instructions are 2,000 tokens** for each document. Measured at 1,700 to 1,800.
+- **The answer is 600 tokens** a page. On our sample documents, a certificate took at most 310 and an application at most 950.
+- **One page in five is read twice**, because the first scan was unclear. This is a guess.
+
+Haiku costs five times as much when one request passes 100,000 tokens. The longest document here, a 20-page survey report, comes to 98,120 tokens, so anything longer has to be split.
+
+## The bill
+
+| Who joins | Model | First year | Each later year | A month, later |
+|---|---|---|---|---|
+| Example network | Claude Haiku 5.5 | $82 | $41 | $3.40 |
+| Example network | Claude Sonnet 5.6 | $1,600 | $820 | $68 |
+| Example network | Claude Opus 5.6 | $3,300 | $1,600 | $140 |
+| All of Oklahoma | Claude Haiku 5.5 | $790 | $390 | $33 |
+| All of Oklahoma | Claude Sonnet 5.6 | $16,000 | $7,800 | $650 |
+| All of Oklahoma | Claude Opus 5.6 | $32,000 | $16,000 | $1,300 |
+| Everyone with a provider number | Claude Haiku 5.5 | $2,900 | $1,500 | $120 |
+| Everyone with a provider number | Claude Sonnet 5.6 | $59,000 | $29,000 | $2,400 |
+| Everyone with a provider number | Claude Opus 5.6 | $120,000 | $58,000 | $4,800 |
+
+The example network is 2,500 clinicians and 150 facilities. It is not a real plan's number.
+
+In a later year, a third of the network comes back for its full review, because the rule is [at least every three years](https://www.ecfr.gov/current/title-42/section-422.204). Everyone also sends the papers that ran out.
+
+**If every guess here is ten times too low**, all of Oklahoma on Haiku still costs about $7,900 in the first year.
+
+Reading text on the page with Google Document AI, instead of on our own server, adds [$1.50 for every 1,000 pages](https://cloud.google.com/document-ai/pricing). For all of Oklahoma that is about $1,300 in the first year. The [design](design.md#reading-real-documents) does not use it, because the page would go to Google before anything is blacked out.
+
+## What this estimate does not know
+
+- **How well Haiku reads a bad scan or handwriting.** Its [results so far](../product/ai.md) are on clean sample text. A test on real scans decides between Haiku and Sonnet, and the page above shows what each answer costs.
+- **How many documents arrive more than once.** People send the wrong page or an old copy.
+- **What else a plan might ask a model to do.** Today it only reads. Drafting letters or summaries would add to this.
+
+## The rest of the bill
+
+| | Pilot | With health data agreements |
+|---|---|---|
+| Hosting (Vercel) | $20 a seat each month | $20 a seat and $350 each month |
+| Database (Neon) | Free | Scale plan, by usage. Neon plans to add 15% |
+| Email | Free up to 3,000 a month with Resend | Amazon SES, about $0.10 per 1,000 |
+| National Practitioner Data Bank | [$2.50](https://www.npdb.hrsa.gov/hcorg/billingAndFees.jsp) for each clinician each year | The same |
+| Other verification | A person looks it up | By quote. [What to buy](../product/build-or-buy.md) |
+
+For all of Oklahoma, the Data Bank is about $60,000 a year. Vercel's free plan is for non-commercial use only, so a pilot needs Pro.
+
+**The largest cost is people's time, and that is what the reading saves.** I found no figure for hours per file that did not come from a company selling software, so this page does not use one. Here is how to work it out: ten minutes saved on each file, once for every clinician in Oklahoma, is 4,019 hours. That is about two people working for a year.
 
 ## Choosing a provider
 
-| Model | Per million tokens, in and out | One-page document | Twelve pages |
-|---|---|---|---|
-| [Claude Haiku 5.5](https://platform.claude.com/docs/en/about-claude/pricing) | $0.10 and $0.50 | $0.0005 | $0.005 |
-| [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/pricing) | $0.30 and $2.50 | $0.0009 | $0.004 |
-| [OpenAI gpt-6-luna](https://developers.openai.com/api/docs/pricing) | $0.10 and $0.50 | $0.0007 | $0.007 |
-| [Qwen4-35B through OpenRouter](https://openrouter.ai/api/v1/models) | $0.06 and $0.36 | $0.0003 | $0.003 |
-| [Claude Sonnet 5.6](https://platform.claude.com/docs/en/about-claude/pricing) | $2 and $10 | $0.011 | $0.10 |
+| Model | A million tokens, in and out |
+|---|---|
+| [Claude Haiku 5.5](https://platform.claude.com/docs/en/about-claude/pricing) | $0.10 and $0.50 |
+| [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/pricing) | $0.30 and $2.50 |
+| [OpenAI gpt-6-luna](https://developers.openai.com/api/docs/pricing) | $0.10 and $0.50 |
+| [Qwen4-35B through OpenRouter](https://openrouter.ai/api/v1/models) | $0.06 and $0.36 |
+| [Claude Sonnet 5.6](https://platform.claude.com/docs/en/about-claude/pricing) | $2 and $10 |
 
-The prices per token are the vendors'. The prices per document are my estimates from a guess at page size. I did not find how OpenAI and Qwen count a page.
+These are the vendors' own prices, before the 10% for staying in the United States. Models count a page differently, and only Haiku was measured here.
 
-**Choice: Claude Haiku 5.5.** At this volume the cheapest option would save less than a dollar a month. What differs is who receives the documents and what they will sign.
+**Choice: Claude Haiku 5.5.** Even for the whole state, the cheapest option would save a few hundred dollars a year. What differs is who receives the documents and what they will sign.
 
 - **OpenRouter and OpenCode** pass each document to a second company. Two parties hold it instead of one. No health data agreement was found for either.
 - **Gemini's API** keeps requests for 55 days to watch for abuse, and is not on Google's list for health data agreements.
@@ -63,7 +132,7 @@ The prices per token are the vendors'. The prices per document are my estimates 
 
 Google Cloud is the example because [Google itself runs Claude there](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed). Amazon and Microsoft offer Claude in their clouds too, so a plan would use the cloud it already has.
 
-[Google's price](https://cloud.google.com/model-garden/partner-models/pricing) for Haiku 5.5 is the same as Anthropic's. Keeping it in the United States makes the reading estimate above **$1.61 a month** instead of $1.46.
+[Google's price](https://cloud.google.com/model-garden/partner-models/pricing) for Haiku 5.5 is the same as Anthropic's, plus 10% to keep it in the United States. The bill above includes that.
 
 Two things to know before choosing it:
 
@@ -74,7 +143,7 @@ If the model is switched off, people read the documents and everything else work
 
 ## Running our own model
 
-By my estimate, an open model of useful size needs a graphics card with 48 GB. The cheapest one found rents for **$431 a month** when always on. At Haiku's price, that pays for about 317,000 three-page documents a month. This plan would have 900.
+By my estimate, an open model of useful size needs a graphics card with 48 GB. The cheapest one found rents for **$431 a month** when always on, about $5,200 a year. Haiku would read for all of Oklahoma for $790 in its busiest year.
 
 It makes sense only if documents may not leave the plan's own systems.
 
@@ -97,9 +166,3 @@ A page that spends money on every visit needs limits before it has a button.
 | Hard stop | $2 a day, $25 a month |
 
 The cost is set aside before each call and the call is refused if the counter cannot be reached. Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second stop. Visitors may only use the sample documents, so nobody uploads a real license to a demo.
-
-## What would change these numbers
-
-- **Phone photos.** Expect more pages read twice, and more read by people. The cost of that is people's time, not the model.
-- **A bigger model.** If Haiku misses too much on real scans, Sonnet costs about $33 a month in the same estimate. That is still small. The test set decides, not the price.
-- **Verification fees.** The Data Bank charges for each query, and Oklahoma's medical board sells a subscription. I did not price them, and they are not in this table.
