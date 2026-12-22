@@ -1,0 +1,211 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { FormSoFar, jobDates } from "@/components/answers";
+import { JobForm, QuestionForm, StepForm } from "@/components/apply-form";
+import { getDb } from "@/db/client";
+import { PROFESSIONS, STEPS, couldBeReal, gapIn, isDone, jobText, type Answers, type StepId } from "@/domain/application";
+import { monthName } from "@/domain/dates";
+import { QUESTIONS, type Question } from "@/domain/form";
+import { PLAN } from "@/domain/policy";
+import { dayIn, loadDraft, type Draft } from "@/server/applications";
+import { currentAccount } from "@/server/desk";
+import { addJob, removeJob, saveAnswers } from "../../actions";
+
+const stepOf = (id: string) => STEPS.find((step) => step.id === id);
+
+export async function generateMetadata({ params }: PageProps<"/apply/[step]">): Promise<Metadata> {
+  return { title: stepOf((await params).step)?.title };
+}
+
+export default async function Step({ params }: PageProps<"/apply/[step]">) {
+  const step = stepOf((await params).step);
+  if (!step) notFound();
+  const account = await currentAccount();
+  if (!account) redirect("/sign-in?note=ended");
+  const draft = await loadDraft(await getDb(), account.id);
+  const today = dayIn(new Date());
+  const at = STEPS.indexOf(step);
+  const { title, help, body } = ask(step.id, draft, today);
+  const form = <FormSoFar answers={draft.answers} now={step.id} />;
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+      <div>
+        <p className="text-soft">
+          Part {at + 1} of {STEPS.length}
+        </p>
+        <div aria-hidden className="mt-2 flex gap-1">
+          {STEPS.map((s) => (
+            <span key={s.id} className={`h-1.5 grow rounded-full ${s.id === step.id ? "bg-pen" : isDone(s.id, draft.answers, today) ? "bg-ink" : "bg-line"}`} />
+          ))}
+        </div>
+        <section className="sheet mt-5 p-6 sm:p-8">
+          <h1>{title}</h1>
+          <div className="mt-3 mb-7 max-w-[60ch] space-y-3 text-soft">{help}</div>
+          {body}
+        </section>
+        <p className="mt-4 flex justify-between gap-6">
+          <Link href={at === 0 ? "/apply" : `/apply/${STEPS[at - 1].id}`}>Back</Link>
+          <span className="text-soft">Each answer is saved when you continue.</span>
+        </p>
+      </div>
+      <aside aria-label="Your form so far" className="lg:sticky lg:top-6">
+        <details className="sheet lg:hidden">
+          <summary className="px-4 py-3 font-semibold">Your form so far</summary>
+          <div className="border-t border-line">{form}</div>
+        </details>
+        <div className="sheet hidden lg:block">
+          <h2 className="border-b-2 border-ink px-4 py-3">Your form so far</h2>
+          {form}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+const HELD = "A yes does not decide anything by itself. A committee of clinicians reads what you write.";
+
+/** Which question a step asks, what to say before it, and what to ask after a yes. */
+const YES_NO: Partial<Record<StepId, { question: Question; help: string; after?: { label: string; hint: string } }>> = {
+  board: { question: "boardCertified", help: "Many good clinicians are not. In Oklahoma a plan may not turn you down for that alone." },
+  controlled: { question: "controlledDrugs", help: "If you do, we will ask you for your DEA certificate and your Oklahoma registration." },
+  discipline: { question: "discipline", help: `${HELD} We ask the boards too, so an old case is better told here.`, after: { label: "What happened?", hint: "One or two sentences. What it was, when, and which board." } },
+  privileges: { question: "privileges", help: HELD, after: { label: "What happened?", hint: "One or two sentences. What it was, when, and where." } },
+  felony: { question: "felony", help: HELD, after: { label: "What was it for?", hint: "One or two sentences. What it was for, when, and in which state." } },
+  limits: { question: "limits", help: "We ask so that you can get what you need. Please do not write a diagnosis.", after: { label: "What do you need to work safely?", hint: "For example, no night shifts, or a stool in the exam room." } },
+  drugs: { question: "drugs", help: HELD, after: { label: "What should the plan know?", hint: "For example, that you are in a treatment program." } },
+};
+
+function ask(step: StepId, draft: Draft, today: string): { title: string; help: ReactNode; body: ReactNode } {
+  const a = draft.answers;
+  const yesNo = YES_NO[step];
+  if (yesNo) {
+    const { question, help, after } = yesNo;
+    const note = `${question}Note` as keyof Answers;
+    return {
+      title: QUESTIONS.find((q) => q.answer === question)!.text,
+      help: <p>{help}</p>,
+      body: <QuestionForm key={step} action={saveAnswers} step={step} name={question} value={a[question]} after={after && { ...after, name: note, value: String(a[note]) }} />,
+    };
+  }
+  switch (step) {
+    case "you": {
+      const { title, help } = lookedUp(draft);
+      return {
+        title,
+        help,
+        body: (
+          <StepForm
+            key={a.npi}
+            action={saveAnswers}
+            step={step}
+            ask={[
+              { name: "name", label: "Full legal name", value: a.name, fill: "name" },
+              { name: "otherName", label: "Another name you have worked under", hint: "Leave it empty if there is none. A board may still have the old one.", value: a.otherName },
+              { name: "birthDate", label: "Date of birth", value: a.birthDate, kind: "birthday" },
+              { name: "profession", label: "Profession", value: a.profession, kind: "choice", options: PROFESSIONS },
+              { name: "specialty", label: "Specialty", value: a.specialty },
+            ]}
+          />
+        ),
+      };
+    }
+    case "place":
+      return {
+        title: "Where will you see the plan’s patients?",
+        help: <p>If there is more than one place, start with the main one. The others can be added later.</p>,
+        body: (
+          <StepForm
+            action={saveAnswers}
+            step={step}
+            ask={[
+              { name: "clinic", label: "Clinic or hospital", value: a.clinic },
+              { name: "city", label: "City in Oklahoma", value: a.city },
+              { name: "employed", label: "Are you employed there?", value: a.employed, kind: "choice" },
+              { name: "tribal", label: "Is it run by a tribal health program?", hint: "If it is and you work for it, federal law lets you use a license from another state.", value: a.tribal, kind: "choice" },
+            ]}
+          />
+        ),
+      };
+    case "work":
+      return { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: <p>Add one job at a time, in any order. Months are close enough.</p>, body: <Jobs answers={a} today={today} /> };
+    default:
+      return {
+        title: "What is your NPI number?",
+        help: (
+          <p>
+            Every clinician has one. We look it up in the national registry, so you have less to type. Not sure?{" "}
+            <a href="https://npiregistry.cms.hhs.gov/search" target="_blank" rel="noreferrer">
+              Find it by your name
+            </a>
+            .
+          </p>
+        ),
+        body: <StepForm action={saveAnswers} step={step} ask={[{ name: "npi", label: "NPI number", hint: "10 digits", value: a.npi, kind: "digits" }]} />,
+      };
+  }
+}
+
+/** What the registry said, before asking someone to type what it did not. */
+function lookedUp({ answers, registry }: Draft): { title: string; help: ReactNode } {
+  const title = "Tell us about you";
+  const change = <Link href="/apply/npi">Change the number</Link>;
+  if (!answers.npi) return { title, help: <p>As it is on your license.</p> };
+  if (!couldBeReal(answers.npi)) {
+    return { title, help: <p>{answers.npi} is not a number that anyone can have, so there was nothing to look up. If you made it up to try this out, go on. If it is yours, check the digits. {change}</p> };
+  }
+  if (registry?.outcome !== "answered") return { title, help: <p>The national registry did not answer, so please type this in. The plan will ask it again.</p> };
+  if (!registry.answer?.found) return { title, help: <p>The national registry has nobody with the number {answers.npi}. Please check it. {change}</p> };
+  return { title: "Is this you?", help: <p>We filled this in from the national registry. Change whatever is out of date. {change}</p> };
+}
+
+function Jobs({ answers, today }: { answers: Answers; today: string }) {
+  const { jobs, gapNote } = answers;
+  const gap = jobs.length > 0 ? gapIn(jobs, today) : null;
+  const add = <JobForm key={jobs.map(jobText).join()} action={addJob} />;
+  if (jobs.length === 0) return add;
+  return (
+    <>
+      <ul className="divide-y divide-line border-y border-line">
+        {jobs.map((job) => (
+          <li key={jobText(job)} className="flex items-center justify-between gap-4 py-3">
+            <span>
+              <strong className="break-words">{job.place}</strong>
+              <span className="block text-soft">{jobDates(job)}</span>
+            </span>
+            <form action={removeJob}>
+              <input type="hidden" name="job" value={jobText(job)} />
+              <button className="text-pen underline underline-offset-[0.18em]">
+                Remove<span className="sr-only"> {job.place}</span>
+              </button>
+            </form>
+          </li>
+        ))}
+      </ul>
+      <details className="mt-4 mb-7">
+        <summary className="font-semibold text-pen">Add another job</summary>
+        <div className="mt-4">{add}</div>
+      </details>
+      <StepForm
+        key={gap?.from}
+        action={saveAnswers}
+        step="work"
+        ask={
+          gap
+            ? [
+                {
+                  name: "gapNote",
+                  label: `What did you do from ${monthName(gap.from)} to ${monthName(gap.to)}?`,
+                  hint: `Gaps are normal. Rules ask for a sentence about any that are ${PLAN.longestUnexplainedGapMonths} months or longer. If it was a job, add it above.`,
+                  value: gapNote,
+                  kind: "note",
+                },
+              ]
+            : []
+        }
+      />
+    </>
+  );
+}

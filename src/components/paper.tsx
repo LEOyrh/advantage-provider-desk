@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { CaseDocument, Reading } from "@/domain/types";
 
-/** A document as it arrived, with the words behind each reading highlighted. */
-export function Paper({ document, readings }: { document: CaseDocument; readings: Reading[] }) {
+/** A document as it arrived, with the words behind each reading highlighted. `typed` is for one someone filled in here. */
+export function Paper({ document, readings, typed }: { document: CaseDocument; readings: Reading[]; typed: boolean }) {
   return (
     <div className="overflow-x-auto rounded-[3px] border border-line bg-[#fbfcfd] p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap">
-      <p className="mb-3 border-b border-line pb-2 font-sans text-soft">Sample. Made up for this demo.</p>
+      <p className="mb-3 border-b border-line pb-2 font-sans text-soft">{typed ? "Filled in and signed on this site." : "Sample. Made up for this demo."}</p>
       {highlight(document.body, readings.map((r) => r.quote)).map((part, i) =>
         part.quoted ? (
           <mark key={i} className="quoted">

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { EMPTY, STATEMENT, STEPS, couldBeReal, formOf, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, type Answers, type Problem, type StepId } from "@/domain/application";
+import { EMPTY, STATEMENT, STEPS, couldBeReal, formOf, jobText, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, type Answers, type Problem, type StepId } from "@/domain/application";
 import type { Job } from "@/domain/form";
 import { printForm } from "@/domain/form";
 import { isGrounded } from "@/domain/ground";
@@ -31,6 +31,9 @@ export interface Draft {
   registry: RegistryNote | null;
   started: boolean;
 }
+
+/** So that one account cannot keep the registry busy through us, or fill the database. */
+export const MOST = { lookups: 20, applications: 5 } as const;
 
 export type Saved = { ok: true; next: StepId | null } | { ok: false; problems: Problem[] };
 
@@ -79,8 +82,11 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
   if (step === "npi" && problemsIn("npi", tidy({ ...EMPTY, ...given }, today), today).length === 0) {
     const npi = tidy({ ...EMPTY, ...given }, today).npi;
     // A made-up number is not looked up. A real one is, and only here and nowhere else in this prototype.
-    const reply = couldBeReal(npi) ? await askRegistry(npi) : null;
+    const before = (await loadDraft(db, accountId)).registry;
+    const alreadyKnown = before?.npi === npi && before.outcome === "answered";
+    const reply = !couldBeReal(npi) || alreadyKnown ? null : await lookUp(db, accountId, npi);
     if (reply?.outcome === "organization") return { ok: false, problems: [{ field: "npi", text: "This number belongs to an organization. Use your own." }] };
+    if (alreadyKnown) registry = before;
     if (reply) registry = { npi, outcome: reply.outcome, answer: reply.outcome === "answered" ? reply.answer : null };
     if (reply?.outcome === "answered" && reply.facts) known = { ...reply.facts };
   }
@@ -102,6 +108,14 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
   return problems.length > 0 ? { ok: false, problems } : { ok: true, next: openStep(after.answers, today) };
 }
 
+async function lookUp(db: Db, accountId: string, npi: string) {
+  const [{ lookups }] = await db.query<{ lookups: number }>(
+    "insert into credentialing.application_draft (account_id, lookups) values ($1, 1) on conflict (account_id) do update set lookups = application_draft.lookups + 1 returning lookups",
+    [accountId],
+  );
+  return lookups > MOST.lookups ? ({ outcome: "down" } as const) : askRegistry(npi);
+}
+
 /** Jobs are added one at a time, newest first, so nobody has to sort them. */
 export async function addJob(db: Db, accountId: string, job: Job, now = new Date()): Promise<Saved> {
   const today = dayIn(now);
@@ -116,8 +130,9 @@ export async function addJob(db: Db, accountId: string, job: Job, now = new Date
   return problems.length > 0 ? { ok: false, problems } : { ok: true, next: "work" };
 }
 
-export async function removeJob(db: Db, accountId: string, at: number, now = new Date()): Promise<void> {
-  await change(db, accountId, ({ answers }) => ({ answers: tidy({ ...answers, jobs: answers.jobs.filter((_, i) => i !== at) }, dayIn(now)) }));
+/** By what it says and not by its place in the list, which another tab may have changed. */
+export async function removeJob(db: Db, accountId: string, text: string, now = new Date()): Promise<void> {
+  await change(db, accountId, ({ answers }) => ({ answers: tidy({ ...answers, jobs: answers.jobs.filter((job) => jobText(job) !== text) }, dayIn(now)) }));
 }
 
 /** Fills in everything for someone who does not exist, so a visitor can see the whole path without typing. */
@@ -163,6 +178,8 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
     const draft = draftOf(row);
     const problem = refused(draft);
     if (problem) return { ok: false, error: problem };
+    const [{ sent }] = await tx.query<{ sent: number }>("select count(*)::int as sent from credentialing.signed_application where account_id = $1", [account.id]);
+    if (sent >= MOST.applications) return { ok: false, error: `One account can send ${MOST.applications} applications here, and you have.` };
     const ws = await deskOf(tx, account.id);
     const same = await tx.query("select 1 from credentialing.provider where workspace_id = $1 and npi = $2", [ws, draft.answers.npi]);
     if (same.length > 0) return { ok: false, error: "You already sent an application with this NPI number." };

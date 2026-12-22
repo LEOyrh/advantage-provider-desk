@@ -43,6 +43,8 @@ export interface Form {
   yes: Partial<Record<Question, string>>;
   comments?: string;
   statement: string;
+  /** The line under the title. */
+  copy?: string;
   /** Null until it is signed. */
   signedOn: string | null;
 }
@@ -63,7 +65,7 @@ export const answerLine = (question: Question, yes: Form["yes"]) => {
 export function printForm(form: Form): string {
   return [
     "APPLICATION FOR NETWORK PARTICIPATION",
-    "Practitioner copy. Made-up data for a prototype.",
+    form.copy ?? "Practitioner copy. Made-up data for a prototype.",
     "",
     "SECTION 1. ABOUT YOU",
     nameLine(form.name),

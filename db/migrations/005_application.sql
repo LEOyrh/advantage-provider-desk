@@ -12,6 +12,8 @@ create table application_draft (
   answers    jsonb not null default '{}',
   -- What the NPI registry said about the number, asked by the server. The applicant cannot write here.
   registry   jsonb,
+  -- How many different numbers the registry was asked about for this draft.
+  lookups    integer not null default 0,
   saved_at   timestamptz not null default now()
 );
 

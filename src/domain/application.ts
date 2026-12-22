@@ -148,7 +148,7 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
     case "otherName":
       return a.otherName.trim() ? line(a.otherName, "") : null;
     case "birthDate":
-      if (!isDate(a.birthDate)) return "Choose your date of birth.";
+      if (!isDate(a.birthDate)) return "Enter your date of birth, with all four digits of the year.";
       return a.birthDate > `${Number(today.slice(0, 4)) - 18}${today.slice(4)}` || a.birthDate < "1900" ? "Check the year." : null;
     case "profession":
       return Object.hasOwn(PROFESSIONS, a.profession) ? null : "Choose your profession.";
@@ -242,6 +242,7 @@ export function formOf(a: Answers, signedOn: string | null): Form {
     yes,
     comments: a.gapNote ? `About the gap in my work history: ${a.gapNote}` : undefined,
     statement: `${STATEMENT.says} ${STATEMENT.agrees}`,
+    copy: "Filled in on screen. A prototype, not a real plan.",
     signedOn,
   };
 }

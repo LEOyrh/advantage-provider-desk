@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { actAs, startOver } from "@/app/actions";
+import { actAs, openDemo, startOver } from "@/app/actions";
 import { ROLE_NAMES } from "@/domain/describe";
 import type { Person } from "@/domain/types";
 
@@ -15,8 +15,8 @@ const PAGES = [
   ["/log", "Log"],
 ] as const;
 
-/** The bar on top: where you are, who you are acting as, and a way to start over. */
-export function Shell({ person, people, today }: { person: Person; people: Person[]; today: string }) {
+/** The bar on top: where you are, who you are acting as, and a way to start over. What someone signed cannot be started over. */
+export function Shell({ person, people, today, owned }: { person: Person; people: Person[]; today: string; owned: boolean }) {
   const path = usePathname();
   return (
     <header className="border-b border-line bg-paper">
@@ -59,9 +59,14 @@ export function Shell({ person, people, today }: { person: Person; people: Perso
                   </button>
                 ))}
               </form>
-              <form action={startOver} className="mt-2 border-t border-line pt-2">
-                <button className="block w-full rounded px-3 py-2 text-left text-flag hover:bg-ground">Start over with fresh files</button>
+              <form action={owned ? openDemo : startOver} className="mt-2 border-t border-line pt-2">
+                <button className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Start over with fresh files"}</button>
               </form>
+              {owned && (
+                <Link href="/apply" className="block rounded px-3 py-2 text-ink no-underline hover:bg-ground">
+                  Back to your application
+                </Link>
+              )}
             </div>
           </details>
         </div>

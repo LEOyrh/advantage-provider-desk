@@ -34,13 +34,14 @@ export default async function AccountPage() {
     <>
       <h1 className="break-words">{account.name}</h1>
       <p className="mt-1 break-words text-soft">{account.email}</p>
-      <p className="mt-5">
-        Your account is ready. The application itself is the next part being built. Until then, the <Link href="/">demo</Link> shows what happens to one after it is
-        sent.
-      </p>
-      <form action={signOut} className="mt-6">
-        <button className="btn">Sign out</button>
-      </form>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href="/apply" className="btn text-white no-underline">
+          Go to your application
+        </Link>
+        <form action={signOut}>
+          <button className="btn btn-quiet">Sign out</button>
+        </form>
+      </div>
       <p className="mt-3 text-soft">
         We sign you out {RULES.idleMinutes} minutes after you last opened this page, and after {RULES.sessionHours} hours at most.
       </p>
@@ -63,7 +64,7 @@ export default async function AccountPage() {
       <details className="mt-8 border-t border-line pt-6">
         <summary className="font-bold">Delete your account</summary>
         <p className="mt-3 mb-5">
-          Your name, email and password are removed at once. The log keeps that an account existed and when it was used, without saying whose it was.
+          Your name, email, password and application are removed at once. The log keeps that an account existed and when it was used, without saying whose it was.
         </p>
         <AccountForm action={deleteAccount} submit="Delete my account" busy="Deleting it" fields={[{ name: "password", label: "Your password", fill: "current-password" }]} />
       </details>

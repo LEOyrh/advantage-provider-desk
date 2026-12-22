@@ -18,6 +18,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <p className="font-bold">Advantage Provider Desk</p>
           <nav aria-label="Site" className="flex gap-5">
             <Link href="/docs">Docs</Link>
+            <Link href="/apply">Apply</Link>
             <Link href="/sign-in">Sign in</Link>
           </nav>
         </div>
@@ -54,7 +55,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         </div>
 
         <form action={openDemo} className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <button className="btn px-6 py-3 text-lg">{session ? "Go back to your files" : "Open the demo"}</button>
+          <button className="btn px-6 py-3 text-lg">{session && !session.owned ? "Go back to your files" : "Open the demo"}</button>
           <p className="max-w-[46ch] text-soft">{busy ? "Too many people are opening it right now. Wait a minute and try again." : "You get your own copy, so change anything you like."}</p>
         </form>
 

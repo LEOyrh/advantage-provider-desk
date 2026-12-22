@@ -60,7 +60,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
           <div key={letter.id}>
             <h3>{letter.title}</h3>
             <p className="mb-2 text-soft">Received {longDate(letter.receivedOn)}. This is what they told us. It is not proof.</p>
-            <Paper document={letter} readings={[]} />
+            <Paper document={letter} readings={[]} typed={false} />
           </div>
         ))}
 
@@ -101,7 +101,7 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
               <details className="mt-3" open={missing.length > 0}>
                 <summary className="text-pen">See the whole document</summary>
                 <div className="mt-2">
-                  <Paper document={document} readings={readings.filter((r) => r.grounded)} />
+                  <Paper document={document} readings={readings.filter((r) => r.grounded)} typed={readings.some((r) => r.reader === caseId)} />
                 </div>
               </details>
             </div>

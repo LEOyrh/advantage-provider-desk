@@ -25,14 +25,14 @@ export const metadata: Metadata = { title: "File" };
 
 export default async function CasePage({ params, searchParams }: PageProps<"/cases/[id]">) {
   const [{ id }, query, session] = await Promise.all([params, searchParams, getSession()]);
-  const { db, workspaceId, person, people, now } = session;
+  const { db, workspaceId, person, people, now, owned } = session;
   if (person.role === "applicant" && person.caseId !== id) redirect(`/cases/${person.caseId}`);
 
   const [file] = await loadFiles(db, workspaceId, id);
   if (!file) notFound();
   const today = now.toISOString().slice(0, 10);
   const state = evaluate(file, today);
-  if (person.role === "applicant") return <ApplicantView file={file} state={state} />;
+  if (person.role === "applicant") return <ApplicantView file={file} state={state} owned={owned} />;
 
   const { subject, reason, receivedOn } = file.record;
   const chosen = state.lines.find((line) => line.id === query.line) ?? state.lines.find((line) => needs(person, line)) ?? state.lines[0];

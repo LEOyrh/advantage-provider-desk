@@ -46,9 +46,9 @@ it("asks people not to enter real license details, where they enter their own", 
 
 describe("who gets which page", () => {
   it("sends someone who is not signed in to sign in", async () => await expect(page("account")).rejects.toThrow("went to /sign-in"));
-  it.each(["sign-in", "sign-up"])("sends someone who is signed in from %s to their account", async (name) => {
+  it.each(["sign-in", "sign-up"])("sends someone who is signed in from %s to their application", async (name) => {
     state.account = DANA;
-    await expect(page(name)).rejects.toThrow("went to /account");
+    await expect(page(name)).rejects.toThrow("went to /apply");
   });
 });
 

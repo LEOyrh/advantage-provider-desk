@@ -28,12 +28,12 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const result = await submit(form, { email: text, password: text }, accounts.signIn);
-  return result.ok ? redirect("/account") : result;
+  return result.ok ? redirect("/apply") : result;
 }
 
 export async function confirm(_: FormState, form: FormData): Promise<FormState> {
   const result = await submit(form, { token: text, password: text }, accounts.confirm);
-  return result.ok ? redirect("/account") : result;
+  return result.ok ? redirect("/apply") : result;
 }
 
 export async function askReset(_: FormState, form: FormData): Promise<FormState> {

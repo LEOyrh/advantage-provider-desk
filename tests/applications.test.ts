@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAudit, loadFiles, loadPeople } from "@/db/load";
-import { EMPTY, sampleAnswers, type Answers } from "@/domain/application";
+import { EMPTY, jobText, sampleAnswers, type Answers } from "@/domain/application";
 import { evaluate } from "@/domain/evaluate";
 import { runChecks } from "@/server/commands";
 import { recentActivity } from "@/server/accounts";
-import { addJob, dayIn, fillInSample, loadDraft, loadSigned, removeJob, saveStep, shownMark, sign } from "@/server/applications";
+import { MOST, addJob, dayIn, fillInSample, loadDraft, loadSigned, removeJob, saveStep, shownMark, sign } from "@/server/applications";
 import { LIMITS, createWorkspace, findWorkspace, hasRoom } from "@/server/workspace";
 import { PASSWORD, openSite } from "./support/accounts";
 
@@ -36,7 +36,7 @@ const person = (change: Record<string, unknown> = {}) =>
     ],
   });
 
-beforeAll(async () => {
+async function open() {
   site = await openSite();
   const leaks = globalThis.fetch;
   vi.stubGlobal("fetch", async (url: string | URL, options?: RequestInit) => {
@@ -44,8 +44,11 @@ beforeAll(async () => {
     asked.push(String(url));
     return registry();
   });
-});
-beforeEach(() => {
+}
+beforeAll(open);
+beforeEach(async () => {
+  // The site stops sending mail after so many in a day. This file signs up more people than that.
+  if (site.inbox.length > 40) await open();
   asked = [];
   registry = () => person();
 });
@@ -57,7 +60,8 @@ async function someone() {
   const email = `person-${(count += 1)}@example.com`;
   await visitor.signUp(email);
   await visitor.confirm();
-  const { id } = (await visitor.who())!;
+  const { id, email: whose } = (await visitor.who())!;
+  expect(whose).toBe(email); // without a new email, the last link would sign in the person before
   const draft = async () => (await loadDraft(site.db, id)).answers;
   return {
     ...visitor,
@@ -117,7 +121,7 @@ describe("saving", () => {
     expect((await dana.draft()).jobs).toEqual([now, old]);
     expect(await addJob(site.db, dana.id, { ...now, from: "" }, NOW)).toEqual({ ok: false, problems: [{ field: "jobs", text: "Choose the month it started." }] });
     expect(await addJob(site.db, dana.id, { ...now, place: "Clinic 123-45-6789" }, NOW)).toMatchObject({ ok: false });
-    await removeJob(site.db, dana.id, 1, NOW);
+    await removeJob(site.db, dana.id, jobText(old), NOW);
     expect((await dana.draft()).jobs).toEqual([now]);
   });
 
@@ -153,6 +157,26 @@ describe("the NPI registry", () => {
     registry = () => person({ number: other, basic: { first_name: "SAM", last_name: "HILL", credential: "MD", status: "A" } });
     await dana.save("npi", { npi: other });
     expect((await dana.draft()).name).toBe("Sam Hill");
+  });
+
+  it("is asked once about a number, and again only if it did not answer", async () => {
+    const dana = await someone();
+    for (let i = 0; i < 3; i += 1) await dana.save("npi", { npi: REAL });
+    expect(asked).toHaveLength(1);
+    expect((await loadDraft(site.db, dana.id)).registry).toMatchObject({ npi: REAL, outcome: "answered" });
+    registry = () => new Response("down", { status: 503 });
+    await dana.save("npi", { npi: "9000000007" });
+    await dana.save("npi", { npi: "9000000007" });
+    expect(asked).toHaveLength(3);
+  });
+
+  it("cannot be kept busy by one account, which can still go on", async () => {
+    registry = () => new Response("down", { status: 503 });
+    const dana = await someone();
+    await dana.save("npi", { npi: REAL });
+    await sql("update credentialing.application_draft set lookups = $2 where account_id = $1", [dana.id, MOST.lookups - 1]);
+    for (let i = 0; i < 3; i += 1) expect(await dana.save("npi", { npi: REAL })).toMatchObject({ ok: true });
+    expect(asked).toHaveLength(2);
   });
 
   it("never hears about a made-up number", async () => {
@@ -234,6 +258,16 @@ describe("signing", () => {
     await dana.save("npi", { npi: "1990000301" });
     expect(await dana.sign()).toMatchObject({ ok: true });
     expect(await dana.signed()).toHaveLength(2);
+  });
+
+  it("stops at a number of applications no real person needs", async () => {
+    const dana = await applicant();
+    for (let i = 1; i <= MOST.applications; i += 1) {
+      await fillInSample(site.db, dana.id, NOW);
+      await dana.save("npi", { npi: `199000040${[1, 3, 4, 5, 6][i - 1]}` });
+      expect(await dana.sign()).toMatchObject({ ok: i < MOST.applications });
+    }
+    expect(await dana.signed()).toHaveLength(MOST.applications);
   });
 
   it("does not look like a wrong password in the account's activity", async () => {
