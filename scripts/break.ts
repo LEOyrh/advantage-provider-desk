@@ -33,8 +33,6 @@ const BREAKS: Break[] = [
     ["accept yes when the quote says no", "return words(quote).includes(reading.value.toLowerCase())", "return true"],
   ]),
   ...inFile("src/domain/fields.ts", [
-    ["use a date in any form", "date: { fits: isDate,", "date: { fits: () => true,"],
-    ["use an amount in any form", "money: { fits: (v: string) => /^\\$?(\\d+|\\d{1,3}(,\\d{3})+)$/.test(v)", "money: { fits: () => true"],
     ["take a yes from the wrong question", "if (!words) return false;", "if (!words) return true;"],
     ["take a no that answers the next question", "found.size === 1 && found.has(plain(value))", "found.has(plain(value))"],
     ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],

@@ -78,6 +78,15 @@ describe("a value and the words in front of it", () => {
       expect(right, field).toBeGreaterThan(0);
     }
   });
+  it.each([
+    ["license_expires", "Expires June 30, 2027", "2027-06-30", ["June 30, 2027", "06/30/2027", "2027-06", "2027-6-30", ""]],
+    ["per_claim", "Each claim: $1,000,000", "$1,000,000", ["1 million", "$1,000", "1000000.00", "", "$"]],
+    ["license_state", "in the State of Oklahoma (OK)", "OK", ["ok", "Oklahoma", "O", ""]],
+    ["felony", "3.5 Have you ever been convicted of a felony?  No", "no", ["none", "n", "not", ""]],
+  ])("takes a %s only in the form the rules compare", (field, quote, good, bad) => {
+    expect(fits(field, { value: good, quote })).toBe(true);
+    for (const value of bad) expect(fits(field, { value, quote }), value).toBe(false);
+  });
   it("takes everything the model copied right", () => {
     for (const paper of ALL_PAPERS) {
       for (const reading of checkReadings(paper.kind, paper.body, { readings: (recorded.readings as Record<string, { field: string; value: string; quote: string }[]>)[paper.key] ?? [] })) {
