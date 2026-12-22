@@ -166,7 +166,7 @@ const BREAKS: Break[] = [
   ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
   ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
   ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
-  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.3.0", "## 0.2.9"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.3.1", "## 0.2.9"]]),
   ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
   ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
   ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),

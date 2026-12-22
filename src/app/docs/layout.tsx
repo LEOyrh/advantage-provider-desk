@@ -6,7 +6,7 @@ import { Sidebar, SidebarFold } from "@/docs/contents";
 import { REPOSITORY } from "@/docs/nav";
 import { Search } from "@/docs/search";
 
-export const metadata: Metadata = { title: { default: "Docs", template: "%s | Countersign docs" } };
+export const metadata: Metadata = { title: { default: "Docs", template: "%s | Advantage Provider Desk docs" } };
 
 export default function DocsLayout({ children }: LayoutProps<"/docs">) {
   return (
@@ -17,7 +17,7 @@ export default function DocsLayout({ children }: LayoutProps<"/docs">) {
       <header className="border-b border-line bg-paper lg:sticky lg:top-0 lg:z-10">
         <div className="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-7 gap-y-3 px-5 py-3">
           <Link href="/docs" className="text-lg text-ink no-underline">
-            <strong>Countersign</strong> docs
+            <strong>Advantage Provider Desk</strong> docs
           </Link>
           <div className="order-last w-full sm:order-none sm:w-auto">
             <Search />

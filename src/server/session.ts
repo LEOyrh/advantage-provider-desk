@@ -15,8 +15,8 @@ import { findWorkspace } from "./workspace";
  * sign-in. Everything behind it already takes the person from here and nowhere else.
  */
 
-const WORKSPACE = "countersign_workspace";
-const ACTING_AS = "countersign_person";
+const WORKSPACE = "desk_workspace";
+const ACTING_AS = "desk_person";
 
 const options = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 14 } as const;
 

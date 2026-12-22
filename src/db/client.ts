@@ -59,6 +59,7 @@ export async function openEmbedded(folder?: string): Promise<Db> {
 }
 
 export async function migrate(db: Db, folder = path.join(/* turbopackIgnore: true */ process.cwd(), "db", "migrations")): Promise<string[]> {
+  // The table keeps the project's first name. Under a new one, the hosted database would run every migration again.
   await db.script("create table if not exists public.countersign_migration (name text primary key, ran_at timestamptz not null default now())");
   const done = new Set((await db.query<{ name: string }>("select name from public.countersign_migration")).map((row) => row.name));
   const pending = (await readdir(/* turbopackIgnore: true */ folder)).filter((name) => name.endsWith(".sql") && !done.has(name)).sort();
@@ -73,15 +74,15 @@ export async function migrate(db: Db, folder = path.join(/* turbopackIgnore: tru
 }
 
 // Next.js reloads modules while developing, so the open database is kept on the global object.
-const shared = globalThis as unknown as { countersignDb?: Promise<Db> };
+const shared = globalThis as unknown as { deskDb?: Promise<Db> };
 
 export function getDb(): Promise<Db> {
   if (!HOSTED_URL && process.env.VERCEL) throw new Error("DATABASE_URL is not set. The in-process database is for tests and local work only.");
-  shared.countersignDb ??= HOSTED_URL
+  shared.deskDb ??= HOSTED_URL
     ? openHosted(HOSTED_URL)
     : openEmbedded().then(async (db) => {
         await migrate(db);
         return db;
       });
-  return shared.countersignDb;
+  return shared.deskDb;
 }

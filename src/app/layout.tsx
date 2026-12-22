@@ -9,7 +9,7 @@ const text = Atkinson_Hyperlegible_Next({ variable: "--font-text", subsets: ["la
 const signature = Mrs_Saint_Delafield({ variable: "--font-hand", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: { default: "Countersign", template: "%s | Countersign" },
+  title: { default: "Advantage Provider Desk", template: "%s | Advantage Provider Desk" },
   description: "A prototype for provider credentialing. AI reads, sources confirm, people decide.",
   robots: { index: false, follow: false },
 };

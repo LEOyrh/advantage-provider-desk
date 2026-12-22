@@ -1,6 +1,6 @@
 # Introduction
 
-Countersign is a prototype for provider credentialing at a small Medicare Advantage plan. It checks that a doctor, nurse or facility is who they say they are, and is allowed to be paid by Medicare, before the plan pays them.
+Advantage Provider Desk is a prototype for provider credentialing at a small Medicare Advantage plan. It checks that a doctor, nurse or facility is who they say they are, and is allowed to be paid by Medicare, before the plan pays them.
 
 **AI reads it. The source confirms it. A person signs for it.**
 
@@ -8,7 +8,7 @@ Countersign is a prototype for provider credentialing at a small Medicare Advant
 
 The facts about a provider arrive as applications, certificates and board web pages. Staff retype them, compare them by eye and chase what is missing. When an auditor asks two years later why a provider was approved, the answer is spread across inboxes.
 
-Most of that work is reading and comparing. A small part is judgment. Countersign keeps the two apart, and keeps a name on every judgment.
+Most of that work is reading and comparing. A small part is judgment. This prototype keeps the two apart, and keeps a name on every judgment.
 
 ## The idea
 

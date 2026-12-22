@@ -22,7 +22,7 @@ export function Shell({ person, people, today }: { person: Person; people: Perso
     <header className="border-b border-line bg-paper">
       <div className="mx-auto flex max-w-[84rem] flex-wrap items-center gap-x-7 gap-y-2 px-5 py-3">
         <Link href="/" className="text-lg font-bold text-ink no-underline">
-          Countersign
+          Advantage Provider Desk
         </Link>
         {person.role !== "applicant" && (
           <nav aria-label="Main" className="flex flex-wrap gap-x-5 gap-y-1">

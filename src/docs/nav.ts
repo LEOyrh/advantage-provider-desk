@@ -14,7 +14,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
   {
     title: "Start here",
     pages: [
-      { path: "index", title: "Introduction", about: "What Countersign is, and the idea everything else follows from" },
+      { path: "index", title: "Introduction", about: "What this is, and the idea everything else follows from" },
       { path: "tour", title: "Five-minute tour", about: "Six things to try in the demo" },
       { path: "setup", title: "Run it yourself", about: "Set up a copy, and what each command does" },
     ],
@@ -76,4 +76,4 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
 
 export const DOC_PAGES = DOCS.flatMap((group) => group.pages);
 export const docHref = (path: string) => (path === "index" ? "/docs" : `/docs/${path}`);
-export const REPOSITORY = "https://github.com/LEOyrh/countersign";
+export const REPOSITORY = "https://github.com/LEOyrh/advantage-provider-desk";

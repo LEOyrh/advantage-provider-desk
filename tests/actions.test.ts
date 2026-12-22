@@ -55,8 +55,8 @@ it("starting over still counts toward the visitor's address", async () => {
 
 it("a signature carries what was on the page", async () => {
   await expect(actions.openDemo()).rejects.toThrow("went to /queue");
-  browser.cookies.set("countersign_person", "brandt");
-  const [file] = await loadFiles(db, browser.cookies.get("countersign_workspace")!, "fenwick");
+  browser.cookies.set("desk_person", "brandt");
+  const [file] = await loadFiles(db, browser.cookies.get("desk_workspace")!, "fenwick");
   const signed = { caseId: "fenwick", outcome: "approved", reason: "Everything was checked and nothing is open.", reviewInMonths: "36" };
   expect(await actions.decide(null, form(signed))).toMatchObject({ ok: false });
   expect(await actions.decide(null, form({ ...signed, fingerprint: "an older page" }))).toMatchObject({ ok: false, error: expect.stringContaining("evidence changed") });

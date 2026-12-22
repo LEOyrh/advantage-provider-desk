@@ -108,7 +108,7 @@ Turning each page into an image first matters. A PDF can carry hidden text, and 
 
 Text recognition runs on our own server and goes first, so Social Security numbers can be blacked out before the page goes to anyone else. It will miss some on a bad scan, so the form also asks people not to send them.
 
-The model is Claude Haiku 5.5, behind one function, so it can be changed. [Prices and the alternatives](costs.md).
+The model is Claude Haiku 5.5, behind one function, so it can be changed. The demo calls it with a key. A plan would run it [inside its own cloud account](costs.md#where-the-model-runs), without one. [Prices and the alternatives](costs.md).
 
 ## Notifications
 
@@ -249,6 +249,7 @@ Accounts come first because everything else needs to know who is asking.
 | Question | Who can answer | What depends on it |
 |---|---|---|
 | Is this health data under HIPAA? Most of it is about providers, but applicants answer health questions | Privacy officer | Hosting plan, agreements with vendors |
+| Which cloud does the plan use, and does its health data agreement cover the AI model by name? | IT and the privacy officer | Where the model runs |
 | Does the plan have its own sign-in for staff? | IT | Accounts |
 | Which application form does the plan accept? | Compliance | The questions |
 | Who should get each alert, and how fast? | Compliance | Alerts |
