@@ -93,11 +93,19 @@ const BREAKS: Break[] = [
     ["overlook a document changed after the signature", "sha256(file.documents.find((d) => d.id === id)?.body) === text", "true"],
     ["trust the stored fingerprint", "evidenceHash(decision.evidence) !== decision.evidenceHash", "false"],
   ]),
+  ...inFile("src/domain/cost.ts", [
+    ["forget the papers that run out every year", "network.clinicians * toRead(EVERY_YEAR.clinician, model)", "0"],
+    ["forget the pages that are read twice", "((1 + READ_AGAIN) * once)", "once"],
+    ["count fewer providers than there are", "clinicians: 24_114", "clinicians: 14_114"],
+    ["send the W-9 to the model", "application: 13, \"curriculum vitae\"", "\"W-9\": 1, application: 12, \"curriculum vitae\""],
+  ]),
+  ...inFile("docs/reference/proof.md", [["name a safeguard that is not there", "`let a facility in without a license`", "`let a clinic in without a license`"]]),
   ...inFile("src/domain/decide.ts", [
     ["let people decide files they worked on", "if (workedOn.has(person.id))", `if (${NEVER})`],
     ["let the medical director sign a committee file", 'evaluation.route === "committee" && person.role !== "committee_chair"', NEVER],
     ["decide while lines are open", 'if (evaluation.stage !== "ready")', `if (${NEVER})`],
     ["approve a file that is ruled out", "if (evaluation.barred.length > 0)", `if (${NEVER})`],
+    ["decline without a written reason", "if (input.reason.trim().length < 15)", `if (${NEVER})`],
     ["decline on board certification alone", 'if (input.grounds === "board_certification_only")', `if (${NEVER})`],
     ["let the medical director decline", 'input.outcome === "declined" && person.role !== "committee_chair"', NEVER],
     ["decline a clean file without a vote", 'evaluation.route === "committee" || outcome === "declined"', 'evaluation.route === "committee"'],
@@ -112,6 +120,8 @@ const BREAKS: Break[] = [
   ...inFile("src/server/commands.ts", [
     ["let any role run any command", "must(roles.includes(ctx.person.role)", "must(true"],
     ["let an applicant into someone else's file", 'ctx.person.role !== "applicant" || ctx.person.caseId === caseId', "true"],
+    ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
+    ["write somebody else's name in the log", "actor: ctx.person.id, action, caseId, summary, detail", 'actor: "nora", action, caseId, summary, detail'],
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
     ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
     ["sign evidence nobody looked at", "must(input.fingerprint === hash", "must(true"],
@@ -196,6 +206,9 @@ const BREAKS: Break[] = [
   ...inFile("src/server/email.ts", [
     ["put an address in the system log", "`The email service answered ${answer.status}`", "`The email service answered ${answer.status} for ${to}`"],
     ["put a working link in the host's request log", "/${page}#${", "/${page}?token=${"],
+    ["send only a wall of link text", ", html: withButtons(text)", ""],
+    ["let words in an email become part of the page", ".map(escaped).join", ".join"],
+    ["leave a button without its link", 'href="${escaped(lines.at(-1)!)}"', 'href="#"'],
     ["send someone with a forgotten password to the wrong page", "link(\"reset\", token)", "link(\"confirm\", token)"],
   ]),
   ...inFile("src/server/workspace.ts", [
@@ -247,7 +260,7 @@ const BREAKS: Break[] = [
   ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
   ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
   ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
-  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.4.0", "## 0.2.9"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.4.1", "## 0.2.9"]]),
   ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
   ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
   ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),
@@ -278,7 +291,7 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
-const RULES = ["evaluate", "answers", "extraction"];
+const RULES = ["cost", "evaluate", "answers", "extraction"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages"];
 const DOCS = ["docs"];

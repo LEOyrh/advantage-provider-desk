@@ -1,6 +1,6 @@
 {
   "name": "advantage-provider-desk",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -13,6 +13,7 @@
     "extract": "tsx scripts/extract.ts",
     "eval": "tsx scripts/eval.ts",
     "files": "tsx scripts/peek.ts",
+    "count": "tsx scripts/count.ts",
     "break": "tsx scripts/break.ts",
     "migrate": "tsx scripts/migrate.ts"
   },

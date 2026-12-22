@@ -16,11 +16,26 @@ const FROM = "Advantage Provider Desk <no-reply@leoyrh.com>";
 const within = `The link works for ${RULES.linkMinutes} minutes.`;
 const PROTOTYPE = "This is a prototype. Please do not enter real license numbers or health information.";
 
+const BUTTONS: Record<string, string> = { confirm: "Confirm your email", reset: "Choose a new password", "sign-in": "Sign in", forgot: "Reset your password" };
+const escaped = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The same email with a button in place of each long link. The text goes along, for inboxes that show only that. */
+export function withButtons(text: string): string {
+  const parts = text.split("\n\n").map((part) => {
+    const lines = part.split("\n");
+    const page = /^https?:\/\/[^/]+\/([\w-]+)/.exec(lines.at(-1)!)?.[1];
+    const words = `<p style="margin:0 0 16px">${(page ? lines.slice(0, -1) : lines).map(escaped).join("<br>")}</p>`;
+    if (!page) return words;
+    return `${words}<p style="margin:0 0 24px"><a href="${escaped(lines.at(-1)!)}" style="display:inline-block;padding:12px 20px;background:#17233a;color:#ffffff;border-radius:4px;font-weight:bold;text-decoration:none">${BUTTONS[page]}</a></p>`;
+  });
+  return `<div style="max-width:560px;font:16px/1.5 Arial,sans-serif;color:#17233a">${parts.join("")}</div>`;
+}
+
 export async function sendWithResend(key: string, { to, subject, text }: Email): Promise<void> {
   const answer = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], subject, text }),
+    body: JSON.stringify({ from: FROM, to: [to], subject, text, html: withButtons(text) }),
     signal: AbortSignal.timeout(10_000),
   });
   // The reason goes to the system log. The address does not.
@@ -35,7 +50,7 @@ export function linksIn(site: string, send: (email: Email) => Promise<void>): Li
       send({
         to: email,
         subject: "Confirm your email",
-        text: `Someone signed up for Advantage Provider Desk with this address.\n\nIf it was you, open this link and enter your password:\n${link("confirm", token)}\n\n${within} If it was not you, ignore this email and nothing will happen.\n\n${PROTOTYPE}`,
+        text: `Someone signed up for Advantage Provider Desk with this address.\n\nIf it was you, confirm it here and enter your password:\n${link("confirm", token)}\n\n${within} If it was not you, ignore this email and nothing will happen.\n\n${PROTOTYPE}`,
       }),
     alreadyHere: ({ email }) =>
       send({

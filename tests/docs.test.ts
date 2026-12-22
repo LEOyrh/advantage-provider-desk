@@ -85,6 +85,18 @@ describe("what the pages have to mention", () => {
 
   it("is the right number of requirements", () => expect(page("architecture/rules-engine")).toContain(`Each of the ${REQUIREMENTS.length} requirements`));
 
+  it("is a real safeguard on every row of the proof page", () => {
+    const proof = page("reference/proof").split("\n## Not done yet")[0];
+    const rows = proof.split("\n").filter((line) => /^\| (?!Rule |-)/.test(line) && !line.startsWith("|---"));
+    const broken = new Set([...read("scripts/break.ts").matchAll(/\["([^"]+)", /g)].map(([, name]) => name));
+    expect(rows.length).toBeGreaterThan(30);
+    for (const row of rows) {
+      const named = [...row.split("|").at(-2)!.matchAll(/`([^`]+)`/g)].map(([, name]) => name);
+      expect(named.length, row).toBeGreaterThan(0);
+      expect(named.filter((name) => !broken.has(name)), row).toEqual([]);
+    }
+  });
+
   it("is the version being released, at the top of the changelog", () => {
     expect(headingsOf(page("changelog")).find((h) => h.level === 2)!.text).toBe(pkg.version);
   });

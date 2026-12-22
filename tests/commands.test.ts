@@ -402,6 +402,14 @@ describe("the log", () => {
     ok(await decide("brandt", "fenwick", approval));
     expect(await count()).toBe(before + 1);
   });
+  it("names the person who did it, and when", async () => {
+    const latest = async (id: string) => (await loadAudit(db, ws, id, 1))[0];
+    const second = `${now.toISOString().slice(0, 19)}Z`;
+    ok(await cmd.askApplicant(as("ike"), "marsh", ["state_drug_registration"], "Please send this document to us."));
+    expect(await latest("marsh")).toMatchObject({ actor: "ike", at: second });
+    ok(await decide("brandt", "fenwick", approval));
+    expect(await latest("fenwick")).toMatchObject({ actor: "brandt", at: second });
+  });
   it("records who opened a Data Bank result, but never what it said", async () => {
     const { result, answer } = await cmd.openRestricted(as("nora"), "kessler", "claims_history");
     ok(result);
@@ -474,6 +482,7 @@ describe("the database on its own", () => {
     await expect(decision({ ...committee, votes_for: 2, votes_against: 3, no_conflicts: true })).rejects.toThrow(/check constraint/);
     for (const id of ["kessler", "ruth", "nora"]) await expect(decision({ ...declined, grounds: "conduct", fairness_reviewer: id }), id).rejects.toThrow(/cannot check a decision for discrimination/);
     await expect(decision({ ...declined, grounds: "board_certification_only", fairness_reviewer: "lund" })).rejects.toThrow(/check constraint/);
+    await expect(decision({ ...declined, grounds: "conduct", fairness_reviewer: "lund", reason: "No.             " })).rejects.toThrow(/check constraint/);
     await decision({ ...declined, grounds: "conduct", fairness_reviewer: "lund" });
   });
   it("will not take a decision that the evidence inside it does not support", async () => {
