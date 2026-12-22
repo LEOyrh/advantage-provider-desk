@@ -120,6 +120,8 @@ const BREAKS: Break[] = [
   ...inFile("src/server/commands.ts", [
     ["let any role run any command", "must(roles.includes(ctx.person.role)", "must(true"],
     ["let an applicant into someone else's file", 'ctx.person.role !== "applicant" || ctx.person.caseId === caseId', "true"],
+    ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
+    ["write somebody else's name in the log", "actor: ctx.person.id, action, caseId, summary, detail", 'actor: "nora", action, caseId, summary, detail'],
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
     ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
     ["sign evidence nobody looked at", "must(input.fingerprint === hash", "must(true"],

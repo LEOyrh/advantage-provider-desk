@@ -4,13 +4,13 @@ Counts and prices on this page were looked up on December 21 and 22, 2026, and e
 
 ## The short answer
 
-If every clinician and facility enrolled in Medicare from Oklahoma joined in the same year, a model would read about 700,000 pages.
+If every clinician and facility enrolled in Medicare from Oklahoma joined in the same year, a model would get about 700,000 pages, and read some of them twice.
 
 - **With Claude Haiku 5.5, that costs about $790 in the first year and $390 a year after that.**
 - **With Claude Sonnet 5.6, a stronger model, it is about $16,000 and then $7,800.** This is the number to put in a budget until Haiku has been tested on real scans.
 - A network of 2,500 clinicians and 150 facilities costs about $82 in the first year with Haiku, and $1,600 with Sonnet.
 
-Reading is not the expensive part. Watching the same clinicians in the National Practitioner Data Bank costs about $60,000 a year, and the time of the people who review the files costs more than either.
+Reading is not the expensive part. Watching the same clinicians in the National Practitioner Data Bank costs about $60,000 a year, and the time of the people who review the files probably costs more than either.
 
 ## How many providers
 
@@ -39,7 +39,9 @@ Anyone can count the last two rows again with `npm run count`.
 
 The list comes from [Oklahoma's own application form](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), section 12, and from the checklist one Oklahoma plan publishes for [clinicians](https://oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/Credentialing%20Application%20Checklist_R.pdf) and [facilities](https://www.oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/OK%20Credentialing%20Checklist.pdf). The application form has 13 pages. The other page counts are my estimates, on the high side: most clinicians have no supervision agreement, and many facilities send a one-page accreditation letter instead of a survey report.
 
-**Two papers never go to the model:** the W-9, which can carry a Social Security number, and the photo ID. A person looks at those.
+**Two papers never go to the model:** the W-9 and the photo ID. A person looks at those.
+
+The application form asks for a Social Security number too. The [design](design.md#reading-real-documents) blacks it out before the page goes to the model, and will miss some on bad scans.
 
 ## What a page costs
 
@@ -76,7 +78,7 @@ The example network is 2,500 clinicians and 150 facilities. It is not a real pla
 
 In a later year, a third of the network comes back for its full review, because the rule is [at least every three years](https://www.ecfr.gov/current/title-42/section-422.204). Everyone also sends the papers that ran out.
 
-**If every guess here is ten times too low**, all of Oklahoma on Haiku still costs about $7,900 in the first year.
+**If this bill is ten times too low**, all of Oklahoma on Haiku still costs about $7,900 in the first year.
 
 Reading text on the page with Google Document AI, instead of on our own server, adds [$1.50 for every 1,000 pages](https://cloud.google.com/document-ai/pricing). For all of Oklahoma that is about $1,300 in the first year. The [design](design.md#reading-real-documents) does not use it, because the page would go to Google before anything is blacked out.
 
@@ -98,7 +100,7 @@ Reading text on the page with Google Document AI, instead of on our own server, 
 
 For all of Oklahoma, the Data Bank is about $60,000 a year. Vercel's free plan is for non-commercial use only, so a pilot needs Pro.
 
-**The largest cost is people's time, and that is what the reading saves.** I found no figure for hours per file that did not come from a company selling software, so this page does not use one. Here is how to work it out: ten minutes saved on each file, once for every clinician in Oklahoma, is 4,019 hours. That is about two people working for a year.
+**The largest cost is probably people's time, and the reading is meant to save some of it.** I found no figure for hours per file that did not come from a company selling software, so this page does not use one. Here is how to work it out: ten minutes saved on each file, once for every clinician in Oklahoma, is 4,019 hours. That is about two people working for a year.
 
 ## Choosing a provider
 
@@ -162,7 +164,7 @@ A page that spends money on every visit needs limits before it has a button.
 |---|---|
 | Per visitor, each day | 5 documents, 20 pages |
 | Per file | 12 pages, 10 MB |
-| All visitors, each day | 200 pages, about $0.40 |
+| All visitors, each day | 200 pages, about $0.25 |
 | Hard stop | $2 a day, $25 a month |
 
 The cost is set aside before each call and the call is refused if the counter cannot be reached. Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second stop. Visitors may only use the sample documents, so nobody uploads a real license to a demo.

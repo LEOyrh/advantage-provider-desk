@@ -23,6 +23,8 @@ December 22, 2026
 
 - A test compares every number in the cost tables with the calculation, and every safeguard named on the proof page with the list that breaks them.
 - Writing the proof page found a gap. The app refused a decline without a reason, and no test would have noticed if it stopped. Now two do.
+- The same page found another. Every line in the log could have carried the wrong name without a test noticing. Now one does.
+- Someone who did not write the proof and cost pages checked them against the law and the code. Ten statements were wrong or said too much, and are corrected. The applicant's page no longer says that a letter "is on its way", because nothing sends one yet.
 
 ## 0.4.0
 

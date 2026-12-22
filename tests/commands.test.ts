@@ -402,6 +402,13 @@ describe("the log", () => {
     ok(await decide("brandt", "fenwick", approval));
     expect(await count()).toBe(before + 1);
   });
+  it("names the person who did it, and when", async () => {
+    const latest = async (id: string) => (await loadAudit(db, ws, id, 1))[0];
+    ok(await cmd.askApplicant(as("ike"), "marsh", ["state_drug_registration"], "Please send this document to us."));
+    expect(await latest("marsh")).toMatchObject({ actor: "ike", at: as("ike").now.toISOString() });
+    ok(await decide("brandt", "fenwick", approval));
+    expect(await latest("fenwick")).toMatchObject({ actor: "brandt", at: as("brandt").now.toISOString() });
+  });
   it("records who opened a Data Bank result, but never what it said", async () => {
     const { result, answer } = await cmd.openRestricted(as("nora"), "kessler", "claims_history");
     ok(result);
