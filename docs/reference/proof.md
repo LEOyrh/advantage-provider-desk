@@ -11,7 +11,7 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | Rule | Source | What the app does | Broken to prove it |
 |---|---|---|---|
 | The license is confirmed by the board that issued it | 42 CFR 422.204(b)(2) | The applicant's copy never counts as the check. "No record" is a problem, not a pass | `pass a license when the source has no record`, `ignore a different number at the source` |
-| The license is in effect on the day of the decision | CMS manual, ch. 6, §60.3 | The file cannot be approved, whatever anyone writes | `let Inactive pass as active`, `pass a license that ran out`, `approve a license that is not in effect` |
+| The license is in effect on the day of the decision | CMS manual, ch. 6, §60.3 | If the board says it is not, or its end date has passed, the file cannot be approved, whatever anyone writes. The board's answer may be up to 120 days old | `let Inactive pass as active`, `pass a license that ran out`, `approve a license that is not in effect` |
 | Nobody on the federal exclusion list is approved | 42 CFR 422.204(b)(4) | A confirmed match rules the file out, in the app and in the database | `approve someone confirmed to be on an exclusion list`, `approve someone confirmed on an exclusion list, in the database` |
 | A name match is not enough, either way | OIG guidance | Only a recorded identity check settles it | `settle a name match without an identity check`, `wave a name match through as explained` |
 | A facility is licensed | 42 CFR 422.204(b)(1) | A facility without a license stays open | `let a facility in without a license` |
@@ -34,7 +34,7 @@ The last column names what was broken on purpose. `npm run break` removes each o
 
 | Rule | Source | What the app does | Broken to prove it |
 |---|---|---|---|
-| A person reviews every answer a source gives | NCQA FAQ, 2023 | A file with an unreviewed answer cannot be approved | `skip the human review`, `review evidence nobody looked at` |
+| A person reviews every answer in a file | NCQA FAQ, 2023 | A file with an unreviewed answer cannot be approved | `skip the human review`, `review evidence nobody looked at` |
 | Only a clean file may skip the committee | NCQA CR 2 | The medical director signs clean files. The database refuses the rest | `let the medical director sign a committee file`, `let the medical director sign a file that is not clean, in the database` |
 | Nobody decides a file they worked on | Practice | Refused in the app and in the database | `let people decide files they worked on`, `take a signature from someone who worked on the file` |
 | A committee votes on every file that is not clean | NCQA CR 2 | Its chair records a vote of at least three, and it has to match the decision. The three is our number | `accept a committee of one`, `accept a vote that went the other way` |
@@ -66,8 +66,8 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | Rule | Source | What the app does | Broken to prove it |
 |---|---|---|---|
 | AI never decides | Our choice. We found no rule about AI in credentialing. NCQA points to the NIST AI framework | It can only return a value with a quote. There is no field for anything else | `use a reading whose words are not on the page` |
-| AI does not make things up unnoticed | NIST AI framework | The quote has to be in the document and has to show the value | `accept a quote that is not in the document`, `accept a date the quote does not show` |
-| A person can take over | NIST AI framework | They type the value with its quote, and the same checks run | `take a person's reading without a quote` |
+| AI does not make things up unnoticed | Our choice, guided by the same framework | The quote has to be in the document and has to show the value | `accept a quote that is not in the document`, `accept a date the quote does not show` |
+| A person can take over | Our choice, guided by the same framework | They type the value with its quote, and the same checks run | `take a person's reading without a quote` |
 
 ## Accounts
 
@@ -87,6 +87,7 @@ Built to [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), wh
 | Staff sign in, with a second step | NIST, and any security review | Applicants have accounts. Staff are still a menu in the demo |
 | Only the applicant signs, and signs again when an answer changes | NCQA, 12A O.S. 15-107 | [Designed](../version-2/design.md#signing), being built now |
 | The application also asks about felonies, lost privileges and limits on the work | CMS manual §60.3 | Being added with the guided application |
+| The hospital privileges someone has now | CMS manual §60.3 | Not asked for. A list from the applicant would do |
 | A letter with the reason after a decline, and an appeal | 42 CFR 422.202 and 422.205 | The file shows when the letter is due. Nothing writes or sends it |
 | Who sat on the committee, and its minutes | NCQA CR 2 | Its chair records the count of votes, without names |
 | The next full review starts by itself | 42 CFR 422.204(b)(2)(ii) | The date is shown. Nothing opens the file when it comes |
