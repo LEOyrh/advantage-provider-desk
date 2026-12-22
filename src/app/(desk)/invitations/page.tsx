@@ -22,7 +22,7 @@ export default async function Invitations() {
     <>
       <h1>Invitations</h1>
       <p className="mt-2 max-w-[66ch] text-soft">Find a provider, send them a link, and see who could use a call.</p>
-      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="space-y-10">
           <section className="sheet p-6">
             <h2 className="mb-4">Find a provider</h2>
@@ -74,7 +74,7 @@ const ORDER = Object.keys(PARTS) as Part[];
 function Row({ invitation: i, state, now }: { invitation: Invitation; state: Standing; now: Date }) {
   const reached = i.sentAt ? ORDER.length : i.part ? ORDER.indexOf(i.part) : 0;
   return (
-    <li className="grid gap-x-6 gap-y-2 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:px-6">
+    <li className="grid grid-cols-1 gap-x-6 gap-y-2 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:px-6">
       <div>
         <strong>{withLetters(i)}</strong>
         <span className="block text-soft">{[i.specialty, i.city].filter(Boolean).join(", ")}</span>

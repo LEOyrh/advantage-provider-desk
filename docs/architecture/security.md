@@ -23,12 +23,16 @@ What could go wrong, what stops it, and what is not protected yet.
 | Someone signs for you on a computer you left open | Signing asks for the password again, and guesses count like any others |
 | Someone changes what you signed | The database refuses. The receipt makes the hash again each time it opens |
 | The prototype says something false about a real doctor | A number that can belong to a real person goes to the real NPI registry, and to no simulated source |
+| Someone who recruits learns what a provider answered | They see which part comes next, and all yes-or-no questions count as one part. The database refuses anything more exact |
+| Someone takes a link to an invitation from the database | Only its hash is there. Whoever opens a link that was used sees no name |
+| A mail filter opens a link, and it looks like a provider who has started | Only the button counts |
 | Someone guesses a password | Ten wrong guesses in 15 minutes. A hundred in a row, then only a new password helps. [Accounts](accounts.md#the-rules) |
 | Someone signs up as you | The link in your inbox and the password are both needed |
 | Someone asks which emails have accounts | The same answer either way. Only the inbox's owner learns more |
 | A form is tampered with | Every field is checked for type, length and allowed values |
 | Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |
 | Someone opens hundreds of demo copies | Limits for each address, each minute, and in total. Starting over counts too. One in use is never taken away, so with 400 in use nobody new gets in |
+| Someone copies the national registry through this site | 60 questions for each demo copy, and 20 people for each |
 
 ## Sensitive data
 

@@ -74,6 +74,7 @@ The code in a link comes after a `#`. A browser keeps that part to itself, so a 
 | `account_event` | What happened and when, with marks in place of the email and address | Not decided yet |
 | `application_draft` | Your answers so far, and what the NPI registry said | Until you sign, or delete the account |
 | `signed_application` | What you signed, and the file on your desk | Until you delete the account. A real plan has to keep it |
+| `invitation` | If the plan invited you: which part you are at, and when you moved on | Until you delete the account. That you were invited stays |
 
 Anyone can delete their account from the account page, with their password. The name, email, password, answers and desk go at once. The log stays, because someone who broke in should not be able to erase it by deleting the account.
 

@@ -1,6 +1,6 @@
 # Commands
 
-Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. [Accounts](../architecture/accounts.md) and [applications](../product/applying.md) have their own code. Nothing else in a browser writes to the database. The commands are in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
+Every change a person can make to a file. Opening the demo makes a private copy and starting over throws it away, log and all. [Accounts](../architecture/accounts.md), [applications](../product/applying.md) and [invitations](../product/recruiting.md) have their own code. Nothing else in a browser writes to the database. The commands are in [commands.ts](../../src/server/commands.ts), and all of them follow [the same path](../architecture/request-lifecycle.md).
 
 Each returns either a message for the person, or a reason it was refused. Every one is refused when the role is wrong, the file does not exist, an applicant names a file that is not theirs, or the text contains a Social Security number. Those are left out below.
 
@@ -123,3 +123,4 @@ It holds every open file until it is done, so nobody can sign a file while a sus
 | `opened_restricted` | Opening a Data Bank result |
 | `decided` | A decision |
 | `monitored`, `found` | The monthly check, and what it found |
+| `invited` | Inviting a provider, and making a new link |

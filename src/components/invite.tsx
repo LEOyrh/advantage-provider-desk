@@ -125,7 +125,7 @@ function Letter({ made }: { made: Extract<NonNullable<LinkState>, { ok: true }> 
       <label className="label" htmlFor={id}>
         Send this to {made.name}
       </label>
-      <textarea ref={text} id={id} readOnly value={message} rows={9} className="field field-sizing-content" />
+      <textarea ref={text} id={id} readOnly value={message} rows={9} className="field field-sizing-content wrap-anywhere" />
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" className="btn" onClick={() => copy("Message", message)}>
           Copy the message

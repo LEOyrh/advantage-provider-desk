@@ -2,7 +2,7 @@
 
 How a doctor or nurse practitioner fills in the application, what signing means here, and what is kept.
 
-To try it, choose **Apply** on the home page. You need an account, and there is a button that fills everything in for a doctor who does not exist.
+To try it, choose **Apply** on the home page. You need an account, and there is a button that fills everything in for a doctor who does not exist. Someone who was [invited](recruiting.md) finds the first answers there already.
 
 ## From the first question to the file
 

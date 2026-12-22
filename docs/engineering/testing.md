@@ -23,6 +23,9 @@ npm test
 | [applications.test.ts](../../tests/applications.test.ts) | Saving answers, and the NPI registry |
 | [signing.test.ts](../../tests/signing.test.ts) | The signature: who can sign, what is kept, and the file that arrives |
 | [apply.test.ts](../../tests/apply.test.ts) | The pages and forms of the application, and that nobody else can open one |
+| [invitation.test.ts](../../tests/invitation.test.ts) | What whoever recruits may know, and when to call |
+| [invitations.test.ts](../../tests/invitations.test.ts) | Finding, inviting and following a provider, and that this role can do nothing else |
+| [invite.test.ts](../../tests/invite.test.ts) | The pages around an invitation, from the front door to the filled-in form |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |

@@ -2,6 +2,21 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.6.0
+
+December 22, 2026
+
+**Added**
+
+- [Recruiting](product/recruiting.md). Staff find a provider in the real national registry by name or number, invite them, and see who could use a call.
+- An invitation page that says who it is from, what is filled in already, and who sees what.
+- A role for the people who recruit. It sees how far someone is, and never an answer, a file or a reason.
+- Going back from your own desk opens the sample files you had before, not a new copy.
+
+**Changed**
+
+- The registry's code for a profession now decides who is a nurse practitioner. The letters after a name are often missing, and APRN can also be a nurse anesthetist.
+
 ## 0.5.0
 
 December 22, 2026

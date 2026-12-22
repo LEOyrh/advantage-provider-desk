@@ -8,7 +8,7 @@ What comes next, in order. The order follows one question: what does the next st
 |---|---|---|
 | 1. Accounts | Sign up and sign in are [done](architecture/accounts.md). Next: invitations for staff, and a second step | Everything after it needs to know who is asking |
 | 2. Guided application | [Done](product/applying.md) for doctors and nurse practitioners: one question at a time, NPI registry, signing. Next: facilities, and signing again | It creates the files that the rest of the system works on |
-| 3. Recruiting | Staff look a provider up, invite them, and see who is stuck | An invitation needs an application to open |
+| 3. Recruiting | [Done](product/recruiting.md): staff look a provider up, invite them, and see who is stuck. Next: a look at the exclusion list first, and reminders | An invitation needs an application to open |
 | 4. Upload and live reading | Real scans, with spending limits | It needs an account to limit and an application to attach to |
 | 5. Notifications | A tray and email | Now there are events worth telling people about |
 | 6. Admin log and alerts | Sign-ins, failures, unusual access, spending | Now there is something to watch |

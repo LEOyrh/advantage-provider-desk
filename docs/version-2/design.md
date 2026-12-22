@@ -52,11 +52,13 @@ What the applicant confirms is still only a claim. The source confirms it, and a
 
 ## Recruiting
 
+[Built](../product/recruiting.md), with one change: the list does not name the question someone stopped at. That would say something about the answer.
+
 A plan that builds a network has people who go out and ask providers to join. They need three things, and none of them is a credentialing term.
 
-1. **Look someone up.** Type an NPI number. The public registry fills in the name, specialty and address, so nobody retypes them.
+1. **Look someone up.** Type a name or an NPI number. The public registry fills in the rest, so nobody retypes it.
 2. **Invite them.** A personal link that opens the application with those answers already in it, for the provider to confirm.
-3. **See where each one is.** Invited, started, stuck, sent, approved. "Stuck" names the question, so the call is short: "You are two questions from the end. Do you have your insurance certificate?"
+3. **See where each one is.** Invited, started, stuck, sent, approved. "Stuck" names the part, so the call is short: "The work history is next. Shall we go through it together?"
 
 What they do not see: discipline, Data Bank results, or anything a source answered. Recruiting needs to know that a file is waiting, not why a doctor was sued.
 
@@ -256,7 +258,7 @@ Each step ships on its own, with its tests, its changelog entry and its deployme
 
 1. **Accounts.** Sign up, sign in, invitations, sessions. The demo menu stays, in its own area.
 2. **Guided application**, with the NPI registry and signing. Done for individuals.
-3. **Recruiting.** Look up, invite, follow.
+3. **Recruiting.** Look up, invite, follow. Done.
 4. **Upload and live reading**, with spending limits from the first day.
 5. **Notifications and email.**
 6. **Admin log and alerts.**
