@@ -37,6 +37,15 @@ const BREAKS: Break[] = [
     ["take a yes from the wrong question", "(known.about === undefined || known.about.test(quote))", "true"],
     ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],
   ]),
+  ...inFile("src/domain/ssn.ts", [["store a Social Security number in full-width digits", 'text.normalize("NFKC")', "text"]]),
+  ...inFile("src/domain/application.ts", [
+    ["let a name add lines to the application", 'if (/[\\p{Cc}\\u2028\\u2029]/u.test(text)) return "Write this on one line.";', ""],
+    ["take a Social Security number on the application", "hasSsn(text) ?", "false ?"],
+    ["take a real NPI number for a made-up one", "% 10 === 0", "% 10 === 11"],
+    ["skip the question about a gap", "return gap ? note(", "return false ? note("],
+    ["take a yes about discipline without a word on what happened", 'a.discipline === "yes" ? note(', "false ? note("],
+    ["take a job that ends before it starts", "job.to < job.from", "false"],
+  ]),
   ...inFile("src/domain/policy.ts", [
     ["let a facility in without a license", 'new Set(["license", "facility_license", "medicare_agreement"])', 'new Set(["license"])'],
     ["explain a board action away", 'board_action: ["for_committee"]', 'board_action: ["explained", "for_committee"]'],
@@ -119,8 +128,7 @@ const BREAKS: Break[] = [
     ["settle a problem in a way it does not allow", "must(finding.settledBy.includes(input.outcome)", "must(true"],
     ["take a person's reading without a quote", "must(isGrounded(document.body, reading)", "must(true"],
     ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
-    ["store a Social Security number", "must(!SSN.test(clean.normalize(\"NFKC\"))", "must(true"],
-    ["store a Social Security number in full-width digits", 'clean.normalize("NFKC")', "clean"],
+    ["store a Social Security number", "must(!hasSsn(clean)", "must(true"],
     ["open a Data Bank result to compliance", '["coordinator", "medical_director", "committee_chair"], async ({ state, log })', '["coordinator", "medical_director", "committee_chair", "compliance"], async ({ state, log })'],
     ["ask the applicant about a Data Bank result", "!line.requirement.restricted &&\n", ""],
     ["ask the monthly questions from the wrong file", ' && f.record.reason !== "monitoring").at(-1)', ").at(-1)"],
@@ -278,7 +286,7 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
-const RULES = ["evaluate", "answers", "extraction"];
+const RULES = ["application", "evaluate", "answers", "extraction"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages"];
 const DOCS = ["docs"];

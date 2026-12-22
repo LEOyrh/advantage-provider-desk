@@ -250,8 +250,13 @@ describe("staying signed in", () => {
 
   it("does not believe a cookie that was changed", async () => {
     const dana = await site.member("cookie@example.com");
-    for (const [key, value] of dana.jar) dana.jar.set(key, `x${value.slice(1)}`);
-    expect(await dana.who()).toBeNull();
+    const [[key, good]] = [...dana.jar];
+    for (const changed of [`${good.startsWith("x") ? "y" : "x"}${good.slice(1)}`, good.replace(".", ".A")]) {
+      dana.jar.set(key, changed);
+      expect(await dana.who()).toBeNull();
+    }
+    dana.jar.set(key, good);
+    expect(await dana.who()).not.toBeNull();
   });
 
   it("clears away old sessions, used-up links and accounts nobody confirmed", async () => {

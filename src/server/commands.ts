@@ -12,6 +12,7 @@ import { fits, hint, isList, label } from "@/domain/fields";
 import { isGrounded } from "@/domain/ground";
 import { monthlyQuestions, newToFile, readMonth, sayHit } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
+import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
@@ -96,13 +97,10 @@ function lineOf(state: Evaluation, lineId: string): Line {
 
 const nameOf = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
-/** Nine digits in groups of 3, 2 and 4, or one at a time, with anything but letters between them. */
-const SSN = /(?<!\d)(\d{3}[^\p{L}\d]*\d{2}[^\p{L}\d]*\d{4}|\d([^\p{L}\d]+\d){8})(?!\d)/u;
-
-/** Nothing a person types may hold a Social Security number. They record that they compared it, not the number itself. */
+/** They record that they compared a Social Security number, not the number itself. */
 function noSsn(text: string): string {
   const clean = text.trim();
-  must(!SSN.test(clean.normalize("NFKC")), "Leave out the Social Security number. Say that you compared it, not what it is.");
+  must(!hasSsn(clean), "Leave out the Social Security number. Say that you compared it, not what it is.");
   return clean;
 }
 
