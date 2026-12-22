@@ -295,6 +295,7 @@ describe("who may decide, and what a decision needs", () => {
     const decline = (input: Partial<DecisionInput>, worked = nobody) => refuse(redbud, { ...no, ...input }, "osei", worked);
     expect(decline({})).toMatch(/what the decision rests on/);
     expect(decline({ grounds: "board_certification_only", fairnessReviewer: "lund" })).toMatch(/36 O.S. 4405.1/);
+    for (const reason of ["", "   ", "No.", "Not a good fit"]) expect(decline({ grounds: "conduct", fairnessReviewer: "lund", reason }), reason).toMatch(/Write the reason in a full sentence/);
     expect(decline({ grounds: "excluded" })).toMatch(/second reviewer/);
     expect(decline({ grounds: "excluded", fairnessReviewer: "nobody-here" })).toMatch(/Name the second reviewer/);
     for (const id of ["osei", "nora", "ruth", "kessler"]) expect(decline({ grounds: "excluded", fairnessReviewer: id }), id).toMatch(/has to be a medical director or committee chair who did not decide/);

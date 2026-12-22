@@ -11,6 +11,7 @@ December 22, 2026
 - [What it costs to run](version-2/costs.md) starts from real counts: 24,114 clinicians and 1,298 facilities enrolled in Medicare from Oklahoma. What a page costs is measured, no longer a guess.
 - [Proof for each rule](reference/proof.md): what the app does about each one, what was broken on purpose to check it, and what is not done yet.
 - `npm run count` counts the providers again, from CMS.
+- A design for [recruiting](version-2/design.md#recruiting): staff look a provider up, invite them, and see who is stuck.
 - Emails have a button in place of the long link. The plain text still goes along.
 
 **Corrected**
@@ -21,6 +22,7 @@ December 22, 2026
 **Checked**
 
 - A test compares every number in the cost tables with the calculation, and every safeguard named on the proof page with the list that breaks them.
+- Writing the proof page found a gap. The app refused a decline without a reason, and no test would have noticed if it stopped. Now two do.
 
 ## 0.4.0
 

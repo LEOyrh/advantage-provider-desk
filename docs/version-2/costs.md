@@ -82,7 +82,7 @@ Reading text on the page with Google Document AI, instead of on our own server, 
 
 ## What this estimate does not know
 
-- **How well Haiku reads a bad scan or handwriting.** Its [results so far](../product/ai.md) are on clean sample text. A test on real scans decides between Haiku and Sonnet, and the page above shows what each answer costs.
+- **How well Haiku reads a bad scan or handwriting.** Its [results so far](../product/ai.md) are on clean sample text. A test on real scans decides between Haiku and Sonnet, and the table above shows what each one costs.
 - **How many documents arrive more than once.** People send the wrong page or an old copy.
 - **What else a plan might ask a model to do.** Today it only reads. Drafting letters or summaries would add to this.
 

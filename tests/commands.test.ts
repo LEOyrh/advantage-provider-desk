@@ -474,6 +474,7 @@ describe("the database on its own", () => {
     await expect(decision({ ...committee, votes_for: 2, votes_against: 3, no_conflicts: true })).rejects.toThrow(/check constraint/);
     for (const id of ["kessler", "ruth", "nora"]) await expect(decision({ ...declined, grounds: "conduct", fairness_reviewer: id }), id).rejects.toThrow(/cannot check a decision for discrimination/);
     await expect(decision({ ...declined, grounds: "board_certification_only", fairness_reviewer: "lund" })).rejects.toThrow(/check constraint/);
+    await expect(decision({ ...declined, grounds: "conduct", fairness_reviewer: "lund", reason: "No.             " })).rejects.toThrow(/check constraint/);
     await decision({ ...declined, grounds: "conduct", fairness_reviewer: "lund" });
   });
   it("will not take a decision that the evidence inside it does not support", async () => {
