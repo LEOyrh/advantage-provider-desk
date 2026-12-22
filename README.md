@@ -14,7 +14,7 @@ Each requirement in a provider's file carries three marks:
 
 A missing mark is work left to do. A file with one missing cannot be approved, and nobody who worked on a file can be the one who decides it.
 
-**[Open the demo](https://advantage-provider-desk.vercel.app)** or **[read the docs](https://advantage-provider-desk.vercel.app/docs)**. The docs are also here, in [docs](docs/index.md).
+**[Open the demo](https://advantage-provider-desk.leoyrh.com)** or **[read the docs](https://advantage-provider-desk.leoyrh.com/docs)**. The docs are also here, in [docs](docs/index.md).
 
 ## A five-minute tour
 
