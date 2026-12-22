@@ -15,7 +15,7 @@ December 22, 2026
 
 **Fixed**
 
-A second reader compared every sentence in these pages with the code. Some of the differences were mistakes in the pages. These were holes in the app:
+A second reader compared the statements in these pages with the code. Some of the differences were mistakes in the pages. These were holes in the app:
 
 - Someone with an old page open could sign evidence that had changed since. A signature now carries a fingerprint of what was on the page.
 - An expired license passed if the board said "Active" and gave no end date.
@@ -37,7 +37,7 @@ A second reader compared every sentence in these pages with the code. Some of th
 
 **How it was checked**
 
-- The tests for the seven holes were written first. All of them failed on the old code. 277 tests in total, up from 193.
+- Each of the seven holes had a test that failed on the old code before it was fixed. 277 tests in total, up from 193.
 - New tests check every link between pages, every diagram, and that every command, table and setting is written down. Another fails if a source file has no copyright line.
 - 123 safeguards broken on purpose, up from 93. A test notices each one.
 - Every page opened in a browser at desktop and phone width. A file signed there, and a signature from an old page refused.
