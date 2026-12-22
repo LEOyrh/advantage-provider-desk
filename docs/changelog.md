@@ -2,6 +2,19 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.7.0
+
+December 22, 2026
+
+**Added**
+
+- [Looking around without an account](architecture/accounts.md#looking-around). One press opens the whole application, from the first question to the signed file on the plan's desk. It needs no email and no password, and it is gone after a day.
+- **Apply as a provider** on the home page, next to the two ways into the sample files.
+
+**Not added**
+
+- A hidden way in for demonstrations. It would work for anyone who found it, and this code is public.
+
 ## 0.6.0
 
 December 22, 2026

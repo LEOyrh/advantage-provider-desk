@@ -59,6 +59,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <button name="as" value="recruiter" className="btn btn-quiet px-6 py-3 text-lg">
             Invite a provider
           </button>
+          <Link href="/apply" className="btn btn-quiet px-6 py-3 text-lg text-ink no-underline">
+            Apply as a provider
+          </Link>
           <p className="max-w-[46ch] text-soft">{busy ? "Too many people are opening it right now. Wait a minute and try again." : "You get your own copy, so change anything you like."}</p>
         </form>
 

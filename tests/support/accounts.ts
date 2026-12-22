@@ -57,6 +57,7 @@ export async function openSite() {
       jar,
       desk,
       signUp: (email: string, password = PASSWORD, name = "Dana Whitfield") => settled(accounts.signUp(desk(), { name, email, password })),
+      tryOut: () => settled(accounts.tryOut(desk())),
       signIn: (email: string, password = PASSWORD) => settled(accounts.signIn(desk(), { email, password })),
       confirm: (link = token(inbox.at(-1)!), password = PASSWORD) => settled(accounts.confirm(desk(), { token: link, password })),
       askReset: (email: string) => settled(accounts.askReset(desk(), email)),

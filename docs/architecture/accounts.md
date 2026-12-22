@@ -2,7 +2,7 @@
 
 How an applicant signs up and signs in, what stops someone else from doing it for them, and what is kept.
 
-The sample files need no account. An account is for [applying](../product/applying.md): it holds your answers, and a desk with what you signed, which nobody else can open.
+The sample files need no account, and [looking around](#looking-around) the application needs no email. An account is for [applying](../product/applying.md): it holds your answers, and a desk with what you signed, which nobody else can open.
 
 ## Signing up
 
@@ -27,6 +27,16 @@ The link alone is not enough. Without the password step, a stranger could sign u
 
 If a stranger did start one with your email, sign up yourself. An account nobody confirmed gives way to a new one.
 
+## Looking around
+
+Someone who wants to see the application first can choose **Look around without an account**. They get an account that lasts a day and has no email. It is an ordinary account in every other way. It signs with a password, opens its own desk and no other, and every limit counts for it too.
+
+There is no way around the sign-in, for us or for anyone else. A back door for demonstrations would be one more thing to guard, and this code is public.
+
+- **Its password is worked out from the site's secret**, never stored, and filled in where one is needed. So the signing step is the real one.
+- **Its address ends in `trial.invalid`.** The [rules of the internet](https://www.rfc-editor.org/rfc/rfc6761#section-6.4) keep that ending from ever existing, so no person can confirm such an address and no email goes to one.
+- **It proves nothing about who signed.** A real plan would switch it off, or keep it on a copy with no real applicants.
+
 ## The rules
 
 | Rule | Value | Why |
@@ -42,6 +52,7 @@ If a stranger did start one with your email, sign up yourself. An account nobody
 | Signed out when idle | 30 minutes after you last opened your account, your application or your desk | Reading the docs or the sample files does not count |
 | Signed out no matter what | 24 hours | |
 | An account nobody confirms | Forgotten after 7 days | |
+| An account for looking around | Works for 24 hours. 30 a day from one address, 300 a day in all | A class can share an address. A program cannot fill the database |
 
 Each number is in one place: [auth.ts](../../src/server/auth.ts) or the top of [accounts.ts](../../src/server/accounts.ts).
 
@@ -67,7 +78,7 @@ The code in a link comes after a `#`. A browser keeps that part to itself, so a 
 
 | Table | What | How long |
 |---|---|---|
-| `account` | Name and email | Until deleted, or 7 days if never confirmed |
+| `account` | Name and email | Until deleted, or 7 days if never confirmed. An account for looking around goes when someone next signs in or up after its day is over |
 | `credential` | A slow hash of the password (scrypt) | As long as the account |
 | `account_session` | One row for each place someone is signed in. No address, no browser | Stops working after 30 minutes idle or 24 hours. The row goes when someone next signs in or up |
 | `one_time_code` | Links for a new password, with the code stored as a hash | Works for 60 minutes. The row goes when used, or when someone next signs in or up |

@@ -8,7 +8,8 @@ import { dayIn } from "@/domain/dates";
 import { STATEMENT, formOf, openStep } from "@/domain/application";
 import { printForm } from "@/domain/form";
 import { loadDraft, shownMark } from "@/server/applications";
-import { currentAccount } from "@/server/desk";
+import { trialPassword } from "@/server/accounts";
+import { currentAccount, getDesk } from "@/server/desk";
 import { signApplication } from "../../actions";
 
 export const metadata: Metadata = { title: "Sign" };
@@ -25,7 +26,7 @@ export default async function Sign() {
       <section className="sheet p-6 sm:p-8">
         <h1>Sign your application</h1>
         <div className="mt-6">
-          <SignForm action={signApplication} shown={shownMark(answers)} agrees={STATEMENT.agrees}>
+          <SignForm action={signApplication} shown={shownMark(answers)} agrees={STATEMENT.agrees} password={trialPassword((await getDesk()).secret, account)}>
             <p className="border-l-4 border-ink pl-4">{STATEMENT.says}</p>
           </SignForm>
         </div>

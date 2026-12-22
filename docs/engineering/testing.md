@@ -17,6 +17,7 @@ npm test
 | [actions.test.ts](../../tests/actions.test.ts) | The step between a form in the browser and a command |
 | [accounts.test.ts](../../tests/accounts.test.ts) | Signing up and in, a forgotten password, what a stranger can learn, and what is kept |
 | [account-limits.test.ts](../../tests/account-limits.test.ts) | Every limit, and that none can be turned against the owner |
+| [trial.test.ts](../../tests/trial.test.ts) | Looking around without an email: easy to start, gone after a day, and a way into nothing else |
 | [account-pages.test.ts](../../tests/account-pages.test.ts) | What the account pages show in each state |
 | [account-actions.test.ts](../../tests/account-actions.test.ts) | The step between those forms and the rules: cookies, settings and emails |
 | [application.test.ts](../../tests/application.test.ts) | The questions: what a good answer is, what is still open, and the form it makes |

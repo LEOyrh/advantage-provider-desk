@@ -32,7 +32,7 @@ Open the log, or any decided file. Each decision keeps the evidence it relied on
 
 ## 7. Apply yourself
 
-Choose **Apply** on the home page and make an account. Answer the questions, or let the button fill them in for a doctor who does not exist. Then sign, open the file **as the plan**, and see what a coordinator gets.
+Choose **Apply as a provider** on the home page, then **Look around without an account**. Answer the questions, or let the button fill them in for a doctor who does not exist. Then sign, open the file **as the plan**, and see what a coordinator gets.
 
 ## 8. Invite someone
 

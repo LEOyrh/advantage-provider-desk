@@ -2,7 +2,7 @@
 
 How a doctor or nurse practitioner fills in the application, what signing means here, and what is kept.
 
-To try it, choose **Apply** on the home page. You need an account, and there is a button that fills everything in for a doctor who does not exist. Someone who was [invited](recruiting.md) finds the first answers there already.
+To try it, choose **Apply** on the home page. Create an account, or [look around without one](../architecture/accounts.md#looking-around). A button fills everything in for a doctor who does not exist. Someone who was [invited](recruiting.md) finds the first answers there already.
 
 ## From the first question to the file
 
@@ -66,7 +66,7 @@ What is kept:
 
 The database refuses to change that row. The receipt works out the fingerprint again each time you open it, and says if anything is different. You can download a copy. In Oklahoma, a record that someone cannot store or print does not hold against them (12A O.S. 15-108).
 
-> A signature proves that someone with this account's password agreed to these words at this time. It does not prove who they are. In a real plan a person compares a photo ID.
+> A signature proves that someone with this account's password agreed to these words at this time. It does not prove who they are. In a real plan a person compares a photo ID. For someone who only looks around the password is filled in, so that signature proves nothing at all.
 
 ## Where it goes
 

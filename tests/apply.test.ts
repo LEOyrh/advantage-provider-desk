@@ -7,7 +7,8 @@ import { QUESTIONS } from "@/domain/form";
 import { dayIn } from "@/domain/dates";
 import { loadDraft, loadSigned, shownMark } from "@/server/applications";
 import { createWorkspace } from "@/server/workspace";
-import { PASSWORD, openSite } from "./support/accounts";
+import { trialPassword } from "@/server/accounts";
+import { PASSWORD, SECRET, openSite } from "./support/accounts";
 
 /** The pages and forms of the guided application, on top of real accounts and a real database. */
 
@@ -92,7 +93,8 @@ describe("without an account", () => {
     const html = await page("");
     expect(html).toContain('href="/sign-up"');
     expect(html).toContain("This is a prototype, not a real plan.");
-    expect(html).not.toContain("<form");
+    expect(html).toContain("Look around without an account");
+    expect(html).not.toContain("made-up doctor</button>");
   });
   it.each(["check/", "sign/"] as const)("asks to sign in before %s", async (path) => await expect(page(path)).rejects.toThrow("went to /sign-in?note=ended"));
   it("asks to sign in before a question or a receipt", async () => {
@@ -246,6 +248,24 @@ describe("signing and after", () => {
     expect(html).toContain("Not signed yet.");
     for (const { text } of QUESTIONS) expect(html).toContain(text);
     expect(html).toContain(shownMark(sampleAnswers(dayIn(new Date()))));
+  });
+
+  it("fills in the password only for someone who looks around", async () => {
+    const field = (html: string) => /<input[^>]*name="password"[^>]*>/.exec(html)![0];
+    await useDoctor();
+    const own = await page("sign/");
+    expect(field(own)).not.toContain("value=");
+    expect(own).not.toContain("only looking around");
+    const guest = site.visitor();
+    await guest.tryOut();
+    browser.visitor = guest;
+    await useDoctor();
+    const html = await page("sign/");
+    const password = trialPassword(SECRET, (await guest.who())!)!;
+    expect(field(html)).toContain(`value="${password}"`);
+    expect(html).toContain("You are only looking around, so we filled this in.");
+    const { answers: now } = await loadDraft(site.db, (await guest.who())!.id);
+    await expect(actions.signApplication(null, form({ typedName: now.name, password, agreed: "yes", shown: shownMark(now) }))).rejects.toThrow("went to /apply/sent/application-");
   });
 
   it("says what is wrong and keeps the answers", async () => {

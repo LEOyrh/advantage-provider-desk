@@ -10,6 +10,7 @@ import { loadDraft, loadSigned } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
 import { findTakenUp } from "@/server/invitations";
 import { currentInvitation } from "@/server/session";
+import { tryOut } from "../../(account)/actions";
 import { acceptInvitation, useMadeUpDoctor as fillInMadeUpDoctor } from "../actions";
 
 export const metadata: Metadata = { title: "Apply" };
@@ -86,7 +87,10 @@ export default async function Apply() {
                 <button className="btn btn-quiet">{done > 0 ? "Replace my answers with a made-up doctor" : "Use a made-up doctor"}</button>
               </form>
             ) : (
-              <p className="mt-2">You can choose that once you are signed in.</p>
+              <div className="mt-3">
+                <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
+                <p className="mt-2">No email and no password. Everything you do there goes away after a day.</p>
+              </div>
             )}
           </div>
         </section>
