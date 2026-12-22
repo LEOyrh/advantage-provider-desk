@@ -12,9 +12,10 @@ import { MarkCells } from "@/components/marks";
 import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadFiles } from "@/db/load";
 import { longDate } from "@/domain/dates";
-import { cannotDecide } from "@/domain/decide";
+import { canCheckFairness, cannotDecide } from "@/domain/decide";
 import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
+import { stillMatches } from "@/domain/evidence";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
 import { getSession } from "@/server/session";
@@ -37,7 +38,8 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   // Once a line is finished, offer the next one that needs this person.
   const next = person.role === "coordinator" && !needs(person, chosen) ? (state.lines.find((line) => needs(person, line)) ?? null) : null;
   const askable = state.lines.filter(canAsk);
-  const refusal = cannotDecide(state, person, peopleWhoWorkedOn(file));
+  const worked = peopleWhoWorkedOn(file);
+  const refusal = cannotDecide(state, person, worked);
   const decides = person.role === "medical_director" || person.role === "committee_chair";
   const events = await loadAudit(db, workspaceId, id);
 
@@ -63,7 +65,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
           </a>
         </p>
       )}
-      {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} />}
+      {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} intact={stillMatches(file)} />}
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         <section aria-label="Lines in this file" className="sheet overflow-x-auto">
@@ -103,8 +105,10 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
               <DecisionForm
                 caseId={id}
                 committee={state.route === "committee"}
+                chair={person.role === "committee_chair"}
+                monitoring={reason === "monitoring"}
                 barred={state.barred[0] ?? null}
-                reviewers={people.filter((p) => p.role === "medical_director" && !peopleWhoWorkedOn(file).has(p.id)).map(({ id, name }) => ({ id, name }))}
+                reviewers={people.filter((p) => canCheckFairness(p, person, worked)).map(({ id, name }) => ({ id, name }))}
                 signer={person.name}
               />
             </div>

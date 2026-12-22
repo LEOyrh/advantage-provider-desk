@@ -47,7 +47,7 @@ const SPECIAL: Record<string, (question: Question) => Reply | null> = {
     outcome: "answered",
     answer: {
       found: true,
-      name: "Renata Kessler",
+      name: "Renata Kessler-Boyd", // The Data Bank answers about the person the plan asked for.
       actions: [{ on: "2019-09-20", text: "Malpractice settlement, $185,000. Delayed diagnosis of a bile duct injury after surgery. No admission of fault." }],
     },
   }),
@@ -73,7 +73,7 @@ const SPECIAL: Record<string, (question: Question) => Reply | null> = {
 
   "redbud/accreditor": () => ({
     outcome: "answered",
-    answer: { found: true, status: "Lapsed", expires: "2026-09-30", detail: "Accredited until September 30, 2026. The renewal was not completed." },
+    answer: { found: true, name: "Redbud Trail Home Health", status: "Lapsed", expires: "2026-09-30", detail: "Accredited until September 30, 2026. The renewal was not completed." },
   }),
 
   "hartwell/ok_medical_board": ({ on }) =>

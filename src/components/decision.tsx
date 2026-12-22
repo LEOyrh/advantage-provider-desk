@@ -7,18 +7,27 @@ import type { Grounds } from "@/domain/types";
 
 interface Props {
   caseId: string;
+  /** This file needs a committee vote whatever the outcome. */
   committee: boolean;
+  /** Only the committee chair can record a decline. */
+  chair: boolean;
+  /** The monthly check opened this file, so approving it keeps the date of the next full review. */
+  monitoring: boolean;
   /** Why this file cannot be approved, if it cannot. */
   barred: string | null;
   reviewers: { id: string; name: string }[];
   signer: string;
 }
 
-/** The form a medical director or committee chair signs. The server and the database check all of it again. */
-export function DecisionForm({ caseId, committee, barred, reviewers, signer }: Props) {
+/**
+ * The form a medical director or committee chair signs. The server checks all of it again. The database checks who
+ * signed, the vote, the grounds and the second reviewer once more.
+ */
+export function DecisionForm({ caseId, committee, chair, monitoring, barred, reviewers, signer }: Props) {
   const [state, run, pending] = useActionState(decide, null);
   const [outcome, setOutcome] = useState<"approved" | "declined" | "">(barred ? "declined" : "");
   const declining = outcome === "declined";
+  const voting = committee || declining;
   return (
     <form action={run} onReset={(event) => event.preventDefault()} className="max-w-2xl space-y-5">
       <input type="hidden" name="caseId" value={caseId} />
@@ -27,7 +36,7 @@ export function DecisionForm({ caseId, committee, barred, reviewers, signer }: P
       <fieldset className="flex flex-wrap gap-3">
         <legend className="sr-only">Approve or decline</legend>
         {(["approved", "declined"] as const).map((choice) => {
-          const off = (choice === "approved" && barred !== null) || (choice === "declined" && !committee);
+          const off = (choice === "approved" && barred !== null) || (choice === "declined" && !chair);
           return (
             <label key={choice} className={`sheet flex items-center gap-2 px-4 py-2.5 font-semibold ${off ? "opacity-50" : ""}`}>
               <input type="radio" name="outcome" value={choice} required disabled={off} checked={outcome === choice} onChange={() => setOutcome(choice)} />
@@ -36,9 +45,9 @@ export function DecisionForm({ caseId, committee, barred, reviewers, signer }: P
           );
         })}
       </fieldset>
-      {!committee && <p className="text-soft">Only the committee can decline a provider.</p>}
+      {!chair && <p className="text-soft">Only the committee can decline a provider. Its chair can open this file and record the vote.</p>}
 
-      {committee && (
+      {voting && (
         <>
           <div className="grid max-w-md grid-cols-2 gap-3">
             <label>
@@ -91,7 +100,7 @@ export function DecisionForm({ caseId, committee, barred, reviewers, signer }: P
         <label className="block">
           <span className="label">Next full review</span>
           <select name="reviewInMonths" className="field" defaultValue="36">
-            <option value="36">In three years</option>
+            <option value="36">{monitoring ? "When it was already due" : "In three years"}</option>
             <option value="12">In one year, to keep a closer eye on it</option>
           </select>
         </label>

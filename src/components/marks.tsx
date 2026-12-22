@@ -39,8 +39,8 @@ function checkedMark(line: Line, name: (id: string) => string) {
   if (!check) return <Mark kind="empty" says={`${SOURCE_NAMES[line.source]} not asked yet`} />;
   const source = SOURCE_NAMES[check.source];
   if (check.outcome === "down") return <Mark kind="problem" text="No answer" says={`${source} did not answer on ${longDate(check.checkedOn)}`} />;
-  if (line.findings.some((f) => ["out_of_date", "not_found", "expired"].includes(f.kind))) return <Mark kind="problem" text={shortDate(check.checkedOn)} says={`${source}: this answer does not count`} />;
-  return <Mark kind="checked" text={shortDate(check.checkedOn)} says={`${source} answered on ${longDate(check.checkedOn)}${check.checkedBy ? `, checked by ${name(check.checkedBy)}` : ""}`} />;
+  if (line.findings.some((f) => ["out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return <Mark kind="problem" text={shortDate(check.checkedOn)} says={`${source}: this answer does not count`} />;
+  return <Mark kind="checked" text={shortDate(check.checkedOn)} says={`${source} answered on ${longDate(check.checkedOn)}${check.method === "by_hand" ? `, checked by ${name(check.checkedBy!)}` : ""}`} />;
 }
 
 function reviewedMark(line: Line, name: (id: string) => string) {

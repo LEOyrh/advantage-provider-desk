@@ -1,3 +1,5 @@
+import type { EvidenceRecord } from "./evidence";
+
 /** The words this system uses. Everything here is plain data, so the rules can be tested without a database. */
 
 export type Role = "coordinator" | "medical_director" | "committee_chair" | "compliance" | "applicant";
@@ -86,6 +88,8 @@ export interface CaseDocument {
   target: string | null;
   body: string;
   receivedOn: string;
+  /** The request it answers, if someone asked for it. */
+  requestId: string | null;
 }
 
 /** A value copied out of a document, with the words it came from. */
@@ -124,12 +128,18 @@ export type SourceId =
   | "accreditor"
   | "plan_records";
 
+/**
+ * What a source said. An answer that leaves out something the rules need is not a pass, so an adapter that has no
+ * actions to report says `actions: []`, and never leaves them out.
+ */
 export interface SourceAnswer {
   /** Is there a record? For exclusion lists this means a name matched. */
   found: boolean;
+  /** Whose record it is, as the source writes it. */
   name?: string;
   number?: string;
   status?: string;
+  /** YYYY-MM-DD. */
   expires?: string;
   detail?: string;
   actions?: { on: string; text: string }[];
@@ -148,7 +158,7 @@ export interface SourceCheck {
   method: "automatic" | "by_hand";
   /** How a person did it, when done by hand. */
   reference: string | null;
-  /** The person who did it by hand. Null when the system asked the source. */
+  /** The person who asked, or who did it by hand. Null for the checks that were made before the demo opens. */
   checkedBy: string | null;
 }
 
@@ -168,10 +178,13 @@ export type FindingKind =
   | "out_of_date"
   | "source_down"
   | "not_found"
+  | "unclear"
   | "mismatch"
   | "gap"
+  | "not_in_effect"
   | "board_action"
   | "not_disclosed"
+  | "disclosed"
   | "claims_history"
   | "possible_match"
   | "license_exemption"
@@ -198,6 +211,7 @@ export interface ApplicantRequest {
   requirementId: string;
   target: string | null;
   message: string;
+  sentBy: string;
   sentOn: string;
   dueOn: string;
 }
@@ -219,7 +233,8 @@ export interface Decision {
   votesAgainst: number | null;
   /** Declines only: the second person, who checked the decision for discrimination. */
   fairnessReviewer: string | null;
-  /** Hash of every line and finding as they stood when this was signed. */
+  /** The whole file as it stood when this was signed, and the hash of exactly that. */
+  evidence: EvidenceRecord;
   evidenceHash: string;
 }
 

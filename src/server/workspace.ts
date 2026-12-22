@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
+import { sha256 } from "@/domain/hash";
 import { monthlyQuestions } from "@/domain/monitor";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
@@ -9,13 +10,20 @@ import { CASES, DEMO_DATE, MEMBERS, PEOPLE } from "@/seed/world";
 
 /** Each visitor gets a private copy of the sample files, so nobody sees or changes anyone else's. */
 
-const KEEP_DAYS = 14;
-const KEEP_AT_MOST = 400;
+export const LIMITS = {
+  /** A copy nobody has opened for this long goes away. */
+  keepDays: 14,
+  /** Over this many, copies that have been idle for a day make room. One in use is never taken away. */
+  workspaces: 400,
+  /** One office can share an address, so this leaves room for a full meeting. */
+  fromOneAddressADay: 40,
+  fromEveryoneAMinute: 60,
+} as const;
 
-export async function createWorkspace(db: Db): Promise<string> {
+export async function createWorkspace(db: Db, openedFrom: string | null = null): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id) values ($1)", [ws]);
+    await tx.query("insert into credentialing.workspace (id, opened_from) values ($1, $2)", [ws, openedFrom]);
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -62,23 +70,32 @@ export async function createWorkspace(db: Db): Promise<string> {
         .map((entry) => rows.auditRow(ws, entry)),
     );
   });
-  await sweepOldWorkspaces(db);
   return ws;
 }
 
-/** A simple brake on someone opening workspaces in a loop. */
-export async function tooManyNewWorkspaces(db: Db): Promise<boolean> {
-  const [row] = await db.query<{ n: number }>("select count(*)::int as n from credentialing.workspace where created_at > now() - interval '1 minute'");
-  return row.n >= 30;
+/** Tells one address from another for one day. The address itself is never stored. */
+export const addressMark = (address: string, now = new Date()) => sha256([process.env.DATABASE_URL ?? "", now.toISOString().slice(0, 10), address]);
+
+/** Is there room for one more? One address opening them in a loop uses up its own share and nobody else's. */
+export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolean> {
+  await sweepOldWorkspaces(db);
+  const [n] = await db.query<{ all: number; recent: number; same: number }>(
+    `select count(*)::int as "all",
+            count(*) filter (where created_at > now() - interval '1 minute')::int as recent,
+            count(*) filter (where opened_from = $1 and created_at > now() - interval '1 day')::int as same
+     from credentialing.workspace`,
+    [openedFrom],
+  );
+  return n.all < LIMITS.workspaces && n.recent < LIMITS.fromEveryoneAMinute && n.same < LIMITS.fromOneAddressADay;
 }
 
 export const deleteWorkspace = (db: Db, ws: string) => db.query("delete from credentialing.workspace where id = $1", [ws]);
 
 async function sweepOldWorkspaces(db: Db) {
   await db.query(
-    `delete from credentialing.workspace where created_at < now() - make_interval(days => $1::int)
-       or id in (select id from credentialing.workspace order by created_at desc offset $2::int)`,
-    [KEEP_DAYS, KEEP_AT_MOST],
+    `delete from credentialing.workspace where last_used_at < now() - make_interval(days => $1::int)
+       or (last_used_at < now() - interval '1 day' and id in (select id from credentialing.workspace order by last_used_at desc offset $2::int))`,
+    [LIMITS.keepDays, LIMITS.workspaces - 1],
   );
 }
 
@@ -87,7 +104,8 @@ export const demoTime = (createdAt: Date, realNow = new Date()) =>
   new Date(Date.parse(`${DEMO_DATE}T15:00:00Z`) + Math.max(0, realNow.getTime() - createdAt.getTime()));
 
 export async function findWorkspace(db: Db, id: string | undefined): Promise<{ id: string; now: Date } | null> {
-  if (!id || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
+  await db.query("update credentialing.workspace set last_used_at = now() where id = $1 and last_used_at < now() - interval '10 minutes'", [id]);
   const [row] = await db.query<{ createdAt: string }>(
     `select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt" from credentialing.workspace where id = $1`,
     [id],

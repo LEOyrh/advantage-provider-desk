@@ -14,12 +14,7 @@ import { Paper } from "./paper";
 export function ApplicantView({ file, state }: { file: CaseFile; state: Evaluation }) {
   const { subject } = file.record;
   const place = (target: string | null) => subject.locations.find((l) => l.id === target)?.name;
-  const answered = (requirementId: string, target: string | null) => {
-    const line = state.lines.find((l) => l.requirement.id === requirementId && l.target === target);
-    const asked = file.requests.find((r) => r.requirementId === requirementId && r.target === target)!;
-    return line ? [...line.documents, ...line.letters].some((d) => d.receivedOn >= asked.sentOn) : true;
-  };
-  const open = file.requests.filter((r) => !answered(r.requirementId, r.target));
+  const open = file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id));
   const decision = file.decision;
   return (
     <div className="max-w-3xl">
@@ -35,7 +30,7 @@ export function ApplicantView({ file, state }: { file: CaseFile; state: Evaluati
             {decision.outcome === "approved" ? (
               <p className="mt-2">
                 Approved on {longDate(decision.decidedOn)}. Your claims are paid as in-network from {longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the
-                latest. Your next full review is in {decision.reviewInMonths} months.
+                latest.{file.record.reason !== "monitoring" && ` Your next full review is in ${decision.reviewInMonths} months.`}
               </p>
             ) : (
               <>

@@ -4,7 +4,7 @@ const DAY = 86_400_000;
 const toTime = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const toText = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-export const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && toText(toTime(value)) === value;
+export const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(toTime(value)) && toText(toTime(value)) === value;
 
 export const addDays = (date: string, days: number) => toText(toTime(date) + days * DAY);
 
@@ -24,8 +24,9 @@ export const monthIndex = (yearMonth: string) => {
   return year * 12 + (month - 1);
 };
 
+/** For people to read. Text that is not a date is shown as it is. */
 export const longDate = (date: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(toTime(date));
+  isDate(date) ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(toTime(date)) : date;
 
 export const monthName = (yearMonth: string) =>
   new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(toTime(`${yearMonth}-01`));

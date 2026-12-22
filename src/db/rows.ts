@@ -70,6 +70,7 @@ export const documentRow = (ws: string, caseId: string, d: CaseDocument): Row =>
   target: d.target,
   body: d.body,
   received_on: d.receivedOn,
+  request_id: d.requestId,
 });
 
 export const readingRow = (ws: string, caseId: string, r: Reading): Row => ({
@@ -130,6 +131,7 @@ export const requestRow = (ws: string, caseId: string, r: ApplicantRequest): Row
   requirement_id: r.requirementId,
   target: r.target,
   message: r.message,
+  sent_by: r.sentBy,
   sent_on: r.sentOn,
   due_on: r.dueOn,
 });

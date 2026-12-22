@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
 import type { Db, Row } from "@/db/client";
-import { loadFiles, loadMemberships, loadRuns, loadSubjects, type MonitoringResult } from "@/db/load";
+import { loadFiles, loadMemberships, loadPeople, loadRuns, loadSubjects, type MonitoringResult } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { addDays, addMonths } from "@/domain/dates";
-import { refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, label, peopleWhoWorkedOn, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { addDays, addMonths, isDate } from "@/domain/dates";
+import { needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
+import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, unread, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evidenceHash, evidenceRecord } from "@/domain/evidence";
+import { fits, hint, isList, label } from "@/domain/fields";
 import { isGrounded } from "@/domain/ground";
-import { monthlyQuestions, readHits, sameHit } from "@/domain/monitor";
+import { monthlyQuestions, newToFile, readMonth, sayHit } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
 import type { CaseFile, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
-import { askSource, canAsk, readPaper, toDocument } from "@/seed/build";
+import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
 
@@ -93,11 +95,19 @@ function lineOf(state: Evaluation, lineId: string): Line {
 
 const nameOf = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
-/** Free text never holds a Social Security number. People record that they compared it, not the number itself. */
-function safeText(text: string, atLeast: number, what: string): string {
+/** Nine digits grouped 3, 2 and 4, whatever stands between the groups. */
+const SSN = /(?<!\d)\d{3}[^\p{L}\d]{0,3}\d{2}[^\p{L}\d]{0,3}\d{4}(?!\d)/u;
+
+/** Nothing a person types may hold a Social Security number. They record that they compared it, not the number itself. */
+function noSsn(text: string): string {
   const clean = text.trim();
+  must(!SSN.test(clean.normalize("NFKC")), "Leave out the Social Security number. Say that you compared it, not what it is.");
+  return clean;
+}
+
+function safeText(text: string, atLeast: number, what: string): string {
+  const clean = noSsn(text);
   must(clean.length >= atLeast, `${what} needs a full sentence.`);
-  must(!/\b\d{3}[- ]?\d{2}[- ]?\d{4}\b/.test(clean), "Leave out the Social Security number. Say that you compared it, not what it is.");
   return clean;
 }
 
@@ -106,9 +116,9 @@ const COORDINATOR: Role[] = ["coordinator"];
 export const runChecks = (ctx: Context, caseId: string, lineId: string | null) =>
   onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
-    const lines = state.lines.filter((line) => canAsk(line) && (lineId === null || line.id === lineId));
+    const lines = lineId === null ? state.lines.filter(canAsk) : state.lines.filter((line) => line.id === lineId && (canAsk(line) || canAskAgain(line)));
     must(lines.length > 0, "There is nothing to ask right now.");
-    const checks = lines.map((line) => askSource(file, line, today, randomUUID()));
+    const checks = lines.map((line) => askSource(file, line, today, randomUUID(), ctx.person.id));
     await insert(tx, "source_check", checks.map((check) => rows.checkRow(ws, caseId, check)));
     const down = checks.filter((check) => check.outcome === "down").map((check) => SOURCE_NAMES[check.source]);
     const summary =
@@ -120,6 +130,8 @@ export const runChecks = (ctx: Context, caseId: string, lineId: string | null) =
   });
 
 export interface HandCheck {
+  /** Whose record it is, as the source has it. Copied from the source, so a different name shows. */
+  name: string;
   number: string;
   status: string;
   expires: string;
@@ -137,12 +149,14 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
     must(line.requirement.shape === "credential", "This source has to be asked directly.");
     const answer: SourceAnswer = {
       found: true,
-      name: file.record.subject.name,
-      number: input.number.trim() || undefined,
-      status: input.status.trim(),
+      name: noSsn(input.name),
+      number: noSsn(input.number) || undefined,
+      status: noSsn(input.status),
       expires: input.expires || undefined,
     };
+    must(answer.name, "Write the name on the record.");
     must(answer.status, "Say what status the source gave.");
+    must(!answer.expires || isDate(answer.expires), "Write the end date as 2027-06-30.");
     const check: SourceCheck = {
       id: randomUUID(),
       requirementId: line.requirement.id,
@@ -168,8 +182,9 @@ export const readByHand = (ctx: Context, caseId: string, input: { documentId: st
     must(document, "That document is not in this file.");
     const line = state.lines.find((l) => l.documents.some((d) => d.id === document.id) && wantedFields(l.requirement, document).includes(input.field));
     must(line, "That value does not belong to this document.");
-    must(input.field !== "job" && input.field !== "owner", "Lists are corrected by asking for a new document.");
-    const reading = { value: input.value.trim(), quote: input.quote.trim() };
+    must(!isList(input.field), "Lists are corrected by asking for a new document.");
+    const reading = { value: noSsn(input.value), quote: noSsn(input.quote) };
+    must(fits(input.field, reading), `That does not look like the ${label(input.field)}. ${hint(input.field)}`);
     must(isGrounded(document.body, reading), "Those words are not in the document, or they do not show this value. Copy them exactly.");
     const before = file.readings.filter((r) => r.documentId === document.id && r.field === input.field).at(-1);
     await insert(tx, "reading", [
@@ -243,29 +258,36 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
     await insert(
       tx,
       "applicant_request",
-      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentOn: today, dueOn })),
+      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn })),
     );
     await log("asked_applicant", `Asked the applicant about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { message: text, dueOn });
     return "Sent. The applicant can see it now.";
   });
 
-export const hasRequest = (file: CaseFile, line: Line) =>
-  file.requests.some((r) => r.requirementId === line.requirement.id && r.target === line.target);
+export const isWaiting = (file: CaseFile, line: Line) => openRequest(file, line.requirement.id, line.target) !== null;
 
-/** Missing papers, and problems the applicant can explain. Never a Data Bank result, which stays with the reviewers. */
+const EXPLAINABLE = ["gap", "not_disclosed", "disclosed", "mismatch"];
+
+/**
+ * Missing papers, lists the AI could not read, and problems the applicant can explain. One request at a time for each
+ * line: if what they send is not enough, ask again. Never a Data Bank result, which stays with the reviewers.
+ */
 export const canRequest = (line: Line, file: CaseFile) =>
   !line.requirement.restricted &&
-  !hasRequest(file, line) &&
-  (line.state === "ask_applicant" || (line.state === "settle" && line.letters.length === 0 && line.findings.some((f) => ["gap", "not_disclosed", "mismatch"].includes(f.kind))));
+  !isWaiting(file, line) &&
+  (line.state === "ask_applicant" ||
+    (line.state === "read" && line.documents.some((doc) => unread(line, doc).some(isList))) ||
+    (line.state === "settle" && line.letters.length === 0 && line.findings.some((f) => EXPLAINABLE.includes(f.kind))));
 
 /** The applicant answers a request. In the demo the document is one of the samples kept back for this. */
 export const sendDocument = (ctx: Context, caseId: string, requirementId: string, target: string | null) =>
   onFile(ctx, caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
     openFile(file);
-    must(file.requests.some((r) => r.requirementId === requirementId && r.target === target), "Nobody asked for this.");
+    const request = openRequest(file, requirementId, target);
+    must(request, "Nobody is waiting for this.");
     const held = CASES.find((c) => c.id === caseId)?.held.find((h) => h.requirementId === requirementId && h.target === target);
     must(held, "There is no sample document for this one.");
-    const document = { ...toDocument(held.paper), receivedOn: today };
+    const document = { ...toDocument(held.paper), receivedOn: today, requestId: request.id };
     must(!file.documents.some((d) => d.id === document.id), "You already sent this.");
     const readings = readPaper(held.paper);
     await insert(tx, "document", [rows.documentRow(ws, caseId, document)]);
@@ -276,17 +298,19 @@ export const sendDocument = (ctx: Context, caseId: string, requirementId: string
 
 export const decide = (ctx: Context, caseId: string, input: DecisionInput) =>
   onFile(ctx, caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
-    const refusal = refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file));
+    const refusal = refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), await loadPeople(tx, ws));
     must(!refusal, refusal ?? "");
     const reason = safeText(input.reason, 15, "The reason");
     const approved = input.outcome === "approved";
-    const committee = state.route === "committee";
+    const committee = needsVote(state, input.outcome);
+    const evidence = evidenceRecord(file, state);
+    const hash = evidenceHash(evidence);
     await insert(tx, "decision", [
       {
         workspace_id: ws,
         case_id: caseId,
         outcome: input.outcome,
-        route: committee || !approved ? "committee" : "medical_director",
+        route: committee ? "committee" : "medical_director",
         decided_by: ctx.person.id,
         decided_on: today,
         reason,
@@ -296,44 +320,37 @@ export const decide = (ctx: Context, caseId: string, input: DecisionInput) =>
         votes_against: committee ? input.votesAgainst : null,
         no_conflicts: input.noConflicts,
         fairness_reviewer: approved ? null : input.fairnessReviewer,
-        evidence_hash: state.evidenceHash,
-        evidence: snapshot(file, state),
+        evidence_hash: hash,
+        evidence,
       },
     ]);
-    const providerId = file.record.subject.id;
+    const { subject, reason: why } = file.record;
+    const providerId = subject.id;
     if (approved) {
+      // A file the monthly check opened looks at one finding. It can bring the full review forward, never push it back.
       await tx.query(
-        `insert into credentialing.membership (workspace_id, provider_id, status, since, next_review_on) values ($1, $2, 'active', $3::date, $4::date)
-         on conflict (workspace_id, provider_id) do update set next_review_on = excluded.next_review_on`,
-        [ws, providerId, today, addMonths(today, input.reviewInMonths!)],
+        `insert into credentialing.membership as m (workspace_id, provider_id, status, since, next_review_on) values ($1, $2, 'active', $3::date, $4::date)
+         on conflict (workspace_id, provider_id) do update
+           set status = 'active', ended_on = null, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
+        [ws, providerId, today, addMonths(today, input.reviewInMonths!), why === "monitoring"],
       );
+      // Owners the form added were checked with the rest. From now on they are in the profile, and in the monthly check.
+      const known = subject.kind === "organization" ? subject.owners : [];
+      const added = ownersOf(file).filter((o) => !known.some((k) => k.id === o.id));
+      await insert(tx, "owner", added.map((o) => ({ workspace_id: ws, provider_id: providerId, id: o.id, name: o.name, share: o.share })));
     } else {
       await tx.query(
         "update credentialing.membership set status = 'ended', ended_on = $3::date where workspace_id = $1 and provider_id = $2 and status = 'active'",
         [ws, providerId, today],
       );
     }
-    await log("decided", `${approved ? "Approved" : "Declined"} ${file.record.subject.name}. ${reason}`, {
-      evidenceHash: state.evidenceHash,
+    await log("decided", `${approved ? "Approved" : "Declined"} ${subject.name}. ${reason}`, {
+      evidenceHash: hash,
       votes: committee ? [input.votesFor, input.votesAgainst] : null,
       noticeDueOn: approved ? null : addDays(today, CLOCK.denialNotice),
     });
     return approved ? "Approved and signed." : `Declined and signed. The written notice is due by ${addDays(today, CLOCK.denialNotice)}.`;
   });
-
-const snapshot = (file: CaseFile, state: Evaluation) => ({
-  subject: file.record.subject,
-  route: state.route,
-  routeReasons: state.routeReasons,
-  lines: state.lines.map((line) => ({
-    id: line.id,
-    documents: line.documents.map((d) => d.id),
-    readings: line.readings.map(({ field, value, quote, reader }) => ({ field, value, quote, reader })),
-    check: line.check,
-    findings: line.findings.map(({ title, detail, resolution }) => ({ title, detail, resolution })),
-    review: line.review,
-  })),
-});
 
 /** Data Bank results are hidden until someone with a reason to see them opens one, and each opening is logged. */
 export const openRestricted = async (ctx: Context, caseId: string, lineId: string): Promise<{ result: Result; answer: SourceAnswer | null }> => {
@@ -350,14 +367,18 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
   return { result, answer: result.ok ? answer : null };
 };
 
-/** Asks the monthly lists and boards about everyone in the network, and opens a file for anything new. */
+/**
+ * Asks the monthly lists and boards about everyone in the network. Anything new goes onto the provider's open file, or
+ * opens one. It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
+ */
 export const runMonthly = (ctx: Context) =>
   attempt(async () => {
     must(["coordinator", "compliance"].includes(ctx.person.role), "Your role cannot do this.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       const today = dateOf(ctx.now);
-      await tx.query("select id from credentialing.workspace where id = $1 for update", [ws]);
+      await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ws]);
+      await tx.query("select id from credentialing.credential_case where workspace_id = $1 order by id for update", [ws]);
       const [subjects, memberships, files, runs] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws)]);
       must(!runs.some((run) => run.ranOn === today), "This already ran today.");
 
@@ -365,9 +386,8 @@ export const runMonthly = (ctx: Context) =>
       for (const member of memberships.filter((m) => m.status === "active")) {
         const subject = subjects.get(member.providerId)!;
         const theirs = files.filter((f) => f.record.subject.id === subject.id);
-        const approved = theirs.filter((f) => f.decision?.outcome === "approved").at(-1) ?? null;
-        const since = approved?.decision?.decidedOn ?? member.since;
-        const checks = monthlyQuestions(subject, approved && evaluate(approved, today)).map((q): SourceCheck => {
+        const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1) ?? null;
+        const checks = monthlyQuestions(subject, review && evaluate(review, today)).map((q): SourceCheck => {
           const reply = ask({ ...q, subject, attempt: 0, on: today });
           return {
             id: randomUUID(),
@@ -379,29 +399,28 @@ export const runMonthly = (ctx: Context) =>
             checkedOn: today,
             method: "automatic",
             reference: null,
-            checkedBy: null,
+            checkedBy: ctx.person.id,
           };
         });
-        const cleared = theirs.flatMap((f) => evaluate(f, today).lines.filter((l) => l.findings.some((x) => x.resolution?.outcome === "not_the_same_person")).map((l) => l.check!.answer!));
-        const hits = checks.filter((check) => readHits(check, since).length > 0);
-        const known = hits.filter((check) => cleared.some((answer) => sameHit(answer, check.answer!)));
-        const fresh = hits.filter((check) => !known.includes(check));
+        const { fresh, cleared } = readMonth(subject, checks, theirs, today);
+        const found = [...new Set(fresh.map((hit) => hit.check))];
         const open = theirs.find((f) => !f.decision);
 
-        let caseId = open?.record.id ?? null;
-        if (fresh.length > 0 && !open) {
-          caseId = `${subject.id}-${today}`;
-          await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
-          await insert(tx, "source_check", fresh.map((check) => rows.checkRow(ws, caseId!, check)));
+        const caseId = open?.record.id ?? `${subject.id}-${today}`;
+        const add = open ? newToFile(found, evaluate(open, today)) : found;
+        if (add.length > 0) {
+          if (!open) await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
+          await insert(tx, "source_check", add.map((check) => rows.checkRow(ws, caseId, check)));
+          const what = fresh.filter((hit) => add.includes(hit.check)).map(sayHit).join(" ");
           await insert(tx, "audit_event", [
-            rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "opened", caseId, summary: `Opened a file because of the monthly check: ${fresh.flatMap((c) => readHits(c, since)).join(" ")}` }),
+            rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? "The monthly check added to this file" : "Opened a file because of the monthly check"}: ${what}` }),
           ]);
         }
         results.push({
           providerId: subject.id,
           asked: checks.length,
-          hits: fresh.flatMap((check) => readHits(check, since)),
-          knownHits: known.flatMap((check) => readHits(check, since)),
+          hits: fresh.map(sayHit),
+          knownHits: cleared.map(sayHit),
           caseId: fresh.length > 0 ? caseId : null,
         });
       }
