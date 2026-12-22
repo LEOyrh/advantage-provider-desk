@@ -363,18 +363,19 @@ interface Report {
 const RULES = ["application", "cost", "evaluate", "answers", "extraction"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages"];
-const APPLYING = ["applications", "apply"];
+const APPLYING = ["applications", "signing", "apply"];
 const DOCS = ["docs"];
 const PARTS = [RULES, DATABASE, APPLYING, ACCOUNTS, DOCS];
 const first = (file: string) => (file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
+/** One red test is enough, so a run stops there. */
 async function runTests(cwd: string, only: string[]) {
   const report = path.join(cwd, ".vitest/json/output.json");
   rmSync(report, { force: true }); // an old report must never stand in for a run that crashed
   await new Promise((done, fail) => {
-    const run = spawn(process.execPath, [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "run", ...only, "--reporter=json", "--maxWorkers=2"], { cwd, stdio: "ignore" });
+    const run = spawn(process.execPath, [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "run", ...only, "--reporter=json", "--maxWorkers=2", "--bail=1"], { cwd, stdio: "ignore" });
     run.on("exit", done).on("error", fail);
   });
   const { numTotalTests, testResults } = JSON.parse(readFileSync(report, "utf8")) as Report;
@@ -407,13 +408,13 @@ async function main() {
         for (const part of new Set([first(file), ...PARTS])) {
           if (failed.length > 0) break;
           const result = await runTests(lane, part);
-          // A file that no longer loads would also go red, and that would prove nothing.
-          if (result.total !== whole.get(part)) throw new Error(`"${what}" stopped the tests from loading.`);
           failed = result.failed;
+          // A file that no longer loads would also go red, and that would prove nothing. It has no failing test of its own.
+          if (failed.length === 0 && result.total !== whole.get(part)) throw new Error(`"${what}" stopped the tests from loading.`);
         }
         writeFileSync(target, original);
         if (failed.length === 0) unnoticed.push(`${what} (${file})`);
-        console.log(failed.length === 0 ? `MISSED  ${what}` : `caught  ${what}\n        by: ${failed.slice(0, 2).join(" / ")}${failed.length > 2 ? ` and ${failed.length - 2} more` : ""}`);
+        console.log(failed.length === 0 ? `MISSED  ${what}` : `caught  ${what}\n        by: ${failed[0]}`);
       }
     }),
   );

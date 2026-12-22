@@ -25,13 +25,13 @@ flowchart TD
 | NPI number | It finds you in the public registry, so there is less to type |
 | Name, date of birth, profession, specialty | Boards and federal lists are searched by these. An earlier name finds older records |
 | Where you see patients | It decides which state license is needed, and whether [a tribal program's exemption](../reference/rules.md) can apply |
-| Five years of work history | CMS asks for it. A gap of more than six months needs a reason |
+| Five years of work history | CMS asks for it. Every gap of more than six months needs a reason |
 | Board certification | Proof is asked for only if you say you have it |
 | Controlled drugs | Someone who does not prescribe them is never asked for the papers |
 | Discipline, lost privileges, felonies, limits on the work | The CMS manual requires a statement about each (chapter 6, section 60.3) |
 | Illegal drugs | NCQA asks for it |
 
-A yes does not end the application. It asks for a sentence or two about what happened, and sends the file to the committee, which reads it. A coordinator cannot explain it away.
+A yes does not end the application. It asks for a sentence or two about what happened, and sends the file to the committee, which reads it. That does not wait for a board to answer, and a coordinator cannot explain it away.
 
 This is shorter than Oklahoma's uniform application, which has 14 sections. A plan would decide which form it accepts. [That question is open](../version-2/design.md#questions-for-the-plan).
 
@@ -39,8 +39,9 @@ This is shorter than Oklahoma's uniform application, which has 14 sections. A pl
 
 - **It is saved when you continue.** You can stop and come back, on another device too.
 - **An answer with a problem is not saved.** Something that looks like a Social Security number never reaches the database, whichever box it was typed into.
-- **A gap is asked about on the spot**, with its months, instead of in a letter ten days later. The same rule later decides whether the file has a gap.
-- **A note goes when its answer changes to no.** Nothing is stored that you can no longer see.
+- **Gaps are asked about on the spot**, each with its months, instead of in a letter ten days later. The same rule later decides whether the file has any.
+- **A note goes when its answer changes to no**, and the reason for a gap goes when it becomes another gap. Nothing is stored that you can no longer see.
+- **A second tap does not answer the next question.** Yes and No wait for most of a second after a question appears.
 
 ## The NPI registry is real
 
@@ -50,7 +51,7 @@ An NPI number has a check digit. When the number passes, it can belong to a real
 
 A number that fails cannot belong to anyone. It gets simulated answers, like the sample files.
 
-If the registry does not answer, the applicant goes on and the file says that it did not answer. One application can ask 20 times.
+If the registry does not answer, the applicant goes on and the file says that it did not answer. The file also says which day it was asked. One application can ask 20 times. After that nobody is asked, and the file does not claim otherwise.
 
 ## Signing
 

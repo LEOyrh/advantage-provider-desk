@@ -26,8 +26,8 @@ The last column names what was broken on purpose. `npm run break` removes each o
 
 | Rule | Source | What the app does | Broken to prove it |
 |---|---|---|---|
-| The applicant states whether they had discipline, lost privileges, a felony, or have a limit on the work | CMS manual §60.3 | Nobody can sign with a question open. A yes goes to the committee with what the person wrote, and staff cannot explain it away | `sign with a question still open`, `overlook a felony the applicant reports`, `explain a felony away` |
-| A gap in work history of more than six months is explained | NCQA CR 3 | The applicant is asked on the spot | `skip the question about a gap` |
+| The applicant states whether they had discipline, lost privileges, a felony, or have a limit on the work | CMS manual §60.3 | Nobody can sign with a question open. A yes goes to the committee with what the person wrote, without waiting for a board, and staff cannot explain it away | `sign with a question still open`, `overlook a felony the applicant reports`, `wait for a board before the committee hears of discipline`, `explain a felony away` |
+| Every gap in work history of more than six months is explained | NCQA CR 3 | The applicant is asked on the spot, and each gap is a problem of its own on the file | `skip the question about a gap`, `see only the first gap in the work history`, `keep a reason that was given for another gap` |
 | Only the applicant signs | 12A O.S. 15-109, NCQA CR 3 | On their own account, with their name and their password again | `sign without the password`, `sign with somebody else's name` |
 | They agree to sign on a screen | 12A O.S. 15-105(b) | A box they tick themselves, with the words kept | `sign without agreeing to sign on screen` |
 | They sign what they saw | Practice | A change in another tab stops the signature | `sign answers that changed after they were shown` |

@@ -19,6 +19,21 @@ December 22, 2026
 
 - A training check counts for 180 days, and then it is done again. It had no last day before.
 - The sample applications have the new questions too, so the model read them again: 182 values, none wrong.
+- Dates follow the day in Oklahoma. After six in the evening, a check used to carry tomorrow's date.
+
+**Fixed before it went live**
+
+A reviewer who had not written the code went through it with every test green. Among what it found:
+
+- A yes about discipline reached the committee only after a board had answered. For a real person no board is asked here, so it never would have.
+- Two quick taps answered two questions. The second one could be about a felony.
+- Only the first gap in a work history was noticed. A second one went through without a question.
+- A job written as "Lakeside Clinic (2019-2021)" made the form disagree with itself, because the years looked like a date.
+- The reason for one gap stayed when a new job turned it into another gap.
+- A job that was typed but not added was lost when the other button was pressed.
+- The registry's answer carried the day of the signature and not the day it was asked.
+
+Each one is now a test, and most are on the list of things that get broken on purpose. For the fourth, a test tries thousands of odd names instead of the one that was found, and it turned up one more.
 
 ## 0.4.1
 

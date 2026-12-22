@@ -16,10 +16,10 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | Command | What it does | Takes about |
 |---|---|---|
 | `npm run dev` | Starts the app on your computer | |
-| `npm test` | Rules, commands, accounts, database guards and these docs, against a real Postgres | 10 seconds |
+| `npm test` | Rules, commands, accounts, database guards and these docs, against a real Postgres | 30 seconds |
 | `npm run typecheck` | Checks types | 10 seconds |
 | `npm run lint` | Checks style and common mistakes | 10 seconds |
-| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 1 to 2 minutes |
+| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | MINUTES minutes |
 | `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
 | `npm run extract` | Runs the model on every sample document again. Needs the Claude command line tool, signed in | |
 | `npm run count` | Counts Oklahoma's Medicare providers again, from CMS. The [costs](version-2/costs.md) start from it | 10 seconds |
