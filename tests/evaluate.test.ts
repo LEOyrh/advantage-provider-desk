@@ -12,6 +12,12 @@ const line = (file: CaseFile, id: string, today = DEMO_DATE) => at(file, today).
 const kinds = (file: CaseFile, id: string) => line(file, id).findings.map((f) => f.kind);
 const person = (id: string): Person => PEOPLE.find((p) => p.id === id)!;
 const nobody = new Set<string>();
+/** Ike settles everything still open, in the first way the policy allows. */
+const settleAll = (file: CaseFile) => {
+  for (const f of at(file).findings.filter((x) => !x.resolution)) {
+    file.resolutions.push({ id: f.id, findingId: f.id, fingerprint: f.fingerprint, outcome: f.settledBy[0], reason: "Looked at with the source.", identityCheck: null, resolvedBy: "ike", resolvedOn: DEMO_DATE });
+  }
+};
 
 describe("a clean file", () => {
   it("is ready for the medical director", () => {
@@ -45,6 +51,37 @@ describe("a clean file", () => {
     check.answer = { ...check.answer!, expires: addDays(DEMO_DATE, -1) };
     expect(kinds(fenwick, "license:riverside")).toEqual(["expired"]);
     expect(at(fenwick).stage).toBe("working");
+  });
+
+  it.each(["Inactive", "Lapsed", "On probation", "A word we have never seen", undefined])("does not pass a license whose status is %s", (status) => {
+    const { fenwick } = files();
+    const check = fenwick.checks.find((c) => c.requirementId === "license")!;
+    check.answer = { ...check.answer!, status };
+    expect(kinds(fenwick, "license:riverside")).toEqual([status ? "board_action" : "not_found"]);
+    expect(at(fenwick).stage).toBe("working");
+  });
+
+  it.each([
+    ["Suspended", true],
+    ["Inactive", true],
+    ["A word we have never seen", true],
+    ["On probation", false],
+  ])("after a review, a license that is %s rules out approval: %s", (status, ruledOut) => {
+    const { fenwick } = files();
+    const check = fenwick.checks.find((c) => c.requirementId === "license")!;
+    check.answer = { ...check.answer!, status };
+    settleAll(fenwick);
+    expect(at(fenwick).stage).toBe("ready");
+    expect(at(fenwick).route).toBe("committee");
+    expect(at(fenwick).barred.length > 0).toBe(ruledOut);
+  });
+
+  it.each(["facility_license", "medicare_agreement"])("rules out a facility without an active %s", (requirementId) => {
+    const { redbud } = files();
+    const check = redbud.checks.find((c) => c.requirementId === requirementId)!;
+    check.answer = { ...check.answer!, status: "Revoked" };
+    settleAll(redbud);
+    expect(at(redbud).barred.join(" ")).toContain("revoked");
   });
 
   it("drops a review when the evidence under it changes", () => {

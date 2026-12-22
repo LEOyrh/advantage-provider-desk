@@ -270,6 +270,7 @@ describe("the database on its own", () => {
   it("accepts a proper decision, once", async () => {
     await decision();
     await expect(decision()).rejects.toThrow(/duplicate key/);
+    await expect(sql("update credentialing.decision set reason = 'Something else entirely.' where workspace_id = $1", [ws])).rejects.toThrow(/cannot be changed/);
   });
   it("will not take a signature from the wrong person", async () => {
     await expect(decision({ decided_by: "ruth" })).rejects.toThrow(/cannot sign/);
@@ -299,6 +300,15 @@ describe("the database on its own", () => {
     await expect(check("null", "'Phoned the board at 10:40'")).rejects.toThrow(/check constraint/);
     await expect(check("'ike'", "null")).rejects.toThrow(/check constraint/);
     await check("'ike'", "'Phoned the board at 10:40'");
+  });
+  it("wants an identity check to settle a name match, and takes no other answer for one", async () => {
+    const settle = (finding: string, outcome: string, identityCheck: string | null) =>
+      sql(`insert into credentialing.resolution (workspace_id, id, case_id, finding_id, fingerprint, outcome, reason, identity_check, resolved_by, resolved_on)
+           values ($1, 'r', 'calloway', $2, 'f', $3, 'Looked at both records.', $4, 'ike', $5::date)`, [ws, finding, outcome, identityCheck, DEMO_DATE]);
+    await expect(settle("exclusion/possible_match", "not_the_same_person", null)).rejects.toThrow(/check constraint/);
+    await expect(settle("exclusion/possible_match", "explained", null)).rejects.toThrow(/check constraint/);
+    await settle("exclusion/possible_match", "not_the_same_person", "Compared on the OIG verify page.");
+    await expect(sql("delete from credentialing.resolution where workspace_id = $1", [ws])).rejects.toThrow(/cannot be changed/);
   });
   it("closes a decided file to new evidence", async () => {
     await decision();

@@ -86,7 +86,12 @@ const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(valu
 const plain = (text: string) => text.toLowerCase().replace(/\b(dr|md|do|np|aprn|phd)\b\.?/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const last = <T>(items: T[]): T | null => items[items.length - 1] ?? null;
 const stateName = (code: string) => ({ OK: "Oklahoma", TX: "Texas" })[code] ?? code;
-const NOT_IN_EFFECT = /suspended|revoked|surrendered/i;
+/** Only "Active" passes on its own. Any other word needs a person, including one we have never seen. */
+const ACTIVE = /^active$/i;
+/** Still allowed to work, with strings attached. The committee can weigh these. Anything else rules out approval. */
+const LIMITED = /^(on probation|probation|restricted|conditional)$/i;
+/** Without one of these in effect, federal rules leave the plan no choice (42 CFR 422.204(b)). */
+const MUST_BE_IN_EFFECT = new Set(["license", "facility_license", "medicare_agreement"]);
 const money = (value: string) => Number(value.replace(/[^0-9.]/g, "")) || 0;
 
 export function evaluate(file: CaseFile, asOf: string): Evaluation {
@@ -103,7 +108,7 @@ export function evaluate(file: CaseFile, asOf: string): Evaluation {
   // Once a person has reviewed it, a license that is not in effect rules out approval, whoever is deciding.
   for (const line of lines) {
     const status = line.check?.answer?.status ?? "";
-    if (line.requirement.id === "license" && line.state === "done" && NOT_IN_EFFECT.test(status)) {
+    if (MUST_BE_IN_EFFECT.has(line.requirement.id) && line.state === "done" && !ACTIVE.test(status) && !LIMITED.test(status)) {
       barred.push(`${line.requirement.title}: ${status.toLowerCase()}, according to the ${SOURCE_NAMES[line.check!.source]}.`);
     }
   }
@@ -440,8 +445,12 @@ function checkAnswer({ file, requirement, check, value, documents, targetName, t
     add("not_found", `${source} has no record`, `Nothing found for ${who}. Check the number, then ask again or check by hand.`);
     return;
   }
-  if (answer.status && NOT_IN_EFFECT.test(answer.status)) {
-    add("board_action", `${requirement.title} is ${answer.status.toLowerCase()}`, answer.detail ?? `According to the ${source}.`);
+  if (!answer.status) {
+    add("not_found", `${source} gave no status`, `There is a record for ${who}, but it does not say whether it is in effect. Ask again or check by hand.`);
+    return;
+  }
+  if (!ACTIVE.test(answer.status)) {
+    add("board_action", `${requirement.title}: ${answer.status.toLowerCase()}`, answer.detail ?? `According to the ${source}.`);
     return;
   }
   if (answer.expires && answer.expires < today) {

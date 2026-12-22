@@ -297,6 +297,8 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
               <span className="label">Status</span>
               <select name="status" className="field">
                 <option>Active</option>
+                <option>On probation</option>
+                <option>Inactive</option>
                 <option>Suspended</option>
                 <option>Revoked</option>
               </select>
