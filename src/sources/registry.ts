@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { z } from "zod";
+import { oneLine } from "@/domain/application";
 import type { SourceAnswer } from "@/domain/types";
 
 /**
@@ -35,7 +36,8 @@ const WAIT_MS = 4000;
 /** The most the registry gives at once, and how many of those fit on a page. */
 const ASKED = 200;
 const SHOWN = 20;
-const text = z.string().nullish().transform((value) => value?.trim() ?? "");
+/** On one line, without what nobody can see, and never a page long. The application itself takes 120 characters. */
+const text = z.string().nullish().transform((value) => oneLine(value ?? "").slice(0, 200));
 
 const Entry = z.object({
   number: z.coerce.string(),

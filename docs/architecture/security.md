@@ -24,8 +24,9 @@ What could go wrong, what stops it, and what is not protected yet.
 | Someone at the plan misreads an answer on purpose | What you typed cannot be read again. On paper, the quote has to hold the question and its own answer, and no other. Their name is on it |
 | Someone changes what you signed | The database refuses. The receipt makes the hash again each time it opens |
 | The prototype says something false about a real doctor | A number that can belong to a real person goes to the real NPI registry, and to no simulated source |
-| Someone who recruits learns what a provider answered | They see which part comes next, and all yes-or-no questions count as one part. The database refuses anything more exact |
-| Someone takes a link to an invitation from the database | Only its hash is there. Whoever opens a link that was used sees no name |
+| Someone who recruits learns what a provider answered | They see which part comes next, and all yes-or-no questions count as one part. It never steps back, and it gives days, not times. The database refuses anything more exact |
+| Someone takes a link to an invitation from the database or the request log | Only its hash is in the database, and the log never has the code. Whoever opens a link that was used sees no name |
+| An invitation reaches the wrong person, and they start with it | A new link gives it to whoever starts with that one. What the first person typed stays in their own account |
 | A mail filter opens a link, and it looks like a provider who has started | Only the button counts |
 | Someone guesses a password | Ten wrong guesses in 15 minutes. A hundred in a row, then only a new password helps. [Accounts](accounts.md#the-rules) |
 | Someone signs up as you | The link in your inbox and the password are both needed |
@@ -34,7 +35,7 @@ What could go wrong, what stops it, and what is not protected yet.
 | Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |
 | Someone keeps the real registry busy, or fills the database | 60 questions and 2,000 changes for each desk |
 | Someone opens hundreds of demo copies | Limits for each address, each minute, and in total. Starting over counts too. One in use is never taken away, so with 400 in use nobody new gets in |
-| Someone copies the national registry through this site | 60 questions for each demo copy, and 20 people for each |
+| Someone copies the national registry through this site | 60 questions for each demo copy, starting over included, and 20 people for each |
 
 ## Sensitive data
 

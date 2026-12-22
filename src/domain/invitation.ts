@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { openStep, type Answers } from "./application";
+import { daysBetween } from "./dates";
 
 /**
  * What staff who recruit get to know about the people they invited: how far they are, and what helps when someone gets
@@ -24,12 +25,13 @@ export interface Invitation {
   specialty: string;
   city: string;
   invitedBy: string;
-  invitedAt: string;
-  startedAt: string | null;
+  /** Days, not moments. */
+  invitedOn: string;
+  /** Null until they start. */
   part: Part | null;
-  movedAt: string | null;
-  sentAt: string | null;
-  outcome: "approved" | "decided" | null;
+  movedOn: string | null;
+  sentOn: string | null;
+  decided: boolean;
 }
 
 export function partOf(answers: Answers, today: string): Part {
@@ -41,11 +43,8 @@ export function partOf(answers: Answers, today: string): Part {
 /** After this many days without a step forward, somebody should call. */
 export const QUIET_DAYS = 7;
 
-const DAY = 86_400_000;
-const daysSince = (moment: string, now: Date) => Math.max(0, Math.floor((now.getTime() - Date.parse(moment)) / DAY));
-
-export function ago(moment: string, now: Date): string {
-  const days = daysSince(moment, now);
+export function ago(day: string, today: string): string {
+  const days = Math.max(0, daysBetween(day, today));
   return days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 }
 
@@ -63,17 +62,14 @@ export interface Standing {
   says: string;
   /** What to say when someone has been quiet. */
   help: string | null;
-  /** When it last changed. */
+  /** The day it last changed. */
   since: string;
 }
 
-export function standing(i: Invitation, now: Date): Standing {
-  if (i.sentAt) {
-    const says = i.outcome === "approved" ? "In the network" : i.outcome === "decided" ? "Decided. Credentialing gives them the answer" : "Sent. Credentialing is working on it";
-    return { group: "arrived", says, help: null, since: i.sentAt };
-  }
-  const since = i.movedAt ?? i.invitedAt;
-  const quiet = daysSince(since, now) >= QUIET_DAYS;
+export function standing(i: Invitation, today: string): Standing {
+  if (i.sentOn) return { group: "arrived", says: i.decided ? "Decided. Credentialing gives them the answer" : "Sent. Credentialing is working on it", help: null, since: i.sentOn };
+  const since = i.movedOn ?? i.invitedOn;
+  const quiet = daysBetween(since, today) >= QUIET_DAYS;
   const says = i.part === null ? "Has not started" : i.part === "sign" ? "Everything is filled in, not signed yet" : `Filling it in. Next is ${PARTS[i.part]}`;
   const help = i.part === null ? "The link may be lost in their inbox. Call them, and make a new one if they need it." : HELPS[i.part];
   return { group: quiet ? "call" : "going", says, help: quiet ? help : null, since };

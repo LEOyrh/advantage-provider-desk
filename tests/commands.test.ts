@@ -9,7 +9,7 @@ import type { Outcome } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
-import { LIMITS, addressMark, createWorkspace, deleteWorkspace, demoTime, findWorkspace, hasRoom, startOver } from "@/server/workspace";
+import { LIMITS, addressMark, createWorkspace, demoTime, findWorkspace, hasRoom, mayAskRegistry, startOver } from "@/server/workspace";
 
 /** The whole system against a real Postgres, in memory: commands, constraints and triggers together. */
 
@@ -91,7 +91,7 @@ describe("the opening state", () => {
     ok(await decide("brandt", "fenwick", approval));
     const [untouched] = await loadFiles(db, other, "fenwick");
     expect(untouched.decision).toBeNull();
-    await deleteWorkspace(db, other);
+    await db.query("delete from credentialing.workspace where id = $1", [other]);
     expect(await loadFiles(db, other)).toEqual([]);
     expect((await load("fenwick")).file.decision?.outcome).toBe("approved");
   });
@@ -335,10 +335,21 @@ describe("room for every visitor", () => {
   it("counts a copy someone started over toward the same address", async () => {
     await add(LIMITS.fromOneAddressADay - 1, { from: "loop" });
     const first = await createWorkspace(db, "loop");
-    const second = await startOver(db, first, "loop");
+    const second = (await startOver(db, first, "loop"))!;
     expect(await findWorkspace(db, first)).toBeNull();
     expect(await findWorkspace(db, second)).not.toBeNull();
     expect(await hasRoom(db, "loop")).toBe(false);
+  });
+  it("gives no new questions to the registry for starting over, or for doing it twice at once", async () => {
+    let copy = await createWorkspace(db, "loop");
+    for (let asked = 0; asked < LIMITS.lookups; asked++) {
+      expect(await mayAskRegistry(db, copy), String(asked)).toBe(true);
+      if (asked % 20 === 0) copy = (await startOver(db, copy, "loop"))!;
+    }
+    expect(await mayAskRegistry(db, copy)).toBe(false);
+    const both = await Promise.all([startOver(db, copy, "loop"), startOver(db, copy, "loop")]);
+    expect(both.filter((made) => made === null)).toHaveLength(1);
+    expect(await mayAskRegistry(db, both.find((made) => made !== null)!)).toBe(false);
   });
   it("slows down when everyone comes at once", async () => {
     await add(LIMITS.fromEveryoneAMinute, { created: "10 seconds", used: "10 seconds" });

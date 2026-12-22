@@ -17,22 +17,33 @@ create table invitation (
   specialty    text not null check (length(specialty) <= 120),
   city         text not null check (length(city) <= 120),
   invited_by   text not null,
-  invited_at   timestamptz not null default now(),
+  invited_on   date not null,
   -- The link holds a code. Only its hash is kept, so nobody can take a working link from this table.
   code_hash    text not null unique check (code_hash ~ '^[0-9a-f]{64}$'),
-  account_id   text references account on delete set null,
-  started_at   timestamptz,
-  -- Where they are. All the yes-or-no questions share one word: knowing which one someone stopped at would give the answer away.
-  part         text check (part in ('npi', 'you', 'place', 'work', 'questions', 'sign')),
-  moved_at     timestamptz,
-  sent_at      timestamptz,
-  -- Never "declined". Whoever recruited them is told to ask credentialing.
-  outcome      text check (outcome in ('approved', 'decided')),
   primary key (workspace_id, id),
   unique (workspace_id, npi),
-  foreign key (workspace_id, invited_by) references person,
-  check ((started_at is null) = (part is null) and (started_at is null) = (moved_at is null)),
-  check (sent_at is null or started_at is not null),
-  check (outcome is null or sent_at is not null)
+  foreign key (workspace_id, invited_by) references person
 );
-create index on invitation (account_id);
+
+-- What came of an invitation. It belongs to the account that started, and goes when the account goes.
+create table invitation_progress (
+  workspace_id  uuid not null,
+  invitation_id uuid not null,
+  -- Only the sample invitations have none.
+  account_id    text references account on delete cascade,
+  npi           text not null,
+  -- The link they came with. A newer link can be used by someone else, so whoever got hold of a lost one does not keep the invitation.
+  code_hash     text not null,
+  -- Where they are. All the yes-or-no questions share one word: knowing which one someone stopped at would give the answer away.
+  part          text not null check (part in ('npi', 'you', 'place', 'work', 'questions', 'sign')),
+  -- Days. With the time of day, someone could count the answers as they come in.
+  moved_on      date not null,
+  sent_on       date,
+  -- And not how. Whoever recruited them would know a "no" by the missing "yes".
+  decided       boolean not null default false,
+  primary key (workspace_id, invitation_id),
+  foreign key (workspace_id, invitation_id) references invitation on delete cascade,
+  -- One application is followed from one desk.
+  unique (account_id, npi),
+  check (not decided or sent_on is not null)
+);

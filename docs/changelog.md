@@ -17,6 +17,20 @@ December 22, 2026
 
 - The registry's code for a profession now decides who is a nurse practitioner. The letters after a name are often missing, and APRN can also be a nurse anesthetist.
 
+**Fixed before it went live**
+
+A reviewer who had not written the code tried to break it. Among what it found:
+
+- The list gave a yes away. A yes needs a few words more than a no, so someone who went back and said yes dropped from "everything is filled in" to "the yes-or-no questions".
+- Its order gave away how many questions somebody had answered, and so where they stopped. It has days now, not times.
+- "Decided" could only mean a no, because a yes said "in the network". Both say the same now.
+- Whoever started with a lost link kept the invitation. A new link takes it back.
+- Someone who typed their name before their NPI number got the registry's version in its place. That was live in 0.5.0.
+- The code in an invitation would have shown up in the host's request log.
+- Starting over gave a demo copy 60 new questions to the national registry.
+
+Breaking the safeguards on purpose found a test that passed for the wrong reason. It checks that the database refuses the name of a question, and another rule had refused it first.
+
 ## 0.5.0
 
 December 22, 2026

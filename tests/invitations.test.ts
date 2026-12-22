@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadAudit, loadFiles } from "@/db/load";
-import { SAMPLE_DOCTORS } from "@/domain/application";
+import { SAMPLE_DOCTORS, STEPS, openStep } from "@/domain/application";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
+import { PARTS } from "@/domain/invitation";
 import { DEMO_DATE, INVITED, PEOPLE } from "@/seed/world";
 import { fillInSample, startInvited } from "@/server/applications";
 import * as commands from "@/server/commands";
@@ -154,6 +155,18 @@ describe("finding someone", () => {
     expect(await list()).toHaveLength(INVITED.length);
   });
 
+  it("shows text from the registry on one line, without what nobody can see, and not a page of it", async () => {
+    here.registry = answers(
+      entry("1", "ANN\nHAS A NEW NUMBER", "RE\u202eED\ufe0f", { taxonomies: [{ desc: "Pediatrics\u200b\r\n" + "x".repeat(5000), primary: true }], other_names: [{ last_name: "Q\u2066" }] }),
+      entry("2", "BEA", "ALLEN", { other_names: [{ last_name: "re\u00aded" }] }),
+    );
+    const found = await find("reed");
+    const [ann, bea] = found.ok ? found.people : [];
+    expect([ann.name, bea.alsoKnownAs]).toEqual(["Ann Has A New Number Reed", "Reed"]);
+    expect(ann.specialty).toMatch(/^Pediatrics x{100,200}$/);
+    expect(JSON.stringify(found)).not.toMatch(/[\p{Cf}\p{DI}]|\\n|\\r/u);
+  });
+
   it("says who is known here already", async () => {
     here.registry = answers(entry(INVITED[0].npi, "NADIA", "PETROV"), entry("1990000094", "GRACE", "LINDQVIST"), entry("7", "NEW", "PERSON"));
     const found = await find("whoever");
@@ -174,12 +187,12 @@ describe("inviting", () => {
   it("asks the registry who it is, writes it down, and keeps no working link", async () => {
     const made = await invite(REAL);
     expect(made).toMatchObject({ name: "Dana O'Brien-Reed", code: expect.stringMatching(/^[\w-]{22}$/) });
-    expect(await named(made.name)).toMatchObject({ npi: REAL, specialty: "Family Medicine", city: "Broken Arrow", invitedBy: "tessa", part: null, sentAt: null });
+    expect(await named(made.name)).toMatchObject({ npi: REAL, specialty: "Family Medicine", city: "Broken Arrow", invitedBy: "tessa", part: null, sentOn: null });
     expect((await log()).map((e) => [e.actor, e.summary])).toEqual([["tessa", `Invited Dana O'Brien-Reed, NPI ${REAL}, to apply.`]]);
     const everything = JSON.stringify([await sql("select * from credentialing.invitation"), await sql("select * from credentialing.audit_event")]);
     expect(everything).toContain(REAL);
     expect(everything).not.toContain(made.code);
-    expect(await invitations.findByCode(here.site.db, made.code)).toMatchObject({ npi: REAL, from: "Tessa Boone", workspaceId: ws });
+    expect(await invitations.findByCode(here.site.db, made.code)).toMatchObject({ npi: REAL, from: "Tessa Boone", used: false, accountId: null });
   });
 
   it("keeps nothing from the registry that nobody can see", async () => {
@@ -209,8 +222,8 @@ describe("inviting", () => {
 
   it("stops at the most a desk can have", async () => {
     await sql(
-      `insert into credentialing.invitation (workspace_id, id, npi, name, profession, specialty, city, invited_by, code_hash)
-       select $1::uuid, gen_random_uuid(), (1990001000 + n)::text, 'Someone', '', '', '', 'tessa', md5(($1::uuid)::text || n) || md5(n::text) from generate_series(1, $2::int) n`,
+      `insert into credentialing.invitation (workspace_id, id, npi, name, profession, specialty, city, invited_by, invited_on, code_hash)
+       select $1::uuid, gen_random_uuid(), (1990001000 + n)::text, 'Someone', '', '', '', 'tessa', '2026-12-28', md5(($1::uuid)::text || n) || md5(n::text) from generate_series(1, $2::int) n`,
       [ws, MOST_INVITATIONS - INVITED.length],
     );
     no(await invitations.invite(as("tessa"), REAL), "the most it can have");
@@ -238,7 +251,7 @@ describe("inviting", () => {
 
   it("has no new link for someone who has sent theirs, or for another desk", async () => {
     const other = await createWorkspace(here.site.db, null);
-    const [going] = (await list()).filter((i) => !i.sentAt);
+    const [going] = (await list()).filter((i) => !i.sentOn);
     no(await invitations.renew(as("tessa", other), going.id), "does not need a link");
     no(await invitations.renew(as("tessa"), (await named("Joel Marsh")).id), "does not need a link");
     no(await invitations.renew(as("tessa"), "' or true --"), "does not need a link");
@@ -255,7 +268,7 @@ describe("taking it up", () => {
     const [robin, { code }] = [await someone(), await invite()];
     expect(await start(robin.id, code)).toEqual({ ok: true, next: "you" });
     expect(await robin.draft()).toMatchObject({ npi: ROBIN.npi, name: ROBIN.name, profession: "MD", specialty: "Family medicine", city: "Muskogee", birthDate: "", discipline: "" });
-    expect(await named(ROBIN.name)).toMatchObject({ part: "you", startedAt: expect.any(String), sentAt: null });
+    expect(await named(ROBIN.name)).toMatchObject({ part: "you", movedOn: "2026-12-28", sentOn: null });
   });
 
   it("asks the registry for a real number, so the file has its answer", async () => {
@@ -274,11 +287,21 @@ describe("taking it up", () => {
     expect(await robin.draft()).toMatchObject({ name: "Robin Q. Ashby", specialty: "Surgery" });
   });
 
+  it("keeps what somebody typed before they gave a number, with an invitation or without", async () => {
+    const mine = { name: "Dana Q. Reed", birthDate: "1984-05-07", profession: "DO", specialty: "Surgery" };
+    const [invited, alone, { code }] = [await someone(), await someone(), await invite(REAL)];
+    for (const dana of [invited, alone]) await dana.save("you", mine);
+    expect(await start(invited.id, code)).toMatchObject({ ok: true });
+    await alone.save("npi", { npi: REAL });
+    // The city was empty, so that one comes from the registry.
+    for (const dana of [invited, alone]) expect(await dana.draft()).toMatchObject({ npi: REAL, ...mine, city: "Broken Arrow" });
+  });
+
   it("does not mix two applications", async () => {
     const [dana, { code }] = [await someone(), await invite()];
     await dana.save("npi", { npi: REAL });
     no(await start(dana.id, code), "another NPI number, 1234567893");
-    expect(await named(ROBIN.name)).toMatchObject({ part: null, startedAt: null });
+    expect(await named(ROBIN.name)).toMatchObject({ part: null, movedOn: null });
     expect(await dana.draft()).toMatchObject({ npi: REAL });
   });
 
@@ -289,6 +312,54 @@ describe("taking it up", () => {
     no(both.find((r) => !r.ok), "Someone else has used this invitation");
     const first = both[0].ok ? robin : stranger;
     expect(await start(first.id, code)).toMatchObject({ ok: true });
+  });
+
+  it("goes back to the right person with a new link, whoever got hold of the first one", async () => {
+    const [stranger, robin, first] = [await someone(), await someone(), await invite()];
+    await start(stranger.id, first.code);
+    await fillInSample(here.site.db, stranger.id, NOW);
+    no(await start(robin.id, first.code), "Someone else has used this invitation");
+    const second = (await invitations.renew(as("tessa"), (await named(ROBIN.name)).id)) as { code: string };
+    // Until somebody uses the new link, the list still follows whoever started.
+    expect(await named(ROBIN.name)).toMatchObject({ part: "sign" });
+    expect(await start(robin.id, second.code)).toEqual({ ok: true, next: "you" });
+    expect(await named(ROBIN.name)).toMatchObject({ part: "you" });
+    expect(await stranger.sign()).toMatchObject({ ok: true });
+    expect(await named(ROBIN.name)).toMatchObject({ part: "you", sentOn: null });
+    no(await start((await someone()).id, second.code), "Someone else has used this invitation");
+  });
+
+  it("goes on where they were for someone who lost their own link", async () => {
+    const [robin, first] = [await someone(), await invite()];
+    await start(robin.id, first.code);
+    await fillInSample(here.site.db, robin.id, NOW);
+    const second = (await invitations.renew(as("tessa"), (await named(ROBIN.name)).id)) as { code: string };
+    expect(await start(robin.id, second.code)).toEqual({ ok: true, next: null });
+    expect(await named(ROBIN.name)).toMatchObject({ part: "sign" });
+    no(await start((await someone()).id, second.code), "Someone else has used this invitation");
+  });
+
+  it("does not start with a link that was replaced a moment ago", async () => {
+    const [robin, { code }] = [await someone(), await invite()];
+    const { id } = await named(ROBIN.name);
+    // Both were open already when the new link was made.
+    const [, late] = await Promise.all([invitations.renew(as("tessa"), id), invitations.takeUp(here.site.db, code, robin.id, "2026-12-28")]);
+    expect([late, (await named(ROBIN.name)).part]).toEqual([false, null]);
+  });
+
+  it("is followed from one desk, the one they are told about", async () => {
+    const other = await createWorkspace(here.site.db, null);
+    const [robin, here1, there] = [await someone(), await invite(), await invite(null, other)];
+    await start(robin.id, here1.code);
+    await start(robin.id, there.code);
+    await fillInSample(here.site.db, robin.id, NOW);
+    expect(await named(ROBIN.name)).toMatchObject({ part: null, movedOn: null });
+    expect((await list(other)).find((i) => i.name === ROBIN.name)).toMatchObject({ part: "sign" });
+    // Someone who is told no keeps the desk they had.
+    const [stranger, third] = [await someone(), await invite(null, await createWorkspace(here.site.db, null))];
+    await start(stranger.id, third.code);
+    no(await start(robin.id, third.code), "Someone else has used this invitation");
+    expect((await list(other)).find((i) => i.name === ROBIN.name)).toMatchObject({ part: "sign" });
   });
 
   it("does nothing with a link that was replaced", async () => {
@@ -306,11 +377,41 @@ describe("taking it up", () => {
     await fillInSample(here.site.db, robin.id, NOW);
     await robin.save("felony", { felony: "yes", felonyNote: "A secret that stays between us" });
     expect((await named(ROBIN.name)).part).toBe("sign");
-    await robin.save("discipline", { discipline: "yes", disciplineNote: "" });
-    expect((await named(ROBIN.name)).part).toBe("questions");
-    const kept = JSON.stringify(await sql("select * from credentialing.invitation where npi = $1", [ROBIN.npi]));
+    const kept = JSON.stringify([await sql("select * from credentialing.invitation where workspace_id = $1", [ws]), await sql("select * from credentialing.invitation_progress where workspace_id = $1", [ws])]);
+    expect(kept).toContain(ROBIN.npi);
     for (const secret of ["1984-05-07", "secret", "felony", "discipline"]) expect(kept).not.toContain(secret);
-    await expect(sql("update credentialing.invitation set part = 'felony' where npi = $1", [ROBIN.npi])).rejects.toThrow(/check/);
+    const put = (part: string) => sql("update credentialing.invitation_progress set part = $3 where workspace_id = $1 and npi = $2", [ws, ROBIN.npi, part]);
+    await put("questions");
+    for (const { id } of STEPS.filter((step) => !(step.id in PARTS))) await expect(put(id), id).rejects.toThrow("invitation_progress_part_check");
+  });
+
+  it("looks the same after a yes as after a no, whichever question it was", async () => {
+    const [robin, { code }] = [await someone(), await invite()];
+    await start(robin.id, code);
+    await fillInSample(here.site.db, robin.id, NOW);
+    const before = await list();
+    let waiting = 0;
+    for (const { id, fields } of STEPS.filter((step) => !(step.id in PARTS))) {
+      for (const answer of ["yes", "no", ""]) {
+        await robin.save(id, Object.fromEntries(fields.map((field) => [field, field.endsWith("Note") ? "Hm" : answer])));
+        expect(await list(), `${id} ${answer}`).toEqual(before);
+        if (openStep(await robin.draft(), "2026-12-28") !== null) waiting++;
+      }
+    }
+    // A yes with too short a note is saved, and leaves the question open. That is what the list must not show.
+    expect(waiting).toBeGreaterThanOrEqual(5);
+  });
+
+  it("tells the day of an answer and not the time, so nobody can count them", async () => {
+    const [robin, ada, one, two] = [await someone(), await someone(), await invite(), await invite()];
+    await start(robin.id, one.code);
+    await start(ada.id, two.code);
+    await sql("update credentialing.application_draft set answers = jsonb_set(answers, '{profession}', '\"\"') where account_id = $1", [robin.id]);
+    const before = await list();
+    await robin.save("you", { name: ROBIN.name, birthDate: "1984-05-07", profession: "", specialty: "Surgery" });
+    expect(await robin.draft()).toMatchObject({ birthDate: "1984-05-07", specialty: "Surgery" });
+    expect(await list()).toEqual(before);
+    for (const { invitedOn, movedOn, sentOn } of before) for (const day of [invitedOn, movedOn, sentOn]) if (day !== null) expect(day).toMatch(/^\d{4}-\d\d-\d\d$/);
   });
 
   it("moves nobody else's invitation", async () => {
@@ -327,37 +428,46 @@ describe("taking it up", () => {
     await start(robin.id, code);
     await fillInSample(here.site.db, robin.id, NOW);
     expect(await robin.sign()).toMatchObject({ ok: true });
-    expect(await named(ROBIN.name)).toMatchObject({ part: "sign", sentAt: expect.any(String), outcome: null });
+    expect(await named(ROBIN.name)).toMatchObject({ part: "sign", sentOn: "2026-12-28", decided: false });
     no(await start(robin.id, code), "already sent");
     const [{ workspaceId }] = await robin.signed();
-    await invitations.noteDecision(here.site.db, await createWorkspace(here.site.db, null), ROBIN.npi, true);
-    expect((await named(ROBIN.name)).outcome).toBeNull();
-    await invitations.noteDecision(here.site.db, workspaceId, ROBIN.npi, false);
-    expect((await named(ROBIN.name)).outcome).toBe("decided");
+    await invitations.noteDecision(here.site.db, await createWorkspace(here.site.db, null), ROBIN.npi);
+    expect((await named(ROBIN.name)).decided).toBe(false);
+    await invitations.noteDecision(here.site.db, workspaceId, ROBIN.npi);
+    expect((await named(ROBIN.name)).decided).toBe(true);
   });
 
-  it("hears about a decision from the signature itself", async () => {
-    const [file] = await loadFiles(here.site.db, ws, "fenwick");
-    const signed = await commands.decide(as("brandt"), "fenwick", {
-      outcome: "approved",
-      reason: "Everything was checked at the source and nothing is open.",
-      grounds: null,
-      reviewInMonths: 36,
-      votesFor: null,
-      votesAgainst: null,
-      noConflicts: false,
-      fairnessReviewer: null,
-      fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, DEMO_DATE))),
-    });
-    expect(signed).toMatchObject({ ok: true });
-    expect((await list()).filter((i) => i.outcome !== null).map((i) => [i.npi, i.outcome])).toEqual([[file.record.subject.npi, "approved"]]);
+  it("hears about a decision from the signature itself, in the same words for a yes and a no", async () => {
+    const lists = [];
+    for (const outcome of ["approved", "declined"] as const) {
+      const desk = await createWorkspace(here.site.db, null);
+      const [file] = await loadFiles(here.site.db, desk, "fenwick");
+      const yes = outcome === "approved";
+      const signed = await commands.decide(as("osei", desk), "fenwick", {
+        outcome,
+        reason: "The committee went through the whole file and talked it over.",
+        grounds: yes ? null : "standards",
+        reviewInMonths: yes ? 36 : null,
+        votesFor: yes ? 5 : 0,
+        votesAgainst: yes ? 0 : 5,
+        noConflicts: true,
+        fairnessReviewer: yes ? null : "lund",
+        fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, DEMO_DATE))),
+      });
+      expect(signed, outcome).toMatchObject({ ok: true });
+      const seen = (await list(desk)).map((i) => ({ ...i, id: null }));
+      expect(seen.filter((i) => i.decided).map((i) => i.npi)).toEqual([file.record.subject.npi]);
+      lists.push(seen);
+    }
+    expect(lists[0]).toEqual(lists[1]);
   });
 
   it("forgets what an account did when the account goes", async () => {
     const [robin, { code }] = [await someone(), await invite()];
     await start(robin.id, code);
     expect(await robin.remove()).toMatchObject({ ok: true });
-    expect(await named(ROBIN.name)).toMatchObject({ part: null, startedAt: null, movedAt: null, sentAt: null });
+    expect(await named(ROBIN.name)).toMatchObject({ part: null, movedOn: null, sentOn: null, decided: false });
+    expect(await sql("select 1 from credentialing.invitation_progress where npi = $1 and workspace_id = $2", [ROBIN.npi, ws])).toEqual([]);
     const next = await someone();
     expect(await start(next.id, code)).toMatchObject({ ok: true });
   });

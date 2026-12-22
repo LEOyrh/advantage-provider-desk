@@ -36,9 +36,10 @@ vi.mock("@/server/desk", () => ({
 }));
 
 const demo = await import("@/app/actions");
-const { acceptInvitation } = await import("@/app/(apply)/actions");
+const { acceptInvitation, openInvitation } = await import("@/app/(apply)/actions");
 const { default: Invitations } = await import("@/app/(desk)/invitations/page");
-const { default: Letter, metadata } = await import("@/app/(apply)/invite/[code]/page");
+const { default: Invite } = await import("@/app/(apply)/invite/page");
+const { Letter } = await import("@/components/letter");
 const { default: Apply } = await import("@/app/(apply)/apply/page");
 const { default: SignUp } = await import("@/app/(account)/sign-up/page");
 const { Shell } = await import("@/components/shell");
@@ -53,7 +54,7 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 const html = async (element: Promise<React.ReactNode>) => renderToStaticMarkup(await element);
-const letter = (code: string) => html(Letter({ params: Promise.resolve({ code }), searchParams: Promise.resolve({}) }));
+const letter = async (code: string) => renderToStaticMarkup(Letter({ code, opened: await openInvitation(code) }));
 const desk = () => ({ db: site.db, workspaceId: browser.cookies.get("desk_workspace")!, person: PEOPLE.find((p) => p.id === "tessa")!, now: new Date() });
 const robin = async (at = desk()) => (await loadInvitations(at)).find((i) => i.npi === ROBIN.npi)!;
 async function invited() {
@@ -109,10 +110,10 @@ describe("the desk of whoever recruits", () => {
     await expect(demo.actAs(form({ person: "tessa", from: "/log" }))).rejects.toThrow(/went to \/invitations$/);
   });
 
-  it("gives the link once, on this site's own address", async () => {
+  it("gives the link once, on this site's own address, with the code where no request log sees it", async () => {
     const made = await demo.inviteProvider(null, form({ npi: "" }));
-    expect(made).toMatchObject({ ok: true, name: ROBIN.name, from: "Tessa Boone", link: expect.stringMatching(/^https:\/\/desk\.example\/invite\/[\w-]{22}$/) });
-    expect(await html(Invitations())).not.toContain("/invite/");
+    expect(made).toMatchObject({ ok: true, name: ROBIN.name, from: "Tessa Boone", link: expect.stringMatching(/^https:\/\/desk\.example\/invite#[\w-]{22}$/) });
+    expect(await html(Invitations())).not.toContain("/invite#");
     expect(await demo.newLink(null, form({ invitation: (await robin()).id }))).toMatchObject({ ok: true, link: expect.not.stringContaining((made as { link: string }).link) });
   });
 
@@ -136,9 +137,19 @@ describe("the invitation somebody opens", () => {
     for (const words of [ROBIN.name, ROBIN.npi, "Tessa Boone", "never what you answer", "This is a prototype, not a real plan", "Start my application"]) expect(page).toContain(words);
     expect(page.indexOf("This is a prototype")).toBeLessThan(page.indexOf("Start my application"));
     // Mail filters open every link. That must not look like a doctor who has started.
-    expect(await robin()).toMatchObject({ part: null, startedAt: null });
-    expect(metadata.robots).toEqual({ index: false, follow: false });
+    expect(await robin()).toMatchObject({ part: null, movedOn: null });
+    expect(browser.cookies.has("desk_invitation")).toBe(false);
   });
+
+  it("has nothing in it before the browser has asked with the code", async () => {
+    await invited();
+    const page = renderToStaticMarkup(Invite());
+    expect(page).toContain("Opening your invitation");
+    expect(page).not.toContain(ROBIN.name);
+    expect(renderToStaticMarkup(Letter({ code: "", opened: null }))).toContain("Load this page again");
+  });
+
+  it.each([undefined, null, 5, {}, ["x"], "", "x".repeat(5000)])("has no letter for %j in place of a code", async (code) => expect(await openInvitation(code as string)).toEqual({ state: "gone" }));
 
   it("explains a link that is wrong or was replaced", async () => {
     const page = await letter("x".repeat(22));
@@ -181,7 +192,15 @@ describe("the invitation somebody opens", () => {
       expect(page).toContain("This invitation is in use");
       expect(page).not.toContain(ROBIN.name);
       expect(page).not.toContain(ROBIN.npi);
+      expect(await openInvitation(code)).toEqual({ state: "used", from: "Tessa Boone" });
     }
+    // A new link is for whoever gets it next.
+    const again = (await demo.newLink(null, form({ invitation: (await robin()).id }))) as { link: string };
+    const fresh = again.link.split("#")[1];
+    expect(await letter(fresh)).toContain("Start my application");
+    browser.visitor = guest;
+    expect(await letter(fresh)).toContain("You have started already");
+    await expect(acceptInvitation(null, form({ code: fresh }))).rejects.toThrow("went to /apply/you");
   });
 
   it("does not greet anyone with an invitation that is taken", async () => {

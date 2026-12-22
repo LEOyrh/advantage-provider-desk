@@ -66,7 +66,8 @@ export async function openDemo(form?: FormData): Promise<void> {
 export async function startOver(): Promise<void> {
   const session = await getSession();
   if (session.owned) redirect("/queue");
-  await rememberWorkspace(await workspaces.startOver(session.db, session.workspaceId, await visitorMark()));
+  const fresh = await workspaces.startOver(session.db, session.workspaceId, await visitorMark());
+  if (fresh) await rememberWorkspace(fresh);
   redirect("/queue");
 }
 
@@ -168,7 +169,7 @@ async function linkFor(session: Awaited<ReturnType<typeof getSession>>, work: Pr
   const made = await work;
   if (!made.ok) return made;
   refresh();
-  return { ok: true, name: made.name, from: session.person.name, link: `${siteAddress}/invite/${made.code}` };
+  return { ok: true, name: made.name, from: session.person.name, link: `${siteAddress}/invite#${made.code}` };
 }
 
 export async function inviteProvider(_: LinkState, form: FormData): Promise<LinkState> {

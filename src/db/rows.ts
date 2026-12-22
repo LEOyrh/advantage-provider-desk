@@ -10,6 +10,7 @@ import type {
   SourceCheck,
   Subject,
 } from "@/domain/types";
+import { addDays, dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
 import type { Invited } from "@/seed/world";
 import type { Db, Row } from "./client";
@@ -18,7 +19,7 @@ import type { Db, Row } from "./client";
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation";
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
@@ -149,24 +150,26 @@ export interface AuditEntry {
 }
 
 /** A sample invitation, counted back from now. Nobody has its link, so its code is a hash of nothing. */
-export function invitedRow(ws: string, id: string, i: Invited, now = Date.now()): Row {
-  const daysAgo = (days: number | null) => (days === null ? null : new Date(now - days * 86_400_000).toISOString());
-  return {
-    workspace_id: ws,
-    id,
-    npi: i.npi,
-    name: i.name,
-    profession: i.profession,
-    specialty: i.specialty,
-    city: i.city,
-    invited_by: "tessa",
-    invited_at: daysAgo(i.invited),
-    code_hash: sha256(["nobody has this link", id]),
-    started_at: daysAgo(i.moved),
-    part: i.part,
-    moved_at: daysAgo(i.moved),
-    sent_at: i.sent ? daysAgo(i.moved) : null,
-  };
+const nobodysLink = (id: string) => sha256(["nobody has this link", id]);
+
+export const invitedRow = (ws: string, id: string, i: Invited, today = dayIn(new Date())): Row => ({
+  workspace_id: ws,
+  id,
+  npi: i.npi,
+  name: i.name,
+  profession: i.profession,
+  specialty: i.specialty,
+  city: i.city,
+  invited_by: "tessa",
+  invited_on: addDays(today, -i.invited),
+  code_hash: nobodysLink(id),
+});
+
+/** None for someone who has not started. */
+export function progressRows(ws: string, id: string, i: Invited, today = dayIn(new Date())): Row[] {
+  if (i.moved === null) return [];
+  const moved = addDays(today, -i.moved);
+  return [{ workspace_id: ws, invitation_id: id, npi: i.npi, code_hash: nobodysLink(id), part: i.part, moved_on: moved, sent_on: i.sent ? moved : null }];
 }
 
 export const auditRow = (ws: string, e: AuditEntry): Row => ({

@@ -98,7 +98,7 @@ export async function currentInvitation(): Promise<{ code: string; letter: Lette
   const code = (await cookies()).get(INVITATION)?.value;
   if (!code) return null;
   const letter = await findByCode(await getDb(), code);
-  return letter && letter.startedAt === null ? { code, letter } : null;
+  return letter && !letter.used ? { code, letter } : null;
 }
 
 export async function rememberPerson(id: string) {

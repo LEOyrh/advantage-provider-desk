@@ -383,7 +383,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
         [ws, providerId, today],
       );
     }
-    await noteDecision(tx, ws, subject.npi, approved);
+    await noteDecision(tx, ws, subject.npi);
     await log("decided", `${approved ? "Approved" : "Declined"} ${subject.name}. ${reason}`, {
       evidenceHash: hash,
       votes: committee ? [input.votesFor, input.votesAgainst] : null,

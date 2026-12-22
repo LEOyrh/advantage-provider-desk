@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import { FindForm, InviteButton, NewLink } from "@/components/invite";
+import { dayIn } from "@/domain/dates";
 import { PARTS, ago, standing, withLetters, type Invitation, type Part, type Standing } from "@/domain/invitation";
 import { loadInvitations } from "@/server/invitations";
 import { getRecruitingSession } from "@/server/session";
@@ -16,8 +17,8 @@ const GROUPS: [Standing["group"], string, string][] = [
 export default async function Invitations() {
   const session = await getRecruitingSession();
   // People act in real time, on the made-up days of the demo too.
-  const now = new Date();
-  const all = (await loadInvitations(session)).map((invitation) => ({ invitation, state: standing(invitation, now) }));
+  const today = dayIn(new Date());
+  const all = (await loadInvitations(session)).map((invitation) => ({ invitation, state: standing(invitation, today) }));
   return (
     <>
       <h1>Invitations</h1>
@@ -41,7 +42,7 @@ export default async function Invitations() {
                 <p className="text-soft">{about}</p>
                 <ul className="sheet mt-3 divide-y divide-line">
                   {people.map(({ invitation, state }) => (
-                    <Row key={invitation.id} invitation={invitation} state={state} now={now} />
+                    <Row key={invitation.id} invitation={invitation} state={state} today={today} />
                   ))}
                 </ul>
               </section>
@@ -71,8 +72,8 @@ export default async function Invitations() {
 
 const ORDER = Object.keys(PARTS) as Part[];
 
-function Row({ invitation: i, state, now }: { invitation: Invitation; state: Standing; now: Date }) {
-  const reached = i.sentAt ? ORDER.length : i.part ? ORDER.indexOf(i.part) : 0;
+function Row({ invitation: i, state, today }: { invitation: Invitation; state: Standing; today: string }) {
+  const reached = i.sentOn ? ORDER.length : i.part ? ORDER.indexOf(i.part) : 0;
   return (
     <li className="grid grid-cols-1 gap-x-6 gap-y-2 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:px-6">
       <div>
@@ -82,17 +83,17 @@ function Row({ invitation: i, state, now }: { invitation: Invitation; state: Sta
       <div>
         <span aria-hidden className="mb-2 flex gap-1">
           {ORDER.map((part, at) => (
-            <span key={part} className={`h-1.5 grow rounded-full ${at < reached ? (i.sentAt ? "bg-stamp" : "bg-ink") : "bg-line"}`} />
+            <span key={part} className={`h-1.5 grow rounded-full ${at < reached ? (i.sentOn ? "bg-stamp" : "bg-ink") : "bg-line"}`} />
           ))}
         </span>
         <p>
           <span className="font-semibold">{state.says}.</span>{" "}
           <span className="text-soft">
-            {i.part === null ? "Invited" : i.sentAt ? "Sent" : "Last step"} {ago(state.since, now)}.
+            {i.part === null ? "Invited" : i.sentOn ? "Sent" : "Last step"} {ago(state.since, today)}.
           </span>
         </p>
         {state.help && <p className="mt-1 border-l-4 border-wait pl-3">{state.help}</p>}
-        {!i.sentAt && (
+        {!i.sentOn && (
           <div className="mt-2">
             <NewLink invitation={i.id} name={i.name} />
           </div>

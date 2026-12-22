@@ -97,8 +97,8 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
     problems = problemsIn(step, next, today);
     for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });
     if (step !== "npi") return { answers: next };
-    // What someone corrected themselves stays, unless it was about another number.
-    const another = next.npi !== draft.answers.npi;
+    // What someone typed or corrected themselves stays, unless it was about another number.
+    const another = draft.answers.npi !== "" && next.npi !== draft.answers.npi;
     for (const [field, value] of Object.entries(known) as ["name", string][]) {
       const good = [...problemsIn("you", { ...next, [field]: value }, today), ...problemsIn("place", { ...next, [field]: value }, today)].every((p) => p.field !== field);
       if (value && good && (another || next[field] === "")) next[field] = value;
@@ -158,11 +158,11 @@ export async function startInvited(db: Db, accountId: string, code: string | und
   const today = dayIn(now);
   const no = (error: string) => ({ ok: false as const, error });
   const letter = await findByCode(db, code);
-  if (!letter) return no("This link does not work any more. Ask the person who sent it for a new one.");
+  if (!code || !letter) return no("This link does not work any more. Ask the person who sent it for a new one.");
   if (await alreadySent(db, accountId, letter.npi)) return no(ALREADY_SENT);
   const { npi } = (await loadDraft(db, accountId)).answers;
   if (npi !== "" && npi !== letter.npi) return no(`You have started an application with another NPI number, ${npi}. Send that one first, or change its number to the one on your invitation.`);
-  if (!(await takeUp(db, letter, accountId))) return no("Someone else has used this invitation. Ask the person who sent it.");
+  if (!(await takeUp(db, code, accountId, today))) return no("Someone else has used this invitation. Ask the person who sent it for a new link.");
   const saved = await saveStep(db, accountId, "npi", { npi: letter.npi }, now);
   if (!saved.ok) return no(saved.problems[0].text);
   const { answers } = await change(db, accountId, today, (draft) => {
@@ -219,7 +219,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
     if (await alreadySent(tx, account.id, draft.answers.npi)) return { ok: false, error: ALREADY_SENT };
     const caseId = await receive(tx, ws, account, draft, typedName, desk.addressMark, now);
     await tx.query("delete from credentialing.application_draft where account_id = $1", [account.id]);
-    await noteSent(tx, account.id, draft.answers.npi);
+    await noteSent(tx, account.id, draft.answers.npi, today);
     return { ok: true, caseId };
   });
 }

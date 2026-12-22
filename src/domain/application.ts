@@ -212,7 +212,7 @@ export const STATEMENT = {
 } as const;
 
 /** Without the characters that show nothing. Nobody can check or sign what they cannot see. */
-const visible = (text: string) => text.replace(/[\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/gu, "");
+const visible = (text: string) => text.replace(/[\p{Cf}\p{DI}\u2800]/gu, "");
 /** The form puts two spaces between a question and its answer. A wide gap in a note could pass for that. */
 const spaced = (text: string) => visible(text).replace(/\p{Zs}+/gu, " ").trim();
 export const oneLine = (text: string) => spaced(text.replace(/[\p{Cc}\u2028\u2029]+/gu, " "));

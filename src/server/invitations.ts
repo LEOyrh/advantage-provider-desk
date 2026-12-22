@@ -6,7 +6,7 @@ import { insert } from "@/db/rows";
 import { SAMPLE_DOCTORS, couldBeReal, problemsIn, sampleAnswers, tidy, EMPTY, type Answers } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
-import { partOf, type Invitation } from "@/domain/invitation";
+import { PARTS, partOf, type Invitation } from "@/domain/invitation";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import type { Context } from "./commands";
@@ -99,9 +99,9 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
     if (sent >= MOST_INVITATIONS) return no(`This desk has ${MOST_INVITATIONS} invitations, and that is the most it can have.`);
     if (!(await mayChange(tx, ws))) return CHANGED_ENOUGH;
     const added = await tx.query(
-      `insert into credentialing.invitation (workspace_id, id, npi, name, profession, specialty, city, invited_by, code_hash) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `insert into credentialing.invitation (workspace_id, id, npi, name, profession, specialty, city, invited_by, code_hash, invited_on) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        on conflict (workspace_id, npi) do nothing returning id`,
-      [ws, randomUUID(), number, answers.name, facts.profession, bad.has("specialty") ? "" : answers.specialty, bad.has("city") ? "" : answers.city, person.id, sha256(code)],
+      [ws, randomUUID(), number, answers.name, facts.profession, bad.has("specialty") ? "" : answers.specialty, bad.has("city") ? "" : answers.city, person.id, sha256(code), dayIn(new Date())],
     );
     if (added.length === 0) return no(`${answers.name} was invited before. Make a new link in the list below.`);
     await writeDown(tx, ctx, `Invited ${answers.name}, NPI ${number}, to apply.`);
@@ -120,31 +120,41 @@ async function madeUp({ db, workspaceId, now }: Context): Promise<No | { ok: tru
   return { ok: true, npi, facts: { name, profession, specialty, city } };
 }
 
-/** A new link for someone who lost theirs. The old one stops working. */
+/** A new link for someone who lost theirs. The old one stops working, and whoever has the new one can start with it. */
 export async function renew(ctx: Context, id: string): Promise<Invited> {
   if (!mayInvite(ctx.person.role)) return NOT_YOURS;
   const code = newCode();
   return ctx.db.transaction(async (tx) => {
     if (!(await mayChange(tx, ctx.workspaceId))) return CHANGED_ENOUGH;
-    const [found] = await tx.query<{ name: string }>("update credentialing.invitation set code_hash = $3 where workspace_id = $1 and id::text = $2 and sent_at is null returning name", [ctx.workspaceId, id, sha256(code)]);
+    const [found] = await tx.query<{ name: string }>(
+      `update credentialing.invitation i set code_hash = $3 where workspace_id = $1 and id::text = $2
+         and not exists (select from credentialing.invitation_progress p where p.workspace_id = $1 and p.invitation_id = i.id and p.sent_on is not null) returning name`,
+      [ctx.workspaceId, id, sha256(code)],
+    );
     if (!found) return no("This person does not need a link any more.");
     await writeDown(tx, ctx, `Made a new link for ${found.name}. The old one stopped working.`);
     return { ok: true, name: found.name, code };
   });
 }
 
-const moment = (column: string, name: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "${name}"`;
-const COLUMNS = `i.id, i.npi, i.name, i.profession, i.specialty, i.city, i.invited_by as "invitedBy", ${moment("i.invited_at", "invitedAt")}, ${moment("i.started_at", "startedAt")}, i.part,
-  ${moment("i.moved_at", "movedAt")}, ${moment("i.sent_at", "sentAt")}, i.outcome`;
+const COLUMNS = `i.id, i.npi, i.name, i.profession, i.specialty, i.city, i.invited_by as "invitedBy", i.invited_on::text as "invitedOn",
+  p.part, p.moved_on::text as "movedOn", p.sent_on::text as "sentOn", coalesce(p.decided, false) as decided`;
+const WITH_PROGRESS = "credentialing.invitation i left join credentialing.invitation_progress p on p.workspace_id = i.workspace_id and p.invitation_id = i.id";
 
 export async function loadInvitations({ db, workspaceId, person }: Context): Promise<Invitation[]> {
   if (!mayInvite(person.role)) return [];
-  return db.query<Invitation>(`select ${COLUMNS} from credentialing.invitation i where i.workspace_id = $1 order by coalesce(i.moved_at, i.invited_at) desc, i.name`, [workspaceId]);
+  return db.query<Invitation>(`select ${COLUMNS} from ${WITH_PROGRESS} where i.workspace_id = $1 order by coalesce(p.moved_on, i.invited_on) desc, i.name`, [workspaceId]);
 }
 
-export type Letter = Invitation & { workspaceId: string; accountId: string | null; from: string };
-const LETTER = `select ${COLUMNS}, i.workspace_id as "workspaceId", i.account_id as "accountId", p.name as "from"
-  from credentialing.invitation i join credentialing.person p on p.workspace_id = i.workspace_id and p.id = i.invited_by`;
+export type Letter = Invitation & {
+  from: string;
+  /** Whoever started, with this link or an older one. */
+  accountId: string | null;
+  /** Did somebody start with this very link? */
+  used: boolean;
+};
+const LETTER = `select ${COLUMNS}, who.name as "from", p.account_id as "accountId", coalesce(p.code_hash = i.code_hash, false) as used
+  from ${WITH_PROGRESS} join credentialing.person who on who.workspace_id = i.workspace_id and who.id = i.invited_by`;
 
 /** The invitation behind a link. */
 export async function findByCode(db: Db, code: string | undefined): Promise<Letter | null> {
@@ -155,35 +165,48 @@ export async function findByCode(db: Db, code: string | undefined): Promise<Lett
 
 /** The invitation this account took up for this number, if there is one. */
 export async function findTakenUp(db: Db, accountId: string, npi: string): Promise<Letter | null> {
-  const [found] = await db.query<Letter>(`${LETTER} where i.account_id = $1 and i.npi = $2 order by i.started_at desc limit 1`, [accountId, npi]);
+  const [found] = await db.query<Letter>(`${LETTER} where p.account_id = $1 and p.npi = $2`, [accountId, npi]);
   return found ?? null;
 }
 
-/** One person per invitation: the first one to start. False when somebody else was faster. */
-export async function takeUp(db: Db, letter: Letter, accountId: string): Promise<boolean> {
-  const taken = await db.query(
-    `update credentialing.invitation set account_id = $3, started_at = coalesce(started_at, now()), part = coalesce(part, 'npi'), moved_at = now()
-     where workspace_id = $1 and id = $2 and (account_id is null or account_id = $3) and sent_at is null returning id`,
-    [letter.workspaceId, letter.id, accountId],
-  );
-  return taken.length > 0;
+/** One person per link: the first one to start. False when somebody else was faster, or when a newer link replaced it. */
+export async function takeUp(db: Db, code: string, accountId: string, today: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    // Everyone who wants this invitation waits here, and so does a new link. What is read next is true until the end.
+    const [i] = await tx.query<{ ws: string; id: string; npi: string; hash: string }>("select workspace_id as ws, id, npi, code_hash as hash from credentialing.invitation where code_hash = $1 for update", [sha256(code)]);
+    if (!i) return false;
+    const [other] = await tx.query("select 1 from credentialing.invitation_progress where workspace_id = $1 and invitation_id = $2 and code_hash = $3 and account_id is distinct from $4", [i.ws, i.id, i.hash, accountId]);
+    if (other) return false;
+    // Another desk may have invited the same person. The last one they answer follows them, and they are told its name.
+    await tx.query("delete from credentialing.invitation_progress where account_id = $1 and npi = $2 and invitation_id <> $3 and sent_on is null", [accountId, i.npi, i.id]);
+    const taken = await tx.query(
+      `insert into credentialing.invitation_progress as p (workspace_id, invitation_id, account_id, npi, code_hash, part, moved_on) values ($1, $2, $3, $4, $5, 'npi', $6)
+       on conflict (workspace_id, invitation_id) do update set account_id = $3, code_hash = $5, moved_on = $6, part = case when p.account_id = $3 then p.part else 'npi' end
+       where p.sent_on is null returning 1`,
+      [i.ws, i.id, accountId, i.npi, i.hash, today],
+    );
+    return taken.length > 0;
+  });
 }
 
-/** Called with every saved answer. How far, and nothing about what was said. */
+/**
+ * Called with every saved answer. How far, and nothing about what was said. It never goes back: a yes needs a few words
+ * more than a no, so a step back from the signature would give it away.
+ */
 export const noteProgress = (tx: Db, accountId: string, answers: Answers, today: string) =>
-  tx.query("update credentialing.invitation set part = $3, moved_at = now() where account_id = $1 and npi = $2 and sent_at is null", [accountId, answers.npi, partOf(answers, today)]);
-
-export const noteSent = (tx: Db, accountId: string, npi: string) =>
-  tx.query("update credentialing.invitation set part = 'sign', moved_at = now(), sent_at = now() where account_id = $1 and npi = $2 and sent_at is null", [accountId, npi]);
-
-/** The file may be on this desk, or on the desk of the account that was invited from another one. */
-export const noteDecision = (tx: Db, ws: string, npi: string, approved: boolean) =>
   tx.query(
-    `update credentialing.invitation set outcome = $3 where npi = $2 and sent_at is not null and outcome is null
-       and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))`,
-    [ws, npi, approved ? "approved" : "decided"],
+    `update credentialing.invitation_progress set moved_on = $4, part = case when array_position($5::text[], $3) > array_position($5::text[], part) then $3 else part end
+     where account_id = $1 and npi = $2 and sent_on is null`,
+    [accountId, answers.npi, partOf(answers, today), today, Object.keys(PARTS)],
   );
 
-/** When an account goes, what it did about an invitation goes too. */
-export const forgetAccount = (db: Db, accountId: string) =>
-  db.query("update credentialing.invitation set account_id = null, started_at = null, part = null, moved_at = null, sent_at = null, outcome = null where account_id = $1", [accountId]);
+export const noteSent = (tx: Db, accountId: string, npi: string, today: string) =>
+  tx.query("update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null", [accountId, npi, today]);
+
+/** That it was decided, and not how. The file may be on this desk, or on the desk of the account that was invited from another one. */
+export const noteDecision = (tx: Db, ws: string, npi: string) =>
+  tx.query(
+    `update credentialing.invitation_progress set decided = true where npi = $2 and sent_on is not null
+       and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))`,
+    [ws, npi],
+  );

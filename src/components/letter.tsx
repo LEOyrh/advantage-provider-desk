@@ -1,22 +1,51 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Metadata } from "next";
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { ActionForm } from "@/components/action-form";
-import { getDb } from "@/db/client";
+import { useEffect, useState, type ReactNode } from "react";
+import { acceptInvitation, openInvitation, type Opened } from "@/app/(apply)/actions";
 import { withLetters } from "@/domain/invitation";
 import { PLAN } from "@/domain/policy";
-import { currentAccount } from "@/server/desk";
-import { findByCode, type Letter } from "@/server/invitations";
-import { acceptInvitation } from "../../actions";
+import { ActionForm } from "./action-form";
+import { useCodeInLink } from "./code-in-link";
 
-/** The address holds the code, so no search engine may keep it. Other sites never see it: next.config.ts has the rule. */
-export const metadata: Metadata = { title: "Your invitation", robots: { index: false, follow: false } };
+/** The invitation somebody opens. Only their browser knows the code in the address, so it asks for the letter itself. */
+export function OpenLetter() {
+  const code = useCodeInLink();
+  const [answer, setAnswer] = useState<{ to: string; opened: Opened | null } | null>(null);
+  useEffect(() => {
+    if (code === null) return;
+    let left = false;
+    const show = (opened: Opened | null) => {
+      if (!left) setAnswer({ to: code, opened });
+    };
+    openInvitation(code).then(show, () => show(null));
+    return () => {
+      left = true;
+    };
+  }, [code]);
+  if (code === null || answer?.to !== code) {
+    return (
+      <Short title="Opening your invitation">
+        <noscript>
+          <p className="mt-3">This page needs JavaScript, which is turned off in your browser.</p>
+        </noscript>
+      </Short>
+    );
+  }
+  return <Letter code={code} opened={answer.opened} />;
+}
 
-export default async function Invite({ params }: PageProps<"/invite/[code]">) {
-  const { code } = await params;
-  const letter = await findByCode(await getDb(), code);
-  if (!letter) {
+/** `opened` is null when the site did not answer. */
+export function Letter({ code, opened }: { code: string; opened: Opened | null }) {
+  if (!opened) {
+    return (
+      <Short title="Your invitation did not open">
+        <p className="mt-3">The connection may be down. Load this page again in a minute.</p>
+      </Short>
+    );
+  }
+  if (opened.state === "gone") {
     return (
       <Short title="This link does not work any more">
         <p className="mt-3">It may have been replaced by a newer one. Ask the person who sent it.</p>
@@ -26,7 +55,33 @@ export default async function Invite({ params }: PageProps<"/invite/[code]">) {
       </Short>
     );
   }
-  if (letter.startedAt) return started(letter);
+  if (opened.state === "used") {
+    return (
+      <Short title="This invitation is in use">
+        <p className="mt-3">
+          Somebody has started an application with it. If that was you, <Link href="/sign-in">sign in</Link> to go on. If not, ask {opened.from} for a new link.
+        </p>
+      </Short>
+    );
+  }
+  if (opened.state === "yours") {
+    return opened.sent ? (
+      <Short title="You have sent your application">
+        <p className="mt-6">
+          <Link href="/apply" className="btn inline-block px-6 py-3 text-lg text-white no-underline">
+            See where it stands
+          </Link>
+        </p>
+      </Short>
+    ) : (
+      <Short title="You have started already">
+        <div className="mt-6">
+          <Start code={code} words="Go on" />
+        </div>
+      </Short>
+    );
+  }
+  const { letter } = opened;
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <article className="sheet p-6 sm:p-10">
@@ -59,8 +114,8 @@ export default async function Invite({ params }: PageProps<"/invite/[code]">) {
           {letter.from}
         </p>
         <p className="text-soft">{letter.from}, provider recruiting</p>
-        <div className="mt-8 [&_.btn]:px-6 [&_.btn]:py-3 [&_.btn]:text-lg">
-          <ActionForm action={acceptInvitation} fields={{ code }} submit="Start my application" busy="One moment" />
+        <div className="mt-8">
+          <Start code={code} words="Start my application" />
         </div>
       </article>
       <aside className="space-y-6 lg:pt-2">
@@ -83,29 +138,13 @@ export default async function Invite({ params }: PageProps<"/invite/[code]">) {
   );
 }
 
-async function started(letter: Letter) {
-  const account = await currentAccount();
-  if (letter.accountId === null || letter.accountId !== account?.id) {
-    return (
-      <Short title="This invitation is in use">
-        <p className="mt-3">
-          Somebody has started an application with it. If that was you, <Link href="/sign-in">sign in</Link> to go on. If not, tell {letter.from}.
-        </p>
-      </Short>
-    );
-  }
-  return (
-    <Short title={letter.sentAt ? "You have sent your application" : "You have started already"}>
-      <p className="mt-6">
-        <Link href="/apply" className="btn inline-block px-6 py-3 text-lg text-white no-underline">
-          {letter.sentAt ? "See where it stands" : "Go on"}
-        </Link>
-      </p>
-    </Short>
-  );
-}
+const Start = ({ code, words }: { code: string; words: string }) => (
+  <div className="[&_.btn]:px-6 [&_.btn]:py-3 [&_.btn]:text-lg">
+    <ActionForm action={acceptInvitation} fields={{ code }} submit={words} busy="One moment" />
+  </div>
+);
 
-const Short = ({ title, children }: { title: string; children: ReactNode }) => (
+const Short = ({ title, children }: { title: string; children?: ReactNode }) => (
   <section className="sheet max-w-2xl p-6 sm:p-8">
     <h1>{title}</h1>
     {children}

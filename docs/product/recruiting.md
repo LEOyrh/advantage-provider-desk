@@ -31,7 +31,9 @@ Type a last name, or an NPI number. A first name and a city narrow it down. The 
 
 The app makes a link and a message with it. You copy the message into your own email or a text. Nothing is sent for you, so the provider hears from someone they can call back.
 
-The link is shown once. The database keeps only a hash of it, so nobody can take a working link from there. If it gets lost, make a new one, and the old one stops working.
+The link is shown once. The database keeps only a hash of it, so nobody can take a working link from there. Its code comes after a `#`, which a browser keeps to itself, so it is not in the host's request log either.
+
+If a link gets lost, make a new one, and the old one stops working. That also helps when a link reached the wrong person and they started with it. Whoever starts with the new link has the invitation from then on, and the list follows them.
 
 The provider sees who invited them, what is filled in already and how long it takes. **Nothing starts until they press the button.** Mail filters open every link to look for viruses, and that must not look like a doctor who has started.
 
@@ -51,9 +53,11 @@ The list has three groups, and the first one is the work for today.
 
 **Never an answer.** The list says which part comes next: number, details, place, work history, questions, signature. For the yes-or-no questions it does not say which one. If someone stops at the question about felonies, that alone says something about them. The database has no column where an answer could go, and refuses the name of a question.
 
+Two smaller things would give answers away as well. A yes needs a few words more than a no, so someone who goes back and says yes has a question open again. The list does not step back for that. And it gives days, not times. With the times, you could count the answers as they come in.
+
 **Never a file.** Whoever recruits has a reason to want a yes. So this role opens no file, reviews nothing and decides nothing. Each command refuses it on the server.
 
-**Never a "declined".** When an application is decided, the list says so and that credentialing gives the provider the answer. By law a decline comes with its reasons, in writing, from the plan.
+**Never a "declined".** When an application is decided, the list says so and that credentialing gives the provider the answer. It says the same for a yes and a no. If it said "in the network" after a yes, anything else would mean a no. By law a decline comes with its reasons, in writing, from the plan.
 
 The provider is told the same thing on the invitation, before they start.
 
@@ -61,7 +65,7 @@ The provider is told the same thing on the invitation, before they start.
 
 The name, number, profession, specialty and city from the public registry, who invited them and when, and how far they are. Each invitation and each new link is a line in the [log](../reference/commands.md#what-is-logged). When a provider deletes their account, what they did with the invitation goes with it.
 
-A desk can ask the registry 60 times and have 40 invitations. That is enough for a demo, and too little to copy the registry through this site.
+A desk can ask the registry 60 times and have 40 invitations. Starting over does not bring new questions. That is enough for a demo, and too little to copy the registry through this site.
 
 ## Not built yet
 

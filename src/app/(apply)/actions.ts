@@ -9,7 +9,7 @@ import { getDb } from "@/db/client";
 import { STEPS, type StepId } from "@/domain/application";
 import * as applications from "@/server/applications";
 import { currentAccount, getDesk } from "@/server/desk";
-import { findByCode } from "@/server/invitations";
+import { findByCode, type Letter } from "@/server/invitations";
 import { forgetInvitation, rememberInvitation, rememberPerson, rememberWorkspace } from "@/server/session";
 import type { FormState } from "../actions";
 
@@ -67,6 +67,23 @@ export async function removeJob(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   await applications.removeJob(db, id, field(form, "job"));
   go("/apply/work");
+}
+
+/** What somebody sees who opens a link, and no more than that. */
+export type Opened =
+  | { state: "open"; letter: Pick<Letter, "npi" | "name" | "profession" | "specialty" | "city" | "from"> }
+  | { state: "yours"; sent: boolean }
+  | { state: "used"; from: string }
+  | { state: "gone" };
+
+/** Looks only. Mail filters open every link too, and that must not look like someone who has started. */
+export async function openInvitation(code: string): Promise<Opened> {
+  const letter = typeof code === "string" ? await findByCode(await getDb(), code) : null;
+  if (!letter) return { state: "gone" };
+  const { npi, name, profession, specialty, city, from } = letter;
+  if (letter.accountId !== null && letter.accountId === (await currentAccount())?.id) return { state: "yours", sent: letter.sentOn !== null };
+  if (letter.used) return { state: "used", from };
+  return { state: "open", letter: { npi, name, profession, specialty, city, from } };
 }
 
 /** From the invitation, or after making an account. Whoever has no account yet comes back here through the cookie. */

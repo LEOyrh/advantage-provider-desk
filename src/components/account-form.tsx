@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { FormState } from "@/app/actions";
+import { useCodeInLink } from "./code-in-link";
 
 interface Field {
   name: "name" | "email" | "password";
@@ -23,18 +24,6 @@ interface Props {
   fromLink?: boolean;
   /** Shown in place of the form once it has worked. */
   next?: ReactNode;
-}
-
-/** The code sits after the # in the address, which the browser does not send by itself. */
-function useCodeInLink(): string {
-  return useSyncExternalStore(
-    (changed) => {
-      window.addEventListener("hashchange", changed);
-      return () => window.removeEventListener("hashchange", changed);
-    },
-    () => window.location.hash.slice(1),
-    () => "",
-  );
 }
 
 /** The forms for accounts. A password can be shown while typing, because long ones are easy to get wrong. */
@@ -58,7 +47,7 @@ export function AccountForm({ action, fields, submit, busy, fromLink, next }: Pr
   }
   return (
     <form action={run} className="space-y-5" onReset={(event) => event.preventDefault()}>
-      {fromLink && <input type="hidden" name="token" value={code} />}
+      {fromLink && <input type="hidden" name="token" value={code ?? ""} />}
       {fields.map((field) => (
         <div key={field.name}>
           <label className="label" htmlFor={`${id}${field.name}`}>
