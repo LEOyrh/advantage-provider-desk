@@ -18,6 +18,8 @@ const at = (file: CaseFile) => evaluate(file, DEMO_DATE);
 const line = (file: CaseFile, id: string): Line => at(file).lines.find((l) => l.id === id)!;
 const kinds = (file: CaseFile, id: string) => line(file, id).findings.map((f) => f.kind).sort();
 const reading = (file: CaseFile, field: string): Reading => file.readings.find((r) => r.field === field)!;
+/** As if the document said this instead. */
+const says = (file: CaseFile, field: string, value: string, quote: string) => Object.assign(reading(file, field), { value, quote });
 const answerTo = (file: CaseFile, requirementId: string, change: Partial<SourceAnswer>) => {
   const check = file.checks.find((c) => c.requirementId === requirementId)!;
   check.answer = { ...check.answer!, ...change };
@@ -85,7 +87,7 @@ describe("a source answer that is not good enough", () => {
   it("does not let an old or future survey stand in for accreditation", () => {
     for (const on of [addDays(DEMO_DATE, 1), "2023-12-27"]) {
       const { redbud } = files();
-      reading(redbud, "survey_date").value = on;
+      says(redbud, "survey_date", on, `Date survey completed: ${on}`);
       expect(kinds(redbud, "accreditation"), on).toEqual(["missing"]);
     }
   });
@@ -129,8 +131,8 @@ describe("several problems on one line", () => {
 
   it("raises everything wrong with an insurance certificate", () => {
     const { fenwick } = files();
-    reading(fenwick, "policy_expires").value = "2020-07-01";
-    reading(fenwick, "per_claim").value = "$100,000";
+    says(fenwick, "policy_expires", "2020-07-01", "Policy period: 07/01/2019 to 07/01/2020");
+    says(fenwick, "per_claim", "$100,000", "Each claim: $100,000");
     reading(fenwick, "insured_name").value = "Bob Stranger, MD";
     expect(kinds(fenwick, "malpractice_cover:riverside")).toEqual(["expired", "low_cover", "mismatch"]);
   });
@@ -202,7 +204,7 @@ describe("what the applicant wrote", () => {
     expect(line(wrongQuestion, "application").state).toBe("read");
 
     const saysNo = files().fenwick;
-    reading(saysNo, field).value = "no";
+    says(saysNo, field, "no", reading(saysNo, field).quote.replace(/yes$/i, "No"));
     expect(at(saysNo).lines.some((l) => needs.includes(l.id))).toBe(false);
   });
 
@@ -220,13 +222,13 @@ describe("what the applicant wrote", () => {
 
   it("is not signed if the signature is dated in the future", () => {
     const { fenwick } = files();
-    reading(fenwick, "attestation_date").value = "2031-01-01";
+    says(fenwick, "attestation_date", "2031-01-01", "Date signed: January 1, 2031");
     expect(line(fenwick, "application").state).toBe("ask_applicant");
   });
 
   it("goes to the committee when they report discipline that no board shows", () => {
     const { fenwick } = files();
-    reading(fenwick, "discipline_disclosed").value = "yes";
+    says(fenwick, "discipline_disclosed", "yes", reading(fenwick, "discipline_disclosed").quote.replace(/no$/i, "Yes"));
     expect(kinds(fenwick, "discipline")).toEqual(["disclosed"]);
     settle(fenwick, "discipline");
     expect(at(fenwick).route).toBe("committee");

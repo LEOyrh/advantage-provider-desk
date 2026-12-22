@@ -17,7 +17,7 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 const NAME = `(${MONTHS.join("|")})[a-z]*\\.?`;
 
 /** Every date the text states, as YYYY-MM-DD and as YYYY-MM. Slashed dates are month first, as on every form here. */
-function datesIn(text: string): Set<string> {
+export function datesIn(text: string): Set<string> {
   const quote = squash(text);
   const found = new Set<string>();
   const add = (year: string, month: number, day?: string) => {

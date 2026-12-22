@@ -31,7 +31,7 @@ Three checks run in order. They are ordinary code, not a second model.
 
 1. **The quote is in the document.** Letter for letter, apart from spaces, case and quote marks.
 2. **The quote shows the value.** Every word, number and date in the value has to be in the quote. "25%" is not "35%".
-3. **The value is usable.** A date has to be a date the rules can compare.
+3. **The value is usable, and it is the right one.** A date has to be a date the rules can compare. A date, an amount, or a yes or no also has to come right after the words that introduce it, with no other one behind it.
 
 A reading that fails any of these goes to a person. A person's own reading is held to the same three checks, and so is every answer typed into [an application](applying.md).
 
@@ -51,7 +51,7 @@ These are clean text samples. Expect worse on a phone photo of a certificate. Th
 
 ## What the checks cannot catch
 
-A real quote from the wrong place on the page would pass. A renewed license might show the old number next to the new one, and the model might pick the wrong one. For names and numbers, two things stand behind it: the source's answer carries its own, which will not match, and a person compares the two before signing. For dates and amounts, such as the limits on an insurance certificate, only the person does.
+A real quote from the wrong place on the page would pass. A renewed license might show the old number next to the new one, and the model might pick the wrong one. For names and numbers, two things stand behind it: the source's answer carries its own, which will not match, and a person compares the two before signing. A date or an amount has to stand behind its own words, such as "each claim". If a page has those words twice, only the person is left to notice.
 
 ## Instructions hidden in a document
 

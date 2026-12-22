@@ -51,16 +51,16 @@ An NPI number has a check digit. When the number passes, it can belong to a real
 
 A number that fails cannot belong to anyone. It gets simulated answers, like the sample files.
 
-If the registry does not answer, the applicant goes on and the file says that it did not answer. The file also says which day it was asked. One application can ask 20 times. After that nobody is asked, and the file does not claim otherwise.
+If the registry does not answer, the applicant goes on and the file says that it did not answer. The file also says which day it was asked. One application can ask 20 times, and the plan's people 60 times after that. Then nobody is asked, and the file does not claim otherwise.
 
 ## Signing
 
-Signing takes three things: a ticked box that says you agree to sign on the screen, your name as it is on the form, and your password again. If an answer changed in another tab after the page was opened, it asks you to look again.
+Signing takes three things: a ticked box that says you agree to sign on the screen, your name as it is on the form, and your password again. If an answer or the wording changed after the page was opened, it asks you to look again. If you are signed out or your password changes in the meantime, nothing is signed.
 
 What is kept:
 
 - the form and the statement, word for word, and every answer
-- the name you typed, the account, and the time from the server
+- the name you typed, with a title if you added one and nothing else, the account, and the time from the server
 - a mark made from the internet address, which is different the next day
 - a SHA-256 fingerprint of all of it
 

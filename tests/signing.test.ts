@@ -4,11 +4,13 @@ import { loadAudit, loadFiles, loadPeople } from "@/db/load";
 import { SAMPLE_DOCTORS, jobText, sampleAnswers, type Answers } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
-import { runChecks } from "@/server/commands";
-import { recentActivity } from "@/server/accounts";
+import { readByHand, runChecks } from "@/server/commands";
+import { QUESTIONS } from "@/domain/form";
+import { passwordChanged, recentActivity } from "@/server/accounts";
 import { MOST, addJob, fillInSample, loadSigned, removeJob, shownMark, sign } from "@/server/applications";
 import { LIMITS, createWorkspace, findWorkspace, hasRoom } from "@/server/workspace";
 import { NOW, REAL, TODAY, applicant, here, openForApplicants, person, someone, sql } from "./support/applicants";
+import { PASSWORD } from "./support/accounts";
 
 /** The signature against a real database: who can sign, what is kept, and what arrives on the desk. */
 
@@ -19,6 +21,8 @@ describe("signing", () => {
     ["without the box", () => ({ agreed: false }), "Tick the box"],
     ["with another name", () => ({ typedName: "Somebody Else" }), "Type your name as it is on the application: Robin Ashby"],
     ["without a name", () => ({ typedName: "" }), "Type your name"],
+    ["with a sentence after the name", () => ({ typedName: "Robin Ashby, who agrees to nothing" }), "Type your name"],
+    ["with a number after the name", () => ({ typedName: "Robin Ashby, 123-45-6789" }), "Type your name"],
     ["with a wrong password", () => ({ password: "not my password at all" }), "not your password"],
     ["what another tab changed", (answers) => ({ shown: shownMark({ ...answers, felony: "yes" }) }), "changed after this page was opened"],
   ])("is refused %s, and nothing arrives", async (_, change, words) => {
@@ -41,6 +45,45 @@ describe("signing", () => {
     await fillInSample(here.site.db, dana.id, NOW);
     dana.jar.clear();
     expect(await dana.sign()).toMatchObject({ ok: false, error: expect.stringContaining("signed out") });
+  });
+
+  it("is refused when they are signed out, or the password changes, while it is under way", async () => {
+    const dana = await someone();
+    await fillInSample(here.site.db, dana.id, NOW);
+    const answers = await dana.draft();
+    const desk = dana.desk();
+    const slow = Object.create(desk.db, {
+      transaction: {
+        value: async (work: Parameters<typeof desk.db.transaction>[0]) => {
+          // Right after the password was found to be good, and before anything is signed.
+          const passed = await sql("select 1 from credentialing.account_event where account_id = $1 and what = 'password_confirmed'", [dana.id]);
+          if (passed.length > 0) await passwordChanged(desk.db, desk.secret, { id: dana.id, email: "x@example.com" });
+          return desk.db.transaction(work);
+        },
+      },
+    });
+    expect(await sign({ ...desk, db: slow }, { typedName: answers.name, password: PASSWORD, agreed: true, shown: shownMark(answers) }, NOW)).toMatchObject({ ok: false, error: expect.stringContaining("signed out") });
+    expect(await sql("select 1 from credentialing.account_session where account_id = $1", [dana.id])).toEqual([]);
+    expect(await dana.signed()).toEqual([]);
+    expect(await dana.draft()).toEqual(answers);
+  });
+
+  it("is refused when the words of a question changed after the page was opened", async () => {
+    const answers = sampleAnswers(TODAY);
+    const before = shownMark(answers);
+    const question = QUESTIONS[4] as { text: string };
+    const { text } = question;
+    question.text = "Have you ever been convicted of anything?";
+    expect(shownMark(answers)).not.toBe(before);
+    question.text = text;
+    expect(shownMark(answers)).toBe(before);
+  });
+
+  it("keeps the name as it was typed, without what nobody can see", async () => {
+    const dana = await someone();
+    await fillInSample(here.site.db, dana.id, NOW);
+    expect(await dana.sign({ typedName: " Robin\u200b\u00a0 Ashby, MD\u0007" })).toMatchObject({ ok: true });
+    expect((await dana.signed())[0]).toMatchObject({ typedName: "Robin Ashby, MD", intact: true });
   });
 
   it("happens once, however often the button is pressed", async () => {
@@ -90,6 +133,17 @@ describe("signing", () => {
     expect(dayIn(new Date("2026-12-29T03:30:00Z"))).toBe("2026-12-28");
     expect(dayIn(new Date("2026-07-01T04:59:00Z"))).toBe("2026-06-30");
     expect(dayIn(new Date("2027-01-01T12:00:00Z"))).toBe("2027-01-01");
+  });
+});
+
+describe("a value on a form someone typed", () => {
+  it("is what they signed, so nobody at the plan can read it differently", async () => {
+    const { as, caseId, file } = await applicant();
+    const [form] = file.documents;
+    const reading = file.readings.find((r) => r.field === "felony")!;
+    for (const value of ["yes", "no"]) {
+      expect(await readByHand(as("nora"), caseId, { documentId: form.id, field: "felony", value, quote: reading.quote.replace(/ No$/, value === "yes" ? " Yes" : " No") })).toMatchObject({ ok: false, error: expect.stringContaining("typed and signed this") });
+    }
   });
 });
 
@@ -273,6 +327,20 @@ describe("asking sources about someone who applied", () => {
     here.registry = () => person();
     expect(await runChecks(ctx, caseId, "identity")).toMatchObject({ ok: true });
     expect((await file()).checks.at(-1)).toMatchObject({ outcome: "answered", checkedBy: "nora", answer: { found: true } });
+  });
+
+  it("asks the registry only about its own line, and only so often", async () => {
+    here.registry = () => new Response("down", { status: 503 });
+    const { ctx, caseId, file } = await real();
+    here.asked = [];
+    await runChecks(ctx, caseId, "discipline");
+    expect(here.asked).toEqual([]);
+    await sql("update credentialing.workspace set lookups = $2 where id = $1", [ctx.workspaceId, LIMITS.lookups - 2]);
+    const answers = await Promise.all(Array.from({ length: 5 }, () => runChecks(ctx, caseId, "identity")));
+    expect(here.asked).toHaveLength(2);
+    expect(answers.filter((a) => !a.ok)).toHaveLength(3);
+    expect(answers.find((a) => !a.ok)).toMatchObject({ error: "This desk has asked the registry 60 times, and that is the most it can." });
+    expect((await file()).checks).toHaveLength(3);
   });
 
   it("does not ask for someone without the role", async () => {

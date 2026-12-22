@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { EMPTY, SAMPLE_DOCTORS, STATEMENT, STEPS, couldBeReal, formOf, jobText, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, withJobs, type Answers, type Problem, type StepId } from "@/domain/application";
+import { EMPTY, oneLine, SAMPLE_DOCTORS, STATEMENT, STEPS, couldBeReal, formOf, jobText, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, withJobs, type Answers, type Problem, type StepId } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
 import type { Job } from "@/domain/form";
 import { printForm } from "@/domain/form";
@@ -11,7 +11,7 @@ import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
 import type { Practitioner, SourceAnswer } from "@/domain/types";
 import { askRegistry } from "@/sources/registry";
-import { checkPassword, emailMark, findAccount, writeEvent, type Account, type Desk } from "./accounts";
+import { checkPassword, emailMark, findAccount, stillSignedIn, writeEvent, type Account, type Desk } from "./accounts";
 import type { Result } from "./commands";
 import { deskOf } from "./workspace";
 
@@ -70,10 +70,10 @@ async function change(db: Db, accountId: string, edit: (draft: Draft) => Pick<Dr
  * Saves the answers of one step. An answer with a problem is not saved, so a Social Security number typed into the
  * wrong box never reaches the database.
  */
-export async function saveStep(db: Db, accountId: string, step: StepId, typed: Partial<Record<keyof Answers, string>>, now = new Date()): Promise<Saved> {
+export async function saveStep(db: Db, accountId: string, step: StepId, typed: Partial<Record<Exclude<keyof Answers, "jobs">, string>>, now = new Date()): Promise<Saved> {
   const today = dayIn(now);
   const { fields } = STEPS.find((s) => s.id === step)!;
-  const given = Object.fromEntries(fields.filter((field) => typeof typed[field] === "string").map((field) => [field, typed[field]]));
+  const given = Object.fromEntries(fields.flatMap((field) => (field !== "jobs" && typeof typed[field] === "string" ? [[field, typed[field]]] : [])));
   let registry: RegistryNote | null = null;
   let known: Record<string, string> = {};
   if (step === "npi" && problemsIn("npi", tidy({ ...EMPTY, ...given }, today), today).length === 0) {
@@ -101,7 +101,7 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
       const good = [...problemsIn("you", { ...next, [field]: value }, today), ...problemsIn("place", { ...next, [field]: value }, today)].every((p) => p.field !== field);
       if (value && good && (another || next[field] === "")) next[field] = value;
     }
-    return { answers: next, registry: problems.length === 0 ? registry : draft.registry };
+    return { answers: tidy(next, today), registry: problems.length === 0 ? registry : draft.registry };
   });
   return problems.length > 0 ? { ok: false, problems } : { ok: true, next: openStep(after.answers, today) };
 }
@@ -146,8 +146,8 @@ export async function fillInSample(db: Db, accountId: string, now = new Date()):
   await change(db, accountId, () => ({ answers: sampleAnswers(dayIn(now), unused), registry: null }));
 }
 
-/** A mark of what the applicant has in front of them. If the answers change in another tab, it no longer fits. */
-export const shownMark = (answers: Answers) => sha256([STATEMENT, answers]);
+/** A mark of what the applicant has in front of them. If an answer or the wording changes in the meantime, it no longer fits. */
+export const shownMark = (answers: Answers) => sha256([STATEMENT, answers, printForm(formOf(answers, null))]);
 
 export interface Signing {
   typedName: string;
@@ -163,13 +163,14 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
   const account = await findAccount(desk);
   if (!account) return SIGNED_OUT as { ok: false; error: string };
   const today = dayIn(now);
+  const typedName = oneLine(input.typedName);
   const refused = (draft: Draft): string | null => {
     if (!draft.started) return "There is nothing here to sign. You may have sent it already.";
     const open = openStep(draft.answers, today);
     if (open) return `One question is still open: ${STEPS.find((s) => s.id === open)!.title}.`;
     if (shownMark(draft.answers) !== input.shown) return "Your answers changed after this page was opened. Look them over again.";
     if (!input.agreed) return "Tick the box first. It says that you agree to sign here.";
-    if (!sameName(input.typedName, draft.answers.name)) return `Type your name as it is on the application: ${draft.answers.name}.`;
+    if (!sameName(typedName, draft.answers.name)) return `Type your name as it is on the application: ${draft.answers.name}.`;
     return null;
   };
   const before = refused(await loadDraft(desk.db, account.id));
@@ -180,6 +181,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
   await writeEvent(desk.db, "password_confirmed", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark, about: entered.tried });
 
   return desk.db.transaction(async (tx) => {
+    if (!(await stillSignedIn(tx, account))) return SIGNED_OUT as { ok: false; error: string };
     const [row] = await tx.query<DraftRow>("select answers, registry from credentialing.application_draft where account_id = $1 for update", [account.id]);
     const draft = draftOf(row);
     const problem = refused(draft);
@@ -188,7 +190,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
     if (sent >= MOST.applications) return { ok: false, error: `One account can send ${MOST.applications} applications here, and you have.` };
     const ws = await deskOf(tx, account.id);
     if (await alreadySent(tx, account.id, draft.answers.npi)) return { ok: false, error: ALREADY_SENT };
-    const caseId = await receive(tx, ws, account, draft, input.typedName.trim(), desk.addressMark, now);
+    const caseId = await receive(tx, ws, account, draft, typedName, desk.addressMark, now);
     await tx.query("delete from credentialing.application_draft where account_id = $1", [account.id]);
     return { ok: true, caseId };
   });

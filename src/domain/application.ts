@@ -211,22 +211,28 @@ export const STATEMENT = {
   agrees: "I agree to sign on this screen instead of on paper. My typed name counts as my signature.",
 } as const;
 
-/** Characters that take no room on the screen. Nobody can check or sign what they cannot see. */
-const visible = (text: string) => text.replace(/\p{Cf}/gu, "");
+/** Without the characters that show nothing. Nobody can check or sign what they cannot see. */
+const visible = (text: string) => text.replace(/[\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/gu, "");
+/** The form puts two spaces between a question and its answer. A wide gap in a note could pass for that. */
+const spaced = (text: string) => visible(text).replace(/\p{Zs}+/gu, " ").trim();
+export const oneLine = (text: string) => spaced(text.replace(/[\p{Cc}\u2028\u2029]+/gu, " "));
 
-/** Titles, accents, case and punctuation do not make it another name. */
+const TITLE = "(?:m\\.?d|d\\.?o|c?np|aprn|fnp|dnp|ph\\.?d)\\.?";
+const TITLES = new RegExp(`,\\s*${TITLE}(?:[\\s,-]+${TITLE})*$`);
+/** A title after a comma, accents, case and punctuation do not make it another name. Anything else does. */
 const plainName = (name: string) =>
-  visible(name).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/,.*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-export const sameName = (typed: string, name: string) => plainName(typed) !== "" && plainName(typed) === plainName(name);
+  visible(name).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(TITLES, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** What people write names with. A name on the form that has something else in it can be typed exactly as it is. */
+const NAME = /^[\p{L}\p{M}\p{Pd} .,'\u2018\u2019()]{1,120}$/u;
+export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && plainName(typed) !== "" && plainName(typed) === plainName(name);
 
 /**
- * The answers as they are stored: on one line, without loose spaces or characters nobody can see, and without a note that no question asks for any
- * more. A note left behind by a changed answer would be stored without ever being checked.
+ * The answers as they are stored: without wide gaps or characters nobody can see, and without a note that no question
+ * asks for any more. A note left behind by a changed answer would be stored without ever being checked.
  */
 export function tidy(answers: Answers, today: string): Answers {
-  const oneLine = (text: string) => visible(text).replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(/ {2,}/g, " ").trim();
-  const tidied = { ...answers, jobs: answers.jobs.map((job) => ({ ...job, place: visible(job.place).trim() })).sort((a, b) => `${b.to}${b.from}`.localeCompare(`${a.to}${a.from}`)) };
-  for (const field of ["npi", "name", "otherName", "specialty", "clinic", "city"] as const) tidied[field] = visible(answers[field]).trim();
+  const tidied = { ...answers, jobs: answers.jobs.map((job) => ({ ...job, place: spaced(job.place) })).sort((a, b) => `${b.to}${b.from}`.localeCompare(`${a.to}${a.from}`)) };
+  for (const field of ["npi", "name", "otherName", "specialty", "clinic", "city"] as const) tidied[field] = spaced(answers[field]);
   tidied.npi = tidied.npi.replace(/[\s-]/g, "");
   for (const field of ["discipline", "privileges", "felony", "limits", "drugs"] as const) {
     tidied[`${field}Note`] = answers[field] === "yes" ? oneLine(answers[`${field}Note`]) : "";

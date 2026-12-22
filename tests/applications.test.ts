@@ -53,6 +53,14 @@ describe("saving", () => {
 });
 
 describe("the NPI registry", () => {
+  it("fills in nothing that nobody can see", async () => {
+    here.registry = () => person({ basic: { first_name: "DANA\u200b", last_name: "\u202eREED", credential: "MD", status: "A" } });
+    const dana = await someone();
+    expect(await dana.save("npi", { npi: REAL })).toMatchObject({ ok: true });
+    const { name } = await dana.draft();
+    expect(name).toMatch(/^dana reed$/i);
+  });
+
   it("fills in what it knows, in ordinary letters", async () => {
     const dana = await someone();
     expect(await dana.save("npi", { npi: REAL })).toEqual({ ok: true, next: "you" });

@@ -28,7 +28,7 @@ const layout = async (children: ReactNode) => {
   const { default: Layout } = await import("@/app/(account)/layout");
   return renderToStaticMarkup(await Layout({ children, params: Promise.resolve({}) }));
 };
-const DANA: Account = { id: "1", name: "Dana Whitfield", email: "dana@example.com", signedInAt: new Date() };
+const DANA: Account = { id: "1", name: "Dana Whitfield", email: "dana@example.com", signedInAt: new Date(), sessionId: "s1" };
 
 beforeEach(() => Object.assign(state, { open: true, account: null, activity: [] }));
 

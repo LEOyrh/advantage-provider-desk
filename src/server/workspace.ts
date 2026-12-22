@@ -19,6 +19,10 @@ export const LIMITS = {
   /** One office can share an address, so this leaves room for a full meeting. */
   fromOneAddressADay: 40,
   fromEveryoneAMinute: 60,
+  /** Questions from one desk to the real NPI registry. */
+  lookups: 60,
+  /** Lines in the log of one desk. Every change writes one, so this is also how much a desk can change. */
+  changes: 2000,
 } as const;
 
 export async function createWorkspace(db: Db, openedFrom: string | null): Promise<string> {
@@ -79,6 +83,17 @@ export async function createWorkspace(db: Db, openedFrom: string | null): Promis
  * with the table could try all four billion addresses in a few hours.
  */
 export const addressMark = (address: string, now = new Date()) => sha256([process.env.AUTH_SECRET || process.env.DATABASE_URL || process.env.POSTGRES_URL || "", now.toISOString().slice(0, 10), address]);
+
+/** Counts a question to the real registry. Counted before asking, so two at once cannot slip through. */
+export async function mayAskRegistry(db: Db, ws: string): Promise<boolean> {
+  const [{ lookups }] = await db.query<{ lookups: number }>("update credentialing.workspace set lookups = lookups + 1 where id = $1 returning lookups", [ws]);
+  return lookups <= LIMITS.lookups;
+}
+
+export async function mayChange(db: Db, ws: string): Promise<boolean> {
+  const [{ full }] = await db.query<{ full: boolean }>("select exists (select from credentialing.audit_event where workspace_id = $1 offset $2) as full", [ws, LIMITS.changes - 1]);
+  return !full;
+}
 
 /** Is there room for one more? One address opening them in a loop uses up its own share and nobody else's. */
 export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolean> {

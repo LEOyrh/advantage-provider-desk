@@ -20,7 +20,8 @@ What could go wrong, what stops it, and what is not protected yet.
 | An applicant opens someone else's file | The command and the page both compare the file with the signed-in person |
 | A visitor reaches another visitor's copy | A random 122-bit id in a cookie that scripts cannot read, and every key carries it |
 | Someone opens your application | A desk that belongs to an account opens only for that account. The id in the cookie is not enough |
-| Someone signs for you on a computer you left open | Signing asks for the password again, and guesses count like any others |
+| Someone signs for you on a computer you left open | Signing asks for the password again, and guesses count like any others. A sign-out or a new password stops a signature that is under way |
+| Someone at the plan misreads an answer on purpose | What you typed cannot be read again. On paper, the quote has to hold the question and its own answer, and no other. Their name is on it |
 | Someone changes what you signed | The database refuses. The receipt makes the hash again each time it opens |
 | The prototype says something false about a real doctor | A number that can belong to a real person goes to the real NPI registry, and to no simulated source |
 | Someone guesses a password | Ten wrong guesses in 15 minutes. A hundred in a row, then only a new password helps. [Accounts](accounts.md#the-rules) |
@@ -28,11 +29,12 @@ What could go wrong, what stops it, and what is not protected yet.
 | Someone asks which emails have accounts | The same answer either way. Only the inbox's owner learns more |
 | A form is tampered with | Every field is checked for type, length and allowed values |
 | Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |
+| Someone keeps the real registry busy, or fills the database | 60 questions and 2,000 changes for each desk |
 | Someone opens hundreds of demo copies | Limits for each address, each minute, and in total. Starting over counts too. One in use is never taken away, so with 400 in use nobody new gets in |
 
 ## Sensitive data
 
-**Social Security numbers.** The system has no place for one. People record that they compared it, and how. Anything they type that looks like one is refused, whatever the spacing. One split up by words would get through.
+**Social Security numbers.** The system has no place for one. People record that they compared it, and how. Anything they type that looks like one is refused, whatever the spacing, the grouping or the script. One split up by words would get through.
 
 **Data Bank reports.** Federal law limits each to the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The page says only that a report exists, or that the name on it differs. Opening it is logged. The system never copies its content to the model, the applicant, compliance staff, the log, or the evidence saved with a decision. That record holds a hash of the report instead, so a change would still show. What a reviewer types is up to them: a reason for settling goes into the log, and a reason for declining goes to the applicant.
 

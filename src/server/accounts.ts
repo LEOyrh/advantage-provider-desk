@@ -4,6 +4,7 @@ import { isPasswordCompromised } from "better-auth/plugins";
 import { jwtVerify } from "jose";
 import { z } from "zod";
 import type { Db } from "@/db/client";
+import { hasSsn } from "@/domain/ssn";
 import { RULES, type Auth } from "./auth";
 import type { Result } from "./commands";
 import type { Email } from "./email";
@@ -36,6 +37,7 @@ export interface Account {
   name: string;
   email: string;
   signedInAt: Date;
+  sessionId: string;
 }
 
 export interface Desk {
@@ -226,6 +228,7 @@ export async function signUp(desk: Desk, input: { name: string; email: string; p
   const email = input.email.trim().toLowerCase();
   if (!name) return refusal("Enter your name.");
   if (name.length > 200) return refusal("That name is too long. Use at most 200 characters.");
+  if (hasSsn(name)) return refusal("This looks like a Social Security number. Enter your name only.");
   if (!z.email().max(254).safeParse(email).success) return refusal("That does not look like an email address.");
   const problem = await problemWith(input.password);
   if (problem) return refusal(problem);
@@ -367,8 +370,12 @@ export async function findAccount(desk: Desk): Promise<Account | null> {
     if (gone.length > 0) await writeEvent(desk.db, "timed_out", { account: found.user.id, mark: emailMark(desk.secret, found.user.email) });
     return null;
   }
-  return { id: found.user.id, name: found.user.name, email: found.user.email, signedInAt: found.session.createdAt };
+  return { id: found.user.id, name: found.user.name, email: found.user.email, signedInAt: found.session.createdAt, sessionId: id };
 }
+
+/** Asked inside a change, this also keeps a sign-out, a new password or a deleted account waiting until the change is done. */
+export const stillSignedIn = async (tx: Db, { sessionId }: Account) =>
+  (await tx.query("select 1 from credentialing.account a join credentialing.account_session s on s.account_id = a.id where s.id = $1 for key share", [sessionId])).length > 0;
 
 /**
  * What happened on this account, newest first, and nothing from an earlier account with the same email. What a stranger

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { isGrounded } from "@/domain/ground";
+import { fits } from "@/domain/fields";
+import { datesIn, isGrounded } from "@/domain/ground";
 import { REQUIREMENTS } from "@/domain/policy";
 import { checkReadings, fieldsFor, userPrompt } from "@/extraction/extract";
 import recorded from "@/extraction/recorded.json";
@@ -37,6 +38,52 @@ describe("the quote check", () => {
   it("wants the same yes or no", () => {
     expect(isGrounded("Any discipline?  No", { value: "yes", quote: "Any discipline?  No" })).toBe(false);
     expect(isGrounded("Any discipline?  No", { value: "no", quote: "Any discipline?  No" })).toBe(true);
+  });
+});
+
+describe("a value and the words in front of it", () => {
+  /** Everything on the page that could be passed off as the value of a field. */
+  const candidates = (body: string) => ["yes", "no", ...datesIn(body), ...(body.match(/\$[\d,]+/g) ?? []), ...(body.match(/\b[A-Z]{2}\b/g) ?? [])];
+  const FREE = new Set(["full_name", "legal_name", "npi", "license_number", "program", "certified_specialty", "dea_number", "registration_number", "insured_name", "covered_employer", "coverage_basis", "job", "owner", "ccn", "accreditor", "survey_result"]);
+
+  it("lets no quote, however long, show anything but what the document says", () => {
+    let accepted = 0;
+    for (const paper of ALL_PAPERS) {
+      const lines = paper.body.split("\n");
+      const quotes = lines.flatMap((_, from) => lines.slice(from).map((_, more) => lines.slice(from, from + more + 1).join("\n")));
+      for (const field of fieldsFor(paper.kind).filter((f) => !FREE.has(f))) {
+        const shown = new Set(candidates(paper.body).filter((value) => quotes.some((quote) => fits(field, { value, quote }) && isGrounded(paper.body, { value, quote }))));
+        expect([...shown], `${paper.key} ${field}`).toEqual([paper.truth[field]]);
+        accepted += 1;
+      }
+    }
+    expect(accepted).toBeGreaterThan(90);
+  });
+  it("holds for a quote that starts or ends in the middle of a line", () => {
+    const paper = ALL_PAPERS.find((p) => p.key === "fenwick/application")!;
+    const all = paper.body.split(/(?<=\s)(?=\S)/);
+    const questions = all.findIndex((word) => word.startsWith("3.1"));
+    const words = all.slice(questions, questions + 130);
+    expect(words.join("")).toContain("3.7");
+    for (const field of ["board_certified", "prescribes_controlled", "discipline_disclosed", "privileges_lost", "felony", "work_limits", "illegal_drugs"]) {
+      const wrong = paper.truth[field] === "yes" ? "no" : "yes";
+      let right = 0;
+      for (let from = 0; from < words.length; from++) {
+        for (let to = from + 1; to <= words.length; to++) {
+          const quote = words.slice(from, to).join("");
+          if (fits(field, { value: wrong, quote })) throw new Error(`${field} as ${wrong}: ${quote}`);
+          if (fits(field, { value: String(paper.truth[field]), quote })) right += 1;
+        }
+      }
+      expect(right, field).toBeGreaterThan(0);
+    }
+  });
+  it("takes everything the model copied right", () => {
+    for (const paper of ALL_PAPERS) {
+      for (const reading of checkReadings(paper.kind, paper.body, { readings: (recorded.readings as Record<string, { field: string; value: string; quote: string }[]>)[paper.key] ?? [] })) {
+        if (reading.grounded) expect(fits(reading.field, reading), `${paper.key} ${reading.field}: ${reading.quote}`).toBe(true);
+      }
+    }
   });
 });
 
