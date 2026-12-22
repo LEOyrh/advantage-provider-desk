@@ -16,7 +16,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | Command | What it does | Takes about |
 |---|---|---|
 | `npm run dev` | Starts the app on your computer | |
-| `npm test` | Rules, commands, database guards and these docs, against a real Postgres | 5 seconds |
+| `npm test` | Rules, commands, accounts, database guards and these docs, against a real Postgres | 10 seconds |
 | `npm run typecheck` | Checks types | 10 seconds |
 | `npm run lint` | Checks style and common mistakes | 10 seconds |
 | `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 1 to 2 minutes |
@@ -30,8 +30,13 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | Variable | Needed | What it does |
 |---|---|---|
 | `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |
+| `AUTH_SECRET` | Only when hosted | Signs cookies and links. Any 32 random characters or more. Changing it signs everyone out and resets the count of tries |
+| `RESEND_API_KEY` | Only when hosted | Sends the emails. A key that can only send, for one domain, is enough |
+| `SITE_URL` | No | Where links in emails point on your own computer. `http://localhost:3000` if not set |
 
-Vercel adds a few of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYMENT_ID`. The [release script](engineering/deploying.md) uses them to record each deployment. There are no API keys, because the public site makes no AI calls.
+Without the secret or the email key, a hosted site says that accounts are not open yet. On your own computer, emails are printed in the terminal.
+
+Vercel adds a few of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYMENT_ID`. The [release script](engineering/deploying.md) uses them to record each deployment. There is no key for an AI model, because the public site makes no AI calls.
 
 ## Where things are
 

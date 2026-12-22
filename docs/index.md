@@ -40,4 +40,4 @@ A missing mark is work left to do. A file with one missing cannot be approved.
 - **Made up:** every person, clinic and document. The NPI numbers fail the official check digit, so they cannot belong to anyone.
 - **Simulated:** the answers from boards and federal lists. They sit behind [one function](../src/sources/index.ts) that a real connection would replace.
 
-> This is a prototype. It has no sign-in, and it must not hold real provider data.
+> This is a prototype. Applicants can make an account, staff cannot yet, and it must not hold real provider data.

@@ -11,6 +11,8 @@ export type Row = Record<string, unknown>;
 
 export interface Db {
   query<T = Row>(sql: string, params?: unknown[]): Promise<T[]>;
+  /** Like query, and says how many rows it changed. */
+  execute(sql: string, params?: unknown[]): Promise<{ rows: Row[]; changed: number }>;
   /** Everything inside succeeds together or not at all. */
   transaction<T>(work: (db: Db) => Promise<T>): Promise<T>;
   /** Several statements at once, no parameters. Migrations only. */
@@ -25,6 +27,10 @@ async function openHosted(url: string): Promise<Db> {
   const sql = postgres(url, { prepare: false, max: 5, idle_timeout: 20, onnotice: () => {} });
   const wrap = (run: { unsafe: typeof sql.unsafe }, transaction: Db["transaction"]): Db => ({
     query: async <T>(text: string, params: unknown[] = []) => (await run.unsafe(text, params as never[])) as unknown as T[],
+    execute: async (text, params = []) => {
+      const rows = await run.unsafe(text, params as never[]);
+      return { rows: [...rows], changed: rows.count };
+    },
     script: async (text) => {
       await run.unsafe(text);
     },
@@ -45,6 +51,10 @@ export async function openEmbedded(folder?: string): Promise<Db> {
   type Runner = Pick<typeof lite, "query" | "exec">;
   const wrap = (run: Runner, transaction: Db["transaction"]): Db => ({
     query: async <T>(text: string, params: unknown[] = []) => (await run.query<T>(text, params)).rows,
+    execute: async (text, params = []) => {
+      const { rows, affectedRows } = await run.query<Row>(text, params);
+      return { rows, changed: affectedRows ?? 0 };
+    },
     script: async (text) => {
       await run.exec(text);
     },

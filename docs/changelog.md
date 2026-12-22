@@ -2,6 +2,38 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.4.0
+
+December 22, 2026
+
+**Added**
+
+- [Accounts](architecture/accounts.md) for applicants: sign up, confirm an email, sign in, reset a password, see recent activity, delete the account.
+- Limits on guesses and on emails, a check against leaked passwords, and a sign-out after 30 minutes without use.
+- A log of every sign-in and every refused try. Like the log of a file, nobody can edit it.
+- The old web address sends visitors to the new one.
+
+**Fixed before it went live**
+
+Two reviewers who had not written the code went through it, one to break in and one to check the tests and these pages. Among what they found:
+
+- Someone could sign up with your email, sign in, and learn from the answer whether you had an account.
+- Someone could use up your reset emails as well as your guesses, and keep you out.
+- A sign-in that was under way when the password changed stayed signed in.
+- The library kept which browser each person uses, and these pages said it did not.
+- One person could use up the day's emails for everyone by asking for resets that went nowhere.
+- A code that resets a password would have shown up in the host's request log.
+- No test would have noticed a change to any of the limits. Now each number is written down in a test.
+
+**Kept**
+
+- The demo needs no account and works as before.
+
+**Not yet**
+
+- An account cannot send an application. That is [the next step](roadmap.md).
+- Staff have no accounts, and there is no second step at sign-in.
+
 ## 0.3.1
 
 December 22, 2026

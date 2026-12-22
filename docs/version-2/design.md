@@ -1,6 +1,6 @@
 # Version 2 design
 
-> Designed, not built. This page is the plan for taking the prototype to something a plan could pilot. The [changelog](../changelog.md) says what has shipped.
+> Mostly designed, not built. Accounts for applicants [are built](../architecture/accounts.md). This page is the plan for taking the prototype to something a plan could pilot. The [changelog](../changelog.md) says what has shipped.
 
 Version 1 answers one question: can AI do the reading while people keep the decisions? Version 2 answers the next one: would a doctor and a coordinator use it on a normal Tuesday?
 
@@ -60,7 +60,9 @@ What the applicant confirms is still only a claim. The source confirms it, and a
 
 Federal guidance ([NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)) says a code sent by email does not count as a second step, so email is used to confirm an address and to recover an account, and not as the second step.
 
-Two parts are ours to write and test. Better Auth documents no limit on idle time, and by default its second step covers password sign-ins only.
+**Built so far:** applicants sign up and sign in with a password. [How it works](../architecture/accounts.md). Passkeys, authenticator codes and everything for staff come next.
+
+Two parts are ours to write and test. Better Auth documents no limit on idle time, and by default its second step covers password sign-ins only. The first is done.
 
 A plan with its own sign-in for staff would connect it here instead.
 

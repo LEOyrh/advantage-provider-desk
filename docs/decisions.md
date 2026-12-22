@@ -64,6 +64,12 @@ No queue, no workflow engine, no microservices. Actions, rules and pages sit in 
 
 **Cost:** source checks run while the user waits. Real sources are slow, so a real version needs background jobs. They are part of [version 2](version-2/design.md#order-of-work).
 
+### 11. Accounts in our own database
+
+A [library](https://better-auth.com) inside the app hashes passwords and makes sessions. The users stay in the same Postgres as everything else, so no other company holds the list and there is no second bill.
+
+**Cost:** the limits on guesses, the idle sign-out and the log are ours to write and to keep right. A hosted service brings its own. A plan with its own sign-in would use that for staff.
+
 ## Assumptions
 
 | Assumption | Why it matters | Who can confirm it |
@@ -84,7 +90,7 @@ No queue, no workflow engine, no microservices. Actions, rules and pages sit in 
 | Site visits by the plan | They can stand in for a lapsed accreditation, and need their own form and visitor | One more kind of evidence on the accreditation line |
 | Closing a file nobody finishes | An applicant who never answers, or withdraws, stays in the queue | An end state that is not a decision, with its own notice |
 | The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
-| Sign-in | The demo lets you act as anyone, which shows the roles better. Real use needs it first | [Accounts](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
+| Sign-in for staff | The demo lets you act as anyone, which shows the roles better. Real use needs it first | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
 | Live source checks | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
 | Live AI calls on the public site | An open page that spends money on every visit is a bad idea. The recorded output is real, mistakes included | Call the same [extract.ts](../src/extraction/extract.ts) when a document arrives |
 | Uploading and scanning documents | Text samples were enough to test the reading and checking | [Storage, virus scanning, text recognition](version-2/design.md#reading-real-documents), and quotes tied to a spot on the page |

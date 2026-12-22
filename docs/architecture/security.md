@@ -19,6 +19,9 @@ What could go wrong, what stops it, and what is not protected yet.
 | Two people act at once | The file is locked for the length of the change. A second signature is refused |
 | An applicant opens someone else's file | The command and the page both compare the file with the signed-in person |
 | A visitor reaches another visitor's copy | A random 122-bit id in a cookie that scripts cannot read, and every key carries it |
+| Someone guesses a password | Ten wrong guesses in 15 minutes. A hundred in a row, then only a new password helps. [Accounts](accounts.md#the-rules) |
+| Someone signs up as you | The link in your inbox and the password are both needed |
+| Someone asks which emails have accounts | The same answer either way. Only the inbox's owner learns more |
 | A form is tampered with | Every field is checked for type, length and allowed values |
 | Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |
 | Someone opens hundreds of demo copies | Limits for each address, each minute, and in total. Starting over counts too. One in use is never taken away, so with 400 in use nobody new gets in |
@@ -29,7 +32,9 @@ What could go wrong, what stops it, and what is not protected yet.
 
 **Data Bank reports.** Federal law limits each to the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The page says only that a report exists, or that the name on it differs. Opening it is logged. The system never copies its content to the model, the applicant, compliance staff, the log, or the evidence saved with a decision. That record holds a hash of the report instead, so a change would still show. What a reviewer types is up to them: a reason for settling goes into the log, and a reason for declining goes to the applicant.
 
-**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The same address gives a different hash the next day.
+**Accounts.** A name, an email and a hash of the password, until the person deletes them. [What is kept](accounts.md#what-is-kept). The forms ask people not to enter license numbers or health information.
+
+**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The log of sign-ins keeps such a hash too, and that one stays. The same address gives a different hash the next day.
 
 ## Where each rule is enforced
 
@@ -62,7 +67,7 @@ It catches a change to any one of them, even by someone who went around the app.
 
 ## The log
 
-Every change writes one line in the same transaction: who, what, when, on which file and why. Opening a Data Bank result is logged too. Lines cannot be edited. NCQA names false dates, and crediting a check to someone who did not do it, as violations, so the log keeps both the working date and the moment the row was written.
+Every change writes one line in the same transaction: who, what, when, on which file and why. Opening a Data Bank result is logged too. Sign-ins have [their own log](accounts.md#what-is-kept). Lines cannot be edited. NCQA names false dates, and crediting a check to someone who did not do it, as violations, so the log keeps both the working date and the moment the row was written.
 
 ## In the browser
 
@@ -72,7 +77,8 @@ Pages send a content security policy, `nosniff`, a same-origin referrer policy, 
 
 | Gap | Why it is open | Before real data |
 |---|---|---|
-| No sign-in | The demo lets you act as anyone | [Accounts](../version-2/design.md#accounts) |
+| Staff cannot sign in | Applicants can. The demo lets you act as anyone | [Invitations](../version-2/design.md#accounts), always with a second step |
+| A password is the only step | It is the first version | A passkey or a code from an app |
 | No alerts | Nobody is on call for a demo | [Admin log and alerts](../version-2/design.md#logging-and-alerts) |
 | The database owner can switch off triggers | One database login does everything | A second login for the app that cannot change tables |
 | The log can be deleted with the database | One copy | Copy it to separate storage that only accepts new lines |

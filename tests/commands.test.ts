@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles, loadMemberships, loadRuns } from "@/db/load";
 import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
@@ -341,6 +341,13 @@ describe("room for every visitor", () => {
   it("does not store the address", () => {
     expect(addressMark("203.0.113.7")).not.toContain("203");
     expect(addressMark("203.0.113.7")).not.toBe(addressMark("203.0.113.8"));
+    const marks = ["AUTH_SECRET", "DATABASE_URL", "POSTGRES_URL"].map((name) => {
+      vi.stubEnv(name, `only in ${name}`);
+      const mark = addressMark("203.0.113.7");
+      vi.unstubAllEnvs();
+      return mark;
+    });
+    expect(new Set([...marks, addressMark("203.0.113.7")]).size).toBe(4); // any of the three makes it secret
   });
   it("treats a made-up cookie as no visitor", async () => {
     for (const id of ["-".repeat(36), "x", "", undefined]) expect(await findWorkspace(db, id)).toBeNull();
