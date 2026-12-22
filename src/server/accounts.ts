@@ -1,32 +1,34 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { createHmac } from "node:crypto";
 import { isPasswordCompromised } from "better-auth/plugins";
-import { decodeJwt } from "jose";
+import { jwtVerify } from "jose";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { RULES, type Auth } from "./auth";
 import type { Result } from "./commands";
+import type { Email } from "./email";
 
 /**
  * What an account may do, around the sign-in library: how many guesses someone gets, when they are signed out, and a
- * line in the log for each. Nothing here says whether an email has an account, because that alone tells a stranger
- * something.
+ * line in the log for each. Nothing here tells a stranger whether an email has an account.
  */
 
 export const LIMITS = {
-  /** Guesses at one account before it has to rest. */
+  /** Wrong guesses at one account, and tries from one address, in any 15 minutes. An office shares an address. */
   triesPerAccount: 10,
-  /** An office shares an address, so it gets more. */
   triesPerAddress: 50,
-  restMinutes: 15,
+  windowMinutes: 15,
   /** NIST SP 800-63B-4 stops at 100 wrong in a row. After that only a new password helps. */
   wrongInARow: 100,
-  /** Emails asked for by one address, or sent to one person, in an hour. */
+  /** Emails of one kind: to one person in an hour, and asked for from one address in a day. */
+  mailPerPerson: 3,
   mailPerAddress: 10,
-  mailPerPerson: 4,
-  /** The email service stops at 100 a day. This leaves some for people who are already signed up. */
-  mailPerDay: 90,
+  /** The email service stops at 100 a day. Sign-ups stop earlier, so people who have an account can still get in. */
+  mailADay: 90,
+  signUpMailADay: 60,
   leakCheckSeconds: 5,
+  /** Someone who never confirms their email is forgotten after this. */
+  unconfirmedDays: 7,
 } as const;
 
 export interface Account {
@@ -44,22 +46,40 @@ export interface Desk {
   addressMark: string | null;
   /** The visitor's cookies, for finding their session. */
   headers: Headers;
+  /** Finishes work after the page has been answered. How long an answer takes then says nothing about who has an account. */
+  later: (work: Promise<unknown>) => void;
 }
 
-type Mail = "sign_up_asked" | "link_asked" | "reset_asked";
-type Event = Mail | "mail_refused" | "confirmed" | "sign_in_tried" | "try_refused" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "deleted";
+type Ask = "sign_up_asked" | "link_asked" | "reset_asked";
+type Event = Ask | "mail_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "deleted";
+/** What the account page can show. A try that nothing came of was a wrong password. */
+export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "deleted"> | "wrong_password";
 
 export const emailMark = (secret: string, email: string) => createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex");
 
-export const writeEvent = (db: Db, what: Event, { accountId = null, email = null, address = null }: { accountId?: string | null; email?: string | null; address?: string | null }) =>
-  db.query("insert into credentialing.account_event (what, account_id, email_mark, address_mark) values ($1, $2, $3, $4)", [what, accountId, email, address]);
+/** `about` is the try or the request that this came of. Returns the number of the new line. */
+export async function writeEvent(
+  db: Db,
+  what: Event,
+  { account = null, mark = null, address = null, about = null }: { account?: string | null; mark?: string | null; address?: string | null; about?: string | null },
+): Promise<string> {
+  const [line] = await db.query<{ id: string }>(
+    "insert into credentialing.account_event (what, account_id, email_mark, address_mark, about) values ($1, $2, $3, $4, $5::bigint) returning id::text as id",
+    [what, account, mark, address, about],
+  );
+  return line.id;
+}
 
 const refusal = (error: string): Result => ({ ok: false, error });
 const done = (message = ""): Result => ({ ok: true, message });
-const REST = refusal(`Too many tries. Wait ${LIMITS.restMinutes} minutes, or reset your password.`);
-const BUSY = refusal("We cannot send more emails right now. Try again in an hour.");
-const WRONG = refusal("That email and password do not match.");
-const OLD_LINK = refusal("This link is too old or was already used. Ask for a new one.");
+const REST = refusal(`Too many tries. Wait ${LIMITS.windowMinutes} minutes, or reset your password.`);
+const LOCKED = refusal("Too many wrong tries. Reset your password to get back in.");
+const BUSY = refusal("Too many emails were asked for from where you are. Try again tomorrow.");
+const BUSY_TODAY = refusal("We cannot send more emails today. Try again tomorrow.");
+/** One answer for a wrong password and for an unconfirmed email. The second alone would say the email was free. */
+const WRONG = refusal("That did not work. Either the email and password do not match, or the email is not confirmed yet. Check your inbox for a link.");
+const NOT_YOURS = refusal("That is not the password this account was made with. Try again, or sign up again to start over.");
+const OLD_LINK = refusal("This link is too old or was already used.");
 
 /** The code the library gives for a refusal, or a rethrow when it was not a refusal at all. */
 function codeOf(error: unknown): string {
@@ -69,45 +89,116 @@ function codeOf(error: unknown): string {
 }
 
 /**
- * The try is written down before it is counted, so a hundred at once are all counted. A refused one is taken off again:
- * its password was never looked at, and otherwise anyone could lock an account for good in a second.
+ * Counts one try. It is written down before it is counted, so a hundred at once are all counted. A refused one stops
+ * counting: nobody looked at its password, and otherwise anyone could lock an account for good in a second. Someone who
+ * is already over the limit is refused without a line, so nobody can fill the database by knocking.
  */
-async function mayTry(desk: Desk, mark: string): Promise<boolean> {
-  await writeEvent(desk.db, "sign_in_tried", { email: mark, address: desk.addressMark });
-  const [n] = await desk.db.query<{ account: number; address: number; wrong: number }>(
-    `with last as (select coalesce(max(id), 0) as entered from credentialing.account_event where email_mark = $1 and what in ('signed_in', 'password_changed')),
-     try as (
-       select id, at, email_mark, address_mark, case what when 'try_refused' then -1 else 1 end as n
-       from credentialing.account_event where what in ('sign_in_tried', 'try_refused') and (email_mark = $1 or address_mark = $2)
-     )
-     select coalesce(sum(n) filter (where email_mark = $1 and id > entered and at > now() - make_interval(mins => $3::int)), 0)::int as account,
-            coalesce(sum(n) filter (where address_mark = $2 and at > now() - make_interval(mins => $3::int)), 0)::int as address,
-            coalesce(sum(n) filter (where email_mark = $1 and id > entered), 0)::int as wrong
-     from try, last`,
-    [mark, desk.addressMark, LIMITS.restMinutes],
-  );
-  if (n.account <= LIMITS.triesPerAccount && n.address <= LIMITS.triesPerAddress && n.wrong <= LIMITS.wrongInARow) return true;
-  await writeEvent(desk.db, "try_refused", { email: mark, address: desk.addressMark });
-  return false;
+async function countTry(desk: Desk, mark: string): Promise<{ tried: string; stop: Result | null }> {
+  const over = (account: number, address: number, wrong: number) =>
+    wrong > LIMITS.wrongInARow ? LOCKED : account > LIMITS.triesPerAccount || address > LIMITS.triesPerAddress ? REST : null;
+  const before = await tries(desk, mark);
+  const already = over(before.accountLines, before.addressLines, before.wrong + 1);
+  if (already) return { tried: "", stop: already };
+  const tried = await writeEvent(desk.db, "sign_in_tried", { mark, address: desk.addressMark });
+  const now = await tries(desk, mark);
+  const stop = over(now.account, now.address, now.wrong);
+  if (stop) await writeEvent(desk.db, "refused", { mark, address: desk.addressMark, about: tried });
+  return { tried, stop };
 }
 
-/** Anything that sends an email goes through here, so nobody can use the site to fill someone's inbox. Counted like tries. */
-async function mayMail(desk: Desk, what: Mail, mark: string): Promise<boolean> {
-  await writeEvent(desk.db, what, { email: mark, address: desk.addressMark });
-  const [n] = await desk.db.query<{ person: number; address: number; everyone: number }>(
-    `with mail as (
-       select at, email_mark, address_mark, case what when 'mail_refused' then -1 else 1 end as n
-       from credentialing.account_event where what in ('sign_up_asked', 'link_asked', 'reset_asked', 'mail_refused') and at > now() - interval '1 day'
+interface Tries {
+  /** In the last 15 minutes, without the refused ones and with them. */
+  account: number;
+  accountLines: number;
+  address: number;
+  addressLines: number;
+  /** Since someone last got in or changed the password. */
+  wrong: number;
+}
+
+async function tries({ db, addressMark }: Desk, mark: string): Promise<Tries> {
+  const [n] = await db.query<Tries>(
+    `with entered as (select coalesce(max(id), 0) as last from credentialing.account_event where email_mark = $1 and what in ('signed_in', 'password_changed')),
+     try as (
+       select email_mark = $1 and id > last as mine, address_mark = $2 as here, at > now() - make_interval(mins => $3::int) as recent,
+              exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused') as refused
+       from credentialing.account_event line, entered
+       where what = 'sign_in_tried' and (email_mark = $1 and id > last or address_mark = $2)
      )
-     select coalesce(sum(n) filter (where email_mark = $1 and at > now() - interval '1 hour'), 0)::int as person,
-            coalesce(sum(n) filter (where address_mark = $2 and at > now() - interval '1 hour'), 0)::int as address,
-            coalesce(sum(n), 0)::int as everyone
-     from mail`,
-    [mark, desk.addressMark],
+     select count(*) filter (where mine and recent and not refused)::int as account, count(*) filter (where mine and recent)::int as "accountLines",
+            count(*) filter (where here and recent and not refused)::int as address, count(*) filter (where here and recent)::int as "addressLines",
+            count(*) filter (where mine and not refused)::int as wrong
+     from try`,
+    [mark, addressMark, LIMITS.windowMinutes],
   );
-  if (n.person <= LIMITS.mailPerPerson && n.address <= LIMITS.mailPerAddress && n.everyone <= LIMITS.mailPerDay) return true;
-  await writeEvent(desk.db, "mail_refused", { email: mark, address: desk.addressMark });
-  return false;
+  return n;
+}
+
+/**
+ * Counts one request for an email, the same way. "enough" means this person got several in the last hour. The links in
+ * them still work, so the answer stays the same and nothing more goes out: nobody can fill an inbox, and nobody can keep
+ * its owner from getting a link either. Each kind has its own count. With one count for all, the number of sign-ups left
+ * would tell whether a new link was sent, and that would tell whether the email was free.
+ */
+async function countMail(desk: Desk, what: Ask, mark: string, about: string | null = null): Promise<"send" | "enough" | Result> {
+  const verdict = (person: number, address: number, sent: number) =>
+    address > LIMITS.mailPerAddress
+      ? BUSY
+      : sent >= (what === "sign_up_asked" ? LIMITS.signUpMailADay : LIMITS.mailADay)
+        ? BUSY_TODAY
+        : person > LIMITS.mailPerPerson
+          ? "enough"
+          : "send";
+  const before = await mails(desk, what, mark);
+  const already = verdict(before.personLines, before.addressLines, before.sent);
+  if (already !== "send") return already;
+  const asked = await writeEvent(desk.db, what, { mark, address: desk.addressMark, about });
+  const now = await mails(desk, what, mark);
+  const answer = verdict(now.person, now.address, now.sent);
+  if (answer !== "send") await writeEvent(desk.db, "refused", { mark, address: desk.addressMark, about: asked });
+  return answer;
+}
+
+interface Mails {
+  /** To this person in the last hour, or since they changed their password. Without the refused ones and with them. */
+  person: number;
+  personLines: number;
+  /** Asked for from this address in a day. */
+  address: number;
+  addressLines: number;
+  /** Everything that went out in a day. */
+  sent: number;
+}
+
+async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promise<Mails> {
+  const [n] = await db.query<Mails>(
+    `with changed as (select coalesce(max(id), 0) as last from credentialing.account_event where email_mark = $1 and what = 'password_changed'),
+     ask as (
+       select email_mark = $1 and id > last and at > now() - interval '1 hour' as mine, address_mark = $2 as here,
+              exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused') as refused
+       from credentialing.account_event line, changed
+       where what = $3 and at > now() - interval '1 day' and (email_mark = $1 or address_mark = $2)
+     )
+     select count(*) filter (where mine and not refused)::int as person, count(*) filter (where mine)::int as "personLines",
+            count(*) filter (where here and not refused)::int as address, count(*) filter (where here)::int as "addressLines",
+            (select count(*)::int from credentialing.account_event where what = 'mail_sent' and at > now() - interval '1 day') as sent
+     from ask`,
+    [mark, addressMark, what],
+  );
+  return n;
+}
+
+/** Wraps the email service, so that the daily limit counts what really goes out. */
+export const countingMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => async (email: Email) => {
+  await writeEvent(db, "mail_sent", { mark: emailMark(secret, email.to) });
+  await send(email);
+};
+
+/** Removes what is no longer of use. Sessions and links stop working by themselves. This takes the rows away too. */
+async function tidy(db: Db) {
+  await db.query("delete from credentialing.account_session where expires_at < now() or last_seen_at < now() - make_interval(mins => $1::int)", [RULES.idleMinutes]);
+  await db.query("delete from credentialing.one_time_code where expires_at < now()");
+  await db.query("delete from credentialing.account where not email_confirmed and created_at < now() - make_interval(days => $1::int)", [LIMITS.unconfirmedDays]);
 }
 
 /**
@@ -115,7 +206,7 @@ async function mayMail(desk: Desk, what: Mail, mark: string): Promise<boolean> {
  * of its hash leave this server. When the lookup is down nobody can set a password, which is rare and better than a guess.
  */
 async function problemWith(password: string): Promise<string | null> {
-  if (password.length < RULES.passwordMin) return `That password is too short. Use at least ${RULES.passwordMin} characters.`;
+  if ([...password].length < RULES.passwordMin) return `That password is too short. Use at least ${RULES.passwordMin} characters.`;
   if (password.length > RULES.passwordMax) return `That password is too long. Use at most ${RULES.passwordMax} characters.`;
   const late = new Promise<never>((_, fail) => setTimeout(fail, LIMITS.leakCheckSeconds * 1000, new Error("too slow")).unref());
   try {
@@ -126,39 +217,75 @@ async function problemWith(password: string): Promise<string | null> {
   }
 }
 
-/** The same answer whether or not the email already has an account. If it has one, its owner gets an email saying so. */
+/**
+ * The same answer whether or not the email already has an account. If it has one, its owner gets an email saying so. An
+ * account nobody confirmed gives way to a new one, so a stranger who used your email first is not in your way.
+ */
 export async function signUp(desk: Desk, input: { name: string; email: string; password: string }): Promise<Result> {
   const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
   if (!name) return refusal("Enter your name.");
-  if (!z.email().safeParse(input.email.trim()).success) return refusal("That does not look like an email address.");
+  if (name.length > 200) return refusal("That name is too long. Use at most 200 characters.");
+  if (!z.email().max(254).safeParse(email).success) return refusal("That does not look like an email address.");
   const problem = await problemWith(input.password);
   if (problem) return refusal(problem);
-  if (!(await mayMail(desk, "sign_up_asked", emailMark(desk.secret, input.email)))) return BUSY;
-  await desk.auth.api.signUpEmail({ body: { name, email: input.email.trim(), password: input.password } });
-  return done(`Check your inbox at ${input.email.trim()}. The link in it works for ${RULES.linkMinutes} minutes.`);
+  const mail = await countMail(desk, "sign_up_asked", emailMark(desk.secret, email));
+  if (typeof mail === "object") return mail;
+  const answer = done(`Check your inbox at ${email}. The link in it works for ${RULES.linkMinutes} minutes.`);
+  if (mail === "send") desk.later(startAccount(desk, { name, email, password: input.password }));
+  return answer;
+}
+
+async function startAccount({ db, auth }: Desk, body: { name: string; email: string; password: string }) {
+  await tidy(db);
+  await db.query("delete from credentialing.account where email = $1 and not email_confirmed", [body.email]);
+  try {
+    await auth.api.signUpEmail({ body });
+  } catch (error) {
+    codeOf(error);
+    // Two sign-ups at once, and the other one won. Anything else is a real failure.
+    if ((await db.query("select id from credentialing.account where email = $1", [body.email])).length === 0) throw error;
+  }
+}
+
+/** Tries a password. A sign-in that began before the password changed does not survive it. */
+async function enter(desk: Desk, email: string, password: string, mark: string, tried: string): Promise<{ id: string } | "unconfirmed" | "wrong"> {
+  let entered;
+  try {
+    entered = await desk.auth.api.signInEmail({ body: { email, password }, headers: desk.headers });
+  } catch (error) {
+    return codeOf(error) === "EMAIL_NOT_VERIFIED" ? "unconfirmed" : "wrong";
+  }
+  const changed = await desk.db.query("select id from credentialing.account_event where email_mark = $1 and what = 'password_changed' and id > $2::bigint", [mark, tried]);
+  if (changed.length === 0) return { id: entered.user.id };
+  await desk.db.query("delete from credentialing.account_session where token = $1", [entered.token]);
+  return "wrong";
 }
 
 export async function signIn(desk: Desk, input: { email: string; password: string }): Promise<Result> {
-  const mark = emailMark(desk.secret, input.email);
-  if (!(await mayTry(desk, mark))) return REST;
-  try {
-    const { user } = await desk.auth.api.signInEmail({ body: { email: input.email.trim(), password: input.password }, headers: desk.headers });
-    await writeEvent(desk.db, "signed_in", { accountId: user.id, email: mark, address: desk.addressMark });
+  const email = input.email.trim().toLowerCase();
+  const mark = emailMark(desk.secret, email);
+  const { tried, stop } = await countTry(desk, mark);
+  if (stop) return stop;
+  const entered = await enter(desk, email, input.password, mark, tried);
+  if (typeof entered === "object") {
+    await writeEvent(desk.db, "signed_in", { account: entered.id, mark, address: desk.addressMark, about: tried });
+    desk.later(tidy(desk.db));
     return done();
-  } catch (error) {
-    if (codeOf(error) !== "EMAIL_NOT_VERIFIED") return WRONG;
   }
-  // Only someone with the right password gets this far, so the answer tells a stranger nothing.
-  if (!(await mayMail(desk, "link_asked", mark))) return refusal("Confirm your email first. The link is in the last message we sent you.");
-  await desk.auth.api.sendVerificationEmail({ body: { email: input.email.trim() } });
-  return refusal("Confirm your email first. We just sent you a new link.");
+  if (entered === "unconfirmed") desk.later(sendNewLink(desk, email, mark, tried));
+  return WRONG;
 }
 
-/** Whose link this is, for showing on the page. Not proof of anything: confirm() checks the signature. */
-export function emailIn(token: string): string | null {
+async function sendNewLink(desk: Desk, email: string, mark: string, tried: string) {
+  if ((await countMail(desk, "link_asked", mark, tried)) === "send") await desk.auth.api.sendVerificationEmail({ body: { email } });
+}
+
+/** Whose link this is. Null when it is too old, or when this site did not make it. */
+async function emailIn(secret: string, token: string): Promise<string | null> {
   try {
-    const { email } = decodeJwt(token);
-    return typeof email === "string" ? email : null;
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), { algorithms: ["HS256"] });
+    return typeof payload.email === "string" ? payload.email : null;
   } catch {
     return null;
   }
@@ -169,43 +296,38 @@ export function emailIn(token: string): string | null {
  * otherwise a stranger could sign up with your email, wait for you to click, and be inside an account with your name.
  */
 export async function confirm(desk: Desk, input: { token: string; password: string }): Promise<Result> {
-  const email = emailIn(input.token);
+  const email = await emailIn(desk.secret, input.token);
   if (!email) return OLD_LINK;
   const mark = emailMark(desk.secret, email);
-  if (!(await mayTry(desk, mark))) return REST;
-  const enter = () => desk.auth.api.signInEmail({ body: { email, password: input.password }, headers: desk.headers });
-  let entered: Awaited<ReturnType<typeof enter>> | null = null;
-  try {
-    entered = await enter();
-  } catch (error) {
-    if (codeOf(error) !== "EMAIL_NOT_VERIFIED") return WRONG;
-  }
-  if (!entered) {
+  const { tried, stop } = await countTry(desk, mark);
+  if (stop) return stop;
+  let entered = await enter(desk, email, input.password, mark, tried);
+  if (entered === "unconfirmed") {
     try {
       await desk.auth.api.verifyEmail({ query: { token: input.token } });
     } catch (error) {
       codeOf(error);
       return OLD_LINK;
     }
-    entered = await enter();
-    await writeEvent(desk.db, "confirmed", { accountId: entered.user.id, email: mark, address: desk.addressMark });
+    entered = await enter(desk, email, input.password, mark, tried);
+    if (typeof entered === "object") await writeEvent(desk.db, "confirmed", { account: entered.id, mark, address: desk.addressMark, about: tried });
   }
-  await writeEvent(desk.db, "signed_in", { accountId: entered.user.id, email: mark, address: desk.addressMark });
+  if (typeof entered !== "object") return NOT_YOURS;
+  await writeEvent(desk.db, "signed_in", { account: entered.id, mark, address: desk.addressMark, about: tried });
   return done();
 }
 
 /** The same answer whether or not there is such an account. */
-export async function askReset(desk: Desk, email: string): Promise<Result> {
-  if (!(await mayMail(desk, "reset_asked", emailMark(desk.secret, email)))) return BUSY;
-  try {
-    await desk.auth.api.requestPasswordReset({ body: { email: email.trim() } });
-  } catch (error) {
-    codeOf(error);
-  }
-  return done(`If ${email.trim()} has an account, a link is on its way. It works for ${RULES.linkMinutes} minutes.`);
+export async function askReset(desk: Desk, input: string): Promise<Result> {
+  const email = input.trim().toLowerCase();
+  if (!z.email().max(254).safeParse(email).success) return refusal("That does not look like an email address.");
+  const mail = await countMail(desk, "reset_asked", emailMark(desk.secret, email));
+  if (typeof mail === "object") return mail;
+  if (mail === "send") desk.later(desk.auth.api.requestPasswordReset({ body: { email } }));
+  return done(`If ${email} has an account, there is a link in its inbox, or there will be in a minute. It works for ${RULES.linkMinutes} minutes.`);
 }
 
-/** Signs out everywhere else too. The library calls back with whose password it was, and auth.ts logs it. */
+/** Signs out everywhere else too. The library calls back with whose password it was, and that goes to passwordChanged. */
 export async function reset(desk: Desk, input: { token: string; password: string }): Promise<Result> {
   const problem = await problemWith(input.password);
   if (problem) return refusal(problem);
@@ -216,6 +338,16 @@ export async function reset(desk: Desk, input: { token: string; password: string
     codeOf(error);
     return OLD_LINK;
   }
+}
+
+/**
+ * After a new password. The line in the log comes first, because a sign-in that is under way looks for it. Then
+ * everything the old password or an older link could still open is closed.
+ */
+export async function passwordChanged(db: Db, secret: string, { id, email }: { id: string; email: string }): Promise<void> {
+  await writeEvent(db, "password_changed", { account: id, mark: emailMark(secret, email) });
+  await db.query("delete from credentialing.account_session where account_id = $1", [id]);
+  await db.query("delete from credentialing.one_time_code where value = $1", [id]);
 }
 
 /**
@@ -232,20 +364,26 @@ export async function findAccount(desk: Desk): Promise<Account | null> {
   );
   if (!active) {
     const gone = await desk.db.query("delete from credentialing.account_session where id = $1 returning id", [id]);
-    if (gone.length > 0) await writeEvent(desk.db, "timed_out", { accountId: found.user.id, email: emailMark(desk.secret, found.user.email) });
+    if (gone.length > 0) await writeEvent(desk.db, "timed_out", { account: found.user.id, mark: emailMark(desk.secret, found.user.email) });
     return null;
   }
   return { id: found.user.id, name: found.user.name, email: found.user.email, signedInAt: found.session.createdAt };
 }
 
-/** What happened on this account, newest first. A try that was followed by a way in was the right password. */
-export async function recentActivity(desk: Desk, account: Account): Promise<{ id: number; at: Date; what: string }[]> {
+/**
+ * What happened on this account, newest first, and nothing from an earlier account with the same email. What a stranger
+ * can cause has a share of its own, so nobody can push a sign-in off the list by guessing.
+ */
+export async function recentActivity(desk: Desk, account: Account): Promise<{ id: number; at: Date; what: Activity }[]> {
   return desk.db.query(
-    `select id::int, at, case what when 'sign_in_tried' then 'wrong_password' else what end as what from (
-       select id, at, what, lead(what) over (order by id) as next from credentialing.account_event where email_mark = $1
-     ) event
-     where what <> 'sign_in_tried' or next is null or next not in ('signed_in', 'confirmed', 'link_asked', 'try_refused', 'deleted')
-     order by id desc limit 10`,
+    `select id::int as id, at, case what when 'sign_in_tried' then 'wrong_password' else what end as what from (
+       select id, at, what, row_number() over (partition by what in ('sign_in_tried', 'refused', 'sign_up_asked', 'reset_asked') order by id desc) as place
+       from credentialing.account_event line
+       where email_mark = $1 and what not in ('mail_sent', 'deleted')
+         and id > (select coalesce(max(id), 0) from credentialing.account_event where email_mark = $1 and what = 'deleted')
+         and (what <> 'sign_in_tried' or not exists (select from credentialing.account_event came where came.about = line.id))
+     ) shown
+     where place <= 6 order by shown.id desc`,
     [emailMark(desk.secret, account.email)],
   );
 }
@@ -255,7 +393,8 @@ export async function deleteAccount(desk: Desk, password: string): Promise<Resul
   const account = await findAccount(desk);
   if (!account) return refusal("You were signed out. Sign in and try again.");
   const mark = emailMark(desk.secret, account.email);
-  if (!(await mayTry(desk, mark))) return REST;
+  const { tried, stop } = await countTry(desk, mark);
+  if (stop) return stop;
   try {
     await desk.auth.api.verifyPassword({ body: { password }, headers: desk.headers });
   } catch (error) {
@@ -263,13 +402,14 @@ export async function deleteAccount(desk: Desk, password: string): Promise<Resul
     return refusal("That is not your password.");
   }
   await desk.auth.api.signOut({ headers: desk.headers });
+  await desk.db.query("delete from credentialing.one_time_code where value = $1", [account.id]);
   await desk.db.query("delete from credentialing.account where id = $1", [account.id]);
-  await writeEvent(desk.db, "deleted", { accountId: account.id, email: mark, address: desk.addressMark });
+  await writeEvent(desk.db, "deleted", { account: account.id, mark, address: desk.addressMark, about: tried });
   return done();
 }
 
 export async function signOut(desk: Desk): Promise<void> {
   const account = await findAccount(desk);
   await desk.auth.api.signOut({ headers: desk.headers });
-  if (account) await writeEvent(desk.db, "signed_out", { accountId: account.id, email: emailMark(desk.secret, account.email), address: desk.addressMark });
+  if (account) await writeEvent(desk.db, "signed_out", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark });
 }

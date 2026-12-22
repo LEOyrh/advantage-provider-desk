@@ -40,8 +40,9 @@ create table account_session (
   token        text not null unique,
   expires_at   timestamptz not null,
   last_seen_at timestamptz not null default now(),
-  address      text,
-  browser      text,
+  -- The library has a place for these. They stay empty.
+  address      text check (address is null),
+  browser      text check (browser is null),
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
 );
@@ -64,15 +65,19 @@ create table account_event (
   at         timestamptz not null default now(),
   account_id text,
   what       text not null check (what in (
-    'sign_up_asked', 'link_asked', 'reset_asked', 'mail_refused', 'confirmed', 'sign_in_tried', 'try_refused',
-    'signed_in', 'signed_out', 'timed_out', 'password_changed', 'deleted'
+    'sign_up_asked', 'link_asked', 'reset_asked', 'mail_sent', 'sign_in_tried', 'refused',
+    'confirmed', 'signed_in', 'signed_out', 'timed_out', 'password_changed', 'deleted'
   )),
   email_mark   text,
-  address_mark text
+  address_mark text,
+  -- The try or the request this came of. A refusal always names the one it refused, so it stops counting.
+  about        bigint references account_event,
+  check (what <> 'refused' or about is not null)
 );
 create index on account_event (email_mark, at);
 create index on account_event (address_mark, at);
 create index on account_event (at);
+create index on account_event (about) where about is not null;
 
 create trigger keep_history before update or delete on account_event for each row execute function keep_history();
 create trigger keep_all before truncate on account_event for each statement execute function keep_history();

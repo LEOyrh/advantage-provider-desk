@@ -19,7 +19,7 @@ What could go wrong, what stops it, and what is not protected yet.
 | Two people act at once | The file is locked for the length of the change. A second signature is refused |
 | An applicant opens someone else's file | The command and the page both compare the file with the signed-in person |
 | A visitor reaches another visitor's copy | A random 122-bit id in a cookie that scripts cannot read, and every key carries it |
-| Someone guesses a password | Ten tries, then a rest. A hundred in a row, then only a new password helps. [Accounts](accounts.md#the-rules) |
+| Someone guesses a password | Ten wrong guesses in 15 minutes. A hundred in a row, then only a new password helps. [Accounts](accounts.md#the-rules) |
 | Someone signs up as you | The link in your inbox and the password are both needed |
 | Someone asks which emails have accounts | The same answer either way. Only the inbox's owner learns more |
 | A form is tampered with | Every field is checked for type, length and allowed values |
@@ -34,7 +34,7 @@ What could go wrong, what stops it, and what is not protected yet.
 
 **Accounts.** A name, an email and a hash of the password, until the person deletes them. [What is kept](accounts.md#what-is-kept). The forms ask people not to enter license numbers or health information.
 
-**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The same address gives a different hash the next day.
+**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The log of sign-ins keeps such a hash too, and that one stays. The same address gives a different hash the next day.
 
 ## Where each rule is enforced
 

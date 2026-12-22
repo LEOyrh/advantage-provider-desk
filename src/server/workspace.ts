@@ -74,8 +74,11 @@ export async function createWorkspace(db: Db, openedFrom: string | null): Promis
   return ws;
 }
 
-/** Tells one address from another for one day. The address itself is never stored. */
-export const addressMark = (address: string, now = new Date()) => sha256([process.env.DATABASE_URL ?? "", now.toISOString().slice(0, 10), address]);
+/**
+ * Tells one address from another for one day. The address itself is never stored. Without a secret in the mark, someone
+ * with the table could try all four billion addresses in a few hours.
+ */
+export const addressMark = (address: string, now = new Date()) => sha256([process.env.AUTH_SECRET || process.env.DATABASE_URL || process.env.POSTGRES_URL || "", now.toISOString().slice(0, 10), address]);
 
 /** Is there room for one more? One address opening them in a loop uses up its own share and nobody else's. */
 export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolean> {

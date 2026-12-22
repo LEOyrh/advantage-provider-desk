@@ -6,10 +6,10 @@ import { addressMark } from "@/server/workspace";
 /** The step between a form in the browser and the account rules: this site's cookies, settings and emails. */
 
 const PASSWORD = "correct horse battery staple";
-const browser = vi.hoisted(() => ({ cookies: new Map<string, { value: string; options: Record<string, unknown> }>(), db: null as unknown, afterwards: [] as (() => Promise<unknown>)[] }));
+const browser = vi.hoisted(() => ({ cookies: new Map<string, { value: string; options: Record<string, unknown> }>(), db: null as unknown, afterwards: [] as Promise<unknown>[] }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/server", () => ({ after: (work: () => Promise<unknown>) => void browser.afterwards.push(work) }));
+vi.mock("next/server", () => ({ after: (work: Promise<unknown>) => void browser.afterwards.push(work) }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`went to ${to}`);
@@ -64,13 +64,14 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 const finish = async () => {
-  for (const work of browser.afterwards.splice(0)) await work();
+  await Promise.all(browser.afterwards.splice(0));
 };
-const token = () => decodeURIComponent(/token=(\S+)/.exec(sent.at(-1)!.body.text)![1]);
+const token = () => decodeURIComponent(/#(\S+)/.exec(sent.at(-1)!.body.text)![1]);
 
 describe("a site that cannot finish a sign-up", () => {
   it.each([
     ["no secret", { VERCEL: "1", RESEND_API_KEY: "key" }],
+    ["an empty secret", { VERCEL: "1", RESEND_API_KEY: "key", AUTH_SECRET: "" }],
     ["no email service", { VERCEL: "1", AUTH_SECRET: LIVE.AUTH_SECRET }],
   ])("takes nobody's details with %s", async (_, settings) => {
     const { signUp, signIn, accountsOpen, currentAccount } = await site(settings);
@@ -94,7 +95,7 @@ describe("the live site", () => {
     holdMail = null;
     await finish();
     expect(sent[0].body).toMatchObject({ to: ["dana@example.com"], subject: "Confirm your email" });
-    expect(sent[0].body.text).toContain("https://advantage-provider-desk.vercel.app/confirm?token=");
+    expect(sent[0].body.text).toContain("https://advantage-provider-desk.vercel.app/confirm#");
     const [event] = await db.query<{ address_mark: string }>("select address_mark from credentialing.account_event order by id limit 1");
     expect(event.address_mark).toBe(addressMark("203.0.113.7"));
 
@@ -115,9 +116,10 @@ describe("the live site", () => {
     expect(await reset(null, form({ token: token(), password: "a different long password" }))).toMatchObject({ ok: true });
     expect(await db.query("select id from credentialing.account_event where what = 'password_changed' and account_id is not null")).toHaveLength(1);
     await expect(signIn(null, form({ email: "dana@example.com", password: "a different long password" }))).rejects.toThrow("went to /account");
-    await expect(deleteAccount(null, form({ password: "a different long password" }))).rejects.toThrow("went to /");
+    await expect(deleteAccount(null, form({ password: "a different long password" }))).rejects.toThrow("went to /sign-in?note=deleted");
     expect(await db.query("select id from credentialing.account")).toEqual([]);
     expect([...browser.cookies]).toEqual([]);
+    await expect(deleteAccount(null, form({ password: PASSWORD }))).rejects.toThrow("went to /sign-in?note=ended");
   });
 
   it("answers the same when the email service is down, and says so only in the system log", async () => {
@@ -134,8 +136,10 @@ describe("the live site", () => {
   it.each([
     ["a field is missing", { email: "x@example.com" }, "Enter your name"],
     ["a field has a null byte", { name: "Da\0na", email: "x@example.com", password: PASSWORD }, "not complete"],
-    ["the password is far too long", { name: "Dana", email: "x@example.com", password: "x".repeat(5000) }, "not complete"],
-    ["the password is one character too long", { name: "Dana", email: "x@example.com", password: "x".repeat(129) }, "at most 128"],
+    ["a field is a file", { name: "Dana", email: "x@example.com", password: new File(["x"], "x") as unknown as string }, "not complete"],
+    ["a field is absurdly long", { name: "Dana", email: "x@example.com", password: "x".repeat(5001) }, "not complete"],
+    ["the password is far too long", { name: "Dana", email: "x@example.com", password: "x".repeat(5000) }, "at most 128"],
+    ["the name is too long", { name: "x".repeat(300), email: "x@example.com", password: PASSWORD }, "at most 200"],
   ])("says what to do when %s", async (_, fields, words) => {
     const { signUp } = await site(LIVE);
     expect(await signUp(null, form(fields as unknown as Record<string, string>))).toMatchObject({ ok: false, error: expect.stringContaining(words) });
@@ -143,12 +147,12 @@ describe("the live site", () => {
 });
 
 it("prints the email in the terminal on your own computer", async () => {
-  const { signUp, accountsOpen } = await site({});
+  const { signUp, accountsOpen } = await site({ SITE_URL: "http://localhost:4000" });
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   expect(accountsOpen()).toBe(true);
   expect(await signUp(null, form({ name: "Dana", email: "local@example.com", password: PASSWORD }))).toMatchObject({ ok: true });
   await finish();
   expect(sent).toEqual([]);
-  expect(log.mock.calls.flat().join()).toContain("http://localhost:3000/confirm?token=");
+  expect(log.mock.calls.flat().join()).toContain("http://localhost:4000/confirm#");
   log.mockRestore();
 });

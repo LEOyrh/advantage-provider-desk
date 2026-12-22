@@ -24,7 +24,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 | Part | Job | Code |
 |---|---|---|
 | Pages | Load a file, evaluate it, show it | [src/app](../../src/app) |
-| Server actions | The only way in from a browser. Check the shape of the form, find out who is asking | [actions.ts](../../src/app/actions.ts) |
+| Server actions | The only way in from a browser. Check the shape of the form, find out who is asking | [actions.ts](../../src/app/actions.ts), and a file like it for accounts |
 | Accounts | Sign up, sign in, limits and their log. Apart from the demo | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
 | Commands | Everything a person can do. One transaction each, with its log line | [commands.ts](../../src/server/commands.ts) |
 | Evaluate | Evidence and a date in, lines, problems and next steps out | [evaluate.ts](../../src/domain/evaluate.ts) |

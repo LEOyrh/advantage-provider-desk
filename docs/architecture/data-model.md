@@ -148,8 +148,8 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `account` | Someone who signed up |
 | `credential` | How they prove it is them. Today that is the hash of a password |
 | `account_session` | One place where they are signed in |
-| `one_time_code` | A link that was sent and not used yet |
-| `account_event` | A sign-in, a wrong guess, a refusal. It outlives the account |
+| `one_time_code` | A link for a new password that was not used yet. Links that confirm an email are signed, and need no row |
+| `account_event` | A try, a request for an email, or what came of one, with a pointer from the second to the first. It outlives the account |
 
 [How they work together](accounts.md). They have no link to the demo's tables.
 

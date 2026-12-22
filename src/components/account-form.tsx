@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
-import { useActionState, useId, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { FormState } from "@/app/actions";
 
 interface Field {
@@ -17,29 +17,46 @@ interface Props {
   fields: Field[];
   submit: string;
   busy: string;
-  hidden?: Record<string, string>;
+  /** Send the code from the link in the email along. */
+  fromLink?: boolean;
   /** Shown in place of the form once it has worked. */
   next?: ReactNode;
 }
 
+/** The code sits after the # in the address, which the browser does not send by itself. */
+function useCodeInLink(): string {
+  return useSyncExternalStore(
+    (changed) => {
+      window.addEventListener("hashchange", changed);
+      return () => window.removeEventListener("hashchange", changed);
+    },
+    () => window.location.hash.slice(1),
+    () => "",
+  );
+}
+
 /** The forms for accounts. A password can be shown while typing, because long ones are easy to get wrong. */
-export function AccountForm({ action, fields, submit, busy, hidden = {}, next }: Props) {
+export function AccountForm({ action, fields, submit, busy, fromLink, next }: Props) {
   const [state, run, pending] = useActionState(action, null);
   const [shown, setShown] = useState(false);
+  const code = useCodeInLink();
   const id = useId();
+  const answer = useRef<HTMLParagraphElement>(null);
+  // The form is gone once it has worked, and the button that had the focus with it. The message takes it over.
+  useEffect(() => answer.current?.focus(), [state]);
   if (state?.ok) {
     return (
-      <div role="status" className="space-y-3">
-        <p className="font-semibold text-stamp">{state.message}</p>
+      <div className="space-y-3">
+        <p ref={answer} tabIndex={-1} className="font-semibold text-stamp outline-none">
+          {state.message}
+        </p>
         {next}
       </div>
     );
   }
   return (
     <form action={run} className="space-y-5" onReset={(event) => event.preventDefault()}>
-      {Object.entries(hidden).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      {fromLink && <input type="hidden" name="token" value={code} />}
       {fields.map((field) => (
         <div key={field.name}>
           <label className="label" htmlFor={`${id}${field.name}`}>
@@ -50,7 +67,7 @@ export function AccountForm({ action, fields, submit, busy, hidden = {}, next }:
             name={field.name}
             type={field.name === "password" ? (shown ? "text" : "password") : field.name === "email" ? "email" : "text"}
             autoComplete={field.fill}
-            aria-describedby={field.hint && `${id}${field.name}-hint`}
+            aria-describedby={`${id}${field.name}-hint ${id}-error`}
             required
             className="field"
           />
@@ -67,7 +84,7 @@ export function AccountForm({ action, fields, submit, busy, hidden = {}, next }:
           )}
         </div>
       ))}
-      <p role="alert" className="font-semibold text-flag empty:hidden">
+      <p id={`${id}-error`} role="alert" className="font-semibold text-flag empty:hidden">
         {!pending && state && !state.ok ? state.error : ""}
       </p>
       <button type="submit" disabled={pending} className="btn w-full py-2.5">

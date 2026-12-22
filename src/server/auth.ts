@@ -29,19 +29,19 @@ export interface Setup {
   secret: string;
   baseURL: string;
   onPasswordChanged(account: { id: string; email: string }): Promise<void>;
-  /** Finishes work after the page has been answered, so how long an answer takes does not say who has an account. */
-  later?: (work: Promise<unknown>) => void;
   plugins?: BetterAuthPlugin[];
 }
 
 const times = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
-export function createAuth(db: Db, links: Links, { secret, baseURL, onPasswordChanged, later, plugins = [] }: Setup) {
+export function createAuth(db: Db, links: Links, { secret, baseURL, onPasswordChanged, plugins = [] }: Setup) {
   return betterAuth({
     appName: "Advantage Provider Desk",
     secret,
     baseURL,
     telemetry: { enabled: false },
+    // Its messages say what went wrong. What comes after them can hold an email, so that part is dropped.
+    logger: { level: "warn", log: (level, message) => console[level === "error" ? "error" : "warn"](`Sign-in library: ${message}`) },
     database: { dialect: dialectFor(db), type: "postgres", schemaName: "credentialing" },
     user: { modelName: "account", fields: { emailVerified: "email_confirmed", image: "picture", ...times } },
     account: {
@@ -68,6 +68,8 @@ export function createAuth(db: Db, links: Links, { secret, baseURL, onPasswordCh
       // A session never outlives its first day, so using it does not extend it.
       disableSessionRefresh: true,
     },
+    // The library would keep which browser someone uses. Nothing here needs it, and the table refuses it.
+    databaseHooks: { session: { create: { before: async (session) => ({ data: { ...session, userAgent: null, ipAddress: null } }) } } },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
@@ -85,7 +87,7 @@ export function createAuth(db: Db, links: Links, { secret, baseURL, onPasswordCh
       sendOnSignUp: true,
       sendVerificationEmail: ({ user, token }) => links.confirm(user, token),
     },
-    advanced: { ipAddress: { disableIpTracking: true }, cookiePrefix: "desk", ...(later && { backgroundTasks: { handler: later } }) },
+    advanced: { ipAddress: { disableIpTracking: true }, cookiePrefix: "desk" },
     plugins,
   });
 }

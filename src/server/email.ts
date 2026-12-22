@@ -28,7 +28,8 @@ export async function sendWithResend(key: string, { to, subject, text }: Email):
 }
 
 export function linksIn(site: string, send: (email: Email) => Promise<void>): Links {
-  const link = (page: string, token: string) => `${site}/${page}?token=${encodeURIComponent(token)}`;
+  // After a #, because a browser keeps that part to itself. After a ? it would end up in the host's request log.
+  const link = (page: string, token: string) => `${site}/${page}#${encodeURIComponent(token)}`;
   return {
     confirm: ({ email }, token) =>
       send({

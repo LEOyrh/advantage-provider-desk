@@ -4,9 +4,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import * as accounts from "@/server/accounts";
-import { RULES } from "@/server/auth";
 import type { Result } from "@/server/commands";
-import { accountsOpen, getDesk } from "@/server/desk";
+import { accountsOpen, currentAccount, getDesk } from "@/server/desk";
 import type { FormState } from "../actions";
 
 /** The forms for accounts. Each one checks the shape of what arrived and hands over. The rules are in accounts.ts. */
@@ -14,11 +13,8 @@ import type { FormState } from "../actions";
 const CLOSED: Result = { ok: false, error: "Accounts are not open yet. You can still try the demo." };
 const UNREADABLE: Result = { ok: false, error: "That form was not complete. Reload the page and try again." };
 
-const text = z.string().refine((value) => !value.includes("\0"));
-const email = text.max(254);
-/** One more than allowed, so that a password that is too long is told so instead of cut short. */
-const password = text.max(RULES.passwordMax + 1);
-const token = text.min(1).max(2000);
+/** Far more than any rule allows, so that a long name or password gets its own answer. */
+const text = z.string().max(5000).refine((value) => !value.includes("\0"));
 
 async function submit<T extends z.ZodRawShape>(form: FormData, shape: T, work: (desk: accounts.Desk, input: z.infer<z.ZodObject<T>>) => Promise<Result>): Promise<Result> {
   if (!accountsOpen()) return CLOSED;
@@ -27,25 +23,25 @@ async function submit<T extends z.ZodRawShape>(form: FormData, shape: T, work: (
 }
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
-  return submit(form, { name: text.max(200), email, password }, accounts.signUp);
+  return submit(form, { name: text, email: text, password: text }, accounts.signUp);
 }
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
-  const result = await submit(form, { email, password }, accounts.signIn);
+  const result = await submit(form, { email: text, password: text }, accounts.signIn);
   return result.ok ? redirect("/account") : result;
 }
 
 export async function confirm(_: FormState, form: FormData): Promise<FormState> {
-  const result = await submit(form, { token, password }, accounts.confirm);
+  const result = await submit(form, { token: text, password: text }, accounts.confirm);
   return result.ok ? redirect("/account") : result;
 }
 
 export async function askReset(_: FormState, form: FormData): Promise<FormState> {
-  return submit(form, { email: email.min(3) }, (desk, input) => accounts.askReset(desk, input.email));
+  return submit(form, { email: text }, (desk, input) => accounts.askReset(desk, input.email));
 }
 
 export async function reset(_: FormState, form: FormData): Promise<FormState> {
-  return submit(form, { token, password }, accounts.reset);
+  return submit(form, { token: text, password: text }, accounts.reset);
 }
 
 export async function signOut(): Promise<void> {
@@ -54,6 +50,7 @@ export async function signOut(): Promise<void> {
 }
 
 export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
-  const result = await submit(form, { password }, (desk, input) => accounts.deleteAccount(desk, input.password));
-  return result.ok ? redirect("/") : result;
+  if (!(await currentAccount())) redirect("/sign-in?note=ended");
+  const result = await submit(form, { password: text }, (desk, input) => accounts.deleteAccount(desk, input.password));
+  return result.ok ? redirect("/sign-in?note=deleted") : result;
 }

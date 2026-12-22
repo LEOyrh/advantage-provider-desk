@@ -136,43 +136,85 @@ const BREAKS: Break[] = [
     ["look up a cookie that is not an id", "/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)", "true"],
   ]),
   ...inFile("src/server/accounts.ts", [
-    ["let someone guess one password forever", "n.account <= LIMITS.triesPerAccount && ", ""],
-    ["let one address try every account", " && n.address <= LIMITS.triesPerAddress", ""],
-    ["let slow guessing go on for good", " && n.wrong <= LIMITS.wrongInARow", ""],
-    ["let refused tries lock an account for good", "case what when 'try_refused' then -1 else 1 end", "case what when 'try_refused' then 0 else 1 end"],
-    ["count tries only after they were made", '  await writeEvent(desk.db, "sign_in_tried", { email: mark, address: desk.addressMark });\n', ""],
-    ["fill someone's inbox", "n.person <= LIMITS.mailPerPerson && ", ""],
-    ["let one address send every email", " && n.address <= LIMITS.mailPerAddress", ""],
-    ["send more than the email service allows", " && n.everyone <= LIMITS.mailPerDay", ""],
-    ["let refused requests use up everyone's emails", "case what when 'mail_refused' then -1 else 1 end", "case what when 'mail_refused' then 0 else 1 end"],
+    ["let someone guess one password forever", "account > LIMITS.triesPerAccount || ", ""],
+    ["let one address try every account", " || address > LIMITS.triesPerAddress", ""],
+    ["let slow guessing go on for good", "wrong > LIMITS.wrongInARow ? LOCKED : ", ""],
+    ["allow thirty guesses", "triesPerAccount: 10,", "triesPerAccount: 30,"],
+    ["let refused tries lock an account for good", "(where mine and not refused)::int as wrong", "(where mine)::int as wrong"],
+    ["count tries only after they were made", "over(now.account, now.address, now.wrong)", "over(before.account + 1, before.address + 1, before.wrong + 1)"],
+    ["write down every try of a flood", "  if (already) return { tried: \"\", stop: already };\n", ""],
+    ["write down every request of a flood", "  if (already !== \"send\") return already;\n", ""],
+    ["fill someone's inbox", ": person > LIMITS.mailPerPerson", ": false"],
+    ["tell someone that an inbox has had enough", "? \"enough\"", "? BUSY"],
+    ["let one address ask for emails all day", "address > LIMITS.mailPerAddress", "false"],
+    ["count all kinds of email together", "where what = $3 and at", "where what in ('sign_up_asked', 'link_asked', 'reset_asked') and $3::text <> '' and at"],
+    ["send more than the email service allows", ": LIMITS.mailADay)", ": Infinity)"],
+    ["let sign-ups use up everyone's emails", "LIMITS.signUpMailADay :", "LIMITS.mailADay :"],
+    ["keep the email count after a new password", "email_mark = $1 and id > last and at", "email_mark = $1 and at"],
+    ["count emails without counting them", "  await writeEvent(db, \"mail_sent\", { mark: emailMark(secret, email.to) });\n", ""],
     ["take a leaked password", "(await Promise.race([isPasswordCompromised(password), late]))", "false"],
-    ["take any password when leaks cannot be looked up", 'return "We check new passwords against known leaks, and that check is not answering. Try again in a few minutes.";', "return null;"],
-    ["take a short password", "password.length < RULES.passwordMin", NEVER],
-    ["confirm an account without its password", 'if (codeOf(error) !== "EMAIL_NOT_VERIFIED") return WRONG;\n  }\n  if (!entered)', "codeOf(error);\n  }\n  if (!entered)"],
-    ["send a new link to someone with the wrong password", 'if (codeOf(error) !== "EMAIL_NOT_VERIFIED") return WRONG;\n  }\n  // Only', "codeOf(error);\n  }\n  // Only"],
+    ["wait forever for the list of leaked passwords", "Promise.race([isPasswordCompromised(password), late])", "Promise.race([isPasswordCompromised(password)])"],
+    ["take any password when leaks cannot be looked up", "return \"We check new passwords against known leaks, and that check is not answering. Try again in a few minutes.\";", "return null;"],
+    ["count one emoji as two characters", "[...password].length < RULES.passwordMin", "password.length < RULES.passwordMin"],
+    ["let a stranger's sign-up stand in the owner's way", "  await db.query(\"delete from credentialing.account where email = $1 and not email_confirmed\", [body.email]);\n", ""],
+    ["replace an account that is confirmed", "where email = $1 and not email_confirmed", "where email = $1"],
+    ["make the answer to a sign-up wait for the account", "desk.later(startAccount(desk, { name, email, password: input.password }))", "await startAccount(desk, { name, email, password: input.password })"],
+    ["make the answer to a sign-in wait for the link", "desk.later(sendNewLink(desk, email, mark, tried))", "await sendNewLink(desk, email, mark, tried)"],
+    ["send a new link to someone with the wrong password", "if (entered === \"unconfirmed\") desk.later", "if (typeof entered === \"string\") desk.later"],
+    ["say that an email was free", "  return WRONG;\n}\n\nasync function sendNewLink", "  return entered === \"unconfirmed\" ? NOT_YOURS : WRONG;\n}\n\nasync function sendNewLink"],
+    ["let a sign-in outlive a new password", "if (changed.length === 0) return", "if (changed.length >= 0) return"],
+    ["trust a link nobody signed", "await jwtVerify(token, new TextEncoder().encode(secret), { algorithms: [\"HS256\"] })", "{ payload: JSON.parse(Buffer.from(token.split(\".\")[1], \"base64url\").toString()) }"],
+    ["confirm an account without its password", "if (typeof entered !== \"object\") return NOT_YOURS;", ""],
+    ["leave other links working after a new password", "  await db.query(\"delete from credentialing.one_time_code where value = $1\", [id]);\n", ""],
+    ["leave a changed password out of the log", "  await writeEvent(db, \"password_changed\", { account: id, mark: emailMark(secret, email) });\n", ""],
     ["stay signed in when nobody is there", " and last_seen_at > now() - make_interval(mins => $2::int)", " and $2::int > 0"],
-    ["delete an account without its password", 'return refusal("That is not your password.");', ""],
-    ["leave wrong guesses out of recent activity", "next is null or next not in", "next in"],
+    ["keep every old session", "where expires_at < now() or last_seen_at < now() - make_interval(mins => $1::int)", "where $1::int < 0"],
+    ["keep people who never confirmed", "where not email_confirmed and created_at", "where false and created_at"],
+    ["delete an account without its password", "return refusal(\"That is not your password.\");", ""],
+    ["guess a password at the delete button", "const { tried, stop } = await countTry(desk, mark);\n  if (stop) return stop;\n  try {\n    await desk.auth.api.verifyPassword", "const { tried } = await countTry(desk, mark);\n  try {\n    await desk.auth.api.verifyPassword"],
+    ["guess a password at the link in the email", "const { tried, stop } = await countTry(desk, mark);\n  if (stop) return stop;\n  let entered", "const { tried } = await countTry(desk, mark);\n  let entered"],
+    ["show wrong guesses as nothing", "(what <> 'sign_in_tried' or not exists (", "(what <> 'sign_in_tried' and not exists ("],
+    ["push a sign-in off the list by guessing", "partition by what in ('sign_in_tried', 'refused', 'sign_up_asked', 'reset_asked') order", "order"],
+    ["leave old sessions until the next sign-up", "    desk.later(tidy(desk.db));\n", ""],
+    ["show what an earlier account did", "and id > (select coalesce(max(id), 0) from credentialing.account_event where email_mark = $1 and what = 'deleted')", ""],
   ]),
   ...inFile("src/server/auth.ts", [
     ["let someone in before they confirm their email", "requireEmailVerification: true", "requireEmailVerification: false"],
     ["stay signed in for a week", "expiresIn: RULES.sessionHours * 60 * 60", "expiresIn: 7 * 24 * 60 * 60"],
-    ["stay signed in elsewhere after a new password", "revokeSessionsOnPasswordReset: true", "revokeSessionsOnPasswordReset: false"],
-    ["store links that anyone with the table can use", 'storeIdentifier: "hashed"', 'storeIdentifier: "plain"'],
+    ["let a link for a new password work for a month", "resetPasswordTokenExpiresIn: RULES.linkMinutes * 60", "resetPasswordTokenExpiresIn: 30 * 24 * 60 * 60"],
+    ["store links that anyone with the table can use", "storeIdentifier: \"hashed\"", "storeIdentifier: \"plain\""],
     ["keep the owner in the dark when someone uses their email", "links.alreadyHere(user)", "Promise.resolve()"],
-    ["make the answer wait for the email", "...(later && { backgroundTasks: { handler: later } })", ""],
+    ["keep which browser someone uses", "userAgent: null, ipAddress: null", ""],
   ]),
   ...inFile("src/server/desk.ts", [
-    ["open accounts without a secret", "SECRET !== null && (", "("],
+    ["open accounts without a secret", "SECRET !== null && (Boolean", "(Boolean"],
+    ["open accounts with an empty secret", "process.env.AUTH_SECRET ||", "process.env.AUTH_SECRET ??"],
     ["open accounts with no way to send email", "(Boolean(MAIL_KEY) || !HOSTED)", "true"],
-    ["leave a changed password out of the log", 'await writeEvent(db, "password_changed", { accountId: id, email: emailMark(secret, email) });', ""],
     ["sign someone in without giving them a cookie", "plugins: [nextCookies()]", "plugins: []"],
     ["send links to the wrong site", "https://advantage-provider-desk.vercel.app", "https://example.com"],
   ]),
-  ...inFile("src/server/email.ts", [["put an address in the system log", "`The email service answered ${answer.status}`", "`The email service answered ${answer.status} for ${to}`"]]),
+  ...inFile("src/server/email.ts", [
+    ["put an address in the system log", "`The email service answered ${answer.status}`", "`The email service answered ${answer.status} for ${to}`"],
+    ["put a working link in the host's request log", "/${page}#${", "/${page}?token=${"],
+    ["send someone with a forgotten password to the wrong page", "link(\"reset\", token)", "link(\"confirm\", token)"],
+  ]),
+  ...inFile("src/server/workspace.ts", [
+    ["make a mark of an address that anyone can work out", "process.env.AUTH_SECRET || ", ""],
+  ]),
+  ...inFile("src/app/(account)/layout.tsx", [
+    ["show the forms while accounts are closed", "{accountsOpen() ? (", "{accountsOpen() || true ? ("],
+  ]),
+  ...inFile("src/app/(account)/account/page.tsx", [
+    ["call a wrong password a sign-in", "wrong_password: \"Someone entered a wrong password\"", "wrong_password: \"Signed in\""],
+  ]),
+  ...inFile("src/components/account-form.tsx", [
+    ["show a password while it is typed", "(shown ? \"text\" : \"password\")", "\"text\""],
+    ["lose the code from the link", "value={code}", "value=\"\""],
+  ]),
   ...inFile("db/migrations/004_accounts.sql", [
-    ["rewrite the log of sign-ins", "before update or delete on account_event", "before insert on account_event for each row when (false) execute function keep_history();\ncreate trigger spare before update on one_time_code"],
-    ["empty the log of sign-ins", "create trigger keep_all before truncate on account_event for each statement", "create trigger keep_all before truncate on one_time_code for each statement"],
+    ["rewrite the log of sign-ins", "before update or delete on account_event for each row", "before update or delete on account_event for each row when (false)"],
+    ["empty the log of sign-ins", "before truncate on account_event for each statement", "before truncate on account_event for each statement when (false)"],
+    ["refuse something without saying what", "check (what <> 'refused' or about is not null)", "check (true)"],
   ]),
   ...inFile("db/migrations/001_init.sql", [
     ["allow evidence to be edited", "raise exception '% rows cannot be changed or removed', tg_table_name using errcode = 'restrict_violation';", "return new;"],
@@ -238,11 +280,11 @@ interface Report {
 
 const RULES = ["evaluate", "answers", "extraction"];
 const DATABASE = ["actions", "commands", "monthly"];
-const ACCOUNTS = ["accounts", "account-actions"];
+const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages"];
 const DOCS = ["docs"];
 const PARTS = [RULES, DATABASE, ACCOUNTS, DOCS];
 const first = (file: string) => (file.startsWith("src/domain") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
-const covered = readdirSync(path.join(ROOT, "tests")).map((file) => file.replace(".test.ts", ""));
+const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
 async function runTests(cwd: string, only: string[]) {

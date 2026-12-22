@@ -7,18 +7,7 @@ import { reset } from "../actions";
 
 export const metadata: Metadata = { title: "Choose a new password" };
 
-export default async function Reset({ searchParams }: PageProps<"/reset">) {
-  const { token } = await searchParams;
-  if (typeof token !== "string" || !token) {
-    return (
-      <>
-        <h1>This link does not work</h1>
-        <p className="mt-3">
-          Part of it may be missing. Open it from the email again, or <Link href="/forgot">ask for a new one</Link>.
-        </p>
-      </>
-    );
-  }
+export default function Reset() {
   return (
     <>
       <h1>Choose a new password</h1>
@@ -27,7 +16,7 @@ export default async function Reset({ searchParams }: PageProps<"/reset">) {
         action={reset}
         submit="Change password"
         busy="Changing it"
-        hidden={{ token }}
+        fromLink
         fields={[{ name: "password", label: "New password", fill: "new-password", hint: `At least ${RULES.passwordMin} characters. A few words in a row work well.` }]}
         next={
           <p>
@@ -35,6 +24,9 @@ export default async function Reset({ searchParams }: PageProps<"/reset">) {
           </p>
         }
       />
+      <p className="mt-6 border-t border-line pt-5 text-soft">
+        Link too old? <Link href="/forgot">Ask for a new one</Link>
+      </p>
     </>
   );
 }

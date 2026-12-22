@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
+import { connection } from "next/server";
 import { Notice } from "@/components/notice";
 import { accountsOpen } from "@/server/desk";
 
 /** One narrow column, so there is one thing to do on each page. */
-export default function AccountLayout({ children }: LayoutProps<"/">) {
+export default async function AccountLayout({ children }: LayoutProps<"/">) {
+  await connection(); // whether accounts are open is a question for each visit, and must not be answered while building
   return (
     <>
       <main className="mx-auto max-w-lg px-5 pt-10 sm:pt-16">

@@ -8,11 +8,22 @@ import { signIn } from "../actions";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function SignIn() {
+const NOTES: Record<string, string> = {
+  deleted: "Your account is deleted.",
+  ended: "You were signed out. Sign in to go on.",
+};
+
+export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
   if (await currentAccount()) redirect("/account");
+  const { note } = await searchParams;
   return (
     <>
       <h1 className="mb-6">Sign in</h1>
+      {typeof note === "string" && Object.hasOwn(NOTES, note) && (
+        <p role="status" className="mb-6 font-semibold text-stamp">
+          {NOTES[note]}
+        </p>
+      )}
       <AccountForm
         action={signIn}
         submit="Sign in"

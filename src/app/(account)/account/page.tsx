@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountForm } from "@/components/account-form";
-import { recentActivity } from "@/server/accounts";
+import { recentActivity, type Activity } from "@/server/accounts";
 import { RULES } from "@/server/auth";
 import { currentAccount, getDesk } from "@/server/desk";
 import { deleteAccount, signOut } from "../actions";
 
 export const metadata: Metadata = { title: "Your account" };
 
-const HAPPENED: Record<string, string> = {
+const HAPPENED: Record<Activity, string> = {
   sign_up_asked: "Someone signed up with this email",
   link_asked: "Asked for a new confirmation link",
   confirmed: "Confirmed your email",
@@ -20,8 +20,7 @@ const HAPPENED: Record<string, string> = {
   timed_out: "Signed out after a break",
   reset_asked: "Someone asked to reset the password",
   password_changed: "Changed the password",
-  try_refused: "Refused a sign-in after too many tries",
-  mail_refused: "Did not send an email, because too many were asked for",
+  refused: "Refused, after too many in a short time",
 };
 
 const time = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Chicago" });
@@ -42,7 +41,7 @@ export default async function AccountPage() {
         <button className="btn">Sign out</button>
       </form>
       <p className="mt-3 text-soft">
-        You are signed out after {RULES.idleMinutes} minutes without using the site, and after {RULES.sessionHours} hours at most.
+        We sign you out {RULES.idleMinutes} minutes after you last opened this page, and after {RULES.sessionHours} hours at most.
       </p>
 
       <h2 className="mt-8 border-t border-line pt-6">Recent activity</h2>
