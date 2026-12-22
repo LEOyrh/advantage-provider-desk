@@ -7,18 +7,14 @@ To try it, choose **Apply** on the home page. You need an account, and there is 
 ## From the first question to the file
 
 ```mermaid
-%% The applicant enters an NPI number. A number that can belong to a real person is looked up in the registry, which fills in the name. They answer one question at a time. An answer with a problem is explained and not saved. When all eleven parts are done they check everything, sign with their name and password, and the form arrives as a file on their own desk.
+%% The applicant enters an NPI number. A number that can belong to a real person is looked up in the registry, which fills in the name. They answer eleven parts, one at a time, and only good answers are saved. Then they check everything and sign with their name and password, and the form arrives as a file on their own desk.
 flowchart TD
   N[NPI number] --> R{Can it belong to<br/>a real person?}
-  R -- yes --> G[Ask the registry,<br/>fill in the name]
-  R -- no --> Q[One question<br/>at a time]
+  R -- yes --> G[Ask the real registry,<br/>fill in the name]
+  R -- no --> Q[Eleven parts, one at a time.<br/>Only good answers are saved]
   G --> Q
-  Q --> C{A good answer?}
-  C -- no --> W[Say what is wrong.<br/>Save nothing] --> Q
-  C -- yes --> S[Save it] --> D{All 11 parts done?}
-  D -- no --> Q
-  D -- yes --> K[Check your answers]
-  K --> P[Sign: box, name,<br/>password]
+  Q --> K[Check your answers]
+  K --> P[Sign with your name<br/>and password]
   P --> F[A file on<br/>your own desk]
 ```
 

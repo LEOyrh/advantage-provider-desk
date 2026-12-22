@@ -14,7 +14,7 @@ export interface Email {
 
 const FROM = "Advantage Provider Desk <no-reply@leoyrh.com>";
 const within = `The link works for ${RULES.linkMinutes} minutes.`;
-const PROTOTYPE = "This is a prototype. Please do not enter real license numbers or health information.";
+const PROTOTYPE = "This is a prototype. Please leave out anything private.";
 
 const BUTTONS: Record<string, string> = { confirm: "Confirm your email", reset: "Choose a new password", "sign-in": "Sign in", forgot: "Reset your password" };
 const escaped = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

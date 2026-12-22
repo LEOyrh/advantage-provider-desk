@@ -40,8 +40,8 @@ it("shows no form while accounts are closed", async () => {
   expect(await layout(inside)).not.toContain("the form");
 });
 
-it("asks people not to enter real license details, where they enter their own", async () => {
-  expect(await layout(null)).toContain("Do not enter license numbers or health information");
+it("asks people to leave out anything private, where they enter their own details", async () => {
+  expect(await layout(null)).toContain("Leave out anything private");
 });
 
 describe("who gets which page", () => {
