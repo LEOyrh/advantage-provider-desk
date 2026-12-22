@@ -15,7 +15,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     <>
       <main className="mx-auto max-w-5xl px-5 pt-14 sm:pt-20">
         <div className="flex items-baseline justify-between text-lg">
-          <p className="font-bold">Countersign</p>
+          <p className="font-bold">Advantage Provider Desk</p>
           <Link href="/docs">Docs</Link>
         </div>
         <h1 className="mt-6 text-4xl sm:text-5xl">

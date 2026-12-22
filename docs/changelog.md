@@ -2,6 +2,19 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.3.1
+
+December 22, 2026
+
+**Changed**
+
+- A new name: Advantage Provider Desk. It was called Countersign, which is also the name of someone else's legal tool. The code and the site moved to new addresses.
+- The long-term plan for the AI model is [the plan's own cloud account](version-2/costs.md#where-the-model-runs), with no API key. The earlier page stopped at calling Anthropic directly, which suits a demo.
+
+**Kept**
+
+- One database table still has the old name. It lists the updates that have already run, and under a new name they would all run again.
+
 ## 0.3.0
 
 December 22, 2026

@@ -3,8 +3,8 @@
 You need Node 24 and nothing else. The [license](reference/license.md) lets you run an unmodified copy to evaluate it.
 
 ```bash
-git clone https://github.com/LEOyrh/countersign
-cd countersign
+git clone https://github.com/LEOyrh/advantage-provider-desk
+cd advantage-provider-desk
 npm install
 npm run dev
 ```

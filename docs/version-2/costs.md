@@ -43,11 +43,34 @@ With Google Document AI, the page goes to Google before anything is blacked out.
 
 The prices per token are the vendors'. The prices per document are my estimates from a guess at page size. I did not find how OpenAI and Qwen count a page.
 
-**Choice: Claude Haiku 5.5, called directly.** At this volume the cheapest option would save less than a dollar a month. What differs is who receives the documents and what they will sign.
+**Choice: Claude Haiku 5.5.** At this volume the cheapest option would save less than a dollar a month. What differs is who receives the documents and what they will sign.
 
 - **OpenRouter and OpenCode** pass each document to a second company. Two parties hold it instead of one. No health data agreement was found for either.
 - **Gemini's API** keeps requests for 55 days to watch for abuse, and is not on Google's list for health data agreements.
 - **Anthropic** does not train on API data by default, and by default does not keep it unless a request is flagged for abuse. It signs a health data agreement, which its sales team has to switch on. That agreement leaves out batch jobs and stored files, so the design uses neither.
+
+## Where the model runs
+
+**An API key is for the demo. A plan would run the same model inside its own cloud account.**
+
+| | Demo | Long term |
+|---|---|---|
+| The model runs in | Anthropic's API | The plan's own Google Cloud project |
+| The app gets in with | A key that has a spending limit | Its own Google identity. There is no key to leak or replace |
+| The bill comes from | Anthropic | Google Cloud, with the plan's other services |
+| Pages are processed in | Not limited. Every document is made up | The United States only, for [10% more](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#global-multi-region-and-regional-endpoints) |
+| It may read | Sample documents | Real ones, once the agreements are signed |
+
+Google Cloud is the example because [Google itself runs Claude there](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed). Amazon and Microsoft offer Claude in their clouds too, so a plan would use the cloud it already has.
+
+[Google's price](https://cloud.google.com/model-garden/partner-models/pricing) for Haiku 5.5 is the same as Anthropic's. Keeping it in the United States makes the reading estimate above **$1.61 a month** instead of $1.46.
+
+Two things to know before choosing it:
+
+- **The health data agreement needs a direct answer.** [Google's list](https://docs.cloud.google.com/docs/security/compliance/hipaa) covers its AI platform and does not mention Claude by name. The plan should get that in writing.
+- **The model matters.** Google has to share requests to some of the most capable Claude models [with Anthropic](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/abuse-monitoring). Haiku 5.5, used the ordinary way, is not one of them.
+
+If the model is switched off, people read the documents and everything else works as before.
 
 ## Running our own model
 
