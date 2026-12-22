@@ -15,6 +15,8 @@ Newest first. Dates are US Central time.
 - Monthly check that opens a file when something new turns up
 - Every role walked through in a browser, on a desktop and at phone width
 
+- A script that breaks each safeguard on purpose, to prove the tests would notice
+
 **Changed along the way**
 
 - The first design assumed any checked fact was enough. NCQA lets software collect answers only if staff record that they reviewed them, so a third mark was added.

@@ -33,6 +33,18 @@ Claude Code wrote most of this code. This page lists the mistakes that were caug
 
 The order matters. If the instructions had been fixed first, the model would have been right and the hole in the check would still be there.
 
+## A second one: the license that was "Inactive"
+
+**What happened.** The rules stopped a license that was "Suspended", "Revoked" or "Surrendered". A board that answered "Inactive", or gave no status at all, got a pass. A facility whose state license was revoked could also be approved by the committee, because only a practitioner's license could rule out approval.
+
+**How it showed up.** Reading the rules engine again after all 73 tests passed. Every test used a word that was on the list, so no test could see what was missing from it.
+
+**The change.** The list was turned around. Only "Active" passes. Any other word goes to a person, including one nobody has seen before.
+
+**How it was checked.** Tests first: ten of the new ones failed on the old code, and all of them pass on the new code. Then `npm run break` puts the old behavior back and expects red.
+
+That script breaks each safeguard in turn and runs the tests. Its first full run caught 35 of 36. The one it missed was a database rule, that a name match needs an identity check. The rule worked, but no test would have noticed if someone had removed it. Now one does.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |
