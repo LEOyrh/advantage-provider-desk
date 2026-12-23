@@ -34,8 +34,16 @@ export interface Practitioner {
   profession: "MD" | "DO" | "NP";
   specialty: string;
   locations: Location[];
-  /** Confirmed on the exclusion list on the file of a place where they work, and not approved on their own since. */
-  confirmedAtWork?: { place: string; on: string } | null;
+  confirmed?: Elsewhere[];
+}
+
+/** Somebody confirmed on another file that a provider, or an owner, is on a list, and that is not over. */
+export interface Elsewhere {
+  /** The line it belongs to on a file about them. */
+  line: string;
+  /** Where they work, if it was on the file of that place. Null for an earlier file of their own. */
+  place: string | null;
+  on: string;
 }
 
 export interface Owner {
@@ -63,6 +71,7 @@ export interface Organization {
   facilityType: string;
   locations: Location[];
   owners: Owner[];
+  confirmed?: Elsewhere[];
   staff: Staff[];
 }
 
@@ -218,6 +227,8 @@ export interface Resolution {
   findingId: string;
   /** Hash of the evidence the person was looking at. If the evidence changes, this stops counting. */
   fingerprint: string;
+  /** The name, or the action, that it is about, see `Finding.sameAs`. Rows from before version 0.15 do not have it. */
+  sameAs?: string | null;
   outcome: Outcome;
   reason: string;
   /** Record of the Social Security number check. Required to settle a possible exclusion match. */

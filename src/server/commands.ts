@@ -322,6 +322,8 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
     must(finding.settledBy.includes(input.outcome), "This problem cannot be settled that way.");
     const line = lineOf(state, finding.lineId);
     must(!line.escalation, "A colleague was asked about this line. Wait for the answer, or take the question back.");
+    // What was compared up to that day does not count any more, so nobody should do it for nothing.
+    must(!(input.outcome === "not_the_same_person" && line.elsewhere && today <= line.elsewhere.on), "Somebody confirmed on another file today that it is them. Ask the list again tomorrow, and compare then.");
     const reason = safeText(input.reason, 15, "The reason");
     const identityCheck = finding.kind === "possible_match" ? safeText(input.identityCheck, 10, "How you compared the number") : null;
     await insert(tx, "resolution", [
@@ -329,6 +331,7 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
         id: randomUUID(),
         findingId: finding.id,
         fingerprint: finding.fingerprint,
+        sameAs: finding.sameAs,
         outcome: input.outcome,
         reason,
         identityCheck,
@@ -516,10 +519,11 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
   let answer: SourceAnswer | null = null;
   const result = await onFile(ctx, "open a Data Bank result", caseId, REVIEWERS, async ({ state, log }) => {
     const line = lineOf(state, lineId);
-    const { check } = line;
-    must(check?.answer, "There is no result to open.");
+    const { check, said } = line;
+    must(check, "There is no result to open.");
+    must(said, "There is no result to open.");
     must(line.requirement.restricted, "This result is already on the page.");
-    answer = check.answer;
+    answer = said;
     await log("opened_restricted", `Opened the ${SOURCE_NAMES[check.source]} result.`, { check: check.id });
     return "Opened. This was logged.";
   });
@@ -546,7 +550,7 @@ export const runMonthly = (ctx: Context) =>
         const subject = subjects.get(member.providerId)!;
         const theirs = files.filter((f) => f.record.subject.id === subject.id);
         const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1) ?? null;
-        results.push(await takeIn(tx, ctx, { subject, theirs, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "the monthly check" }));
+        results.push(await takeIn(tx, ctx, { subject, files, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "the monthly check" }));
       }
 
       const questions = results.reduce((sum, r) => sum + r.asked, 0);

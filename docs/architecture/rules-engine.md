@@ -60,6 +60,7 @@ Early versions looked for bad answers. That let an answer through if it was bad 
 - No answer is not a pass.
 - What one person wrote down by hand is not an answer yet. A second person has to write down the same.
 - A source that is silent takes nothing back. What it said last holds until it is too old.
+- A name on a list, or an action of a board, stays a problem until a person has settled it. A later answer without it does not.
 
 ## Every problem is raised
 

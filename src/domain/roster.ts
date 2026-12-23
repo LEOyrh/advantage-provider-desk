@@ -28,7 +28,10 @@ export interface RosterLine {
   worksAs: WorksAs;
   /** Can members find them in the plan's directory? */
   listed: boolean;
+  /** What the organization says. */
   startedOn: string;
+  /** The day the plan heard that they are there. A correction does not change it. Null for lines from before version 0.15. */
+  addedOn: string | null;
   endedOn: string | null;
   endedWhy: "left" | "changed" | null;
 }

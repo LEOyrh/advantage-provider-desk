@@ -4,7 +4,7 @@ import { loadFiles, loadLastChanges, loadListings, loadMemberships, loadPeople, 
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
-import { concernsClaims, concernsMembers, entriesOf, keyOf, momentOf, newsFor, type Entry } from "@/domain/feed";
+import { concernsClaims, concernsMembers, entriesOf, keyOf, momentOf, neverPaid, newsFor, type Entry } from "@/domain/feed";
 import { ClaimsDown, receive } from "@/payer/claims";
 import { loadColleagues } from "./colleagues";
 import { tell } from "./tell";
@@ -41,7 +41,7 @@ export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: strin
   ]);
   const colleagues = await loadColleagues(tx, ws, today, { subjects, memberships, files });
   const told = lastOf(changes);
-  const news = newsFor(entriesIn(told), entriesOf({ today, subjects, memberships, moments: files.map((file) => momentOf(file, today)), colleagues, roster, places, listings }), today);
+  const news = newsFor(entriesIn(told), entriesOf({ today, subjects, memberships, moments: files.map((file) => momentOf(file, today)), colleagues, roster, places, listings }), today, (npi) => neverPaid(npi, { subjects, files }));
   if (news.length === 0) return;
   const forClaims = (entry: Entry) => {
     const before = told.get(keyOf(entry));

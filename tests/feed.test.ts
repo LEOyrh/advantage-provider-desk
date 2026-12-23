@@ -1,76 +1,14 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import type { Membership } from "@/db/load";
 import { directoryOf, problemsIn, type DirectoryRecord } from "@/domain/directory";
-import { evaluate } from "@/domain/evaluate";
-import { concernsClaims, concernsMembers, differences, entriesOf, inWords, keyOf, momentOf, neverPaid, newsFor, sayDifference, type ClaimsRecord, type Entry, type Listing, type Place, type World } from "@/domain/feed";
-import type { Colleague, RosterLine } from "@/domain/roster";
+import { concernsClaims, concernsMembers, differences, entriesOf, inWords, keyOf, neverPaid, newsFor, sayDifference, type ClaimsRecord, type Entry, type Listing } from "@/domain/feed";
+import type { RosterLine } from "@/domain/roster";
+import type { Confirmed } from "@/domain/stops";
 import { taxonomyOf } from "@/domain/taxonomy";
-import type { CaseFile, Outcome, Organization, Practitioner, SourceAnswer, SourceCheck, SourceId, Subject } from "@/domain/types";
+import type { CaseFile, Outcome, SourceAnswer, SourceCheck, Subject } from "@/domain/types";
+import { at, board, doctor, file, free, group, hospital, license, line, member, named, nobody, said, SAME, says, TODAY, world, type Work } from "./support/world";
 
 /** Who is where, and who hears of it, without a database. */
-
-const TODAY = "2026-12-28";
-/** All in Oklahoma, apart from "tx". */
-const place = (id: string): Place => ({ id, name: `Clinic ${id}`, street: "12 Sample Street", city: "Tulsa", state: id === "tx" ? "TX" : "OK", zip: "74101", phone: "9185550100" });
-const at = (...ids: string[]) => ids.map((id) => ({ id, name: `Clinic ${id}`, city: "Tulsa", state: "OK", tribalProgram: false, employed: true }));
-const doctor: Practitioner = { kind: "practitioner", id: "dana", name: "Dana Q Reyes", npi: "1990000900", profession: "MD", specialty: "Cardiology", formerNames: [], birthDate: "1980-01-01", locations: at("a", "b") };
-const hospital: Organization = { kind: "organization", id: "hosp", name: "Sample Hospital", npi: "1990000918", facilityType: "Hospital", owners: [], staff: [], locations: at("h") };
-const group: Organization = { ...hospital, id: "group", name: "Sample Group", npi: "1990000926", facilityType: "Medical group", locations: at("b", "g") };
-
-const member = (providerId: string, since = "2024-01-01", endedOn: string | null = null): Membership => ({ providerId, status: endedOn ? "ended" : "active", since, nextReviewOn: null, endedOn });
-const line = (organizationId: string, locationId: string, more: Partial<RosterLine> = {}): RosterLine => ({ id: `${organizationId} ${locationId}`, organizationId, npi: doctor.npi, name: doctor.name, profession: "MD", locationId, worksAs: "independent", listed: true, startedOn: "2025-05-05", endedOn: null, endedWhy: null, ...more });
-
-/** What one source said on one day. */
-interface Said {
-  on?: string;
-  target?: string | null;
-  source?: SourceId;
-  /** Somebody looked it up by hand. */
-  by?: string;
-}
-let made = 0;
-const said = (requirementId: string, answer: SourceAnswer | null, { on = "2026-12-15", target = null, source = "oig_exclusions", by }: Said = {}): SourceCheck => ({
-  id: `check-${++made}`, requirementId, target, source, outcome: answer ? "answered" : "down", answer, checkedOn: on, method: by ? "by_hand" : "automatic", reference: by ? "Looked at the page of the board." : null, checkedBy: by ?? "nora",
-});
-const named = (...since: (string | undefined)[]): SourceAnswer => ({ found: true, matches: since.map((day, i) => ({ name: `Dana Reyes ${i + 1}`, text: "Nurse, Reno.", since: day })) });
-const nobody: SourceAnswer = { found: false };
-const license = (status: string, expires = "2029-09-30"): SourceAnswer => ({ found: true, name: doctor.name, number: "OK-1", status, expires });
-const board = (answer: SourceAnswer | null, more: Said = {}) => said("license", answer, { source: "ok_medical_board", target: "a", ...more });
-
-interface Work {
-  /** Why there is a file. Most here come from the monthly check. */
-  reason?: CaseFile["record"]["reason"];
-  settled?: Record<string, Outcome>;
-  settledOn?: string;
-  decision?: { outcome: "approved" | "declined"; decidedOn: string };
-}
-/** A file the monthly check opened. Problems are settled the way a person does it, so each has the fingerprint of what was on the page. */
-function file(subject: Subject, checks: SourceCheck[], { reason = "monitoring", settled = {}, settledOn = "2026-12-20", decision }: Work = {}): CaseFile {
-  const record = { id: `${subject.id}-${++made}`, reason, receivedOn: "2026-12-15", assignedTo: "nora", subject };
-  const one: CaseFile = { record, documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], decision: null };
-  for (const [findingId, outcome] of Object.entries(settled)) {
-    const { fingerprint } = evaluate(one, settledOn, { ageless: true }).findings.find((f) => f.id === findingId)!;
-    one.resolutions.push({ id: `r-${++made}`, findingId, fingerprint, outcome, reason: "Compared it with the source.", identityCheck: "Compared the number.", resolvedBy: "nora", resolvedOn: settledOn });
-  }
-  return { ...one, decision: decision ? ({ ...decision, evidence: { record } } as CaseFile["decision"]) : null };
-}
-const SAME = { "exclusion/possible_match": "same_person" } as const;
-
-/** One doctor in the network. Everything else is said by the test. */
-function world({ memberships = [member("dana")], roster = [], files = [], today = TODAY, not = null, ...more }: Partial<Omit<World, "moments">> & { files?: CaseFile[]; not?: string | null } = {}): World {
-  const works = roster.filter((l) => l.endedOn === null);
-  return {
-    subjects: new Map<string, Subject>([doctor, hospital, group].map((s) => [s.id, s])),
-    today, memberships, roster,
-    moments: files.map((one) => momentOf(one, today)),
-    colleagues: new Map([...Map.groupBy(works, (l) => l.organizationId)].map(([id, lines]) => [id, [{ npi: doctor.npi, lines: lines.map((l) => ({ ...l, not: l.startedOn > today ? "Starts later." : not })) } as Colleague]])),
-    places: new Map(["a", "b", "h", "g", "tx"].map((id) => [id, place(id)])),
-    listings: new Map(),
-    ...more,
-  };
-}
-const says = (w: World, id = doctor.id) => Object.fromEntries(entriesOf(w).filter((e) => e.providerId === id).map((e) => [e.place.id, [e.status, e.since, e.listed]]));
 
 describe("a doctor in the network", () => {
   it("is at every place in their own application, since the plan let them in", () => {
@@ -177,17 +115,16 @@ describe("a name on a list", () => {
   });
   it("is known for someone outside of the network as well, so that claims does not pay them as a visit", () => {
     const files = [confirmed("2025-03-20")];
-    const { subjects, moments } = world({ files });
-    expect(neverPaid(doctor.npi, { subjects, moments })).toMatchObject({ since: "2025-03-20", source: "oig_exclusions" });
-    expect(neverPaid("1990000934", { subjects, moments })).toBeNull();
-    const later = world({ files: [...files, file(doctor, [], { decision: { outcome: "approved", decidedOn: "2026-12-22" } })] });
-    expect(neverPaid(doctor.npi, later)).toBeNull();
+    const { subjects } = world();
+    expect(neverPaid(doctor.npi, { subjects, files })).toMatchObject({ since: "2025-03-20", source: "oig_exclusions" });
+    expect(neverPaid("1990000934", { subjects, files })).toBeNull();
+    expect(neverPaid(doctor.npi, { subjects, files: [...files, file(doctor, [], { decision: { outcome: "approved", decidedOn: "2026-12-22" } })] })).toBeNull();
     // A nurse has no file. The list says itself when it is over, and the roster shows that.
     const nurse = "1990000942";
     const about = (excluded: boolean) => {
       const works = { ...hospital, staff: [{ id: nurse, name: "Sam Roe", own: false, excluded, leftOn: null }] };
       const one = file(works, [said("staff_exclusion", named("2019-01-01"), { target: nurse })], { settled: { [`staff_exclusion:${nurse}/possible_match`]: "same_person" } });
-      return neverPaid(nurse, world({ files: [one], subjects: new Map([["hosp", works]]) }));
+      return neverPaid(nurse, { files: [one], subjects: new Map([["hosp", works]]) });
     };
     expect(about(true)).toMatchObject({ since: "2019-01-01" });
     expect(about(false)).toBeNull();
@@ -203,6 +140,9 @@ describe("a name on a list", () => {
   it("counts from the day of the one who was compared, when two on the list have the name", () => {
     const files = [file(doctor, [said("exclusion", named("2009-01-01", "2025-03-20"))], { settled: { "exclusion/possible_match": "not_the_same_person", "exclusion/2/possible_match": "same_person" } })];
     expect(says(world({ files })).a).toEqual(["do_not_pay", "2025-03-20", false]);
+    // Rows from before version 0.15 do not say which name it was. Its place in the answer does.
+    const old = files.map((one) => ({ ...one, resolutions: one.resolutions.map((r) => ({ ...r, sameAs: null })) }));
+    expect(says(world({ files: old })).a).toEqual(["do_not_pay", "2025-03-20", false]);
   });
   it("counts when it was confirmed on the file of a place where they work, and only for them", () => {
     const works = { ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: true, leftOn: null }] };
@@ -225,7 +165,7 @@ describe("a name on a list", () => {
     const on = (day: string, answer: SourceAnswer | null) => said("exclusion", answer, { on: day });
     const since = (...checks: SourceCheck[]) => says(world({ files: [file(doctor, checks)] })).a[1];
     expect(since(on("2026-12-15", named()), on("2026-12-18", null), on("2026-12-27", named()))).toBe("2026-12-15");
-    expect(since(on("2026-12-15", named()), on("2026-12-18", nobody), on("2026-12-27", named())), "it was gone in between").toBe("2026-12-27");
+    expect(since(on("2026-12-15", named()), on("2026-12-18", nobody), on("2026-12-27", named())), "a clean answer in between has compared nothing").toBe("2026-12-15");
   });
   it("does not hold them for the days when only somebody else's name was there", () => {
     const [mine, other] = named("2009-01-01", "2025-03-20").matches!;
@@ -236,7 +176,7 @@ describe("a name on a list", () => {
     const [NOT, NOT2] = [{ "exclusion/possible_match": "not_the_same_person" }, { "exclusion/2/possible_match": "not_the_same_person" }] as Record<string, Outcome>[];
     expect(after({ found: true, matches: [other] }, NOT, { found: true, matches: [other, mine] })).toEqual(["on_hold", "2026-12-27", true]);
     expect(after({ found: true, matches: [other, mine] }, NOT, { found: true, matches: [mine] })[1], "this one was open since the first day").toBe("2026-12-15");
-    expect(after({ found: true, matches: [other, mine] }, { ...NOT, ...NOT2 }, { found: true, matches: [mine, other] })[1], "the same two in another order").toBe("2026-12-27");
+    expect(after({ found: true, matches: [other, mine] }, { ...NOT, ...NOT2 }, { found: true, matches: [mine, other] }), "the same two in another order").toEqual(["in_network", "2024-01-01", true]);
   });
   it("holds a hospital for an owner, and leaves it alone for a name among its staff", () => {
     const at = (id: string, target: string, outcome?: Outcome) => {
@@ -246,6 +186,12 @@ describe("a name on a list", () => {
     };
     expect(at("owner_exclusion", "victor", "same_person")).toMatchObject({ status: "on_hold", since: "2026-12-15", listed: false, why: "Victor Hale owns part of it and is on the OIG exclusion list." });
     expect(at("owner_exclusion", "victor").status).toBe("in_network");
+    // For a week there was only somebody else with that name on the list.
+    const [other, him] = named("2009-01-01", "2025-03-20").matches!;
+    const owned = { ...hospital, owners: [{ id: "victor", name: "Victor Hale", share: 40 }] };
+    const checks = [{ found: true, matches: [other] }, { found: true, matches: [other, him] }].map((answer, i) => said("owner_exclusion", answer, { target: "victor", on: `2026-12-1${i}` }));
+    const found = file(owned, checks, { settled: { "owner_exclusion:victor/possible_match": "not_the_same_person", "owner_exclusion:victor/2/possible_match": "same_person" } });
+    expect(says(world({ memberships: [member("hosp")], files: [found], subjects: new Map([["hosp", owned]]) }), "hosp").h).toEqual(["on_hold", "2026-12-11", false]);
     const sold = file(hospital, [], { decision: { outcome: "approved", decidedOn: "2026-12-22" } });
     const before = file({ ...hospital, owners: [{ id: "victor", name: "Victor Hale", share: 40 }] }, [said("owner_exclusion", named("2019-01-01"), { target: "victor" })], { settled: { "owner_exclusion:victor/possible_match": "same_person" } });
     expect(says(world({ memberships: [member("hosp")], files: [before, sold] }), "hosp").h, "the owner is gone, and the time with them is not paid").toEqual(["in_network", "2026-12-22", true]);
@@ -345,24 +291,30 @@ describe("what is new", () => {
   const now = entriesOf(world());
   const told = (entries: Entry[]) => new Map(entries.map((e) => [keyOf(e), e]));
   it("is everybody the first time, and nobody the second", () => {
-    expect(newsFor(new Map(), now, TODAY)).toEqual(now);
+    expect(newsFor(new Map(), now, TODAY, free)).toEqual(now);
     // The way the database gives it back, with its parts in another order.
     const back = JSON.parse(JSON.stringify(now)).map((e: Entry) => Object.fromEntries(Object.entries(e).reverse())) as Entry[];
-    expect(newsFor(told(back), now, TODAY)).toEqual([]);
+    expect(newsFor(told(back), now, TODAY, free)).toEqual([]);
   });
   it("is nothing about someone who is out and was never in", () => {
     const out = now.map((e) => ({ ...e, status: "out" as const }));
-    expect(newsFor(new Map(), out, TODAY)).toEqual([]);
-    expect(newsFor(told(now), out, TODAY)).toHaveLength(2);
+    expect(newsFor(new Map(), out, TODAY, free)).toEqual([]);
+    expect(newsFor(told(now), out, TODAY, free)).toHaveLength(2);
   });
   it("is an end for whoever is not there any more, once", () => {
-    const [gone] = newsFor(told(now), now.slice(1), "2026-12-30");
+    const [gone] = newsFor(told(now), now.slice(1), "2026-12-30", free);
     expect(gone).toMatchObject({ place: { id: "a" }, status: "out", since: "2026-12-30", listed: false });
-    expect(newsFor(told([gone, now[1]]), now.slice(1), "2027-01-05")).toEqual([]);
+    expect(newsFor(told([gone, now[1]]), now.slice(1), "2027-01-05", free)).toEqual([]);
   });
   it("is never that somebody nobody may pay is only out, because a list lost them", () => {
-    expect(newsFor(told([{ ...now[0], status: "do_not_pay", listed: false }]), [], TODAY)).toEqual([]);
-    expect(newsFor(told([{ ...now[0], status: "on_hold" }]), [], TODAY)).toMatchObject([{ status: "out" }]);
+    const stop = (since: string) => () => ({ since, source: "oig_exclusions" }) as Confirmed;
+    const never = { ...now[0], status: "do_not_pay" as const, since: "2019-01-01", listed: false };
+    expect(newsFor(told([never]), [], TODAY, stop("2019-01-01"))).toEqual([]);
+    expect(newsFor(told([never]), [], TODAY, free), "and it is over when the list is").toMatchObject([{ status: "out", since: TODAY }]);
+    expect(newsFor(told([{ ...now[0], status: "on_hold" }]), [], TODAY, free)).toMatchObject([{ status: "out" }]);
+    // Claims was told that they are out, and then somebody confirmed it.
+    expect(newsFor(told([never]), [], TODAY, stop("2015-05-05")), "the other person was the one with the later day").toMatchObject([{ status: "do_not_pay", since: "2015-05-05" }]);
+    for (const status of ["out", "in_network"] as const) expect(newsFor(told([{ ...now[0], status }]), [], TODAY, stop("2019-01-01"))).toMatchObject([{ status: "do_not_pay", since: "2019-01-01", listed: false }]);
   });
   it("is something for members when they can see a difference", () => {
     const [entry] = now;
@@ -371,7 +323,7 @@ describe("what is new", () => {
     expect([concernsMembers(undefined, hidden), concernsMembers(entry, entry), concernsMembers(hidden, { ...hidden, status: "out" }), concernsMembers(entry, { ...entry, status: "on_hold", since: "2026-12-15", why: "A name." })]).toEqual([false, false, false, false]);
   });
   it("leaves alone what claims had without us", () => {
-    expect(newsFor(told([{ ...now[0], providerId: null, status: "out", listed: false }]), now.slice(1, 1), TODAY)).toEqual([]);
+    expect(newsFor(told([{ ...now[0], providerId: null, status: "out", listed: false }]), now.slice(1, 1), TODAY, free)).toEqual([]);
   });
   it("goes to claims only when it is about money", () => {
     const [entry] = now;
@@ -385,25 +337,29 @@ describe("comparing with claims", () => {
   const [entry] = entriesOf(world());
   const last = new Map([[keyOf(entry), entry]]);
   const record: ClaimsRecord = { npi: entry.npi, name: entry.name, placeId: "a", placeName: "Clinic a", status: "in_network", since: "2024-01-01", version: 3 };
-  it("finds nothing when both say the same", () => expect(differences(last, [record])).toEqual([]));
+  it("finds nothing when both say the same", () => expect(differences(last, [record], free)).toEqual([]));
   it("finds another status, another day, and a line that is missing", () => {
-    expect(differences(last, [{ ...record, status: "out" }])).toMatchObject([{ claims: { status: "out" }, ours: { status: "in_network" } }]);
-    expect(differences(last, [{ ...record, since: "2024-01-02" }])).toHaveLength(1);
-    expect(differences(last, [])).toMatchObject([{ claims: null, ours: { status: "in_network" } }]);
+    expect(differences(last, [{ ...record, status: "out" }], free)).toMatchObject([{ claims: { status: "out" }, ours: { status: "in_network" } }]);
+    expect(differences(last, [{ ...record, since: "2024-01-02" }], free)).toHaveLength(1);
+    expect(differences(last, [], free)).toMatchObject([{ claims: null, ours: { status: "in_network" } }]);
   });
   it("finds a wrong name of the provider or of the place, and says which", () => {
-    const [wrong, elsewhere] = [{ name: "Dana Reyes" }, { placeName: "Clinic z" }].map((change) => differences(last, [{ ...record, ...change }]));
+    const [wrong, elsewhere] = [{ name: "Dana Reyes" }, { placeName: "Clinic z" }].map((change) => differences(last, [{ ...record, ...change }], free));
     expect([wrong.length, elsewhere.length]).toEqual([1, 1]);
     expect(sayDifference(wrong[0])).toBe("Claims has the name Dana Reyes, Clinic a. It should be Dana Q Reyes, Clinic a.");
-    expect(sayDifference(differences(last, [{ ...record, status: "out" }])[0])).toBe("Claims has: Out of network from Jan 1, 2024 on. It should have: Pays for care from Jan 1, 2024 on.");
+    expect(sayDifference(differences(last, [{ ...record, status: "out" }], free)[0])).toBe("Claims has: Out of network from Jan 1, 2024 on. It should have: Pays for care from Jan 1, 2024 on.");
   });
   it("finds somebody whom only claims has, unless it pays them nothing", () => {
     const stranger = { ...record, npi: "1990000934", name: "Someone Else" };
-    expect(differences(last, [record, stranger])).toMatchObject([{ name: "Someone Else", ours: null }]);
-    expect(differences(last, [record, { ...stranger, status: "on_hold" }])).toHaveLength(1);
-    for (const status of ["out", "do_not_pay"] as const) expect(differences(last, [record, { ...stranger, status }]), status).toEqual([]);
+    expect(differences(last, [record, stranger], free)).toMatchObject([{ name: "Someone Else", ours: null }]);
+    expect(differences(last, [record, { ...stranger, status: "on_hold" }], free)).toHaveLength(1);
+    for (const status of ["out", "do_not_pay"] as const) expect(differences(last, [record, { ...stranger, status }], free), status).toEqual([]);
+    // Nobody may pay them for a visit either, and that is not what "out of the network" says.
+    const never = (npi: string) => (npi === stranger.npi ? ({ since: "2019-01-01", source: "oig_exclusions" } as Confirmed) : null);
+    expect(differences(last, [record, { ...stranger, status: "out" }], never)).toMatchObject([{ name: "Someone Else", ours: { status: "do_not_pay", since: "2019-01-01" } }]);
+    expect(differences(last, [record, { ...stranger, status: "do_not_pay" }], never)).toEqual([]);
   });
-  it("does not miss a line for someone who is out", () => expect(differences(new Map([[keyOf(entry), { ...entry, status: "out" }]]), [])).toEqual([]));
+  it("does not miss a line for someone who is out", () => expect(differences(new Map([[keyOf(entry), { ...entry, status: "out" }]]), [], free)).toEqual([]));
   it("says in words what claims does with a bill", () => {
     expect((["in_network", "on_hold", "do_not_pay", "out"] as const).map((status) => inWords({ status, since: "2025-03-20" }))).toEqual([
       "Pays for care from Mar 20, 2025 on", "Holds bills for care from Mar 20, 2025 on", "Pays nothing for care from Mar 20, 2025 on", "Out of network from Mar 20, 2025 on",

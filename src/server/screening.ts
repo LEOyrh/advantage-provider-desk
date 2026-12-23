@@ -5,8 +5,7 @@ import { loadFiles, loadMemberships, loadPeople, loadSubjects, type MonitoringRe
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn, longDate } from "@/domain/dates";
-import { evaluate } from "@/domain/evaluate";
-import { isNews, newToFile, readMonth, sayHit, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
+import { isNews, sayHit, sortAnswers, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
 import type { CaseFile, Person, SourceCheck, Subject } from "@/domain/types";
 import { ask } from "@/sources";
 import type { Context } from "./commands";
@@ -16,8 +15,8 @@ import { tell } from "./tell";
 
 interface Look {
   subject: Subject;
-  /** Their files, open and closed. */
-  theirs: CaseFile[];
+  /** Everybody's files, open and closed. */
+  files: CaseFile[];
   questions: MonthlyQuestion[];
   people: Person[];
   /** What made us ask, for the log. */
@@ -28,7 +27,7 @@ interface Look {
  * Asks about a provider between two full reviews. Anything new goes onto the file that is open, or opens one. Whoever
  * calls this holds the desk and its files.
  */
-export async function takeIn(tx: Db, ctx: Context, { subject, theirs, questions, people, because }: Look): Promise<MonitoringResult> {
+export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, people, because }: Look): Promise<MonitoringResult> {
   const ws = ctx.workspaceId;
   const today = dayIn(ctx.now);
   const checks = questions.map((q): SourceCheck => {
@@ -46,21 +45,13 @@ export async function takeIn(tx: Db, ctx: Context, { subject, theirs, questions,
       checkedBy: ctx.person.id,
     };
   });
-  const { fresh, cleared } = readMonth(subject, checks, theirs, today);
-  const open = theirs.find((f) => !f.decision);
+  const { fresh, cleared, open, says, owedFor, needsPerson, add } = sortAnswers(subject, checks, files, today);
 
   // Two files on one day is rare, and possible when the first one is decided at once.
-  const taken = theirs.filter((f) => f.record.id.startsWith(`${subject.id}-${today}`)).length;
+  const taken = files.filter((f) => f.record.subject.id === subject.id && f.record.id.startsWith(`${subject.id}-${today}`)).length;
   const caseId = open?.record.id ?? `${subject.id}-${today}${taken > 0 ? `-${taken + 1}` : ""}`;
-  const says = open && evaluate(open, today);
-  // Somebody confirmed it on the file of a place where they work. What the list says about them has to be on a file of their
-  // own then, clean or not, because nobody but the committee can end it.
-  const atWork = subject.kind === "practitioner" ? subject.confirmedAtWork : null;
-  const owed = atWork && !says?.lines.some((line) => line.requirement.id === "exclusion") ? checks.find((check) => check.requirementId === "exclusion") : undefined;
-  const found = new Set([...fresh.map((hit) => hit.check), ...(owed ? [owed] : [])]);
-  const add = says ? newToFile(checks, found, says) : [...found];
   const news = [
-    ...(owed ? [`Confirmed on the exclusion list on the file of ${atWork!.place}, on ${longDate(atWork!.on)}. Somebody has to decide about their place in the network.`] : []),
+    ...(owedFor ? [`Confirmed on the exclusion list on the file of ${owedFor.place}, on ${longDate(owedFor.on)}. Somebody has to decide about their place in the network.`] : []),
     ...fresh.filter((hit) => add.includes(hit.check) && (!says || isNews(hit.check, says))).map(sayHit),
   ];
   if (add.length > 0) {
@@ -77,7 +68,7 @@ export async function takeIn(tx: Db, ctx: Context, { subject, theirs, questions,
   }
   await keepAnswers(tx, ws, subject, checks.filter((check) => !add.includes(check)));
   // What the file says already is no news, and it is still something that needs a person.
-  return { providerId: subject.id, asked: checks.length, hits: [...new Set([...news, ...fresh.map(sayHit)])], knownHits: cleared.map(sayHit), caseId: found.size > 0 ? caseId : null };
+  return { providerId: subject.id, asked: checks.length, hits: [...new Set([...news, ...fresh.map(sayHit)])], knownHits: cleared.map(sayHit), caseId: needsPerson ? caseId : null };
 }
 
 /** What the list said about people on a roster and no file needed. The database writes down what did go on a file. */
@@ -102,7 +93,7 @@ async function screen(tx: Db, ctx: Context, { subjects, files, memberships, peop
   const theirs = files.filter((f) => f.record.subject.id === organizationId);
   const concerns = theirs.some((f) => !f.decision) || memberships.some((m) => m.providerId === organizationId && m.status === "active");
   const questions = concerns ? staffQuestions(subject, (npi) => wanted.has(npi)) : [];
-  return questions.length > 0 ? takeIn(tx, ctx, { subject, theirs, questions, people, because }) : null;
+  return questions.length > 0 ? takeIn(tx, ctx, { subject, files, questions, people, because }) : null;
 }
 
 /** After a new list. Returns what to say about it. */
@@ -121,9 +112,8 @@ export async function screenNew(tx: Db, ctx: Context, organizationId: string, np
 export async function screenWhereTheyWork(tx: Db, ctx: Context, npi: string) {
   const all = await loadAll(tx, ctx.workspaceId);
   const self = [...all.subjects.values()].find((s) => s.kind === "practitioner" && s.npi === npi);
-  if (self?.kind === "practitioner" && self.confirmedAtWork && all.memberships.some((m) => m.providerId === self.id && m.status === "active")) {
-    const theirs = all.files.filter((f) => f.record.subject.id === self.id);
-    await takeIn(tx, ctx, { subject: self, theirs, people: all.people, questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }], because: "a look at someone who works there" });
+  if (self?.confirmed?.some((one) => one.line === "exclusion" && one.place !== null) && all.memberships.some((m) => m.providerId === self.id && m.status === "active")) {
+    await takeIn(tx, ctx, { subject: self, files: all.files, people: all.people, questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }], because: "a look at someone who works there" });
   }
   for (const subject of all.subjects.values())
     if (subject.kind === "organization" && subject.staff.some((s) => s.id === npi)) await screen(tx, ctx, all, subject.id, new Set([npi]), "a look at someone who works there");

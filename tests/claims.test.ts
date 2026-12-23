@@ -236,7 +236,7 @@ describe("a stop", () => {
         ]);
       const ask = (id: string, found: boolean, day: string) =>
         db.query("insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, target, source, outcome, answer, checked_on, method, checked_by) values ($1, $2, 'fenwick', 'exclusion', null, 'oig_exclusions', 'answered', $3::text::jsonb, $4::date, 'automatic', 'nora')", [ws, id, JSON.stringify({ found }), day]);
-      const refused = /confirmed on the exclusion list at a place where they work/;
+      const refused = /confirmed on an exclusion list on another file/;
       await expect(approve("2027-01-04")).rejects.toThrow(refused);
       await ask("same-day", false, DEMO_DATE);
       await ask("still-there", true, "2027-01-02");
@@ -310,6 +310,24 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     ok(await sign("osei", AMADI, vote, LATER));
     expect(await about("Peter Amadi")).toEqual(back);
   });
+  it("and nobody compares for nothing on the day it was confirmed somewhere else", async () => {
+    await confirmAmadi();
+    await listed(AMADI, null, DEMO_DATE, onTheList("Peter Amadi", "2009-01-01"));
+    expect(await settle(AMADI, "exclusion/possible_match", "not_the_same_person", compared)).toMatchObject({ ok: false, error: expect.stringContaining("Ask the list again tomorrow") });
+    ok(await settle(AMADI, "exclusion/possible_match", "not_the_same_person", compared, "2026-12-29"));
+  });
+  it("and what somebody compared once stays compared, whatever else the list says later", async () => {
+    ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person", compared));
+    const { answer } = (await loadFiles(db, ws, "calloway"))[0].checks.filter((c) => c.requirementId === "exclusion").at(-1)!;
+    const names = async () => evaluate((await loadFiles(db, ws, "calloway"))[0], LATER).findings.filter((f) => f.kind === "possible_match").map((f) => f.resolution?.outcome ?? "open");
+    await listed("calloway", null, "2027-01-20", { ...answer, matches: [...onTheList("James Calloway").matches, ...answer!.matches!] });
+    expect(await names()).toEqual(["open", "not_the_same_person"]);
+    await listed("calloway", null, LATER, { found: false });
+    expect(await names(), "nobody has compared the second one, and it is gone from the list").toEqual(["open", "not_the_same_person"]);
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["in_network", "2018-02-06", true, "waiting"] });
+    await remind(db, ws, new Date(`${LATER}T18:00:00Z`));
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2027-01-20", true, "waiting"] });
+  });
   it("for a suspended license that the board gives back while the committee waits: ask again, and the committee sees both", async () => {
     const LICENSE = "license:claremore";
     ok(await cmd.runMonthly(as("ruth")));
@@ -339,7 +357,7 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     expect((await line()).state).toBe("barred");
     // Not even a list that has nothing by then. They apply again, and this file is declined.
     await listed("calloway", null, LATER, { found: false });
-    expect(await line()).toMatchObject({ state: "barred", findings: [] });
+    expect(await line()).toMatchObject({ state: "barred", findings: [{ kind: "possible_match", resolution: { outcome: "same_person" } }] });
     expect(await sign("osei", "calloway", vote, LATER)).toMatchObject({ ok: false, error: expect.stringContaining("cannot be approved") });
   });
 });
@@ -365,6 +383,15 @@ describe("a new roster", () => {
     ok(await update(SAMPLE_LIST));
     expect(await about("Peter Amadi")).toMatchObject({ okmulgee: ["out", DEMO_DATE, false, "waiting"] });
     expect(await about("Colleen Rusk")).toMatchObject({ okmulgee: ["out", DEMO_DATE, false, "waiting"], riverside: ["in_network", "2026-01-20", true, "taken"] });
+  });
+  it("lets them in again from the day we hear that they are back, and not from the old day on the list", async () => {
+    ok(await update(SAMPLE_LIST));
+    const row = (role: string) => `NPI,Name,Title,Location,Role,Directory,Start\n1990000102,Peter Amadi,MD,Okmulgee Community Clinic,${role},yes,2/2/2024`;
+    ok(await update(row("independent"), false, "2027-01-11"));
+    expect(await about("Peter Amadi")).toMatchObject({ okmulgee: ["in_network", "2027-01-11", true, "waiting"] });
+    // Putting something else on that line right changes nothing about the day.
+    ok(await update(row("independent").replace("MD,", "M.D.,").replace("Peter Amadi", "Peter N Amadi"), false, "2027-01-18"));
+    expect(await about("Peter Amadi")).toMatchObject({ okmulgee: ["in_network", "2027-01-11", true, "waiting"] });
   });
   it("lets someone in on the day they start, without anybody doing a thing", async () => {
     ok(await update("NPI,Name,Title,Location,Role,Directory,Start\n1990000094,Grace Lindqvist,MD,Riverside Family Clinic,independent,yes,1/4/2027", false));
@@ -686,7 +713,12 @@ describe("the public directory", () => {
       expect(Date.parse(seen.at(-1)!), phone).toBeLessThanOrEqual(Date.now());
     }
     expect(await db.query("select count(distinct date_trunc('second', told_at))::int as moments from credentialing.network_change where workspace_id = $1 and entry -> 'place' ->> 'phone' in ('9185550171', '9185550172', '9185550173')", [ws])).toEqual([{ moments: 3 }]);
-    // A change that had to wait for its turn is dated to when it was made, and not to when it began to wait.
+  });
+  it("dates a change that had to wait for its turn to when it was made, and not to when it began to wait", async () => {
+    // The last change is an hour old here. One from this second would push the date ahead by itself.
+    await db.query("alter table credentialing.network_change disable trigger guard_network_change");
+    await db.query("update credentialing.network_change set told_at = told_at - interval '1 hour' where workspace_id = $1", [ws]);
+    await db.query("alter table credentialing.network_change enable trigger guard_network_change");
     await db.transaction(async (tx) => {
       await tx.query("select pg_sleep(0.05)");
       await tx.query("update credentialing.listing set accepting = false where workspace_id = $1 and provider_id = 'amadi'", [ws]);

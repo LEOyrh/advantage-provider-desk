@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate } from "./dates";
-import { differAbout, stopsWork, type Line } from "./evaluate";
+import { itCounts, nameId, namesIn, stopsWork, type Line } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { MUST_BE_IN_EFFECT } from "./policy";
-import type { CaseFile, Outcome, SourceAnswer, SourceCheck, SourceId } from "./types";
+import type { CaseFile, SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
 
 /**
  * What keeps a provider from being paid or found. A proof on a file gets too old to decide on after a month or four, and
@@ -19,7 +19,7 @@ export interface Confirmed {
   source: SourceId;
   /** The day somebody confirmed it. */
   on: string;
-  /** The day the plan first saw the name there. */
+  /** The day the plan first saw this very name there, and not only a namesake. */
   seenOn: string;
   /** The first day on the list, which can be long before that. */
   since: string;
@@ -30,38 +30,44 @@ const hasNames = ({ answer }: SourceCheck) => answer !== null && (answer.found |
 /** The way evaluate.ts writes the id of a match: the requirement, whom it is about, and which one if there are several. */
 const MATCH = /^(\w+)(?::(.+?))?(?:\/(\d+))?\/possible_match$/;
 
-type Names = Pick<CaseFile, "resolutions" | "checks">;
-type Entry = NonNullable<SourceAnswer["matches"]>[number];
-
-/** Everybody on a list who was compared with somebody here, and what came of it. */
-function comparedIn({ resolutions, checks }: Names): (Confirmed & { outcome: Outcome; entry: Entry | undefined })[] {
+/** Everybody who was compared with somebody on a list and turned out to be them. */
+export function confirmedIn({ resolutions, checks }: Pick<CaseFile, "resolutions" | "checks">): Confirmed[] {
   return resolutions.flatMap((r) => {
     const [, requirementId, target = null, nth = "1"] = MATCH.exec(r.findingId) ?? [];
-    if (!requirementId) return [];
+    if (!requirementId || r.outcome !== "same_person") return [];
     const seen = checks.filter((c) => c.requirementId === requirementId && c.target === target && c.checkedOn <= r.resolvedOn && hasNames(c));
-    const seenOn = seen[0]?.checkedOn ?? r.resolvedOn;
-    // Several people on the list can have the name. Only the one who was compared says since when.
-    const entry = seen.at(-1)?.answer!.matches?.[Number(nth) - 1];
-    return [{ requirementId, target, source: seen.at(-1)?.source ?? "oig_exclusions", on: r.resolvedOn, seenOn, since: entry?.since ?? seenOn, outcome: r.outcome, entry }];
+    const named = (c: SourceCheck) => c.answer!.matches ?? [];
+    // Several people on the list can have the name. Only the one who was compared says since when. Older rows say which one
+    // it was by its place in the last answer.
+    const lineId = r.findingId.split("/")[0];
+    const entry = r.sameAs ? seen.flatMap(named).find((one) => nameId(lineId, one) === r.sameAs) : seen.at(-1) && named(seen.at(-1)!)[Number(nth) - 1];
+    const having = entry ? seen.filter((c) => named(c).some((one) => fingerprintOf(one) === fingerprintOf(entry))) : seen;
+    const seenOn = having[0]?.checkedOn ?? r.resolvedOn;
+    return [{ requirementId, target, source: having.at(-1)?.source ?? "oig_exclusions", on: r.resolvedOn, seenOn, since: entry?.since ?? seenOn }];
   });
 }
 
-export const confirmedIn = (file: Names): Confirmed[] => comparedIn(file).filter((one) => one.outcome === "same_person");
+/**
+ * The last day on which somebody confirmed on any file that whoever this line is about is on the list. What anybody had
+ * compared until then does not count any more, not even once it is over. Empty if it never happened.
+ */
+export function confirmedOn(files: CaseFile[], subject: Subject, { requirementId, target }: Pick<SourceCheck, "requirementId" | "target">): string {
+  const person = requirementId === "exclusion" ? subject.npi : requirementId === "staff_exclusion" ? target : null;
+  const isIt = (file: CaseFile, one: Confirmed) => {
+    const { id, npi } = file.record.subject;
+    if (person === null) return id === subject.id && one.requirementId === requirementId && one.target === target;
+    return one.requirementId === "staff_exclusion" ? one.target === person : one.requirementId === "exclusion" && npi === person;
+  };
+  return files.flatMap((file) => confirmedIn(file).filter((one) => isIt(file, one)).map((one) => one.on)).sort().at(-1) ?? "";
+}
 
 /**
- * The first of the answers in a row that had a name nobody had ruled out yet. Asking again does not start it anew, and the
- * days on which there was only somebody else's name are none of it.
+ * The day of the first answer with a name that nobody has compared yet. Asking again does not start it anew, and the days on
+ * which there was only somebody else's name are none of it.
  */
-export function namedSince(file: Names, { requirement, target, tries }: Pick<Line, "requirement" | "target" | "tries">): string {
-  const others = new Set(
-    comparedIn(file)
-      .filter((one) => one.outcome === "not_the_same_person" && one.requirementId === requirement.id && one.target === target)
-      .map((one) => fingerprintOf(one.entry)),
-  );
-  const isOpen = ({ answer }: SourceCheck) => (answer!.matches?.length ? answer!.matches.some((entry) => !others.has(fingerprintOf(entry))) : answer!.found === true);
-  const answers = tries.filter((c) => c.answer);
-  // When something new is on the list, the page asks about all of it again, also about names that were ruled out before.
-  return (answers[answers.findLastIndex((c) => !isOpen(c)) + 1] ?? answers.at(-1)!).checkedOn;
+export function namedSince({ id, findings, tries, check }: Pick<Line, "id" | "findings" | "tries" | "check">, who: string): string {
+  const open = new Set(findings.filter((f) => f.kind === "possible_match" && !f.resolution).map((f) => f.sameAs));
+  return (tries.find((c) => c.answer && namesIn(c.answer, who).some((entry) => open.has(nameId(id, entry)))) ?? check!).checkedOn;
 }
 
 /** A license or an agreement that was not in effect at some time. */
@@ -75,9 +81,6 @@ export interface Lapse {
 }
 
 const ended = ({ expires }: SourceAnswer, on: string) => expires !== undefined && isDate(expires) && expires < on;
-/** What one person wrote down by hand counts once somebody else has written down the same. */
-const counts = (check: SourceCheck, tries: SourceCheck[]) =>
-  check.answer !== null && (check.method === "automatic" || tries.some((other) => other.method === "by_hand" && other.checkedBy !== check.checkedBy && other.answer !== null && differAbout(check.answer!, other.answer).length === 0));
 
 /**
  * Null if it always was in effect. One that ran out is back when the source shows a later end. One that a board took away
@@ -86,7 +89,7 @@ const counts = (check: SourceCheck, tries: SourceCheck[]) =>
 export function lapseOf({ requirement, tries }: Pick<Line, "requirement" | "tries">, today: string): Lapse | null {
   if (!MUST_BE_IN_EFFECT.has(requirement.id)) return null;
   // "No record" says nothing about how long the last license was good for.
-  const answers = tries.filter((c) => counts(c, tries) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
+  const answers = tries.filter((c) => itCounts(c, tries) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
   let lapse = null as Lapse | null;
   let takenAway = "";
   for (const [i, { answer, checkedOn, source }] of answers.entries()) {

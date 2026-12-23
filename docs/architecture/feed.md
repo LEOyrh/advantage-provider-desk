@@ -15,6 +15,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | Their license ran out | Holds bills from the day after its last day | Taken out |
 | The board shows that it was renewed after all | Pays from the day we saw that. Care in between stays on hold | Listed again |
 | Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day this name was first seen. A namesake who was ruled out before does not count | Stays. Most of these matches are someone else |
+| The next answer of the list leaves that name out | Goes on holding them. Somebody still has to say who that was | Stays |
 | It was compared, and it is them | Pays nothing from the first day on the list, which can be years ago | Taken out everywhere |
 | It was compared on the file of a group they work for | The same as on their own file. A file about their own place in the network opens at once | The same |
 | The list has nothing on them any more, and the committee takes them back | Pays from the day of that decision. The years on the list stay unpaid | Listed again |
@@ -23,7 +24,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | A hospital's license was suspended | Holds the hospital's bills, and pays its doctors | Nobody is listed there |
 | The committee ended their place in the network | Out of network from that day | Taken out |
 | A group's new list no longer has them | Out of network at that place. Their other places go on. Whom nobody may pay stays unpaid | Taken out there |
-| They come back to that place | Pays there from the first day on the new list, or from the day of a full review that has the place. The time in between stays unpaid | Listed there again |
+| They come back to that place | Pays there from the first day on the new list, or from the day of a full review that has the place. If the list says that they never left, it pays from the day we hear that. The time in between stays unpaid | Listed there again |
 | A hospital was approved | Pays the hospital, and its doctors who are in the network themselves | All of them are listed there |
 | A hospital lost its place | Out of network, and so are its doctors there | Taken out |
 | Somebody starts next month | Hears of it that day, as soon as somebody opens the desk | Listed at the same moment |
@@ -32,11 +33,14 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 
 **Proof gets old, and a stop does not.** A look at an exclusion list is good for 30 days, and most others for 120. After that nobody may decide on it, and the app asks again. What it found still stands. Nothing ends because a month went by.
 
+**A source cannot answer for a person.** Whether a name on a list is this doctor, and what an action of a board means, is for somebody to say. So the name and the action stay on the file until somebody has, also when a later answer leaves them out. Once is enough: the same name is not asked about again, unless somebody has confirmed another one since.
+
 **Every stop has a way out.** Someone has a file on which it can end, and can always ask the source again.
 
 | Stop | What ends it |
 |---|---|
-| Confirmed on a list, on their own file | That file is declined. They apply again once they are off the list, and the committee approves the new one |
+| A name that nobody has compared | Somebody compares the numbers and says who it is |
+| Confirmed on a list, on their own file | That file is declined. Once they are off the list they need a new file, and the committee decides on that. Opening it is [not built yet](#what-is-made-up-and-what-is-missing) |
 | Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file |
 | A nurse or an assistant, who never has a file of their own | The list was asked on a later day and has nothing under the same name. It is asked every month for each place that lists them |
 | A suspended license | The board gives it back, and the committee sees both answers before it decides |
@@ -101,7 +105,10 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 
 - **The claims system is a stand-in.** It keeps its own tables, can be turned off, and refuses to pay at an address without a street. A real one has its own format, such as a file or the X12 274 transaction. Only [claims.ts](../../src/payer/claims.ts) would change.
 - **The plan's number is made up** (H9999-001-000), and so is every provider in the file.
-- **A confirmed match cannot be taken back.** Somebody who confirmed the wrong person can only decline the file and start a new one. A real version needs a correction that two people sign.
+- **Nobody can apply again yet.** After a refusal, or after the end of their place in the network, a provider needs a new file. The rules and the database are ready for it, and there is no button. It comes next.
+- **A confirmed match cannot be taken back.** Somebody who confirmed the wrong person can only decline the file. A real version needs a correction that two people sign.
+- **A group cannot be approved on the file that confirmed one of its nurses**, not even once the nurse is off the exclusion list. The group takes them off its own list for the decision, and puts them back on afterwards.
+- **A wrong list costs days.** If a group leaves somebody out by mistake and puts them back a week later, that week stays unpaid. The app cannot know which of the two lists was wrong. A person has to tell claims.
 - **The letter from the Inspector General is not on the file.** The app goes by the list. If an exclusion is overturned from its first day on, somebody has to tell claims to pay for the time in between.
 - **A nurse who shares a name with somebody on the list** stays held after they come off it themselves, because the list never has nothing under that name. A person has to sort that out outside of the app.
 - **A license that runs out after an approval** is noticed by the next monthly check, so up to a month later. The hold then counts from its last day.

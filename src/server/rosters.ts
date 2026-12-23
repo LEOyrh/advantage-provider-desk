@@ -98,8 +98,8 @@ export const updateRoster = (ctx: Context, organizationId: string, input: { text
       for (const why of ["left", "changed"])
         await tx.query("update credentialing.roster_line set ended_on = $2::date, ended_why = $3 where workspace_id = $1 and id = any($4::uuid[])", [ws, today, why, ended.filter((e) => e.why === why).map((e) => e.line.id)]);
       await insert(tx, "roster_line", [
-        ...comparison.added.map((row) => rows.rosterRow(ws, organizationId, ctx.person.id, { ...row, startedOn: row.startedOn ?? today })),
-        ...comparison.changed.map(({ was, now }) => rows.rosterRow(ws, organizationId, ctx.person.id, { ...now, startedOn: now.startedOn ?? was.startedOn })),
+        ...comparison.added.map((row) => rows.rosterRow(ws, organizationId, ctx.person.id, { ...row, startedOn: row.startedOn ?? today, addedOn: today })),
+        ...comparison.changed.map(({ was, now }) => rows.rosterRow(ws, organizationId, ctx.person.id, { ...now, startedOn: now.startedOn ?? was.startedOn, addedOn: was.addedOn })),
       ]);
 
       const place = (id: string) => organization.locations.find((l) => l.id === id)!.name;
