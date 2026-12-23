@@ -289,10 +289,10 @@ describe("what a separate review of the code found", () => {
       file.checks.find((c) => c.requirementId === requirementId)!.answer!.name = "Bob Stranger";
       const line = evaluate(file, DEMO_DATE).lines.find((l) => l.requirement.id === requirementId)!;
       expect(line.findings.map((f) => f.kind)).toEqual(["mismatch"]);
-      return canRequest(line, file);
+      return [canRequest(line, file), canRequest({ ...line, state: "ask_applicant" }, file)];
     };
-    expect(about("discipline")).toBe(true);
-    expect(about("claims_history")).toBe(false);
+    expect(about("discipline")).toEqual([true, true]);
+    expect(about("claims_history")).toEqual([false, false]);
   });
   it("does not take a phone or NPI number for one", async () => {
     ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { identityCheck: "Phoned 405-555-0134 about NPI 1990000053, compared on the OIG page." }));
