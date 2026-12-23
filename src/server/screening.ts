@@ -111,5 +111,5 @@ export async function screenNew(tx: Db, ctx: Context, organizationId: string, np
 export async function screenWhereTheyWork(tx: Db, ctx: Context, npi: string) {
   const all = await loadAll(tx, ctx.workspaceId);
   for (const subject of all.subjects.values())
-    if (subject.kind === "organization" && subject.staff.some((s) => s.id === npi && s.leftOn === null)) await screen(tx, ctx, all, subject.id, new Set([npi]), "a look at someone who works there");
+    if (subject.kind === "organization" && subject.staff.some((s) => s.id === npi)) await screen(tx, ctx, all, subject.id, new Set([npi]), "a look at someone who works there");
 }
