@@ -138,7 +138,21 @@ Most matches with the exclusion list are somebody else with the same name. While
 
 After a no, the old file could have been opened again. Then a decision would no longer be the end of a file, and what the committee saw that day would change under its signature. So there is a new file that names the old one. The papers come along, because a license does not get worse by being sent twice. Answers of sources and reviews stay behind, because they are about a day that is over.
 
-**Cost:** the coordinator goes through every line again, also the ones where nothing has changed.
+One kind of answer comes along after all: what was wrong. Our first version left it behind too, and somebody whose license was suspended could have been approved on a new file, in a week when the board did not answer. Now the new file has a copy of it with its old day. A copy never counts as an answer. It can only raise a question.
+
+**Cost:** the coordinator goes through every line again, also the ones where nothing has changed. And somebody who was declined for a reason that is long over has to have it settled once more.
+
+### 23. A yes or a no is never carried over
+
+The first form for applying again asked for one thing: what has changed. A felony written into that box raised nothing, because no rule reads a sentence. So every question is asked again, on the same form as the full review, and the rules look at the answers.
+
+**Cost:** seven more answers for a doctor who only had to finish a course.
+
+### 24. An owner leaves with proof
+
+A home health agency whose owner is on the exclusion list can sell that share and come back. It could also just leave the name off the form. The app cannot tell which one it is. So a name that was once on the form stays on the next one, with a share of 0, and is looked up like all the others until a coordinator has written down what proof they saw.
+
+**Cost:** an honest seller sends one more paper. The app does not read that paper. It relies on the person who does.
 
 ## Assumptions
 
@@ -156,6 +170,7 @@ After a no, the old file could have been opened again. Then a decision would no 
 | Bills are held while a license is suspended, or a name on a list is not compared | The rules say when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
 | A full review opens 180 days before the last one runs out | A signature counts for 180 days. Other plans write to their providers at about the same time | Compliance |
 | Only the committee ends a place for a review nobody finished | Some plans do it by themselves when the day comes. No rule read for this asks for that | Medical director, counsel |
+| A signed sale is enough proof that an owner has left | No rule read for this says what counts | Compliance, counsel |
 | Somebody who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
 | Federal tort cover and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |

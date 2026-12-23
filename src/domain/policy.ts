@@ -53,7 +53,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
-export const RULES_VERSION = "2026-12-23.6";
+export const RULES_VERSION = "2026-12-23.7";
 
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
@@ -585,6 +585,7 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   disclosed: ["for_committee"],
   declared: ["for_committee"],
   changed: ["explained", "for_committee"],
+  owner_gone: ["explained", "for_committee"],
   claims_history: ["for_committee"],
   possible_match: ["not_the_same_person", "same_person"],
   license_exemption: ["accepted_alternative", "for_committee"],
@@ -600,6 +601,7 @@ export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   not_disclosed: "An action the application left out.",
   disclosed: "An action the applicant reports and no board shows.",
   declared: "Action against a license, lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",
+  owner_gone: "An owner who does not own part of the facility any more, according to its form.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
   tort_cover: "Federal tort cover in place of a policy.",

@@ -2,6 +2,7 @@
 import { addMonths, isDate, monthName } from "./dates";
 import { NOBODY } from "./fields";
 import { findGaps, type Gap } from "./gaps";
+import { person, plain } from "./names";
 import {
   FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, answerLine, dateLine, facilityAnswerLine, jobLine, legalNameLine, nameLine, npiLine, ownerLine, printFacilityForm, printForm, siteLine,
   type FacilityForm, type Form, type Job, type Owned, type Site,
@@ -199,7 +200,8 @@ export function couldBeReal(npi: string): boolean {
 
 /** One line of text for a form. A line break in a name could pass itself off as the next line of the form. */
 function line(text: string, empty: string): string | null {
-  if (!text.trim()) return empty;
+  // A row of stars is no name either. Nothing could be looked up with it, and nobody could sign it.
+  if (plain(text) === "") return empty;
   if (/[\p{Cc}\u2028\u2029]/u.test(text)) return "Write this on one line.";
   if (text.length > LONGEST.line) return `Use at most ${LONGEST.line} characters.`;
   return ssn(text);
@@ -246,17 +248,12 @@ const wrongIn = (boxes: [part: Box, text: string | null][]) => boxes.flatMap(([p
 
 const siteProblems = (site: Site) => wrongIn([["siteName", line(site.name, "Write what this place is called.")], ["siteCity", line(site.city, "Write the city.")]]);
 
-const shareProblem = (share: string) =>
-  !/^\d{1,3}(\.\d{1,2})?$/.test(share)
-    ? "Write the share as a number, such as 35."
-    : Number(share) > 100
-      ? "Nobody can own more than 100%."
-      : Number(share) < OWNER_FROM
-        ? `Leave out anyone with less than ${OWNER_FROM}%.`
-        : null;
+/** What is wrong with a share, whoever has it and however small it is. */
+export const numberProblem = (share: string, empty: string) => (!/^\d{1,3}(\.\d{1,2})?$/.test(share) ? empty : Number(share) > 100 ? "Nobody can own more than 100%." : null);
+const shareProblem = (share: string) => numberProblem(share, "Write the share as a number, such as 35.") ?? (Number(share) < OWNER_FROM ? `Leave out anyone with less than ${OWNER_FROM}%.` : null);
 /** What the owners have together. Someone can own part of it through a company that is on the list too, so it can be more than 100. */
 export const sharesOf = (owners: Owned[]) => Math.round(owners.reduce((sum, owner) => sum + Number(owner.share), 0) * 100) / 100;
-const ownerProblems = (owner: Owned) => wrongIn([["ownerName", line(owner.name, "Write the name of the person or company.")], ["ownerShare", shareProblem(owner.share)]]);
+export const ownerProblems = (owner: Owned) => wrongIn([["ownerName", line(owner.name, "Write the name of the person or company.")], ["ownerShare", shareProblem(owner.share)]]);
 
 /** Everything that is wrong with one thing before it goes on its list. */
 export const itemProblems = (step: ListStep, item: Item, today: string) =>
@@ -387,34 +384,21 @@ export const ORGANIZATION_STATEMENT: Statement = {
 };
 export const statementFor = ({ applicant }: Who): Statement => (applicant === "organization" ? ORGANIZATION_STATEMENT : STATEMENT);
 
-/** For an application that is sent again. A signature is about the day it was given. */
-export const againStatement = (organization: boolean): Statement => ({
-  version: `${organization ? "organization-" : ""}again-2026-12-23`,
-  says: `${organization ? "I may sign for this organization. " : ""}I read this application again. Together with what I wrote below it, everything in it is correct and complete today, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask every source about it again.`,
-  agrees: STATEMENT.agrees,
-});
-
 /** Without the characters that show nothing. Nobody can check or sign what they cannot see. */
 const visible = (text: string) => text.replace(/[\p{Cf}\p{DI}\u2800]/gu, "");
 /** The form puts two spaces between a question and its answer. A wide gap in a note could pass for that. */
 const spaced = (text: string) => visible(text).replace(/\p{Zs}+/gu, " ").trim();
 export const oneLine = (text: string) => spaced(text.replace(/[\p{Cc}\u2028\u2029]+/gu, " "));
 
-const TITLE = "(?:m\\.?d|d\\.?o|c?np|aprn|fnp|dnp|ph\\.?d)\\.?";
-const TITLES = new RegExp(`,\\s*${TITLE}(?:[\\s,-]+${TITLE})*$`);
-/** A title after a comma, accents, case and punctuation do not make it another name. Anything else does. */
-const plainName = (name: string) =>
-  visible(name).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(TITLES, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-/** The first name that is there twice, in any spelling. */
-function twice(names: string[]): string | null {
-  const again = names.find((name, i) => names.slice(0, i).some((before) => plainName(before) === plainName(name)));
+/** The first name that is there twice, in any spelling. The rules compare owners in the same way. */
+export function twice(names: string[]): string | null {
+  const again = names.find((name, i) => names.slice(0, i).some((before) => plain(before) === plain(name)));
   return again ? `${again} is there twice.` : null;
 }
 /** What people write names with. A name on the form that has something else in it can be typed exactly as it is. */
 const NAME = /^[\p{L}\p{M}\p{Pd} .,'\u2018\u2019()]{1,120}$/u;
-/** Doctors write their name with "Dr." in front and without it. Both are their name. */
-const signature = (name: string) => plainName(name).replace(/^dr /, "");
-export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && signature(typed) !== "" && signature(typed) === signature(name);
+/** Doctors write their name with "Dr." in front or a title behind it, and without. All of it is their name. */
+export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && person(typed) !== "" && person(typed) === person(name);
 
 /**
  * The answers as they are stored: without wide gaps or characters nobody can see, and without a note that no question

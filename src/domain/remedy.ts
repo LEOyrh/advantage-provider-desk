@@ -23,7 +23,7 @@ export interface Step {
 
 export const isWaiting = (file: CaseFile, line: Line) => openRequest(file, line.requirement.id, line.target) !== null;
 
-const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "changed", "mismatch", "low_cover"];
+const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "changed", "owner_gone", "mismatch", "low_cover"];
 
 /** A letter helps where the rules let a person weigh what it says. It never takes the place of a document. */
 export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && line.findings.some((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
@@ -166,6 +166,7 @@ export function storyOf(line: Line, events: Logged[]): Beat[] {
     const says = check.method === "by_hand" ? (line.hidden ? "Checked by hand. How stays hidden until someone else has done the same check." : `Checked by hand. How: ${check.reference}`) : check.outcome === "down" ? `The ${source} did not answer.` : `The ${source} answered.`;
     return { seq: event?.seq ?? i - line.tries.length, at: event?.at ?? check.checkedOn, who: check.checkedBy ?? "system", says, went: check.outcome === "down" ? ("wrong" as const) : null };
   });
+  const earlier = line.earlier.map((check, i) => ({ seq: i - line.earlier.length - line.tries.length, at: check.checkedOn, who: check.checkedBy ?? "system", says: "Something was wrong here, on an earlier file that ended with a no.", went: "wrong" as const }));
   const papers = [...line.documents, ...line.letters].map((d) => `"${d.id}"`);
   const about = (event: Logged) => {
     const detail = inside(event);
@@ -173,5 +174,5 @@ export function storyOf(line: Line, events: Logged[]): Beat[] {
     return detail.includes(`"${line.id}"`) || detail.includes(`"${line.id}/`) || papers.some((id) => detail.includes(id));
   };
   const rest = events.filter(about).map((e) => ({ seq: e.seq, at: e.at, who: e.actor, says: e.summary, went: ["reviewed", "settled"].includes(e.action) ? ("right" as const) : null }));
-  return [...tries, ...rest].sort((a, b) => a.seq - b.seq).map(({ at, who, says, went }) => ({ at, who, says, went }));
+  return [...earlier, ...tries, ...rest].sort((a, b) => a.seq - b.seq).map(({ at, who, says, went }) => ({ at, who, says, went }));
 }

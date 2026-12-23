@@ -1,16 +1,37 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { EMPTY, PROFESSIONS, STATEMENT, STEPS, facilityFormOf, formOf, note, oneLine, problemsIn, tidy, typedReadings, yesNo, type Answers, type Statement, type StepId } from "./application";
+import {
+  EMPTY,
+  MOST,
+  OWNER_FROM,
+  PROFESSIONS,
+  STATEMENT,
+  STEPS,
+  facilityFormOf,
+  formOf,
+  note,
+  numberProblem,
+  oneLine,
+  ownerProblems,
+  problemsIn,
+  tidy,
+  typedReadings,
+  yesNo,
+  type Answers,
+  type Statement,
+  type StepId,
+} from "./application";
 import { addDays, longDate } from "./dates";
 import { stateName } from "./describe";
 import type { Evaluation } from "./evaluate";
-import { NOBODY_OWNS, dateLine, facilityQuestionLines, ownerLine, questionLines } from "./form";
+import { FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, dateLine, facilityQuestionLines, ownerLine, questionLines, type Owned } from "./form";
+import { plain } from "./names";
 import type { CaseFile, Subject } from "./types";
 
 /**
- * The full review of somebody who is in the network. Federal rules want one at least every three years, with updated
- * information and a new signature (42 CFR 422.204(b)(2)(ii), Medicare Managed Care Manual ch. 6, 60.3). They read what
- * the plan has, say what is out of date and answer the questions again. Training and earlier jobs do not change, so
- * nobody asks for them twice.
+ * The form for somebody the plan knows already. It is for the full review of a member and for whoever applies again.
+ * Federal rules want a review at least every three years, with updated information and a new signature (42 CFR
+ * 422.204(b)(2)(ii), Medicare Managed Care Manual ch. 6, 60.3). They read what the plan has, say what is out of date and
+ * answer the questions again. Training and earlier jobs do not change, so nobody asks for them twice.
  */
 
 /** Days before the last review runs out. A signature counts for 180 days, so an earlier one would have to be given twice. */
@@ -37,34 +58,103 @@ const AGAIN = {
 } as const satisfies Record<Subject["kind"], readonly StepId[]>;
 export const askedAgain = (kind: Subject["kind"]) => AGAIN[kind].map((id) => STEPS.find((step) => step.id === id)!);
 
+/** What the plan knows about somebody before they sign again. */
+export interface Known {
+  subject: Subject;
+  /** By the last form and the profile. A share of 0 is somebody who has sold theirs, and nobody has seen proof of it yet. */
+  owners: Owned[];
+  /** The questions that were answered with yes on the application before this one, by the field they are kept in. */
+  saidYes: string[];
+}
+
 export type ReviewAnswers = Answers & {
   /** "yes" or "no": is what the plan has still right? */
   stillRight: string;
   changed: string;
+  /** Who does not own a part of the organization any more. */
+  gone: string[];
+  /** The questions with a yes the last time and a no today. */
+  takenBack: string[];
 };
-export const NOTHING_YET: ReviewAnswers = { ...EMPTY, stillRight: "", changed: "" };
+
+/** A share for each owner the plan knows of, and room for a few new ones. */
+export const shareBox = (i: number) => `owns${i + 1}`;
+export const NEW_OWNERS = [1, 2, 3].map((n) => ({ name: `newOwner${n}`, share: `newShare${n}` }));
 /** Every box of the form, for either kind of provider. */
-export const BOXES: string[] = ["stillRight", "changed", ...(["practitioner", "organization"] as const).flatMap((kind) => askedAgain(kind).flatMap((step) => [...step.fields]))];
+export const BOXES: string[] = [
+  "stillRight",
+  "changed",
+  ...Array.from({ length: 2 * MOST }, (_, i) => shareBox(i)),
+  ...NEW_OWNERS.flatMap(({ name, share }) => [name, share]),
+  ...(["practitioner", "organization"] as const).flatMap((kind) => askedAgain(kind).flatMap((step) => [...step.fields])),
+];
+
+type Typed = Record<string, string | undefined>;
+const shareIn = (typed: string | undefined) => oneLine(typed ?? "").replace(/\s*%$/, "");
+const asksForOwners = ({ subject }: Known, typed: Typed) => subject.kind === "organization" && typed.stillRight === "no";
+const newOnes = (typed: Typed) => NEW_OWNERS.map((box) => ({ box, name: oneLine(typed[box.name] ?? ""), share: shareIn(typed[box.share]) })).filter((one) => one.name || one.share);
+
+function ownersNow(known: Known, typed: Typed): { owners: Owned[]; gone: string[] } {
+  const asks = asksForOwners(known, typed);
+  const before = known.owners.map(({ name, share }, i) => ({ name, share: asks ? shareIn(typed[shareBox(i)] ?? share) : share }));
+  const owns = ({ share }: Owned) => Number(share) >= OWNER_FROM;
+  return { owners: [...before.filter(owns), ...(asks ? newOnes(typed).map(({ name, share }) => ({ name, share })) : [])], gone: before.filter((one) => !owns(one)).map((one) => one.name) };
+}
+
+const EVERY_QUESTION = [...QUESTIONS, ...FACILITY_QUESTIONS];
 
 /** What they typed, next to what the plan has. Only the boxes of this form count, whatever else is sent along. */
-export function answersOf(subject: Subject, typed: Record<string, string>, today: string): ReviewAnswers {
+export function answersOf(known: Known, typed: Typed, today: string): ReviewAnswers {
+  const { subject } = known;
   const boxes = askedAgain(subject.kind).flatMap((step) => [...step.fields]);
-  const known: Partial<Answers> =
+  const { owners, gone } = ownersNow(known, typed);
+  const same: Partial<Answers> =
     subject.kind === "organization"
-      ? { applicant: "organization", orgNpi: subject.npi, orgName: subject.name, orgType: subject.facilityType, owners: subject.owners.map(({ name, share }) => ({ name, share: String(share) })) }
+      ? { applicant: "organization", orgNpi: subject.npi, orgName: subject.name, orgType: subject.facilityType, owners, noOwners: owners.length === 0 ? "yes" : "" }
       : { npi: subject.npi, name: subject.name };
   const { stillRight = "", changed = "" } = typed;
-  return { ...tidy({ ...EMPTY, ...known, ...Object.fromEntries(boxes.map((box) => [box, typed[box] ?? ""])) }, today), stillRight, changed: stillRight === "no" ? oneLine(changed) : "" };
+  const answers = tidy({ ...EMPTY, ...same, ...Object.fromEntries(boxes.map((box) => [box, typed[box] ?? ""])) }, today);
+  const takenBack = EVERY_QUESTION.filter(({ answer, field }) => known.saidYes.includes(field) && answers[answer] === "no").map(({ text }) => text);
+  return { ...answers, stillRight, changed: stillRight === "no" ? oneLine(changed) : "", gone, takenBack };
+}
+
+/** What this form asks, without what it takes from the profile. Whoever applies again keeps the rest of their answers. */
+export function askedNow(kind: Subject["kind"], a: ReviewAnswers): Partial<ReviewAnswers> {
+  const fields = ["owners", "noOwners", "stillRight", "changed", "gone", "takenBack", ...askedAgain(kind).flatMap((step) => [...step.fields])];
+  return Object.fromEntries(Object.entries(a).filter(([field]) => fields.includes(field)));
+}
+
+/** What is wrong with the shares and the new owners. */
+function ownersWrong(known: Known, typed: Typed): { field: string; text: string }[] {
+  if (!asksForOwners(known, typed)) return [];
+  const added = newOnes(typed);
+  const shares = known.owners.slice(0, 2 * MOST).flatMap((_, i) => {
+    const text = numberProblem(shareIn(typed[shareBox(i)]), "Write the share as a number, and 0 for somebody who has sold theirs.");
+    return text ? [{ field: shareBox(i), text }] : [];
+  });
+  const names = added.flatMap(({ box, name, share }, i) => {
+    const wrong = ownerProblems({ name, share }).map(({ part, text }) => ({ field: part === "ownerName" ? box.name : box.share, text }));
+    const isThere = name && [...known.owners, ...added.slice(0, i)].some((one) => plain(one.name) === plain(name));
+    return isThere ? [{ field: box.name, text: `${name} is on the list already.` }] : wrong;
+  });
+  const { owners } = ownersNow(known, typed);
+  const tooMany = owners.length > MOST ? [{ field: (added.at(-1)?.box ?? NEW_OWNERS[0]).name, text: `List at most ${MOST}.` }] : [];
+  return [...shares, ...names, ...tooMany];
 }
 
 /** Everything that is still missing or wrong. The browser and the server both go by this. */
-export function reviewProblems(kind: Subject["kind"], answers: ReviewAnswers, today: string): { field: string; text: string }[] {
+export function reviewProblems(known: Known, typed: Typed, today: string): { field: string; text: string }[] {
+  const answers = answersOf(known, typed, today);
   const first = { stillRight: yesNo(answers.stillRight), changed: answers.stillRight === "no" ? note(answers.changed, "Say in a sentence what has changed, and since when.") : null };
-  return [...Object.entries(first).flatMap(([field, text]) => (text ? [{ field, text }] : [])), ...askedAgain(kind).flatMap((step) => problemsIn(step.id, answers, today))];
+  return [
+    ...Object.entries(first).flatMap(([field, text]) => (text ? [{ field, text }] : [])),
+    ...ownersWrong(known, typed),
+    ...askedAgain(known.subject.kind).flatMap((step) => problemsIn(step.id, answers, today)),
+  ];
 }
 
 /** What the plan has about them. They see these lines on the screen, and the same lines are on what they sign. */
-export function profileOf(subject: Subject): [label: string, value: string][] {
+export function profileOf({ subject, owners }: Known): [label: string, value: string][] {
   const places = (label: string) => subject.locations.map((l): [string, string] => [label, `${l.name}, ${l.city}, ${stateName(l.state)}`]);
   if (subject.kind === "organization") {
     return [
@@ -72,7 +162,7 @@ export function profileOf(subject: Subject): [label: string, value: string][] {
       ["National Provider Identifier", subject.npi],
       ["What it is", subject.facilityType],
       ...places("Where it sees members"),
-      ...(subject.owners.length > 0 ? subject.owners.map(({ name, share }): [string, string] => ["Owner", ownerLine({ name, share: String(share) })]) : [["Owners", NOBODY_OWNS] as [string, string]]),
+      ...(owners.length > 0 ? owners.map((one): [string, string] => (Number(one.share) > 0 ? ["Owner", ownerLine(one)] : ["Not an owner any more", one.name])) : [["Owners", NOBODY_OWNS] as [string, string]]),
     ];
   }
   return [
@@ -92,29 +182,44 @@ export const reviewStatement = (organization: boolean): Statement => ({
   agrees: STATEMENT.agrees,
 });
 
-const changedLine = (changed: string) => `What has changed: ${changed}`;
+/** For somebody who applies again. The application before this one is under it, so nothing they said then is lost. */
+export const againStatement = (organization: boolean): Statement => ({
+  version: `${organization ? "organization-" : ""}again-2026-12-23.2`,
+  says: `${organization ? "I may sign for this organization. " : ""}I read what the plan has about ${organization ? "it" : "me"} and the application I sent before, and I answered every question again today. With the changes I wrote down, everything is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask every source about it again.`,
+  agrees: STATEMENT.agrees,
+});
 
-/** The review as a printed form, in the words that get signed. */
-export function printReview(subject: Subject, a: ReviewAnswers, signedOn: string): string {
+const changedLine = (changed: string) => `What has changed: ${changed}`;
+const goneLine = (name: string) => `Does not own ${OWNER_FROM} percent or more any more: ${name}`;
+const takenBackLine = (question: string) => `The last time the answer was yes: ${question}`;
+export const BEFORE = "THE APPLICATION BEFORE THIS ONE";
+
+/** The form as it is printed, in the words that get signed. `before` is the last application of somebody who applies again. */
+export function printReview(known: Known, a: ReviewAnswers, signedOn: string, before: string | null = null): string {
+  const { subject } = known;
   const organization = subject.kind === "organization";
-  const { says, agrees } = reviewStatement(organization);
+  const { says, agrees } = (before === null ? reviewStatement : againStatement)(organization);
+  const owners = a.owners.length > 0 ? a.owners.map((owner) => `Owner now: ${ownerLine(owner)}`) : [NOBODY_OWNS];
   return [
-    "FULL REVIEW OF A PLACE IN THE NETWORK",
+    before === null ? "FULL REVIEW OF A PLACE IN THE NETWORK" : "APPLICATION FOR A PLACE IN THE NETWORK, SENT AGAIN",
     "Filled in on screen. A prototype, not a real plan.",
     "",
     organization ? "SECTION 1. WHAT THE PLAN HAS ABOUT THE ORGANIZATION" : "SECTION 1. WHAT THE PLAN HAS ABOUT YOU",
-    ...profileOf(subject).map(([label, value]) => `${label}: ${value}`),
+    ...profileOf(known).map(([label, value]) => `${label}: ${value}`),
     "",
     "SECTION 2. IS IT STILL RIGHT",
     ...(a.changed ? [changedLine(a.changed)] : ["Yes, all of it."]),
+    ...(organization ? [...owners, ...a.gone.map(goneLine)] : []),
     "",
     "SECTION 3. QUESTIONS",
     ...(organization ? facilityQuestionLines(facilityFormOf(a, null).yes) : questionLines(formOf(a, null).yes)),
+    ...a.takenBack.map(takenBackLine),
     "",
     "SECTION 4. STATEMENT",
     `${says} ${agrees}`,
     organization ? `Authorized officer: ${a.officer}, ${a.officerTitle}` : `Signed: ${subject.name}`,
     dateLine(signedOn),
+    ...(before === null ? [] : ["", BEFORE, "", before.trim()]),
   ].join("\n");
 }
 
@@ -122,4 +227,8 @@ export function printReview(subject: Subject, a: ReviewAnswers, signedOn: string
 export const reviewReadings = (a: ReviewAnswers, signedOn: string) => [
   ...typedReadings(a, signedOn),
   ...(a.changed ? [{ field: "changes", value: a.changed, quote: changedLine(a.changed) }] : []),
+  ...a.gone.map((name) => ({ field: "owner_gone", value: name, quote: goneLine(name) })),
+  ...a.takenBack.map((question) => ({ field: "taken_back", value: question, quote: takenBackLine(question) })),
 ];
+/** What a new form says about these, whether or not it has them. Of an older one they do not count any more. */
+export const SAID_ANEW = ["changes", "owner_gone", "taken_back"];

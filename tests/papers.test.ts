@@ -6,8 +6,10 @@ import { ApplicantView } from "@/components/applicant";
 import { Evidence } from "@/components/evidence";
 import { loadAudit, loadFiles, loadPeople } from "@/db/load";
 import type { Applicant } from "@/domain/application";
+import { addDays } from "@/domain/dates";
 import { evaluate, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
+import { plain } from "@/domain/names";
 import { FACILITY_TYPES, MEDICAL_GROUP } from "@/domain/policy";
 import type { Organization, Practitioner, Subject } from "@/domain/types";
 import { fieldsFor } from "@/extraction/extract";
@@ -16,10 +18,11 @@ import { waysToWrite } from "@/seed/papers";
 import { fillInSample } from "@/server/applications";
 import * as cmd from "@/server/commands";
 import { papersToSend, readPapers, sendAll, sendPaper, unreadPapers } from "@/server/papers";
+import { compareList, updateRoster } from "@/server/rosters";
 import { READ_LIMITS } from "@/server/scans";
 import { createWorkspace } from "@/server/workspace";
 import { ask } from "@/sources";
-import { NOW, REAL, TODAY, applicant, here, openForApplicants, someone, sql } from "./support/applicants";
+import { NOW, REAL, TODAY, applicant, here, openForApplicants, organization, someone, sql } from "./support/applicants";
 import { asked, reader } from "./support/reader";
 
 /** Papers for somebody who applied here: made up on the spot, read by the AI, and checked like any other. */
@@ -136,7 +139,7 @@ describe("reading what arrived", () => {
     ok(await read());
     const told = JSON.stringify([await file(), await loadAudit(here.site.db, workspaceId, caseId)]);
     for (const requirement of PAPERS.person) {
-      const { mistake } = madeUpPaper((await file()).record.subject, requirement, (await file()).record.subject.locations[0].id, "wrong")!;
+      const { mistake } = madeUpPaper((await file()).record.subject, requirement, (await file()).record.subject.locations[0].id, "wrong", TODAY)!;
       expect(told).not.toContain(mistake);
     }
   });
@@ -267,6 +270,26 @@ describe("whoever has nothing to do with it", () => {
     expect(page).toContain("This is as far as it goes.");
     expect(page).not.toMatch(/Send a good copy|papers to send/);
   });
+
+  it("gets nothing made up about the people of a hospital that can be real", async () => {
+    here.registry = () => organization();
+    const dana = await someone();
+    await fillInSample(here.site.db, dana.id, NOW, "organization");
+    await dana.save("number", { orgNpi: REAL });
+    await dana.sign();
+    const [{ workspaceId, caseId, real }] = await dana.signed();
+    expect(real).toBe(true);
+    const as = async (id: string, now = NOW) => ({ db: here.site.db, workspaceId, person: (await loadPeople(here.site.db, workspaceId)).find((one) => one.id === id)!, now });
+    const list = "NPI,Name,Title,Location,Role\n1990000805,Carla Dunmore,RN,Wren Hollow main hospital,supervised";
+    const compared = await compareList(await as("ike"), caseId, list, true);
+    if (!compared.ok) throw new Error(compared.problems.join(" "));
+    // Her name is on the made-up list. Nobody may learn that about somebody at a real place.
+    expect(await updateRoster(await as("ike"), caseId, { text: list, whole: true, mark: compared.mark, looked: true })).toEqual({ ok: true, message: expect.stringContaining("Nobody on it was looked up.") });
+    ok(await cmd.runMonthly(await as("ruth", new Date("2027-01-28T18:00:00Z"))));
+    const [file] = await loadFiles(here.site.db, workspaceId, caseId);
+    expect(file.checks.filter((check) => check.requirementId === "staff_exclusion")).toEqual([]);
+    expect(await sql("select npi from credentialing.staff_answer where workspace_id = $1 and npi = '1990000805'", [workspaceId])).toEqual([]);
+  });
 });
 
 describe("the applicant's page", () => {
@@ -320,7 +343,7 @@ describe("making a paper up", () => {
   ];
   it.each(subjects)("gives two copies that differ in one thing: %s", (_, subject) => {
     for (const requirement of PAPERS[subject.kind === "practitioner" ? "person" : "organization"]) {
-      const [right, wrong] = (["right", "wrong"] as const).map((copy) => madeUpPaper(subject, requirement, place.id, copy)!);
+      const [right, wrong] = (["right", "wrong"] as const).map((copy) => madeUpPaper(subject, requirement, place.id, copy, TODAY)!);
       expect(right.mistake).toBeNull();
       expect(wrong.mistake, requirement).toBeTruthy();
       expect(wrong.paper.kind).toBe(right.paper.kind);
@@ -333,14 +356,41 @@ describe("making a paper up", () => {
     }
   });
 
+  it.each(["2026-12-28", "2027-05-31", "2027-06-30", "2027-07-02", "2027-11-15", "2028-02-29", "2030-12-28"])("gives a copy on %s that is good for two more months, whenever the source is asked", (sent) => {
+    for (const [, subject] of subjects) for (const requirement of PAPERS[subject.kind === "practitioner" ? "person" : "organization"]) {
+      const { truth, body } = madeUpPaper(subject, requirement, place.id, "right", sent)!.paper;
+      const until = Object.entries(truth).filter(([field]) => /_expires$/.test(field)).map(([, value]) => value as string);
+      for (const end of until) expect(end >= addDays(sent, 60), `${requirement} ends ${end}`).toBe(true);
+      // What the source says later has the same number, and never an end before the one on the paper.
+      const later = ask({ source: "dea", requirementId: requirement, subject, target: place.id, attempt: 0, on: addDays(sent, 45) });
+      const answer = later.outcome === "answered" ? later.answer : null;
+      if (requirement.endsWith("cover")) expect(body, "the policy has begun").not.toMatch(new RegExp(`Policy period:\\s+\\d\\d/\\d\\d/${Number(sent.slice(0, 4)) + 1}`));
+      else {
+        const number = truth.license_number ?? truth.dea_number ?? truth.registration_number ?? truth.ccn;
+        expect(answer?.number, requirement).toBe(number);
+        for (const end of until) expect(answer!.expires! >= end, `${requirement}: the source says ${answer!.expires}`).toBe(true);
+      }
+    }
+  });
+
+  it("has a letter from another employer in the copy with a mistake, whatever the clinic is called", () => {
+    for (const name of ["Osage Hills Clinic", "Redbird Creek Health Center", "REDBIRD CREEK Health Center.", "Clear Fork Tribal Clinic"]) {
+      const at = person({ locations: [{ ...place, name, tribalProgram: true, employed: true }] });
+      const [right, wrong] = (["right", "wrong"] as const).map((copy) => madeUpPaper(at, "malpractice_cover", place.id, copy, TODAY)!.paper);
+      expect(right.truth.covered_employer).toBe(name);
+      expect(plain(wrong.truth.covered_employer as string), name).not.toBe(plain(name));
+      expect(right.body, "signed on a day that has been").toContain("December 1, 2026");
+    }
+  });
+
   it("gives each place of a facility a license of its own", () => {
-    const [one, two] = ["application-x-place", "application-x-place-2"].map((target) => madeUpPaper(facility("Hospital"), "facility_license", target, "right")!.paper.truth.license_number);
+    const [one, two] = ["application-x-place", "application-x-place-2"].map((target) => madeUpPaper(facility("Hospital"), "facility_license", target, "right", TODAY)!.paper.truth.license_number);
     expect(one).not.toBe(two);
-    expect(madeUpPaper(facility("Hospital"), "facility_license", "elsewhere", "right")).toBeNull();
+    expect(madeUpPaper(facility("Hospital"), "facility_license", "elsewhere", "right", TODAY)).toBeNull();
   });
 
   it("has a letter instead of a policy for an employee of a tribal program, and only there", () => {
-    const kind = (change: object) => madeUpPaper(person({ locations: [{ ...place, ...change }] }), "malpractice_cover", place.id, "right")!.paper.kind;
+    const kind = (change: object) => madeUpPaper(person({ locations: [{ ...place, ...change }] }), "malpractice_cover", place.id, "right", TODAY)!.paper.kind;
     expect(kind({ tribalProgram: true, employed: true })).toBe("federal_tort_letter");
     expect(kind({ tribalProgram: true })).toBe("insurance");
     expect(kind({ employed: true })).toBe("insurance");
@@ -348,9 +398,9 @@ describe("making a paper up", () => {
 
   it("is only for a file that arrived here, about nobody who can be real", () => {
     expect(appliedHere(person())).toBe(true);
-    expect(madeUpPaper(person({ id: "marsh" }), "dea", null, "right")).toBeNull();
-    expect(madeUpPaper(person({ npi: REAL }), "dea", null, "right")).toBeNull();
-    expect(madeUpPaper(person(), "exclusion", null, "right")).toBeNull();
+    expect(madeUpPaper(person({ id: "marsh" }), "dea", null, "right", TODAY)).toBeNull();
+    expect(madeUpPaper(person({ npi: REAL }), "dea", null, "right", TODAY)).toBeNull();
+    expect(madeUpPaper(person(), "exclusion", null, "right", TODAY)).toBeNull();
   });
 
   it("does not change what a source says about somebody else", () => {

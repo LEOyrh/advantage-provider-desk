@@ -4,6 +4,7 @@ import { stateName } from "./describe";
 import { isList, label, money, readOwner, usable } from "./fields";
 import { findGaps } from "./gaps";
 import { fingerprintOf } from "./hash";
+import { person, plain } from "./names";
 import { CLOCK, DECLARED, DECLARED_BY_ORGANIZATION, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, isFor, type Requirement } from "./policy";
 import type {
   CaseDocument,
@@ -63,6 +64,8 @@ export interface Line {
   repeat: SourceCheck | null;
   /** Every time this was asked or checked, oldest first. */
   tries: SourceCheck[];
+  /** What was wrong on earlier files that ended with a no. Somebody still has to weigh it, and it is no answer for today. */
+  earlier: SourceCheck[];
   /** For the exclusion list: the names it had when it was asked for a place where they work, and nobody has ruled out there. */
   atWork: { what: ListEntry; on: string; place: string }[];
   /** Somebody checked by hand and nobody has repeated it yet, so what they wrote down is shown to no one. */
@@ -106,16 +109,6 @@ export interface Evaluation {
   decision: Decision | null;
 }
 
-/** Names and numbers without titles, accents, case or punctuation. */
-const plain = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/^dr\.?\s+/, "")
-    .replace(/,\s*(md|do|np|aprn|phd)\b.*$/, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
 const same = (a: string, b: string) => plain(a) === plain(b) && plain(a) !== "";
 const last = <T>(items: T[]): T | null => items[items.length - 1] ?? null;
 /** Only "Active" passes on its own. Any other word needs a person, including one we have never seen. */
@@ -284,7 +277,7 @@ function targetsFor(file: CaseFile, today: string): Target[] {
     }
     if (requirement.per === "staff" && subject.kind === "organization") {
       // What was asked stays on the file after someone has left.
-      const asked = (id: string) => file.checks.some((c) => c.requirementId === requirement.id && c.target === id);
+      const asked = (id: string) => file.checks.some((c) => !c.copyOf && c.requirementId === requirement.id && c.target === id);
       return staffOf(file)
         .filter((s) => asked(s.id) || (reason !== "monitoring" && !s.own && s.leftOn === null))
         .map((s) => {
@@ -304,14 +297,39 @@ function onForm(file: CaseFile, field: string): Reading[] {
     .filter((r) => r.field === field && usable(r));
 }
 
-/** The owners in the profile, and anyone else the signed form names. All of them are checked. */
+/** Values that most forms do not have. So nobody is asked to read them. */
+const alsoSaid = (file: CaseFile, documents: CaseDocument[], field: string) => file.readings.filter((r) => r.field === field && usable(r) && documents.some((doc) => doc.id === r.documentId));
+
+const FACILITY_FORM = REQUIREMENTS.find((r) => r.track === "organization" && r.shape === "statement")!;
+/** Whoever the form says does not own a part any more. */
+const formerOwners = (file: CaseFile) => alsoSaid(file, documentsFor(file, FACILITY_FORM, null, null), "owner_gone").map((r) => r.value);
+/** Somebody has seen proof that they sold their part. */
+const hasSold = (file: CaseFile, name: string) => last(file.resolutions.filter((r) => r.sameAs === fingerprintOf([FACILITY_FORM.id, "owner_gone", plain(name)])))?.outcome === "explained";
+const listedOwners = (file: CaseFile) => onForm(file, "owner").flatMap((r) => readOwner(r.value) ?? []);
+
+/**
+ * The owners in the profile, and anyone else the signed form names. All of them are checked. Somebody who has sold their
+ * part is too, until a person has seen proof of it.
+ */
 export function ownersOf(file: CaseFile): Owner[] {
   const { subject } = file.record;
   if (subject.kind !== "organization") return [];
-  const listed = onForm(file, "owner").flatMap((r) => readOwner(r.value) ?? []);
-  const added = listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => ({ id: plain(o.name).replace(/ /g, "-"), ...o }));
-  return [...subject.owners, ...new Map(added.map((o) => [o.id, o])).values()];
+  const former = formerOwners(file);
+  const named = [...former.map((name) => ({ name, share: 0 })), ...listedOwners(file)];
+  const added = named.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => ({ id: plain(o.name).replace(/ /g, "-"), ...o }));
+  const isGone = ({ name }: Owner) => former.some((one) => same(one, name)) && hasSold(file, name);
+  return [...subject.owners, ...new Map(added.map((o) => [o.id, o])).values()].filter((o) => !isGone(o));
 }
+
+/** The same people with the share that the signed form gives them. It is 0 for somebody who has sold theirs. An approval takes this over. */
+export function ownership(file: CaseFile): Owner[] {
+  const former = formerOwners(file);
+  const listed = listedOwners(file);
+  return ownersOf(file).map((o) => ({ ...o, share: former.some((name) => same(name, o.name)) ? 0 : (listed.find((one) => same(one.name, o.name))?.share ?? o.share) }));
+}
+
+/** What the applicant has answered with yes, of the questions that a committee reads. */
+export const saidYes = (file: CaseFile) => Object.keys({ ...DECLARED, ...DECLARED_BY_ORGANIZATION }).filter((field) => onForm(file, field).some((r) => r.value.toLowerCase() === "yes"));
 
 function evaluateLine(file: CaseFile, { requirement, target, targetName, location, gone = false }: Target, today: string, ageless: boolean): Line {
   const id = target ? `${requirement.id}:${target}` : requirement.id;
@@ -320,7 +338,11 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const readings = documents.flatMap((doc) => latestReadings(file, doc, requirement));
   const value = (field: string) => readings.find((r) => r.field === field && usable(r))?.value ?? null;
 
-  const checks = file.checks.filter((c) => c.requirementId === requirement.id && c.target === target);
+  const about = file.checks.filter((c) => c.requirementId === requirement.id && c.target === target);
+  const checks = about.filter((c) => !c.copyOf);
+  // An earlier file ended with a no. What was wrong then is still something to weigh, and it says nothing about today.
+  const earlier = about.filter((c) => c.copyOf);
+  const everything = [...earlier, ...checks];
   // Without a document that says the state, whoever was asked the last time is the one to ask. A tribal clinic's doctor can
   // have a license from another state, and what one board said is not for another board to take back.
   const licenseState = value("license_state");
@@ -329,7 +351,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const repeat = check && repeatOf(check, checks, maxAgeDays, today);
   // A decided file was complete under the rules of that day.
   const inDoubt = check?.method === "by_hand" && !file.decision;
-  const before = check ? saidBeforeThat(check, checks, requirement) : [];
+  const before = check ? saidBeforeThat(check, everything, requirement) : [];
   const confirmedOnce = confirmedBefore(file, id);
   const elsewhere = confirmedOnce?.over === null ? confirmedOnce : null;
   const who = targetName ?? file.record.subject.name;
@@ -339,7 +361,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const isNew = (on: string) => (cleared !== null ? on > cleared : isNewAfter(confirmedOnce, on));
   const over = cleared ?? confirmedOnce?.over ?? null;
   const isOld = over !== null && check?.answer != null && !isNew(check.checkedOn) && namesIn(check.answer, who).length > 0;
-  const heard = check?.answer ? everHeard(check, checks.filter((c) => (c === check && !isOld) || isNew(c.checkedOn)), requirement, who) : null;
+  const heard = check?.answer ? everHeard(check, everything.filter((c) => (c === check && !isOld) || isNew(c.checkedOn)), requirement, who) : null;
   const atWork = requirement.id === "exclusion" ? namedAtWork(subjectOf(file), file) : [];
   for (const { what, on, place } of atWork) if (heard && !heard.names.some((one) => fingerprintOf(one.what) === fingerprintOf(what))) heard.names.push({ what, lastOn: on, place });
 
@@ -419,6 +441,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     check,
     repeat,
     tries: checks,
+    earlier,
     atWork,
     hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null,
     escalation: last(file.escalations.filter((e) => e.lineId === id && !e.reply)),
@@ -480,7 +503,7 @@ function saidBeforeThat(check: SourceCheck, checks: SourceCheck[], { shape }: Re
 }
 
 /** What only a person can answer. It stays on the file until somebody has, whatever a later answer says or leaves out. */
-const STAYS: FindingKind[] = ["possible_match", "board_action", "claims_history"];
+const STAYS: FindingKind[] = ["possible_match", "board_action", "claims_history", "owner_gone"];
 
 type ListEntry = NonNullable<SourceAnswer["matches"]>[number];
 type Action = NonNullable<SourceAnswer["actions"]>[number];
@@ -527,7 +550,7 @@ const repeatOf = (check: SourceCheck, checks: SourceCheck[], maxAgeDays: number 
 
 /** What two people wrote down differently after looking at the same record. */
 export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>
-  (["name", "number", "status", "expires"] as const).filter((what) => plain(one[what] ?? "") !== plain(other[what] ?? "")).map((what) => (what === "expires" ? "end date" : what));
+  (["name", "number", "status", "expires"] as const).filter((what) => (what === "name" ? person : plain)(one[what] ?? "") !== (what === "name" ? person : plain)(other[what] ?? "")).map((what) => (what === "expires" ? "end date" : what));
 
 /** A request the applicant has not answered yet. */
 export const openRequest = (file: CaseFile, requirementId: string, target: string | null) =>
@@ -638,16 +661,24 @@ function checkDocument({ file, requirement, documents, value, readings, location
         if (said) add("declared", `The applicant reports ${what}`, `The application says: "${said.quote}" What they wrote about it is on the form.`);
       }
       // Most forms have nothing here, so it is not one of the values that have to be read.
-      const changes = last(file.readings.filter((r) => r.field === "changes" && documents.some((doc) => doc.id === r.documentId)));
+      const changes = last(alsoSaid(file, documents, "changes"));
       if (changes) add("changed", "Something has changed", `They wrote: "${changes.value}" Say what was done about it.`);
+      for (const { value: question } of alsoSaid(file, documents, "taken_back")) {
+        add("changed", "An answer was yes the last time", `On the application before this one the answer was yes, and now it is no: "${question}" Read both on the form, and say which one is right.`, question);
+      }
       if (subject.kind === "organization") {
+        const former = formerOwners(file);
+        for (const name of former) {
+          add("owner_gone", `${name} is not an owner any more`, `The form says that ${name} does not own 5% or more any more. Look at proof of it, such as the signed sale. Until then they are checked like every other owner.`, plain(name));
+        }
         const named = readings.filter((r) => r.field === "owner");
-        const listed = named.flatMap((r) => readOwner(r.value) ?? []);
+        const listed = listedOwners(file);
         const differences = [
           ...(listed.length > 0 && listed.length < named.length ? ["The form names owners, and also says that nobody owns 5% or more."] : []),
           ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => `${o.name} is on the form and not in the profile.`),
           ...subject.owners.flatMap((known) => {
             const form = listed.find((o) => same(o.name, known.name));
+            if (former.some((name) => same(name, known.name))) return [];
             if (!form) return [`${known.name} is in the profile and not on the form.`];
             return form.share === known.share ? [] : [`${known.name} has ${form.share}% on the form and ${known.share}% in the profile.`];
           }),
@@ -843,7 +874,7 @@ function checkWhose(answer: SourceAnswer, { requirement, subject, source, unclea
   } else checkName(answer.name, subject, source, add);
 }
 
-const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => same(known, name));
+const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => person(known) === person(name) && person(name) !== "");
 
 function checkName(name: string, subject: Subject, source: string, add: Add) {
   if (!knownAs(name, subject)) add("mismatch", "Names differ", `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.`);

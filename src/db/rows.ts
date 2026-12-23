@@ -129,6 +129,7 @@ export const checkRow = (ws: string, caseId: string, c: SourceCheck): Row => ({
   method: c.method,
   reference: c.reference,
   checked_by: c.checkedBy,
+  copy_of: c.copyOf ?? null,
 });
 
 export const escalationRow = (ws: string, caseId: string, e: Escalation): Row => ({

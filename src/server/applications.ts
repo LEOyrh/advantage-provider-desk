@@ -5,7 +5,7 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import {
   EMPTY, LISTS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, aboutWhom, couldBeReal, itemProblems, itemText, oneLine, openStep, printed, problemsIn, sameName, sampleAnswers, sampleOrganization,
-  statementFor, tidy, typedReadings, withItems,
+  statementFor, stepsFor, tidy, typedReadings, withItems,
   type Answers, type Applicant, type Item, type ListStep, type Problem, type Statement, type StepId,
 } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
@@ -117,6 +117,11 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: T
 
   let problems: Problem[] = [];
   const after = await change(db, accountId, today, (draft) => {
+    // The number of a doctor is looked up in another way than that of a hospital, and neither may end up with the other.
+    if (!(stepsFor(draft.answers) as readonly { id: StepId }[]).some((one) => one.id === step)) {
+      problems = [{ field: fields[0], text: "This question is not on your application. Reload the page." }];
+      return draft;
+    }
     const next = tidy({ ...draft.answers, ...given }, today);
     problems = problemsIn(step, next, today);
     for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });

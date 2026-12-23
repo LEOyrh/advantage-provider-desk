@@ -1,19 +1,19 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
-import { useState, type ChangeEvent, type FocusEvent } from "react";
-import { signReview } from "@/app/actions";
-import { BOXES, NOTHING_YET, askedAgain, reviewProblems } from "@/domain/review";
-import type { Subject } from "@/domain/types";
+import { useState, type ChangeEvent, type FocusEvent, type ReactNode } from "react";
+import { applyAgain, signReview } from "@/app/actions";
+import { OWNER_FROM } from "@/domain/application";
+import { BOXES, NEW_OWNERS, askedAgain, profileOf, reviewProblems, shareBox, type Known } from "@/domain/review";
 import { Field, SignForm } from "./apply-form";
 import { HELD, WORDS, askedAs } from "./questions";
 
 export interface ReviewFormProps {
   caseId: string;
-  kind: Subject["kind"];
-  /** What the plan has about them, line by line, as it will be on the form. */
-  profile: [label: string, value: string][];
-  dueOn: string;
+  /** What the plan has about them. It is on the screen line by line, as it will be on the form. */
+  known: Known;
+  /** The application before this one, to read, for somebody who applies again. */
+  before?: ReactNode;
   today: string;
   signer: string;
   says: string;
@@ -26,15 +26,18 @@ const boxOf = (target: EventTarget) => (target as HTMLElement).closest<HTMLEleme
 const typedIn = (data: FormData) => Object.fromEntries(BOXES.map((box) => [box, String(data.get(box) ?? "")]));
 
 /**
- * The full review: read what the plan has, answer the questions again, sign. An answer is looked at as soon as it is
- * given and a sentence when they leave the box. The server checks all of it again.
+ * The full review, and applying again: read what the plan has, answer the questions again, sign. An answer is looked at
+ * as soon as it is given and a sentence when they leave the box. The server checks all of it again.
  */
-export function ReviewForm({ caseId, kind, profile, today, signer, says, agrees, shown, password }: ReviewFormProps) {
+export function ReviewForm({ caseId, known, before, today, signer, says, agrees, shown, password }: ReviewFormProps) {
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [looked, setLooked] = useState<ReadonlySet<string>>(new Set());
   const [tried, setTried] = useState(false);
+  const { kind } = known.subject;
   const organization = kind === "organization";
-  const problemsIn = (values: Record<string, string>) => reviewProblems(kind, { ...NOTHING_YET, ...values }, today);
+  // Nobody has touched the shares before the first answer, so the boxes have what the plan has.
+  const untouched = Object.fromEntries(known.owners.map((owner, i) => [shareBox(i), owner.share]));
+  const problemsIn = (values: Record<string, string>) => reviewProblems(known, { ...untouched, ...values }, today);
   const wrong = new Map(problemsIn(typed).map(({ field, text }) => [field, text]));
   const see = (field: string) => ({ wrong: tried || looked.has(field) ? wrong.get(field) : undefined, right: looked.has(field) && !wrong.has(field) });
 
@@ -54,7 +57,7 @@ export function ReviewForm({ caseId, kind, profile, today, signer, says, agrees,
 
   return (
     <SignForm
-      action={signReview}
+      action={before ? applyAgain : signReview}
       shown={shown}
       agrees={agrees}
       signer={organization ? (typed.officer ?? "") : signer}
@@ -71,17 +74,32 @@ export function ReviewForm({ caseId, kind, profile, today, signer, says, agrees,
         <section aria-labelledby="have">
           <h3 id="have">1. What we have about {organization ? "the organization" : "you"}</h3>
           <dl className="mt-3 divide-y divide-line border-y border-line">
-            {profile.map(([label, value]) => (
+            {profileOf(known).map(([label, value]) => (
               <div key={`${label} ${value}`} className="grid gap-x-6 py-2 sm:grid-cols-[14rem_1fr]">
                 <dt className="text-soft">{label}</dt>
                 <dd>{value}</dd>
               </div>
             ))}
           </dl>
+          {before}
           <div className="group mt-5 space-y-5">
-            <Field name="stillRight" label="Is all of this still right?" value="" kind="choice" options={{ yes: "Yes, all of it", no: "No, something has changed" }} {...see("stillRight")} />
-            <div className="hidden group-has-[input[value=no]:checked]:block">
+            <Field name="stillRight" label={before ? "Is all of this still right, and everything in the application you sent?" : "Is all of this still right?"} value="" kind="choice" options={{ yes: "Yes, all of it", no: "No, something has changed" }} {...see("stillRight")} />
+            <div className="hidden space-y-6 group-has-[input[value=no]:checked]:block">
               <Field name="changed" label="What has changed?" hint="One or two sentences. What it is now, and since when. Leave out Social Security numbers." value="" kind="note" {...see("changed")} />
+              {organization && (
+                <div className="space-y-5 border-l-4 border-line pl-4">
+                  <p className="font-semibold">Who owns {OWNER_FROM}% or more now?</p>
+                  {known.owners.map(({ name, share }, i) => (
+                    <Field key={shareBox(i)} name={shareBox(i)} label={`${name}, share in percent`} hint={i === 0 ? "Write 0 for somebody who has sold theirs. We will ask you for proof of it." : undefined} value={share} kind="number" {...see(shareBox(i))} />
+                  ))}
+                  {NEW_OWNERS.map((box, i) => (
+                    <div key={box.name} className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
+                      <Field name={box.name} label={i === 0 ? "A new owner, if there is one" : "Another new owner"} value="" {...see(box.name)} />
+                      <Field name={box.share} label="Share in percent" value="" kind="number" {...see(box.share)} />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </section>

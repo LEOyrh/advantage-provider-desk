@@ -61,6 +61,7 @@ Early versions looked for bad answers. That let an answer through if it was bad 
 - What one person wrote down by hand is not an answer yet. A second person has to write down the same.
 - A source that is silent takes nothing back. What it said last holds until it is too old.
 - A name on a list, or an action of a board, stays a problem until a person has settled it. A later answer without it does not.
+- What a source said on an [earlier file](../product/applying.md#applying-again) can raise a problem, and never passes a line.
 
 ## Every problem is raised
 
@@ -78,6 +79,8 @@ A line can have several problems, and each is settled on its own. Clearing a spe
 | Licensed elsewhere, working at a tribal program | Accepted, or for the committee. The file goes to the committee either way |
 | Federal tort cover instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
 | Accreditation lapsed, recent survey on file | Accepted, or for the committee. The file goes to the committee either way |
+| Something has changed since last time, or a yes is a no now | Explained, or for the committee |
+| An owner who says they have sold | Explained once somebody has seen proof, or for the committee |
 | Missing, unreadable, too old, source down | Only new evidence settles it |
 
 The list is `SETTLED_BY` in the policy. A command refuses any answer that is not on it.

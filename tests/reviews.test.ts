@@ -5,19 +5,20 @@ import { addDays } from "@/domain/dates";
 import type { DecisionInput } from "@/domain/decide";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
-import { BOXES, answersOf, askedAgain, opensOn, reviewProblems, signBy, waitsForSignature } from "@/domain/review";
+import { answersOf, askedAgain, opensOn, reviewProblems, signBy, waitsForSignature } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { DEMO_DATE } from "@/seed/world";
 import { confirmPassword } from "@/server/again";
 import * as cmd from "@/server/commands";
 import { remind } from "@/server/notices";
 import { readPapers, sendAll } from "@/server/papers";
-import { reviewMark, signReview, type SigningReview } from "@/server/sign-review";
+import { knownOn, signReview } from "@/server/sign-review";
 import { createWorkspace } from "@/server/workspace";
 import type { Question, Reply } from "@/sources";
 import { PASSWORD } from "./support/accounts";
 import { NOW, applicant, here, openForApplicants } from "./support/applicants";
 import { reader } from "./support/reader";
+import { signingReview, typedFor } from "./support/signing";
 
 /** The full review: it opens by itself, the provider signs it, everything is checked again, and one that nobody finishes can be ended. */
 
@@ -49,13 +50,9 @@ const reviews = async () => (await loadFiles(here.site.db, ws)).filter((f) => f.
 const dueOn = (who: string, day: string) => here.site.db.query("update credentialing.membership set next_review_on = $3::date where workspace_id = $1 and provider_id = $2", [ws, who, day]);
 const news = (caseId: string) => here.site.db.query<{ to: string; kind: string; says: string }>("select person_id as \"to\", kind, says from credentialing.notice where workspace_id = $1 and case_id = $2 order by seq", [ws, caseId]);
 
-const NO_TO_ALL = Object.fromEntries(BOXES.map((box) => [box, box.endsWith("Note") || box === "changed" ? "" : "no"]));
-const TYPED: Record<string, string> = { ...NO_TO_ALL, stillRight: "yes" };
-const signing = async (id: string, change: Partial<SigningReview> = {}): Promise<SigningReview> => {
-  const { subject } = (await load(id)).record;
-  return { typed: TYPED, typedName: subject.name, agreed: true, shown: reviewMark(subject), ...change };
-};
-const signed = async (id: string, change: Partial<SigningReview> = {}, day = DEMO_DATE) => signReview(await as(id, day), id, await signing(id, change));
+type Change = Parameters<typeof signingReview>[1];
+const signing = async (id: string, change: Change = {}) => signingReview(await load(id), change);
+const signed = async (id: string, change: Change = {}, day = DEMO_DATE) => signReview(await as(id, day), id, await signing(id, change));
 
 const vote = { votesFor: 5, votesAgainst: 0, noConflicts: true };
 const APPROVE: DecisionInput = { outcome: "approved", reason: "Everything on the file is in order again.", grounds: null, reviewInMonths: 36, ...vote, fairnessReviewer: null };
@@ -133,11 +130,8 @@ describe("when it opens", () => {
 });
 
 describe("the form", () => {
-  const person = async () => (await load(GRACE)).record.subject;
-  const problems = async (change: Record<string, string>) => {
-    const subject = await person();
-    return reviewProblems(subject.kind, answersOf(subject, { ...TYPED, ...change }, DEMO_DATE), DEMO_DATE).map((p) => p.field);
-  };
+  const known = async () => knownOn(await load(GRACE));
+  const problems = async (change: Record<string, string>) => reviewProblems(await known(), typedFor(await known(), change), DEMO_DATE).map((p) => p.field);
   beforeEach(() => monthly());
 
   it("asks a doctor seven questions, and none about school or earlier jobs", async () => {
@@ -145,8 +139,7 @@ describe("the form", () => {
     expect(askedAgain("organization").map((s) => s.id)).toEqual(["officer", "agencies", "barred"]);
   });
   it("wants every answer, and a sentence where one is needed", async () => {
-    const subject = await person();
-    expect(reviewProblems("practitioner", answersOf(subject, {}, DEMO_DATE), DEMO_DATE)).toHaveLength(8);
+    expect(reviewProblems(await known(), {}, DEMO_DATE)).toHaveLength(8);
     expect(await problems({})).toEqual([]);
     expect(await problems({ stillRight: "no" })).toEqual(["changed"]);
     expect(await problems({ discipline: "yes" })).toEqual(["disciplineNote"]);
@@ -154,12 +147,12 @@ describe("the form", () => {
     expect(await problems({ stillRight: "no", changed: "My number is 123-45-6789 since May." })).toEqual(["changed"]);
   });
   it("does not take a name or a number that somebody sends along", async () => {
-    const answers = answersOf(await person(), { ...TYPED, npi: "1234567893", name: "Somebody Else", specialty: "Surgery" }, DEMO_DATE);
+    const answers = answersOf(await known(), typedFor(await known(), { npi: "1234567893", name: "Somebody Else", specialty: "Surgery" }), DEMO_DATE);
     expect(answers).toMatchObject({ npi: "1990000094", name: "Grace Lindqvist", specialty: "" });
   });
 
   it("is refused with a question open, without the tick, under another name, or after something changed", async () => {
-    no(await signed(GRACE, { typed: { ...TYPED, felony: "" } }), /./);
+    no(await signed(GRACE, { typed: { felony: "" } }), /yes or no/);
     no(await signed(GRACE, { agreed: false }), /Tick the box/);
     no(await signed(GRACE, { typedName: "Grace Lind" }), /Grace Lindqvist/);
     no(await signed(GRACE, { shown: "x" }), /changed after this page was opened/);
@@ -169,7 +162,7 @@ describe("the form", () => {
   });
 
   it("becomes a paper on the file that says what they saw and answered, and the request is done", async () => {
-    ok(await signed(GRACE, { typed: { ...TYPED, stillRight: "no", changed: "I see patients on Fridays too since May.", discipline: "yes", disciplineNote: "A fine in Texas in 2021." } }));
+    ok(await signed(GRACE, { typed: { stillRight: "no", changed: "I see patients on Fridays too since May.", discipline: "yes", disciplineNote: "A fine in Texas in 2021." } }));
     const { documents, readings, requests } = await load(GRACE);
     expect(documents).toMatchObject([{ kind: "application", title: "Full review", requestId: requests[0].id }]);
     for (const line of ["Full legal name: Grace Lindqvist", "National Provider Identifier: 1990000094", "What has changed: I see patients on Fridays too since May.", "    Details: A fine in Texas in 2021.", "Signed: Grace Lindqvist"]) expect(documents[0].body).toContain(line);
@@ -242,10 +235,9 @@ describe("from the signature to the decision", () => {
     await monthly();
     const id = (await reviews()).find((one) => one.startsWith("cedarfork"))!;
     expect(await load(id)).toMatchObject({ record: { assignedTo: "ike" }, requests: [{ requirementId: "facility_application" }] });
-    const typed = { ...TYPED, officer: "Marian Oakes", officerTitle: "Administrator" };
-    no(await signed(id, { typed: { ...typed, officer: "" } }), /./);
-    no(await signed(id, { typed }), /Marian Oakes/);
-    ok(await signed(id, { typed, typedName: "marian oakes" }));
+    no(await signed(id, { typed: { officer: "" } }), /name of the person who signs/);
+    no(await signed(id, { typedName: "Cedar Fork Dialysis Center" }), /Marian Oakes/);
+    ok(await signed(id, { typedName: "marian oakes" }));
     const [form] = (await load(id)).documents;
     expect(form).toMatchObject({ kind: "ownership" });
     expect(form.body).toContain("Authorized officer: Marian Oakes, Administrator");

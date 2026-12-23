@@ -221,3 +221,14 @@ it("keeps both sets of answers, and sends only those of the one who applies", as
   const [{ document }] = await dana.signed();
   expect(document).not.toContain(WREN.orgNpi);
 });
+
+it("takes no answer to a question of the other application, whatever the browser sends", async () => {
+  here.registry = () => organization();
+  const other = { ok: false, problems: [{ text: "This question is not on your application. Reload the page." }] };
+  const dana = await officer();
+  expect(await dana.save("npi", { npi: "1990000300" })).toMatchObject(other);
+  expect(await dana.save("number", { orgNpi: WREN.orgNpi })).toMatchObject({ ok: true });
+  await chooseApplicant(here.site.db, dana.id, "person", NOW);
+  expect(await dana.save("number", { orgNpi: WREN.orgNpi })).toMatchObject(other);
+  expect(await dana.draft()).toMatchObject({ npi: "", orgNpi: WREN.orgNpi });
+});

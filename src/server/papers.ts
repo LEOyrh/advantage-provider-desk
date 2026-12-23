@@ -29,13 +29,13 @@ export interface Wanted {
 /** The papers this applicant can send now. Empty for the sample files, which have their own. */
 export const papersToSend = (file: CaseFile, state: Evaluation): Wanted[] =>
   state.lines.flatMap((line) => {
-    const wrong = wantsPaper(file, line) && madeUpPaper(file.record.subject, line.requirement.id, line.target, "wrong");
+    const wrong = wantsPaper(file, line) && madeUpPaper(file.record.subject, line.requirement.id, line.target, "wrong", file.record.receivedOn);
     return wrong ? [{ line, mistake: wrong.mistake! }] : [];
   });
 
 /** Puts one paper on the file, as an answer to the request if there is one. */
 async function put({ tx, ws, today, file, log }: Desk, { requirement, target }: Line, copy: Copy): Promise<void> {
-  const made = madeUpPaper(file.record.subject, requirement.id, target, copy);
+  const made = madeUpPaper(file.record.subject, requirement.id, target, copy, today);
   must(made, "This prototype has no paper for that, and it takes none.");
   const document: CaseDocument = { ...toDocument(made.paper), id: `paper-${randomUUID()}`, receivedOn: today, requestId: openRequest(file, requirement.id, target)?.id ?? null };
   await insert(tx, "document", [rows.documentRow(ws, file.record.id, document)]);

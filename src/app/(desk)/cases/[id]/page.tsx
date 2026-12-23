@@ -20,13 +20,13 @@ import { LINE_STATES, due, fullName, lineName, reasonOf, what } from "@/domain/d
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { waitsFor } from "@/domain/remedy";
-import { profileOf, reviewStatement, waitsForSignature } from "@/domain/review";
+import { reviewStatement, waitsForSignature } from "@/domain/review";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
 import { noteLook } from "@/server/access";
 import { trialPassword } from "@/server/accounts";
 import { againMark, formOn, membershipOf, otherFiles, whyNotAgain } from "@/server/again";
-import { reviewMark } from "@/server/sign-review";
+import { knownOn, reviewMark } from "@/server/sign-review";
 import { currentAccount, getDesk } from "@/server/desk";
 import { loadToldAbout } from "@/server/notices";
 import { getSession } from "@/server/session";
@@ -56,6 +56,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
     const { subject, dueOn } = file.record;
     const password = account ? trialPassword((await getDesk()).secret, account) : ("not asked" as const);
     const { says, agrees } = reviewStatement(subject.kind === "organization");
+    const known = knownOn(file);
     return (
       <ApplicantView
         file={file}
@@ -64,12 +65,10 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
         since={{ endedOn: member?.endedOn ?? null, appliedAgainOn: next?.receivedOn ?? null }}
         again={
           form && whyNotAgain(file, form, others, member) === null
-            ? { form, signer: person.name, shown: againMark(form), password }
+            ? { known, form, today, signer: person.name, shown: againMark(known, form), password }
             : null
         }
-        review={
-          dueOn && waitsForSignature(file, state) ? { kind: subject.kind, profile: profileOf(subject), dueOn, today, signer: subject.name, says, agrees, shown: reviewMark(subject), password } : null
-        }
+        review={dueOn && waitsForSignature(file, state) ? { known, dueOn, today, signer: subject.name, says, agrees, shown: reviewMark(known), password } : null}
       />
     );
   }

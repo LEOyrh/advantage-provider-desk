@@ -22,9 +22,9 @@ interface Props {
   /** What has happened after the decision on this file. */
   since?: { endedOn: string | null; appliedAgainOn: string | null };
   /** What they need to apply again, when they can. */
-  again?: Omit<AgainProps, "caseId" | "organization"> | null;
+  again?: Omit<AgainProps, "caseId"> | null;
   /** What they need to sign a full review, while it waits for that. */
-  review?: Omit<ReviewFormProps, "caseId"> | null;
+  review?: (Omit<ReviewFormProps, "caseId" | "before"> & { dueOn: string }) | null;
 }
 
 /**
@@ -79,7 +79,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
             <h2>It is time for your full review</h2>
             <p className="mt-2 max-w-[62ch]">
               Every plan has to look at its doctors, hospitals and clinics again at least every three years. Yours is due by {longDate(review.dueOn)}. Read what we have, answer{" "}
-              {review.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network while we work on it.
+              {subject.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network while we work on it.
             </p>
             {open.length > 0 && <p className="mt-2 font-semibold">Please sign by {longDate(open[0].dueOn)}.</p>}
             <div className="mt-8 max-w-[66ch]">
@@ -107,7 +107,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
       </section>
 
       {since.appliedAgainOn && <p className="mt-6">You applied again on {longDate(since.appliedAgainOn)}. That application has a page of its own.</p>}
-      {again && <ApplyAgain caseId={file.record.id} organization={subject.kind === "organization"} {...again} />}
+      {again && <ApplyAgain caseId={file.record.id} {...again} />}
       <PapersToSend file={file} wanted={papers} />
 
       {open.map((request) => {

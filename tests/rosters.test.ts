@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles, loadMemberships, loadRoster, loadStaffAnswers, loadSubjects } from "@/db/load";
 import type { DecisionInput } from "@/domain/decide";
+import { couldBeReal } from "@/domain/application";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { Organization, Outcome, SourceAnswer } from "@/domain/types";
@@ -151,7 +152,9 @@ describe("taking a list over", () => {
     expect(await rosters.compareList(as("nora"), GROUP, text, false)).toEqual({ ok: false, problems: [expect.stringContaining("Quinn Halloran is a physician")] });
   });
   it("takes over a list as long as it promises", async () => {
-    const many = Array.from({ length: 500 }, (_, i) => `${1980000000 + i},Doctor Number${i},MD,Riverside Family Clinic,independent,yes`);
+    // One number in ten passes the check digit, and could belong to somebody.
+    const numbers = Array.from({ length: 600 }, (_, i) => String(1980000000 + i)).filter((npi) => !couldBeReal(npi)).slice(0, 500);
+    const many = numbers.map((npi, i) => `${npi},Doctor Number${i},MD,Riverside Family Clinic,independent,yes`);
     ok(await update([HEAD, ...many].join("\n"), { whole: false }));
     expect((await loadTray(as("tessa"))).map((n) => n.says).join()).toContain("has 500 people new who have to apply");
   });
@@ -658,12 +661,10 @@ describe("the database", () => {
       await approve();
       expect(await db.query("select over_on::text as over from credentialing.confirmed_about($1, (select npi from credentialing.provider where workspace_id = $1 and id = 'kessler'))", [ws]), "and with that it is over").toEqual([{ over: "2027-07-01" }]);
     });
-    it("does not hold an owner against a facility who does not own any of it now, and does as long as they do", async () => {
+    it("holds an owner against a facility until the list lets them go, also when the new file says nothing about them", async () => {
       await settle("r2", "owner_exclusion:authority/possible_match");
       await anew("persimmon");
-      await db.query("begin");
-      await approve();
-      await db.query("rollback");
+      await expect(approve(), "nobody has asked").rejects.toThrow("on another file");
       await ask("owner_exclusion:authority", DEMO_DATE, false);
       await expect(approve()).rejects.toThrow("on another file");
       await ask("owner_exclusion:authority", "2027-06-02", false);

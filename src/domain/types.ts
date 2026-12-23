@@ -205,6 +205,8 @@ export interface SourceCheck {
   reference: string | null;
   /** The person who asked, or who did it by hand. Null for the checks that were made before the demo opens. */
   checkedBy: string | null;
+  /** The check on an earlier file that this is a copy of. It says what was wrong then, and is no answer for today. */
+  copyOf?: string;
 }
 
 /** A named person confirming one line of the file. Tied to the evidence they saw. */
@@ -234,6 +236,7 @@ export type FindingKind =
   | "disclosed"
   | "declared"
   | "changed"
+  | "owner_gone"
   | "claims_history"
   | "possible_match"
   | "license_exemption"

@@ -138,15 +138,21 @@ If the NPI number can belong to somebody real, there are no papers. That file st
 
 ## Applying again
 
-After a no, or after your place in the network has ended, the file has a form to apply again. You read the application you sent, write what has changed, and sign with your name and password. That opens a new file.
+After a no, or after your place in the network has ended, the file has a form to apply again. It is the form of the [full review](reviews.md#what-the-provider-does). You read what the plan has and the application you sent, say whether all of it is still right, answer the questions again, and sign with your name and password. That opens a new file.
 
 | Comes along | Does not |
 |---|---|
-| The application, with what you wrote and the new signature under it | What a source answered. Everyone is asked again |
-| The papers that counted on the day of the decision | What anybody at the plan reviewed or settled on the old file |
-| What was read from them | Requests and questions |
+| The application you sent, printed under the new answers | The old answers to the questions. The new ones count |
+| The papers and letters that counted on the day of the decision, and what was read from them | What anybody at the plan reviewed or settled on the old file, their requests and questions |
+| What a source said that was wrong | Everything else that a source answered. Everyone is asked again |
 
 **A signature is about one day.** That is why the form is signed again, also when nothing has changed. The old application stays as it was signed.
+
+**What was wrong is not forgotten.** Say the answer was no because a board had suspended the license. On the new file nobody has asked that board yet, and it may be down for a week. So the new file starts with what was wrong on the old one: a license not in effect, an action of a board, a payment in a lawsuit, or a name on a list that nobody has compared. Each has its day on it. None of them counts as an answer for today. The source is asked again, and a person has to weigh both.
+
+**A yes that is a no now** gets a question of its own. If you named a conviction last time and say there is none this time, the plan sees both answers.
+
+**An owner who has sold.** An organization says again who owns what. Write 0 for somebody who has sold, and add whoever is new. The app goes on looking for the old owner on the exclusion list until a coordinator writes down which proof of the sale they saw. When the committee approves the file, the profile takes over the new owners.
 
 **It is not an appeal.** The right to one stays, with its own days.
 
@@ -159,7 +165,8 @@ You get an [email](../architecture/notifications.md#what-an-email-says) when the
 ## Not built yet
 
 - Sending papers of your own. [What that needs](../version-2/design.md#reading-real-documents).
-- Changing an answer after signing. You can write what is different when you apply again, and somebody has to read it. A signature that gets too old while the file is open still holds it up.
+- Changing an answer after signing, while the file is open. A signature that gets too old in that time still holds it up.
+- Changing a name or a place on the form when you apply again. You write it down, and somebody at the plan has to read it. Only the owners change by themselves.
 - Education and hospital privileges. The form does not ask about them.
 - The tax number, the board and the managers of an organization, and dialysis centers as a kind of their own.
 - Applying again for members from the plan's old records. Their first application is not in this app.

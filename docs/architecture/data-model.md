@@ -122,7 +122,7 @@ The diagrams show the columns that matter most. The [SQL](../../db/migrations/00
 | `credential_case` | One review of one provider | First application, three-year review, or a monthly finding. When somebody applies again, `follows` names the file before it. A full review keeps the day it is `due_on` |
 | `document` | A paper the applicant sent | Points to the request it answers |
 | `reading` | One value from one document | Value, quote, who read it, whether the quote held up |
-| `source_check` | One question to one source | Answered or down. A check by hand needs a name and a method |
+| `source_check` | One question to one source | Answered or down. A check by hand needs a name and a method. When somebody applies again, what was wrong is copied, and `copy_of` names the answer it comes from |
 | `line_review` | A person signed for a line | Carries the fingerprint of what they saw |
 | `resolution` | A person settled a problem | Carries a fingerprint, a reason, and an identity check for name matches. Also which name or action it was, so that nobody is asked about the same one twice |
 | `applicant_request` | One thing asked of the applicant | With a due date |

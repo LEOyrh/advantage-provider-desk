@@ -51,6 +51,7 @@ describe("reading a list", () => {
 
   it.each([
     ["a number that is too short", "199000080,Pat Doe,NP,Riverside Family Clinic", "an NPI number has 10 digits, and this one has 9"],
+    ["a number that can belong to somebody real", "1234567893,Pat Doe,NP,Riverside Family Clinic", "NPI 1234567893 can belong to a real person"],
     ["a row without a number", ",Pat Doe,NP,Riverside Family Clinic", "there is no NPI number"],
     ["a row without a name", "1990000805,,NP,Riverside Family Clinic", "there is no name"],
     ["a place we do not know", "1990000805,Pat Doe,NP,Somewhere Else", '"Somewhere Else" is not one of its places'],

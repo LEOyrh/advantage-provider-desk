@@ -77,8 +77,10 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | It is theirs alone | Practice | Only their account opens it | `show one account what another has signed`, `open somebody's own desk to anyone with its number` |
 | Nothing is made up about a real person | Practice | Real numbers go to the real registry only, and get no made-up papers | `make something up about a real person`, `make a paper up about somebody who can be real` |
 | A yes or no about an organization is as serious as one about a person | CMS-855A section 3 | It goes to the committee with what was written | `overlook an organization that was barred` |
-| Applying again starts every check over | 42 CFR 422.204(b)(2)(i) | A new file, without the answers and reviews of the old one | `take the answers of the sources along when somebody applies again`, `follow a file that is still open, in the database` |
-| It is signed again | NCQA CR 3 | With the name, the password and the day | `apply again without signing`, `keep the old day of the signature when somebody applies again` |
+| Applying again starts every check over | 42 CFR 422.204(b)(2)(i) | A new file, without the reviews of the old one. A copy of an old answer counts for nothing | `take an answer from an earlier file for one from today`, `follow a file that is still open, in the database` |
+| What was wrong is not forgotten | Practice | A suspension, an action or a name nobody has compared is on the new file from the start | `leave a suspension behind when somebody applies again`, `leave a name behind that nobody has compared` |
+| It is answered and signed again | NCQA CR 3 | With every question, the name, the password and the day | `keep the old answers when somebody applies again`, `apply again without being asked for the password` |
+| An excluded owner does not leave by being left out | Practice | They are looked up until a person has seen proof of the sale. The database checks it too | `take the word of an owner for a sale`, `take an owner for gone on the word of the applicant, in the database` |
 
 ## Recruiting
 

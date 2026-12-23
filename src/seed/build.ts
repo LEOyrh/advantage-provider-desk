@@ -48,6 +48,7 @@ export function askSource(file: CaseFile, line: Line, on: string, id: string, as
     requirementId: line.requirement.id,
     subject: file.record.subject,
     target: line.target,
+    name: line.targetName ?? undefined,
     attempt: line.tries.filter((check) => check.method === "automatic").length,
     on,
   });

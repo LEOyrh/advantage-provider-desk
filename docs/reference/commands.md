@@ -118,13 +118,13 @@ Has the AI read every paper on the file that nobody has read. The page calls it 
 
 ### applyAgain
 
-Opens a new file after a no, or after their place in the network has ended. The papers come along, and nothing that anybody checked or reviewed does. [How it works](../product/applying.md#applying-again).
+Opens a new file after a no, or after their place in the network has ended. The papers come along, and so does what a source said that was wrong. Nothing else that anybody checked or reviewed does. [How it works](../product/applying.md#applying-again).
 
 | | |
 |---|---|
 | Who | The applicant on that file |
-| Writes | A `credential_case` that follows the old one, a `person` for its applicant, the `document` rows and what was read from them, and a `signed_application` when they have an account |
-| Refused when | The file is open, or somebody has followed it already. They are in the network. Another file about them is open. The application changed after the page was opened. The box is not ticked, or the name is not theirs. They have sent five applications |
+| Writes | A `credential_case` that follows the old one, a `person` for its applicant, the `document` rows and what was read from them, a `reading` for each new answer, a `source_check` with `copy_of` for what was wrong, and a `signed_application` when they have an account |
+| Refused when | The file is open, or somebody has followed it already. They are in the network. Another file about them is open. An answer is missing, or something has changed and they do not say what. The application or what the plan has about them changed after the page was opened. The box is not ticked, or the name is not theirs. They have sent five applications |
 
 ### signReview
 

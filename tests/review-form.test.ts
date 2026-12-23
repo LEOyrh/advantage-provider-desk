@@ -4,16 +4,20 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReviewForm, type ReviewFormProps } from "@/components/review-form";
+import type { Known } from "@/domain/review";
+import type { Organization, Practitioner } from "@/domain/types";
 
 /** The form of the full review in something close to a browser. What it sends is looked at again by the server. */
 
 const server = vi.hoisted(() => ({ sent: [] as FormData[], says: null as unknown }));
-vi.mock("@/app/actions", () => ({
-  signReview: async (_: unknown, form: FormData) => {
+vi.mock("@/app/actions", () => {
+  const sent = (button: string) => async (_: unknown, form: FormData) => {
+    form.set("button", button);
     server.sent.push(form);
     return server.says;
-  },
-}));
+  };
+  return { signReview: sent("review"), applyAgain: sent("again") };
+});
 
 let root: Root;
 beforeEach(() => {
@@ -25,11 +29,13 @@ beforeEach(() => {
 });
 afterEach(async () => act(async () => root.unmount()));
 
+const place = { id: "heartland", name: "Heartland Clinic", city: "Tulsa", state: "OK", tribalProgram: false, employed: true };
+const grace: Practitioner = { kind: "practitioner", id: "lindqvist", name: "Grace Lindqvist", npi: "1990000094", formerNames: [], birthDate: "1979-04-02", profession: "MD", specialty: "Cardiology", locations: [place] };
+const agency: Organization = { kind: "organization", id: "ashgrove", name: "Ashgrove Home Health", npi: "1990000367", facilityType: "Home health agency", locations: [place], owners: [], staff: [] };
+const ASHGROVE: Known = { subject: agency, owners: [{ name: "Delia Farrow", share: "60" }, { name: "Prairie Lantern Holdings LLC", share: "40" }], saidYes: [] };
 const GRACE: ReviewFormProps = {
   caseId: "lindqvist-review",
-  kind: "practitioner",
-  profile: [["Full legal name", "Grace Lindqvist"], ["Specialty", "Cardiology"]],
-  dueOn: "2027-03-05",
+  known: { subject: grace, owners: [], saidYes: [] },
   today: "2026-12-28",
   signer: "Grace Lindqvist",
   says: "I read it.",
@@ -106,7 +112,7 @@ describe("the form of the full review", () => {
     await choose({ stillRight: "yes", ...ALL_NO });
     await sign("grace lindqvist");
     await send();
-    expect(server.sent.map((form) => Object.fromEntries(form))).toMatchObject([{ caseId: "lindqvist-review", shown: "the mark", stillRight: "yes", ...ALL_NO, typedName: "grace lindqvist", agreed: "yes" }]);
+    expect(server.sent.map((form) => Object.fromEntries(form))).toMatchObject([{ button: "review", caseId: "lindqvist-review", shown: "the mark", stillRight: "yes", ...ALL_NO, typedName: "grace lindqvist", agreed: "yes" }]);
     expect(document.body.textContent).toContain("Read it again.");
   });
 
@@ -120,17 +126,56 @@ describe("the form of the full review", () => {
   });
 
   it("goes by the name of the officer they typed, for an organization", async () => {
-    await show({ kind: "organization", signer: "Cedar Fork Dialysis Center" });
+    await show({ known: ASHGROVE, signer: "Ashgrove Home Health" });
     expect(toGo()).toBe("5 answers to go before you can send it.");
     await choose({ stillRight: "yes", agencyAction: "no", barred: "no" });
     await write("officer", "Marian Oakes");
     await write("officerTitle", "Administrator");
-    await sign("Cedar Fork Dialysis Center");
+    await sign("Ashgrove Home Health");
     await send();
     expect(server.sent).toEqual([]);
     expect(alerts()).toEqual([expect.stringContaining("Marian Oakes")]);
     await write("typedName", "Marian Oakes");
     await send();
     expect(server.sent).toHaveLength(1);
+  });
+
+  it("asks who owns it now, once something has changed, and starts with what the plan has", async () => {
+    await show({ known: ASHGROVE, signer: "Ashgrove Home Health" });
+    await choose({ stillRight: "no", agencyAction: "no", barred: "no" });
+    expect([box("owns1").value, box("owns2").value]).toEqual(["60", "40"]);
+    await write("changed", "Prairie Lantern sold its share in May.");
+    await write("officer", "Delia Farrow");
+    await write("officerTitle", "Owner");
+    expect(toGo()).toBe("Everything is answered.");
+    await write("owns2", "");
+    await leave("owns1");
+    expect(toGo()).toBe("1 answer to go before you can send it.");
+    await write("owns2", "none");
+    await leave("owns2");
+    expect(alerts()).toEqual(["Write the share as a number, and 0 for somebody who has sold theirs."]);
+    await write("owns2", "0");
+    // Half of a new owner is not one.
+    await write("newOwner1", "Anders Quist");
+    await leave("newOwner1");
+    expect(toGo()).toBe("1 answer to go before you can send it.");
+    await write("newShare1", "40");
+    expect(alerts()).toEqual([]);
+    expect(toGo()).toBe("Everything is answered.");
+    await write("newOwner1", "delia farrow");
+    expect(alerts()).toEqual(["delia farrow is on the list already."]);
+    // What they typed there does not hold them up once they say that nothing has changed.
+    await choose({ stillRight: "yes" });
+    expect(toGo()).toBe("Everything is answered.");
+  });
+
+  it("goes to the other button for somebody who applies again, with the old application to read", async () => {
+    await show({ before: "The application you sent" });
+    expect(document.body.textContent).toContain("The application you sent");
+    expect(document.body.textContent).toContain("and everything in the application you sent?");
+    await choose({ stillRight: "yes", ...ALL_NO });
+    await sign("Grace Lindqvist");
+    await send();
+    expect(server.sent.map((form) => form.get("button"))).toEqual(["again"]);
   });
 });

@@ -6,7 +6,7 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, openRequest, ownership, peopleWhoWorkedOn, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest, hasToStayOut } from "@/domain/remedy";
@@ -15,7 +15,7 @@ import { monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
-import type { CaseFile, Escalation, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
+import type { CaseFile, Escalation, Organization, Outcome, Owner, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
@@ -460,6 +460,14 @@ export interface Signature extends DecisionInput {
   fingerprint: string;
 }
 
+async function keepOwners(tx: Db, ws: string, { id, owners }: Organization, now: Owner[]) {
+  const before = new Map(owners.map((o) => [o.id, o]));
+  const stays = new Set(now.map((o) => o.id));
+  for (const o of owners) if (!stays.has(o.id)) await tx.query("delete from credentialing.owner where workspace_id = $1 and provider_id = $2 and id = $3", [ws, id, o.id]);
+  for (const o of now) if (before.has(o.id) && before.get(o.id)!.share !== o.share) await tx.query("update credentialing.owner set share = $4 where workspace_id = $1 and provider_id = $2 and id = $3", [ws, id, o.id, o.share]);
+  await insert(tx, "owner", now.filter((o) => !before.has(o.id)).map((o) => ({ workspace_id: ws, provider_id: id, id: o.id, name: o.name, share: o.share })));
+}
+
 export const decide = (ctx: Context, caseId: string, input: Signature) =>
   onFile(ctx, "decide the file", caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
     const refusal = refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), await loadPeople(tx, ws));
@@ -471,6 +479,9 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     const evidence = evidenceRecord(file, state);
     const hash = evidenceHash(evidence);
     must(input.fingerprint === hash, "The evidence changed while you were looking. Reload the page and read it again.");
+    // From now on the profile has the owners and the shares of the signed form, and the monthly check asks about them.
+    // Everybody who comes in was checked with the rest. This comes first, because the database looks at it when it takes the decision.
+    if (approved && file.record.subject.kind === "organization") await keepOwners(tx, ws, file.record.subject, ownership(file).filter((o) => o.share > 0));
     await insert(tx, "decision", [
       {
         workspace_id: ws,
@@ -500,10 +511,6 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
            set status = 'active', ended_on = null, since = case when m.status = 'ended' then excluded.since else m.since end, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
         [ws, providerId, today, addMonths(today, input.reviewInMonths!), why === "monitoring"],
       );
-      // Owners the form added were checked with the rest. From now on they are in the profile, and in the monthly check.
-      const known = subject.kind === "organization" ? subject.owners : [];
-      const added = ownersOf(file).filter((o) => !known.some((k) => k.id === o.id));
-      await insert(tx, "owner", added.map((o) => ({ workspace_id: ws, provider_id: providerId, id: o.id, name: o.name, share: o.share })));
     } else {
       await tx.query(
         "update credentialing.membership set status = 'ended', ended_on = $3::date where workspace_id = $1 and provider_id = $2 and status = 'active'",

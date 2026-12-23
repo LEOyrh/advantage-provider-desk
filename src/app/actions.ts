@@ -254,14 +254,21 @@ export async function readPapers(_: FormState, form: FormData): Promise<FormStat
   return finish(havePapersRead(await getSession(), input.caseId));
 }
 
+/** The form that the full review and applying again have in common. */
+function readSigned(form: FormData) {
+  const input = read(form, { caseId: id, typedName: short, agreed: short, shown: short, password: typed.max(5000) });
+  const answers = read(form, Object.fromEntries(BOXES.map((box) => [box, text])));
+  return input && answers && { ...input, typed: answers as Record<string, string>, agreed: input.agreed === "yes" };
+}
+
 /** Opens a new file for someone who was declined, and goes on there as them. */
 export async function applyAgain(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, typedName: short, agreed: short, changed: text, shown: short, password: typed.max(5000) });
+  const input = readSigned(form);
   if (!input) return UNREADABLE;
   const session = await getSession();
   const signer = session.owned ? await again.confirmPassword(await getDesk(), input.password) : null;
   if (signer && !signer.ok) return signer;
-  const result = await again.applyAgain(session, input.caseId, { ...input, agreed: input.agreed === "yes" }, signer);
+  const result = await again.applyAgain(session, input.caseId, input, signer);
   if (!result.ok) return result;
   await tellClaims();
   deliverSoon();
@@ -271,13 +278,12 @@ export async function applyAgain(_: FormState, form: FormData): Promise<FormStat
 
 /** The full review of somebody who is in the network, from the page of the provider. */
 export async function signReview(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, typedName: short, agreed: short, shown: short, password: typed.max(5000) });
-  const answers = read(form, Object.fromEntries(BOXES.map((box) => [box, text])));
-  if (!input || !answers) return UNREADABLE;
+  const input = readSigned(form);
+  if (!input) return UNREADABLE;
   const session = await getSession();
   const signer = session.owned ? await again.confirmPassword(await getDesk(), input.password) : null;
   if (signer && !signer.ok) return signer;
-  return finish(reviews.signReview(session, input.caseId, { ...input, typed: answers as Record<string, string>, agreed: input.agreed === "yes" }, signer));
+  return finish(reviews.signReview(session, input.caseId, input, signer));
 }
 
 export async function askColleague(_: FormState, form: FormData): Promise<FormState> {

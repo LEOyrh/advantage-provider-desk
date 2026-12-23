@@ -25,6 +25,7 @@ npm test
 | [application.test.ts](../../tests/application.test.ts) | The questions: what a good answer is, what is still open, and the form it makes |
 | [typed.test.ts](../../tests/typed.test.ts) | Reading the boxes of a form, which the browser and the server do with the same code |
 | [form-checks.test.ts](../../tests/form-checks.test.ts) | The application in a stand-in for a browser: typing, leaving a box, going back, signing |
+| [names.test.ts](../../tests/names.test.ts) | Whether two names are the same, in every alphabet |
 | [applications.test.ts](../../tests/applications.test.ts) | Saving answers, and the NPI registry |
 | [signing.test.ts](../../tests/signing.test.ts) | The signature: who can sign, what is kept, and the file that arrives |
 | [facility-apply.test.ts](../../tests/facility-apply.test.ts) | The application of an organization, from its number to the committee |

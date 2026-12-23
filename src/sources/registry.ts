@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { z } from "zod";
 import { oneLine } from "@/domain/application";
+import { withoutAccents } from "@/domain/names";
 import { facilityTypeOf } from "@/domain/taxonomy";
 import type { SourceAnswer } from "@/domain/types";
 
@@ -136,7 +137,7 @@ export async function askRegistry(npi: string): Promise<RegistryReply> {
 }
 
 /** Letters, and what else can be in a name. To the registry a star means "anything", so that never gets through. */
-const forSearch = (typed: string) => typed.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}' -]/gu, " ").replace(/ +/g, " ").trim();
+const forSearch = (typed: string) => withoutAccents(typed).replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{M}\p{N}' -]/gu, " ").replace(/ +/g, " ").trim();
 
 /**
  * People with a practice in Oklahoma, by last name. The registry also finds former names, in no useful order. The ones

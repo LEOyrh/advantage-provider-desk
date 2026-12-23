@@ -36,6 +36,8 @@ const FIELDS: Record<string, Field> = {
   full_name: { label: "name", format: "text" },
   legal_name: { label: "legal name", format: "text" },
   changes: { label: "what has changed", format: "text" },
+  owner_gone: { label: "former owner", format: "text" },
+  taken_back: { label: "question answered with yes before", format: "text" },
   attestation_date: { label: "signature date", format: "date", about: /date signed/i },
   discipline_disclosed: { label: "answer about discipline", format: "yes_no", about: /loss of the license\?/i },
   board_certified: { label: "answer about board certification", format: "yes_no", about: /certified by a specialty board\?/i },

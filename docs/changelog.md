@@ -4,7 +4,7 @@ What changed in each version, why, and how it was checked. Newest first, with US
 
 ## 0.17.0
 
-December 23, 2026
+December 23, 2026. It went live together with 0.16.0.
 
 **Added**
 
@@ -12,21 +12,29 @@ December 23, 2026
 - The provider reads what the plan has, says what has changed, answers the questions again and signs. Papers from last time come along if they applied here.
 - The committee can end the place of somebody who never finished. Nobody else can, nothing does it by itself, and not when the plan was the slow one.
 - The page of the monthly check says which reviews it opened, and what each one waits for.
+- An organization corrects its owners on the same form. Somebody who has sold is looked up on the exclusion list until a person has seen proof of the sale.
 
 **Changed**
 
+- [Applying again](product/applying.md#applying-again) has the form of the full review. Every question is asked again.
+- A suspension, an action of a board, a payment or a name nobody has compared comes along to the new file, with its day.
 - What a source says about somebody in the network counts at once. Before, a suspension stayed hidden on a full review until a copy of the license had come in.
 - When somebody applies again and writes what has changed, that shows up as something to settle. Before, it was only a line on the form.
+- If a yes from last time is a no now, a person has to look at it.
+- Names are compared in one way everywhere. Two people whose names differ by one vowel sign, as in Hindi, are two people, and "Dr." in front makes nobody somebody else.
+- A roster takes no NPI number that can belong to a real person, and nobody at a hospital with such a number is looked up on the made-up list.
 
 **How it was checked**
 
 The tests play whole reviews: opened, signed, papers sent, decided, and the next one three years later. Others go wrong on purpose. The provider never signs, signs late, or sends everything while the plan does nothing.
 
-The first of these tests found that the old application came along with the papers. Its old signature could have stood in for the new one. Writing the page about it found the next mistake: the app would have opened a review for a medical group, which has a contract and no file.
+An agent that had not written the code was asked to prove 0.16.0 wrong. It found ten things, with every test green. That is why the two versions went live together. In the worst one, somebody whose license was suspended applied again, the board did not answer, and the new file knew nothing about it.
+
+The first tests of the review found that the old application came along with the papers. Its old signature could have stood in for the new one. Writing the page about it found the next mistake: the app would have opened a review for a medical group, which has a contract and no file.
 
 ## 0.16.0
 
-December 23, 2026
+December 23, 2026. It went live together with 0.17.0.
 
 **Added**
 

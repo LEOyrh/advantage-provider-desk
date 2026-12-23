@@ -38,7 +38,8 @@ vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: asyn
 const cmd = await import("@/server/commands");
 const rosters = await import("@/server/rosters");
 const feed = await import("@/server/feed-commands");
-const { againMark, applyAgain, formOn } = await import("@/server/again");
+const { applyAgain } = await import("@/server/again");
+const { signingAgain } = await import("./support/signing");
 const { bringUpToDate, FEED, sendChanges } = await import("@/server/feed");
 const { directoryId } = await import("@/server/directory");
 const { loadTray, remind } = await import("@/server/notices");
@@ -439,9 +440,8 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     await db.query("insert into credentialing.person (workspace_id, id, name, role, case_id) values ($1, 'fenwick', 'Alice Fenwick', 'applicant', 'fenwick')", [ws]);
     const again = async (from: string, day: string) => {
       const [file] = await loadFiles(db, ws, from);
-      const shown = againMark(formOn(evaluate(file, file.decision!.decidedOn))!);
       const me = { ...as("nora", day), person: { id: from, name: "Alice Fenwick", role: "applicant" as const, caseId: from } };
-      return applyAgain(me, from, { typedName: "Alice Fenwick", agreed: true, changed: "The list has let me go.", shown });
+      return applyAgain(me, from, signingAgain(file, { typed: { stillRight: "no", changed: "The list has let me go." } }));
     };
     expect(await again("fenwick", NOTICED)).toMatchObject({ ok: false, error: "They are in the network." });
     ok(await sign("osei", "fenwick-look", { ...no, grounds: "excluded" as const, reason: "She is on the federal exclusion list." }, NOTICED));

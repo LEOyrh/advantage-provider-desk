@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { couldBeReal } from "@/domain/application";
+import { addMonths, daysBetween } from "@/domain/dates";
+import { plain } from "@/domain/names";
 import type { Location, Organization, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";
@@ -9,8 +11,8 @@ import { CASES, MEMBERS } from "./world";
  * Papers for somebody who applied on this site, or who is in the network without a file here. Nobody can send their own,
  * so the app makes one up that fits what the plan has about them. The simulated sources go by the same facts, so a right copy passes and one with a mistake does not.
  *
- * Everything follows from the NPI number and the application, and the days are fixed. A source that is asked a month
- * later has to say the same as the paper from before.
+ * Everything follows from the NPI number, the application and the day it is sent. A source that is asked a month later
+ * has to have the same number as the paper from before, and an end that is not earlier.
  */
 
 /** The start of the key of every file that arrived through this site. */
@@ -33,14 +35,25 @@ export interface MadeUp {
   mistake: string | null;
 }
 
-const ENDS = { license: "2027-12-31", insurance: "2027-07-01", stateDrugs: "2027-10-31", dea: "2028-06-30", accreditation: "2028-05-31", board: "2030-12-31" };
+/** When a paper ends, and for how many years it is renewed after that. */
+const ENDS = { license: ["2027-12-31", 1], stateDrugs: ["2027-10-31", 1], dea: ["2028-06-30", 3], accreditation: ["2028-05-31", 3], board: ["2030-12-31", 10] } as const;
+
+/** The end on a paper that somebody sends on this day. Whoever is about to run out has renewed two months before. */
+function endOf(what: keyof typeof ENDS, on: string): string {
+  const [first, years] = ENDS[what];
+  let end: string = first;
+  while (daysBetween(on, end) < 60) end = addMonths(end, 12 * years);
+  return end;
+}
+/** The first day of the month this many months before. */
+const monthsBefore = (on: string, months: number) => addMonths(`${on.slice(0, 7)}-01`, -months);
 
 /** Null when no such paper exists, or when one would be about a person or an organization that can be real. */
-export function madeUpPaper(subject: Subject, requirementId: string, target: string | null, copy: Copy): MadeUp | null {
+export function madeUpPaper(subject: Subject, requirementId: string, target: string | null, copy: Copy, on: string): MadeUp | null {
   if (!nothingPrepared(subject) || couldBeReal(subject.npi)) return null;
   const place = subject.locations.find((l) => l.id === target) ?? null;
   const common = { key: `made-up/${requirementId}`, receivedOn: "", target };
-  const make = subject.kind === "practitioner" ? forPerson(subject, place) : forOrganization(subject, place);
+  const make = subject.kind === "practitioner" ? forPerson(subject, place, on) : forOrganization(subject, place, on);
   return make[requirementId]?.(common, copy === "wrong") ?? null;
 }
 
@@ -67,12 +80,16 @@ const BOARDS = {
   NP: { board: "Oklahoma Board of Nursing", type: "nurse practitioner", certifies: () => "American Academy of Nurse Practitioners Certification Board" },
 };
 
-const cover = (name: string, npi: string, common: Common, wrong: boolean): MadeUp => ({
-  paper: p.insurance(common, { name, carrier: "Prairie States Mutual", policy: `PL-${npi.slice(-5)}`, starts: "2026-07-01", ends: ENDS.insurance, ...(wrong && { perClaim: 500_000, aggregate: 1_000_000 }) }),
+const cover = (name: string, npi: string, on: string, common: Common, wrong: boolean): MadeUp => ({
+  // No source knows the policy. So its year only has to be running, with half of it left.
+  paper: p.insurance(common, { name, carrier: "Prairie States Mutual", policy: `PL-${npi.slice(-5)}`, starts: monthsBefore(on, 5), ends: monthsBefore(on, -7), ...(wrong && { perClaim: 500_000, aggregate: 1_000_000 }) }),
   mistake: wrong ? "The insurance is lower than the plan asks for." : null,
 });
 
-function forPerson(who: Practitioner, place: Location | null): Record<string, Maker> {
+/** Employers that have nothing to do with anybody here. */
+const ELSEWHERE = ["Redbird Creek Health Center", "Clear Fork Tribal Clinic"];
+
+function forPerson(who: Practitioner, place: Location | null, on: string): Record<string, Maker> {
   const name = `${who.name}, ${who.profession}`;
   const { board, type, certifies } = BOARDS[who.profession as keyof typeof BOARDS];
   const born = Number(who.birthDate.slice(0, 4));
@@ -80,17 +97,18 @@ function forPerson(who: Practitioner, place: Location | null): Record<string, Ma
   return {
     license: (common, wrong) =>
       numbered(`${who.profession === "NP" ? "APRN" : who.profession === "DO" ? "DO" : "OK"}-DEMO-${who.npi.slice(-5)}`, wrong, (number) =>
-        p.license(common, { name, board, type, number, state: place?.state ?? "OK", issued: `${completed}-08-01`, expires: ENDS.license }),
+        p.license(common, { name, board, type, number, state: place?.state ?? "OK", issued: `${completed}-08-01`, expires: endOf("license", on) }),
       ),
     training: (common, wrong) =>
       smudged(p.training(common, { name, program: who.profession === "NP" ? "Northeastern Plains University, Nurse Practitioner Program" : `Green Hills ${who.specialty} Residency`, completed: `${completed}-06-30` }), "completed_on", wrong),
-    board_certification: (common, wrong) => smudged(p.boardCertificate(common, { name, board: certifies(who.specialty), specialty: who.specialty, expires: ENDS.board }), "certificate_expires", wrong),
-    dea: (common, wrong) => numbered(`XX${who.npi.slice(-7)}`, wrong, (number) => p.dea(common, { name, number, expires: ENDS.dea })),
-    state_drug_registration: (common, wrong) => numbered(`OBN-DEMO-${who.npi.slice(-4)}`, wrong, (number) => p.stateDrugs(common, { name, number, expires: ENDS.stateDrugs })),
+    board_certification: (common, wrong) => smudged(p.boardCertificate(common, { name, board: certifies(who.specialty), specialty: who.specialty, expires: endOf("board", on) }), "certificate_expires", wrong),
+    dea: (common, wrong) => numbered(`XX${who.npi.slice(-7)}`, wrong, (number) => p.dea(common, { name, number, expires: endOf("dea", on) })),
+    state_drug_registration: (common, wrong) => numbered(`OBN-DEMO-${who.npi.slice(-4)}`, wrong, (number) => p.stateDrugs(common, { name, number, expires: endOf("stateDrugs", on) })),
     malpractice_cover: (common, wrong) => {
       // An employee of a tribal health program has a letter instead of a policy.
-      if (!place?.tribalProgram || !place.employed) return cover(name, who.npi, common, wrong);
-      return { paper: p.tortLetter(common, { name, employer: wrong ? "Redbird Creek Health Center" : place.name, signedOn: "2026-12-01" }), mistake: wrong ? "It is from another employer." : null };
+      if (!place?.tribalProgram || !place.employed) return cover(name, who.npi, on, common, wrong);
+      const other = ELSEWHERE.find((employer) => plain(employer) !== plain(place.name))!;
+      return { paper: p.tortLetter(common, { name, employer: wrong ? other : place.name, signedOn: monthsBefore(on, 0) }), mistake: wrong ? "It is from another employer." : null };
     },
   };
 }
@@ -103,17 +121,17 @@ const LICENSED_AS: Record<string, string> = {
   Hospice: "Hospice",
 };
 
-function forOrganization(of: Organization, place: Location | null): Record<string, Maker> {
+function forOrganization(of: Organization, place: Location | null, on: string): Record<string, Maker> {
   const { name, npi, facilityType } = of;
   return {
     facility_license: (common, wrong) => {
       const nth = of.locations.findIndex((l) => l.id === place?.id) + 1;
       if (nth === 0) return null;
-      return numbered(`FA-DEMO-${npi.slice(-4)}${nth}`, wrong, (number) => p.facilityLicense(common, { name, number, expires: ENDS.license, type: LICENSED_AS[facilityType] ?? facilityType }));
+      return numbered(`FA-DEMO-${npi.slice(-4)}${nth}`, wrong, (number) => p.facilityLicense(common, { name, number, expires: endOf("license", on), type: LICENSED_AS[facilityType] ?? facilityType }));
     },
     medicare_agreement: (common, wrong) => numbered(`37-DEMO-${npi.slice(-3)}`, wrong, (ccn) => p.medicareAgreement(common, { name, ccn, from: "2016-02-01" })),
     accreditation: (common, wrong) =>
-      smudged(p.accreditation(common, { name, body: facilityType === "Hospital" ? "The Joint Commission" : "Community Health Accreditation Partner", ends: ENDS.accreditation, program: facilityType }), "accreditation_expires", wrong),
-    facility_cover: (common, wrong) => cover(name, npi, common, wrong),
+      smudged(p.accreditation(common, { name, body: facilityType === "Hospital" ? "The Joint Commission" : "Community Health Accreditation Partner", ends: endOf("accreditation", on), program: facilityType }), "accreditation_expires", wrong),
+    facility_cover: (common, wrong) => cover(name, npi, on, common, wrong),
   };
 }

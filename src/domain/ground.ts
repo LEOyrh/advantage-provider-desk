@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { withoutAccents, wordsIn } from "./names";
+
 /**
  * The check between the model and the file. A reading counts only if its quote is really in the document
  * and the quote really shows the value. A model that makes something up fails here, not in front of a committee.
@@ -6,7 +8,7 @@
 
 const squash = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim();
 /** Letters of every alphabet, or a name in look-alike letters would have no words that could be missing. */
-const words = (text: string) => squash(text).normalize("NFKD").replace(/\p{M}/gu, "").replace(/(\d),(?=\d{3})/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const words = (text: string) => wordsIn(withoutAccents(squash(text)).replace(/(\d),(?=\d{3})/g, "$1"));
 
 /** Words our own formats add between values. */
 const JOINERS = new Set(["at", "to"]);

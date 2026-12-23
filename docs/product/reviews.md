@@ -37,11 +37,13 @@ Whoever has another file open waits. The next monthly check after that one is cl
 
 One page:
 
-1. **Read what the plan has:** name, number, profession, specialty and places. For an organization, its places and owners. Nobody types it again. If something is out of date, they write what has changed.
-2. **Answer the questions again.** Seven for a doctor or nurse practitioner, two for an organization, plus the name of the officer who signs. These are asked fresh, because an old "no" is worth nothing three years later.
+1. **Read what the plan has:** name, number, profession, specialty and places. For an organization, its places and owners. Nobody types it again. If something is out of date, they write what has changed. An organization also corrects the share of each owner there, and adds new ones.
+2. **Answer the questions again.** Seven for a doctor or nurse practitioner, two for an organization, plus the name of the officer who signs. These are asked fresh, because an old "no" is worth nothing three years later. If a yes from last time is a no now, somebody at the plan is asked to look at it.
 3. **Sign,** as on [the first application](applying.md#signing). The button does not send anything while an answer is missing. It goes to the first one instead.
 
 Nobody asks about school or earlier jobs a second time. They do not change.
+
+[Applying again](applying.md#applying-again) after a no uses the same form.
 
 If they applied on this site, their papers from last time are already on the file. The ones that have run out are asked for again.
 
@@ -50,7 +52,7 @@ If they applied on this site, their papers from last time are already on the fil
 It is a file like any other, with three differences:
 
 - **What a source says counts at once.** On a first application, the app waits for a readable copy of the license before it looks at the board's answer. Here the plan is already paying this person. If the board has suspended them, that is the first thing on the file, signed or not, and the committee can act on it the same day.
-- **What has changed needs an answer.** Whatever they wrote shows up as a problem on the first line. A coordinator says what was done about it, or leaves it for the committee.
+- **What has changed needs an answer.** Whatever they wrote shows up as a problem on the first line. A coordinator says what was done about it, or leaves it for the committee. An owner who has sold [stays on the file](applying.md#applying-again) until somebody has seen proof.
 - **What the monthly check finds goes onto this file** while it is open, instead of opening another.
 
 ## If they never finish
@@ -68,7 +70,7 @@ So when the day has come, and something they were asked for in time is still mis
 ## What is missing
 
 - **A letter 60 days before.** Medicare wants [60 days of written notice](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf) before a plan ends a contract without cause. The app shows its own notice and sends no letter.
-- **Changing the profile from the form.** They write what has changed, and a person takes care of it.
+- **Changing a name or a place from the form.** They write what has changed, and a person takes care of it. Only the owners change with the approval.
 - **The review of a medical group's contract.** A group has no file here. The app shows when the contract is due for a look.
 - **Its own clock.** Somebody presses the button once a month, and the reviews open with it.
 - **Closing a first application that nobody finishes.** This is only for somebody who has a place to lose.
