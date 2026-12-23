@@ -68,6 +68,12 @@ describe("a doctor in the network", () => {
     expect(after("recredentialing", "2026-11-11"), "on the same day the list counts").toEqual(["out", "2026-11-11", false]);
     expect(after("monitoring", "2026-12-05"), "nobody looked at the places then").toEqual(["out", "2026-11-11", false]);
     expect(after("recredentialing", "2026-12-05", [line("group", "b", { startedOn: "2026-12-10" })])[1], "the review came before the new list").toBe("2026-12-05");
+    // Nobody had heard of it at that review, so it says nothing about the place.
+    const excluded = file(group, [said("facility_exclusion", named("2026-03-01"), { on: "2026-12-01" })], { settled: { "facility_exclusion/possible_match": "same_person" }, settledOn: "2026-12-01" });
+    const reviewed = (decidedOn: string) =>
+      says(world({ memberships: [member("dana"), member("group")], roster: [line("group", "b")], files: [excluded, file(doctor, [], { reason: "recredentialing", decision: { outcome: "approved", decidedOn } })] })).b;
+    expect(reviewed("2026-06-06"), "before anybody knew that the group is excluded").toEqual(["out", "2026-03-01", false]);
+    expect(reviewed("2026-12-05")).toEqual(["in_network", "2026-12-05", true]);
   });
   it("stays at a place of their own when somebody will list them there next month, or is only applying", () => {
     const own = ["in_network", "2024-01-01", true];
