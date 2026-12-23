@@ -12,7 +12,7 @@ import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/
 import { noteLook } from "./access";
 import type { Context } from "./commands";
 import { tellInviter } from "./notices";
-import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
+import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
  * Finding a provider in the public registry, inviting them, and following how far they are. Whoever recruits has no part
@@ -35,7 +35,7 @@ async function notYours(ctx: Context, tried: string): Promise<typeof NOT_YOURS> 
 const NO_ANSWER = no("The national registry did not answer. Try again in a minute.");
 
 const ASKED_ENOUGH = no(`This desk has asked the registry ${LIMITS.lookups} times, and that is the most it can.`);
-const CHANGED_ENOUGH = no(`This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
+const CHANGED_ENOUGH = no(FULL);
 
 export type Found = Listed & { here: "invited" | "file" | null };
 

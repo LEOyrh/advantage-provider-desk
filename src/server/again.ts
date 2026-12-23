@@ -56,6 +56,8 @@ export function whyNotAgain(file: CaseFile, files: CaseFile[], member: Pick<Memb
   if (files.some((one) => isNewer(one, file) && isWhole(one))) return "There is a newer application already.";
   if (member?.status === "active") return "They are in the network.";
   if (files.some((one) => !one.decision)) return "Another file about them is still open.";
+  // Each form has all the ones before it under it, so without an end they would grow and grow.
+  if (files.filter((one) => one.record.reason === "initial").length >= MOST.applications) return `They have applied ${MOST.applications} times here, and that is the most this demo takes.`;
   return null;
 }
 
@@ -65,6 +67,7 @@ type Opened = { ok: true; caseId: string } | Extract<Result, { ok: false }>;
 export async function applyAgain(ctx: Context, caseId: string, input: SigningReview, account: { account: Account; addressMark: string | null } | null = null): Promise<Opened> {
   const id = `file-${randomUUID().slice(0, 8)}`;
   const result = await onFile(ctx, "apply again", caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
+    if (account) must((await countSent(tx, account.account.id)) < MOST.applications, `One account can send ${MOST.applications} applications here, and you have.`);
     // The way it was decided. A paper that was good that day is the one to take along.
     const { files, known, before: signedBefore } = await startOf(tx, ws, file);
     const refusal = whyNotAgain(file, files, await membershipOf(tx, ws, file.record.subject.id));
@@ -103,7 +106,6 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
       must(await stillSignedIn(tx, account.account), "You were signed out. Sign in again.");
       const [before] = await tx.query<{ answers: Answers }>("select answers from credentialing.signed_application where account_id = $1 and workspace_id = $2 and case_id = $3 order by signed_at desc limit 1", [account.account.id, ws, caseId]);
       must(before, "This is not your application.");
-      must((await countSent(tx, account.account.id)) < MOST.applications, `One account can send ${MOST.applications} applications here, and you have.`);
       await keepSignature(tx, ws, id, { accountId: account.account.id, typedName, statement, answers: { ...before.answers, ...askedNow(subject.kind, answers) }, document: body, signedAt: at, addressMark: account.addressMark });
     }
     await tellNews(tx, ws, id, null, ctx.now);

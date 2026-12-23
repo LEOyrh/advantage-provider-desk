@@ -232,6 +232,16 @@ describe("the signature", () => {
     no(await cmd.readByHand(await at.as("nora"), id, { documentId: typed.documentId, field: "felony", value: typed.value, quote: typed.quote }), /typed and signed this/);
   });
 
+  it("ends somewhere on a desk without an account too, since each form has the ones before it under it", async () => {
+    const { at, caseId } = await declined();
+    const file = await at.load(caseId);
+    const older = (n: number) => Array.from({ length: n }, (_, i): CaseFile => ({ ...file, record: { ...file.record, id: `older-${i}`, receivedOn: "2026-01-02" } }));
+    expect(whyNotAgain(file, [file, ...older(3)], null)).toBeNull();
+    expect(whyNotAgain(file, [file, ...older(4)], null)).toMatch(/applied 5 times here/);
+    const review = older(1).map((one): CaseFile => ({ ...one, record: { ...one.record, reason: "recredentialing" } }));
+    expect(whyNotAgain(file, [file, ...older(3), ...review], null)).toBeNull();
+  });
+
   it("is no way around the limit on applications", async () => {
     const dana = await declined();
     let { caseId } = dana;

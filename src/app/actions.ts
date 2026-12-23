@@ -87,7 +87,9 @@ export async function openDemo(form?: FormData): Promise<void> {
 export async function startOver(): Promise<void> {
   const session = await getSession();
   if (session.owned) redirect("/queue");
-  const fresh = await workspaces.startOver(session.db, session.workspaceId, await visitorMark());
+  const from = await visitorMark();
+  if (!(await workspaces.mayStartOver(session.db, from))) redirect("/?busy=today");
+  const fresh = await workspaces.startOver(session.db, session.workspaceId, from);
   if (fresh) await rememberWorkspace(fresh);
   redirect("/queue");
 }

@@ -126,6 +126,9 @@ begin
 end $$;
 create trigger guard_case before update on credential_case for each row execute function guard_case();
 
+-- Somebody who starts over gets a new copy of the sample files. This one replaces so many from the same day.
+alter table workspace add column started_over int not null default 0 check (started_over >= 0);
+
 -- A plan that takes too long needs a second signature on the same review.
 alter table signed_application drop constraint signed_application_pkey;
 alter table signed_application add primary key (workspace_id, case_id, signed_at);

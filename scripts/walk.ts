@@ -268,7 +268,9 @@ WALKS["a full review, from the monthly check to three more years"] = async (walk
 
 async function startSite(ai: Record<string, string>): Promise<{ base: string; stop: () => void }> {
   const base = `http://localhost:${PORT}`;
-  const site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env: { ...process.env, ...ai, SITE_URL: base }, stdio: ["ignore", "ignore", "inherit"] });
+  // Whatever this terminal knows about a hosted database stays here. The walk makes things up.
+  const here = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(DATABASE|POSTGRES|PG)/.test(name))) as NodeJS.ProcessEnv;
+  const site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env: { ...here, ...ai, SITE_URL: base }, stdio: ["ignore", "ignore", "inherit"] });
   for (let i = 0; i < 100; i++) {
     if (await fetch(base).then((answer) => answer.ok, () => false)) return { base, stop: () => site.kill() };
     await wait(300);

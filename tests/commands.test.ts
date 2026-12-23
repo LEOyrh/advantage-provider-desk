@@ -10,7 +10,7 @@ import type { Outcome } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
-import { LIMITS, addressMark, createWorkspace, demoTime, findWorkspace, hasRoom, mayAskRegistry, startOver } from "@/server/workspace";
+import { LIMITS, addressMark, createWorkspace, demoTime, findWorkspace, hasRoom, mayAskRegistry, mayStartOver, startOver } from "@/server/workspace";
 
 /** The whole system against a real Postgres, in memory: commands, constraints and triggers together. */
 
@@ -273,6 +273,15 @@ describe("what a separate review of the code found", () => {
     await db.query("insert into credentialing.audit_event (workspace_id, at, actor, action, summary) select $1::uuid, now(), 'nora', 'opened', 'Again.' from generate_series(1, $2::int)", [ws, LIMITS.changes - lines - 1]);
     ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person"));
     no(await cmd.runChecks(as("nora"), "marsh", null), /had 2000 changes/);
+    no(await cmd.runMonthly(as("ruth")), /had 2000 changes/);
+  });
+  it("stops one desk from filling the database with people on rosters", async () => {
+    const [{ lines }] = await db.query<{ lines: number }>("select ((select count(*) from credentialing.roster_line where workspace_id = $1) + (select count(*) from credentialing.staff_answer where workspace_id = $1))::int as lines", [ws]);
+    const more = (n: number) => db.query("insert into credentialing.staff_answer (workspace_id, id, npi, name, asked_on, found) select $1::uuid, gen_random_uuid(), '1990000' || lpad(i::text, 3, '0'), 'Somebody Else', '2026-12-28', false from generate_series(1, $2::int) i", [ws, n]);
+    for (let left = LIMITS.people - lines - 1; left > 0; left -= 900) await more(Math.min(left, 900));
+    ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person"));
+    await more(1);
+    no(await cmd.runChecks(as("nora"), "marsh", null), /3000 lines about people on rosters/);
   });
   it.each(["123-45-6789", "123456789", "123.45.6789", "123 - 45 - 6789", "123\u201345\u20136789", "SSN123-45-6789", "123 45 6789", "\uff11\uff12\uff13-45-6789", "123    45    6789", "123.....45.....6789", "1 2 3 4 5 6 7 8 9", "1-2-3-4-5-6-7-8-9"])("keeps a Social Security number out of the file: %s", async (number) => {
     no(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { identityCheck: `His number is ${number}, not listed` }), /Leave out the Social Security number/);
@@ -348,6 +357,22 @@ describe("room for every visitor", () => {
     expect(await findWorkspace(db, first)).toBeNull();
     expect(await findWorkspace(db, second)).not.toBeNull();
     expect(await hasRoom(db, "loop")).toBe(false);
+  });
+  it("counts every time someone starts over, for a day", async () => {
+    await add(LIMITS.fromOneAddressADay - 3, { from: "loop" });
+    let copy = await createWorkspace(db, "loop");
+    for (let i = 0; i < 2; i++) {
+      expect(await mayStartOver(db, "loop")).toBe(true);
+      copy = (await startOver(db, copy, "loop"))!;
+    }
+    expect(await mayStartOver(db, "loop")).toBe(false);
+    expect(await hasRoom(db, "loop")).toBe(false);
+    expect(await mayStartOver(db, "someone else")).toBe(true);
+    // The copy is from yesterday by now, and so is everything before it.
+    await db.query("update credentialing.workspace set created_at = now() - interval '25 hours'");
+    expect(await mayStartOver(db, "loop")).toBe(true);
+    await startOver(db, copy, "loop");
+    expect(await db.query("select started_over from credentialing.workspace where opened_from = 'loop' and created_at > now() - interval '1 hour'")).toEqual([{ started_over: 0 }]);
   });
   it("gives no new questions to the registry for starting over, or for doing it twice at once", async () => {
     let copy = await createWorkspace(db, "loop");

@@ -48,6 +48,12 @@ export function isGrounded(document: string, reading: { value: string; quote: st
   if (!(reading.value.match(DATE) ?? []).every((date) => stated.has(date))) return false;
 
   // Every other word and number has to be in the quote as a whole word, however short: "25%" is not "35%".
-  const said = new Set([...words(reading.quote), ...words(reading.quote.replace(DATE, " "))]);
-  return words(reading.value.replace(DATE, " ")).every((word) => said.has(word) || JOINERS.has(word));
+  const spoken = [words(reading.quote), words(reading.quote.replace(DATE, " "))];
+  const said = new Set(spoken.flat());
+  const value = words(reading.value.replace(DATE, " "));
+  if (!value.every((word) => said.has(word) || JOINERS.has(word))) return false;
+  // Whatever stands next to a number in the value stands next to it in the quote. A long quote could have the first half
+  // of a license number in one line and the second half in another.
+  const next = new Set(spoken.flatMap((list) => list.map((word, i) => `${word} ${list[i + 1]}`)));
+  return value.every((word, i) => i === 0 || !/\d/.test(value[i - 1] + word) || JOINERS.has(word) || JOINERS.has(value[i - 1]) || next.has(`${value[i - 1]} ${word}`));
 }

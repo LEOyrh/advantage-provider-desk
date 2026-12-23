@@ -6,11 +6,12 @@ import { REASON_NAMES, fullName, what } from "@/domain/describe";
 import { CASES } from "@/seed/world";
 import recorded from "@/extraction/recorded.json";
 import { findSession } from "@/server/session";
+import { LIMITS } from "@/server/workspace";
 import { openDemo } from "./actions";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const session = await findSession();
-  const busy = (await searchParams).busy !== undefined;
+  const { busy } = await searchParams;
   return (
     <>
       <main className="mx-auto max-w-5xl px-5 pt-14 sm:pt-20">
@@ -62,7 +63,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <Link href="/apply" className="btn btn-quiet px-6 py-3 text-lg text-ink no-underline">
             Apply to join
           </Link>
-          <p className="max-w-[46ch] text-soft">{busy ? "Too many people are opening it right now. Wait a minute and try again." : "You get your own copy, so change anything you like."}</p>
+          <p className="max-w-[46ch] text-soft">{busy === "today"
+              ? `${LIMITS.fromOneAddressADay} fresh copies were opened from here today, and that is the most. You still have the last one.`
+              : busy
+                ? "Too many people are opening it right now. Wait a minute and try again."
+                : "You get your own copy, so change anything you like."}</p>
         </form>
 
         <h2 className="mt-16 text-2xl">Seven files to try</h2>

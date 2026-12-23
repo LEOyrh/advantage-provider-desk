@@ -26,7 +26,7 @@ import { tellNews } from "./notices";
 import { holdFiles, holdOwner } from "./outbox";
 import { lastReview, openReviews } from "./reviews";
 import { screenWhereTheyWork, takeIn } from "./screening";
-import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
+import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
  * Everything a person can do. Each command checks the role, locks the file, evaluates it fresh, makes the change, writes
@@ -71,8 +71,6 @@ async function attempt(ctx: Context, tried: string, caseId: string | null, work:
     throw error;
   }
 }
-
-const FULL = `This desk has had ${LIMITS.changes} changes, and that is the most it can.`;
 
 type Change = Pick<Desk, "tx" | "log">;
 
@@ -555,6 +553,7 @@ export const runMonthly = (ctx: Context) =>
       const today = dayIn(ctx.now);
       await holdOwner(tx, ws);
       await holdFiles(tx, ws);
+      must(await mayChange(tx, ws), FULL);
       const [subjects, memberships, files, runs, people] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws), loadPeople(tx, ws)]);
       must(!runs.some((run) => run.ranOn === today), "This already ran today.");
 

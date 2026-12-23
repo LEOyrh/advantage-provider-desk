@@ -35,15 +35,17 @@ export const LIMITS = {
   lookups: 60,
   /** Lines in the log of one desk. Every change writes one, so this is also how much a desk can change. */
   changes: 2000,
+  /** Lines of rosters, and answers about the people on them. One change can add hundreds. */
+  people: 3000,
   /** Lines about who looked. After that a desk stops writing them. A real one never would. */
   looks: 3000,
 } as const;
 
-/** `lookups` is what was asked before, by the copy this one replaces. */
-export async function createWorkspace(db: Db, openedFrom: string | null, lookups = 0): Promise<string> {
+/** `lookups` is what the copy this one replaces has asked, and `startedOver` is how many came before it today. */
+export async function createWorkspace(db: Db, openedFrom: string | null, { lookups = 0, startedOver = 0 } = {}): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, reminded_on) values ($1, $2, $3, $4)", [ws, openedFrom, lookups, DEMO_DATE]);
+    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, started_over, reminded_on) values ($1, $2, $3, $4, $5)", [ws, openedFrom, lookups, startedOver, DEMO_DATE]);
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -139,31 +141,48 @@ export async function mayAskRegistry(db: Db, ws: string): Promise<boolean> {
   return lookups <= LIMITS.lookups;
 }
 
+export const FULL = `This desk is full. It has had ${LIMITS.changes} changes, or it has ${LIMITS.people} lines about people on rosters, and that is the most it can.`;
 export async function mayChange(db: Db, ws: string): Promise<boolean> {
-  const [{ full }] = await db.query<{ full: boolean }>("select exists (select from credentialing.audit_event where workspace_id = $1 offset $2) as full", [ws, LIMITS.changes - 1]);
+  const [{ full }] = await db.query<{ full: boolean }>(
+    `select exists (select from credentialing.audit_event where workspace_id = $1 offset $2)
+         or exists (select from (select workspace_id from credentialing.roster_line union all select workspace_id from credentialing.staff_answer) people where workspace_id = $1 offset $3) as full`,
+    [ws, LIMITS.changes - 1, LIMITS.people - 1],
+  );
   return !full;
+}
+
+/** Copies of the sample files: all of them, the newest, and what one address has opened since yesterday. Starting over is one more. */
+async function countCopies(db: Db, openedFrom: string | null) {
+  const [n] = await db.query<{ all: number; recent: number; same: number }>(
+    `select count(*)::int as "all",
+            count(*) filter (where created_at > now() - interval '1 minute')::int as recent,
+            coalesce(sum(1 + started_over) filter (where opened_from = $1 and created_at > now() - interval '1 day'), 0)::int as same
+     from credentialing.workspace where account_id is null`,
+    [openedFrom],
+  );
+  return n;
 }
 
 /** Is there room for one more? One address opening them in a loop uses up its own share and nobody else's. */
 export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolean> {
   await sweepOldWorkspaces(db);
-  const [n] = await db.query<{ all: number; recent: number; same: number }>(
-    `select count(*)::int as "all",
-            count(*) filter (where created_at > now() - interval '1 minute')::int as recent,
-            count(*) filter (where opened_from = $1 and created_at > now() - interval '1 day')::int as same
-     from credentialing.workspace where account_id is null`,
-    [openedFrom],
-  );
+  const n = await countCopies(db, openedFrom);
   return n.all < LIMITS.workspaces && n.recent < LIMITS.fromEveryoneAMinute && n.same < LIMITS.fromOneAddressADay;
 }
+/** The new copy takes the place of the old one, so only the address can have had too many. */
+export const mayStartOver = async (db: Db, openedFrom: string | null) => (await countCopies(db, openedFrom)).same < LIMITS.fromOneAddressADay;
 
 /**
- * A fresh copy in place of this one. It still counts toward the same address, and it cannot ask the registry more often
- * than the old one could. Null when the old one is gone already, as after a double click.
+ * A fresh copy in place of this one. Both count toward the same address, and the new one cannot ask the registry more
+ * often than the old one could. Null when the old one is gone already, as after a double click.
  */
 export async function startOver(db: Db, ws: string, openedFrom: string | null): Promise<string | null> {
-  const [old] = await db.query<{ lookups: number }>("delete from credentialing.workspace where id = $1 returning lookups", [ws]);
-  return old ? createWorkspace(db, openedFrom, old.lookups) : null;
+  const [old] = await db.query<{ lookups: number; startedOver: number }>(
+    `delete from credentialing.workspace where id = $1
+     returning lookups, case when created_at > now() - interval '1 day' then started_over + 1 else 0 end as "startedOver"`,
+    [ws],
+  );
+  return old ? createWorkspace(db, openedFrom, old) : null;
 }
 
 /** The desk of an account, made the first time it is needed. The plan's people are on it, and none of the sample files. */

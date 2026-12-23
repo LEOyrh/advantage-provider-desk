@@ -31,6 +31,13 @@ describe("the quote check", () => {
   it("does not take one digit out of a longer number", () => {
     expect(isGrounded("Limit $1,000,000", { value: "$1,000", quote: "Limit $1,000,000" })).toBe(false);
   });
+  it("does not put a number together from two places", () => {
+    const card = "Name: Robin Ashby 00300\nLicense No.  OK-DEMO-00301\nIssued 2024";
+    const all = card.slice(6);
+    expect(isGrounded(card, { value: "OK-DEMO-00300", quote: all })).toBe(false);
+    expect(isGrounded(card, { value: "OK DEMO 00300", quote: all })).toBe(false);
+    expect(isGrounded(card, { value: "OK-DEMO-00301", quote: all })).toBe(true);
+  });
   it("does not mix up month and day", () => {
     expect(isGrounded("Expires 11/1/2026", { value: "2026-11-01", quote: "Expires 11/1/2026" })).toBe(true);
     expect(isGrounded("Expires 11/1/2026", { value: "2026-01-11", quote: "Expires 11/1/2026" })).toBe(false);
