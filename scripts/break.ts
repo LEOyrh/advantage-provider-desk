@@ -1202,7 +1202,9 @@ const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const SCANS = ["page", "scans", "lessons"];
-const PARTS = [SCANS, REMEDY, ROSTERS, FEED, HISTORIES, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
+const PARTS = [SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, HISTORIES];
+/** What probably notices when the most likely ones do not. The histories take over a minute, so nobody else waits for them. */
+const second = (file: string) => (/(evaluate|feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
 const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
@@ -1253,7 +1255,7 @@ async function main() {
         const original = read(target);
         writeFileSync(target, original.replace(find, () => put));
         let failed: string[] = [];
-        for (const part of new Set([first(file), ...PARTS])) {
+        for (const part of new Set([first(file), ...second(file), ...PARTS])) {
           if (failed.length > 0) break;
           const total = await passing(part);
           const result = await runTests(lane, part);
