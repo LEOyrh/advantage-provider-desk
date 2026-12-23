@@ -348,6 +348,9 @@ it("knows a name with or without its title", () => {
   expect(sameName("José Nuñez", "Jose Nunez")).toBe(true);
   for (const typed of ["", " ", ",", "Dana", "Dana Whitfeld"]) expect(sameName(typed, "Dana Whitfield")).toBe(false);
   expect(sameName("", "")).toBe(false);
+  // The desk knows her as "Dr.", and she signs without it. Or the other way round.
+  for (const typed of ["Dana Whitfield", "dr. dana whitfield", "Dr Dana Whitfield, MD"]) for (const name of ["Dana Whitfield", "Dr. Dana Whitfield"]) expect(sameName(typed, name), `${typed} for ${name}`).toBe(true);
+  for (const [typed, name] of [["Dr.", "Dr. Dana Whitfield"], ["Dr. Dana", "Dana Whitfield"], ["Dreama Whitfield", "Eama Whitfield"]]) expect(sameName(typed, name), typed).toBe(false);
 });
 
 it("signs with a name and nothing else", () => {

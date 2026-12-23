@@ -412,7 +412,9 @@ function twice(names: string[]): string | null {
 }
 /** What people write names with. A name on the form that has something else in it can be typed exactly as it is. */
 const NAME = /^[\p{L}\p{M}\p{Pd} .,'\u2018\u2019()]{1,120}$/u;
-export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && plainName(typed) !== "" && plainName(typed) === plainName(name);
+/** Doctors write their name with "Dr." in front and without it. Both are their name. */
+const signature = (name: string) => plainName(name).replace(/^dr /, "");
+export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && signature(typed) !== "" && signature(typed) === signature(name);
 
 /**
  * The answers as they are stored: without wide gaps or characters nobody can see, and without a note that no question
