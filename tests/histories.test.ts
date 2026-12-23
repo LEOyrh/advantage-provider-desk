@@ -183,6 +183,10 @@ function* histories(steps: number, events: string[]): Generator<{ desk: Desk; st
   }
 }
 
+/** The long ones in five parts, so that each stays far below the time limit on a slow machine. */
+const PARTS = [1, 2, 3, 4, 5];
+const share = <T>(items: T[], part: number) => items.filter((_, i) => i % PARTS.length === part - 1);
+
 const NAMES = ["the list has a namesake", "the list has both", "somebody says it is someone else", "somebody says the last one is someone else", "the committee approves"];
 /** Taken back by the committee, and the months after that. */
 const BACK = ["it is confirmed where she works", "it has a namesake where she works", "somebody there says it is someone else", "somebody says it is someone else", "the list has nothing", "the committee approves", "two months go by"];
@@ -227,8 +231,8 @@ describe("every short history of a name on the exclusion list", () => {
     expect(wrong.slice(0, 5)).toEqual([]);
   });
 
-  it("always has a way out, unless it was confirmed on their own file", () => {
-    const wrong = all.flatMap(({ desk, story }) => {
+  it.each(PARTS)("always has a way out, unless it was confirmed on their own file, part %i of 5", (part) => {
+    const wrong = share(all, part).flatMap(({ desk, story }) => {
       if (desk.ruled.some((r) => r.outcome === "same_person")) return [];
       let now = EVENTS["the list has nothing"](EVENTS["a night goes by"](desk)!)!;
       for (let left = 5; left > 0; left -= 1) now = rule(now, "not_the_same_person") ?? now;
@@ -298,9 +302,9 @@ describe("every short history of a name on two files", () => {
     const BACK_ON = "2027-02-18";
     expect([open("2027-02-15", null, BACK_ON), open(BACK_ON, null, BACK_ON), open("2027-02-19", null, BACK_ON), open("2027-02-19", "2027-02-15", BACK_ON), open(BACK_ON, BACK_ON, BACK_ON)]).toEqual([0, 1, 1, 1, 0]);
   });
-  it("holds the bills from the first day of a name that nobody has compared, and shows it on her own file", () => {
+  it.each(PARTS)("holds the bills from the first day of a name that nobody has compared, and shows it on her own file, part %i of 5", (part) => {
     let done = 0;
-    const wrong = upTo([...STEPS], 5).flatMap((story) => {
+    const wrong = share(upTo([...STEPS], 5), part).flatMap((story) => {
       const one = played(story);
       if (!one) return [];
       done += 1;
@@ -308,7 +312,7 @@ describe("every short history of a name on two files", () => {
       return JSON.stringify(one.is) === JSON.stringify(one.should) ? [] : [`${story.join(", ")}: it should be ${one.should}, and is ${one.is}`];
     });
     expect(wrong.slice(0, 5)).toEqual([]);
-    expect(done).toBeGreaterThan(5000);
+    expect(done).toBeGreaterThan(1000);
   });
 });
 
