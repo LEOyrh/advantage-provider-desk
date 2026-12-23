@@ -8,7 +8,7 @@ import { ASKS, EMAILED, newsOn, remindersOn, type Moment, type Notice, type Noti
 import { LIMITS } from "./accounts";
 import type { Context } from "./commands";
 import { TRIALS, letter, type Email } from "./email";
-import { giveUpOn, nextMail, noteMailFailed, noteMailSent, OUTBOX, queueMail } from "./outbox";
+import { giveUpOn, heldBack, holdOwner, nextMail, noteMailFailed, noteMailSent, OUTBOX, queueMail } from "./outbox";
 import { deskClock } from "./workspace";
 
 /** Tells people, keeps what they were told, and sends the emails that go with it. Who hears what is in domain/notices.ts. */
@@ -40,17 +40,18 @@ export async function tellNews(tx: Db, ws: string, caseId: string, before: Momen
   await tell(tx, ws, newsOn(before, { file, state: evaluate(file, dayIn(now)) }, people), now);
 }
 
-/** The person who invited someone hears that it worked, and later that it was decided. Never how. */
+/** The person who invited someone hears that it worked, and later that it was decided. Never how, and only the day. */
 export async function tellInviter(tx: Db, { ws, id }: { ws: string; id: string }, what: "sent" | "decided"): Promise<void> {
   const [found] = await tx.query<{ name: string; invitedBy: string }>(`select name, invited_by as "invitedBy" from credentialing.invitation where workspace_id = $1 and id = $2`, [ws, id]);
   const says = what === "sent" ? `${found.name} sent the application you invited them to.` : `There is a decision on ${found.name}, whom you invited.`;
-  await tell(tx, ws, [{ to: found.invitedBy, kind: "invited", caseId: null, about: `${id} ${what}`, says }], await deskClock(tx, ws));
+  await tell(tx, ws, [{ to: found.invitedBy, kind: "invited", caseId: null, about: `${id} ${what}`, says }], new Date(`${dayIn(await deskClock(tx, ws))}T18:00:00Z`)); // noon in Oklahoma, whenever it was
 }
 
 /** Once a day for each desk: deadlines that are close and sources that did not answer. Calling it again does nothing. */
 export async function remind(db: Db, ws: string, now: Date): Promise<void> {
   const today = dayIn(now);
   await db.transaction(async (tx) => {
+    await holdOwner(tx, ws);
     const mine = await tx.query("update credentialing.workspace set reminded_on = $2::date where id = $1 and (reminded_on is null or reminded_on < $2::date) returning id", [ws, today]);
     if (mine.length === 0) return;
     const [files, people] = await Promise.all([loadFiles(tx, ws), loadPeople(tx, ws)]);
@@ -73,25 +74,31 @@ export async function remindEveryone(db: Db, now = new Date()): Promise<number> 
 }
 
 /** Sends what is due. Safe to run at any time, by several at once, and as often as you like. */
-export async function deliver(db: Db, site: string, send: (email: Email) => Promise<void>): Promise<{ sent: number; failed: number }> {
+export async function deliver(db: Db, site: string, send: (email: Email, what: "mail_sent" | "notice_sent") => Promise<void>): Promise<{ sent: number; failed: number }> {
   const count = { sent: 0, failed: 0 };
   for (let i = 0; i < OUTBOX.atOnce; i++) {
     const mail = await nextMail(db, { aDay: LIMITS.mailADay, noticesADay: LIMITS.noticeMailADay });
     if (!mail) break;
     if (mail.tooLate) {
+      console.error(`Gave up on an email (${mail.says}, ${mail.id}).`);
       await handOver(db, mail.id);
       count.failed += 1;
       continue;
     }
     try {
-      await send({ to: mail.to, key: mail.id, ...letter(site, mail.says) });
+      await send({ to: mail.to, key: mail.id, ...letter(site, mail.says) }, mail.says === "password" ? "mail_sent" : "notice_sent");
     } catch (error) {
+      console.error("An email in the outbox did not go out.", error);
       await noteMailFailed(db, mail.id, error instanceof Error ? error.message : "No reason given");
       count.failed += 1;
       continue;
     }
     await noteMailSent(db, mail.id);
     count.sent += 1;
+  }
+  for (const { id } of await heldBack(db)) {
+    await handOver(db, id);
+    count.failed += 1;
   }
   return count;
 }
@@ -107,7 +114,7 @@ async function handOver(db: Db, id: string): Promise<void> {
       [id],
     );
     for (const { ws, caseId, assignedTo, name } of files)
-      await tell(tx, ws, [{ to: assignedTo, kind: "email_failed", caseId, about: id, says: `We could not send ${name} an email about this file. Call them.` }], await deskClock(tx, ws));
+      await tell(tx, ws, [{ to: assignedTo, kind: "email_failed", caseId, about: `${caseId} ${id}`, says: `We could not send ${name} an email about this file. Call them.` }], await deskClock(tx, ws));
   });
 }
 
@@ -138,11 +145,10 @@ export async function countUnread(db: Db, ws: string): Promise<Record<string, nu
   return Object.fromEntries(rows.map(({ id, unread }) => [id, unread]));
 }
 
-/** Marks one as read, or all of them. Only their own. Returns the one, so the page can go to what it is about. */
-export async function markRead({ db, workspaceId, person, now }: Pick<Context, "db" | "workspaceId" | "now"> & { person: { id: string } }, id: string | null): Promise<{ caseId: string | null; kind: NoticeKind } | null> {
-  await db.query("update credentialing.notice set read_at = $4 where workspace_id = $1 and person_id = $2 and ($3::text is null or id::text = $3) and read_at is null", [workspaceId, person.id, id, now.toISOString()]);
-  if (id === null) return null;
-  const [found] = await db.query<{ caseId: string | null; kind: NoticeKind }>(`select case_id as "caseId", kind from credentialing.notice where workspace_id = $1 and person_id = $2 and id::text = $3`, [workspaceId, person.id, id]);
+/** Marks these as read, as long as they are this person's own. Returns the first, so the page can go to what it is about. */
+export async function markRead({ db, workspaceId, person, now }: Pick<Context, "db" | "workspaceId" | "now"> & { person: { id: string } }, ids: string[]): Promise<{ caseId: string | null; kind: NoticeKind } | null> {
+  await db.query("update credentialing.notice set read_at = $4 where workspace_id = $1 and person_id = $2 and id::text = any($3::text[]) and read_at is null", [workspaceId, person.id, ids, now.toISOString()]);
+  const [found] = await db.query<{ caseId: string | null; kind: NoticeKind }>(`select case_id as "caseId", kind from credentialing.notice where workspace_id = $1 and person_id = $2 and id::text = any($3::text[]) limit 1`, [workspaceId, person.id, ids]);
   return found ?? null;
 }
 

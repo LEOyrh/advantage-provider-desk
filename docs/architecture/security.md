@@ -33,7 +33,7 @@ What could go wrong, what stops it, and what is not protected yet.
 | Someone changes your password | You get an email about it at once, with the way to take the account back |
 | Someone reads or forwards an email about your application | It says that something is new or needed. Not what, and not for whom |
 | Someone else's notice is opened by its number | Reading one and marking one both ask whose it is |
-| A stranger starts the hourly run | It answers only to a secret that the host has. Starting it twice does nothing the second time |
+| A stranger starts the hourly run | It answers only to a secret that the host has, and to nobody while there is none. Starting it twice does nothing the second time |
 | Someone asks which emails have accounts | The same answer either way. Only the inbox's owner learns more |
 | A form is tampered with | Every field is checked for type, length and allowed values |
 | Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |

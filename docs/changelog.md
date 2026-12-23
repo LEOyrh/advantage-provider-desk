@@ -12,17 +12,27 @@ December 22, 2026
 - Email for applicants when something is needed or new. It never says what about.
 - An email when your password changes, so you notice if it was not you.
 - **Who was told** on each file, and when they opened it.
-- An hourly run that looks for deadlines, sends what is still waiting, and removes sign-ins that have run out.
+- An hourly run that looks for deadlines, sends what is still waiting, and removes sign-ins that have run out. It is [switched off](engineering/deploying.md#the-hourly-run) on the demo, where opening a desk does the first of these.
 
 **Changed**
 
 - The menu for switching people shows who has something new.
-- Accounts for looking around are removed within an hour of running out. Before, that waited until the next person signed in.
 
 **Not added**
 
 - A daily summary for staff. They have no accounts yet.
 - Reports of emails that bounce. Until then, one that bounces looks like one that arrived.
+
+**Fixed before it went live**
+
+A reviewer who had not written the code tried to break it, and found fifteen things. All tests had passed before. The ones that mattered most:
+
+- When two files on one desk had the same deadline, the coordinator was reminded of only one. The tests had one file on each desk.
+- One visitor could make so much news that nobody could reset a password that day. News now has its own share of the emails.
+- The email about a new password could get lost without a trace. Now the database writes it together with the password.
+- "Mark all as read" also marked notices that were not on the page, so the record said that someone had opened what they never saw.
+
+Breaking every safeguard on purpose found three more that no test was watching.
 
 ## 0.7.0
 

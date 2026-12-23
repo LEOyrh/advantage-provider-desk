@@ -128,7 +128,7 @@ export async function openNews(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const news = (await loadNews(db, id)).find((n) => n.id === form.get("notice"));
   if (!news) go("/apply");
-  await markRead({ db, workspaceId: news.workspaceId, person: { id: news.to }, now: new Date() }, news.id);
+  await markRead({ db, workspaceId: news.workspaceId, person: { id: news.to }, now: new Date() }, [news.id]);
   await rememberWorkspace(news.workspaceId);
   await rememberPerson(news.to);
   redirect(`/cases/${news.to}`);

@@ -47,7 +47,7 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once, and each stops at the first red test. There are more than 350 safeguards on the list, so it takes about 12 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 350 safeguards on the list, so it takes about 20 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 

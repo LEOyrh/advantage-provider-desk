@@ -91,14 +91,16 @@ export async function actAs(form: FormData): Promise<void> {
 export async function openNotice(form: FormData): Promise<void> {
   const session = await getSession();
   const input = read(form, { notice: id });
-  const notice = input && (await markRead(session, input.notice));
+  const notice = input && (await markRead(session, [input.notice]));
   // The bar on top is kept between pages. It has to count again.
   revalidatePath("/(desk)", "layout");
   redirect(!notice ? "/notices" : notice.caseId ? `/cases/${notice.caseId}` : "/invitations");
 }
 
-export async function readAllNotices(): Promise<void> {
-  await markRead(await getSession(), null);
+export async function readNotices(form: FormData): Promise<void> {
+  const session = await getSession();
+  const input = read(form, { shown: typed.max(5000) });
+  if (input) await markRead(session, input.shown.split(","));
   refresh();
 }
 

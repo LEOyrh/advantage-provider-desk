@@ -3,11 +3,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { actAs, openDemo, openNotice, readAllNotices, startOver } from "@/app/actions";
+import { actAs, openDemo, openNotice, readNotices, startOver } from "@/app/actions";
 import { ROLE_NAMES } from "@/domain/describe";
 import type { Person, Role } from "@/domain/types";
 import type { Told } from "@/server/notices";
-import { NoticeList } from "./notices";
+import { MarkAsRead, NoticeList } from "./notices";
 
 const PAGES = [
   ["/queue", "Work queue"],
@@ -66,11 +66,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
               {latest.length > 0 ? <NoticeList notices={latest} action={openNotice} /> : <p className="p-4 text-soft">Nothing yet. When a file needs you, you hear it here.</p>}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-4 py-3">
                 <Link href="/notices">See all notices</Link>
-                {unread[person.id] > 0 && (
-                  <form action={readAllNotices}>
-                    <button className="text-pen underline underline-offset-[0.18em]">Mark all as read</button>
-                  </form>
-                )}
+                <MarkAsRead notices={latest} action={readNotices} look="text-pen underline underline-offset-[0.18em]" />
               </div>
             </section>
           </details>

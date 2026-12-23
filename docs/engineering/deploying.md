@@ -61,7 +61,17 @@ This puts that deployment back in seconds. The database keeps its newer tables, 
 | Database | Neon Postgres, same region |
 | Secrets | Vercel's environment settings. None are in the repository, and GitGuardian scans every pull request for them |
 | Logs | Vercel's runtime logs |
-| Hourly run | A cron job in [vercel.json](../../vercel.json). It runs for the live site only, and [what it does](../architecture/notifications.md#deadlines-and-silence) is safe to repeat |
+| Hourly run | Off on the demo |
+
+## The hourly run
+
+[What it does](../architecture/notifications.md#deadlines-and-silence) is safe to repeat. To switch it on:
+
+1. Set `CRON_SECRET` in Vercel to 16 random characters or more.
+2. Add `"crons": [{ "path": "/api/sweep", "schedule": "7 * * * *" }]` to [vercel.json](../../vercel.json).
+3. Deploy. Vercel calls the live site only.
+
+On Vercel's free plan [a job can run once a day at most](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing), and a deployment with an hourly one fails. The same page says that Schedules will replace cron jobs.
 
 ## If something is wrong
 

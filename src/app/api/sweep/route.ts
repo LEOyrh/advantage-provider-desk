@@ -7,8 +7,8 @@ import { deliverMail } from "@/server/desk";
 import { remindEveryone } from "@/server/notices";
 
 /**
- * What has to happen when nobody is here. The host calls this every hour (vercel.json) with a secret only it and this
- * site know. It may call twice, or not at all, so each step only does what is still left to do.
+ * What has to happen when nobody is here. It is for a host to call every hour, with a secret only it and this site know.
+ * It may call twice, or not at all, so each step only does what is still left to do. On the demo nothing calls it yet.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;

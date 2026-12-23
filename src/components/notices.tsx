@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Person } from "@/domain/types";
 import type { Told } from "@/server/notices";
+import { dayIn, longDate } from "@/domain/dates";
 import { when } from "./history";
 
 const EMAIL = { sent: "Emailed", waiting: "Email on its way", failed: "The email did not go out" } as const;
@@ -22,13 +23,25 @@ export function NoticeList({ notices, action, wide = false }: { notices: Told[];
                 </>
               )}
               <span className="mt-0.5 block text-sm text-soft">
-                {when(notice.at)}
+                {notice.kind === "invited" ? longDate(dayIn(new Date(notice.at))) : when(notice.at)}
                 {notice.email && `. ${EMAIL[notice.email]}.`}
               </span>
             </button>
           </li>
         ))}
       </ul>
+    </form>
+  );
+}
+
+/** For the ones on the page only. One that nobody saw must not count as opened. */
+export function MarkAsRead({ notices, action, look }: { notices: Told[]; action: (form: FormData) => Promise<void>; look: string }) {
+  const shown = notices.filter((n) => !n.read);
+  if (shown.length === 0) return null;
+  return (
+    <form action={action}>
+      <input type="hidden" name="shown" value={shown.map((n) => n.id).join(",")} />
+      <button className={look}>Mark these as read</button>
     </form>
   );
 }

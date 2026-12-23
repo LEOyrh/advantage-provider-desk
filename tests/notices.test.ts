@@ -62,6 +62,14 @@ const settleKessler = async () => {
   for (const finding of ["discipline/board_action", "discipline/not_disclosed", "claims_history/claims_history"]) ok(await settle("kessler", finding, "for_committee"));
   ok(await settle("kessler", "discipline/mismatch", "explained"));
 };
+const decided = async () => {
+  ok(await decide("brandt", "fenwick", approval));
+  return load("fenwick");
+};
+const asked = async () => {
+  ok(await askMarsh());
+  return (await load("marsh")).file.requests[0];
+};
 const askMarsh = (day = DEMO_DATE) => cmd.askApplicant(as("nora", day), "marsh", ["malpractice_cover:okmulgee", "state_drug_registration"], "Please send these so we can finish your file.");
 
 it("has the same kinds in the code and in the database", () => {
@@ -88,7 +96,7 @@ describe("a change on a file", () => {
     ok(await cmd.askApplicant(as("nora"), "kessler", ["discipline"], "Please explain your answer to question 3.3."));
     const first = await told(settleKessler);
     expect(heard(first)).toEqual(["osei ready"]); // only the committee can decide this one
-    expect(first[0].says).toBe("Renata Kessler-Boyd: every line is done, and the file waits for the committee.");
+    expect(first[0].says).toBe("Renata Kessler-Boyd: the file is ready for the committee.");
     expect(heard(await told(async () => ok(await cmd.sendDocument(as("kessler"), "kessler", "discipline", null))))).toEqual(["nora answered"]);
 
     const again = await told(async () => {
@@ -203,6 +211,21 @@ describe("reminders", () => {
     expect(late.map(({ to, says }) => [to, says])).toEqual([["nora", "Alice Fenwick: some lines are open, and the decision is due by Jan 28, 2027."]]);
   });
 
+  it("are over once a file is decided, whatever is still open on it", async () => {
+    ok(await askMarsh());
+    const { file, state } = await load("marsh");
+    expect(remindersOn({ file, state }, "2027-01-08", PEOPLE).map((n) => n.to)).toContain("marsh");
+    const { decision } = (await decided()).file;
+    expect(remindersOn({ file: { ...file, decision }, state }, "2027-01-08", PEOPLE)).toEqual([]);
+  });
+
+  it("never ask someone to decide a file they worked on", async () => {
+    const { file, state } = await load("fenwick");
+    const soon = { ...state, clock: { label: "Decide", dueOn: "2026-12-30", daysLeft: 2 } };
+    const worked = { ...file, requests: [{ ...(await asked()), sentBy: "brandt" }] };
+    expect(remindersOn({ file: worked, state: soon }, DEMO_DATE, PEOPLE).filter((n) => n.says.includes("decide by")).map((n) => n.to)).toEqual(["lund"]);
+  });
+
   it("leave out a source that was asked today, and a file that is decided", async () => {
     says.answers["tillery/ok_osteopathic_board"] = { outcome: "down" };
     ok(await cmd.runChecks(as("ike"), "tillery", null));
@@ -238,23 +261,26 @@ describe("a tray", () => {
     const before = await countUnread(db, ws);
     expect(before).toMatchObject({ nora: 3, ike: 1, brandt: 1, marsh: 1 });
     expect(before.osei).toBeUndefined();
-    await markRead(as("nora"), null);
+    const [first, ...rest] = (await loadTray(as("nora"))).filter((n) => !n.read);
+    await markRead(as("nora"), rest.map((n) => n.id));
+    expect(await countUnread(db, ws)).toEqual({ ...before, nora: 1 }); // the one that was not on the list is still new
+    await markRead(as("nora"), [first.id]);
     expect(await countUnread(db, ws)).toEqual({ ...before, nora: undefined });
   });
 
   it("lets a person open their own notice and no other", async () => {
     const [mine] = (await loadTray(as("marsh"))).filter((n) => !n.read);
-    expect(await markRead(as("nora"), mine.id)).toBeNull();
+    expect(await markRead(as("nora"), [mine.id])).toBeNull();
     expect((await countUnread(db, ws)).marsh).toBe(1);
-    expect(await markRead(as("marsh"), mine.id)).toEqual({ caseId: "marsh", kind: "signed" });
+    expect(await markRead(as("marsh"), [mine.id])).toEqual({ caseId: "marsh", kind: "signed" });
     expect((await countUnread(db, ws)).marsh).toBeUndefined();
-    expect(await markRead(as("marsh"), "no such notice")).toBeNull();
+    expect(await markRead(as("marsh"), ["no such notice"])).toBeNull();
   });
 
   it("keeps the first time someone opened it", async () => {
     const [mine] = await loadTray(as("marsh"));
-    await markRead(as("marsh"), mine.id);
-    await markRead(as("marsh", "2027-01-20"), mine.id);
+    await markRead(as("marsh"), [mine.id]);
+    await markRead(as("marsh", "2027-01-20"), [mine.id]);
     const [row] = (await loadToldAbout(db, ws, "marsh")).filter((n) => n.id === mine.id);
     expect(row).toMatchObject({ to: "marsh", readAt: `${DEMO_DATE}T15:00:00Z` });
   });
@@ -263,7 +289,9 @@ describe("a tray", () => {
     const refused = "cannot be changed or removed";
     await expect(db.query("update credentialing.notice set says = 'Nothing happened.' where workspace_id = $1", [ws])).rejects.toThrow(refused);
     await expect(db.query("delete from credentialing.notice where workspace_id = $1", [ws])).rejects.toThrow(refused);
-    await markRead(as("marsh"), null);
+    await expect(db.script("truncate credentialing.notice")).rejects.toThrow(refused);
+    await expect(db.script("truncate credentialing.outbox cascade")).rejects.toThrow(refused);
+    await markRead(as("marsh"), (await loadTray(as("marsh"))).map((n) => n.id));
     await expect(db.query("update credentialing.notice set read_at = null where workspace_id = $1 and person_id = 'marsh'", [ws])).rejects.toThrow(refused);
     await expect(db.query("update credentialing.notice set read_at = now() where workspace_id = $1 and person_id = 'marsh'", [ws])).rejects.toThrow(refused);
   });

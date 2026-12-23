@@ -44,6 +44,8 @@ export async function sendWithResend(secret: string, { to, subject, text, key }:
     body: JSON.stringify({ from: FROM, to: [to], subject, text, html: withButtons(text) }),
     signal: AbortSignal.timeout(10_000),
   });
+  // The key was used before, with the words of an older version of the site. So that one arrived, and only its answer got lost.
+  if (answer.status === 409 && ((await answer.json().catch(() => null)) as { name?: string } | null)?.name === "invalid_idempotent_request") return;
   // The reason goes to the system log. The address does not.
   if (!answer.ok) throw new Error(`The email service answered ${answer.status}`);
 }
