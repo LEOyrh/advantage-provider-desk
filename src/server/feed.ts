@@ -48,7 +48,12 @@ export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: strin
     // What claims has not taken yet goes along with the new one. So the last change always says how far claims is.
     return concernsClaims(before?.entry, entry) || before?.claims === "waiting" || before?.claims === "refused";
   };
-  await writeChanges(tx, ws, now, news.map((entry) => ({ entry, claims: forClaims(entry), members: concernsMembers(told.get(keyOf(entry))?.entry, entry) })), caseId);
+  // A day that has come can bring news about others along. Only what has to do with this file goes on it.
+  const about = files.find((file) => file.record.id === caseId)?.record.subject;
+  const isAbout = ({ providerId, npi }: Entry) => about !== undefined && (providerId === about.id || (about.kind === "organization" && about.staff.some((one) => one.id === npi)));
+  for (const [on, part] of [[caseId, news.filter(isAbout)], [null, news.filter((entry) => !isAbout(entry))]] as const) {
+    if (part.length > 0) await writeChanges(tx, ws, now, part.map((entry) => ({ entry, claims: forClaims(entry), members: concernsMembers(told.get(keyOf(entry))?.entry, entry) })), on);
+  }
 }
 
 /**

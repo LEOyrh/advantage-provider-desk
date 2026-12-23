@@ -68,12 +68,13 @@ export function presenceAt({ today, own, reviews, reach, lines, hosts }: AtPlace
   // from the day we heard it. Nobody knows what was true in between, and whoever said it first may have been right. What an
   // organization says about the past while it has no place itself opens no day either.
   const heardGone = ends.map((end) => end.heardOn);
-  /** An organization has said "not before this day" about somebody who was gone. It cannot fill in the days before that later. */
-  const notBefore: { by: string; saidOn: string; day: string }[] = [];
+  /** The first day that every organization has given so far. After a gap it cannot fill in the days before that one later. */
+  const given: { by: string; saidOn: string; day: string }[] = [];
   const opens = ({ startedOn, organizationId }: RosterLine, saidOn: string | null) => {
     if (!saidOn) return startedOn;
     const isOut = hosts.get(organizationId)!.closed.some((c) => c.heardOn <= saidOn && has(c, saidOn));
-    const isUnpaid = heardGone.some((day) => day < saidOn && startedOn <= day) || notBefore.some((one) => one.by === organizationId && one.saidOn < saidOn && startedOn < one.day);
+    const theirs = given.filter((one) => one.by === organizationId && one.saidOn < saidOn);
+    const isUnpaid = heardGone.some((gone) => gone < saidOn && (startedOn <= gone || theirs.some(({ day }) => startedOn < day)));
     return isOut || isUnpaid ? later(startedOn, saidOn) : startedOn;
   };
   // The first day that counts, line by line. The one after a corrected line was said on the day of the correction. If it
@@ -85,10 +86,9 @@ export function presenceAt({ today, own, reviews, reach, lines, hosts }: AtPlace
     const saidOn = isCorrected ? was.endedOn : l.addedOn;
     const before = isCorrected ? starts.get(was)! : null;
     starts.set(l, before === null ? opens(l, saidOn) : l.startedOn >= before ? l.startedOn : [before, opens(l, saidOn)].sort()[0]);
-    if (saidOn === null || l.startedOn <= saidOn) continue;
+    given.push({ by: l.organizationId, saidOn: saidOn ?? "", day: starts.get(l)! });
     // They are not there yet after all, so claims has heard that day that nobody pays.
-    if (before !== null && before <= saidOn) heardGone.push(saidOn);
-    if (heardGone.some((day) => day <= saidOn)) notBefore.push({ by: l.organizationId, saidOn, day: l.startedOn });
+    if (saidOn !== null && l.startedOn > saidOn && before !== null && before <= saidOn) heardGone.push(saidOn);
   }
 
   // Only an organization in the network can have them there for the plan.

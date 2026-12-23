@@ -468,26 +468,27 @@ describe.each([["discipline", "board_action"], ["claims_history", "claims_histor
 
 describe("every short history of a roster", () => {
   /** What a list says about her: not there, there without a day, there since years ago, there since this week, there from a later day. */
-  type Said = "gone" | "there" | "since years" | "since this week" | "in ten days";
-  const startOn = (what: Said, today: string) => (what === "since years" ? YEARS : what === "since this week" ? addDays(today, -2) : what === "in ten days" ? addDays(today, 10) : null);
+  type Said = "gone" | "there" | "since years" | "since last week" | "since this week" | "in ten days";
+  const AFTER = { "since last week": -13, "since this week": -6, "in ten days": 10 };
+  const startOn = (what: Said, today: string) => (what === "since years" ? YEARS : what === "gone" || what === "there" ? null : addDays(today, AFTER[what]));
   const YEARS = "2024-02-05";
-  const played = (story: Said[], place: string) => {
-    let roster: RosterLine[] = [];
-    story.forEach((what, i) => {
-      const today = day(i, 7);
-      const row: Row = { npi: doctor.npi, name: doctor.name, profession: "MD", locationId: place, worksAs: "independent", listed: true, startedOn: startOn(what, today) };
-      const { added, left, changed } = compareRoster(roster, what === "gone" ? [] : [row], true, new Map());
-      // The way updateRoster writes it down.
-      const ended = (l: RosterLine): RosterLine["endedWhy"] => (left.some((one) => one.id === l.id) ? "left" : changed.some(({ was }) => was.id === l.id) ? "changed" : null);
-      roster = [
-        ...roster.map((l) => (l.endedOn === null && ended(l) ? { ...l, endedOn: today, endedWhy: ended(l) } : l)),
-        ...added.map((one, n) => line("hosp", place, { ...one, id: `${i} ${n}`, startedOn: one.startedOn ?? today, addedOn: today })),
-        ...changed.map(({ was, now }, n) => line("hosp", place, { ...now, id: `${i} c${n}`, startedOn: now.startedOn ?? was.startedOn, addedOn: was.addedOn })),
-      ];
-    });
-    return says(world({ roster, memberships: [member("dana"), member("hosp")], today: day(story.length - 1, 7) }))[place];
-  };
-  const stories = upTo<Said>(["gone", "there", "since years", "since this week", "in ten days"], 5);
+  type Org = "hosp" | "group";
+  /** The next list of an organization, the way updateRoster writes it down. */
+  function hear(roster: RosterLine[], org: Org, place: string, what: Said, today: string): RosterLine[] {
+    const theirs = roster.filter((l) => l.organizationId === org);
+    const row: Row = { npi: doctor.npi, name: doctor.name, profession: "MD", locationId: place, worksAs: "independent", listed: true, startedOn: startOn(what, today) };
+    const { added, left, changed } = compareRoster(theirs, what === "gone" ? [] : [row], true, new Map());
+    const ended = (l: RosterLine): RosterLine["endedWhy"] => (left.some((one) => one.id === l.id) ? "left" : changed.some(({ was }) => was.id === l.id) ? "changed" : null);
+    return [
+      ...roster.map((l) => (l.endedOn === null && ended(l) ? { ...l, endedOn: today, endedWhy: ended(l) } : l)),
+      ...added.map((one, n) => line(org, place, { ...one, id: `${org} ${today} ${n}`, startedOn: one.startedOn ?? today, addedOn: today })),
+      ...changed.map(({ was, now }, n) => line(org, place, { ...now, id: `${org} ${today} c${n}`, startedOn: now.startedOn ?? was.startedOn, addedOn: was.addedOn })),
+    ];
+  }
+  const claimsHears = (roster: RosterLine[], place: string, today: string) => says(world({ roster, memberships: [member("dana"), member("hosp"), member("group")], today }))[place];
+  const played = (story: Said[], place: string) =>
+    claimsHears(story.reduce((roster, what, i) => hear(roster, "hosp", place, what, day(i, 7)), [] as RosterLine[]), place, day(story.length - 1, 7));
+  const stories = [...upTo<Said>(["gone", "there", "since years", "since this week", "in ten days"], 5), ...upTo<Said>(["gone", "there", "since years", "since last week", "since this week", "in ten days"], 4)];
 
   /** What claims hears at a place that only the hospital has, one list after the other. */
   function truth(story: Said[]) {
@@ -495,8 +496,8 @@ describe("every short history of a roster", () => {
     let [from, listed]: (string | null)[] = [null, null];
     /** Since when claims has heard that nobody pays there. */
     let out: string | null = null;
-    /** The hospital has said after that: not before this day. */
-    let notBefore = "";
+    /** The latest first day there was. After a gap nobody fills in the days before it. */
+    let latest = "";
     for (const [i, what] of story.entries()) {
       const today = day(i, 7);
       const isThere = from !== null && from <= today;
@@ -508,12 +509,12 @@ describe("every short history of a roster", () => {
       const on: string = startOn(what, today) ?? listed ?? today;
       if (on === listed) continue;
       // A day claims has heard to be unpaid stays that way, so it starts today.
-      const counts = out !== null && (on <= out || on < notBefore) ? [on, today].sort()[1] : on;
+      const counts = out !== null && (on <= out || (on < latest && out < latest)) ? [on, today].sort()[1] : on;
       if (from !== null && on < from) from = [from, counts].sort()[0];
       else from = from === null ? counts : on;
       listed = on;
       if (isThere && on > today) out = today;
-      if (out !== null && on > today) notBefore = [notBefore, on].sort()[1];
+      latest = [latest, from].sort()[1];
     }
     const today = day(story.length - 1, 7);
     if (from !== null && from <= today) return ["in_network", from, true];
@@ -527,6 +528,39 @@ describe("every short history of a roster", () => {
     });
     expect(wrong.slice(0, 5)).toEqual([]);
     expect(stories.length).toBeGreaterThan(3000);
+  });
+
+  /**
+   * The same for two organizations at one place, and a third way to look at it: only from what claims was told, day by day.
+   * One list after the other, each from one of the two. A correction never makes a day paid that claims has heard to be unpaid.
+   */
+  it("never pays for a day that claims has heard to be unpaid because somebody corrects a list, with two organizations at one place", () => {
+    const wrong: string[] = [];
+    let corrections = 0;
+    function goOn(told: string[], roster: RosterLine[], unpaidUntil: string) {
+      const i = told.length;
+      if (i === 5) return;
+      const today = day(i, 7);
+      for (const org of ["hosp", "group"] as const) {
+        // The two are alike, so the hospital can always be the one that starts.
+        if (i === 0 && org === "group") continue;
+        for (const what of ["gone", "there", "since last week", "since this week", "in ten days"] as const) {
+          const then = hear(roster, org, "g", what, today);
+          if (then.length === roster.length && then.every((l, n) => l === roster[n])) continue;
+          // What claims knew the evening before. A first day can have come since the last list.
+          const [status, since] = ((i > 0 && claimsHears(roster, "g", addDays(today, -1))) || []) as string[];
+          const until = status === "out" ? addDays(today, -1) : status === "in_network" && since <= unpaidUntil ? addDays(since, -1) : unpaidUntil;
+          const now = claimsHears(then, "g", today);
+          const isCorrection = roster.some((l) => l.organizationId === org && l.endedOn === null);
+          if (isCorrection && what !== "gone") corrections += 1;
+          if (isCorrection && now?.[0] === "in_network" && now[1]! <= until) wrong.push(`${[...told, `${org} ${what}`].join(", ")}: it pays from ${now[1]}, and claims has heard that ${until} is unpaid`);
+          goOn([...told, `${org} ${what}`], then, until);
+        }
+      }
+    }
+    goOn([], [], "");
+    expect(wrong.slice(0, 5)).toEqual([]);
+    expect(corrections).toBeGreaterThan(1000);
   });
 
   it("holds an organization to the later first day it has given, and nobody else", () => {
@@ -545,6 +579,14 @@ describe("every short history of a roster", () => {
     expect(since("group", "2027-01-25", "2027-01-20")).toEqual(["in_network", "2027-01-20", true]);
     // On the same day it was a mistake in typing, and claims never heard of February.
     expect(since("hosp", "2027-01-12", "2027-01-11")).toEqual(["in_network", "2027-01-11", true]);
+    // It had given February before the other one said that she left. Claims has heard since then that nobody pays until February.
+    const before = { startedOn: "2027-02-01", addedOn: "2027-01-05" };
+    const roster = [
+      line("group", "g", { startedOn: YEARS, endedOn: "2027-01-10", endedWhy: "left" }),
+      line("hosp", "g", { ...before, id: "back", endedOn: "2027-02-10", endedWhy: "changed" }),
+      line("hosp", "g", { ...before, id: "new", startedOn: "2027-01-12" }),
+    ];
+    expect(claimsHears(roster, "g", "2027-02-11")).toEqual(["in_network", "2027-02-01", true]);
   });
   it("goes by her own word at a place of her own, until somebody there says that she has left", () => {
     for (const story of stories) {

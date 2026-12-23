@@ -181,6 +181,10 @@ We had a test for exactly this, and it wanted the wrong answer. It had been writ
 
 It found two more. A name that came up on the file of a hospital that is still applying reached claims only with the next change on that desk. And a group could still get days paid that claims had heard to be unpaid, if it corrected the first day of somebody twice.
 
+**The eighth reader got only the fixes of the seventh, and said no.** All 1,560 tests passed. A group left a doctor out of its list, had them back two weeks later, and then moved the first day up. Claims would have paid for days it had heard to be unpaid. That was the last finding of the seventh reader again, for a first day that has passed already. We had fixed it for one that was still to come. The reader found the same with two organizations at one place, where the second one corrects its list.
+
+The test had the same condition as the code, because we had written both on the same evening. So there is a third way to look at it now, and it knows no rule about lists at all. It plays five lists of two organizations, writes down which days claims has heard to be unpaid, and fails if a correction ever makes one of them paid. It was red with the old code.
+
 **What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. What a test expects has to come from the rule, never from what the app says. And a rule about people has to be asked of every page that shows them: two pages had an answer about the same doctor, and they were not the same. When two tests know half a story each, nobody knows the whole one.
 
 ## Other mistakes, and what caught them
