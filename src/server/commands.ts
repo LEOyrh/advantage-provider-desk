@@ -24,6 +24,7 @@ import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
 import { tellNews } from "./notices";
 import { holdFiles, holdOwner } from "./outbox";
+import { lastReview, openReviews } from "./reviews";
 import { screenWhereTheyWork, takeIn } from "./screening";
 import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
@@ -554,14 +555,17 @@ export const runMonthly = (ctx: Context) =>
       for (const member of memberships.filter((m) => m.status === "active")) {
         const subject = subjects.get(member.providerId)!;
         const theirs = files.filter((f) => f.record.subject.id === subject.id);
-        const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1) ?? null;
+        const review = lastReview(theirs);
         results.push(await takeIn(tx, ctx, { subject, files, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "the monthly check" }));
       }
+
+      const reviews = await openReviews(tx, ctx);
+      for (const result of results) if (reviews.has(result.providerId)) result.reviewId = reviews.get(result.providerId);
 
       const questions = results.reduce((sum, r) => sum + r.asked, 0);
       const flagged = results.filter((r) => r.hits.length > 0).length;
       await insert(tx, "monitoring_run", [{ workspace_id: ws, id: randomUUID(), ran_on: today, ran_by: ctx.person.id, providers: results.length, questions, results }]);
-      const summary = `Asked ${questions} questions about ${results.length} providers. ${flagged === 0 ? "Nothing new." : `${flagged} ${flagged === 1 ? "needs" : "need"} a look.`}`;
+      const summary = `Asked ${questions} questions about ${results.length} providers. ${flagged === 0 ? "Nothing new." : `${flagged} ${flagged === 1 ? "needs" : "need"} a look.`}${reviews.size === 0 ? "" : ` Opened ${reviews.size} full ${reviews.size === 1 ? "review" : "reviews"}.`}`;
       await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action: "monitored", caseId: null, summary })]);
       await bringUpToDate(tx, ws, ctx.now);
       return summary;

@@ -35,6 +35,7 @@ const ENDS = /expires|ends on|valid until|valid through|accredited through/i;
 const FIELDS: Record<string, Field> = {
   full_name: { label: "name", format: "text" },
   legal_name: { label: "legal name", format: "text" },
+  changes: { label: "what has changed", format: "text" },
   attestation_date: { label: "signature date", format: "date", about: /date signed/i },
   discipline_disclosed: { label: "answer about discipline", format: "yes_no", about: /loss of the license\?/i },
   board_certified: { label: "answer about board certification", format: "yes_no", about: /certified by a specialty board\?/i },

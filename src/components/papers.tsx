@@ -7,7 +7,7 @@ import type { CaseFile } from "@/domain/types";
 import type { Wanted } from "@/server/papers";
 import { ActionForm } from "./action-form";
 
-/** What somebody who applied on this site still has to send. Each paper is made up, right or with a mistake in it. */
+/** What somebody still has to send, if the sample files have nothing prepared for them. Each paper is made up, right or with a mistake in it. */
 export function PapersToSend({ file, wanted }: { file: CaseFile; wanted: Wanted[] }) {
   if (wanted.length === 0) return null;
   const caseId = file.record.id;
@@ -15,7 +15,7 @@ export function PapersToSend({ file, wanted }: { file: CaseFile; wanted: Wanted[
     <section aria-labelledby="papers" className="mt-8">
       <h2 id="papers">{wanted.length === 1 ? "One paper to send" : `${wanted.length} papers to send`}</h2>
       <p className="mt-1 max-w-[62ch] text-soft">
-        This prototype takes no real papers. It makes each one up, with the name from your application, and an AI reads it when it arrives. Send one with a mistake in it to see
+        This prototype takes no real papers. It makes each one up, with the name on your file, and an AI reads it when it arrives. Send one with a mistake in it to see
         who notices.
       </p>
       {wanted.length > 1 && (

@@ -111,6 +111,11 @@ export const ownerLine = (owner: Owned) => `${owner.name}, ${owner.share}%`;
 export const NOBODY_OWNS = "Nobody owns 5 percent or more.";
 export const facilityAnswerLine = (question: FacilityQuestion, yes: FacilityForm["yes"]) => asked(FACILITY_QUESTIONS, question, yes);
 
+const details = (what: string | undefined) => (what ? [`    Details: ${what}`] : []);
+/** Every question with its answer, and what the person wrote about a yes. */
+export const questionLines = (yes: Form["yes"]) => QUESTIONS.flatMap(({ answer }) => [answerLine(answer, yes), ...details(yes[answer])]);
+export const facilityQuestionLines = (yes: FacilityForm["yes"]) => FACILITY_QUESTIONS.flatMap(({ answer }) => [facilityAnswerLine(answer, yes), ...details(yes[answer])]);
+
 export function printForm(form: Form): string {
   return [
     "APPLICATION FOR NETWORK PARTICIPATION",
@@ -125,7 +130,7 @@ export function printForm(form: Form): string {
     ...form.jobs.map(jobLine),
     "",
     "SECTION 3. QUESTIONS",
-    ...QUESTIONS.flatMap(({ answer }) => [answerLine(answer, form.yes), ...(form.yes[answer] ? [`    Details: ${form.yes[answer]}`] : [])]),
+    ...questionLines(form.yes),
     "",
     "SECTION 4. COMMENTS",
     form.comments || "None.",
@@ -154,7 +159,7 @@ export function printFacilityForm(form: FacilityForm): string {
     ...(form.owners.length > 0 ? form.owners.map((owner, i) => `  ${i + 1}. ${ownerLine(owner)}`) : [`  ${NOBODY_OWNS}`]),
     "",
     "SECTION 3. QUESTIONS",
-    ...FACILITY_QUESTIONS.flatMap(({ answer }) => [facilityAnswerLine(answer, form.yes), ...(form.yes[answer] ? [`    Details: ${form.yes[answer]}`] : [])]),
+    ...facilityQuestionLines(form.yes),
     "",
     "SECTION 4. STATEMENT",
     form.statement,

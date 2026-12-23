@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { BOXES } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { readersFor } from "@/extraction/readers";
 import * as again from "@/server/again";
@@ -21,6 +22,7 @@ import * as lessons from "@/server/lessons";
 import * as papers from "@/server/papers";
 import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
+import * as reviews from "@/server/sign-review";
 import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
@@ -267,6 +269,17 @@ export async function applyAgain(_: FormState, form: FormData): Promise<FormStat
   redirect(`/cases/${result.caseId}`);
 }
 
+/** The full review of somebody who is in the network, from the page of the provider. */
+export async function signReview(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, typedName: short, agreed: short, shown: short, password: typed.max(5000) });
+  const answers = read(form, Object.fromEntries(BOXES.map((box) => [box, text])));
+  if (!input || !answers) return UNREADABLE;
+  const session = await getSession();
+  const signer = session.owned ? await again.confirmPassword(await getDesk(), input.password) : null;
+  if (signer && !signer.ok) return signer;
+  return finish(reviews.signReview(session, input.caseId, { ...input, typed: answers as Record<string, string>, agreed: input.agreed === "yes" }, signer));
+}
+
 export async function askColleague(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id, lineId: id, to: id, question: text });
   if (!input) return { ok: false, error: "Choose who to ask." };
@@ -299,7 +312,7 @@ export async function decide(_: FormState, form: FormData): Promise<FormState> {
     fingerprint: id,
     outcome: z.enum(["approved", "declined"]),
     reason: text,
-    grounds: z.union([z.literal("").transform(() => null), z.enum(["excluded", "license", "conduct", "standards", "board_certification_only"])]),
+    grounds: z.union([z.literal("").transform(() => null), z.enum(["excluded", "license", "conduct", "standards", "unfinished", "board_certification_only"])]),
     reviewInMonths: count,
     votesFor: count,
     votesAgainst: count,

@@ -3,10 +3,11 @@ import { couldBeReal } from "@/domain/application";
 import type { Location, Organization, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";
+import { CASES, MEMBERS } from "./world";
 
 /**
- * Papers for somebody who applied on this site. Nobody can send their own here, so the app makes one up that fits their
- * application. The simulated sources go by the same facts, so a right copy passes and one with a mistake does not.
+ * Papers for somebody who applied on this site, or who is in the network without a file here. Nobody can send their own,
+ * so the app makes one up that fits what the plan has about them. The simulated sources go by the same facts, so a right copy passes and one with a mistake does not.
  *
  * Everything follows from the NPI number and the application, and the days are fixed. A source that is asked a month
  * later has to say the same as the paper from before.
@@ -17,6 +18,11 @@ const KEY = "application-";
 export const newKey = (random: string) => `${KEY}${random}`;
 /** Did they apply here? Then nothing on their file was prepared, and every paper is made up when it is sent. */
 export const appliedHere = (subject: Pick<Subject, "id">) => subject.id.startsWith(KEY);
+
+const PREPARED = new Set(CASES.map((one) => one.subject.id));
+const FROM_OLD_RECORDS = new Set(MEMBERS.map((one) => one.subject.id).filter((id) => !PREPARED.has(id)));
+/** They applied here, or they are in the network from the plan's old records and have no file. */
+export const nothingPrepared = (subject: Pick<Subject, "id">) => appliedHere(subject) || FROM_OLD_RECORDS.has(subject.id);
 
 /** What to send: a copy that is right, or one with a mistake for the plan to find. */
 export type Copy = "right" | "wrong";
@@ -31,7 +37,7 @@ const ENDS = { license: "2027-12-31", insurance: "2027-07-01", stateDrugs: "2027
 
 /** Null when no such paper exists, or when one would be about a person or an organization that can be real. */
 export function madeUpPaper(subject: Subject, requirementId: string, target: string | null, copy: Copy): MadeUp | null {
-  if (!appliedHere(subject) || couldBeReal(subject.npi)) return null;
+  if (!nothingPrepared(subject) || couldBeReal(subject.npi)) return null;
   const place = subject.locations.find((l) => l.id === target) ?? null;
   const common = { key: `made-up/${requirementId}`, receivedOn: "", target };
   const make = subject.kind === "practitioner" ? forPerson(subject, place) : forOrganization(subject, place);

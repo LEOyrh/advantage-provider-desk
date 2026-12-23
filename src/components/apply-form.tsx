@@ -105,7 +105,7 @@ export interface Ask {
 
 const YES_NO = { yes: "Yes", no: "No" };
 
-function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off", wrong, right, caution }: Ask & Seen) {
+export function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off", wrong, right, caution }: Ask & Seen) {
   const id = useId();
   const [digits, setDigits] = useState(kind === "digits" ? value.length : 0);
   const about = `${id}${name}-hint ${id}${name}-wrong ${id}${name}-caution`;
@@ -375,10 +375,12 @@ interface SignFormProps {
   signer: string;
   /** Filled in for someone who looks around without an account of their own. Not asked for at all on the sample files, where nobody has one. */
   password: string | null | "not asked";
+  /** For a form with questions of its own above the signature. True keeps it from being sent. It says itself what is wrong. */
+  stopsAt?: (data: FormData) => boolean;
   children: ReactNode;
 }
 
-export function SignForm({ action, shown, agrees, signer, password, children }: SignFormProps) {
+export function SignForm({ action, shown, agrees, signer, password, stopsAt, children }: SignFormProps) {
   const [state, run, pending] = useActionState(action, null);
   const [name, setName] = useState("");
   const [visible, setVisible] = useState(false);
@@ -390,7 +392,7 @@ export function SignForm({ action, shown, agrees, signer, password, children }: 
   const matches = sameName(name, signer);
   const nameWrong = found.typedName ?? (left && name.trim() && !matches ? `Your form says ${signer}. Type it like that.` : undefined);
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    form.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-wrong=true]")?.focus();
   }, [found]);
   const check = (event: FormEvent<HTMLFormElement>) => {
     const data = new FormData(event.currentTarget);
@@ -398,8 +400,9 @@ export function SignForm({ action, shown, agrees, signer, password, children }: 
     if (!data.has("agreed")) wrong.agreed = "Tick this first. It says that you agree to sign here.";
     if (!matches) wrong.typedName = name.trim() ? `Your form says ${signer}. Type it like that.` : "Type your name.";
     if (password !== "not asked" && !data.get("password")) wrong.password = "Type your password.";
+    const stopped = stopsAt?.(data) ?? false;
     setFound(wrong);
-    if (Object.keys(wrong).length > 0) event.preventDefault();
+    if (stopped || Object.keys(wrong).length > 0) event.preventDefault();
   };
   const settle = (key: keyof typeof found) => found[key] && setFound((before) => ({ ...before, [key]: undefined }));
   return (

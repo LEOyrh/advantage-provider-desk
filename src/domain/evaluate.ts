@@ -101,6 +101,8 @@ export interface Evaluation {
   clock: Clock | null;
   goodUntil: { on: string; line: string } | null;
   progress: { done: number; total: number };
+  /** The last full review has run out, and something they were asked for in time never came. */
+  unfinished: boolean;
   decision: Decision | null;
 }
 
@@ -183,6 +185,7 @@ export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {})
     clock: file.decision ? null : clockFor(file, lines, today),
     goodUntil: aging[0] ?? null,
     progress: { done, total: lines.length },
+    unfinished: stage !== "decided" && stage !== "ready" && isUnfinished(file, lines, today),
     decision: file.decision,
   };
 }
@@ -629,6 +632,8 @@ function checkDocument({ file, requirement, documents, value, readings, location
         const said = readings.find((r) => r.field === field && r.value.toLowerCase() === "yes");
         if (said) add("declared", `The applicant reports ${what}`, `The application says: "${said.quote}" What they wrote about it is on the form.`);
       }
+      const changes = value("changes");
+      if (changes) add("changed", "Something has changed", `They wrote: "${changes}" Say what was done about it.`);
       if (subject.kind === "organization") {
         const named = readings.filter((r) => r.field === "owner");
         const listed = named.flatMap((r) => readOwner(r.value) ?? []);
@@ -844,23 +849,29 @@ function goodUntil(requirement: Requirement, check: SourceCheck | null, signedOn
   return until >= today ? until : null;
 }
 
+/** Only what they were asked for counts, and only once the day to send it has passed. A slow plan is not their fault. */
+const isUnfinished = (file: CaseFile, lines: Line[], today: string) =>
+  file.record.dueOn !== undefined &&
+  file.record.dueOn <= today &&
+  lines.some((line) => line.state === "with_applicant" && openRequest(file, line.requirement.id, line.target)!.dueOn < today);
+
 function clockFor(file: CaseFile, lines: Line[], today: string): Clock | null {
   if (file.record.reason === "monitoring") return null;
-  const { receivedOn } = file.record;
+  const { receivedOn, dueOn: endsOn } = file.record;
   const clock = (label: string, dueOn: string): Clock => ({ label, dueOn, daysLeft: daysBetween(today, dueOn) });
-  const whole = clock("Finish the whole file", addDays(receivedOn, CLOCK.whole));
+  const whole = endsOn ? clock("Finish the review", endsOn) : clock("Finish the whole file", addDays(receivedOn, CLOCK.whole));
 
-  if (lines.some((line) => line.state === "ask_applicant")) return clock("Tell the applicant what is missing", addDays(receivedOn, CLOCK.tellApplicant));
-  if (lines.some((line) => line.state === "with_applicant")) return whole;
+  if (!endsOn && lines.some((line) => line.state === "ask_applicant")) return clock("Tell the applicant what is missing", addDays(receivedOn, CLOCK.tellApplicant));
+  if (lines.some((line) => line.state === "with_applicant" || line.state === "ask_applicant")) return whole;
 
   const completeOn = file.documents.map((d) => d.receivedOn).sort().at(-1) ?? receivedOn;
-  if (lines.some((line) => line.source && !line.check)) return clock("Start every source check", addDays(completeOn, CLOCK.startChecks));
+  if (lines.some((line) => line.source && !line.check)) return sooner(clock("Start every source check", addDays(completeOn, CLOCK.startChecks)), whole);
 
   // The first answer on each line. Asking a source again must not buy anyone more time.
   const answeredOn = lines.flatMap((line) => line.tries.find((c) => c.outcome === "answered")?.checkedOn ?? []).sort().at(-1);
-  const decide = clock("Decide", addDays(answeredOn ?? completeOn, CLOCK.decideClean));
-  return decide.dueOn < whole.dueOn ? decide : whole;
+  return sooner(clock("Decide", addDays(answeredOn ?? completeOn, CLOCK.decideClean)), whole);
 }
+const sooner = (a: Clock, b: Clock) => (a.dueOn < b.dueOn ? a : b);
 
 /** Everyone who had a hand in the file. None of them may decide it. */
 export function peopleWhoWorkedOn(file: CaseFile): Set<string> {

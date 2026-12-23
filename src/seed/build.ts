@@ -77,7 +77,7 @@ export const canAskAgain = (line: Line) =>
 
 export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[] } {
   const file: CaseFile = {
-    record: { id: seed.id, reason: seed.reason, receivedOn: seed.receivedOn, assignedTo: seed.assignedTo, subject: seed.subject },
+    record: { id: seed.id, reason: seed.reason, receivedOn: seed.receivedOn, assignedTo: seed.assignedTo, subject: seed.subject, ...(seed.dueOn && { dueOn: seed.dueOn }) },
     documents: seed.papers.map(toDocument),
     readings: seed.papers.flatMap(readPaper),
     checks: [],

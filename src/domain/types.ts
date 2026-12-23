@@ -104,6 +104,8 @@ export interface CaseRecord {
   subject: Subject;
   /** The decided file they applied with before, for a new application after a no. */
   follows?: string;
+  /** For a full review: the day the last one runs out. */
+  dueOn?: string;
 }
 
 export type DocumentKind =
@@ -231,6 +233,7 @@ export type FindingKind =
   | "not_disclosed"
   | "disclosed"
   | "declared"
+  | "changed"
   | "claims_history"
   | "possible_match"
   | "license_exemption"
@@ -278,7 +281,7 @@ export interface Escalation {
   reply: { kind: "answered" | "taken_back"; says: string | null; by: string; on: string } | null;
 }
 
-export type Grounds = "excluded" | "license" | "conduct" | "standards" | "board_certification_only";
+export type Grounds = "excluded" | "license" | "conduct" | "standards" | "unfinished" | "board_certification_only";
 
 export interface Decision {
   outcome: "approved" | "declined";

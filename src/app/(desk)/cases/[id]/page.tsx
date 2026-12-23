@@ -20,11 +20,13 @@ import { LINE_STATES, due, fullName, lineName, reasonOf, what } from "@/domain/d
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { waitsFor } from "@/domain/remedy";
+import { profileOf, reviewStatement, waitsForSignature } from "@/domain/review";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
 import { noteLook } from "@/server/access";
 import { trialPassword } from "@/server/accounts";
 import { againMark, formOn, membershipOf, otherFiles, whyNotAgain } from "@/server/again";
+import { reviewMark } from "@/server/sign-review";
 import { currentAccount, getDesk } from "@/server/desk";
 import { loadToldAbout } from "@/server/notices";
 import { getSession } from "@/server/session";
@@ -51,6 +53,9 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
     const form = file.decision ? formOn(evaluate(file, file.decision.decidedOn)) : null;
     const account = owned ? await currentAccount() : null;
     const next = others.find((one) => one.follows === id);
+    const { subject, dueOn } = file.record;
+    const password = account ? trialPassword((await getDesk()).secret, account) : ("not asked" as const);
+    const { says, agrees } = reviewStatement(subject.kind === "organization");
     return (
       <ApplicantView
         file={file}
@@ -59,8 +64,11 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
         since={{ endedOn: member?.endedOn ?? null, appliedAgainOn: next?.receivedOn ?? null }}
         again={
           form && whyNotAgain(file, form, others, member) === null
-            ? { form, signer: person.name, shown: againMark(form), password: account ? trialPassword((await getDesk()).secret, account) : "not asked" }
+            ? { form, signer: person.name, shown: againMark(form), password }
             : null
+        }
+        review={
+          dueOn && waitsForSignature(file, state) ? { kind: subject.kind, profile: profileOf(subject), dueOn, today, signer: subject.name, says, agrees, shown: reviewMark(subject), password } : null
         }
       />
     );
@@ -79,7 +87,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   return (
     <>
       <p className="text-soft">
-        {reasonOf(file.record)}, {reason === "monitoring" ? "opened" : "received"} {longDate(receivedOn)}
+        {reasonOf(file.record)}, {reason === "monitoring" || waitsForSignature(file, state) ? "opened" : "received"} {longDate(receivedOn)}
       </p>
       <h1 className="mt-1">
         <Link href={`/network/${subject.id}`} className="text-ink no-underline hover:underline">
@@ -158,6 +166,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
                 chair={person.role === "committee_chair"}
                 monitoring={reason === "monitoring"}
                 barred={state.barred[0] ?? null}
+                unfinished={state.unfinished ? longDate(file.record.dueOn!) : null}
                 reviewers={people.filter((p) => canCheckFairness(p, person, worked)).map(({ id, name }) => ({ id, name }))}
                 signer={person.name}
               />

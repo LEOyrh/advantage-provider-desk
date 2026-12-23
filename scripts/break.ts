@@ -236,8 +236,8 @@ const BREAKS: Break[] = [
     ["trust a value from a paper because the AI says so", "checkReadings(kind, body, await reader.read(kind, body))", "checkReadings(kind, body, await reader.read(kind, body)).map((one) => ({ ...one, grounded: true }))"],
   ]),
   ...inFile("src/seed/made-up.ts", [
-    ["make a paper up about somebody who can be real", "if (!appliedHere(subject) || couldBeReal(subject.npi)) return null;", "if (!appliedHere(subject)) return null;"],
-    ["make papers up for a file that has its own", "if (!appliedHere(subject) || couldBeReal(subject.npi)) return null;", "if (couldBeReal(subject.npi)) return null;"],
+    ["make a paper up about somebody who can be real", "if (!nothingPrepared(subject) || couldBeReal(subject.npi)) return null;", "if (!nothingPrepared(subject)) return null;"],
+    ["make papers up for a file that has its own", "if (!nothingPrepared(subject) || couldBeReal(subject.npi)) return null;", "if (couldBeReal(subject.npi)) return null;"],
     ["give every place of a facility the same license", "`FA-DEMO-${npi.slice(-4)}${nth}`", "`FA-DEMO-${npi.slice(-4)}1`"],
     ["send a good copy for one with a mistake", "String((Number(digit) + 1) % 10)", "digit"],
   ]),

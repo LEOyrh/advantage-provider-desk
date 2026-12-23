@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { SourceAnswer, SourceId, Subject } from "@/domain/types";
-import { appliedHere, madeUpPaper } from "@/seed/made-up";
+import { madeUpPaper, nothingPrepared } from "@/seed/made-up";
 import { ALL_PAPERS, CASES } from "@/seed/world";
 
 /**
@@ -69,7 +69,7 @@ const SPECIAL: Record<string, (question: Question) => Reply | null> = {
           answer: {
             found: true,
             name: "Lena Hartwell",
-            number: "OK-DEMO-18093",
+            number: "OK-DEMO-00078",
             status: "Suspended",
             detail: "Emergency suspension on December 15, 2026, while the board investigates prescribing.",
           },
@@ -117,7 +117,7 @@ function ordinaryAnswer(question: Question): SourceAnswer {
   }
   if (requirementId === "identity" || requirementId === "facility_identity") return { found: true, name: subject.name, number: subject.npi, status: "Active" };
 
-  const truth = (appliedHere(subject) ? madeUpPaper(subject, requirementId, target, "right")?.paper : paperFor(source, requirementId, subject.id, target))?.truth;
+  const truth = (nothingPrepared(subject) ? madeUpPaper(subject, requirementId, target, "right")?.paper : paperFor(source, requirementId, subject.id, target))?.truth;
   const text = (field: string) => (typeof truth?.[field] === "string" ? (truth[field] as string) : undefined);
   return {
     found: true,

@@ -53,7 +53,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
-export const RULES_VERSION = "2026-12-23.5";
+export const RULES_VERSION = "2026-12-23.6";
 
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
@@ -583,6 +583,7 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   not_disclosed: ["for_committee"],
   disclosed: ["for_committee"],
   declared: ["for_committee"],
+  changed: ["explained", "for_committee"],
   claims_history: ["for_committee"],
   possible_match: ["not_the_same_person", "same_person"],
   license_exemption: ["accepted_alternative", "for_committee"],

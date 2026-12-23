@@ -40,6 +40,7 @@ export const GROUNDS_NAMES: Record<Grounds, string> = {
   license: "No license in effect",
   conduct: "Professional conduct",
   standards: "Does not meet the plan's standards",
+  unfinished: "The full review was not finished in time",
   board_certification_only: "No board certification, and nothing else",
 };
 
@@ -58,6 +59,7 @@ export function nextSteps(state: Evaluation): string[] {
   const down = state.lines.filter((line) => line.state === "check" && line.findings.some((f) => f.kind === "source_down")).length;
   const asked = state.lines.filter((line) => line.escalation).length;
   const steps = [
+    state.unfinished && "Not finished in time, so the committee can end it",
     count("ask_applicant") && `Ask for ${plural(count("ask_applicant"), "document")}`,
     count("read") && `Read ${plural(count("read"), "value")} by hand`,
     down && `Try ${plural(down, "source")} again`,

@@ -205,14 +205,14 @@ function line(text: string, empty: string): string | null {
   return ssn(text);
 }
 
-function note(text: string, empty: string): string | null {
+export function note(text: string, empty: string): string | null {
   if (text.trim().length < 15) return empty;
   if (text.length > LONGEST.note) return `Use at most ${LONGEST.note} characters.`;
   return ssn(text);
 }
 
 const ssn = (text: string) => (hasSsn(text) ? "This looks like a Social Security number. We never need one here, so leave it out." : null);
-const yesNo = (value: string) => (value === "yes" || value === "no" ? null : "Choose yes or no.");
+export const yesNo = (value: string) => (value === "yes" || value === "no" ? null : "Choose yes or no.");
 const isMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 
 /** As the rules read a job, and as the reading of a typed application stores it. */

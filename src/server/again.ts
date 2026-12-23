@@ -12,6 +12,7 @@ import { sha256 } from "@/domain/hash";
 import type { CaseDocument, CaseFile, CaseReason, Reading } from "@/domain/types";
 import { checkPassword, emailMark, findAccount, stillSignedIn, writeEvent, type Account, type Desk as AccountDesk } from "./accounts";
 import { MOST, keepSignature } from "./applications";
+import { takeAlong } from "./carry";
 import { must, onFile, safeText, type Context, type Result } from "./commands";
 import { tellNews } from "./notices";
 
@@ -48,11 +49,14 @@ export const formOn = (state: Evaluation): CaseDocument | null => state.lines.fi
 export function whyNotAgain(file: CaseFile, form: CaseDocument | null, others: OtherFile[], member: Pick<Membership, "status"> | null): string | null {
   if (!file.decision) return "This file is still open.";
   if (!form) return "There is no application on this file.";
+  if (file.record.subject.kind === "practitioner" && !file.readings.some((r) => r.documentId === form.id && r.field === "job")) return "A full review does not ask about earlier jobs, so it cannot stand in for an application.";
   if (others.some((one) => one.follows === file.record.id)) return "There is a newer application already.";
   if (member?.status === "active") return "They are in the network.";
   if (others.some((one) => one.outcome === null)) return "Another file about them is still open.";
   return null;
 }
+
+const NOTHING = "Nothing.";
 
 /** What they saw when they signed. If it changes in the meantime, the mark no longer fits. */
 export const againMark = (form: CaseDocument) => sha256([form.id, form.body]);
@@ -80,27 +84,23 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningAga
     must(input.agreed, "Tick the box first. It says that you agree to sign here.");
     const { name } = ctx.person;
     must(sameName(input.typedName, name), `Type your name as it is on the application: ${name}.`);
-    const changed = input.changed.trim() ? safeText(input.changed, 5, "What has changed") : "Nothing.";
+    const changed = input.changed.trim() ? safeText(input.changed, 5, "What has changed") : NOTHING;
+    const changedLine = `What has changed since then: ${changed}`;
 
     const { subject, assignedTo } = file.record;
     const statement = againStatement(subject.kind === "organization");
-    const body = [form!.body.trimEnd(), "", "SIGNED AGAIN", `What has changed since then: ${changed}`, `${statement.says} ${statement.agrees}`, `Signed: ${name}`, dateLine(today)].join("\n");
+    const body = [form!.body.trimEnd(), "", "SIGNED AGAIN", changedLine, `${statement.says} ${statement.agrees}`, `Signed: ${name}`, dateLine(today)].join("\n");
     await insert(tx, "credential_case", [rows.caseRow(ws, { id, reason: "initial", receivedOn: today, assignedTo, subject, follows: caseId })]);
     await insert(tx, "person", [rows.personRow(ws, { id, name, role: "applicant", caseId: id })]);
 
-    const papers = [...new Set(then!.lines.flatMap((line) => line.documents))].map((document) => ({
-      from: document.id,
-      document: { ...document, id: `${id}-${randomUUID().slice(0, 8)}`, requestId: null, ...(document === form && { body, receivedOn: today }) },
-    }));
-    await insert(tx, "document", papers.map(({ document }) => rows.documentRow(ws, id, document)));
-    const readings = papers.flatMap(({ from, document }) =>
-      file.readings
-        .filter((r) => r.documentId === from && !(from === form!.id && r.field === "attestation_date"))
-        .map((r): Reading => ({ ...r, id: randomUUID(), documentId: document.id, reader: r.reader === caseId ? id : r.reader })),
-    );
-    const signedOn = { field: "attestation_date", value: today, quote: dateLine(today) };
-    const signed = papers.find(({ from }) => from === form!.id)!.document;
-    readings.push({ ...signedOn, id: randomUUID(), documentId: signed.id, readBy: "person", reader: id, grounded: isGrounded(body, signedOn) });
+    const papers = [...new Set(then!.lines.flatMap((line) => line.documents))];
+    const along = takeAlong(file, papers, id);
+    const signed = along.copyOf.get(form!.id)!;
+    await insert(tx, "document", along.documents.map((document) => rows.documentRow(ws, id, document.id === signed ? { ...document, body, receivedOn: today } : document)));
+    // The day of the signature is today, and what has changed is what they say today.
+    const readings = along.readings.filter((r) => !(r.documentId === signed && ["attestation_date", "changes"].includes(r.field)));
+    const said = [{ field: "attestation_date", value: today, quote: dateLine(today) }, ...(changed === NOTHING ? [] : [{ field: "changes", value: changed, quote: changedLine }])];
+    readings.push(...said.map((one): Reading => ({ ...one, id: randomUUID(), documentId: signed, readBy: "person", reader: id, grounded: isGrounded(body, one) })));
     await insert(tx, "reading", readings.map((r) => rows.readingRow(ws, id, r)));
 
     const at = ctx.now.toISOString();

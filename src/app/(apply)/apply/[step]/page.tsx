@@ -5,12 +5,12 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { FormSoFar, listed } from "@/components/answers";
 import { ListForm, QuestionForm, StepForm } from "@/components/apply-form";
+import { HELD, WORDS, askedAs } from "@/components/questions";
 import { getDb } from "@/db/client";
 import {
   LISTS, OWNER_FROM, PROFESSIONS, STEPS, aboutWhom, couldBeReal, gapText, gapsIn, isDone, itemText, sharesOf, stepsFor, type Answers, type Item, type ListStep, type StepId,
 } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
-import { FACILITY_QUESTIONS, QUESTIONS, type FacilityQuestion, type Question } from "@/domain/form";
 import { FACILITY_TYPES, PLAN } from "@/domain/policy";
 import { PART } from "@/domain/typed";
 import { loadDraft, type Draft } from "@/server/applications";
@@ -75,25 +75,6 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
   );
 }
 
-const HELD = "A yes does not decide anything by itself. A committee of clinicians reads what you write.";
-
-/** Which question a step asks, what to say before it, and what to ask after a yes. */
-const YES_NO: Partial<Record<StepId, { question: Question | FacilityQuestion; help: string; after?: { label: string; hint: string } }>> = {
-  board: { question: "boardCertified", help: "Many good clinicians are not. In Oklahoma a plan may not turn you down for that alone." },
-  controlled: { question: "controlledDrugs", help: "If you do, we will ask you for your DEA certificate and your Oklahoma registration." },
-  discipline: { question: "discipline", help: `${HELD} A plan asks the boards too, so an old case is better told here.`, after: { label: "What happened?", hint: "One or two sentences. What it was, when, and which board." } },
-  privileges: { question: "privileges", help: HELD, after: { label: "What happened?", hint: "One or two sentences. What it was, when, and where." } },
-  felony: { question: "felony", help: HELD, after: { label: "What was it for?", hint: "One or two sentences. What it was for, when, and in which state." } },
-  limits: { question: "limits", help: "We ask so that you can get what you need. Please do not write a diagnosis.", after: { label: "What do you need to work safely?", hint: "For example, no night shifts, or a stool in the exam room." } },
-  drugs: { question: "drugs", help: HELD, after: { label: "What should the plan know?", hint: "For example, that you are in a treatment program." } },
-  agencies: {
-    question: "agencyAction",
-    help: `${HELD} Most hospitals have had a finding at some time.`,
-    after: { label: "What happened?", hint: "One or two sentences. What it was, when, which agency, and how it ended." },
-  },
-  barred: { question: "barred", help: HELD, after: { label: "What happened?", hint: "One or two sentences. Who it was, for what, and when." } },
-};
-
 /** What a list asks for. */
 const LIST: Record<ListStep, { title: string; help: string }> = {
   work: { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: "Add one job at a time, in any order. The month and year are enough." },
@@ -103,13 +84,13 @@ const LIST: Record<ListStep, { title: string; help: string }> = {
 
 function ask(step: StepId, draft: Draft, today: string, invited: boolean): { title: string; help: ReactNode; body: ReactNode } {
   const a = draft.answers;
-  const yesNo = YES_NO[step];
-  if (yesNo) {
-    const { question, help, after } = yesNo;
+  const words = WORDS[step];
+  if (words) {
+    const { question, held, help, after } = words;
     const note = `${question}Note` as keyof Answers;
     return {
-      title: [...QUESTIONS, ...FACILITY_QUESTIONS].find((q) => q.answer === question)!.text,
-      help: <p>{help}</p>,
+      title: askedAs(question),
+      help: <p>{[held && HELD, help].filter(Boolean).join(" ")}</p>,
       body: <QuestionForm key={`${step} ${a[question]} ${a[note]}`} action={saveAnswers} step={step} today={today} name={question} value={a[question]} after={after && { ...after, name: note, value: String(a[note]) }} />,
     };
   }

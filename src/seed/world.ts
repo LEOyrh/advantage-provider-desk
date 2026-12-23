@@ -258,6 +258,8 @@ export interface SeedCase {
   id: string;
   reason: CaseReason;
   receivedOn: string;
+  /** For a full review: the day the last one runs out. */
+  dueOn?: string;
   assignedTo: "nora" | "ike";
   subject: Subject;
   /** One line for the landing page and the README. */
@@ -489,6 +491,7 @@ Renata Kessler-Boyd, MD`,
     id: "calloway",
     reason: "recredentialing",
     receivedOn: "2026-12-02",
+    dueOn: "2027-02-04",
     assignedTo: "ike",
     subject: CALLOWAY,
     shows: "Shares a name with someone on the federal exclusion list.",
