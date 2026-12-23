@@ -247,8 +247,8 @@ describe("every short history of a license", () => {
       const { lines, findings } = evaluate(file(doctor, checked(story, apart)), day(story.length - 1, apart));
       // While it is suspended, or somebody still has to look, there is nothing else to weigh.
       if (["check", "confirm"].includes(lines[0].state) || findings.some((f) => f.kind === "not_in_effect" || f.kind === "hands_differ" || f.kind === "second_look")) return [];
-      const missing = [...(stopped(story) ? ["suspended"] : []), ...(story.includes("on probation") ? ["on probation"] : [])].filter((status) => !findings.some((f) => f.kind === "board_action" && f.title.includes(status)));
-      return missing.map((status) => `${story.join(", ")}: nothing about ${status}`);
+      const missing = [...(stopped(story) ? ["suspended"] : []), ...(story.includes("on probation") ? ["on probation"] : [])].filter((status) => findings.filter((f) => f.kind === "board_action" && f.title.includes(status)).length !== 1);
+      return missing.map((status) => `${story.join(", ")}: not once about ${status}`);
     });
     expect(wrong.slice(0, 5)).toEqual([]);
   });

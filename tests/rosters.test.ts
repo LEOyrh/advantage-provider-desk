@@ -429,6 +429,11 @@ describe("somebody on the list is excluded from federal health programs", () => 
         expect(await barred()).toEqual([]);
         expect(await at("persimmon", "Marisol Vega")).toMatchObject({ standing: "held", may: false, held: { confirmed: false } });
       });
+      it("goes on until then also when the list has lost the name again", async () => {
+        list.names.clear();
+        ok(await cmd.runMonthly(as("ruth", "2027-03-28")));
+        expect(await at("persimmon", "Marisol Vega")).toMatchObject({ standing: "held", may: false, held: { confirmed: false } });
+      });
       it("lets them go on when it is somebody else", async () => {
         ok(await compare("not_the_same_person"));
         expect(await barred()).toEqual([]);
