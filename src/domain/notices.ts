@@ -72,7 +72,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   const added = <T extends { id: string }>(rows: T[], old: T[] = []) => rows.filter((row) => !old.some((o) => o.id === row.id));
 
   if (!before) {
-    tell(applicant, "signed", id, "Your application is in. There is nothing else to do right now.");
+    tell(applicant, "signed", id, "Your application is in. Your file shows what comes next.");
     tell([assignedTo], "signed", id, `${subject.name} sent an application. The file is yours.`);
   }
 
