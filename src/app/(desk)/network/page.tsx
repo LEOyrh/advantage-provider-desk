@@ -7,7 +7,7 @@ import { dayIn, longDate } from "@/domain/dates";
 import { fullName, what } from "@/domain/describe";
 import type { Colleague } from "@/domain/roster";
 import type { Location, Subject } from "@/domain/types";
-import { loadColleagues } from "@/server/rosters";
+import { loadColleagues } from "@/server/colleagues";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Network" };

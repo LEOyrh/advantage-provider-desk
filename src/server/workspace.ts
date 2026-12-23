@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
+import { loadRoster } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays } from "@/domain/dates";
@@ -10,7 +11,14 @@ import { monthlyQuestions } from "@/domain/monitor";
 import { newsOn, remindersOn } from "@/domain/notices";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
+import { feedRows, receiptsOf } from "@/seed/feed";
 import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE, ROSTERS } from "@/seed/world";
+
+/** Every desk has a directory of its own and a claims system of its own to talk to. */
+async function openFeed(tx: Db, ws: string, receipts = 0) {
+  await insert(tx, "feed", [{ workspace_id: ws, directory_id: randomUUID() }]);
+  await insert(tx, "claims_system", [{ workspace_id: ws, answers: true, receipts }]);
+}
 
 /** Each visitor gets a private copy of the sample files, so nobody sees or changes anyone else's. */
 
@@ -73,6 +81,16 @@ export async function createWorkspace(db: Db, openedFrom: string | null, lookups
         results: asked,
       },
     ]);
+    const feed = feedRows(ws, {
+      subjects,
+      memberships: MEMBERS.map((m) => ({ providerId: m.subject.id, status: "active" as const, since: m.since, nextReviewOn: m.nextReviewOn, endedOn: null })),
+      moments: built.map(({ file }) => ({ file, state: evaluate(file, DEMO_DATE) })),
+      roster: await loadRoster(tx, ws),
+      on: lastRun,
+    });
+    await openFeed(tx, ws, receiptsOf(feed));
+    for (const [table, list] of feed) await insert(tx, table, list);
+
     const invited = INVITED.map((person) => ({ person, id: randomUUID() }));
     await insert(tx, "invitation", invited.map(({ person, id }) => rows.invitedRow(ws, id, person)));
     await insert(tx, "invitation_progress", invited.flatMap(({ person, id }) => rows.progressRows(ws, id, person)));
@@ -154,6 +172,7 @@ export async function deskOf(tx: Db, accountId: string): Promise<string> {
   const ws = randomUUID();
   await tx.query("insert into credentialing.workspace (id, account_id) values ($1, $2)", [ws, accountId]);
   await insert(tx, "person", PEOPLE.filter((person) => person.role !== "applicant").map((person) => rows.personRow(ws, person)));
+  await openFeed(tx, ws);
   return ws;
 }
 

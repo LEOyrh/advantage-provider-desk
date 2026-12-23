@@ -16,6 +16,7 @@ import type {
   Staff,
   Subject,
 } from "@/domain/types";
+import type { Entry, Listing, Place } from "@/domain/feed";
 import type { RosterLine, StaffAnswer } from "@/domain/roster";
 import type { Db } from "./client";
 
@@ -192,6 +193,45 @@ export async function loadMemberships(db: Db, ws: string): Promise<Membership[]>
     [ws],
   );
 }
+
+/** Every place on this desk, with an empty street, ZIP code and phone number where nobody has written them down. */
+export async function loadPlaces(db: Db, ws: string): Promise<Map<string, Place>> {
+  const places = await db.query<Place>(
+    `select l.id, l.name, l.city, l.state, coalesce(c.street, '') as street, coalesce(c.zip, '') as zip, coalesce(c.phone, '') as phone
+     from ${S}.location l left join ${S}.place_contact c on c.workspace_id = l.workspace_id and c.location_id = l.id where l.workspace_id = $1 order by l.name`,
+    [ws],
+  );
+  return new Map(places.map((place) => [place.id, place]));
+}
+
+export async function loadListings(db: Db, ws: string): Promise<Map<string, Listing>> {
+  const listings = await db.query<Listing & { id: string }>(`select provider_id as id, accepting, languages, sex from ${S}.listing where workspace_id = $1`, [ws]);
+  return new Map(listings.map(({ id, ...listing }) => [id, listing]));
+}
+
+/** One thing that the directory and claims were told. */
+export interface Change {
+  id: string;
+  /** Later changes have higher numbers. */
+  seq: number;
+  entry: Entry;
+  caseId: string | null;
+  madeOn: string;
+  claims: "not_needed" | "waiting" | "taken" | "refused" | "replaced";
+  tries: number;
+  /** What claims said when it did not take it. */
+  answer: string | null;
+  receipt: string | null;
+}
+const CHANGE = `id, seq::int as seq, entry, case_id as "caseId", made_on::text as "madeOn", claims, tries, answer, receipt`;
+
+/** The last one for each provider at each place. That is what both systems go by. */
+export const loadLastChanges = (db: Db, ws: string): Promise<Change[]> =>
+  db.query<Change>(`select distinct on (npi, location_id) ${CHANGE} from ${S}.network_change where workspace_id = $1 order by npi, location_id, seq desc`, [ws]);
+
+/** Newest first, of the whole desk or because of one file. */
+export const loadChanges = (db: Db, ws: string, limit: number, caseId: string | null = null): Promise<Change[]> =>
+  db.query<Change>(`select ${CHANGE} from ${S}.network_change where workspace_id = $1 and ($3::text is null or case_id = $3::text) order by seq desc limit $2`, [ws, limit, caseId]);
 
 export interface MonitoringResult {
   providerId: string;

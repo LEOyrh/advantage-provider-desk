@@ -14,6 +14,7 @@ import type {
 } from "@/domain/types";
 import { addDays, dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
+import type { Entry } from "@/domain/feed";
 import type { Notice } from "@/domain/notices";
 import type { WorksAs } from "@/domain/roster";
 import type { Invited } from "@/seed/world";
@@ -23,7 +24,8 @@ import type { Db, Row } from "./client";
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step" | "escalation" | "escalation_reply" | "roster_line" | "staff_answer";
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step" | "escalation" | "escalation_reply" | "roster_line" | "staff_answer"
+  | "place_contact" | "listing" | "feed" | "network_change" | "claims_system" | "claims_record" | "claims_message";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
@@ -214,6 +216,17 @@ export function progressRows(ws: string, id: string, i: Invited, today = dayIn(n
   const moved = addDays(today, -i.moved);
   return [{ workspace_id: ws, invitation_id: id, npi: i.npi, code_hash: nobodysLink(id), part: i.part, moved_on: moved, sent_on: i.sent ? moved : null }];
 }
+
+export const changeRow = (ws: string, c: { entry: Entry; claims: string; caseId: string | null; madeOn: string }): Row => ({
+  workspace_id: ws,
+  id: randomUUID(),
+  npi: c.entry.npi,
+  location_id: c.entry.place.id,
+  entry: c.entry,
+  case_id: c.caseId,
+  made_on: c.madeOn,
+  claims: c.claims,
+});
 
 /** For sample files, where people were told before the desk was opened. Everyone else is told through server/notices.ts. */
 export type NoticeEntry = Notice & { at: string; read: boolean };

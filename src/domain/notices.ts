@@ -27,6 +27,7 @@ export const EMAILED = {
   replied: false,
   second_look: false,
   roster: false,
+  feed: false,
 } as const;
 export type NoticeKind = keyof typeof EMAILED;
 

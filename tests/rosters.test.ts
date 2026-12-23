@@ -9,6 +9,7 @@ import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { Organization } from "@/domain/types";
 import { DEMO_DATE, PEOPLE, SAMPLE_LIST } from "@/seed/world";
+import { loadColleagues } from "@/server/colleagues";
 import { createWorkspace } from "@/server/workspace";
 
 /** Rosters against a real database, and on the pages. From the list a medical group sends to the file it opens and closes. */
@@ -354,7 +355,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
 
 const people = async (id: string) => {
   const [subjects, memberships, files] = await Promise.all([loadSubjects(db, ws), loadMemberships(db, ws), loadFiles(db, ws)]);
-  return (await rosters.loadColleagues(db, ws, DEMO_DATE, { subjects, memberships, files })).get(id)!;
+  return (await loadColleagues(db, ws, DEMO_DATE, { subjects, memberships, files })).get(id)!;
 };
 
 describe("a decision about one person reaches the places they work at", () => {

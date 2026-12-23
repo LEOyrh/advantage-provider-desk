@@ -156,7 +156,8 @@ export interface SourceAnswer {
   expires?: string;
   detail?: string;
   actions?: { on: string; text: string }[];
-  matches?: { name: string; birthDate?: string; text: string }[];
+  /** `since` is the first day on the list, where the list says it. */
+  matches?: { name: string; birthDate?: string; since?: string; text: string }[];
 }
 
 export interface SourceCheck {

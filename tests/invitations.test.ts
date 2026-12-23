@@ -8,6 +8,7 @@ import { PARTS } from "@/domain/invitation";
 import { DEMO_DATE, INVITED, PEOPLE } from "@/seed/world";
 import { fillInSample, startInvited } from "@/server/applications";
 import * as commands from "@/server/commands";
+import * as feed from "@/server/feed-commands";
 import * as invitations from "@/server/invitations";
 import { MOST_INVITATIONS } from "@/server/invitations";
 import * as lessons from "@/server/lessons";
@@ -87,6 +88,11 @@ describe("who may", () => {
       approveNote: () => lessons.approveNote(tessa, readId),
       stopNote: () => lessons.stopNote(tessa, readId),
       updateRoster: () => rosters.updateRoster(tessa, "cottonwood", nothing),
+      sendAgain: () => feed.sendAgain(tessa),
+      correctClaims: () => feed.correctClaims(tessa, "1990000607 heartland"),
+      savePlace: () => feed.savePlace(tessa, "heartland", nothing),
+      saveListing: () => feed.saveListing(tessa, "rusk", nothing),
+      switchClaims: () => feed.switchClaims(tessa, false),
     };
     // A new command has to be added here, so nobody forgets to think about this role.
     expect(Object.keys(tries).sort()).toEqual(COMMANDS);

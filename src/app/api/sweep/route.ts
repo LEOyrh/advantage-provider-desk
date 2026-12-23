@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { sha256 } from "@/domain/hash";
 import { tidy } from "@/server/accounts";
 import { deliverMail } from "@/server/desk";
+import { sendEverywhere } from "@/server/feed";
 import { remindEveryone } from "@/server/notices";
 
 /**
@@ -25,7 +26,8 @@ export async function GET(request: Request) {
       failed.push(name);
     });
   const reminded = await step("look for deadlines", remindEveryone(db));
+  const claims = await step("sending to claims", sendEverywhere(db));
   const mail = await step("sending of mail", deliverMail());
   await step("cleaning up", tidy(db));
-  return Response.json({ reminded, mail, failed }, { status: failed.length > 0 ? 500 : 200 });
+  return Response.json({ reminded, claims, mail, failed }, { status: failed.length > 0 ? 500 : 200 });
 }

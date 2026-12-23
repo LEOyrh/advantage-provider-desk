@@ -15,6 +15,7 @@ const PAGES = [
   ["/scans", "Read a scan"],
   ["/network", "Network"],
   ["/monitoring", "Monthly check"],
+  ["/feed", "Directory and claims"],
   ["/rules", "Rules"],
   ["/log", "Log"],
   ["/alerts", "Alerts (mock-up)"],

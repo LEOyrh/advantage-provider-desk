@@ -443,7 +443,8 @@ describe("the log", () => {
     no(await decide("brandt", "tillery", approval), /still open/);
     expect(await count()).toBe(before);
     ok(await decide("brandt", "fenwick", approval));
-    expect(await count()).toBe(before + 1);
+    // The decision, and what the directory and claims were told because of it.
+    expect(await count()).toBe(before + 2);
   });
   it("names the person who did it, and when", async () => {
     const latest = async (id: string) => (await loadAudit(db, ws, id, 1))[0];
@@ -451,7 +452,8 @@ describe("the log", () => {
     ok(await cmd.askApplicant(as("ike"), "marsh", ["state_drug_registration"], "Please send this document to us."));
     expect(await latest("marsh")).toMatchObject({ actor: "ike", at: second });
     ok(await decide("brandt", "fenwick", approval));
-    expect(await latest("fenwick")).toMatchObject({ actor: "brandt", at: second });
+    const [then, signed] = await loadAudit(db, ws, "fenwick", 2);
+    expect([then, signed]).toMatchObject([{ actor: "system", action: "told", at: second }, { actor: "brandt", action: "decided", at: second }]);
   });
   it("records who opened a Data Bank result, but never what it said", async () => {
     const { result, answer } = await cmd.openRestricted(as("nora"), "kessler", "claims_history");

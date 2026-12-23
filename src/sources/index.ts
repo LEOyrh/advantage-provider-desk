@@ -88,12 +88,12 @@ const SPECIAL: Record<string, (question: Question) => Reply | null> = {
 
 /** The people on the made-up exclusion list. Most entries in the real one have no NPI, so both are searched by name. */
 const EXCLUDED: NonNullable<SourceAnswer["matches"]> = [
-  { name: "James Calloway", birthDate: "1961-02-17", text: "Listed in Florida, born 1961, excluded in 2014 for health care fraud. This applicant was born in 1978." },
-  { name: "Victor Stroud", text: "Listed in Oklahoma, excluded in 2021 for false billing at a home health agency." },
+  { name: "James Calloway", birthDate: "1961-02-17", since: "2014-09-18", text: "Listed in Florida, born 1961, excluded in 2014 for health care fraud. This applicant was born in 1978." },
+  { name: "Victor Stroud", since: "2021-05-20", text: "Listed in Oklahoma, excluded in 2021 for false billing at a home health agency." },
   // On the staff of the hospital. The list means someone else.
-  { name: "Leon Mabry", text: "Listed in Arkansas, a nurse aide born in 1991, excluded in 2019 after a conviction for patient abuse." },
+  { name: "Leon Mabry", since: "2019-10-20", text: "Listed in Arkansas, a nurse aide born in 1991, excluded in 2019 after a conviction for patient abuse." },
   // On the list the medical group sends in the demo. Here the list means the same person.
-  { name: "Carla Dunmore", text: "Listed in Oklahoma, a nurse, excluded in 2024 when her license was revoked." },
+  { name: "Carla Dunmore", since: "2024-03-20", text: "Listed in Oklahoma, a nurse, excluded in 2024 when her license was revoked." },
 ];
 
 function onExclusionList({ requirementId, subject, target }: Question): SourceAnswer {

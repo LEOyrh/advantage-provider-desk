@@ -20,6 +20,7 @@ import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/bu
 import { CASES } from "@/seed/world";
 import { askRegistry, type RegistryReply } from "@/sources/registry";
 import { noteLook } from "./access";
+import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
 import { tellNews } from "./notices";
 import { holdFiles, holdOwner } from "./outbox";
@@ -131,10 +132,15 @@ export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[
       });
       if (logged === 0) throw new Error("A change was made without a log line.");
       await tellNews(tx, ws, caseId, { file, state }, ctx.now);
+      // Someone who applies is no business of the directory and claims until there is a decision.
+      if (hold === "all" || (await isMember(tx, ws, file.record.subject.id))) await bringUpToDate(tx, ws, ctx.now, caseId);
       return message;
     });
   });
 }
+
+const isMember = async (tx: Db, ws: string, providerId: string) =>
+  (await tx.query("select 1 from credentialing.membership where workspace_id = $1 and provider_id = $2", [ws, providerId])).length > 0;
 
 export const openFile = (file: CaseFile) => must(!file.decision, "This file is decided and closed.");
 
@@ -481,7 +487,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
       await tx.query(
         `insert into credentialing.membership as m (workspace_id, provider_id, status, since, next_review_on) values ($1, $2, 'active', $3::date, $4::date)
          on conflict (workspace_id, provider_id) do update
-           set status = 'active', ended_on = null, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
+           set status = 'active', ended_on = null, since = case when m.status = 'ended' then excluded.since else m.since end, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
         [ws, providerId, today, addMonths(today, input.reviewInMonths!), why === "monitoring"],
       );
       // Owners the form added were checked with the rest. From now on they are in the profile, and in the monthly check.
@@ -547,6 +553,7 @@ export const runMonthly = (ctx: Context) =>
       await insert(tx, "monitoring_run", [{ workspace_id: ws, id: randomUUID(), ran_on: today, ran_by: ctx.person.id, providers: results.length, questions, results }]);
       const summary = `Asked ${questions} questions about ${results.length} providers. ${flagged === 0 ? "Nothing new." : `${flagged} ${flagged === 1 ? "needs" : "need"} a look.`}`;
       await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action: "monitored", caseId: null, summary })]);
+      await bringUpToDate(tx, ws, ctx.now);
       return summary;
     });
   });

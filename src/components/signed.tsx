@@ -1,11 +1,24 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import Link from "next/link";
+import type { Change } from "@/db/load";
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES } from "@/domain/describe";
+import { keyOf } from "@/domain/feed";
 import { CLOCK } from "@/domain/policy";
 import type { CaseRecord, Decision, Person } from "@/domain/types";
+import { ClaimsState, inDirectory } from "./feed";
 
-/** A decision after it was signed, and the notice that follows. */
-export function SignedDecision({ decision, people, record, intact }: { decision: Decision; people: Person[]; record: CaseRecord; intact: boolean }) {
+interface Props {
+  decision: Decision;
+  people: Person[];
+  record: CaseRecord;
+  intact: boolean;
+  /** What the directory and claims were told because of it, newest first. */
+  told: Change[];
+}
+
+/** A decision after it was signed, the notice that follows, and who else knows of it by now. */
+export function SignedDecision({ decision, people, record, intact, told }: Props) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const approved = decision.outcome === "approved";
   // Taking someone out of the network carries more rights than turning down an application (42 CFR 422.202).
@@ -34,6 +47,7 @@ export function SignedDecision({ decision, people, record, intact }: { decision:
           </Fact>
         )}
       </dl>
+      {told.length > 0 && <Heard told={told} />}
       <details className="mt-4">
         <summary className={intact ? "text-pen" : "font-semibold text-flag"}>
           {intact ? "The evidence is still what was signed" : "The evidence is no longer what was signed"}
@@ -51,6 +65,29 @@ export function SignedDecision({ decision, people, record, intact }: { decision:
         Signed by {name(decision.decidedBy)}, {longDate(decision.decidedOn)}
       </p>
     </section>
+  );
+}
+
+/** The last word on each provider and place. A file that waited for weeks can have told both systems more than once. */
+function Heard({ told }: { told: Change[] }) {
+  const last = [...new Map(told.toReversed().map((change) => [keyOf(change.entry), change])).values()];
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <h3>What followed from it</h3>
+      <ul className="mt-2 space-y-2">
+        {last.map((change) => (
+          <li key={change.id}>
+            <span className="font-semibold">
+              {change.entry.name}, {change.entry.place.name}.
+            </span>{" "}
+            {inDirectory(change.entry)}. <ClaimsState change={change} />
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2">
+        <Link href="/feed">Directory and claims</Link>
+      </p>
+    </div>
   );
 }
 

@@ -1,0 +1,227 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { correctClaims, sendAgain, switchClaims } from "@/app/actions";
+import { ActionForm } from "@/components/action-form";
+import { ClaimsState, ListingForm, PlaceForm, StatusName, inDirectory } from "@/components/feed";
+import { loadChanges, loadLastChanges, loadListings, loadPlaces, loadSubjects, type Change } from "@/db/load";
+import { addDays, dayIn, longDate } from "@/domain/dates";
+import { DAYS_TO_PUBLISH, problemsIn } from "@/domain/directory";
+import { inWords, keyOf } from "@/domain/feed";
+import { doesAnswer } from "@/payer/claims";
+import { directoryFrom, directoryId } from "@/server/directory";
+import { compareClaims, mayMendFeed } from "@/server/feed-commands";
+import { getStaffSession } from "@/server/session";
+
+export const metadata: Metadata = { title: "Directory and claims" };
+
+const SHOWN = 50;
+
+/** What members can find and what claims pays by, with everything that does not fit yet on top. */
+export default async function FeedPage() {
+  const { db, workspaceId, person, now, owned } = await getStaffSession("open the directory and claims");
+  const [last, history, places, listings, subjects, wrong, answers, directory] = await Promise.all([
+    loadLastChanges(db, workspaceId),
+    loadChanges(db, workspaceId, SHOWN),
+    loadPlaces(db, workspaceId),
+    loadListings(db, workspaceId),
+    loadSubjects(db, workspaceId),
+    compareClaims({ db, workspaceId }),
+    doesAnswer(db, workspaceId),
+    directoryId(db, workspaceId),
+  ]);
+  const may = mayMendFeed(person.role);
+  const records = directoryFrom(last);
+  const problems = Map.groupBy(problemsIn(records, dayIn(now)), (p) => p.npi);
+  const stuck = last.filter(({ claims }) => claims === "waiting" || claims === "refused");
+  const known = last.filter(({ entry }) => entry.providerId !== null).sort((a, b) => a.entry.name.localeCompare(b.entry.name) || a.entry.place.name.localeCompare(b.entry.place.name));
+  // One address that is missing can hold up several providers. It is asked for once.
+  const bare = [...places.values()].filter((place) => place.street === "" && last.some(({ entry }) => entry.place.id === place.id && entry.status !== "out"));
+  const unsaid = [...problems].filter(([, found]) => found.some(({ code }) => code.startsWith("P")));
+  const toCorrect = wrong?.filter((one) => !one.onItsWay) ?? [];
+  const nothing = stuck.length + bare.length + unsaid.length + toCorrect.length === 0;
+
+  return (
+    <>
+      <h1>Directory and claims</h1>
+      <p className="mt-2 max-w-[66ch] text-soft">
+        The directory is what members choose a doctor from. Claims pays the bills. Both hear of a decision, a roster or a finding in the moment it is saved, and
+        nobody types it in a second time.
+      </p>
+
+      <div className="mt-6 grid max-w-5xl gap-6 md:grid-cols-2">
+        <section className="sheet p-5">
+          <h2>Member directory</h2>
+          <p className="mt-2">
+            {records.length} providers at {new Set(last.filter(({ entry }) => entry.listed).map(({ entry }) => entry.place.id)).size} places. A change is in it at once. The rule allows{" "}
+            {DAYS_TO_PUBLISH} days.
+          </p>
+          {owned ? (
+            <p className="mt-2 text-soft">Your own desk has no public file.</p>
+          ) : (
+            <p className="mt-2">
+              <a href={`/directory/${directory}/index.json`} target="_blank" rel="noreferrer">
+                The list of files for Medicare
+              </a>
+              <br />
+              <a href={`/directory/${directory}/providers.json`} target="_blank" rel="noreferrer">
+                The file with the providers
+              </a>
+            </p>
+          )}
+        </section>
+        <section className="sheet p-5">
+          <h2>Claims system</h2>
+          <p className="mt-2">
+            {!answers ? <strong className="text-flag">It does not answer.</strong> : stuck.length === 0 ? "It has taken every change." : "It answers."}
+            {stuck.length > 0 && ` ${stuck.length === 1 ? "One change has" : `${stuck.length} changes have`} not been taken yet.`}
+          </p>
+          <div className="mt-3 space-y-4">
+            {may && stuck.length > 0 && <ActionForm action={sendAgain} fields={{}} submit="Send again" busy="Sending" />}
+            {may && (
+              <details>
+                <summary>It is a stand-in. See what happens when it is down</summary>
+                <div className="mt-3">
+                  <ActionForm action={switchClaims} fields={{ on: answers ? "no" : "yes" }} submit={answers ? "Turn it off" : "Turn it on again"} quiet />
+                </div>
+              </details>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <section className="mt-10 max-w-5xl">
+        <h2>To put right</h2>
+        {nothing && <p className="mt-2 text-soft">Nothing. The directory is complete, and claims says the same as this desk.</p>}
+        <ul className="mt-3 space-y-5">
+          {bare.map((place) => {
+            const held = last.filter(({ entry }) => entry.place.id === place.id && entry.status !== "out");
+            return (
+              <Task key={place.id} title={`${place.name}, ${place.city} has no street`} due={held.map((one) => one.madeOn).sort()[0]}>
+                <p>
+                  Claims cannot pay for care there, and members cannot find it. It holds up {held.map(({ entry }) => entry.name).join(", ")}.
+                </p>
+                {may && <PlaceForm place={place} />}
+              </Task>
+            );
+          })}
+          {unsaid.map(([npi, found]) => {
+            const change = last.find(({ entry }) => entry.npi === npi)!;
+            const subject = subjects.get(change.entry.providerId!)!;
+            return (
+              <Task key={npi} title={subject.name} href={`/network/${subject.id}`} due={change.madeOn}>
+                <p>
+                  {found
+                    .filter(({ code }) => code.startsWith("P"))
+                    .map(({ says, code, weight }) => `${says} Medicare calls this ${code}${weight === "hidden" ? " and leaves the provider out" : ""}.`)
+                    .join(" ")}
+                </p>
+                {may && <ListingForm subject={subject} listing={listings.get(subject.id)} />}
+              </Task>
+            );
+          })}
+          {toCorrect.map((one) => (
+            <Task key={one.key} title={`${one.name} at ${one.placeName}`}>
+              <p>
+                {one.claims ? `Claims has: ${inWords(one.claims)}.` : "Claims has nothing."} {one.ours ? `It should have: ${inWords(one.ours)}.` : "Nobody by that number has a place in this network."}
+              </p>
+              {may && <ActionForm action={correctClaims} fields={{ key: one.key }} submit="Correct claims" busy="Sending" quiet />}
+            </Task>
+          ))}
+        </ul>
+        {wrong === null && <p className="mt-3 text-wait">Claims does not answer, so nobody can compare right now.</p>}
+      </section>
+
+      <section className="mt-12">
+        <h2>What both of them go by</h2>
+        <Table heads={["Provider", "Where", "Claims", "Directory"]}>
+          {known.map((change) => {
+            const { entry } = change;
+            return (
+              <tr key={keyOf(entry)} className="border-b border-line align-top last:border-0">
+                <th scope="row" className="px-4 py-3 font-normal">
+                  <Link href={`/network/${entry.providerId}`} className="font-bold">
+                    {entry.name}
+                  </Link>
+                </th>
+                <td className="px-4 py-3">
+                  {entry.place.name}
+                  <span className="block text-soft">
+                    {entry.place.city}, {entry.place.state}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <StatusName status={entry.status} /> since {longDate(entry.since)}
+                  {entry.status !== "in_network" && <span className="block text-soft">{entry.why}</span>}
+                </td>
+                <td className="px-4 py-3">{inDirectory(entry)}</td>
+              </tr>
+            );
+          })}
+        </Table>
+      </section>
+
+      <section className="mt-12">
+        <h2>What they were told</h2>
+        <p className="mt-1 max-w-[66ch] text-soft">Newest first. A line stays as it was sent, and so does its receipt.</p>
+        <Table heads={["Day", "About", "What", "Claims"]}>
+          {history.map((change) => (
+            <Told key={change.id} change={change} />
+          ))}
+        </Table>
+        {history.length === SHOWN && <p className="mt-3 text-soft">These are the newest {SHOWN}.</p>}
+      </section>
+    </>
+  );
+}
+
+function Task({ title, href, due, children }: { title: string; href?: string; due?: string; children: ReactNode }) {
+  return (
+    <li className="sheet space-y-3 border-l-4 border-l-wait p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
+        <h3>{href ? <Link href={href}>{title}</Link> : title}</h3>
+        {due && <p className="text-soft">Due by {longDate(addDays(due, DAYS_TO_PUBLISH))}</p>}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+function Told({ change }: { change: Change }) {
+  const { entry, madeOn, caseId } = change;
+  return (
+    <tr className="border-b border-line align-top last:border-0">
+      <td className="px-4 py-3">{longDate(madeOn)}</td>
+      <td className="px-4 py-3">
+        <span className="font-semibold">{entry.name}</span>
+        <span className="block text-soft">{entry.place.name}</span>
+      </td>
+      <td className="px-4 py-3">
+        {inWords(entry)}. {inDirectory(entry)}.{caseId && <Link href={`/cases/${caseId}`} className="block">The file behind it</Link>}
+      </td>
+      <td className="px-4 py-3">
+        <ClaimsState change={change} />
+      </td>
+    </tr>
+  );
+}
+
+function Table({ heads, children }: { heads: string[]; children: ReactNode }) {
+  return (
+    <div className="sheet mt-3 overflow-x-auto">
+      <table className="w-full min-w-[52rem] table-fixed text-left">
+        <thead className="border-b border-line text-soft">
+          <tr>
+            {heads.map((head) => (
+              <th key={head} className="px-4 py-2 font-normal">
+                {head}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
