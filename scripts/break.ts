@@ -622,6 +622,12 @@ const BREAKS: Break[] = [
     ["pay for the days between two organizations", "d.from < since && (d.to === null || d.to >= since)", "d.from < since"],
   ]),
   ...inFile("src/domain/directory.ts", [
+    ["leave a hospital without a specialty in the file for Medicare", "...(taxonomy.length > 0 && { specialty: taxonomy })", "...(entry.person && taxonomy.length > 0 && { specialty: taxonomy })"],
+    ["overlook that a hospital has no specialty in the file for Medicare", "!plan.specialty?.length && remark(\"P1009\"", "record.type === \"Individual\" && !plan.specialty?.length && remark(\"P1009\""],
+    ["take nine digits for a ZIP code that Medicare can read", "!/^\\d{5}$/.test(zip)", "!/^\\d{5}(-?\\d{4})?$/.test(zip)"],
+    ["publish Dr. as a first name", "  if (prefix) words.shift();\n", ""],
+    ["publish Jr. as a last name", "  if (suffix) words.pop();\n", ""],
+    ["publish a title as a last name", "withoutTitles(name).split(", "name.split("],
     ["publish providers whom members must not find", "published.filter(({ entry }) => entry.listed)", "published"],
     ["say yes when nobody has said whether they take new patients", "...(listing.accepting !== null && {", "...({"],
     ["overlook that a provider is missing whether they take new patients", "plan.accepting === undefined && remark", "Date.now() < 0 && remark"],

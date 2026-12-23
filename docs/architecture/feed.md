@@ -105,7 +105,7 @@ The demo publishes both files. You find the links on the page:
 - `index.json` lists the files.
 - `providers.json` has every provider members can find, with their places, languages and [specialty codes](https://taxonomy.nucc.org/), and whether they take new patients.
 
-They have the layout that plans use for plan year 2027. Medicare's program comes every night and asks whether anything has changed. If nothing has, the answer is short: 304, and no file.
+They have the layout that plans use for plan year 2027, from [Medicare's guide of September 4, 2026](https://www.cms.gov/files/zip/mpf-ma-provider-directory-technical-guide-09042026-final-zip.zip). Medicare's program comes every night and asks whether anything has changed. If nothing has, the answer is short: 304, and no file.
 
 **Medicare's checks, before Medicare makes them.** It [publishes what it looks for](https://www.cms.gov/files/document/ma-provider-directory-testing-memo-05082026-final-pdf.pdf), with a code for each. The page runs those checks on your file and shows what is missing, with a form to put it right. The demo starts with one: P1012, nobody has said whether Colleen Rusk takes new patients.
 
@@ -126,11 +126,11 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 - **A second license that names no place** does not count at a hospital in that state yet. The review has to say for which place it is.
 - **A license that runs out after an approval** is noticed by the next monthly check, so up to a month later. The hold then counts from its last day.
 - **The contract is taken as signed.** Approval means that someone is qualified. A plan also needs a contract with them before it pays in-network rates. Here the day of the decision is the first day.
-- **The layout is from a draft.** We read [Medicare's guide of November 2025](https://www.cms.gov/files/document/mpf-ma-provider-directory-technical-guide-11072025-final-draft-pdf.pdf), its test codes of May 2026 and its answers of September 2026. The guide was updated in September 2026, and we have not read that one. Compare them before using this for real.
+- **Medicare will ask whether a date older than 30 days is right** (C4010). The file gives the day of the last real change, so most providers get that remark sooner or later, and the page does not show it. The guide also takes the day somebody last confirmed that nothing has changed. This app does not ask providers for that yet.
 - **Two formats.** Medicare takes plain JSON for 2027, and expects FHIR in a later year. FHIR is not built.
 - **One header is missing.** Medicare would like to know the length of the file in advance, and Next.js takes that header away. It counts as a remark (C4007). A real version would write the file to storage and serve it from there, which also suits a bigger file.
 - **Members are not told.** When their doctor leaves, a plan writes to them ([42 CFR 422.111(e)](https://www.ecfr.gov/current/title-42/section-422.111)). That takes a list of members, which this app does not have.
-- **Nobody signs the yearly statement** that the directory is right, and nobody asks each provider every 90 days whether it still is. The second one [starts with plan year 2028](../reference/rules.md#records-privacy-and-vendors).
+- **Nobody signs the yearly statement** that the directory is right, which takes the plan's chief executive, or its head of finance or operations, and nobody asks each provider every 90 days whether it still is. The second one [starts with plan year 2028](../reference/rules.md#records-privacy-and-vendors).
 
 ## The code
 

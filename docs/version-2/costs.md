@@ -1,6 +1,6 @@
 # What it costs to run
 
-Counts and prices on this page were looked up on December 21 and 22, 2026, and each has its source. What a page costs was measured. The number of pages per document is an estimate, and says so.
+Counts and prices on this page were looked up from December 21 to 23, 2026, and each has its source. What a page costs was measured. The number of pages per document is an estimate, and says so.
 
 ## The short answer
 
@@ -51,7 +51,7 @@ The application form asks for a Social Security number too. The [design](design.
 | Claude Sonnet 5.6 | $2.20 | $11 | $0.60 |
 | Claude Opus 5.6 | $4.40 | $22 | $1.20 |
 
-These are [Google Cloud's prices](https://cloud.google.com/model-garden/partner-models/pricing) with the 10% it adds to keep every page in the United States.
+These are [Amazon Bedrock's prices](https://aws.amazon.com/bedrock/pricing/) with the 10% it adds to keep every page in the United States. [Google Cloud](https://cloud.google.com/model-garden/partner-models/pricing) charges the same.
 
 - **A page is 4,806 tokens.** Measured on Haiku with the blank state form, scanned at 200 dots an inch. [Anthropic's formula](https://platform.claude.com/docs/en/build-with-claude/vision) gives 4,784 for the image.
 - **The instructions are 2,000 tokens** for each document. Measured at 1,700 to 1,800.
@@ -141,26 +141,26 @@ These are the vendors' own prices, before the 10% for staying in the United Stat
 
 | | Demo | Long term |
 |---|---|---|
-| The model runs in | Anthropic's API | The plan's own Google Cloud project |
-| The app gets in with | A key that has a spending limit | Its own Google identity. There is no key to leak or replace |
-| The bill comes from | Anthropic | Google Cloud, with the plan's other services |
-| Pages are processed in | Not limited. Every document is made up | The United States only, for [10% more](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#global-multi-region-and-regional-endpoints) |
+| The model runs in | Anthropic's API | The plan's own AWS account, on Amazon Bedrock |
+| The app gets in with | A key that has a spending limit | [Its own AWS role](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#authentication). There is no key to leak or replace |
+| The bill comes from | Anthropic | Amazon, with the plan's other services |
+| Pages are processed in | Not limited. Every document is made up | The United States only, for [10% more](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#regions) |
 | It may read | Sample documents | Real ones, once the agreements are signed |
 
-Google Cloud is the example for the prices, because [Google itself runs Claude there](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed). Amazon and Microsoft offer Claude in their clouds too, so a plan would use the cloud it already has.
+Amazon Bedrock is the first choice because of [its health data agreement](#who-signs-a-health-data-agreement), and because it has a second AI from another company under the same contract. Google and Microsoft offer Claude in their clouds too. A plan that has an agreement with one of them already should ask there first.
 
-[Google's price](https://cloud.google.com/model-garden/partner-models/pricing) for Haiku 5.5 is the same as Anthropic's, plus 10% to keep it in the United States. The bill above includes that.
+Four things to know before choosing it:
 
-Two things to know before choosing it:
-
-- **The health data agreement needs a direct answer.** [Google's list](https://docs.cloud.google.com/docs/security/compliance/hipaa) covers its AI platform and does not mention Claude by name. The plan should get that in writing.
-- **The model matters.** Google has to share requests to some of the most capable Claude models [with Anthropic](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/abuse-monitoring). Haiku 5.5, used the ordinary way, is not one of them.
+- **The agreement covers Amazon's part.** The plan signs it, uses only services on the list, and [sets up access, encryption and logs itself](https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html). No vendor makes a system compliant.
+- **Anthropic does not get the pages.** Amazon says that [no company whose model it runs does](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html).
+- **The model matters.** Amazon keeps what goes to a few of the most capable Claude models, Opus 5.6 among them, [for up to 30 days, and may look at it](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html#data-retention-what-is-retained). Haiku 5.5 and Sonnet 5.6 are not on that list.
+- **The second AI would be another one.** The Nemotron of this demo is not on Bedrock. [What would take its place](#who-signs-a-health-data-agreement).
 
 If the model is switched off, people read the documents and everything else works as before.
 
 ## Who signs a health data agreement
 
-Two AIs from two companies do not have to mean two contracts. A cloud that offers both needs one. This is what each one says in public, read on December 22, 2026. The plan should get it in writing.
+Two AIs from two companies do not have to mean two contracts. A cloud that offers both needs one. This is what each one says in public, read on December 22, 2026, and for Amazon and Google again on December 23. The plan should get it in writing.
 
 | Who | Signs one | Covers the models here? |
 |---|---|---|
@@ -172,7 +172,7 @@ Two AIs from two companies do not have to mean two contracts. A cloud that offer
 | Vercel | [Yes, for $350 a month](https://vercel.com/kb/guide/hipaa-compliance-guide-vercel) | The AI gateway that the demo uses is not on its list |
 | OpenRouter, DeepInfra, Hugging Face | None found | |
 
-**For a real plan: Amazon Bedrock**, with Claude first and an open model such as [Qwen3-VL](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-vl-235b-a22b.md) second. One contract, one bill, and two companies' models. If the plan is on Google Cloud already, Claude and Gemini would do the same there, once Google confirms Claude in writing. Qwen3-VL was not tried through Bedrock, and Amazon promised to keep it only until September 23, 2026, so a newer one may have to take its place.
+**For a real plan: Amazon Bedrock**, with Claude first and an open model such as [Qwen3-VL](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-vl-235b-a22b.md) second. One contract, one bill, and two companies' models. If the plan is on Google Cloud already, Claude and Gemini would do the same there, once Google confirms Claude in writing. Qwen3-VL was not tried through Bedrock. It costs $0.53 and $2.66 there for a million tokens in and out, and Bedrock cannot hold it to a fixed form of answer. Amazon promised to keep it only until September 23, 2026, so a newer one may have to take its place. It would have to read our pages as well as Nemotron does before it gets the job.
 
 ## Running our own model
 
