@@ -4,7 +4,7 @@ What changed in each version, why, and how it was checked. Newest first, with US
 
 ## 0.18.0
 
-DATE
+December 23, 2026.
 
 **Changed**
 
