@@ -204,6 +204,18 @@ Then the breaks had their turn. Ninety-two of them were new or had changed. Some
 
 The walk in a real browser found what no test could. A long name was cut off in the signature line on a phone. And a doctor could not sign her own name, because the app wanted "Dr." in front of it.
 
+**A reader and an attacker got the next version, and both said no.** All 1,803 tests passed. The attacker tried to get around the rules, and found that an answer that had changed from yes to no raised nothing. The reader played whole stories, with several files about the same person or hospital. Eight of its twelve findings were serious.
+
+- A hospital was in the network. On its full review it named a new owner, and that owner was excluded, so the committee said no. Then it applied again from its *first* form, which did not know the new owner. It was approved, and claims paid.
+- A drug registration was revoked while a review was open. The doctor signed that review with "I do not prescribe controlled drugs". The line went away, and the revocation with it.
+- The plan took longer over a review than a signature is good for. The doctor had no way to sign once more, and the chair could end their place for it.
+
+All of these have one cause. A new file knew the one before it and nothing older. Now everything since the last yes comes along: what a source said that was wrong, what was written under "What has changed", each yes, and each form that was signed. The stories are [tests of their own](../../tests/stories.test.ts) now.
+
+Turning the reader's stories into tests found two more mistakes that nobody had reported. One coordinator could have settled a conviction that was suddenly a "no". And a source that answered without saying a status hid that it had said "revoked" before.
+
+**A break can be wrong too.** One of our breaks changed a function in the database that a later file replaces. So it broke nothing, and the tests were right not to notice. The script now refuses such a break.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

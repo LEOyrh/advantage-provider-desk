@@ -31,6 +31,7 @@ npm test
 | [facility-apply.test.ts](../../tests/facility-apply.test.ts) | The application of an organization, from its number to the committee |
 | [papers.test.ts](../../tests/papers.test.ts) | Papers on your own file: both copies of each, what the AI reads, and that nothing is made up about somebody real |
 | [again.test.ts](../../tests/again.test.ts) | Applying again: what comes along, what starts over, and who may |
+| [stories.test.ts](../../tests/stories.test.ts) | Several files about the same person or hospital, one after the other: what each one still knows of those before it |
 | [apply.test.ts](../../tests/apply.test.ts) | The pages and forms of the application, and that nobody else can open one |
 | [invitation.test.ts](../../tests/invitation.test.ts) | What whoever recruits may know, and when to call |
 | [invitations.test.ts](../../tests/invitations.test.ts) | Finding, inviting and following a provider, and that this role can do nothing else |

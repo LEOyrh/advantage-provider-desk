@@ -24,7 +24,7 @@ A reading counts only if its quote is in the document and the quote shows the va
 
 On a scan, a plain text reader stands in for the document's text. What it cannot make out goes to a second AI from another company, and then to a person, even if the two agree. We tried it: on a blurred license [both read the same wrong number](architecture/reading.md#what-two-readers-are-worth).
 
-**Cost:** it is strict. In the recorded run it refused one correct value out of 182, and a person had to read that one. On readable scans a person looked at 13 of 21 values, and the first AI already had 12 of them right. It also cannot tell whether a name or number was taken from the wrong place on the page. The person who reviews the line is there for that.
+**Cost:** it is strict. In the recorded run it refused one correct value out of 202, and a person had to read that one. On readable scans a person looked at 13 of 21 values, and the first AI already had 12 of them right. It also cannot tell whether a name or number was taken from the wrong place on the page. The person who reviews the line is there for that.
 
 ### 4. No "review all" button
 

@@ -62,6 +62,7 @@ Early versions looked for bad answers. That let an answer through if it was bad 
 - A source that is silent takes nothing back. What it said last holds until it is too old.
 - A name on a list, or an action of a board, stays a problem until a person has settled it. A later answer without it does not.
 - What a source said on an [earlier file](../product/applying.md#applying-again) can raise a problem, and never passes a line.
+- A "no" on a form takes a line away, unless a source has said that something is wrong there. If a drug registration was revoked, saying "I do without one" does not make that go away.
 
 ## Every problem is raised
 
@@ -79,7 +80,8 @@ A line can have several problems, and each is settled on its own. Clearing a spe
 | Licensed elsewhere, working at a tribal program | Accepted, or for the committee. The file goes to the committee either way |
 | Federal tort cover instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
 | Accreditation lapsed, recent survey on file | Accepted, or for the committee. The file goes to the committee either way |
-| Something has changed since last time, or a yes is a no now | Explained, or for the committee |
+| Something has changed since last time | Explained, or for the committee |
+| An answer was yes on an earlier form, and is a no now | For the committee, which reads both |
 | An owner who says they have sold | Explained once somebody has seen proof, or for the committee |
 | Missing, unreadable, too old, source down | Only new evidence settles it |
 

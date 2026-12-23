@@ -25,8 +25,8 @@ They stay in the network and get paid all the while.
 
 | What | When | Why |
 |---|---|---|
-| The file opens | With the first monthly check in the last 180 days | A signature is good for [180 days](../reference/rules.md). An earlier one would have to be given twice |
-| They are asked to sign | By 90 days before the last day, and never less than two weeks from now | The other three months are for the plan |
+| The file opens | With the first monthly check in the last 180 days | That leaves time for papers, sources and a committee |
+| They are asked to sign | By 90 days before the last day, and never less than two weeks from now | The other three months are for the plan. A signature is good for [120 days, or 180 from an organization](../reference/rules.md) |
 | It has to be decided | By the day the last one runs out | The rule says three years, not three years and a bit |
 
 Other plans start at about the same time. One writes to its providers [six months before, and again at three](https://sunshinehealth.com/newsroom/caqh.html).
@@ -38,7 +38,7 @@ Whoever has another file open waits. The next monthly check after that one is cl
 One page:
 
 1. **Read what the plan has:** name, number, profession, specialty and places. For an organization, its places and owners. Nobody types it again. If something is out of date, they write what has changed. An organization also corrects the share of each owner there, and adds new ones.
-2. **Answer the questions again.** Seven for a doctor or nurse practitioner, two for an organization, plus the name of the officer who signs. These are asked fresh, because an old "no" is worth nothing three years later. If a yes from last time is a no now, somebody at the plan is asked to look at it.
+2. **Answer the questions again.** Seven for a doctor or nurse practitioner, two for an organization, plus the name of the officer who signs. These are asked fresh, because an old "no" is worth nothing three years later. If an answer was yes on any form since the last approval and is a no now, the committee reads both.
 3. **Sign,** as on [the first application](applying.md#signing). The button does not send anything while an answer is missing. It goes to the first one instead.
 
 Nobody asks about school or earlier jobs a second time. They do not change.
@@ -64,6 +64,8 @@ So when the day has come, and something they were asked for in time is still mis
 - The committee chair is told, once.
 - The chair can end their place, with a vote, a written reason and a second reviewer, like every decline. "The full review was not finished" is the only reason that can be given, and approving is not possible.
 - Nothing happens if nobody does anything. The provider can still sign, and the file goes on.
+
+**Signing once more.** If the plan takes so long that a decision can no longer rest on the signature, the page asks for another one. What they signed the first time is printed under it, and both stay. Until then they keep their place.
 
 **A slow plan is not their fault.** If they have sent everything and the plan is late, the chair cannot end anything. That holds too when the plan never asked, or when the day it gave them has not passed yet. The database refuses such a decision even if the app would let it through.
 

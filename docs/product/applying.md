@@ -142,21 +142,24 @@ After a no, or after your place in the network has ended, the file has a form to
 
 | Comes along | Does not |
 |---|---|
-| The application you sent, printed under the new answers | The old answers to the questions. The new ones count |
+| Everything you have signed since the last yes, printed under the new answers | The old answers to the questions. The new ones count |
 | The papers and letters that counted on the day of the decision, and what was read from them | What anybody at the plan reviewed or settled on the old file, their requests and questions |
-| What a source said that was wrong | Everything else that a source answered. Everyone is asked again |
+| What a source said that was wrong, on every file since the last yes | Everything else that a source answered. Everyone is asked again |
+| What you wrote under "What has changed", until a file ends with a yes | |
 
 **A signature is about one day.** That is why the form is signed again, also when nothing has changed. The old application stays as it was signed.
 
-**What was wrong is not forgotten.** Say the answer was no because a board had suspended the license. On the new file nobody has asked that board yet, and it may be down for a week. So the new file starts with what was wrong on the old one: a license not in effect, an action of a board, a payment in a lawsuit, or a name on a list that nobody has compared. Each has its day on it. None of them counts as an answer for today. The source is asked again, and a person has to weigh both.
+**What was wrong is not forgotten.** Say the answer was no because a board had suspended the license. On the new file nobody has asked that board yet, and it may be down for a week. So the new file starts with what was wrong on the old one: a license not in effect, an action of a board, or a name on a list that nobody has compared. Each has its day on it. None of them counts as an answer for today. The source is asked again, and a person has to weigh both. The same goes for a file two or three back. Only a yes from the plan closes the past.
 
-**A yes that is a no now** gets a question of its own. If you named a conviction last time and say there is none this time, the plan sees both answers.
+**Reports from the Data Bank stay behind.** Federal law ties each to [the review it was asked for](../architecture/security.md#sensitive-data). The Data Bank is asked again instead.
 
-**An owner who has sold.** An organization says again who owns what. Write 0 for somebody who has sold, and add whoever is new. The app goes on looking for the old owner on the exclusion list until a coordinator writes down which proof of the sale they saw. When the committee approves the file, the profile takes over the new owners.
+**A yes that is a no now** goes to the committee. If you named a conviction last time and say there is none this time, they read both answers. Nobody at the plan can wave it through alone.
+
+**An owner who has sold.** An organization says again who owns what. Write 0 for somebody who has sold, and add whoever is new. The app goes on looking for the old owner on the exclusion list until a coordinator writes down which proof of the sale they saw. That proof is good for one sale by one person. When the committee approves the file, the profile takes over the new owners. Somebody who only says that they have sold stays in it with a share of 0, and is still looked up.
 
 **It is not an appeal.** The right to one stays, with its own days.
 
-One application is followed by one. The app opens none while you are in the network, or while another file about you is open. There is no waiting time. Some plans have one, and this plan would have to say so. Somebody who was on the exclusion list can apply on any day, and cannot be approved before the list has let them go. If they are approved, they are paid [from that day on](../architecture/feed.md#what-follows-from-what), and not for the days in between.
+One application is followed by one, and always from the newest, because an older form knows nothing about what came later. The app opens none while you are in the network, or while another file about you is open. In this demo nobody can apply more than five times. There is no waiting time. Some plans have one, and this plan would have to say so. Somebody who was on the exclusion list can apply on any day, and cannot be approved before the list has let them go. If they are approved, they are paid [from that day on](../architecture/feed.md#what-follows-from-what), and not for the days in between.
 
 ## After that
 

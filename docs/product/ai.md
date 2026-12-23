@@ -35,7 +35,7 @@ The limit is built in, not a promise. The table that holds readings has no colum
 Three checks run in order. They are ordinary code, not another model.
 
 1. **The quote is in the document.** Letter for letter, apart from spaces, case and quote marks.
-2. **The quote shows the value.** Every word, number and date in the value has to be in the quote. "25%" is not "35%".
+2. **The quote shows the value.** Every word, number and date in the value has to be in the quote. "25%" is not "35%". A number has to stand there in one piece, so nobody can put a license number together from two lines.
 3. **The value is usable, and it is the right one.** A date has to be a date the rules can compare. A date, an amount, or a yes or no also has to come right after the words that introduce it, with no other one behind it.
 
 A reading that fails any of these goes to a person. A person's own reading is held to the same three checks, and so is every answer typed into [an application](applying.md).
@@ -46,9 +46,9 @@ A reading that fails any of these goes to a person. A person's own reading is he
 
 | | |
 |---|---|
-| Documents | 50 |
-| Values in them | 182 |
-| Right, with a quote that shows it | 181 |
+| Documents | 56 |
+| Values in them | 202 |
+| Right, with a quote that shows it | 201 |
 | Wrong | 0 |
 | Right, but refused by the quote check | 1 |
 

@@ -78,9 +78,11 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | Nothing is made up about a real person | Practice | Real numbers go to the real registry only, and get no made-up papers | `make something up about a real person`, `make a paper up about somebody who can be real` |
 | A yes or no about an organization is as serious as one about a person | CMS-855A section 3 | It goes to the committee with what was written | `overlook an organization that was barred` |
 | Applying again starts every check over | 42 CFR 422.204(b)(2)(i) | A new file, without the reviews of the old one. A copy of an old answer counts for nothing | `take an answer from an earlier file for one from today`, `follow a file that is still open, in the database` |
-| What was wrong is not forgotten | Practice | A suspension, an action or a name nobody has compared is on the new file from the start | `leave a suspension behind when somebody applies again`, `leave a name behind that nobody has compared` |
+| What was wrong is not forgotten | Practice | A suspension, an action or a name nobody has compared is on the new file from the start, also from a file two or three back | `leave a suspension behind when somebody applies again`, `leave a name behind that nobody has compared`, `look for what was wrong on the last file only` |
+| A yes that becomes a no is seen | Practice | The committee reads both answers, and nobody else can settle it | `forget a yes from a form that ended with a no`, `show only the last form to whoever applies again` |
+| A report from the Data Bank is used for one review | 45 CFR 60.20 | It stays on its file, and the Data Bank is asked again. The database checks it too | `take a report of the Data Bank along to another review`, `take a report of the Data Bank along to another review, in the database` |
 | It is answered and signed again | NCQA CR 3 | With every question, the name, the password and the day | `keep the old answers when somebody applies again`, `apply again without being asked for the password` |
-| An excluded owner does not leave by being left out | Practice | They are looked up until a person has seen proof of the sale. The database checks it too | `take the word of an owner for a sale`, `take an owner for gone on the word of the applicant, in the database` |
+| An excluded owner does not leave by being left out | Practice | They are looked up until a person has seen proof of this sale. The database checks it too | `take the word of an owner for a sale`, `take the proof of one sale for the sale of somebody else`, `take an owner for gone on the word of the applicant, in the database` |
 
 ## Recruiting
 
@@ -105,7 +107,7 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | A full review happens at least every three years | 42 CFR 422.204(b)(2)(ii) | The monthly check opens it six months before, and a monthly finding never moves that date later | `never open a full review`, `let a monthly finding push the full review back` |
 | It comes with updated information and a new signature | CMS manual §60.3 | The provider reads what the plan has, answers the questions again and signs | `take the last signature for the new review`, `take a full review with an answer missing` |
 | Bad news about somebody the plan pays does not wait for their papers | Practice | What a source says counts on a full review before anything has come in | `hide what a source says about somebody in the network behind a missing paper` |
-| Nobody loses their place because the plan was slow | Practice | Only something asked for in time, and not sent, can end a review. The database checks it too | `call a review unfinished before the day to send something has passed`, `let the database end a review before its day` |
+| Nobody loses their place because the plan was slow | Practice | Only something asked for in time, and not sent, can end a review. The database checks it too. If a signature gets too old while the plan works, it is asked for once more | `call a review unfinished before the day to send something has passed`, `let the database end a review before its day`, `let a review end because the plan took too long to use the signature` |
 
 ## Telling people
 

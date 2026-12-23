@@ -118,13 +118,13 @@ Has the AI read every paper on the file that nobody has read. The page calls it 
 
 ### applyAgain
 
-Opens a new file after a no, or after their place in the network has ended. The papers come along, and so does what a source said that was wrong. Nothing else that anybody checked or reviewed does. [How it works](../product/applying.md#applying-again).
+Opens a new file after a no, or after their place in the network has ended. The papers come along, and so does what a source said that was wrong on any file since the last yes. Nothing else that anybody checked or reviewed does. [How it works](../product/applying.md#applying-again).
 
 | | |
 |---|---|
 | Who | The applicant on that file |
 | Writes | A `credential_case` that follows the old one, a `person` for its applicant, the `document` rows and what was read from them, a `reading` for each new answer, a `source_check` with `copy_of` for what was wrong, and a `signed_application` when they have an account |
-| Refused when | The file is open, or somebody has followed it already. They are in the network. Another file about them is open. An answer is missing, or something has changed and they do not say what. The application or what the plan has about them changed after the page was opened. The box is not ticked, or the name is not theirs. They have sent five applications |
+| Refused when | The file is open, or there is a newer application. It is a full review of a person, which does not ask about earlier jobs. They are in the network. Another file about them is open. An answer is missing, or something has changed and they do not say what. The application or what the plan has about them changed after the page was opened. The box is not ticked, or the name is not theirs. They, or this account, have sent five applications |
 
 ### signReview
 
@@ -134,7 +134,7 @@ Signs the [full review](../product/reviews.md) that the monthly check has opened
 |---|---|
 | Who | The provider on that file |
 | Writes | The signed form as a `document`, a `reading` for each answer, and a `signed_application` when they have an account |
-| Refused when | It is not a full review, or it is signed already. An answer is missing, or something has changed and they do not say what. What the plan has about them changed after the page was opened. The box is not ticked, or the name is not theirs |
+| Refused when | It is not a full review, or it is signed already and a decision can still rest on that signature. An answer is missing, or something has changed and they do not say what. What the plan has about them changed after the page was opened. The box is not ticked, or the name is not theirs |
 
 ### askColleague
 
@@ -261,7 +261,7 @@ Asks the monthly lists and boards about every active provider, and opens the [fu
 |---|---|
 | Who | Coordinator, compliance |
 | Writes | A `monitoring_run`, new checks on open files, and new files where there is none. For a full review also a `person` for the provider, their papers from last time and a request to sign |
-| Refused when | It already ran today |
+| Refused when | It already ran today, or the desk is full |
 
 It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
 

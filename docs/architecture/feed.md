@@ -49,6 +49,7 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 | A name that nobody has compared | Somebody compares the numbers and says who it is. If the list had it only when it was asked for a group they work for, that can be on either file |
 | Confirmed on a list, on their own file | That file is declined. Once they are off the list they [apply again](../product/applying.md#applying-again), and the committee decides on the new file |
 | Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file. That answers for every name the list had until then, also on the files of places where they work. Whom somebody has compared on their own file since it was confirmed stays compared |
+| An owner of a facility | A person has seen proof that they have sold, and the committee approves the facility after that. Both can be on the day they were confirmed. If they are named as an owner again later, that needs proof of a new sale |
 | A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again |
 | A suspended license | The board gives it back, and the committee sees both answers before it decides |
 | A license that ran out | The board shows the renewal, also when the monthly check is the one that hears of it |
