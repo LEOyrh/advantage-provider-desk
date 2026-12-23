@@ -13,6 +13,8 @@ npm test
 | [evaluate.test.ts](../../tests/evaluate.test.ts) | The rules: what makes a file clean, who decides, clocks, gaps, exemptions |
 | [answers.test.ts](../../tests/answers.test.ts) | Every way a source's answer can fall short, on every line of every sample file |
 | [extraction.test.ts](../../tests/extraction.test.ts) | The quote check, the recorded AI run, and that made-up data stays made up |
+| [page.test.ts](../../tests/page.test.ts) | Finding a value on a scan, and what an AI may see and say |
+| [scans.test.ts](../../tests/scans.test.ts) | A scan on its way into a file: both AIs, the person, the limits and the log. The AIs are stood in for |
 | [commands.test.ts](../../tests/commands.test.ts) | Whole journeys, permissions, the log, and the database guards on their own |
 | [actions.test.ts](../../tests/actions.test.ts) | The step between a form in the browser and a command |
 | [accounts.test.ts](../../tests/accounts.test.ts) | Signing up and in, a forgotten password, what a stranger can learn, and what is kept |
@@ -36,7 +38,7 @@ npm test
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
 
-GitHub runs types, lint, tests and a production build on every pull request.
+GitHub runs types, lint, tests and a production build on every pull request. It also breaks every safeguard on the list below, shared out over twelve machines.
 
 ## Breaking things on purpose
 
@@ -49,7 +51,7 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once, and each stops at the first red test. There are more than 350 safeguards on the list, so it takes about 20 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 450 safeguards on the list, so it takes about 20 minutes on one computer. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 
@@ -67,6 +69,8 @@ Every sample document has a list of its true values. The script compares them wi
 | Wrong, stopped | The quote check refused it. A person reads it |
 | Wrong, got past | The dangerous one. A test fails if there are any |
 | Right, refused | Costs a person a look |
+
+For the scans, `npm run record` asks both AIs again, live, and prints each answer next to the true one. [The last result](../architecture/reading.md#what-two-readers-are-worth).
 
 ## Rules for new tests
 

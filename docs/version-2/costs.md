@@ -7,7 +7,7 @@ Counts and prices on this page were looked up on December 21 and 22, 2026, and e
 If every clinician and facility enrolled in Medicare from Oklahoma joined in the same year, a model would get about 700,000 pages, and read some of them twice.
 
 - **With Claude Haiku 5.5, that costs about $790 in the first year and $390 a year after that.**
-- **With Claude Sonnet 5.6, a stronger model, it is about $16,000 and then $7,800.** This is the number to put in a budget until Haiku has been tested on real scans.
+- **With Claude Sonnet 5.6, a stronger model, it is about $16,000 and then $7,800.** This is the number to put in a budget until Haiku has been tested on a few hundred of the plan's own papers.
 - A network of 2,500 clinicians and 150 facilities costs about $82 in the first year with Haiku, and $1,600 with Sonnet.
 
 Reading is not the expensive part. Watching the same clinicians in the National Practitioner Data Bank costs about $60,000 a year, and the time of the people who review the files probably costs more than either.
@@ -84,9 +84,22 @@ Reading text on the page with Google Document AI, instead of on our own server, 
 
 ## What this estimate does not know
 
-- **How well Haiku reads a bad scan or handwriting.** Its [results so far](../product/ai.md) are on clean sample text. A test on real scans decides between Haiku and Sonnet, and the table above shows what each one costs.
+- **How well Haiku reads the papers a plan really gets.** On [six readable scans](../architecture/reading.md#what-two-readers-are-worth), handwriting included, it got 20 of 21 values. On a badly blurred one it got none. How many papers are that bad decides how much people have to read, and that is not known.
 - **How many documents arrive more than once.** People send the wrong page or an old copy.
 - **What else a plan might ask a model to do.** Today it only reads. Drafting letters or summaries would add to this.
+
+## A second AI that checks the first
+
+**About $950 more in the first year for all of Oklahoma, if it read every page.** It cost $0.0014 for each of our [seven scans](../architecture/reading.md#what-two-readers-are-worth), and the first AI $0.0005. In the prototype it is asked only about what the text reader cannot find, so the real number is lower.
+
+| | A million tokens, in and out | Our seven pages |
+|---|---|---|
+| Claude Haiku 5.5, first | $0.10 and $0.50 | $0.0034 |
+| [Nemotron 3.5 Super VL](https://ai-gateway.vercel.sh/v1/models/nvidia/nemotron-3.5-super-vl/endpoints), second | $0.20 and $0.50 | $0.0095 |
+
+Nemotron costs more because it thinks out loud first, and that is billed. An open model is not the cheap choice here. It is the independent one.
+
+These are prices without a health data agreement. [Who signs one](#who-signs-a-health-data-agreement).
 
 ## The rest of the bill
 
@@ -132,7 +145,7 @@ These are the vendors' own prices, before the 10% for staying in the United Stat
 | Pages are processed in | Not limited. Every document is made up | The United States only, for [10% more](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#global-multi-region-and-regional-endpoints) |
 | It may read | Sample documents | Real ones, once the agreements are signed |
 
-Google Cloud is the example because [Google itself runs Claude there](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed). Amazon and Microsoft offer Claude in their clouds too, so a plan would use the cloud it already has.
+Google Cloud is the example for the prices, because [Google itself runs Claude there](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed). Amazon and Microsoft offer Claude in their clouds too, so a plan would use the cloud it already has.
 
 [Google's price](https://cloud.google.com/model-garden/partner-models/pricing) for Haiku 5.5 is the same as Anthropic's, plus 10% to keep it in the United States. The bill above includes that.
 
@@ -142,6 +155,22 @@ Two things to know before choosing it:
 - **The model matters.** Google has to share requests to some of the most capable Claude models [with Anthropic](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/abuse-monitoring). Haiku 5.5, used the ordinary way, is not one of them.
 
 If the model is switched off, people read the documents and everything else works as before.
+
+## Who signs a health data agreement
+
+Two AIs from two companies do not have to mean two contracts. A cloud that offers both needs one. This is what each one says in public, read on December 22, 2026. The plan should get it in writing.
+
+| Who | Signs one | Covers the models here? |
+|---|---|---|
+| Amazon Bedrock | [Yes](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/) | The clearest wording: the service is on the list, with no model left out. It has Claude and several open models that read images, but not this Nemotron |
+| Google Cloud | [Yes, accepted online](https://docs.cloud.google.com/docs/security/compliance/hipaa) | Gemini and Document AI by name. Claude and open models are not named |
+| Microsoft Azure | [Yes, part of its terms](https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-hipaa-us) | Not clear for models from other companies |
+| Together AI | Yes, through sales | [Four open models](https://docs.together.ai/docs/serverless/overview.md), or any on rented machines |
+| Baseten, which runs Nemotron for the demo | [Yes, for some customers](https://www.baseten.co/baa/) | It does not say which models |
+| Vercel | [Yes, for $350 a month](https://vercel.com/kb/guide/hipaa-compliance-guide-vercel) | The AI gateway that the demo uses is not on its list |
+| OpenRouter, DeepInfra, Hugging Face | None found | |
+
+**For a real plan: Amazon Bedrock**, with Claude first and an open model such as [Qwen3-VL](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-vl-235b-a22b.md) second. One contract, one bill, and two companies' models. If the plan is on Google Cloud already, Claude and Gemini would do the same there, once Google confirms Claude in writing. Qwen3-VL was not tried through Bedrock, and Amazon promised to keep it only until September 23, 2026, so a newer one may have to take its place.
 
 ## Running our own model
 
@@ -160,11 +189,12 @@ It makes sense only if documents may not leave the plan's own systems.
 
 A page that spends money on every visit needs limits before it has a button.
 
-| Limit | Value |
-|---|---|
-| Per visitor, each day | 5 documents, 20 pages |
-| Per file | 12 pages, 10 MB |
-| All visitors, each day | 200 pages, about $0.25 |
-| Hard stop | $2 a day, $25 a month |
+| Limit | AI calls | About |
+|---|---|---|
+| One desk, ever | 60 | $0.06 |
+| One address in a day | 150 | $0.14 |
+| Everyone in a day | 1,200 | $1.10 |
 
-The cost is set aside before each call and the call is refused if the counter cannot be reached. Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second stop. Visitors may only use the sample documents, so nobody uploads a real license to a demo.
+A page takes one call or two. The cost is what our seven pages cost on average, with half of the calls to each AI. If every answer were as long as we allow, the last row would be about $4.50.
+
+Each call is counted before it is made, and not made if the counter cannot be reached. A day for one address starts at midnight UTC. For everyone together it is the last 24 hours. Starting over does not reset these two. Above a limit, the page shows a recorded answer and says so. Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second stop. The second AI runs on [a free monthly credit](https://vercel.com/docs/ai-gateway/pricing) of $5, and stops when that is used up. Visitors may only use the sample pages, so nobody uploads a real license to a demo.

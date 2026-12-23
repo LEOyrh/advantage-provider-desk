@@ -21,6 +21,8 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm run lint` | Checks style and common mistakes | 10 seconds |
 | `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 20 minutes |
 | `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
+| `npm run record` | Has both AIs read the seven scans again, and scores them. Needs both ways in, below. About a cent | 1 minute |
+| `npm run words` | Lists the words on each scan again, with Tesseract. Only after a scan has changed | 1 minute |
 | `npm run extract` | Runs the model on every sample document again. Needs the Claude command line tool, signed in | |
 | `npm run count` | Counts Oklahoma's Medicare providers again, from CMS. The [costs](version-2/costs.md) start from it | 10 seconds |
 | `npm run files` | Prints every sample file and what the rules say about it | 1 second |
@@ -34,11 +36,13 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `AUTH_SECRET` | Only when hosted | Signs cookies and links. Any 32 random characters or more. Changing it signs everyone out and resets the count of tries |
 | `RESEND_API_KEY` | Only when hosted | Sends the emails. A key that can only send, for one domain, is enough |
 | `CRON_SECRET` | Only for the hourly run, which is off on the demo | Lets the host, and nobody else, start [the hourly run](architecture/notifications.md#deadlines-and-silence). Any 16 random characters or more. Without it, that address answers nobody |
+| `ANTHROPIC_API_KEY` | No | Lets the first AI read [a scan](architecture/reading.md#scans-and-handwriting) live. Without it, the page shows recorded answers and says so |
+| `VERCEL_OIDC_TOKEN` | No | The same for the second AI. Vercel puts one on every request, so on the site there is nothing to set. On your computer, `vercel env pull` gets one for twelve hours |
 | `SITE_URL` | No | Where links in emails point on your own computer. `http://localhost:3000` if not set |
 
 Without the secret or the email key, a hosted site says that accounts are not open yet. On your own computer, emails are printed in the terminal.
 
-Vercel adds a few of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYMENT_ID`. The [release script](engineering/deploying.md) uses them to record each deployment. There is no key for an AI model, because the public site makes no AI calls, and none for the NPI registry, which needs no key.
+Vercel adds a few of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYMENT_ID`. The [release script](engineering/deploying.md) uses them to record each deployment. The NPI registry needs no key.
 
 ## Where things are
 

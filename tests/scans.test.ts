@@ -1,0 +1,432 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { migrate, openEmbedded, type Db } from "@/db/client";
+import type { Result } from "@/server/commands";
+import type { Answer, PageReader, Question } from "@/extraction/scan";
+import type { Step } from "@/extraction/readers";
+
+/** A page on its way into a file: who reads it, who settles what is open, what it may cost, and what is written down. */
+
+const browser = vi.hoisted(() => ({ db: null as unknown, cookies: new Map<string, string>(), headers: {} as Record<string, string> }));
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ refresh: () => {}, revalidatePath: () => {} }));
+vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`went to ${to}`);
+  },
+}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7", ...browser.headers }),
+  cookies: async () => ({
+    get: (name: string) => (browser.cookies.has(name) ? { value: browser.cookies.get(name) } : undefined),
+    set: (name: string, value: string) => browser.cookies.set(name, value),
+  }),
+}));
+vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
+
+const actions = await import("@/app/actions");
+const { Paper } = await import("@/components/paper");
+const { loadAudit, loadFiles } = await import("@/db/load");
+const { evaluate } = await import("@/domain/evaluate");
+const { default: recorded } = await import("@/extraction/scans.json");
+const { DEMO_DATE, PEOPLE } = await import("@/seed/world");
+const scans = await import("@/server/scans");
+const { LIMITS, startOver } = await import("@/server/workspace");
+
+let db: Db;
+let ws: string;
+const now = new Date(`${DEMO_DATE}T15:00:00Z`);
+
+beforeAll(async () => {
+  db = await openEmbedded();
+  await migrate(db);
+  browser.db = db;
+});
+beforeEach(async () => {
+  browser.cookies.clear();
+  browser.headers = {};
+  vi.unstubAllGlobals();
+  await db.query("delete from credentialing.model_call");
+  await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+  ws = browser.cookies.get("desk_workspace")!;
+});
+
+const as = (id: string, space = ws) => ({ db, workspaceId: space, person: PEOPLE.find((p) => p.id === id)!, now });
+const nora = () => as("nora");
+const ok = (result: Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const no = (result: Result, message: RegExp) => {
+  expect(result.ok).toBe(false);
+  expect((result as { error: string }).error).toMatch(message);
+};
+const page = async (scan: string, space = ws) => (await scans.loadPages(db, space))[scan];
+/** Puts a page into the file as someone sees it now. */
+const fileIt = async (scan: string, who = nora()) => {
+  const { readId, upTo } = await page(scan);
+  return scans.fileThePage(who, scan, readId, upTo);
+};
+const kept = (scan: string, step: Step) => (recorded as unknown as Record<string, Record<Step, Answer>>)[scan][step];
+const calls = async () => (await db.query<{ n: number }>("select count(*)::int as n from credentialing.model_call"))[0].n;
+const log = async () => (await loadAudit(db, ws)).map((line) => line.summary);
+
+/** A reader that answers what it is told to, and remembers what it was asked. */
+function reader(from: string, answer: (question: Question) => Answer["said"] | Error) {
+  const asked: Question[] = [];
+  const it: PageReader = {
+    model: `${from}-model`,
+    name: from,
+    from,
+    price: { in: 1, out: 1 },
+    ready: () => true,
+    read: async (question) => {
+      asked.push(question);
+      const said = answer(question);
+      if (said instanceof Error) throw said;
+      return { said, ms: 1200, tokensIn: 900, tokensOut: 100 };
+    },
+  };
+  return { ...it, asked };
+}
+const live = (scan: string) => ({ first: reader("One", () => kept(scan, "first").said), second: reader("Two", () => kept(scan, "second").said) });
+
+/** Has the photo read twice and gives back its reading. */
+async function readPhoto() {
+  ok(await scans.readPage(nora(), "photo"));
+  const { readId } = await page("photo");
+  ok(await scans.readAgain(nora(), readId));
+  return readId;
+}
+
+describe("a page the text reader can follow", () => {
+  it("needs one AI, and goes into the file with every value and where it stands", async () => {
+    ok(await scans.readPage(nora(), "fax"));
+    const read = await page("fax");
+    expect(read).toMatchObject({ next: "file", second: null, filed: false });
+    expect(read.values.map((v) => v.standing)).toEqual(["seen", "seen", "seen", "seen"]);
+    const before = evaluate((await loadFiles(db, ws, "marsh"))[0], DEMO_DATE);
+    expect(before.lines.find((l) => l.id === "malpractice_cover:okmulgee")!.state).toBe("ask_applicant");
+
+    ok(await fileIt("fax"));
+    const [file] = await loadFiles(db, ws, "marsh");
+    const line = evaluate(file, DEMO_DATE).lines.find((l) => l.id === "malpractice_cover:okmulgee")!;
+    expect(line.state).toBe("review");
+    expect(line.readings.map((r) => [r.field, r.value, r.readBy])).toEqual([
+      ["insured_name", "Joel Marsh, NP", "ai"],
+      ["per_claim", "$1,000,000", "ai"],
+      ["aggregate", "$3,000,000", "ai"],
+      ["policy_expires", "2027-07-01", "ai"],
+    ]);
+    expect(await page("fax")).toMatchObject({ filed: true, next: "done" });
+    no(await fileIt("fax"), /already in the file/);
+    no(await scans.readPage(nora(), "fax"), /already in the file/);
+  });
+  it("shows the picture itself in the file, with the words marked", async () => {
+    ok(await scans.readPage(nora(), "fax"));
+    ok(await fileIt("fax"));
+    const [file] = await loadFiles(db, ws, "marsh");
+    const document = file.documents.find((d) => d.id === "scan/fax")!;
+    const html = renderToStaticMarkup(Paper({ document, readings: file.readings.filter((r) => r.documentId === document.id), typed: false }));
+    expect(html).toContain("/scans/fax.jpg");
+    expect(html.match(/scan-found/g)).toHaveLength(4);
+  });
+});
+
+describe("a page the text reader cannot follow", () => {
+  it("goes to a second AI that is not told it is the second, or what the first one said", async () => {
+    const readers = live("missouri");
+    ok(await scans.readPage(nora(), "missouri", { readers }));
+    const read = await page("missouri");
+    expect(read.next).toBe("second");
+    ok(await scans.readAgain(nora(), read.readId, { readers }));
+    const [first, second] = [readers.first.asked[0], readers.second.asked[0]];
+    expect(Object.keys(second).sort()).toEqual(["fields", "height", "jpeg", "width"]);
+    expect(second.fields).toEqual(first.fields);
+    expect(JSON.stringify(second.fields)).not.toMatch(/Joan|23041/);
+    expect(second.jpeg.length).toBeGreaterThan(100_000);
+  });
+  it("asks the second AI only for what is open", async () => {
+    const readers = live("form");
+    ok(await scans.readPage(nora(), "form", { readers }));
+    ok(await scans.readAgain(nora(), (await page("form")).readId, { readers }));
+    expect(Object.keys(readers.second.asked[0].fields)).toEqual(["legal_name", "signer_title", "signed_on"]);
+  });
+  it("waits for a person even when both AIs agree", async () => {
+    await readPhoto();
+    const read = await page("photo");
+    expect(read.values.map((v) => v.standing)).toEqual(["agree", "agree"]);
+    expect(read.next).toBe("person");
+    no(await fileIt("photo"), /still need a person/);
+  });
+  it("goes into the file once a person has settled every value, under their name", async () => {
+    const readId = await readPhoto();
+    ok(await scans.sayWhatItSays(nora(), readId, "registration_number", { right: "first" }));
+    expect((await page("photo")).next).toBe("person");
+    ok(await scans.sayWhatItSays(nora(), readId, "registration_expires", { written: "10/31/2027" }));
+    ok(await fileIt("photo"));
+    const [file] = await loadFiles(db, ws, "marsh");
+    expect(file.readings.filter((r) => r.documentId === "scan/photo").map(({ field, value, quote, readBy, reader }) => [field, value, quote, readBy, reader])).toEqual([
+      ["registration_number", "OBN-DEMO-0029", "Registration: OBN-DEMO-0029", "person", "nora"],
+      ["registration_expires", "2027-10-31", "Valid until: 10/31/2027", "person", "nora"],
+    ]);
+    expect(evaluate(file, DEMO_DATE).lines.find((l) => l.id === "state_drug_registration")!.state).toBe("check");
+  });
+  it("leaves a value out of the file when a person cannot find it", async () => {
+    const readId = await readPhoto();
+    ok(await scans.sayWhatItSays(nora(), readId, "registration_number", { right: "second" }));
+    ok(await scans.sayWhatItSays(nora(), readId, "registration_expires", { absent: true }));
+    expect((await page("photo")).values[1].person).toEqual({ value: null, written: "", id: "nora", by: "Nora Pell" });
+    ok(await fileIt("photo"));
+    const [file] = await loadFiles(db, ws, "marsh");
+    expect(evaluate(file, DEMO_DATE).lines.find((l) => l.id === "state_drug_registration")!.state).toBe("read");
+  });
+  it("lets a person change their mind until it is filed", async () => {
+    const readId = await readPhoto();
+    ok(await scans.sayWhatItSays(nora(), readId, "registration_expires", { absent: true }));
+    ok(await scans.sayWhatItSays(as("ike"), readId, "registration_expires", { right: "first" }));
+    expect((await page("photo")).values[1].person).toMatchObject({ value: "2027-10-31", by: "Ike Sandoval" });
+    ok(await scans.sayWhatItSays(nora(), readId, "registration_number", { right: "first" }));
+    ok(await fileIt("photo"));
+    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { absent: true }), /already in the file/);
+  });
+  it("refuses what cannot be right", async () => {
+    ok(await scans.readPage(nora(), "photo"));
+    const { readId } = await page("photo");
+    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { right: "first" }), /second reader first/);
+    ok(await scans.readAgain(nora(), readId));
+    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { written: "October 13" }), /does not look like the expiry date. Type it as it is on the page, such as October 31, 2027\./);
+    no(await scans.sayWhatItSays(nora(), readId, "registration_number", { written: "987-65-4320" }), /Social Security number/);
+    no(await scans.sayWhatItSays(nora(), readId, "salary", { absent: true }), /Nobody asked/);
+    no(await scans.readAgain(nora(), readId), /no second reader/);
+    ok(await scans.readPage(nora(), "fax"));
+    no(await scans.sayWhatItSays(nora(), (await page("fax")).readId, "per_claim", { written: "$9" }), /already found this one/);
+  });
+  it.each([
+    ["photo", "registration_expires", ["Valid until October 31, 2027", "Valid until: 10/31/2027"], "October 31, 2027", /Type the whole line, with the words in front of the expiry date/],
+    ["fax", "policy_expires", ["Policy period 07/01/2026 to 07/01/2027", "policy period to July 1, 2027"], "07/01/2027", /Type the whole line, with the words in front of the end date/],
+  ])("takes the whole line from a person when neither AI found the value on the %s", async (scan, field, lines, bare, asks) => {
+    const readers = { first: reader("One", () => []), second: reader("Two", () => []) };
+    ok(await scans.readPage(nora(), scan, { readers }));
+    const { readId } = await page(scan);
+    ok(await scans.readAgain(nora(), readId, { readers }));
+    const value = async () => (await page(scan)).values.find((v) => v.field === field)!;
+    expect((await value()).ask).toMatch(asks);
+    no(await scans.sayWhatItSays(nora(), readId, field, { written: bare }), asks);
+    for (const written of lines) {
+      ok(await scans.sayWhatItSays(nora(), readId, field, { written }));
+      expect((await value()).person?.value).toBe(scan === "photo" ? "2027-10-31" : "2027-07-01");
+    }
+  });
+  it("takes a person's date when the AI copied the words in front of it", async () => {
+    const without = kept("fax", "first").said.filter((s) => s.field !== "policy_expires");
+    const until = { field: "policy_expires", value: "2027-07-01", label: "Policy period 07/01/2026 to", quote: "07/01/2028", box: null };
+    const readers = { first: reader("One", () => [...without, until]), second: reader("Two", () => []) };
+    ok(await scans.readPage(nora(), "fax", { readers }));
+    const { readId } = await page("fax");
+    ok(await scans.readAgain(nora(), readId, { readers }));
+    ok(await scans.sayWhatItSays(nora(), readId, "policy_expires", { written: "07/01/2027" }));
+    ok(await fileIt("fax"));
+    const [file] = await loadFiles(db, ws, "marsh");
+    expect(file.readings.find((r) => r.documentId === "scan/fax" && r.field === "policy_expires")).toMatchObject({ value: "2027-07-01", quote: "Policy period 07/01/2026 to 07/01/2027", readBy: "person" });
+  });
+  it("does not go on with a page that has changed since someone looked", async () => {
+    const old = await readPhoto();
+    const { upTo } = await page("photo");
+    ok(await scans.sayWhatItSays(nora(), old, "registration_number", { right: "first" }));
+    ok(await scans.sayWhatItSays(nora(), old, "registration_expires", { right: "first" }));
+    no(await scans.fileThePage(as("ike"), "photo", old, upTo), /has changed since you looked/);
+    const settled = (await page("photo")).upTo;
+    ok(await scans.readPage(as("ike"), "photo"));
+    no(await scans.fileThePage(nora(), "photo", old, settled), /has changed since you looked/);
+    no(await scans.sayWhatItSays(nora(), old, "registration_number", { right: "first" }), /has changed since you looked/);
+    no(await scans.readAgain(nora(), old), /has changed since you looked/);
+    no(await scans.fileThePage(nora(), "fax", old, settled), /has changed since you looked/);
+  });
+  it("cannot bring in a reader that did not answer", async () => {
+    const readers = { ...live("missouri"), first: reader("One", () => []) };
+    ok(await scans.readPage(nora(), "missouri", { readers }));
+    const { readId } = await page("missouri");
+    ok(await scans.readAgain(nora(), readId, { readers }));
+    no(await scans.sayWhatItSays(nora(), readId, "holder", { right: "first" }), /did not find it/);
+  });
+});
+
+describe("when an AI cannot be asked", () => {
+  it("shows the earlier answer and says so, on the page and in the log", async () => {
+    const readers = { first: reader("One", () => new Error("overloaded")), second: reader("Two", () => []) };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    ok(await scans.readPage(nora(), "fax", { readers }));
+    quiet.mockRestore();
+    expect((await page("fax")).first).toMatchObject({ how: "recorded", name: "Claude Haiku 5.5", from: "Anthropic" });
+    expect((await log())[0]).toMatch(/\(a recorded answer\)/);
+  });
+  it("says live only for an answer that is", async () => {
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax") }));
+    expect((await page("fax")).first).toMatchObject({ how: "live", seconds: 1.2 });
+    expect((await log())[0]).not.toMatch(/recorded/);
+  });
+  it("does not take an answer to something nobody asked", async () => {
+    const readers = { ...live("fax"), first: reader("One", () => [...kept("fax", "first").said, { field: "salary", value: "1", label: "", quote: "1", box: null }]) };
+    ok(await scans.readPage(nora(), "fax", { readers }));
+    const [{ said }] = await db.query<{ said: Answer["said"] }>("select said from credentialing.page_answer where workspace_id = $1", [ws]);
+    expect(said.map((s) => s.field)).not.toContain("salary");
+  });
+});
+
+describe("what it may cost", () => {
+  const fill = (n: number, column: "workspace_id" | "opened_from" | null, value: string) =>
+    db.query(`insert into credentialing.model_call (${column ? `${column}, ` : ""}model) select ${column ? `$2${column === "workspace_id" ? "::uuid" : ""}, ` : ""}'m' from generate_series(1, $1::int)`, column ? [n, value] : [n]);
+
+  it.each([
+    ["one desk", scans.READ_LIMITS.perDesk, "workspace_id"],
+    ["one address in a day", scans.READ_LIMITS.perAddressADay, "opened_from"],
+    ["everyone in a day", scans.READ_LIMITS.fromEveryoneADay, null],
+  ] as const)("stops calling after the limit for %s, and shows the earlier answer", async (_, limit, column) => {
+    const readers = live("fax");
+    const outside = { readers, openedFrom: "mark" };
+    await fill(limit - 1, column, column === "workspace_id" ? ws : "mark");
+    ok(await scans.readPage(nora(), "fax", outside));
+    expect((await page("fax")).first.how).toBe("live");
+    ok(await scans.readPage(nora(), "fax", outside));
+    expect((await page("fax")).first.how).toBe("recorded");
+    expect(readers.first.asked).toHaveLength(1);
+    expect(await calls()).toBe(limit);
+  });
+  it("counts a call that failed, and keeps counting after the desk is gone", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    ok(await scans.readPage(nora(), "fax", { readers: { ...live("fax"), first: reader("One", () => new Error("no")) }, openedFrom: "mark" }));
+    quiet.mockRestore();
+    await startOver(db, ws, null);
+    expect(await db.query("select workspace_id, opened_from from credentialing.model_call")).toEqual([{ workspace_id: null, opened_from: "mark" }]);
+  });
+  it("does not pay for an answer that a used-up desk could not keep", async () => {
+    const readers = live("fax");
+    await db.query("insert into credentialing.audit_event (workspace_id, at, actor, action, summary) select $1, $2, 'nora', 'filed', 'x' from generate_series(1, $3::int)", [ws, now.toISOString(), LIMITS.changes]);
+    no(await scans.readPage(nora(), "fax", { readers }), /the most it can/);
+    expect(readers.first.asked).toHaveLength(0);
+    expect(await calls()).toBe(0);
+  });
+  it("does not pay for reading a page that is in the file already, or keep what came back too late", async () => {
+    ok(await scans.readPage(nora(), "fax"));
+    const { first } = live("fax");
+    const readers = { ...live("fax"), first: { ...first, read: async (question: Question) => (ok(await fileIt("fax", as("ike"))), first.read(question)) } };
+    no(await scans.readPage(nora(), "fax", { readers }), /already in the file/);
+    expect(first.asked).toHaveLength(1);
+    const later = live("fax");
+    no(await scans.readPage(nora(), "fax", { readers: later }), /already in the file/);
+    expect(later.first.asked).toHaveLength(0);
+    expect((await page("fax")).first.how).toBe("recorded");
+  });
+  it("is not called, or counted, without a way in", async () => {
+    ok(await scans.readPage(nora(), "fax"));
+    expect(await calls()).toBe(0);
+  });
+});
+
+describe("who may, and what stays", () => {
+  it("is for a coordinator, and a refusal is in the log for compliance", async () => {
+    const readId = await readPhoto();
+    for (const who of ["ruth", "brandt", "osei", "tessa", "marsh"]) {
+      no(await scans.readPage(as(who), "fax"), /Your role cannot/);
+      no(await scans.readAgain(as(who), readId), /Your role cannot/);
+      no(await scans.sayWhatItSays(as(who), readId, "registration_number", { right: "first" }), /Your role cannot/);
+      no(await scans.fileThePage(as(who), "photo", readId, 1), /Your role cannot/);
+      no(await scans.fileThePage(as(who), "missouri", readId, 1), /Your role cannot/);
+    }
+    const refused = await db.query<{ n: number }>("select count(*)::int as n from credentialing.access_event where workspace_id = $1 and what = 'refused'", [ws]);
+    expect(refused[0].n).toBe(25);
+  });
+  it("reads only the pages of the demo", async () => {
+    for (const other of ["../../package.json", "fax.jpg", "", "constructor"]) no(await scans.readPage(nora(), other), /no such page/);
+  });
+  it("keeps desks apart", async () => {
+    const readId = await readPhoto();
+    browser.cookies.clear();
+    await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+    const other = browser.cookies.get("desk_workspace")!;
+    expect(await page("photo", other)).toBeUndefined();
+    no(await scans.readAgain(as("nora", other), readId), /has changed/);
+    no(await scans.sayWhatItSays(as("nora", other), readId, "registration_number", { right: "first" }), /has changed/);
+    no(await scans.fileThePage(as("nora", other), "photo", readId, 1), /has changed/);
+  });
+  it("writes down every step", async () => {
+    const readId = await readPhoto();
+    ok(await scans.sayWhatItSays(nora(), readId, "registration_number", { right: "first" }));
+    ok(await scans.sayWhatItSays(nora(), readId, "registration_expires", { absent: true }));
+    ok(await fileIt("photo"));
+    const [file, absent, said, second, first] = await loadAudit(db, ws);
+    expect([file.summary, absent.summary, said.summary, second.summary, first.summary]).toEqual([
+      'Put the page "Drug registration, photographed on a desk" into the file. The AI read 0 values, and a person read 1. Nobody could read 1.',
+      'Looked at "Drug registration, photographed on a desk" and could not find or read the expiry date.',
+      'Looked at "Drug registration, photographed on a desk": the registration number is OBN-DEMO-0029.',
+      'Had a second AI read 2 values on "Drug registration, photographed on a desk" (a recorded answer). The two agree on 2.',
+      'Had the AI read the page "Drug registration, photographed on a desk" (a recorded answer). It copied 2 values. The text reader found 0 of them on the page.',
+    ]);
+  });
+  it("lets nobody change an answer, or give the same one twice", async () => {
+    const readId = await readPhoto();
+    await expect(db.query("update credentialing.page_answer set how = 'live' where read_id = $1::uuid", [readId])).rejects.toThrow();
+    await expect(db.query("truncate credentialing.page_answer")).rejects.toThrow();
+    await expect(
+      db.query("insert into credentialing.page_answer (workspace_id, read_id, scan, step, reader, how, said, at) select workspace_id, read_id, scan, step, reader, how, said, at from credentialing.page_answer where read_id = $1::uuid and step = 'second'", [readId]),
+    ).rejects.toThrow();
+  });
+});
+
+describe("the page itself", () => {
+  const show = async () => {
+    const { default: ScansPage } = await import("@/app/(desk)/scans/page");
+    return renderToStaticMarkup((await ScansPage()) as ReactNode).replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
+  };
+
+  it("takes one step after the other from the browser", async () => {
+    const first = await actions.haveRead("photo");
+    expect(first).toMatchObject({ ok: true, page: { scan: "photo", next: "second" } });
+    const { readId } = (first as { page: { readId: string } }).page;
+    expect(await actions.putInFile("photo", readId, 1)).toMatchObject({ ok: false, page: { scan: "photo", next: "second" } });
+    expect(await actions.askSecondReader("photo", readId)).toMatchObject({ ok: true, page: { next: "person" } });
+    expect(await actions.sayWhatPageSays({ scan: "photo", readId, field: "registration_number", right: "first" })).toMatchObject({ ok: true });
+    expect(await actions.sayWhatPageSays({ scan: "photo", readId, field: "registration_expires", written: "October 31, 2027" })).toMatchObject({ ok: true, page: { next: "file" } });
+    expect(await actions.putInFile("photo", readId, (await page("photo")).upTo)).toMatchObject({ ok: true, page: { filed: true } });
+  });
+  it("refuses a request that was tampered with", async () => {
+    const odd = { toString: () => "fax" } as unknown as string;
+    for (const answer of [actions.haveRead(odd), actions.askSecondReader("fax", "1 or 1"), actions.putInFile("fax", "x", 1), actions.putInFile("fax", crypto.randomUUID(), "1" as never), actions.sayWhatPageSays(null as never), actions.sayWhatPageSays({ scan: "fax", readId: "x", field: "y" })])
+      expect(await answer).toMatchObject({ ok: false });
+  });
+  it("signs in to the second reader with what this request brought, and keeps none of it", async () => {
+    await actions.haveRead("photo");
+    const { readId } = await page("photo");
+    const sent = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"readings": []}' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } })));
+    vi.stubGlobal("fetch", sent);
+    browser.headers = { "x-vercel-oidc-token": "short-lived" };
+    expect(await actions.askSecondReader("photo", readId)).toMatchObject({ ok: true, page: { second: { how: "live" } } });
+    expect(new Headers(sent.mock.calls[0][1].headers).get("authorization")).toBe("Bearer short-lived");
+    expect(JSON.stringify(await db.query("select * from credentialing.page_answer")) + JSON.stringify(await db.query("select * from credentialing.model_call"))).not.toContain("short-lived");
+    const [{ opened_from }] = await db.query<{ opened_from: string }>("select opened_from from credentialing.model_call");
+    expect(opened_from).toBeTruthy();
+    expect(opened_from).not.toContain("203.0.113.7");
+  });
+  it("offers every page, and says who made the real ones", async () => {
+    const html = await show();
+    for (const title of ["Insurance certificate, by fax", "Medical license from 1945", "Pharmacy certificate from 1897"]) expect(html).toContain(title);
+    expect(html).toContain("Have it read");
+    expect(html).toContain("Made up for this demo.");
+  });
+  it("says that an answer is an earlier one", async () => {
+    await actions.haveRead("fax");
+    expect(await show()).toContain("It cannot be asked right now, so this is an answer it gave earlier.");
+  });
+  it("shows everyone on the staff the pages, and only a coordinator the way to have one read", async () => {
+    browser.cookies.set("desk_person", "ruth");
+    const html = await show();
+    expect(html).not.toContain("Have it read");
+    expect(html).toContain("Switch to Nora Pell");
+    browser.cookies.set("desk_person", "tessa");
+    await expect(show()).rejects.toThrow("went to /invitations");
+    browser.cookies.set("desk_person", "marsh");
+    await expect(show()).rejects.toThrow("went to /cases/marsh");
+  });
+});

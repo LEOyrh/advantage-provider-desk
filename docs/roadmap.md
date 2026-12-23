@@ -9,7 +9,7 @@ What comes next, in order. The order follows one question: what does the next st
 | 1. Accounts | Sign up and sign in are [done](architecture/accounts.md). Next: invitations for staff, and a second step | Everything after it needs to know who is asking |
 | 2. Guided application | [Done](product/applying.md) for doctors and nurse practitioners: one question at a time, NPI registry, signing. Next: facilities, and signing again | It creates the files that the rest of the system works on |
 | 3. Recruiting | [Done](product/recruiting.md): staff look a provider up, invite them, and see who is stuck. Next: a look at the exclusion list first, and reminders | An invitation needs an application to open |
-| 4. Upload and live reading | Real scans, with spending limits | It needs an account to limit and an application to attach to |
+| 4. Live reading and uploads | Reading scans live, with two AIs and spending limits, is [done](architecture/reading.md#scans-and-handwriting) for seven sample pages. Next: learning from what people correct, then uploads | Uploads need an account to limit and an application to attach to |
 | 5. Notifications | [Done](architecture/notifications.md): a tray for everyone and email for applicants. Next: a daily summary for staff, and emails that bounce | Now there are events worth telling people about |
 | 6. Admin log and alerts | The log of who looked is [done](architecture/security.md#the-log). Alerts are [a mock-up](version-2/design.md#logging-and-alerts) in the demo. Next: something that watches | Now there is something to watch |
 | 7. Background source checks | A slow board no longer holds up a page | It ends with a notification, so those came first |

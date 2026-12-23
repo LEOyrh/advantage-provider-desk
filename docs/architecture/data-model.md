@@ -143,6 +143,8 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `notice` | One thing one person was told, when, and when they opened it. Points to the email that went with it |
 | `audit_event` | Who did what, when and why |
 | `access_event` | Who looked: a file or profile opened, a refusal, acting as someone else, a download of the log |
+| `page_answer` | What one reader said about one [scan](reading.md#scans-and-handwriting): the first AI, the second, or a person. Never edited |
+| `model_call` | One call to an AI, counted before it is made. It stays when the desk goes, without its number |
 | `deployment` | One production release. Belongs to the site, not to a visitor |
 
 ## Accounts
@@ -166,7 +168,7 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on eleven tables, signed applications and the list of who looked included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
+**Editing or deleting evidence.** A trigger on twelve tables, signed applications and the list of who looked included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
 
 **Changing what someone was told.** A notice can be opened once, and linked to its email. Nothing else about it can change, and it goes only with its desk.
 

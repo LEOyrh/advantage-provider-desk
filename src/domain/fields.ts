@@ -21,13 +21,14 @@ const FREE = {
  * quote may hold this one value and no other. `all` finds every one in a text, in the form the rules use.
  */
 const INTRODUCED = {
-  date: { all: (text: string) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on." },
-  yes_no: { all: (text: string) => text.match(/\b(yes|no)\b/gi) ?? [], hint: "Answer yes or no, and copy the whole question with its answer." },
-  money: { all: (text: string) => text.match(/\d+(,\d{3})*/g) ?? [], hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on." },
-  state: { all: (text: string) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on." },
+  date: { all: (text: string) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on.", such: "October 31, 2027" },
+  yes_no: { all: (text: string) => text.match(/\b(yes|no)\b/gi) ?? [], hint: "Answer yes or no, and copy the whole question with its answer.", such: "Yes" },
+  money: { all: (text: string) => text.match(/\d+(,\d{3})*/g) ?? [], hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on.", such: "$500,000" },
+  state: { all: (text: string) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on.", such: "OK" },
 };
 
-type Field = { label: string } & ({ format: keyof typeof FREE; about?: undefined } | { format: keyof typeof INTRODUCED; about: RegExp });
+/** `beside` are the printed words that stand next to a name or number. Only a scan needs them. */
+type Field = { label: string } & ({ format: keyof typeof FREE; about?: undefined; beside?: RegExp } | { format: keyof typeof INTRODUCED; about: RegExp });
 
 const ENDS = /expires|ends on|valid until|valid through|accredited through/i;
 
@@ -43,7 +44,7 @@ const FIELDS: Record<string, Field> = {
   work_limits: { label: "answer about doing the work safely", format: "yes_no", about: /without accommodation\?/i },
   illegal_drugs: { label: "answer about illegal drugs", format: "yes_no", about: /use illegal drugs now\?/i },
   npi: { label: "NPI number", format: "text" },
-  license_number: { label: "license number", format: "text" },
+  license_number: { label: "license number", format: "text", beside: /^license (no|number)$/i },
   license_state: { label: "state", format: "state", about: /state of/i },
   license_expires: { label: "expiry date", format: "date", about: ENDS },
   program: { label: "program", format: "text" },
@@ -52,9 +53,9 @@ const FIELDS: Record<string, Field> = {
   certificate_expires: { label: "expiry date", format: "date", about: ENDS },
   dea_number: { label: "DEA number", format: "text" },
   dea_expires: { label: "expiry date", format: "date", about: ENDS },
-  registration_number: { label: "registration number", format: "text" },
+  registration_number: { label: "registration number", format: "text", beside: /^registration( no| number)?$/i },
   registration_expires: { label: "expiry date", format: "date", about: ENDS },
-  insured_name: { label: "insured name", format: "text" },
+  insured_name: { label: "insured name", format: "text", beside: /^(named )?insured$/i },
   per_claim: { label: "limit per claim", format: "money", about: /(each|per) claim/i },
   aggregate: { label: "yearly limit", format: "money", about: /aggregate/i },
   policy_expires: { label: "end date", format: "date", about: /policy period.*? to\b/i },
@@ -67,6 +68,13 @@ const FIELDS: Record<string, Field> = {
   accreditation_expires: { label: "expiry date", format: "date", about: ENDS },
   survey_date: { label: "survey date", format: "date", about: /survey completed/i },
   survey_result: { label: "survey result", format: "text" },
+  holder: { label: "name", format: "text" },
+  school: { label: "school", format: "text" },
+  degree: { label: "degree", format: "text" },
+  issued_on: { label: "day it was given", format: "date", about: /given|issued|dated|this/i },
+  signer: { label: "name of the person who signed", format: "text", beside: /^printed name$/i },
+  signer_title: { label: "title of the person who signed", format: "text" },
+  signed_on: { label: "date next to the signature", format: "date", about: /date/i },
 };
 
 export const label = (field: string) => FIELDS[field]?.label ?? field;
@@ -81,12 +89,41 @@ export function fits(field: string, { value, quote }: Pick<Reading, "value" | "q
   const known = FIELDS[field];
   if (known === undefined) return false;
   if (!known.about) return FREE[known.format].fits(value);
-  const line = quote.replace(/\s+/g, " ");
+  const found = answersOn(field, quote);
+  return found.length === 1 && found[0] === plain(value);
+}
+
+const plain = (text: string) => text.replace(/[$,]/g, "").replace(/^(yes|no)$/i, (answer) => answer.toLowerCase());
+
+/** Every value on this line that follows the words for this field. Nothing for a field that has no such words. */
+export function answersOn(field: string, text: string): string[] {
+  const known = FIELDS[field];
+  if (!known?.about) return [];
+  const line = text.replace(/\s+/g, " ");
   const words = known.about.exec(line);
-  if (!words) return false;
-  const plain = (text: string) => text.replace(/[$,]/g, "").replace(/^(yes|no)$/i, (answer) => answer.toLowerCase());
-  const found = new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain));
-  return found.size === 1 && found.has(plain(value));
+  return words ? [...new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain))] : [];
+}
+
+/** Is this a name or a number, for which any words would do? Then these are the words that have to stand next to it on a scan. */
+export const wordsBeside = (field: string): RegExp | "none" | null => (FIELDS[field]?.about ? null : (FIELDS[field]?.beside ?? "none"));
+
+/** For someone who types what they see on a page. The rules need the words in front of a date, so without them we ask for the whole line. */
+export function asWritten(field: string, before: string[]): string {
+  const known = FIELDS[field];
+  if (!known?.about) return "Type it as it is on the page.";
+  const { such } = INTRODUCED[known.format];
+  return before.some((words) => known.about.test(words)) ? `Type it as it is on the page, such as ${such}.` : `Type the whole line, with the words in front of the ${known.label}.`;
+}
+
+/** The value in what someone copied from a page, in the form the rules use: "October 31, 2027" is 2027-10-31. */
+export function valueIn(field: string, written: string): string | null {
+  const known = FIELDS[field];
+  if (!known) return null;
+  if (!known.about) return FREE[known.format].fits(written) ? written.trim() : null;
+  const line = written.replace(/\s+/g, " ");
+  const words = known.about.exec(line);
+  const found = [...new Set(INTRODUCED[known.format].all(words ? line.slice(words.index + words[0].length) : line))];
+  return found.length === 1 ? (known.format === "money" ? `$${found[0]}` : found[0]) : null;
 }
 
 /** The one test every rule goes through: the words are on the page, and the value can be used. */

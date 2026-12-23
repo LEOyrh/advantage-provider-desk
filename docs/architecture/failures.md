@@ -10,6 +10,9 @@ The rule for all of these: a failure stops the file, and never moves it forward.
 | A source answers without saying enough | The line stops and says what is missing | Asks again, or checks a license or certificate by hand |
 | The AI leaves a value out | The line asks for a person | Reads the document |
 | The AI gets a value wrong | The quote check refuses it. If a real quote came from the wrong place, a wrong name or number will differ from the source's. A date or amount is refused unless it comes right after its own words | Reads the document |
+| An AI cannot be asked, or takes longer than 25 seconds | The page shows what the same model said earlier, and says so. So does the log | Goes on, or reads it again later |
+| Two AIs read a scan differently, or neither can | The value stays open, and the page cannot go into a file | Looks at that part of the page and says what it says |
+| Someone else has a page read again, or settles a value, while you look at it | Your next step is refused, and you see the page as it is now | Looks at it again |
 | Two people review the same line | The second is told it is not ready for review | Nothing |
 | Two people sign the same file | One signature counts. The other is told the file has a decision | Nothing |
 | The monthly check runs twice in a day | The second run is refused | Nothing |

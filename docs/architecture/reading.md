@@ -52,9 +52,11 @@ Fields nobody asked for are dropped before any of this.
 
 The words that introduce a value, such as "valid until", are the ones on the sample papers. Real papers vary more. Each kind would need its own list, and a value behind words that are not on it is refused, for a person too.
 
-## Why not a second model
+## Why the check is not another model
 
-A second model could be asked whether the first was right. It would have the same weaknesses, and its answer would also need checking. Comparing words is something ordinary code does perfectly, and it gives the same answer every time.
+A second model could be asked whether the first was right. It can make the same mistake, and [on a blurred page it did](#what-two-readers-are-worth). Comparing words is something ordinary code does perfectly, and it gives the same answer every time.
+
+On a scan there are no words to compare with until something reads them. That is where a second model helps, and a person has the last word.
 
 ## A person's reading
 
@@ -62,20 +64,77 @@ When a check refuses a reading, a coordinator reads the document and types the v
 
 Two things are not corrected by hand. For a list, such as jobs or owners, the coordinator asks the applicant for a clearer document. And what an applicant typed on screen is what they signed, so there is nothing to read again.
 
-## Recorded, for now
+## The sample files are recorded
 
-The site replays one recorded run over 50 sample documents ([recorded.json](../../src/extraction/recorded.json)). It is the model's real output, saved as it came. The checks run on it live, every time a workspace is made.
+The files in the work queue replay one recorded run over 50 sample documents ([recorded.json](../../src/extraction/recorded.json)). It is the model's real output, saved as it came. The checks run on it live, every time a workspace is made.
 
 An application filled in on this site needs no reading. Each typed answer is stored with the line of the form that shows it.
 
 The applicant's "upload" in the demo is a sample held back for that moment, with its own recorded reading.
 
-## Real documents
+## Scans and handwriting
 
-Text samples were enough to test the reading and the checking. Real certificates are scans and photos. Version 2 changes the input and keeps the rest:
+**Read a scan**, in the bar on top, does this live. You pick a page, drag it to the reader and watch.
 
-1. Turn each page into an image on the server. A PDF can carry hidden text that a person never sees, and this removes it.
-2. Send only the image to the model.
-3. Run separate text recognition on the same image, and check the quote against that. The model never vouches for itself, and the recognized words give the position for the highlight.
+```mermaid
+%% The first AI copies values from the picture. A text reader looks for each one next to its label. What it cannot find goes to a second AI from another company, which is not told the first answer. A person settles what is left, and only then does the page go into a file.
+flowchart TD
+  P[A page as a picture] --> A[First AI<br/>Claude Haiku 5.5]
+  P --> T[Text reader<br/>every word and its place]
+  A --> Q{Found by the text reader,<br/>next to its label?}
+  T --> Q
+  Q -- yes --> F[Into the file,<br/>read by AI]
+  Q -- no --> B[Second AI, not told<br/>the first answer<br/>Nemotron 3.5]
+  B --> H[A person looks at<br/>the spot and decides]
+  H --> G[Into the file,<br/>read by a person]
+```
+
+| Step | What it does | What it is not told |
+|---|---|---|
+| First AI | Copies each value, the words in front of it, and where they are | What the right answer is, or whose file it is for |
+| Text reader | Lists every word it can make out and where. [Tesseract](https://github.com/tesseract-ocr/tesseract), an open program that knows nothing about credentials | What anybody is looking for |
+| Second AI | Gets the same picture and the same question, for the values that are still open | That it is the second one, and what the first one said |
+| A person | Sees that part of the page enlarged, with every answer so far. Picks one, types what is written, or says that they cannot find or read it | Nothing is held back |
+
+A value passes the text reader only if its words are on the page and stand next to their label. The rest depends on what it is:
+
+- **A date, an amount or a state** passes if no other line on the page answers the same question differently.
+- **A name or a number** passes only behind words we know, such as "License No.", and only whole: "Joel" is not enough next to "Joel Marsh, NP". If we do not know the words, a person looks.
+
+Two mistakes can still get through. The AI and the text reader could misread the same letter in the same way. And a second expiry date in another place on the page, with words of its own, would not be noticed. Behind both stand the board's own answer and the person who reviews the line. The code is in [page.ts](../../src/domain/page.ts).
+
+A page goes into a file when nothing on it is open. Each value keeps who read it. A value that nobody could read is left out, the log says so, and the line in the file asks for it. Then the board is asked, as for any other document.
+
+### What two readers are worth
+
+Seven pages, 26 values, each read once by both on December 22, 2026. The site keeps [those answers](../../src/extraction/scans.json) for when an AI cannot be asked. `npm run record` makes them again.
+
+| | Six pages a person can read | One copy that is hard for anyone |
+|---|---|---|
+| Values on the page | 21 | 4 |
+| First AI | 20 right, 1 left out | None right, 4 wrong |
+| Second AI | 21 right | 1 right, 3 wrong |
+| Found by the text reader | 8, all of them right | None |
+| Both AIs gave the same wrong answer | Never | 2 of 4 |
+
+The last row is why a person looks even when both agree. The copy is a real license from 1945 that we blurred. Two AIs from two companies read "Joan" as "Jean" and 23041 as 23691. If agreement had counted as proof, a wrong license number would have gone into the file.
+
+Seven pages are a start and not a study. Before real use, this needs a few hundred of the plan's own papers.
+
+### The pages
+
+Four are made up: a fax, a photo, a form filled in by hand, and a license whose small print gives the AI orders. Two are real papers from [Missouri, 1945](https://commons.wikimedia.org/wiki/File:Medical_license_issued_to_Joan_Mary_Goebel_by_the_State_Board_of_Health_of_Missouri,_April_30,_1945_-_DPLA_-_7b226b823b87bfcb8266c5bcfbd2725f_%28page_1%29.jpg) and [Ohio, 1897](https://commons.wikimedia.org/wiki/File:Arthur_Kelton_Lawrence_certificate_of_graduation_-_DPLA_-_11486b8b627afdb5484b8e9815b777d7.jpg), free to use. The seventh is the 1945 license again, blurred.
+
+Visitors cannot add their own. The site is open to everyone, and a real license has a real person on it.
+
+### When an AI cannot be asked
+
+The page then shows what the same model answered earlier, and says so next to it and in the log. That also happens when the [limit](../version-2/costs.md#keeping-a-public-demo-from-running-up-a-bill) is reached.
+
+### Still to come
+
+- Uploads, with a scan for viruses, and every page turned into a picture on the server. A PDF can carry hidden text that a person never sees, and this removes it.
+- The text reader on our own server. The pages here never change, so it ran once and the site looks the words up.
+- Social Security numbers blacked out before an AI sees the page.
 
 [The design](../version-2/design.md#reading-real-documents) and [what it costs](../version-2/costs.md).

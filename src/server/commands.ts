@@ -44,7 +44,7 @@ export type Result = { ok: true; message: string } | { ok: false; error: string 
 class Refused extends Error {}
 /** Not theirs to do, whatever they typed. This one goes into the log. */
 class NotTheirs extends Refused {}
-function must<T>(value: T | null | undefined | false, message: string): asserts value is T {
+export function must<T>(value: T | null | undefined | false, message: string): asserts value is T {
   if (value === null || value === undefined || value === false) throw new Refused(message);
 }
 
@@ -68,7 +68,40 @@ async function attempt(ctx: Context, tried: string, caseId: string | null, work:
   }
 }
 
-function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>): Promise<Result> {
+const FULL = `This desk has had ${LIMITS.changes} changes, and that is the most it can.`;
+
+type Change = Pick<Desk, "tx" | "log">;
+
+/**
+ * For work that is about the desk and not yet about a file, and has to wait for something slow. The waiting happens
+ * outside the transaction. What it leads to, and its log line, go in together through `change`.
+ */
+export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change: (write: (desk: Change) => Promise<string>) => Promise<string>) => Promise<string>): Promise<Result> {
+  return attempt(ctx, tried, null, async () => {
+    if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");
+    // Asked now as well, so nobody pays for an answer that could not be kept.
+    must(await mayChange(ctx.db, ctx.workspaceId), FULL);
+    return work((write) =>
+      ctx.db.transaction(async (tx) => {
+        await holdOwner(tx, ctx.workspaceId);
+        await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ctx.workspaceId]);
+        must(await mayChange(tx, ctx.workspaceId), FULL);
+        let logged = 0;
+        const message = await write({
+          tx,
+          log: async (action, summary, detail) => {
+            logged += 1;
+            await insert(tx, "audit_event", [rows.auditRow(ctx.workspaceId, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId: null, summary, detail })]);
+          },
+        });
+        if (logged === 0) throw new Error("A change was made without a log line.");
+        return message;
+      }),
+    );
+  });
+}
+
+export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>): Promise<Result> {
   return attempt(ctx, tried, caseId, async () => {
     if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");
     if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotTheirs("You can only open your own file.");
@@ -77,7 +110,7 @@ function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work
       await holdOwner(tx, ws);
       const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for no key update", [ws, caseId]);
       must(found.length === 1, "This file does not exist.");
-      must(await mayChange(tx, ws), `This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
+      must(await mayChange(tx, ws), FULL);
       const [file] = await loadFiles(tx, ws, caseId);
       const today = dayIn(ctx.now);
       const state = evaluate(file, today);
@@ -100,7 +133,7 @@ function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work
   });
 }
 
-const openFile = (file: CaseFile) => must(!file.decision, "This file is decided and closed.");
+export const openFile = (file: CaseFile) => must(!file.decision, "This file is decided and closed.");
 
 function lineOf(state: Evaluation, lineId: string): Line {
   const line = state.lines.find((l) => l.id === lineId);
@@ -111,7 +144,7 @@ function lineOf(state: Evaluation, lineId: string): Line {
 const nameOf = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
 /** They record that they compared a Social Security number, not the number itself. */
-function noSsn(text: string): string {
+export function noSsn(text: string): string {
   const clean = text.trim();
   must(!hasSsn(clean), "Leave out the Social Security number. Say that you compared it, not what it is.");
   return clean;
@@ -123,7 +156,7 @@ function safeText(text: string, atLeast: number, what: string): string {
   return clean;
 }
 
-const COORDINATOR: Role[] = ["coordinator"];
+export const COORDINATOR: Role[] = ["coordinator"];
 
 /**
  * The other sources are simulated, and nothing may be made up about a real person. So a number that could belong to one

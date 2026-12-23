@@ -27,15 +27,77 @@ const NEVER = "Date.now() < 0";
 const BREAKS: Break[] = [
   ...inFile("src/domain/ground.ts", [
     ["take a range of years for a date", "const DATE = /(?<!\\d)\\d{4}-(?:0[1-9]|1[0-2])", "const DATE = /\\d{4}-\\d{2}"],
+    ["miss a word in another alphabet", "split(/[^\\p{L}\\p{N}]+/u)", "split(/[^a-z0-9]+/)"],
+    ["take a dash for a name", "return quote.includes(squash(reading.value));", "return true;"],
     ["accept a quote that is not in the document", "!squash(document).includes(quote)", "false"],
     ["ignore short numbers, the bug from the first AI run", "said.has(word) || JOINERS", "word.length < 3 || said.has(word) || JOINERS"],
     ["accept a date the quote does not show", "every((date) => stated.has(date))", "every(() => true)"],
     ["accept yes when the quote says no", "return words(quote).includes(reading.value.toLowerCase())", "return true"],
   ]),
   ...inFile("src/domain/fields.ts", [
-    ["take a yes from the wrong question", "if (!words) return false;", "if (!words) return true;"],
-    ["take a no that answers the next question", "found.size === 1 && found.has(plain(value))", "found.has(plain(value))"],
+    ["take a yes from the wrong question", "return words ? [...new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain))] : [];", "return [...new Set(INTRODUCED[known.format].all(words ? line.slice(words.index + words[0].length) : line).map(plain))];"],
+    ["take a no that answers the next question", "found.length === 1 && found[0] === plain(value)", "found.includes(plain(value))"],
+    ["take what a person typed when it holds two dates", "return found.length === 1 ? (known.format", "return found.length > 0 ? (known.format"],
     ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],
+  ]),
+  ...inFile("src/domain/page.ts", [
+    ["believe an AI about words that are not on the scan", "if (!place) return null;", "if (!place) return [0, 0, 1, 1] as Box;"],
+    ["believe an AI whose value on a scan is not what it quotes", "if (!isGrounded(quote, { value, quote }) || ", "if ("],
+    ["call two names in another alphabet the same", "split(/[^\\p{L}\\p{N}]+/u)", "split(/[^a-z0-9]+/)"],
+    ["take a value from anywhere on the scan", "belongTogether(l.box, v.box) && ", ""],
+    ["take the insurer on a scan for the insured", 'beside.test(tokens(label).join(" ")) && ', ""],
+    ["take a number off a scan that is not the one it quotes", " && sameValue(value, quote)", ""],
+    ["take a name on a scan that no known label introduces", 'beside === "none" || ', 'beside !== "none" && '],
+    ["take half a name off a scan", "if (after && after[1] - right < near) return false;", ""],
+    ["take the end of a name off a scan", "return !before || left - before[3] >= near;", "return true;"],
+    ["take half a number off a scan", "if (!value.whole) return false;", ""],
+    ["take a name on a scan with another one in front of it", "return label.to === value.from - 1;", "return true;"],
+    ["take one of two dates on a scan that both say expires", "return others.length === 0 ? place.box : null;", "return place.box;"],
+    ["take a value on a scan from far below its words", " && gap <= 2 * (value[3] - value[1])", ""],
+    ["take two AIs that agree on a scan for proof", '? "agree" : "differ"', '? "seen" : "differ"'],
+    ["overlook that two AIs differ on a scan", 'sameValue(first.value, second.value) ? "agree" : "differ"', '"agree"'],
+  ]),
+  ...inFile("src/extraction/scan.ts", [
+    ["call the second reader of a scan without a sign-in", "ready: () => Boolean(signIn)", "ready: () => true"],
+    ["let a company that keeps the page read a scan", "providerOptions: { gateway: { zeroDataRetention: true } },", ""],
+    ["take a value from a scan that nobody asked for", "field: z.enum(fields as [string, ...string[]])", "field: z.string()"],
+    ["take the last of two answers about a scan", "said.has(reading.field) || ", ""],
+    ["point at a place that is off the scan", " && right <= width * 1.05 && bottom <= height * 1.05", ""],
+    ["take an error for an answer about a scan", "if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);", ""],
+  ]),
+  ...inFile("src/server/scans.ts", [
+    ["let one desk read scans without end", "n.desk >= READ_LIMITS.perDesk || ", ""],
+    ["let one address read scans without end", "n.address >= READ_LIMITS.perAddressADay || ", ""],
+    ["let everyone together read scans without end", " || n.all >= READ_LIMITS.fromEveryoneADay", ""],
+    ["forget to count a call about a scan", '    await tx.query("insert into credentialing.model_call (workspace_id, opened_from, model) values ($1, $2, $3)", [ws, openedFrom, model]);\n', ""],
+    ["pass a recorded answer about a scan off as live", 'reader: saved.model, how: "recorded"', 'reader: saved.model, how: "live"'],
+    ["keep an answer about a scan that nobody asked for", "answer.said.filter((s) => fields.includes(s.field))", "answer.said"],
+    ["ask the second reader of a scan about everything", 'state.values.filter((v) => v.standing !== "seen").map((v) => v.field);', "state.values.map((v) => v.field);"],
+    ["file a scan that still has something open", 'must(now.next === "file", "Some values still need a person to look at them.");', ""],
+    ["let two AIs that agree settle a value on a scan", 'values.filter((v) => v.standing !== "seen" && !v.person)', 'values.filter((v) => v.standing !== "seen" && v.standing !== "agree" && !v.person)'],
+    ["work on a scan as it was before it was read again", "find((page) => page.readId === readId)", "find((page) => page.readId === readId) ?? Object.values(await loadPages(db, ws))[0]"],
+    ["file a scan that changed while someone was looking", "must(now.upTo === upTo, CHANGED);", ""],
+    ["pay to read a scan that is in the file", "must(!(await filedOn(ctx.db, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);", ""],
+    ["keep a reading of a scan that came after it was filed", "must(!(await filedOn(tx, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);", ""],
+    ["leave out of the log that nobody could read a value", " Nobody could read ${left}.", ""],
+    ["file one scan twice", 'must(!now.filed, IN_THE_FILE);', ""],
+    ["change an answer about a scan that is in the file", 'must(!state.filed, IN_THE_FILE);', ""],
+    ["file a value from a scan that a person could not find", "if (v.person?.value === null) return [];", 'if (v.person?.value === null) return [{ id: `${document.id}/${v.field}`, documentId: document.id, field: v.field, grounded: true, value: v.first?.value ?? "", quote: "", readBy: "ai", reader }];'],
+    ["say that the AI read what a person read off a scan", 'readBy: "person", reader: v.person!.id', 'readBy: "ai", reader: v.person!.id'],
+    ["let a person overrule the text reader on a scan", 'must(value.standing !== "seen", "The text reader already found this one on the page.");', ""],
+    ["take a Social Security number off a scan", "const written = noSsn(verdict.written);", "const written = verdict.written;"],
+    ["let any role have a scan read", 'onDesk(ctx, "have a page read", COORDINATOR,', 'onDesk(ctx, "have a page read", ["coordinator", "compliance", "medical_director", "committee_chair"],'],
+    ["let any role put a scan into a file", 'onFile(ctx, tried, caseId, COORDINATOR,', 'onFile(ctx, tried, caseId, ["coordinator", "compliance", "medical_director", "committee_chair"],'],
+    // Both places, because one of them alone is enough.
+    ["show one desk the scans of another", 'where workspace_id = $1\n       and ${"read" in where ? "read_id = $2::uuid" : `read_id in (select distinct on (scan) read_id from credentialing.page_answer where workspace_id = $1 and step', 'where $1::uuid is not null\n       and ${"read" in where ? "read_id = $2::uuid" : `read_id in (select distinct on (scan) read_id from credentialing.page_answer where $1::uuid is not null and step'],
+  ]),
+  ...inFile("src/app/(desk)/scans/page.tsx", [["offer everyone the button to have a scan read", 'mayRead={person.role === "coordinator"}', "mayRead"]]),
+  ...inFile("src/components/scans.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"It cannot be asked right now, so this is an answer it gave earlier."', '"Live."']]),
+  ...inFile("db/migrations/010_scan.sql", [
+    ["change what a reader said about a scan", "create trigger add_only before update or delete on page_answer for each row execute function add_only();\n", ""],
+    ["empty the list of answers about scans", "create trigger keep_all before truncate on page_answer for each statement execute function keep_history();\n", ""],
+    ["let a reader answer twice about one scan", "create unique index on page_answer (workspace_id, read_id, step) where step <> 'person';\n", ""],
+    ["forget what a desk has spent on scans once it is gone", "workspace_id uuid references workspace on delete set null", "workspace_id uuid references workspace on delete cascade"],
   ]),
   ...inFile("src/domain/ssn.ts", [
     ["store a Social Security number in raised digits", 'text.normalize("NFKC")', "text"],
@@ -149,7 +211,9 @@ const BREAKS: Break[] = [
     ["ask the registry about a line it knows nothing of", "if (!wanted) return null;", "if (!line) return null;"],
     ["let one desk fill the database", "must(await mayChange(tx, ws), ", "must(true, "],
     ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
-    ["let any role run any command", "if (!roles.includes(ctx.person.role)) throw", "if (false) throw"],
+    ["let any role run any command on a file", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");\n    if (ctx', "if (ctx"],
+    ["let any role run any command on a desk", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");\n    // Asked', "// Asked"],
+    ["pay for an answer that a used-up desk cannot keep", "    must(await mayChange(ctx.db, ctx.workspaceId), FULL);\n", ""],
     ["let an applicant into someone else's file", 'if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw', "if (false) throw"],
     ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
     ["write somebody else's name in the log", "actor: ctx.person.id, action, caseId, summary, detail", 'actor: "nora", action, caseId, summary, detail'],
@@ -593,14 +657,18 @@ const BREAKS: Break[] = [
 const ROOT = path.resolve(import.meta.dirname, "..");
 const HOME = path.join(ROOT, ".break");
 const only = new RegExp(process.argv[2] ?? "", "i");
-const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`));
+/** "2/12" is the second of twelve shares, so that twelve machines can do it at the same time. */
+const [share, shares] = (process.argv[3] ?? "1/1").split("/").map(Number);
+const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`)).filter((_, i) => i % shares === share - 1);
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
-const lost = chosen.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);
+// All of them, whichever were asked for. A list that no longer fits the code has to come to light at once.
+const lost = BREAKS.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);
 if (lost.length > 0) {
   console.error(`The code moved on. Each of these has to match exactly one place:\n${lost.map((b) => `  ${b.what}: "${b.find}" in ${b.file}`).join("\n")}`);
   process.exit(1);
 }
+if (chosen.length === 0) throw new Error("There is nothing to break.");
 
 /** The project as it is now, without anything git ignores. Packages are found one folder up. */
 function copyProject(to: string) {
@@ -621,8 +689,9 @@ const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
-const first = (file: string) => (/access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const SCANS = ["page", "scans"];
+const PARTS = [SCANS, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
+const first = (file: string) => (/scan|readers|domain\/page/.test(file) ? SCANS : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
@@ -641,15 +710,26 @@ async function runTests(cwd: string, only: string[]) {
 async function main() {
   rmSync(HOME, { recursive: true, force: true });
   const lanes = Array.from({ length: Math.min(chosen.length, Math.max(1, Math.floor(availableParallelism() / 3))) }, (_, i) => path.join(HOME, String(i)));
-  lanes.forEach(copyProject);
+  const clean = path.join(HOME, "clean");
+  [clean, ...lanes].forEach(copyProject);
 
-  const whole = new Map<string[], number>();
-  for (const part of PARTS) {
-    const { total, failed } = await runTests(lanes[0], part);
-    if (total === 0 || failed.length > 0) throw new Error(`The tests have to pass before anything is broken on purpose. Failing: ${failed.join(" / ")}`);
-    whole.set(part, total);
-  }
-  console.log(`${[...whole.values()].reduce((a, b) => a + b)} tests pass with everything in place.\n`);
+  // The tests have to pass before anything is broken on purpose. Each group of them is tried on a clean copy, once,
+  // before the first result that rests on it.
+  const whole = new Map<string[], Promise<number>>();
+  let last: Promise<unknown> = Promise.resolve();
+  const passing = (part: string[]): Promise<number> => {
+    const known = whole.get(part);
+    if (known) return known;
+    const now = last.then(async () => {
+      const { total, failed } = await runTests(clean, part);
+      if (total === 0 || failed.length > 0) throw new Error(`The tests have to pass before anything is broken on purpose. Failing: ${failed.join(" / ") || part.join(", ")}`);
+      console.log(`${total} tests pass with everything in place: ${part.join(", ")}`);
+      return total;
+    });
+    whole.set(part, now);
+    last = now;
+    return now;
+  };
 
   const queue = [...chosen];
   const unnoticed: string[] = [];
@@ -663,10 +743,11 @@ async function main() {
         let failed: string[] = [];
         for (const part of new Set([first(file), ...PARTS])) {
           if (failed.length > 0) break;
+          const total = await passing(part);
           const result = await runTests(lane, part);
           failed = result.failed;
           // A file that no longer loads would also go red, and that would prove nothing. It has no failing test of its own.
-          if (failed.length === 0 && result.total !== whole.get(part)) throw new Error(`"${what}" stopped the tests from loading.`);
+          if (failed.length === 0 && result.total !== total) throw new Error(`"${what}" stopped the tests from loading.`);
         }
         writeFileSync(target, original);
         if (failed.length === 0) unnoticed.push(`${what} (${file})`);
@@ -687,4 +768,4 @@ main()
     console.error(error);
     process.exitCode = 1;
   })
-  .finally(() => rmSync(HOME, { recursive: true, force: true }));
+  .finally(() => rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));

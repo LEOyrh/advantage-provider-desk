@@ -1,6 +1,6 @@
 {
   "name": "advantage-provider-desk",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -10,6 +10,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "words": "tsx scripts/words.ts",
+    "record": "tsx scripts/record.ts",
     "extract": "tsx scripts/extract.ts",
     "eval": "tsx scripts/eval.ts",
     "files": "tsx scripts/peek.ts",
@@ -18,6 +20,7 @@
     "migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@electric-sql/pglite": "^0.6.4",
     "beautiful-mermaid": "^1.1.3",
     "better-auth": "1.7.31",
@@ -36,12 +39,15 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@tesseract.js-data/eng": "1.0.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.3",
+    "tesseract.js": "7.0.0",
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vite": "^8.4.5",

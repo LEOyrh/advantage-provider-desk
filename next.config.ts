@@ -27,6 +27,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@electric-sql/pglite"],
+  // The server sends these pictures to the AI readers, so they have to be there next to it too.
+  outputFileTracingIncludes: { "/scans": ["public/scans/*.jpg"] },
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
   turbopack: {
     rules: {

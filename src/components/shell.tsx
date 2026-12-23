@@ -11,6 +11,7 @@ import { MarkAsRead, NoticeList } from "./notices";
 
 const PAGES = [
   ["/queue", "Work queue"],
+  ["/scans", "Read a scan"],
   ["/network", "Network"],
   ["/monitoring", "Monthly check"],
   ["/rules", "Rules"],

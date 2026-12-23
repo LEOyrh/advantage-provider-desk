@@ -13,6 +13,8 @@ What could go wrong, what stops it, and what is not protected yet.
 | Threat | What stops it |
 |---|---|
 | The AI makes something up | The quote check. A reading cannot set a status |
+| Two AIs make the same mistake on a scan | Their agreement is not taken for proof. A person looks, and then the board is asked. [It has happened](reading.md#what-two-readers-are-worth) |
+| Someone runs up the AI bill | Limits for each desk, each address and everyone together. A call is counted before it is made. Starting over does not reset the count for an address or for everyone. Above the limit, the site shows recorded answers |
 | A document contains instructions for the AI | The model only returns values, and none of them can approve. Some decide which lines apply, so a person reviews the application too. [More](../product/ai.md#instructions-hidden-in-a-document) |
 | A coordinator approves their own work | Refused by the command and by a database trigger |
 | Someone changes evidence after a decision | No updates or deletes, a closed file, and a hash made again each time the file is opened. [What the hash proves](#what-the-hash-proves) |
@@ -51,13 +53,17 @@ What could go wrong, what stops it, and what is not protected yet.
 
 **Applications.** A name, a date of birth, a work history, and answers about discipline, felonies, drug use and limits on the work. Some of that is as private as it gets, and this is a prototype. The first page says so and offers to fill it in for someone who does not exist. The answers so far go when the form is signed. The signed form goes when the account does. No AI sees either.
 
-**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The log of sign-ins keeps such a hash too, and that one stays. The same address gives a different hash the next day.
+**Pages for the AI.** Only [seven sample pages](reading.md#the-pages) can be read. The browser sends the name of a page and never a picture, so nothing private can go to an AI through this site. The second AI is reached through Vercel, which is told to use only a host that [does not keep the page](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr). There is no key for it to leak: Vercel gives each request a sign-in that runs out after a few hours.
+
+**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The log of sign-ins and the count of AI calls keep such a hash too, and those stay. The same address gives a different hash the next day.
 
 ## Where each rule is enforced
 
 | Rule | App | Database |
 |---|---|---|
 | AI output is only a reading with a quote | Yes | No column for anything else |
+| A scan with something open stays out of the file | Yes | |
+| What a reader said about a scan is never edited | No code does it | Trigger |
 | A source that is down is never a pass | Yes | |
 | Every answer is reviewed by a named person | Yes | |
 | Nothing open when a file is approved | Yes, in the same transaction | Trigger, from the saved evidence |
@@ -109,5 +115,6 @@ Pages send a content security policy, `nosniff`, a same-origin referrer policy, 
 | No alerts, only a mock-up of them | Nobody is on call for a demo | [Admin log and alerts](../version-2/design.md#logging-and-alerts) |
 | The database owner can switch off triggers | One database login does everything | A second login for the app that cannot change tables |
 | The log can be deleted with the database | One copy | Copy it to separate storage that only accepts new lines |
+| Social Security numbers are not blacked out for the AI | None of the sample pages has one | Text recognition first, and a black bar before the page leaves |
 | No virus scan | There is no upload | Files stay locked until scanned |
 | No contracts for health data | Everything is made up | Signed agreements with hosting, database and any AI vendor, if the plan's privacy officer says they apply |

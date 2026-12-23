@@ -2,16 +2,19 @@
 "use server";
 
 import { refresh, revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { SourceAnswer } from "@/domain/types";
+import { readersFor } from "@/extraction/readers";
 import * as commands from "@/server/commands";
 import { deliverSoon, siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
 import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
 import { markRead } from "@/server/notices";
+import * as scans from "@/server/scans";
 import { findSamples, findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
@@ -83,7 +86,7 @@ export async function actAs(form: FormData): Promise<void> {
   if (person.role === "recruiter") redirect("/invitations");
   const from = String(form.get("from") ?? "");
   if (from === "/invitations" && mayInvite(person.role)) redirect(from);
-  redirect(/^\/(cases|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
+  redirect(/^\/(cases|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
 /** Opens what a notice is about, and marks it as read. */
@@ -120,6 +123,44 @@ export async function recordReading(_: FormState, form: FormData): Promise<FormS
   if (!input) return UNREADABLE;
   return finish(commands.readByHand(await getSession(), input.caseId, input));
 }
+
+/** A refusal brings the page along too, because someone else may have changed it. */
+export type PageAnswer = { ok: true; page: scans.PageState } | { ok: false; error: string; page?: scans.PageState };
+
+/** What the page looks like after one step, so the browser can go straight on to the next. */
+async function onPage(scan: unknown, step: (session: Awaited<ReturnType<typeof getSession>>, scan: string) => Promise<Result>): Promise<PageAnswer> {
+  const wanted = id.safeParse(scan);
+  if (!wanted.success) return { ok: false, error: "Reload the page and try again." };
+  const session = await getSession();
+  const result = await step(session, wanted.data);
+  const page = (await scans.loadPages(session.db, session.workspaceId))[wanted.data];
+  return result.ok ? { ok: true, page } : { ...result, page };
+}
+
+/** On Vercel each request brings a short-lived sign-in for the second reader. Vercel sets this header itself. */
+const outside = async () => ({ readers: readersFor((await headers()).get("x-vercel-oidc-token") ?? undefined), openedFrom: await visitorMark() });
+
+const readId = z.uuid();
+
+export const haveRead = async (scan: string): Promise<PageAnswer> => onPage(scan, async (session, page) => scans.readPage(session, page, await outside()));
+
+export const askSecondReader = async (scan: string, read: string): Promise<PageAnswer> =>
+  onPage(scan, async (session) => (readId.safeParse(read).success ? scans.readAgain(session, read, await outside()) : UNREADABLE));
+
+const verdict = z.object({ readId, field: id, right: z.enum(["first", "second"]).optional(), written: short.optional() });
+
+/** One of the readers is right, or this is what is written there, or neither: then the page does not show it. */
+export async function sayWhatPageSays(form: { scan: string; readId: string; field: string; right?: "first" | "second"; written?: string }): Promise<PageAnswer> {
+  return onPage(form?.scan, async (session) => {
+    const said = verdict.safeParse(form);
+    if (!said.success) return UNREADABLE;
+    const { right, written } = said.data;
+    return scans.sayWhatItSays(session, said.data.readId, said.data.field, right ? { right } : written !== undefined ? { written } : { absent: true });
+  });
+}
+
+export const putInFile = async (scan: string, read: string, upTo: number): Promise<PageAnswer> =>
+  onPage(scan, async (session, page) => (readId.safeParse(read).success && Number.isSafeInteger(upTo) ? finish(scans.fileThePage(session, page, read, upTo)) : UNREADABLE));
 
 export async function review(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id, lineId: id, fingerprint: id });
