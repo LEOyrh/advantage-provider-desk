@@ -69,7 +69,6 @@ export interface World {
   roster: RosterLine[];
   places: Map<string, Place>;
   listings: Map<string, Listing>;
-  today: string;
 }
 
 /** The lists that say nobody may pay this provider. An excluded owner is another matter, see below. */
@@ -110,12 +109,14 @@ function standingAt(placeId: string, subject: Subject, member: Membership, files
 
 /** Everybody who has, or had, a place in the network, at each place they work. */
 export function entriesOf(world: World): Entry[] {
-  const { subjects, memberships, moments, colleagues, roster, places, listings, today } = world;
-  const activeAt = new Map(memberships.map((m) => [m.providerId, m]));
-  return memberships.flatMap((member) => {
+  const { subjects, memberships, moments, colleagues, roster, places, listings } = world;
+  const memberOf = new Map(memberships.map((m) => [m.providerId, m]));
+  const standing = (member: Membership, placeId: string) =>
+    standingAt(placeId, subjects.get(member.providerId)!, member, moments.filter(({ file }) => file.record.subject.id === member.providerId));
+
+  const entry = (member: Membership, placeId: string, stands: Standing): Entry => {
     const subject = subjects.get(member.providerId)!;
-    const files = moments.filter(({ file }) => file.record.subject.id === subject.id);
-    const at = (placeId: string, change: (stands: Standing) => Standing = (stands) => stands): Entry => ({
+    return {
       npi: subject.npi,
       name: subject.name,
       providerId: subject.id,
@@ -123,32 +124,53 @@ export function entriesOf(world: World): Entry[] {
       taxonomy: taxonomyOf(subject),
       place: places.get(placeId)!,
       listing: listings.get(subject.id) ?? { accepting: null, languages: [], sex: null },
-      ...change(standingAt(placeId, subject, member, files)),
-    });
-    if (subject.kind === "organization") return subject.locations.map((l) => at(l.id));
+      ...stands,
+    };
+  };
 
-    const mine = roster.filter((l) => l.npi === subject.npi);
-    const entries = subject.locations.flatMap((l) => {
-      const here = mine.filter((line) => line.locationId === l.id);
-      const now = here.find((line) => line.endedOn === null);
-      if (now && now.startedOn > today) return [];
-      const left = here.filter((line) => line.endedWhy === "left").at(-1);
-      return [at(l.id, (stands) => (!now && left ? gone(stands, left.endedOn!, subjects.get(left.organizationId)!.name) : stands))];
-    });
-    // Places that only the organization has told us about, where their license counts.
-    for (const line of mine.filter((l) => !subject.locations.some((own) => own.id === l.locationId))) {
-      const organization = activeAt.get(line.organizationId);
-      if (organization?.status !== "active") continue;
-      const works = colleagues.get(line.organizationId)?.find((c) => c.npi === subject.npi)?.lines.find((l) => l.id === line.id);
-      if (works?.not === null) entries.push(at(line.locationId, (stands) => (stands.status === "in_network" ? { ...stands, since: [stands.since, line.startedOn, organization.since].reduce(later) } : stands)));
+  /** Where one person stands at one place, or null when nobody has to know of the two together. */
+  const personAt = (member: Membership, subject: Subject, placeId: string): Standing | null => {
+    const stands = standing(member, placeId);
+    const own = subject.locations.some((l) => l.id === placeId);
+    const lines = roster.filter((l) => l.npi === subject.npi && l.locationId === placeId);
+    const now = lines.filter((l) => l.endedOn === null);
+    if (now.length === 0) {
+      // Nobody but the organization ever said that they work there, or nobody at all.
+      const left = lines.filter((l) => l.endedWhy === "left").at(-1);
+      return !own ? null : left ? gone(stands, left.endedOn!, `${subjects.get(left.organizationId)!.name} says they left on ${longDate(left.endedOn!)}.`) : stands;
     }
-    return entries;
+    const open = now.filter((line) => {
+      const organization = memberOf.get(line.organizationId);
+      const works = colleagues.get(line.organizationId)?.find((c) => c.npi === subject.npi)?.lines.find((l) => l.id === line.id);
+      return organization && OPEN.includes(standing(organization, placeId).status) && works?.not === null;
+    });
+    if (open.length > 0) {
+      const since = own ? stands.since : [stands.since, ...open.map((l) => later(l.startedOn, memberOf.get(l.organizationId)!.since))].reduce(later);
+      // The organization says itself whether members can make an appointment with them there.
+      return { ...stands, listed: stands.listed && open.some((l) => l.listed), ...(stands.status === "in_network" && { since }) };
+    }
+    // An organization takes its people along when it goes.
+    const closed = now.flatMap((l) => memberOf.get(l.organizationId) ?? []).map((m) => ({ name: subjects.get(m.providerId)!.name, ...standing(m, placeId) })).find((s) => !OPEN.includes(s.status));
+    return closed ? gone(stands, closed.since, `${closed.name} has no place in the network any more.`) : null;
+  };
+
+  return memberships.flatMap((member) => {
+    const subject = subjects.get(member.providerId)!;
+    const own = subject.locations.map((l) => l.id);
+    if (subject.kind === "organization") return own.map((placeId) => entry(member, placeId, standing(member, placeId)));
+    const all = new Set([...own, ...roster.filter((l) => l.npi === subject.npi && l.endedOn === null).map((l) => l.locationId)]);
+    return [...all].flatMap((placeId) => {
+      const stands = personAt(member, subject, placeId);
+      return stands ? [entry(member, placeId, stands)] : [];
+    });
   });
 }
 
-/** They stopped working at this place, and may go on at others. What is worse than that stays as it is. */
-const gone = (stands: Standing, on: string, where: string): Standing =>
-  stands.status === "do_not_pay" || stands.status === "out" ? stands : { status: "out", since: on, listed: false, why: `${where} says they left on ${longDate(on)}.` };
+/** Members can be seen there, or could be once somebody has looked. */
+const OPEN: Status[] = ["in_network", "on_hold"];
+
+/** They have stopped at this place, and may go on at others. What is worse than that stays as it is. */
+const gone = (stands: Standing, since: string, why: string): Standing => (OPEN.includes(stands.status) ? { status: "out", since, listed: false, why } : stands);
 
 /** What the two systems have not been told yet. `told` is the last thing they were told, by `keyOf`. */
 export function newsFor(told: Map<string, Entry>, now: Entry[], today: string): Entry[] {

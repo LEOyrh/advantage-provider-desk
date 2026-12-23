@@ -5,8 +5,8 @@ import { sha256 } from "@/domain/hash";
 import { findDirectory } from "@/server/directory";
 
 /**
- * Sends one file of the directory the way Medicare's crawler expects it: with its length, its type and when it changed,
- * and without a body for a copy the crawler has already.
+ * Sends one file of the directory the way Medicare's crawler expects it: with its type and when it changed, and without
+ * a body for a copy the crawler has already. Its length is missing, because Next.js takes that header away.
  */
 export async function serve(request: Request, id: string, content: (records: DirectoryRecord[]) => unknown): Promise<Response> {
   const found = await findDirectory(await getDb(), id);
@@ -15,7 +15,7 @@ export async function serve(request: Request, id: string, content: (records: Dir
   const tag = `"${sha256(text)}"`;
   const about = { ETag: tag, "Last-Modified": found.changedAt.toUTCString(), "Cache-Control": "public, max-age=0, must-revalidate" };
   if (hasIt(request.headers, tag, found.changedAt)) return new Response(null, { status: 304, headers: about });
-  return new Response(request.method === "HEAD" ? null : text, { headers: { ...about, "Content-Type": "application/json; charset=utf-8", "Content-Length": `${Buffer.byteLength(text)}` } });
+  return new Response(request.method === "HEAD" ? null : text, { headers: { ...about, "Content-Type": "application/json; charset=utf-8" } });
 }
 
 /** The tag decides if there is one, and the date only if there is none (RFC 9110, section 13.2.2). */

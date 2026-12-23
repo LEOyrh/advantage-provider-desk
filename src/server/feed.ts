@@ -42,9 +42,14 @@ export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: strin
   ]);
   const colleagues = await loadColleagues(tx, ws, today, { subjects, memberships, files });
   const told = lastOf(changes);
-  const news = newsFor(entriesIn(told), entriesOf({ subjects, memberships, moments: files.map((file) => ({ file, state: evaluate(file, today) })), colleagues, roster, places, listings, today }), today);
+  const news = newsFor(entriesIn(told), entriesOf({ subjects, memberships, moments: files.map((file) => ({ file, state: evaluate(file, today) })), colleagues, roster, places, listings }), today);
   if (news.length === 0) return;
-  await writeChanges(tx, ws, now, news.map((entry) => ({ entry, claims: concernsClaims(told.get(keyOf(entry))?.entry, entry) })), caseId);
+  const forClaims = (entry: Entry) => {
+    const before = told.get(keyOf(entry));
+    // What claims has not taken yet goes along with the new one. So the last change always says how far claims is.
+    return concernsClaims(before?.entry, entry) || before?.claims === "waiting" || before?.claims === "refused";
+  };
+  await writeChanges(tx, ws, now, news.map((entry) => ({ entry, claims: forClaims(entry) })), caseId);
 }
 
 /** Every change comes through here: the older ones for the same place are done with, and there is a line in the log. */
@@ -82,19 +87,20 @@ export async function sendChanges(db: Db, ws: string): Promise<number> {
   let taken = 0;
   let down = false;
   for (const { id, seq, entry, tries, caseId } of due.sort((a, b) => a.seq - b.seq)) {
-    const { npi, name, status, since, place: { phone: _, ...place } } = entry;
+    const { npi, name, status, since } = entry;
+    const { id: placeId, name: placeName, street, city, state, zip } = entry.place;
     try {
       // One silence is enough to know that the others would wait as well.
       if (down) throw new ClaimsDown();
-      const reply = await receive(db, ws, { id, version: seq, npi, name, place, status, since });
+      const reply = await receive(db, ws, { id, version: seq, npi, name, place: { id: placeId, name: placeName, street, city, state, zip }, status, since });
       if (reply.taken) taken += 1;
       await note(db, ws, id, reply.taken ? { claims: "taken", receipt: reply.receipt } : { claims: "refused", answer: reply.says });
-      if (!reply.taken) await tellCoordinators(db, ws, caseId, `${id} refused`, `Claims refused ${name} at ${place.name}. ${reply.says}`);
+      if (!reply.taken) await tellCoordinators(db, ws, caseId, `${id} refused`, `Claims refused ${name} at ${placeName}. ${reply.says}`);
     } catch (error) {
       if (!(error instanceof ClaimsDown)) console.error("A message to claims did not go through.", error);
       down = true;
       await note(db, ws, id, { claims: "waiting", answer: "No answer." });
-      if (tries === FEED.tellAfter) await tellCoordinators(db, ws, caseId, `${id} waits`, `Claims has not answered ${tries} times. It does not know the news about ${name} at ${place.name} yet.`);
+      if (tries === FEED.tellAfter) await tellCoordinators(db, ws, caseId, `${id} waits`, `Claims has not answered ${tries} times. It does not know the news about ${name} at ${placeName} yet.`);
     }
   }
   return taken;

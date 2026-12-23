@@ -46,8 +46,8 @@ export default async function FeedPage() {
     <>
       <h1>Directory and claims</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        The directory is what members choose a doctor from. Claims pays the bills. Both hear of a decision, a roster or a finding in the moment it is saved, and
-        nobody types it in a second time.
+        The directory is what members choose a doctor from. Claims pays the bills. Both hear of a decision, a roster or a finding the moment it is saved, and nobody
+        types it in a second time.
       </p>
 
       <div className="mt-6 grid max-w-5xl gap-6 md:grid-cols-2">
@@ -154,6 +154,7 @@ export default async function FeedPage() {
                 <td className="px-4 py-3">
                   <StatusName status={entry.status} /> since {longDate(entry.since)}
                   {entry.status !== "in_network" && <span className="block text-soft">{entry.why}</span>}
+                  {stuck.includes(change) && <span className="block font-semibold text-wait">Claims has not taken this yet.</span>}
                 </td>
                 <td className="px-4 py-3">{inDirectory(entry)}</td>
               </tr>

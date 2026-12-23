@@ -15,10 +15,12 @@ interface Props {
   intact: boolean;
   /** What the directory and claims were told because of it, newest first. */
   told: Change[];
+  /** They have never been told about this provider. */
+  unheard: boolean;
 }
 
 /** A decision after it was signed, the notice that follows, and who else knows of it by now. */
-export function SignedDecision({ decision, people, record, intact, told }: Props) {
+export function SignedDecision({ decision, people, record, intact, told, unheard }: Props) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const approved = decision.outcome === "approved";
   // Taking someone out of the network carries more rights than turning down an application (42 CFR 422.202).
@@ -48,6 +50,12 @@ export function SignedDecision({ decision, people, record, intact, told }: Props
         )}
       </dl>
       {told.length > 0 && <Heard told={told} />}
+      {unheard && (
+        <p className="mt-4 max-w-[66ch] border-t border-line pt-4">
+          Members cannot find them yet, and claims does not pay yet. {record.subject.locations.map((l) => l.name).join(" and ")} has no place in the network. Both follow on their own once it
+          has one.
+        </p>
+      )}
       <details className="mt-4">
         <summary className={intact ? "text-pen" : "font-semibold text-flag"}>
           {intact ? "The evidence is still what was signed" : "The evidence is no longer what was signed"}

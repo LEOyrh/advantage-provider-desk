@@ -1,0 +1,532 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { migrate, openEmbedded, type Db } from "@/db/client";
+import { loadAudit, loadChanges, loadFiles, loadLastChanges, loadPlaces } from "@/db/load";
+import { evaluate } from "@/domain/evaluate";
+import { evidenceHash, evidenceRecord } from "@/domain/evidence";
+import { doesAnswer, receive, recordsOf, setAnswers, type ToClaims } from "@/payer/claims";
+import { DEMO_DATE, PEOPLE, SAMPLE_LIST } from "@/seed/world";
+import { createWorkspace, deskOf } from "@/server/workspace";
+
+/** From a signed decision to the directory and the claims system, against a real database, on the pages and at the public address. */
+
+const browser = vi.hoisted(() => ({ db: null as unknown, cookies: new Map<string, string>() }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ refresh: () => {}, revalidatePath: () => {} }));
+vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/feed",
+  notFound: () => {
+    throw new Error("not found");
+  },
+  redirect: (to: string) => {
+    throw new Error(`went to ${to}`);
+  },
+}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.9" }),
+  cookies: async () => ({
+    get: (name: string) => (browser.cookies.has(name) ? { value: browser.cookies.get(name) } : undefined),
+    set: (name: string, value: string) => browser.cookies.set(name, value),
+  }),
+}));
+vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
+
+const cmd = await import("@/server/commands");
+const rosters = await import("@/server/rosters");
+const feed = await import("@/server/feed-commands");
+const { bringUpToDate, FEED, sendChanges, sendEverywhere } = await import("@/server/feed");
+const { directoryId } = await import("@/server/directory");
+const { loadTray, remind } = await import("@/server/notices");
+const actions = await import("@/app/actions");
+const index = await import("@/app/directory/[id]/index.json/route");
+const providers = await import("@/app/directory/[id]/providers.json/route");
+const { default: FeedPage } = await import("@/app/(desk)/feed/page");
+const { default: ProfilePage } = await import("@/app/(desk)/network/[id]/page");
+const { default: CasePage } = await import("@/app/(desk)/cases/[id]/page");
+
+let db: Db;
+let ws: string;
+beforeAll(async () => {
+  db = await openEmbedded();
+  await migrate(db);
+  browser.db = db;
+});
+beforeEach(async () => {
+  ws = await createWorkspace(db, null);
+  browser.cookies.clear();
+  browser.cookies.set("desk_workspace", ws);
+});
+
+const as = (id: string, day = DEMO_DATE) => ({ db, workspaceId: ws, person: PEOPLE.find((p) => p.id === id)!, now: new Date(`${day}T15:00:00Z`) });
+const ok = (result: { ok: boolean }) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+/** What both systems go by, for one provider. */
+const about = async (name: string) =>
+  Object.fromEntries((await loadLastChanges(db, ws)).filter((c) => c.entry.name === name).map(({ entry, claims }) => [entry.place.id, [entry.status, entry.since, entry.listed, claims]]));
+const inClaims = async (name: string) => Object.fromEntries((await recordsOf(db, ws)).filter((r) => r.name === name).map((r) => [r.placeId, [r.status, r.since]]));
+const count = async () => (await loadChanges(db, ws, 1000)).length;
+/** As if a day had gone by on the real clock. */
+const later = () => db.query("update credentialing.network_change set try_after = now() - interval '1 second' where workspace_id = $1 and claims = 'waiting'", [ws]);
+const settle = async (id: string, findingId: string, outcome: string, identityCheck = "") => {
+  const { fingerprint } = evaluate((await loadFiles(db, ws, id))[0], DEMO_DATE).findings.find((f) => f.id === findingId)!;
+  return cmd.settleFinding(as("nora"), id, { findingId, fingerprint, outcome, reason: "Compared it with what the source has.", identityCheck } as never);
+};
+const vote = { votesFor: 5, votesAgainst: 0, noConflicts: true };
+const yes = { outcome: "approved" as const, reason: "Everything on this file is in order.", grounds: null, reviewInMonths: 36, votesFor: null, votesAgainst: null, noConflicts: true, fairnessReviewer: null };
+const no = { outcome: "declined" as const, reason: "The license is suspended by the board.", grounds: "license" as const, reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, fairnessReviewer: "lund" };
+const sign = async (who: string, id: string, input: object, day = DEMO_DATE) => {
+  const [file] = await loadFiles(db, ws, id);
+  return cmd.decide(as(who, day), id, { ...yes, ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
+};
+const approveHospital = async () => {
+  const match = evaluate((await loadFiles(db, ws, "persimmon"))[0], DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;
+  ok(await settle("persimmon", match.id, "not_the_same_person", "Compared the Social Security number online."));
+  for (const line of evaluate((await loadFiles(db, ws, "persimmon"))[0], DEMO_DATE).lines.filter((l) => l.state === "review")) ok(await cmd.reviewLine(as("ike"), "persimmon", line.id, line.fingerprint));
+  ok(await sign("osei", "persimmon", vote));
+};
+const HARTWELL = `hartwell-${DEMO_DATE}`;
+const declineHartwell = async () => {
+  for (const finding of ["license:claremore/not_in_effect", "discipline/board_action"]) ok(await settle(HARTWELL, finding, "for_committee"));
+  ok(await sign("osei", HARTWELL, no));
+};
+
+describe("a new desk", () => {
+  it("has told both systems everything its files say, and nothing is new", async () => {
+    const before = await count();
+    await db.transaction((tx) => bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
+    expect(await count()).toBe(before);
+    expect(await sendChanges(db, ws)).toBe(0);
+  });
+  it("has one place without a street and one provider that claims should not have", async () => {
+    expect(await feed.compareClaims(as("nora"))).toMatchObject([
+      { name: "Cottonwood Bend Medical Group", placeName: "Three Rivers Internal Medicine", claims: null, onItsWay: true },
+      { name: "Warren Tibbs", claims: { status: "in_network", since: "2016-05-02" }, ours: null, onItsWay: false },
+    ]);
+  });
+});
+
+describe("a signed decision", () => {
+  it("puts a new doctor into the directory and into claims, with a receipt", async () => {
+    ok(await sign("brandt", "fenwick", {}));
+    expect(await about("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE, true, "waiting"] });
+    expect(await inClaims("Alice Fenwick")).toEqual({});
+    expect(await sendChanges(db, ws)).toBe(1);
+    expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE] });
+    const [change] = await loadChanges(db, ws, 1);
+    // The desk opens with nine receipts.
+    expect(change).toMatchObject({ caseId: "fenwick", claims: "taken", receipt: "CL-000010", tries: 1 });
+    expect((await loadAudit(db, ws, "fenwick", 1))[0]).toMatchObject({ actor: "system", action: "told", summary: "One change for the directory and claims: Alice Fenwick." });
+  });
+  it("on a hospital brings in its places, and the doctors of the network who work there", async () => {
+    await approveHospital();
+    expect(await about("Persimmon Creek Hospital")).toMatchObject({ persimmon: ["in_network", DEMO_DATE, true, "waiting"], coweta: ["in_network", DEMO_DATE, true, "waiting"] });
+    expect(await about("Grace Lindqvist")).toMatchObject({ heartland: ["in_network", "2024-03-05", true, "taken"], persimmon: ["in_network", DEMO_DATE, true, "waiting"] });
+    expect(await about("Lena Hartwell")).toMatchObject({ coweta: ["in_network", DEMO_DATE, true, "waiting"] });
+    // Applying, on the staff, or never asked: none of them is in the network because the hospital is.
+    for (const name of ["Renata Kessler-Boyd", "Leon Mabry", "Avery Colbert", "Theo Lindgren"]) expect(await about(name)).toEqual({});
+  });
+  it("tells nobody about someone who applied and was turned down", async () => {
+    const before = await count();
+    ok(await sign("osei", "fenwick", { ...no, grounds: "standards" }));
+    expect(await count()).toBe(before);
+  });
+  it("is not in the database when the directory and claims do not hear of the end", async () => {
+    const end = "update credentialing.membership set status = 'ended', ended_on = '2026-12-28' where workspace_id = $1 and provider_id = 'amadi'";
+    await expect(db.transaction((tx) => tx.query(end, [ws]))).rejects.toThrow("the directory and claims still have this provider in the network");
+    await db.transaction(async (tx) => {
+      await tx.query(end, [ws]);
+      await bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`));
+    });
+    expect(await about("Peter Amadi")).toMatchObject({ okmulgee: ["out", DEMO_DATE, false, "waiting"] });
+  });
+  it("starts a new time in the network for someone who comes back", async () => {
+    ok(await cmd.runMonthly(as("ruth")));
+    await declineHartwell();
+    expect(await about("Lena Hartwell")).toMatchObject({ claremore: ["out", DEMO_DATE, false, "waiting"] });
+    // They apply again, and this time everything is in order.
+    await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'again', 'hartwell', 'monitoring', '2027-05-01', 'nora')", [ws]);
+    await db.query("insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, target, source, outcome, answer, checked_on, method, checked_by) values ($1, gen_random_uuid(), 'again', 'exclusion', null, 'oig_exclusions', 'answered', '{\"found\": false}', '2027-05-03', 'automatic', 'nora')", [ws]);
+    const [file] = await loadFiles(db, ws, "again");
+    for (const line of evaluate(file, "2027-05-04").lines.filter((l) => l.state === "review")) ok(await cmd.reviewLine(as("nora", "2027-05-04"), "again", line.id, line.fingerprint));
+    ok(await sign("osei", "again", vote, "2027-05-04"));
+    expect(await about("Lena Hartwell")).toMatchObject({ claremore: ["in_network", "2027-05-04", true, "waiting"] });
+  });
+});
+
+describe("what the monthly check finds", () => {
+  it("takes a doctor with a suspended license out of the directory, before anybody has decided", async () => {
+    ok(await cmd.runMonthly(as("ruth")));
+    expect(await about("Lena Hartwell")).toEqual({ claremore: ["on_hold", DEMO_DATE, false, "waiting"] });
+    await sendChanges(db, ws);
+    expect(await inClaims("Lena Hartwell")).toEqual({ claremore: ["on_hold", DEMO_DATE] });
+    await declineHartwell();
+    await sendChanges(db, ws);
+    expect(await inClaims("Lena Hartwell")).toEqual({ claremore: ["out", DEMO_DATE] });
+  });
+  it("puts someone back in once the name on the list turns out to be another person", async () => {
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2026-12-15", true, "taken"] });
+    const match = evaluate((await loadFiles(db, ws, "calloway"))[0], DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;
+    ok(await settle("calloway", match.id, "not_the_same_person", "Compared the Social Security number online."));
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["in_network", "2018-02-06", true, "waiting"] });
+  });
+  it("stops the money from the day on the list when it is the same person", async () => {
+    const match = evaluate((await loadFiles(db, ws, "calloway"))[0], DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;
+    ok(await settle("calloway", match.id, "same_person", "Compared the Social Security number online."));
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["do_not_pay", "2014-09-18", false, "waiting"] });
+  });
+});
+
+describe("a new roster", () => {
+  const update = async (text: string, whole = true, day = DEMO_DATE) => {
+    const compared = await rosters.compareList(as("nora", day), "cottonwood", text, whole);
+    if (!compared.ok) throw new Error(compared.problems.join(" "));
+    return rosters.updateRoster(as("nora", day), "cottonwood", { text, whole, looked: true, mark: compared.mark });
+  };
+  it("takes the doctors who left out of that place, and out of no other", async () => {
+    ok(await update(SAMPLE_LIST));
+    expect(await about("Peter Amadi")).toMatchObject({ okmulgee: ["out", DEMO_DATE, false, "waiting"] });
+    expect(await about("Colleen Rusk")).toMatchObject({ okmulgee: ["out", DEMO_DATE, false, "waiting"], riverside: ["in_network", "2026-01-20", true, "taken"] });
+  });
+  it("lets someone in on the day they start, without anybody doing a thing", async () => {
+    ok(await update("NPI,Name,Title,Location,Role,Directory,Start\n1990000094,Grace Lindqvist,MD,Riverside Family Clinic,independent,yes,1/4/2027", false));
+    expect(await about("Grace Lindqvist")).not.toHaveProperty("riverside");
+    await remind(db, ws, new Date("2027-01-03T18:00:00Z"));
+    expect(await about("Grace Lindqvist")).not.toHaveProperty("riverside");
+    await remind(db, ws, new Date("2027-01-04T18:00:00Z"));
+    expect(await about("Grace Lindqvist")).toMatchObject({ riverside: ["in_network", "2027-01-04", true, "waiting"] });
+  });
+});
+
+describe("a claims system that does not answer", () => {
+  const says = async (who: string) => (await loadTray(as(who))).filter((n) => n.kind === "feed").map((n) => n.says);
+  beforeEach(async () => {
+    await setAnswers(db, ws, false);
+    ok(await sign("brandt", "fenwick", {}));
+  });
+  it("keeps nobody from deciding, and hears of it when it is back", async () => {
+    expect(await sendChanges(db, ws)).toBe(0);
+    expect(await about("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE, true, "waiting"] });
+    await setAnswers(db, ws, true);
+    expect(await sendChanges(db, ws), "it is not time for the next try yet").toBe(0);
+    await later();
+    expect(await sendChanges(db, ws)).toBe(1);
+    expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE] });
+  });
+  it("is asked again less and less often", async () => {
+    const waits: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      await sendChanges(db, ws);
+      const [{ minutes }] = await db.query<{ minutes: number }>("select round(extract(epoch from try_after - now()) / 60)::int as minutes from credentialing.network_change where workspace_id = $1 and claims = 'waiting'", [ws]);
+      waits.push(minutes);
+      await later();
+    }
+    expect(waits).toEqual([1, 5, 15, 60, 60]);
+  });
+  it("becomes something for a person after three tries, once", async () => {
+    for (const heard of [0, 0, 1, 1]) {
+      await sendChanges(db, ws);
+      await later();
+      expect(await says("nora")).toHaveLength(heard);
+    }
+    expect(FEED.tellAfter).toBe(3);
+    expect(await says("nora")).toEqual(["Claims has not answered 3 times. It does not know the news about Alice Fenwick at Riverside Family Clinic yet."]);
+    expect(await says("ike")).toHaveLength(1);
+    expect(await says("brandt")).toEqual([]);
+  });
+  it("is asked once for a whole pile, and not once for each", async () => {
+    await approveHospital();
+    const asked = vi.spyOn(db, "transaction");
+    await sendChanges(db, ws);
+    expect(asked).toHaveBeenCalledTimes(1);
+    asked.mockRestore();
+    await setAnswers(db, ws, true);
+    ok(await feed.sendAgain(as("nora")));
+    expect((await loadLastChanges(db, ws)).filter((c) => c.claims === "waiting")).toEqual([]);
+  });
+  it("gets only the last word on a provider when two decisions waited for it", async () => {
+    await db.transaction(async (tx) => {
+      await tx.query("update credentialing.membership set status = 'ended', ended_on = '2026-12-28' where workspace_id = $1 and provider_id = 'fenwick'", [ws]);
+      await bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T16:00:00Z`));
+    });
+    expect((await loadChanges(db, ws, 2)).map((c) => [c.entry.status, c.claims])).toEqual([["out", "waiting"], ["in_network", "replaced"]]);
+    await setAnswers(db, ws, true);
+    expect(await sendChanges(db, ws)).toBe(1);
+    expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["out", DEMO_DATE] });
+  });
+  it("still has to hear the first news when something follows that is only for the directory", async () => {
+    await sendChanges(db, ws);
+    ok(await feed.saveListing(as("nora"), "fenwick", { accepting: "no", languages: "english", sex: "Female" }));
+    expect(await about("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE, true, "waiting"] });
+    await setAnswers(db, ws, true);
+    await sendChanges(db, ws);
+    expect(await about("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE, true, "taken"] });
+    expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE] });
+  });
+  it("cannot be compared with, and the page says so", async () => {
+    expect(await feed.compareClaims(as("nora"))).toBeNull();
+    expect(await feed.correctClaims(as("nora"), "1990000607 heartland")).toMatchObject({ ok: false, error: expect.stringContaining("does not answer") });
+  });
+  it("is picked up by the hourly run, on every desk", async () => {
+    await setAnswers(db, ws, true);
+    const other = await createWorkspace(db, null);
+    const mine = ws;
+    ws = other;
+    ok(await sign("brandt", "fenwick", {}));
+    await sendEverywhere(db);
+    expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE] });
+    ws = mine;
+    expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE] });
+  });
+});
+
+describe("the claims system of the demo", () => {
+  const message = (more: Partial<ToClaims> = {}): ToClaims => ({ id: "00000000-0000-4000-8000-000000000001", version: 100, npi: "1990000011", name: "Alice Fenwick", place: { id: "riverside", name: "Riverside", street: "1 Sample St", city: "Tulsa", state: "OK", zip: "74101" }, status: "in_network", since: "2026-12-28", ...more });
+  it("gives the same receipt for the same message, and takes it once", async () => {
+    const first = await receive(db, ws, message());
+    expect(await receive(db, ws, message({ status: "out" }))).toEqual(first);
+    expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", "2026-12-28"] });
+  });
+  it("does not let an older message that comes late undo a newer one", async () => {
+    await receive(db, ws, message({ status: "out" }));
+    expect(await receive(db, ws, message({ id: "00000000-0000-4000-8000-000000000002", version: 99 }))).toMatchObject({ taken: true });
+    expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["out", "2026-12-28"] });
+  });
+  it("refuses a place without a street, except for someone who is out", async () => {
+    const bare = { ...message().place, street: "" };
+    expect(await receive(db, ws, message({ place: bare }))).toEqual({ taken: false, says: "The address of Riverside has no street." });
+    expect(await receive(db, ws, message({ place: bare, status: "out" }))).toMatchObject({ taken: true });
+  });
+  it("never hears why, or anything else that is not about paying", async () => {
+    const heard: unknown[] = [];
+    const real = db.transaction.bind(db);
+    ok(await cmd.runMonthly(as("ruth")));
+    const [change] = await loadChanges(db, ws, 1);
+    expect(change.entry.why).toContain("suspended");
+    vi.spyOn(db, "transaction").mockImplementation((work) => real((tx) => work({ ...tx, query: (sql, params) => (heard.push(params), tx.query(sql, params)) })));
+    await sendChanges(db, ws);
+    vi.restoreAllMocks();
+    expect(JSON.stringify(heard)).toContain("on_hold");
+    expect(JSON.stringify(heard)).not.toMatch(/suspended|english|9185550/i);
+  });
+});
+
+describe("what people can put right", () => {
+  const STREET = { street: "3300 Sample Azalea Road", zip: "74401", phone: "(918) 555-0123" };
+  it("a street that was missing, and claims takes the change that waited for it", async () => {
+    ok(await feed.savePlace(as("nora"), "muskogee", STREET));
+    expect((await loadPlaces(db, ws)).get("muskogee")).toMatchObject({ street: "3300 Sample Azalea Road", zip: "74401", phone: "9185550123" });
+    expect(await sendChanges(db, ws)).toBe(1);
+    expect(await inClaims("Cottonwood Bend Medical Group")).toMatchObject({ muskogee: ["in_network", "2025-03-03"] });
+    expect((await loadAudit(db, ws, null, 2)).map((e) => e.action)).toEqual(["told", "place"]);
+  });
+  it("tells a coordinator at once when claims refuses something", async () => {
+    ok(await feed.sendAgain(as("nora")));
+    expect((await loadTray(as("ike"))).filter((n) => n.kind === "feed").map((n) => n.says)).toEqual(["Claims refused Cottonwood Bend Medical Group at Three Rivers Internal Medicine. The address of Three Rivers Internal Medicine has no street."]);
+  });
+  it.each([
+    [{ street: "PO Box 12" }, "not a mailbox"],
+    [{ street: "P.O. Box 12" }, "not a mailbox"],
+    [{ street: "Azalea Road" }, "the number and the street"],
+    [{ zip: "7440" }, "five digits"],
+    [{ phone: "555-0123" }, "ten digits"],
+    [{ phone: "118 555 0123" }, "ten digits"],
+  ])("not with %o", async (wrong, why) => {
+    expect(await feed.savePlace(as("nora"), "muskogee", { ...STREET, ...wrong })).toMatchObject({ ok: false, error: expect.stringContaining(why) });
+  });
+  it("not the same address twice, and not a place that is not here", async () => {
+    ok(await feed.savePlace(as("nora"), "muskogee", { ...STREET, phone: "1 918 555 0123" }));
+    expect(await feed.savePlace(as("nora"), "muskogee", STREET)).toMatchObject({ ok: false, error: "That is what it says already." });
+    expect(await feed.savePlace(as("nora"), "elsewhere", STREET)).toMatchObject({ ok: false, error: "This place is not here." });
+  });
+  it("whether somebody takes new patients, which is only for the directory", async () => {
+    ok(await feed.saveListing(as("ike"), "rusk", { accepting: "no", languages: " English; español, english ", sex: "Female" }));
+    const [change] = await loadChanges(db, ws, 1);
+    expect(change).toMatchObject({ claims: "not_needed", entry: { listing: { accepting: false, languages: ["english", "español"], sex: "Female" } } });
+    expect(await sendChanges(db, ws)).toBe(0);
+    expect(await feed.saveListing(as("ike"), "rusk", { accepting: "maybe", languages: "", sex: "" })).toMatchObject({ ok: false });
+    expect(await feed.saveListing(as("ike"), "rusk", { accepting: "", languages: "<b>", sex: "" })).toMatchObject({ ok: false });
+    expect(await feed.saveListing(as("ike"), "nobody", { accepting: "", languages: "", sex: "" })).toMatchObject({ ok: false, error: "This provider is not here." });
+  });
+  it("has no sex for a hospital, whatever the form sends", async () => {
+    ok(await feed.saveListing(as("ike"), "cedarfork", { accepting: "yes", languages: "english", sex: "Male" }));
+    expect((await loadLastChanges(db, ws)).find((c) => c.entry.providerId === "cedarfork")!.entry.listing.sex).toBeNull();
+  });
+  it("someone whom only claims still has, for good", async () => {
+    const KEY = "1990000607 heartland";
+    ok(await feed.correctClaims(as("nora"), KEY));
+    expect(await inClaims("Warren Tibbs")).toEqual({ heartland: ["out", DEMO_DATE] });
+    expect((await feed.compareClaims(as("nora")))!.map((one) => one.name)).toEqual(["Cottonwood Bend Medical Group"]);
+    expect(await feed.correctClaims(as("nora"), KEY)).toMatchObject({ ok: false });
+    // The next change does not touch them, and they never get into the directory.
+    ok(await sign("brandt", "fenwick", {}));
+    expect(await about("Warren Tibbs")).toEqual({ heartland: ["out", DEMO_DATE, false, "taken"] });
+    expect((await loadAudit(db, ws, null, 50)).map((e) => e.summary)).toContain('Corrected claims: Warren Tibbs at Heartland Cardiology. It had "In network" since 2016-05-02.');
+  });
+  it("a line that somebody changed in claims by hand", async () => {
+    await db.query("update credentialing.claims_record set status = 'out' where workspace_id = $1 and name = 'Peter Amadi'", [ws]);
+    ok(await feed.correctClaims(as("nora"), "1990000102 okmulgee"));
+    expect(await inClaims("Peter Amadi")).toEqual({ okmulgee: ["in_network", "2024-02-02"] });
+  });
+  it("not a line that is still on its way", async () => {
+    expect(await feed.correctClaims(as("nora"), "1990000144 muskogee")).toMatchObject({ ok: false, error: expect.stringContaining("Send that one again") });
+  });
+  it.each(PEOPLE.filter((p) => p.role !== "coordinator").map((p) => p.id))("nothing at all, when it is %s", async (who) => {
+    const NOPE = { ok: false, error: "Your role cannot do this." };
+    expect(await feed.savePlace(as(who), "muskogee", STREET)).toEqual(NOPE);
+    expect(await feed.saveListing(as(who), "rusk", { accepting: "yes", languages: "", sex: "" })).toEqual(NOPE);
+    expect(await feed.correctClaims(as(who), "1990000607 heartland")).toEqual(NOPE);
+    expect(await feed.sendAgain(as(who))).toEqual(NOPE);
+    expect(await feed.switchClaims(as(who), false)).toEqual(NOPE);
+    expect(await doesAnswer(db, ws)).toBe(true);
+  });
+  it("says so when there is nothing to send", async () => {
+    await db.query("update credentialing.network_change set claims = 'replaced' where workspace_id = $1 and claims = 'refused'", [ws]);
+    expect(await feed.sendAgain(as("nora"))).toEqual({ ok: false, error: "Nothing is waiting." });
+  });
+});
+
+describe("in the database", () => {
+  const change = (sql: string) => db.query(`update credentialing.network_change set ${sql} where workspace_id = $1 and npi = '1990000102'`, [ws]);
+  it("what was told, and its receipt, stay as they are", async () => {
+    for (const sql of ["entry = jsonb_set(entry, '{status}', '\"out\"')", "made_on = '2020-01-01'", "told_at = now() - interval '1 year'", "case_id = 'fenwick'", "claims = 'waiting', receipt = null", "receipt = 'CL-999999'"]) await expect(change(sql), sql).rejects.toThrow(/stay as they are/);
+    await expect(db.query("delete from credentialing.network_change where workspace_id = $1", [ws])).rejects.toThrow(/never removed/);
+    await expect(db.query("truncate credentialing.network_change cascade")).rejects.toThrow();
+  });
+  it("nobody is in the directory whom nobody may pay, and no status is made up", async () => {
+    const add = (entry: object) =>
+      db.query("insert into credentialing.network_change (workspace_id, id, npi, location_id, entry, made_on, claims) values ($1, gen_random_uuid(), '1990000102', 'okmulgee', $2::text::jsonb, '2026-12-28', 'waiting')", [ws, JSON.stringify({ npi: "1990000102", place: { id: "okmulgee" }, status: "in_network", listed: false, ...entry })]);
+    for (const entry of [{ status: "do_not_pay", listed: true }, { status: "out", listed: true }, { status: "do_not_pay", listed: undefined }, { status: "fine" }, { status: undefined }, { npi: "1990000011" }, { place: { id: "riverside" } }]) await expect(add(entry), JSON.stringify(entry)).rejects.toThrow(/check constraint/);
+    await add({});
+  });
+  it("goes with the desk", async () => {
+    await db.query("delete from credentialing.workspace where id = $1", [ws]);
+    for (const table of ["network_change", "place_contact", "listing", "feed", "claims_system", "claims_record", "claims_message"]) expect(await db.query(`select 1 from credentialing.${table} where workspace_id = $1`, [ws]), table).toEqual([]);
+  });
+});
+
+describe("the public directory", () => {
+  const get = (file: typeof providers | typeof index, id: string, { method = "GET", ...headers }: Record<string, string> = {}) =>
+    (file as typeof providers).GET(new Request("https://desk.test/x", { method, headers }), { params: Promise.resolve({ id }) } as never);
+
+  it("lists its files, and every provider members can find", async () => {
+    const id = await directoryId(db, ws);
+    expect(await (await get(index, id)).json()).toEqual({ provider_urls: [`http://localhost:3000/directory/${id}/providers.json`] });
+    const answer = await get(providers, id);
+    const text = await answer.text();
+    expect([answer.status, answer.headers.get("content-type")]).toEqual([200, "application/json; charset=utf-8"]);
+    const names = JSON.parse(text).map((r: { name?: { last: string }; facilityName?: string }) => r.name?.last ?? r.facilityName);
+    expect(names.sort()).toEqual(["Amadi", "Calloway", "Cedar Fork Dialysis Center", "Hartwell", "Lindqvist", "Rusk"]);
+    expect(text).not.toMatch(/on_hold|exclusion|1978|birth/i);
+  });
+  it("changes the moment something is decided", async () => {
+    const id = await directoryId(db, ws);
+    const last = async () => (await (await get(providers, id)).text()).includes("Hartwell");
+    expect(await last()).toBe(true);
+    ok(await cmd.runMonthly(as("ruth")));
+    expect(await last()).toBe(false);
+  });
+  it("sends nothing twice to a crawler that has it already", async () => {
+    const id = await directoryId(db, ws);
+    const first = await get(providers, id);
+    const [tag, date] = [first.headers.get("etag")!, first.headers.get("last-modified")!];
+    expect(Date.parse(date)).toBeLessThanOrEqual(Date.now());
+    for (const headers of [{ "if-none-match": tag }, { "if-none-match": `"old", W/${tag}` }, { "if-none-match": "*" }, { "if-modified-since": date }] as Record<string, string>[]) {
+      const again = await get(providers, id, headers);
+      expect([again.status, await again.text()], JSON.stringify(headers)).toEqual([304, ""]);
+    }
+    const day = 86_400_000;
+    const before = new Date(Date.parse(date) - day).toUTCString();
+    for (const headers of [{ "if-none-match": '"old"' }, { "if-none-match": '"old"', "if-modified-since": date }, { "if-modified-since": before }, { "if-modified-since": "yesterday" }] as Record<string, string>[]) expect((await get(providers, id, headers)).status, JSON.stringify(headers)).toBe(200);
+    ok(await feed.saveListing(as("nora"), "rusk", { accepting: "yes", languages: "english", sex: "Female" }));
+    expect((await get(providers, id, { "if-none-match": tag })).status).toBe(200);
+  });
+  it("says whether the file changed without sending it", async () => {
+    const id = await directoryId(db, ws);
+    const head = await get(providers, id, { method: "HEAD" });
+    expect([head.status, await head.text(), head.headers.get("etag")]).toEqual([200, "", (await get(providers, id)).headers.get("etag")]);
+  });
+  it("is not there for an address nobody has, and not for the desk of a real person", async () => {
+    for (const id of ["00000000-0000-4000-8000-000000000000", "x", `${await directoryId(db, ws)}'`, ws]) expect((await get(providers, id)).status, id).toBe(404);
+    await db.query("insert into credentialing.account (id, name, email) values ('a-real-person', 'Real Person', 'real@person.test') on conflict do nothing");
+    const own = await deskOf(db, "a-real-person");
+    expect((await get(providers, await directoryId(db, own))).status).toBe(404);
+  });
+});
+
+describe("on the pages", () => {
+  const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
+  const show = async (page: ReactNode | Promise<ReactNode>) => renderToStaticMarkup(await page);
+  const be = (who: string) => browser.cookies.set("desk_person", who);
+  const form = (fields: Record<string, string>) => Object.entries(fields).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
+
+  it("puts what has to be put right on top, with a form for each", async () => {
+    const html = await show(FeedPage());
+    const says = text(html);
+    expect(says).toContain("Three Rivers Internal Medicine, Muskogee has no street");
+    expect(says).toContain("Due by Dec 30, 2026");
+    expect(says).toContain("It does not say whether they take new patients. Medicare calls this P1012.");
+    expect(says).toContain("Claims has: Pays for care from May 2, 2016 on. Nobody by that number has a place in this network.");
+    expect(html.match(/name="street"/g)).toHaveLength(1);
+    expect(html.match(/name="accepting"/g)).toHaveLength(1);
+    expect(html).toContain(`/directory/${await directoryId(db, ws)}/index.json`);
+  });
+  it("shows it all to a medical director, without a single form", async () => {
+    be("brandt");
+    const html = await show(FeedPage());
+    expect(text(html)).toContain("has no street");
+    expect(html).not.toContain("<form");
+  });
+  it.each(["tessa", "marsh"])("sends %s away", async (who) => {
+    be(who);
+    await expect(FeedPage()).rejects.toThrow("went to");
+  });
+  it("goes from the forms to a desk with nothing left to put right", async () => {
+    ok((await actions.savePlace(null, form({ placeId: "muskogee", street: "3300 Sample Azalea Road", zip: "74401", phone: "918 555 0123" })))!);
+    ok((await actions.saveListing(null, form({ providerId: "rusk", accepting: "yes", languages: "English", sex: "Female" })))!);
+    ok((await actions.correctClaims(null, form({ key: "1990000607 heartland" })))!);
+    const says = text(await show(FeedPage()));
+    expect(says).toContain("Nothing. The directory is complete, and claims says the same as this desk.");
+    expect(says).toContain("It has taken every change.");
+  });
+  it("shows what waits while claims is off, and sends it from the page", async () => {
+    ok((await actions.switchClaims(null, form({ on: "no" })))!);
+    ok((await actions.saveListing(null, form({ providerId: "rusk", accepting: "yes", languages: "English", sex: "Female" })))!);
+    ok((await actions.savePlace(null, form({ placeId: "okmulgee", street: "221 Sample Square", zip: "74447", phone: "9185550122" })))!);
+    const says = text(await show(FeedPage()));
+    expect(says).toContain("It does not answer. 4 changes have not been taken yet.");
+    expect(says).toContain("Claims has not answered. Tried once.");
+    expect(says).toContain("nobody can compare right now");
+    ok((await actions.switchClaims(null, form({ on: "yes" })))!);
+    expect(await actions.sendAgain()).toEqual({ ok: true, message: "Claims took 3. 1 still waits." });
+    expect(await actions.switchClaims(null, form({ on: "perhaps" }))).toMatchObject({ ok: false });
+  });
+  it("says under a decision what followed from it, and on the profile where they stand", async () => {
+    ok(await sign("brandt", "fenwick", {}));
+    await sendChanges(db, ws);
+    const page = (id: string) => CasePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never);
+    expect(text(await show(page("fenwick")))).toContain("What followed from it Alice Fenwick, Riverside Family Clinic. In the directory, takes new patients. Claims took it. Receipt CL-000010.");
+    const profile = text(await show(ProfilePage({ params: Promise.resolve({ id: "fenwick" }) } as never)));
+    expect(profile).toContain("What the directory and claims go by Riverside Family Clinic 1410 Sample River Drive In network since Dec 28, 2026");
+    be("ruth");
+    expect(await show(ProfilePage({ params: Promise.resolve({ id: "fenwick" }) } as never))).not.toContain('name="street"');
+  });
+  it("says why someone who is approved cannot be found yet", async () => {
+    // The only place they work at belongs to a hospital that is not in the network.
+    await db.query("insert into credentialing.provider_location (workspace_id, provider_id, location_id, employed) values ($1, 'persimmon', 'riverside', false)", [ws]);
+    await db.query(
+      "insert into credentialing.roster_line (workspace_id, id, organization_id, npi, name, profession, location_id, works_as, listed, started_on, added_by) values ($1, gen_random_uuid(), 'persimmon', '1990000011', 'Alice Fenwick', 'MD', 'riverside', 'independent', true, '2026-01-01', 'nora')",
+      [ws],
+    );
+    ok(await sign("brandt", "fenwick", {}));
+    expect(await about("Alice Fenwick")).toEqual({});
+    const says = async (id: string) => text(await show(CasePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never)));
+    expect(await says("fenwick")).toContain("Members cannot find them yet, and claims does not pay yet. Riverside Family Clinic has no place in the network.");
+  });
+  it("opens this page from a notice about it", async () => {
+    ok(await feed.sendAgain(as("nora")));
+    const { id } = (await loadTray(as("nora"))).find((n) => n.kind === "feed")!;
+    await expect(actions.openNotice(form({ notice: id }))).rejects.toThrow("went to /feed");
+  });
+});

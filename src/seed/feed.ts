@@ -63,13 +63,14 @@ export function feedRows(ws: string, { subjects, memberships, moments, roster, o
   const places = new Map([...locations.values()].map(({ id, name, city, state }): [string, Place] => [id, { id, name, city, state, ...(CONTACTS[id] ?? at("", "", "")) }]));
   const around = { known: knownBy(subjects, memberships, moments.map((m) => m.file), DEMO_DATE), invited: new Map(), held: new Map(), answers: new Map(), places: locations, today: DEMO_DATE };
   const works = new Map([...Map.groupBy(roster, (l) => l.organizationId)].map(([id, lines]) => [id, colleagues(lines, around)]));
-  const entries = entriesOf({ subjects: new Map(subjects.map((s) => [s.id, s])), memberships, moments, colleagues: works, roster, places, listings: new Map(Object.entries(LISTINGS)), today: DEMO_DATE });
+  const entries = entriesOf({ subjects: new Map(subjects.map((s) => [s.id, s])), memberships, moments, colleagues: works, roster, places, listings: new Map(Object.entries(LISTINGS)) });
 
   let receipts = 0;
-  const changes = entries.map((entry) => {
+  const toldOn = (since: string) => (since > on ? since : on);
+  const changes = entries.sort((a, b) => toldOn(a.since).localeCompare(toldOn(b.since))).map((entry) => {
     const refused = entry.place.street === "";
     const receipt = refused ? null : `CL-${String(++receipts).padStart(6, "0")}`;
-    return { entry, row: { ...rows.changeRow(ws, { entry, claims: refused ? "refused" : "taken", caseId: null, madeOn: entry.since > on ? entry.since : on }), receipt, answer: refused ? `The address of ${entry.place.name} has no street.` : null, tries: 1 } as Row };
+    return { entry, row: { ...rows.changeRow(ws, { entry, claims: refused ? "refused" : "taken", caseId: null, madeOn: toldOn(entry.since) }), receipt, answer: refused ? `The address of ${entry.place.name} has no street.` : null, tries: 1 } as Row };
   });
   const taken = changes.filter(({ row }) => row.receipt !== null);
   return [

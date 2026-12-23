@@ -15,7 +15,7 @@ export function ClaimsState({ change: { claims, receipt, answer, tries } }: { ch
   if (claims === "taken") return <>Claims took it. Receipt {receipt}.</>;
   if (claims === "refused") return <span className="font-semibold text-flag">Claims refused it. {answer}</span>;
   if (claims === "waiting") return <span className="font-semibold text-wait">{tries === 0 ? "On its way to claims." : `Claims has not answered. Tried ${tries === 1 ? "once" : `${tries} times`}.`}</span>;
-  return <span className="text-soft">{claims === "replaced" ? "A newer change took its place before claims had this one." : "Claims does not need this one."}</span>;
+  return <span className="text-soft">{claims === "replaced" ? "A newer change took its place before claims had this one." : "Nothing new for claims."}</span>;
 }
 
 export const inDirectory = ({ listed, listing: { accepting } }: Entry) =>
