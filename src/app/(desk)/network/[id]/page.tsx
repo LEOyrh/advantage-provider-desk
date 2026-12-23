@@ -6,13 +6,15 @@ import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { REASON_NAMES, fullName, nextSteps, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
+import { noteLook } from "@/server/access";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage({ params }: PageProps<"/network/[id]">) {
   const { id } = await params;
-  const { db, workspaceId, now } = await getStaffSession();
+  const session = await getStaffSession();
+  const { db, workspaceId, now } = session;
   const [subjects, memberships, allFiles, runs] = await Promise.all([
     loadSubjects(db, workspaceId),
     loadMemberships(db, workspaceId),
@@ -21,6 +23,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   ]);
   const subject = subjects.get(id);
   if (!subject) notFound();
+  await noteLook(session, "opened", null, `Opened the profile of ${subject.name}.`);
   const membership = memberships.find((m) => m.providerId === id);
   const files = allFiles.filter((f) => f.record.subject.id === id);
   const watched = runs.flatMap((run) => run.results.filter((r) => r.providerId === id).map((r) => ({ ...r, ranOn: run.ranOn })));

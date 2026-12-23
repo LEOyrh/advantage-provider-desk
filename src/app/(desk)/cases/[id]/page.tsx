@@ -20,6 +20,7 @@ import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domai
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
+import { noteLook } from "@/server/access";
 import { loadToldAbout } from "@/server/notices";
 import { getFileSession } from "@/server/session";
 
@@ -28,10 +29,15 @@ export const metadata: Metadata = { title: "File" };
 export default async function CasePage({ params, searchParams }: PageProps<"/cases/[id]">) {
   const [{ id }, query, session] = await Promise.all([params, searchParams, getFileSession()]);
   const { db, workspaceId, person, people, now, owned } = session;
-  if (person.role === "applicant" && person.caseId !== id) redirect(`/cases/${person.caseId}`);
+  if (person.role === "applicant" && person.caseId !== id) {
+    await noteLook(session, "refused", id, "Tried to open a file that is not theirs.");
+    redirect(`/cases/${person.caseId}`);
+  }
 
   const [file] = await loadFiles(db, workspaceId, id);
   if (!file) notFound();
+  // Before the page is made. If this cannot be written down, nobody gets to see the file.
+  await noteLook(session, "opened", id, "Opened the file.");
   const today = dayIn(now);
   const state = evaluate(file, today);
   if (person.role === "applicant") return <ApplicantView file={file} state={state} owned={owned} />;

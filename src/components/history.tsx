@@ -7,7 +7,7 @@ export const when = (at: string) =>
   new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).format(new Date(at));
 
 /** The log, newest first: when, who, and what they did in plain words. */
-export function History({ events, people, files }: { events: AuditEvent[]; people: Person[]; files?: Map<string, string> }) {
+export function History({ events, people, files }: { events: (Omit<AuditEvent, "seq" | "action" | "detail"> & { seq: number | string })[]; people: Person[]; files?: Map<string, string> }) {
   const name = (id: string) => (id === "system" ? "The system" : (people.find((p) => p.id === id)?.name ?? id));
   return (
     <ol className="mt-3 max-w-5xl border-t border-line">

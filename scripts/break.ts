@@ -149,8 +149,8 @@ const BREAKS: Break[] = [
     ["ask the registry about a line it knows nothing of", "if (!wanted) return null;", "if (!line) return null;"],
     ["let one desk fill the database", "must(await mayChange(tx, ws), ", "must(true, "],
     ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
-    ["let any role run any command", "must(roles.includes(ctx.person.role)", "must(true"],
-    ["let an applicant into someone else's file", 'ctx.person.role !== "applicant" || ctx.person.caseId === caseId', "true"],
+    ["let any role run any command", "if (!roles.includes(ctx.person.role)) throw", "if (false) throw"],
+    ["let an applicant into someone else's file", 'if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw', "if (false) throw"],
     ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
     ["write somebody else's name in the log", "actor: ctx.person.id, action, caseId, summary, detail", 'actor: "nora", action, caseId, summary, detail'],
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
@@ -485,12 +485,40 @@ const BREAKS: Break[] = [
     ["take back what someone was told", "if not exists (select 1 from workspace where id = old.workspace_id) then", "if true then"],
     ["keep the emails of someone who is gone", "references account on delete cascade,\n  says", "references account,\n  says"],
   ]),
+  ...inFile("src/server/access.ts", [
+    ["show everyone who looked at what", '=> role === "compliance"', '=> role !== "applicant"'],
+    ["write down only the first look ever", "\n         and recorded_at > now() - interval '10 minutes'", ""],
+    ["let one desk write lines forever", ") and not exists (select from credentialing.access_event where workspace_id = $1 offset $8)", ") and $8::int is not null"],
+    ["run what someone typed when the log is opened as a spreadsheet", "/^[=+\\-@\\t\\r]/.test(text)", "false"],
+    ["show one desk who looked on another", "from credentialing.access_event where workspace_id = $1 and $3::boolean", "from credentialing.access_event where $3::boolean"],
+  ]),
+  ...inFile("src/server/commands.ts", [
+    ["turn someone away without a line in the log", "if (error instanceof NotTheirs)", "if (false)"],
+    ["log a form that was filled in wrong as a refusal", "if (error instanceof NotTheirs)", "if (error instanceof Refused)"],
+  ]),
+  ...inFile("src/server/invitations.ts", [["turn someone away from the invitations without a line", '  await noteLook(ctx, "refused", null, "Tried to look up or invite a provider. Their role cannot.");\n', ""]]),
+  ...inFile("src/app/(desk)/cases/[id]/page.tsx", [
+    ["show a file without writing down who saw it", '  await noteLook(session, "opened", id, "Opened the file.");\n', ""],
+    ["show a file when it cannot be written down", '"Opened the file.");', '"Opened the file.").catch(() => {});'],
+    ["forget who tried to open somebody else's file", '    await noteLook(session, "refused", id, "Tried to open a file that is not theirs.");\n', ""],
+  ]),
+  ...inFile("src/app/(desk)/network/[id]/page.tsx", [["show a profile without writing down who saw it", '  await noteLook(session, "opened", null, `Opened the profile of ${subject.name}.`);\n', ""]]),
+  ...inFile("src/app/actions.ts", [["act as someone else without a line in the log", 'if (person.id !== session.person.id) await noteLook(', "if (false) await noteLook("]]),
+  ...inFile("src/app/(desk)/log/download/route.ts", [
+    ["give a copy of the log to anyone", "if (!session || !mayReadLooks(session.person.role))", "if (!session)"],
+    ["take a copy of the log without a line in it", '  await noteLook(session, "downloaded", wanted.file, "Downloaded the log.");\n', ""],
+  ]),
+  ...inFile("src/app/(desk)/alerts/page.tsx", [["pass the mock-up of the alerts off as real", "<strong>This page is a mock-up.</strong>", ""]]),
+  ...inFile("db/migrations/009_access.sql", [
+    ["change who looked", "create trigger add_only before update or delete on access_event for each row execute function add_only();\n", ""],
+    ["empty the list of who looked", "create trigger keep_all before truncate on access_event for each statement execute function keep_history();\n", ""],
+  ]),
 ];
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const HOME = path.join(ROOT, ".break");
-const only = process.argv[2]?.toLowerCase();
-const chosen = BREAKS.filter((b) => !only || `${b.file} ${b.what}`.toLowerCase().includes(only));
+const only = new RegExp(process.argv[2] ?? "", "i");
+const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`));
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 const lost = chosen.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);
@@ -516,9 +544,10 @@ const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-page
 const APPLYING = ["applications", "signing", "apply"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
+const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, DOCS];
-const first = (file: string) => (/notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
+const first = (file: string) => (/access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

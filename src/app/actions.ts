@@ -11,6 +11,7 @@ import { deliverSoon, siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
 import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
+import { noteLook } from "@/server/access";
 import { markRead } from "@/server/notices";
 import { findSamples, findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
@@ -79,12 +80,13 @@ export async function actAs(form: FormData): Promise<void> {
   const session = await getSession();
   const person = session.people.find((p) => p.id === form.get("person"));
   if (!person) return;
+  if (person.id !== session.person.id) await noteLook(session, "acted_as", null, `Went on as ${person.name}.`);
   await rememberPerson(person.id);
   if (person.role === "applicant") redirect(`/cases/${person.caseId}`);
   if (person.role === "recruiter") redirect("/invitations");
   const from = String(form.get("from") ?? "");
   if (from === "/invitations" && mayInvite(person.role)) redirect(from);
-  redirect(/^\/(cases|network|monitoring|rules|log|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
+  redirect(/^\/(cases|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
 /** Opens what a notice is about, and marks it as read. */

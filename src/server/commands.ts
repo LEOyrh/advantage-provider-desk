@@ -19,6 +19,7 @@ import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/bu
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
 import { askRegistry, type RegistryReply } from "@/sources/registry";
+import { noteLook } from "./access";
 import { noteDecision } from "./invitations";
 import { tell, tellNews } from "./notices";
 import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
@@ -40,6 +41,8 @@ export type Result = { ok: true; message: string } | { ok: false; error: string 
 
 /** A rule said no. The message is for the person using the app. */
 class Refused extends Error {}
+/** Not theirs to do, whatever they typed. This one goes into the log. */
+class NotTheirs extends Refused {}
 function must<T>(value: T | null | undefined | false, message: string): asserts value is T {
   if (value === null || value === undefined || value === false) throw new Refused(message);
 }
@@ -53,19 +56,21 @@ interface Desk {
   log(action: string, summary: string, detail?: Row): Promise<void>;
 }
 
-async function attempt(work: () => Promise<string>): Promise<Result> {
+/** By now the change is undone, so the line about a refusal is written on its own. */
+async function attempt(ctx: Context, caseId: string | null, work: () => Promise<string>): Promise<Result> {
   try {
     return { ok: true, message: await work() };
   } catch (error) {
+    if (error instanceof NotTheirs) await noteLook(ctx, "refused", caseId, `Tried to do something here and was told: "${error.message}"`);
     if (error instanceof Refused) return { ok: false, error: error.message };
     throw error;
   }
 }
 
 function onFile(ctx: Context, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>): Promise<Result> {
-  return attempt(async () => {
-    must(roles.includes(ctx.person.role), "Your role cannot do this.");
-    must(ctx.person.role !== "applicant" || ctx.person.caseId === caseId, "You can only open your own file.");
+  return attempt(ctx, caseId, async () => {
+    if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");
+    if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotTheirs("You can only open your own file.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for update", [ws, caseId]);
@@ -414,8 +419,8 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
  * opens one. It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
  */
 export const runMonthly = (ctx: Context) =>
-  attempt(async () => {
-    must(["coordinator", "compliance"].includes(ctx.person.role), "Your role cannot do this.");
+  attempt(ctx, null, async () => {
+    if (!["coordinator", "compliance"].includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);

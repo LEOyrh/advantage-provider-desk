@@ -30,6 +30,8 @@ npm test
 | [notices.test.ts](../../tests/notices.test.ts) | Who hears about what, who does not, and that nobody can change it afterwards |
 | [outbox.test.ts](../../tests/outbox.test.ts) | That an email goes out once, says nothing, and is never lost without somebody hearing of it |
 | [tray.test.ts](../../tests/tray.test.ts) | The Notices button and page, and the hourly run |
+| [access.test.ts](../../tests/access.test.ts) | The log of who looked and who was refused, and who may read it |
+| [log-pages.test.ts](../../tests/log-pages.test.ts) | The log page, its download, and that the alerts say they are a mock-up |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
@@ -47,7 +49,7 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once, and each stops at the first red test. There are more than 350 safeguards on the list, so it takes about 12 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 350 safeguards on the list, so it takes about 20 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 

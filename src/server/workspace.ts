@@ -26,6 +26,8 @@ export const LIMITS = {
   lookups: 60,
   /** Lines in the log of one desk. Every change writes one, so this is also how much a desk can change. */
   changes: 2000,
+  /** Lines about who looked. After that a desk stops writing them. A real one never would. */
+  looks: 3000,
 } as const;
 
 /** `lookups` is what was asked before, by the copy this one replaces. */
