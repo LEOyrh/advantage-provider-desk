@@ -178,6 +178,10 @@ describe("a name on a list", () => {
     const files = [file(doctor, [said("preclusion", named("2024-05-05"), { source: "cms_preclusion" }), said("exclusion", named("2014-09-18"))], { settled: { "preclusion/possible_match": "same_person", ...SAME } })];
     expect(says(world({ files })).a).toEqual(["do_not_pay", "2014-09-18", false]);
   });
+  it("holds from the first day of two lists, when nobody has compared either name", () => {
+    const on = (exclusion: string, preclusion: string) => says(world({ files: [file(doctor, [said("exclusion", named("2014-09-18"), { on: exclusion }), said("preclusion", named("2014-09-18"), { source: "cms_preclusion", on: preclusion })])] })).a;
+    expect([on("2026-12-15", "2026-12-08"), on("2026-12-08", "2026-12-15")]).toEqual([["on_hold", "2026-12-08", true], ["on_hold", "2026-12-08", true]]);
+  });
   it("counts from the day of the one who was compared, when two on the list have the name", () => {
     const files = [file(doctor, [said("exclusion", named("2009-01-01", "2025-03-20"))], { settled: { "exclusion/possible_match": "not_the_same_person", "exclusion/2/possible_match": "same_person" } })];
     expect(says(world({ files })).a).toEqual(["do_not_pay", "2025-03-20", false]);

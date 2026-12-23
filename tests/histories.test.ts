@@ -7,7 +7,7 @@ import { readMonth, sortAnswers } from "@/domain/monitor";
 import type { RosterLine } from "@/domain/roster";
 import { compareRoster, type Row } from "@/domain/roster-list";
 import { confirmedIn } from "@/domain/stops";
-import type { CaseFile, Elsewhere, Outcome, SourceAnswer, SourceCheck, Subject } from "@/domain/types";
+import type { CaseFile, Elsewhere, NamedAtWork, Outcome, SourceAnswer, SourceCheck, Subject } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
 import { doctor, file, group, hospital, license, line, member, named, said, says, world } from "./support/world";
 
@@ -31,23 +31,34 @@ interface Desk {
   /** What the list said the last time. */
   last: Who[];
   // What happened, in this order, for working it out the second way.
-  heard: { names: Who[]; on: string; at: number }[];
-  ruled: { who: Who; outcome: Outcome; on: string; at: number }[];
+  heard: { names: Who[]; on: string; at: number; atWork?: true }[];
+  ruled: { who: Who; outcome: Outcome; on: string; at: number; atWork?: true }[];
   confirmed: { on: string; at: number }[];
   approved: { on: string; at: number }[];
 }
 /** How many things have happened so far. */
 const count = ({ heard, ruled, confirmed, approved }: Desk) => heard.length + ruled.length + confirmed.length + approved.length;
 
+const isHers = (f: CaseFile) => f.record.subject.id === doctor.id;
 /** The way the database works it out, see `confirmed_about` in 014_feed.sql. */
 function confirmedAbout(files: CaseFile[]): Elsewhere[] {
-  const approvals = files.flatMap((f) => (f.record.subject.id === doctor.id && f.decision?.outcome === "approved" ? [f.decision.decidedOn] : []));
-  const all = files.flatMap((f) => confirmedIn(f).map((one) => ({ line: "exclusion", place: f.record.subject.id === doctor.id ? null : f.record.subject.name, on: one.on })));
-  return all.filter((one) => !approvals.some((day) => day > one.on)).sort((a, b) => b.on.localeCompare(a.on)).slice(0, 1);
+  const approvals = files.flatMap((f) => (isHers(f) && f.decision?.outcome === "approved" ? [f.decision.decidedOn] : [])).sort();
+  const all = files.flatMap((f) => confirmedIn(f).map((one) => ({ line: "exclusion", place: isHers(f) ? null : f.record.subject.name, on: one.on, over: approvals.find((day) => day > one.on) ?? null })));
+  return all.sort((a, b) => Number(b.over === null) - Number(a.over === null) || b.on.localeCompare(a.on)).slice(0, 1);
 }
-const who = (files: CaseFile[]): Subject => ({ ...doctor, confirmed: confirmedAbout(files) });
-/** Everybody's files, the open one with the doctor as they are today. */
-const current = (files: CaseFile[]) => files.map((f) => (f.record.subject.id === doctor.id && !f.decision ? { ...f, record: { ...f.record, subject: who(files) } } : f));
+/** The way `loadSubjects` finds them, with what was ruled out on her own files. */
+function namedWhereSheWorks(files: CaseFile[]): NamedAtWork[] {
+  const rulings = (f: CaseFile) => f.resolutions.flatMap((r) => (r.outcome === "not_the_same_person" ? [{ sameAs: r.sameAs!, on: r.resolvedOn }] : []));
+  const own = files.filter(isHers).flatMap(rulings);
+  return files.flatMap((f) => (isHers(f) ? [] : f.checks.filter((c) => c.answer?.found).map((c) => ({ place: f.record.subject.name, on: c.checkedOn, answer: c.answer!, ruledOut: [...rulings(f), ...own] }))));
+}
+const who = (files: CaseFile[]): Subject => ({ ...doctor, confirmed: confirmedAbout(files), namedAtWork: namedWhereSheWorks(files) });
+/** Everybody's files, the open ones with the doctor as they are today. */
+function current(files: CaseFile[]): CaseFile[] {
+  const [once] = confirmedAbout(files);
+  const works = { ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: once !== undefined && once.over === null, clearedOn: once?.over ?? null, leftOn: null }] };
+  return files.map((f) => (f.decision ? f : { ...f, record: { ...f.record, subject: isHers(f) ? who(files) : works } }));
+}
 const openOf = ({ files }: Desk) => current(files).find((f) => f.record.subject.id === doctor.id && !f.decision);
 const replace = (desk: Desk, open: CaseFile): Desk => ({ ...desk, files: desk.files.map((f) => (f.record.id === open.record.id ? open : f)) });
 const exclusion = (open: CaseFile | undefined, day: string): Line | undefined => open && evaluate(open, day).lines.find((l) => l.id === "exclusion");
@@ -68,6 +79,8 @@ const databaseSays = (open: CaseFile) =>
     return open.checks.some((c) => c.answer && c.checkedOn > on && (c.answer.found === false || ruled));
   });
 
+const WORKS: Subject = { ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: false, clearedOn: null, leftOn: null }] };
+
 /** Null when nobody can do it now. */
 const EVENTS: Record<string, (desk: Desk) => Desk | null> = {
   "the list has nothing": (desk) => take(desk),
@@ -85,6 +98,19 @@ const EVENTS: Record<string, (desk: Desk) => Desk | null> = {
     const theirs = file(works, [said("staff_exclusion", list("herself"), { target: doctor.npi, on: desk.day })], { settled: { [`staff_exclusion:${doctor.npi}/possible_match`]: "same_person" }, settledOn: desk.day });
     // Her own file has to hear of it the same day. The list says what it said the last time, or it has her.
     return take({ ...desk, files: [...desk.files, theirs], confirmed: [...desk.confirmed, { on: desk.day, at: count(desk) }] }, ...(desk.last.length > 0 ? desk.last : (["herself"] as const)));
+  },
+  "it has a namesake where she works": (desk) => {
+    const check = said("staff_exclusion", list("namesake"), { target: doctor.npi, on: desk.day });
+    const theirs = desk.files.find((f) => !isHers(f));
+    const files = theirs ? desk.files.map((f) => (f === theirs ? { ...f, checks: [...f.checks, check] } : f)) : [...desk.files, file(WORKS, [check])];
+    return { ...desk, files, heard: [...desk.heard, { names: ["namesake"], on: desk.day, at: count(desk), atWork: true }] };
+  },
+  "somebody there says it is someone else": (desk) => {
+    const theirs = desk.files.find((f) => !isHers(f));
+    const open = theirs && evaluate(current(desk.files).find((f) => f.record.id === theirs.record.id)!, desk.day).findings.find((f) => f.kind === "possible_match" && !f.resolution);
+    if (!open) return null;
+    const r = { id: "w", findingId: open.id, fingerprint: open.fingerprint, sameAs: open.sameAs, outcome: "not_the_same_person" as const, reason: "Compared it.", identityCheck: "Compared the number.", resolvedBy: "nora", resolvedOn: desk.day };
+    return { ...replace(desk, { ...theirs, resolutions: [...theirs.resolutions, r] }), ruled: [...desk.ruled, { who: "namesake", outcome: "not_the_same_person", on: desk.day, at: count(desk), atWork: true }] };
   },
   "the committee approves": (desk) => {
     let open = openOf(desk);
@@ -126,13 +152,15 @@ function expected({ heard, ruled, confirmed, approved }: Desk): [status: string,
   const last = confirmed.at(-1)?.on ?? "";
   if (last && !approved.some(({ on }) => on > last)) return ["do_not_pay"];
   // Whoever confirmed it has answered for every name until then, and what was compared until then does not count any more.
-  const answers = heard.filter((one) => one.on > last && one.at > (approved.at(-1)?.at ?? -1));
+  // An approval has answered for everything her own files had. What they heard where she works is there until somebody has said who it is.
+  const answers = heard.filter((one) => one.on > last && (one.atWork || one.at > (approved.at(-1)?.at ?? -1)));
   // A name that somebody has ruled out since then is somebody else for good.
-  const open = answers.find(({ names }) => names.some((name) => !ruled.some((r) => r.who === name && r.on > last)));
+  // What her own file has heard is compared there. What was heard where she works can be compared on either.
+  const open = answers.find(({ names, atWork }) => names.some((name) => !ruled.some((r) => r.who === name && r.on > last && (atWork || !r.atWork))));
   if (open) return ["on_hold", open.on];
   return ["in_network", confirmed.map((c) => approved.map((a) => a.on).filter((on) => on > c.on)[0]).reduce((a, b) => (a > b ? a : b), JOINED)];
 }
-const claimsHears = (desk: Desk) => says(world({ files: desk.files, today: desk.day })).a;
+const claimsHears = (desk: Desk) => says(world({ files: current(desk.files), today: desk.day, subjects: new Map([who(desk.files), hospital, group].map((s) => [s.id, s])) })).a;
 
 /** Goes through every order of these events, this many of them, and each different desk only once. */
 function* histories(steps: number, events: string[]): Generator<{ desk: Desk; story: string[] }> {
@@ -156,12 +184,14 @@ function* histories(steps: number, events: string[]): Generator<{ desk: Desk; st
 }
 
 const NAMES = ["the list has a namesake", "the list has both", "somebody says it is someone else", "somebody says the last one is someone else", "the committee approves"];
+/** Taken back by the committee, and the months after that. */
+const BACK = ["it is confirmed where she works", "it has a namesake where she works", "somebody there says it is someone else", "somebody says it is someone else", "the list has nothing", "the committee approves", "two months go by"];
 const FEW = ["the list has nothing", "the list has her", "somebody says it is someone else", "it is confirmed where she works", "the committee approves", "a night goes by"];
 
 describe("every short history of a name on the exclusion list", () => {
   // Everything that can happen, and a longer look at what matters most: excluded, taken back, and excluded again. And two
   // names, one of them known from an earlier file.
-  const all = [...histories(4, Object.keys(EVENTS)), ...histories(6, FEW), ...histories(6, NAMES)];
+  const all = [...histories(4, Object.keys(EVENTS)), ...histories(6, FEW), ...histories(6, NAMES), ...histories(6, BACK)];
 
   it("covers what can happen, and more than one way out", () => {
     expect(all.length).toBeGreaterThan(2000);
@@ -186,6 +216,9 @@ describe("every short history of a name on the exclusion list", () => {
       const state = open && evaluate(open, desk.day);
       const [status] = expected(desk);
       if (status === "in_network") return [];
+      // Until the next monthly check opens one of her own, that is the file of the place where she works.
+      const theirs = current(desk.files).filter((f) => !isHers(f)).flatMap((f) => evaluate(f, desk.day).findings);
+      if (!state && status === "on_hold" && theirs.some((f) => (f.kind === "possible_match" || f.kind === "out_of_date") && !f.resolution)) return [];
       if (!state) return [`${story.join(", ")}: ${status}, and there is no file`];
       // Too old means that the next thing to do is to ask again.
       if (status === "on_hold") return state.findings.some((f) => (f.kind === "possible_match" || f.kind === "out_of_date") && !f.resolution) ? [] : [`${story.join(", ")}: on hold, and nothing on the file is open`];
@@ -216,11 +249,7 @@ describe("every short history of a name on two files", () => {
     // Somebody opened her file with a clean answer.
     let own = file(doctor, [said("exclusion", list(), { on: START })]);
     let theirs = file({ ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: false, clearedOn: null, leftOn: null }] }, []);
-    const about = (): CaseFile => {
-      const ruledOut = theirs.resolutions.map((r) => ({ sameAs: r.sameAs!, on: r.resolvedOn }));
-      const namedAtWork = theirs.checks.filter((c) => c.answer!.found).map((c) => ({ place: hospital.name, on: c.checkedOn, answer: c.answer!, ruledOut }));
-      return { ...own, record: { ...own.record, subject: { ...doctor, namedAtWork } } };
-    };
+    const about = (): CaseFile => ({ ...own, record: { ...own.record, subject: { ...doctor, namedAtWork: namedWhereSheWorks([own, theirs]) } } });
     // The second way: who was heard of where, and since when. What her own file has heard is compared there. What only the
     // group has heard can be compared on either.
     const [mine, atWork] = [new Map<Who, string>(), new Map<Who, string>()];
@@ -252,19 +281,22 @@ describe("every short history of a name on two files", () => {
     const open = byWho.filter((on) => on !== undefined).sort();
     const state = evaluate(about(), today);
     return {
-      is: [state.findings.filter((f) => f.kind === "possible_match" && !f.resolution).length, ...says(world({ files: [about(), theirs], today })).a],
+      is: [state.findings.filter((f) => f.kind === "possible_match" && !f.resolution).length, ...says(world({ files: [about(), theirs], today, subjects: new Map([about().record.subject, hospital, group].map((s) => [s.id, s])) })).a],
       should: [open.length, ...(open.length > 0 ? ["on_hold", open[0], true] : ["in_network", JOINED, true])],
       isDone: state.lines.find((l) => l.id === "exclusion")!.state === "done",
     };
   }
   it("does not go by what somebody said there before it was confirmed", () => {
     const CONFIRMED = "2027-02-10";
-    const open = (heardOn: string, ruledOn: string | null) => {
+    const open = (heardOn: string, ruledOn: string | null, over: string | null = null) => {
       const ruledOut = ruledOn ? [{ sameAs: nameId(LINE, NAMESAKE), on: ruledOn }] : [];
-      const subject = { ...doctor, confirmed: [{ line: "exclusion", place: hospital.name, on: CONFIRMED }], namedAtWork: [{ place: hospital.name, on: heardOn, answer: list("namesake"), ruledOut }] };
+      const subject = { ...doctor, confirmed: [{ line: "exclusion", place: hospital.name, on: CONFIRMED, over }], namedAtWork: [{ place: hospital.name, on: heardOn, answer: list("namesake"), ruledOut }] };
       return evaluate(file(subject, [said("exclusion", list(), { on: "2027-02-20" })]), "2027-02-20").findings.filter((f) => f.kind === "possible_match").length;
     };
     expect([open("2027-02-15", null), open("2027-02-15", "2027-02-01"), open("2027-02-15", "2027-02-16"), open(CONFIRMED, null)]).toEqual([1, 1, 0, 0]);
+    // Once the committee has let them back in, that has answered for everything before it. On the day itself nobody knows what came first.
+    const BACK_ON = "2027-02-18";
+    expect([open("2027-02-15", null, BACK_ON), open(BACK_ON, null, BACK_ON), open("2027-02-19", null, BACK_ON), open("2027-02-19", "2027-02-15", BACK_ON), open(BACK_ON, BACK_ON, BACK_ON)]).toEqual([0, 1, 1, 1, 0]);
   });
   it("holds the bills from the first day of a name that nobody has compared, and shows it on her own file", () => {
     let done = 0;
@@ -405,14 +437,15 @@ describe.each([["discipline", "board_action"], ["claims_history", "claims_histor
 });
 
 describe("every short history of a roster", () => {
-  /** What a list says about her: not there, there without a day, there since years ago, there since this week. */
-  type Said = "gone" | "there" | "since years" | "since this week";
+  /** What a list says about her: not there, there without a day, there since years ago, there since this week, there from a later day. */
+  type Said = "gone" | "there" | "since years" | "since this week" | "in ten days";
+  const startOn = (what: Said, today: string) => (what === "since years" ? YEARS : what === "since this week" ? addDays(today, -2) : what === "in ten days" ? addDays(today, 10) : null);
   const YEARS = "2024-02-05";
   const played = (story: Said[], place: string) => {
     let roster: RosterLine[] = [];
     story.forEach((what, i) => {
       const today = day(i, 7);
-      const row: Row = { npi: doctor.npi, name: doctor.name, profession: "MD", locationId: place, worksAs: "independent", listed: true, startedOn: what === "there" ? null : what === "since years" ? YEARS : addDays(today, -2) };
+      const row: Row = { npi: doctor.npi, name: doctor.name, profession: "MD", locationId: place, worksAs: "independent", listed: true, startedOn: startOn(what, today) };
       const { added, left, changed } = compareRoster(roster, what === "gone" ? [] : [row], true, new Map());
       // The way updateRoster writes it down.
       const ended = (l: RosterLine): RosterLine["endedWhy"] => (left.some((one) => one.id === l.id) ? "left" : changed.some(({ was }) => was.id === l.id) ? "changed" : null);
@@ -424,16 +457,56 @@ describe("every short history of a roster", () => {
     });
     return says(world({ roster, memberships: [member("dana"), member("hosp")], today: day(story.length - 1, 7) }))[place];
   };
-  const stories = upTo<Said>(["gone", "there", "since years", "since this week"], 4);
+  const stories = upTo<Said>(["gone", "there", "since years", "since this week", "in ten days"], 5);
 
-  it.each([["h", "a place that only the hospital has"], ["b", "a place of her own"]])("never pays at %s, %s, for the time after somebody said that she had left", (place) => {
+  /** What claims hears at a place that only the hospital has, one list after the other. */
+  function truth(story: Said[]) {
+    // The first day that is paid, as far as anybody has said, and the day the list gives for it.
+    let [from, listed]: (string | null)[] = [null, null];
+    /** Since when claims has heard that nobody pays there. */
+    let out: string | null = null;
+    for (const [i, what] of story.entries()) {
+      const today = day(i, 7);
+      const isThere = from !== null && from <= today;
+      if (what === "gone") {
+        if (isThere) out = today;
+        [from, listed] = [null, null];
+        continue;
+      }
+      const on: string = startOn(what, today) ?? listed ?? today;
+      if (on === listed) continue;
+      // A day claims has heard to be unpaid stays that way, so it starts today.
+      const counts = out !== null && on <= out ? [on, today].sort()[1] : on;
+      if (from !== null && on < from) from = [from, counts].sort()[0];
+      else from = from === null ? counts : on;
+      listed = on;
+      if (isThere && on > today) out = today;
+    }
+    const today = day(story.length - 1, 7);
+    if (from !== null && from <= today) return ["in_network", from, true];
+    return out === null ? undefined : ["out", out, false];
+  }
+
+  it("pays for the days somebody has said, and never for one that claims has heard to be unpaid", () => {
+    const wrong = stories.flatMap((story) => {
+      const [is, should] = [played(story, "h"), truth(story)];
+      return JSON.stringify(is) === JSON.stringify(should) ? [] : [`${story.join(", ")}: it should say ${should}, and says ${is}`];
+    });
+    expect(wrong.slice(0, 5)).toEqual([]);
+    expect(stories.length).toBeGreaterThan(3000);
+  });
+
+  it("goes by her own word at a place of her own, until somebody there says that she has left", () => {
     for (const story of stories) {
-      const stands = played(story, place);
-      const last = story.findLastIndex((what, i) => what === "gone" && i > 0 && story[i - 1] !== "gone");
-      if (last < 0) continue;
+      const stands = played(story, "b");
+      const last = story.findLastIndex((what, i) => what === "gone" && i > 0 && !["gone", "in ten days"].includes(story[i - 1]));
+      if (last < 0) {
+        if (!story.includes("gone")) expect(stands, story.join(", ")).toEqual(["in_network", JOINED, true]);
+        continue;
+      }
       const back = story.findIndex((what, i) => i > last && what !== "gone");
-      if (back < 0) expect(stands, story.join(", ")).toEqual(["out", day(last, 7), false]);
-      else expect([stands[0], (stands[1] as string) > day(last, 7)], `${story.join(", ")}: ${stands}`).toEqual(["in_network", true]);
+      if (back < 0) expect(stands.slice(0, 1), story.join(", ")).toEqual(["out"]);
+      else if (stands[0] === "in_network") expect((stands[1] as string) > day(last, 7), `${story.join(", ")}: ${stands}`).toBe(true);
     }
   });
 });

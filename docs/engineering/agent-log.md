@@ -167,7 +167,13 @@ Nobody had compared the name yet. What somebody *confirms* on the file of a grou
 
 The smaller findings were about days again. One of them was in a test of ours: it took the look of one person, and an older one of somebody else from before the board had answered, for two people who agree. The app did the same. The test now goes through the looks one after the other, as a person would.
 
-**What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. What a test expects has to come from the rule, never from what the app says. And a rule about people has to be asked of every page that shows them: two pages had an answer about the same doctor, and they were not the same.
+**The sixth reader got only the fixes of the fifth, and said no.** All 1,541 tests passed. A doctor was confirmed on the file of a group, came off the exclusion list, and the committee took her back. A month later the app held her bills again, because the file of the group still had the old name. The page asked who that was. The true answer, "it is her", would have shut her out. Only a false one would have let her go.
+
+That file had been part of hers for a few hours. Nobody had asked what becomes of the old name once the exclusion is over. We had two tests that could have. One played approvals and knew only her own file. The other knew both files and played no approvals. Now one test plays all of it, and before it passed it had found two more mistakes: a clean answer that did not get onto a file waiting for it, and a file that lost what somebody had settled on it.
+
+The other findings were smaller. A name that came up at a group held no bills until the next monthly check, if the doctor had no file open. And when a group corrected somebody's first day, claims would have paid for days it had heard to be unpaid. The calendar in the roster test now knows corrections, and first days that are still to come.
+
+**What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. What a test expects has to come from the rule, never from what the app says. And a rule about people has to be asked of every page that shows them: two pages had an answer about the same doctor, and they were not the same. When two tests know half a story each, nobody knows the whole one.
 
 ## Other mistakes, and what caught them
 

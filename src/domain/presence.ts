@@ -67,13 +67,28 @@ export function presenceAt({ today, own, reviews, reach, lines, hosts }: AtPlace
   // After that somebody says that they were there all along, or from a day that claims has heard to be unpaid. They are back
   // from the day we heard it. Nobody knows what was true in between, and whoever said it first may have been right. What an
   // organization says about the past while it has no place itself opens no day either.
-  const startOf = ({ startedOn, addedOn, organizationId }: RosterLine) => {
+  const heardGone = ends.map((end) => end.heardOn);
+  const opens = ({ startedOn, organizationId }: RosterLine, saidOn: string | null) => {
     const isOut = (day: string) => hosts.get(organizationId)!.closed.some((c) => c.heardOn <= day && has(c, day));
-    return addedOn && (isOut(addedOn) || ends.some((end) => end.heardOn < addedOn && startedOn <= end.heardOn)) ? later(startedOn, addedOn) : startedOn;
+    return saidOn && (isOut(saidOn) || heardGone.some((day) => day < saidOn && startedOn <= day)) ? later(startedOn, saidOn) : startedOn;
   };
+  // The first day that counts, line by line. The one after a corrected line was said on the day of the correction. If it
+  // names an earlier day, that is something new about the past, and what the line before had opened stays open.
+  const starts = new Map<RosterLine, string>();
+  for (const [i, l] of lines.entries()) {
+    const was = lines.slice(0, i).findLast((one) => one.organizationId === l.organizationId);
+    if (was?.endedWhy !== "changed") {
+      starts.set(l, opens(l, l.addedOn));
+      continue;
+    }
+    const before = starts.get(was)!;
+    starts.set(l, l.startedOn >= before ? l.startedOn : [before, opens(l, was.endedOn)].sort()[0]);
+    // They are not there yet after all, so claims has heard that day that nobody pays.
+    if (before <= was.endedOn! && l.startedOn > was.endedOn!) heardGone.push(was.endedOn!);
+  }
 
   // Only an organization in the network can have them there for the plan.
-  const all = started.flatMap((l) => hosts.get(l.organizationId)!.open.flatMap((days) => shared(days, { from: later(startOf(l), reach), to: l.endedOn })).map((days) => ({ ...days, line: l })));
+  const all = started.flatMap((l) => hosts.get(l.organizationId)!.open.flatMap((days) => shared(days, { from: later(starts.get(l)!, reach), to: l.endedOn })).map((days) => ({ ...days, line: l })));
   // A corrected line has another one in its place, which knows better.
   const there = all.filter(({ line }) => line.endedWhy !== "changed");
 

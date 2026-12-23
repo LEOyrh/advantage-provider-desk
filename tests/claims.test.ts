@@ -267,6 +267,35 @@ describe("a stop", () => {
       await remind(db, ws, new Date("2027-01-04T18:00:00Z"));
       expect((await about("Peter Amadi")).okmulgee).toEqual(["on_hold", "2026-12-21", true, "waiting"]);
     });
+    it("holds them at once when there is no file of their own, and lets go when somebody has compared it there", async () => {
+      const [, since] = (await about("Peter Amadi")).okmulgee;
+      await listed("group-file", "1990000102", "2027-01-08", { found: true, matches: [{ name: "Peter Amadi", text: "Reno." }] });
+      await remind(db, ws, new Date("2027-01-08T18:00:00Z"));
+      expect((await loadFiles(db, ws)).filter((f) => f.record.subject.id === "amadi" && !f.decision)).toEqual([]);
+      expect((await about("Peter Amadi")).okmulgee).toEqual(["on_hold", "2027-01-08", true, "waiting"]);
+      ok(await settle("group-file", "staff_exclusion:1990000102/possible_match", "not_the_same_person", compared, "2027-01-11"));
+      expect((await about("Peter Amadi")).okmulgee).toEqual(["in_network", since, true, "waiting"]);
+    });
+    it("keeps a file about something else from being approved, and somebody can compare it there", async () => {
+      await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'amadi-look', 'amadi', 'monitoring', $2, 'nora')", [ws, DEMO_DATE]);
+      await db.query(
+        `insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, target, source, outcome, answer, checked_on, method, checked_by)
+         values ($1, gen_random_uuid(), 'amadi-look', 'opt_out', null, 'cms_opt_out', 'answered', '{"found":false}', $2, 'automatic', 'nora')`,
+        [ws, DEMO_DATE],
+      );
+      await review("amadi-look", DEMO_DATE);
+      const lines = async () => evaluate((await loadFiles(db, ws, "amadi-look"))[0], DEMO_DATE).lines.map((l) => [l.id, l.state]);
+      expect(await lines()).toEqual([["opt_out", "done"]]);
+      await listed("group-file", "1990000102", DEMO_DATE, { found: true, matches: [{ name: "Peter Amadi", text: "Reno." }] });
+      expect(await lines()).toEqual([["exclusion", "check"], ["opt_out", "done"]]);
+      expect(await sign("osei", "amadi-look", vote)).toMatchObject({ ok: false });
+      ok(await cmd.runChecks(as("nora"), "amadi-look", "exclusion"));
+      expect(await lines()).toEqual([["exclusion", "settle"], ["opt_out", "done"]]);
+      ok(await settle("amadi-look", "exclusion/possible_match", "not_the_same_person", compared));
+      await review("amadi-look", DEMO_DATE);
+      ok(await sign("osei", "amadi-look", vote));
+      expect((await about("Peter Amadi")).okmulgee[0]).toBe("in_network");
+    });
   });
   describe("that a group's file holds about a doctor who is applying", () => {
     beforeEach(async () => {
@@ -330,6 +359,16 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     await review(AMADI, LATER);
     ok(await sign("osei", AMADI, vote, LATER));
     expect(await about("Peter Amadi")).toEqual(back);
+    // The file of the group still has the old name, and that is answered for. The months after that are quiet.
+    for (const day of ["2027-02-28", "2027-03-31"]) {
+      ok(await cmd.runMonthly(as("ruth", day)));
+      expect((await loadFiles(db, ws)).filter((f) => f.record.subject.id === "amadi" && !f.decision), day).toEqual([]);
+      expect((await about("Peter Amadi")).okmulgee, day).toEqual(["in_network", LATER, true, expect.any(String)]);
+    }
+    // If the list has it again there, that is new.
+    await listed("group-file", "1990000102", "2027-04-02", onTheList("Peter Amadi"));
+    await remind(db, ws, new Date("2027-04-02T18:00:00Z"));
+    expect((await about("Peter Amadi")).okmulgee.slice(0, 2)).toEqual(["on_hold", "2027-04-02"]);
   });
   it("for one who was confirmed before anybody opened such a file: the monthly check opens it, and only once", async () => {
     await confirmAmadi();
@@ -484,6 +523,18 @@ describe("a new roster", () => {
     // Putting something else on that line right changes nothing about the day.
     ok(await update(row("independent").replace("MD,", "M.D.,").replace("Peter Amadi", "Peter N Amadi"), false, "2027-01-18"));
     expect(await about("Peter Amadi")).toMatchObject({ okmulgee: ["in_network", "2027-01-11", true, "waiting"] });
+  });
+  it("does not pay for a day that claims has heard to be unpaid when somebody corrects the first day later", async () => {
+    const start = (day: string) => `NPI,Name,Title,Location,Role,Directory,Start\n1990000102,Peter Amadi,MD,Okmulgee Community Clinic,independent,yes,${day}`;
+    ok(await update(SAMPLE_LIST, true, "2027-01-05"));
+    ok(await update(start("2/1/2027"), false, "2027-01-06"));
+    await remind(db, ws, new Date("2027-02-01T18:00:00Z"));
+    expect((await about("Peter Amadi")).okmulgee.slice(0, 2)).toEqual(["in_network", "2027-02-01"]);
+    ok(await update(start("1/2/2027"), false, "2027-02-10"));
+    expect((await about("Peter Amadi")).okmulgee.slice(0, 2)).toEqual(["in_network", "2027-02-01"]);
+    // A day after they had left is a new beginning.
+    ok(await update(start("1/20/2027"), false, "2027-02-11"));
+    expect((await about("Peter Amadi")).okmulgee.slice(0, 2)).toEqual(["in_network", "2027-01-20"]);
   });
   it("lets someone in on the day they start, without anybody doing a thing", async () => {
     ok(await update("NPI,Name,Title,Location,Role,Directory,Start\n1990000094,Grace Lindqvist,MD,Riverside Family Clinic,independent,yes,1/4/2027", false));

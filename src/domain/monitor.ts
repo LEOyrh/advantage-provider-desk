@@ -88,7 +88,7 @@ const lineFor = (check: SourceCheck, open: Evaluation) => open.lines.find((l) =>
 export const isNews = (check: SourceCheck, open: Evaluation) => fingerprintOf(lineFor(check, open)?.check?.answer) !== fingerprintOf(check.answer);
 
 /** Confirmed on the file of a place where they work, and not over. */
-const confirmedAtWork = (subject: Subject) => subject.confirmed?.find((one) => one.line === "exclusion" && one.place !== null) ?? null;
+const confirmedAtWork = (subject: Subject) => subject.confirmed?.find((one) => one.line === "exclusion" && one.place !== null && one.over === null) ?? null;
 
 /**
  * What these answers mean for a provider: what is new, and what goes onto the file that is open, or onto one that has to be
@@ -117,12 +117,14 @@ export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: 
     const line = lineFor(check, open);
     if (!line) return found.has(check);
     if (check.outcome !== "answered") return false;
+    /** It says something else, or the file waits for one from a later day that says the same. */
+    const isAwaited = isNews(check, open) || line.findings.some((f) => f.kind === "out_of_date");
     if (!found.has(check)) {
       if (!line.check) return line.requirement.per === "staff";
       // For someone who was confirmed here a clean answer ends nothing. Someone on a roster is the exception, see `Staff.clearedOn`.
-      return line.findings.length > 0 && (!line.confirmed || line.requirement.per === "staff") && (isNews(check, open) || line.findings.some((f) => f.kind === "out_of_date"));
+      return line.findings.length > 0 && (!line.confirmed || line.requirement.per === "staff") && isAwaited;
     }
     const { maxAgeDays } = line.requirement;
-    return isNews(check, open) || (maxAgeDays !== null && daysBetween(line.check!.checkedOn, check.checkedOn) > maxAgeDays);
+    return isAwaited || (maxAgeDays !== null && daysBetween(line.check!.checkedOn, check.checkedOn) > maxAgeDays);
   });
 }

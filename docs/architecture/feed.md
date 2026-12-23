@@ -16,7 +16,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | The board shows that it was renewed after all, or two people see that by hand | Pays from the day we saw that. With two people it is the day of the second one. Care in between stays on hold | Listed again |
 | Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day this name was first seen. A namesake who was ruled out before does not count | Stays. Most of these matches are someone else |
 | The next answer of the list leaves that name out | Goes on holding them. Somebody still has to say who that was | Stays |
-| The list had that name when it was asked for a group they work for | The same as on their own file. Nobody can approve them before somebody has compared the numbers | The same |
+| The list had that name when it was asked for a group they work for | The same as on their own file, and at once, whether or not they have a file open. Nobody can approve them before somebody has compared the numbers | The same |
 | One person looked at a board by hand and saw a suspension | Hears nothing until a second person has seen the same. Then it holds bills from that day | Stays until then |
 | It was compared, and it is them | Pays nothing from the first day on the list, which can be years ago | Taken out everywhere |
 | It was compared on the file of a group they work for | The same as on their own file. A file about their own place in the network opens at once | The same |
@@ -27,6 +27,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | The committee ended their place in the network | Out of network from that day | Taken out |
 | A group's new list no longer has them | Out of network at that place. Their other places go on. Whom nobody may pay stays unpaid | Taken out there |
 | They come back to that place | Pays there from the first day on the new list, or from the day of a full review that has the place. If it says that they never left, or gives a first day from before we heard that they had, it pays from the day we hear it. The time in between stays unpaid | Listed there again |
+| A group corrects the first day of somebody on its list | Goes by the new day. A day that claims has heard to be unpaid stays unpaid | Stays |
 | A hospital was approved | Pays the hospital, and its doctors who are in the network themselves | All of them are listed there |
 | A hospital lost its place | Out of network, and so are its doctors there | Taken out |
 | The committee takes the hospital back | Pays both again from the day of that decision. The time in between stays unpaid | Listed again |
@@ -47,7 +48,7 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 |---|---|
 | A name that nobody has compared | Somebody compares the numbers and says who it is. If the list had it only when it was asked for a group they work for, that can be on either file |
 | Confirmed on a list, on their own file | That file is declined. Once they are off the list they need a new file, and the committee decides on that. Opening it is [not built yet](#what-is-made-up-and-what-is-missing) |
-| Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file |
+| Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file. That answers for every name the list had until then, also on the files of places where they work |
 | A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again |
 | A suspended license | The board gives it back, and the committee sees both answers before it decides |
 | A license that ran out | The board shows the renewal, also when the monthly check is the one that hears of it |
@@ -114,6 +115,8 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 - **Nobody can apply again yet.** After a refusal, or after the end of their place in the network, a provider needs a new file. The rules and the database are ready for it, and there is no button. It comes next.
 - **A confirmed match cannot be taken back.** Somebody who confirmed the wrong person can only decline the file. A real version needs a correction that two people sign.
 - **A wrong list costs days.** If a group leaves somebody out by mistake and puts them back a week later, that week stays unpaid. The app cannot know which of the two lists was wrong. A person has to tell claims.
+- **A message has one status and one day.** It says what counts from that day on, and what claims has heard about the days before stays as it was. So somebody who left a place in June and is on the exclusion list since October has two messages. If claims was down in between, it only hears the second. A real one would get every stretch of days.
+- **Two people can see two different things wrong.** One writes down a suspension by hand, and the other that the license has ended. Both saw that it is not in effect, so claims holds the bills. The page gives the suspension as the reason, although only one of them saw it, and the hold ends with a decision.
 - **The letter from the Inspector General is not on the file.** The app goes by the list. If an exclusion is overturned from its first day on, somebody has to tell claims to pay for the time in between.
 - **A nurse who was confirmed, and shares the name with somebody else on the list,** stays held after they come off it themselves, because the list never has nothing under that name. A person has to sort that out outside of the app.
 - **Somebody without a file who is excluded a second time** is unpaid since the first time, although they were off the list in between. Claims has nobody like that today.

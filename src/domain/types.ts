@@ -43,17 +43,19 @@ export interface NamedAtWork {
   place: string;
   on: string;
   answer: SourceAnswer;
-  /** The names that somebody compared there and ruled out, by `Finding.sameAs`, and the day of it. */
+  /** The names that somebody compared there, or on a file of their own, and ruled out, by `Finding.sameAs`, and the day of it. */
   ruledOut: { sameAs: string; on: string }[];
 }
 
-/** Somebody confirmed on another file that a provider, or an owner, is on a list, and that is not over. */
+/** Somebody confirmed on a file that a provider, or an owner, is on a list. If it happened more than once, this is the last time. */
 export interface Elsewhere {
   /** The line it belongs to on a file about them. */
   line: string;
   /** Where they work, if it was on the file of that place. Null for an earlier file of their own. */
   place: string | null;
   on: string;
+  /** The day the committee let them back in. Null while it is not over. */
+  over: string | null;
 }
 
 export interface Owner {

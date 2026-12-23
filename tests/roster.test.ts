@@ -365,7 +365,7 @@ describe("what the rules make of it", () => {
   });
   describe("a doctor who was confirmed on the file of a place where they work", () => {
     const { file: fenwick } = buildCases().find(({ file }) => file.record.id === "fenwick")!;
-    const other = { line: "exclusion", place: "Sample Group" as string | null, on: "2026-12-20" };
+    const other = { line: "exclusion", place: "Sample Group" as string | null, on: "2026-12-20", over: null };
     const at = (checkedOn: string, answer: SourceAnswer, elsewhere: typeof other | null = other) => {
       const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn, answer }];
       return evaluate({ ...fenwick, checks, record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: elsewhere ? [elsewhere] : [] } } }, DEMO_DATE);
@@ -412,7 +412,7 @@ describe("what the rules make of it", () => {
       const own = at("2026-12-20", { found: false }, { ...other, place: null });
       expect(own).toMatchObject({ route: "committee", barred: ["Alice Fenwick is on the OIG exclusion list, confirmed on an earlier file of theirs on Dec 20, 2026."] });
       expect(at("2026-12-21", { found: false }, { ...other, place: null })).toMatchObject({ route: "committee", barred: [] });
-      const optedOut = at("2026-12-21", { found: false }, { line: "opt_out", place: null, on: "2026-12-20" });
+      const optedOut = at("2026-12-21", { found: false }, { line: "opt_out", place: null, on: "2026-12-20", over: null });
       expect(optedOut.barred).toEqual(["Alice Fenwick is on the CMS opt-out list, confirmed on an earlier file of theirs on Dec 20, 2026."]);
       expect(optedOut.lines.find((l) => l.id === "opt_out")!.state).toBe("check");
     });
