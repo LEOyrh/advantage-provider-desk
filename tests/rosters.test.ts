@@ -371,6 +371,43 @@ describe("somebody on the list is excluded from federal health programs", () => 
     });
   });
 
+  describe("about a nurse, who never has a file of their own", () => {
+    const LATER = "2027-01-28";
+    const HIRED = "1990000193,Marisol Vega,RN,Persimmon Creek outpatient surgery,supervised,no";
+    const barred = async () => (await state("persimmon")).barred;
+    beforeEach(async () => {
+      list.names.add("Marisol Vega");
+      ok(await cmd.runMonthly(as("ruth")));
+      ok(await same(FILE));
+      list.names.clear();
+      ok(await update(`${HEAD}\n${HIRED}`, { whole: false, id: "persimmon" }));
+    });
+    it("rules out a hospital that hires them, until the list has nothing on a later day", async () => {
+      expect(await barred(), "nothing on the same day proves nothing").toEqual(["Marisol Vega is on the OIG exclusion list, confirmed on another file."]);
+      expect(await at("persimmon", "Marisol Vega")).toMatchObject({ standing: "held", may: false });
+      ok(await cmd.runMonthly(as("ruth", LATER)));
+      expect(await barred()).toEqual([]);
+      expect((await at("persimmon", "Marisol Vega")).standing).not.toBe("held");
+    });
+    it("goes on when the list has nothing under another name", async () => {
+      ok(await update(`${HEAD}\n1990000193,Marisol Vega-Ortiz,LPN,Riverside Family Clinic,supervised,no`, { whole: false }));
+      ok(await cmd.runMonthly(as("ruth", LATER)));
+      expect(await barred()).toHaveLength(1);
+    });
+    it("goes on when the list does not answer", async () => {
+      list.down = true;
+      ok(await cmd.runMonthly(as("ruth", LATER)));
+      expect(await barred()).toHaveLength(1);
+    });
+    it("comes back when the list has them again", async () => {
+      ok(await cmd.runMonthly(as("ruth", LATER)));
+      expect(await barred()).toEqual([]);
+      list.names.add("Marisol Vega");
+      ok(await cmd.runMonthly(as("ruth", "2027-02-28")));
+      expect(await barred()).toHaveLength(1);
+    });
+  });
+
   it("adds a line to a hospital whose file is open, with the answer on it", async () => {
     const before = (await state("persimmon")).lines.length;
     const said = await update(`${HEAD}\n1990000219,Carla Dunmore,RN,Persimmon Creek outpatient surgery,supervised,no\n1990000805,Pat Doe,RN,Persimmon Creek outpatient surgery,supervised,no`, { whole: false, id: "persimmon" });

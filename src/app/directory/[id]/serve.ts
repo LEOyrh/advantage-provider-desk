@@ -13,7 +13,9 @@ export async function serve(request: Request, id: string, content: (records: Dir
   if (!found) return new Response("There is no directory at this address.", { status: 404 });
   const text = JSON.stringify(content(found.records));
   const tag = `"${sha256(text)}"`;
-  const about = { ETag: tag, "Last-Modified": found.changedAt.toUTCString(), "Cache-Control": "public, max-age=0, must-revalidate" };
+  // Several changes at once are a second apart, so the last one can be dated a little ahead. This header may not be (RFC 9110, section 8.8.2.1).
+  const changedAt = new Date(Math.min(found.changedAt.getTime(), Date.now()));
+  const about = { ETag: tag, "Last-Modified": changedAt.toUTCString(), "Cache-Control": "public, max-age=0, must-revalidate" };
   if (hasIt(request.headers, tag, found.changedAt)) return new Response(null, { status: 304, headers: about });
   return new Response(request.method === "HEAD" ? null : text, { headers: { ...about, "Content-Type": "application/json; charset=utf-8" } });
 }

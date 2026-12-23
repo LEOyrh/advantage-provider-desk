@@ -126,6 +126,17 @@ One of the fixes was wrong at first. The page said to ask the list again, and th
 
 **What it says about the tests.** Some of them moved the clock, and some of them confirmed a match. None did one after the other and then looked at what claims hears.
 
+**The fixes needed a reader too.** A second agent got only the fixes and the promises about them. It said no again, with four serious findings. The first round was about a stop that ends too early. This one was about how a stop ends at all:
+
+- Once the committee took a doctor back, claims was told to pay from their first day in the network. That includes the years on the exclusion list.
+- A nurse who was confirmed once could never be released, because it takes an approval on a file of their own, and a nurse has none.
+- A doctor who was confirmed at a clinic had no file on which anybody could decide. Three clean months changed nothing.
+- A doctor with two clinics in Oklahoma lost the suspended license at one and stayed in the directory at the other. A test asserted that this was right.
+
+So the rule got a second half: **a stop does not get old, and it has a way out.** Each kind of stop now has a test that plays it to its end and then reads what claims hears, with the first day it pays from. Those tests found two more. Claims turned away a "do not pay" because the clinic had no street on file, and a nurse who was put back on the list stayed cleared.
+
+**What we take from it.** A fix is new code, and nobody but its author has read it yet.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

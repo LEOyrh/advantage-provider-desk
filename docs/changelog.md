@@ -17,7 +17,9 @@ December 23, 2026
 
 - A doctor whose license was suspended is out of the directory as soon as the monthly check finds it. Before, nothing changed until the committee met.
 - Someone who comes back to the network counts from the day they came back, and not from their first time.
-- A doctor confirmed as excluded on the file of a group cannot be approved on their own file either, until the list has nothing on them any more.
+- A doctor confirmed as excluded on the file of a group cannot be approved on their own file either, until the list has nothing on them any more. If they are in the network, a file opens at once so that the committee can decide about their place.
+- A board can give a license back while the file waits for the committee. Ask it again, and the committee sees both answers. Before, the file could only be declined.
+- When the monthly check hears good news about something that is open on a file, the answer goes on it. Before, only bad news did.
 
 **Fixed**
 
@@ -26,7 +28,9 @@ December 23, 2026
 
 **How it was checked**
 
-Another agent was told to break this version before it was released, and found twenty problems. The worst: a doctor on the exclusion list would have been paid again after 31 days, because the check behind the match was too old. All 1,424 tests had passed. [The story](engineering/agent-log.md#a-seventh-one-a-stop-that-got-old) has the cause and what changed.
+Another agent was told to break this version before it was released, and found twenty problems. The worst: a doctor on the exclusion list would have been paid again after 31 days, because the check behind the match was too old. All 1,424 tests had passed.
+
+Then a second agent was told to break the fixes, and said no as well. The stops held, and several had no proper end. A doctor who came off the list would have been paid for the years on it. A nurse could never come off it at all. [The story](engineering/agent-log.md#a-seventh-one-a-stop-that-got-old) has both causes and what changed.
 
 ## 0.14.0
 

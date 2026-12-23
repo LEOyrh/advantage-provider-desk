@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { loadLastChanges, loadPlaces, loadSubjects, type Change } from "@/db/load";
+import { loadFiles, loadLastChanges, loadPlaces, loadSubjects, type Change } from "@/db/load";
 import { dayIn } from "@/domain/dates";
-import { STATUS_NAMES, differences, sayDifference, type Difference, type Entry, type Listing } from "@/domain/feed";
+import { STATUS_NAMES, differences, momentOf, neverPaid, sayDifference, type Difference, type Entry, type Listing } from "@/domain/feed";
+import { SOURCE_NAMES } from "@/domain/policy";
 import type { Role } from "@/domain/types";
 import { ClaimsDown, recordsOf, setAnswers } from "@/payer/claims";
 import { COORDINATOR, must, onDesk, type Context, type Result } from "./commands";
@@ -53,9 +54,15 @@ export const correctClaims = (ctx: Context, key: string): Promise<Result> =>
       const last = lastOf(await loadLastChanges(tx, ws)).get(key)?.entry;
       const [npi, placeId] = key.split(" ");
       const today = dayIn(ctx.now);
+      const [subjects, files] = await Promise.all([loadSubjects(tx, ws), loadFiles(tx, ws)]);
+      // Out of the network could still be paid. Somebody on an exclusion list may not be.
+      const never = neverPaid(npi, { subjects, moments: files.map((file) => momentOf(file, today)) });
       const nobody: Entry = {
         npi, name: wrong.name, providerId: null, person: true, taxonomy: [], place: { id: placeId, name: wrong.placeName, street: "", city: "", state: "", zip: "", phone: "" },
-        status: "out", since: today, listed: false, listing: { accepting: null, languages: [], sex: null }, why: "Claims had them, and the network does not.",
+        ...(never
+          ? { status: "do_not_pay" as const, since: never.since, why: `Not in the network, and confirmed on the ${SOURCE_NAMES[never.source]}.` }
+          : { status: "out" as const, since: today, why: "Claims had them, and the network does not." }),
+        listed: false, listing: { accepting: null, languages: [], sex: null },
       };
       await writeChanges(tx, ws, ctx.now, [{ entry: last ?? nobody, claims: true, members: false }], null);
       await log("corrected_claims", `Corrected claims: ${wrong.name} at ${wrong.placeName}. It had ${wrong.claims ? `"${STATUS_NAMES[wrong.claims.status]}" since ${wrong.claims.since}` : "nothing"}.`, { npi, place: placeId, had: wrong.claims });

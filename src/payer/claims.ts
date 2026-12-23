@@ -36,8 +36,8 @@ export const receive = (db: Db, ws: string, message: ToClaims): Promise<ClaimsRe
     const [before] = await tx.query<{ receipt: string }>("select receipt from credentialing.claims_message where workspace_id = $1 and id = $2::uuid", [ws, message.id]);
     if (before) return { taken: true, receipt: before.receipt };
     const { place } = message;
-    // Whoever is out needs no address any more.
-    if (!place.street && message.status !== "out") return { taken: false, says: `The address of ${place.name} has no street.` };
+    // It needs an address to pay somebody, and none to stop.
+    if (!place.street && message.status === "in_network") return { taken: false, says: `The address of ${place.name} has no street.` };
 
     const [{ receipts }] = await tx.query<{ receipts: number }>("update credentialing.claims_system set receipts = receipts + 1 where workspace_id = $1 returning receipts", [ws]);
     const receipt = `CL-${String(receipts).padStart(6, "0")}`;

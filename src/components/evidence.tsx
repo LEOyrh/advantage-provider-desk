@@ -135,7 +135,9 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
             )}
             {works && !failed && canAskAgain(line) && (
               <div className="mt-4">
-                <p className="mb-2 max-w-[62ch] text-soft">A check by hand stands in for the source. Once the source answers for itself, that answer takes its place.</p>
+                <p className="mb-2 max-w-[62ch] text-soft">
+                  {line.check!.method === "by_hand" ? "A check by hand stands in for the source. Once the source answers for itself, that answer takes its place." : "This can change before the committee meets. If it does, the committee sees both."}
+                </p>
                 <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask the source again" busy="Asking" quiet />
               </div>
             )}

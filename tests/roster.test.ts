@@ -7,7 +7,7 @@ import { monthlyQuestions } from "@/domain/monitor";
 import { MEDICAL_GROUP, REQUIREMENTS, isFor } from "@/domain/policy";
 import { colleagues, needsOwnReview, type Around, type Held, type Known, type RosterLine } from "@/domain/roster";
 import { CAN_BE_SUPERVISED, MOST_ROWS, compareRoster, contradictions, markOf, readRoster, sumUp, type ListOf, type Row } from "@/domain/roster-list";
-import type { Organization, Practitioner, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
+import type { Organization, Outcome, Practitioner, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { COTTONWOOD, DEMO_DATE, PERSIMMON, ROSTERS, SAMPLE_LIST } from "@/seed/world";
 
@@ -358,6 +358,27 @@ describe("what the rules make of it", () => {
       expect(at("2026-12-20", { found: false }).lines.find((l) => l.id === "exclusion")).toMatchObject({ state: "check", findings: [{ kind: "out_of_date" }] });
       expect(at("2026-12-21", { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] }).barred).toEqual(ruledOut);
       for (const free of [at("2026-12-21", { found: false }), at("2026-12-20", { found: false }, null)]) expect([free.barred, free.lines.find((l) => l.id === "exclusion")!.findings]).toEqual([[], []]);
+    });
+    it("can be approved although somebody else with that name stays on the list, once that was compared on a later day", () => {
+      const answer = { found: true, matches: [{ name: "Alice Fenwick", text: "Nurse, Reno." }] };
+      const compared = (checkedOn: string, outcome?: Outcome) => {
+        const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn, answer }];
+        const one = { ...fenwick, checks, record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmedAtWork: other } as Practitioner } };
+        const { id: findingId, fingerprint } = evaluate(one, DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;
+        const resolutions = outcome ? [{ id: "r", findingId, fingerprint, outcome, reason: "The number is another one.", identityCheck: "Compared it.", resolvedBy: "nora", resolvedOn: DEMO_DATE }] : [];
+        const { barred, lines, routeReasons } = evaluate({ ...one, resolutions }, DEMO_DATE);
+        const { state, findings } = lines.find((l) => l.id === "exclusion")!;
+        return { barred: barred.length, state, kinds: findings.map((f) => f.kind), routeReasons };
+      };
+      expect(compared("2026-12-21")).toMatchObject({ barred: 1, state: "settle" });
+      expect(compared("2026-12-21", "not_the_same_person")).toMatchObject({ barred: 0, state: "done", kinds: ["possible_match"] });
+      // From the same day it proves nothing, and there is a way to ask again.
+      expect(compared("2026-12-20", "not_the_same_person")).toMatchObject({ barred: 1, state: "check", kinds: ["possible_match", "out_of_date"] });
+      expect(compared("2026-12-20")).toMatchObject({ barred: 1, state: "settle", kinds: ["possible_match"] });
+    });
+    it("is for the committee, also when everything on their own file is clean by then", () => {
+      expect(at("2026-12-21", { found: false })).toMatchObject({ route: "committee", routeReasons: ["Confirmed on the OIG exclusion list on the file of Sample Group, on Dec 20, 2026."] });
+      expect(at("2026-12-21", { found: false }, null).route).toBe("medical_director");
     });
     it("is said once when their own file says it too", () => {
       const own = at("2026-12-21", { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] });

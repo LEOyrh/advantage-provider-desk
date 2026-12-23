@@ -84,14 +84,18 @@ export const isNews = (check: SourceCheck, open: Evaluation) => fingerprintOf(li
 /**
  * What goes onto a file that is already open. `found` are the answers that need a person. One about something the file
  * has no line for goes on it even if the source was down, or nobody would ever ask again. One that says the same as the
- * file goes on it when that proof is too old. A clean answer about someone on a roster goes on the line that waits for it.
+ * file goes on it when that proof is too old. A clean answer goes on the line that waits for one: a license was renewed, a
+ * name is gone from a list, or nobody had asked about someone on a roster yet.
  */
 export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: Evaluation): SourceCheck[] {
   return checks.filter((check) => {
     const line = lineFor(check, open);
     if (!line) return found.has(check);
     if (check.outcome !== "answered") return false;
-    if (!found.has(check)) return line.requirement.per === "staff" && !line.check;
+    if (!found.has(check)) {
+      if (!line.check) return line.requirement.per === "staff";
+      return line.findings.length > 0 && !line.confirmed && (isNews(check, open) || line.findings.some((f) => f.kind === "out_of_date"));
+    }
     const { maxAgeDays } = line.requirement;
     return isNews(check, open) || (maxAgeDays !== null && daysBetween(line.check!.checkedOn, check.checkedOn) > maxAgeDays);
   });

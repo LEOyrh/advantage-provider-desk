@@ -93,9 +93,23 @@ describe("something new about a provider whose file is already open", () => {
     expect((await load("calloway", day)).state.lines.find((l) => l.id === "exclusion")!.state).toBe("check");
     expect((await run(day))("calloway").hits).toHaveLength(1);
     const { file, state } = await load("calloway", day);
-    expect(file.checks).toHaveLength(before + 1);
     expect(state.lines.find((l) => l.id === "exclusion")).toMatchObject({ state: "settle", findings: [{ kind: "possible_match" }] });
+    // Two other proofs were too old as well. This month's clean answers take their place.
+    expect(file.checks.slice(before).map((c) => c.requirementId)).toHaveLength(3);
+    expect(state.findings.filter((f) => f.kind === "out_of_date")).toEqual([]);
     expect((await loadAudit(db, ws, "calloway", 5)).map((e) => e.action)).not.toContain("found");
+  });
+  it("goes on it when it is good news about something that is open there", async () => {
+    answer("calloway", "ok_medical_board", { ...suspended, status: "Active", expires: "2026-12-01" });
+    await run();
+    const about = async (day: string) => (await load("calloway", day)).state.lines.find((l) => l.id === "license:heartland")!;
+    expect((await about(DEMO_DATE)).findings).toMatchObject([{ kind: "not_in_effect" }]);
+    answer("calloway", "ok_medical_board", { ...suspended, status: "Active", expires: "2029-09-30" });
+    expect((await run("2026-12-29"))("calloway").hits.join()).not.toMatch(/license/);
+    expect(await about("2026-12-29")).toMatchObject({ findings: [], check: { answer: { expires: "2029-09-30" } } });
+    const { length } = (await load("calloway")).file.checks;
+    await run("2026-12-30");
+    expect((await load("calloway")).file.checks, "nothing waits for it now").toHaveLength(length);
   });
   it("leaves the file alone when a source is only down", async () => {
     answer("calloway", "ok_medical_board", "down");

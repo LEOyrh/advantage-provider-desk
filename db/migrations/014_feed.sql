@@ -131,7 +131,10 @@ end $$;
 create constraint trigger guard_told after insert or update on membership deferrable initially deferred
   for each row when (new.status = 'ended') execute function guard_told();
 
--- Confirmed on the exclusion list on the file of a place where they work, and not approved on a file of their own since.
+-- Confirmed on the exclusion list on the file of a place where they work, and not over since. For a doctor or a nurse
+-- practitioner it ends when they are approved on a file of their own. A nurse never has one. For them it ends when the
+-- list was asked on a later day and the last thing it said is that it has nothing, under the name that was confirmed.
+-- Another name on the roster proves nothing.
 create function confirmed_at_work(ws uuid, number text) returns table (place text, confirmed_on date)
 language sql stable set search_path = credentialing as $$
   select o.name, r.resolved_on from resolution r
@@ -143,6 +146,17 @@ language sql stable set search_path = credentialing as $$
         join provider p on p.workspace_id = later.workspace_id and p.id = later.provider_id
         join decision d on d.workspace_id = later.workspace_id and d.case_id = later.id
       where later.workspace_id = ws and p.npi = number and d.outcome = 'approved' and d.decided_on > r.resolved_on
+    )
+    and (
+      exists (select 1 from provider p where p.workspace_id = ws and p.npi = number and p.kind = 'practitioner')
+      or coalesce((
+        select later.found from staff_answer later
+        where later.workspace_id = ws and later.npi = number and later.found is not null and later.asked_on > r.resolved_on
+          and lower(later.name) = (
+            select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= r.resolved_on order by s.seq desc limit 1
+          )
+        order by later.seq desc limit 1
+      ), true)
     )
   order by r.resolved_on desc limit 1
 $$;
@@ -162,7 +176,8 @@ create or replace function excluded_person(ws uuid, number text) returns boolean
   )
 $$;
 
--- Only a clear answer from a later day lets them back in.
+-- Only a look at the list from a later day lets them back in: it has nothing, or somebody compared the numbers again and it
+-- has other people with that name.
 create function guard_confirmed_at_work() returns trigger language plpgsql set search_path = credentialing as $$
 begin
   if exists (
@@ -172,7 +187,11 @@ begin
     where c.workspace_id = new.workspace_id and c.id = new.case_id and p.kind = 'practitioner'
       and not exists (
         select 1 from source_check s
-        where s.workspace_id = c.workspace_id and s.case_id = c.id and s.requirement_id = 'exclusion' and s.answer -> 'found' = 'false' and s.checked_on > w.confirmed_on
+        where s.workspace_id = c.workspace_id and s.case_id = c.id and s.requirement_id = 'exclusion' and s.outcome = 'answered' and s.checked_on > w.confirmed_on
+          and (s.answer -> 'found' = 'false' or exists (
+            select 1 from resolution r
+            where r.workspace_id = s.workspace_id and r.case_id = s.case_id and r.finding_id like 'exclusion/%' and r.outcome = 'not_the_same_person' and r.resolved_on >= s.checked_on
+          ))
       )
   ) then
     raise exception 'somebody confirmed on the exclusion list at a place where they work cannot be approved' using errcode = 'check_violation';

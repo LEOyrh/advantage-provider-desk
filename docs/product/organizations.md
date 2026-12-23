@@ -83,7 +83,7 @@ A plan can be penalized for a contract with a place that employs a person exclud
 
 **A doctor with a file of their own** can turn out to be excluded there. The day somebody confirms it, every place that lists them gets a file too, and none of them can be approved. For the place it ends when they leave. For the doctor it ends when a later review approves them.
 
-**It also goes the other way.** If somebody confirms it on the file of one place, it counts for the doctor everywhere. Their own file cannot be approved until the list has been asked again on a later day and has nothing on them.
+**It also goes the other way.** If somebody confirms it on the file of one place, it counts for the doctor everywhere. If they are in the network, a file of their own opens at once, because the committee has to decide about their place too. It cannot be approved until the list has been asked again on a later day. By then the list must have nothing, or somebody has to compare the numbers and find that it means other people. A nurse has no file of their own. For them it is over once the list has nothing on a later day, under the same name.
 
 **A doctor who loses their place in the network** is not asked about on their own any more. From that day on, the places that list them are asked instead.
 
