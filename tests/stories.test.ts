@@ -201,7 +201,7 @@ describe("what a source said that was wrong", () => {
     expect(after.line).not.toContain("Not asked yet");
   });
 
-  it("comes along when the paper for it was no good", async () => {
+  it("comes along when the number on the paper was another one", async () => {
     const at = await applied("person");
     const place = (await at.state(at.id, FIRST)).lines.find((line) => line.requirement.id === "license")!.target;
     ok(await sendPaper(await at.as(at.id, FIRST), at.id, "license", place, "wrong"));

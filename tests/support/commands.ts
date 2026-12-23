@@ -11,7 +11,7 @@ import * as signing from "@/server/sign-review";
 /** What the commands are made of, and what only looks. */
 const PARTS = [
   ...["must", "noSsn", "safeText", "onDesk", "onFile", "openFile", "loadPages", "loadLessons", "mayCall", "newest", "takeIn", "loadUninvited", "mayUpdateRoster", "compareList", "compareClaims", "mayMendFeed"],
-  ...["wantsPaper", "papersToSend", "unreadPapers", "otherFiles", "membershipOf", "whyNotAgain", "confirmPassword", "reviewMark", "signedAnswers", "typedOn"],
+  ...["wantsPaper", "papersToSend", "unreadPapers", "otherFiles", "membershipOf", "whyNotAgain", "confirmPassword", "reviewMark", "againMark", "signedAnswers", "typedOn"],
 ];
 
 /** The name of everything that people can do to a file. Tests compare their own lists with this one, so a new command cannot be forgotten. */

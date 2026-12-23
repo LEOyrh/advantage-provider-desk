@@ -28,6 +28,11 @@ describe("the quote check", () => {
     expect(isGrounded(page, { value: "Victor Stroud, 25%", quote: "2. Victor Stroud, 35%" })).toBe(false);
     expect(isGrounded(page, { value: "Victor Stroud, 35%", quote: "2. Victor Stroud, 35%" })).toBe(true);
   });
+  it("wants every word and number, however short", () => {
+    expect(isGrounded("Floor 34", { value: "12", quote: "Floor 34" })).toBe(false);
+    expect(isGrounded("Name: Al Marsh", { value: "Jo Marsh", quote: "Name: Al Marsh" })).toBe(false);
+    expect(isGrounded("Name: Jo Marsh", { value: "Jo Marsh", quote: "Name: Jo Marsh" })).toBe(true);
+  });
   it("does not take one digit out of a longer number", () => {
     expect(isGrounded("Limit $1,000,000", { value: "$1,000", quote: "Limit $1,000,000" })).toBe(false);
   });
@@ -38,6 +43,41 @@ describe("the quote check", () => {
     expect(isGrounded(card, { value: "OK DEMO 00300", quote: all })).toBe(false);
     expect(isGrounded(card, { value: "OK-DEMO-00301", quote: all })).toBe(true);
   });
+  it.each([
+    ["Victor Stroud, 12%", "1. Victor Stroud, 12.5%"],
+    ["Victor Stroud, 5%", "1. Victor Stroud, 5.75%"],
+    ["Victor Stroud, 25%", "1. Victor Stroud, 0.25%"],
+    ["12.25", "Lines 12, 25"],
+    ["$1,000", "Limit $1,000.50"],
+    ["12345", "License No. 12345-678"],
+    ["OK-DEMO-0030", "License No. OK-DEMO-0030-1."],
+    ["Delia Farrow, 35%", "1. Delia Farrow, 25% 2. Victor Stroud, 35%"],
+    ["Victor Stroud, 25%", "Delia Farrow, 25% Victor Stroud, 35%"],
+    ["Delia Farrow, 35%", "Delia Farrow\nVictor Stroud, 35%"],
+    ["Victor Stroud, 35%", "Stroud Holdings, 35%, and Victor Stroud, 20%"],
+  ])("does not take %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(false));
+  it.each([
+    ["Victor Stroud, 12.5%", "1. Victor Stroud    12.5 %"],
+    ["Victor Stroud, 12.5%", "1. Victor Stroud (12.5%)"],
+    ["Victor Stroud, 12%", "1. Victor Stroud, 12.00%"],
+    ["Victor Stroud, 35%", "1. Victor Stroud owns 35%"],
+    ["Victor Stroud, 35%", "1. Victor Stroud, Tulsa, 35%"],
+    ["Victor Stroud, 35%", "35% Victor Stroud"],
+    ["Victor Stroud, 35%", "Victor Stroud\n35%"],
+    ["Victor Stroud, 35%", "1. Delia Farrow, 25% 2. Victor Stroud, 35%"],
+    ["$1,000,000", "Each claim: $1,000,000.00"],
+    ["$1,000,000", "Limits 1,000,000-3,000,000"],
+    ["37-0091", "(CCN): 370091"],
+    ["12345-678", "License No. 12345-678"],
+    ["2019-10 to 2024-07 at Clinic 24", "Clinic 24 (October 2019 - July 2024)"],
+  ])("takes %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(true));
+  it.each(["October 31st, 2027", "the 31st of October 2027", "31 October, 2027", "31-Oct-2027", "OCT 31 2027", "Oct. 31 , 2027", "10-31-2027", "10.31.2027", "10 / 31 / 2027", "2027/10/31", "2027.10.31"])("reads the date in: %s", (text) => {
+    const page = `Expires ${text}`;
+    expect([...datesIn(page)].filter((one) => one.length === 10)).toEqual(["2027-10-31"]);
+    expect(isGrounded(page, { value: "2027-10-31", quote: page })).toBe(true);
+  });
+  it.each(["10/31/27", "DEMO-10-31-2027", "10-31-2027-4", "License 110.31.2027"])("sees no date in: %s", (text) => expect([...datesIn(text)].filter((one) => one.length === 10)).toEqual([]));
+
   it("does not mix up month and day", () => {
     expect(isGrounded("Expires 11/1/2026", { value: "2026-11-01", quote: "Expires 11/1/2026" })).toBe(true);
     expect(isGrounded("Expires 11/1/2026", { value: "2026-01-11", quote: "Expires 11/1/2026" })).toBe(false);

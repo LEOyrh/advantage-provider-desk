@@ -2,14 +2,14 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import { loadFiles, loadSubjects } from "@/db/load";
-import { evaluate, ownersSaid, saidChanged, saidYes, type Line } from "@/domain/evaluate";
-import { formLine, type Known } from "@/domain/review";
+import { evaluate, formsOn, ownersSaid, saidChanged, saidYes, type Line } from "@/domain/evaluate";
+import type { Known } from "@/domain/review";
 import type { CaseDocument, CaseFile, Reading, SourceCheck, Subject } from "@/domain/types";
 
 /** What comes along to the next form and to the next file: what they said, what they signed, their papers, and what was wrong. */
 
-/** The signed form on a file, if there is one. */
-export const formOn = (file: CaseFile): CaseDocument | null => formLine(evaluate(file, file.record.receivedOn))?.documents.at(-1) ?? null;
+/** The newest signed form on a file, if there is one. The ones before it are printed under it. */
+export const formOn = (file: CaseFile): CaseDocument | null => formsOn(file).at(-1) ?? null;
 
 export const isNewer = (one: CaseFile, than: CaseFile) => one.record.id !== than.record.id && (one.record.follows === than.record.id || one.record.receivedOn > than.record.receivedOn);
 
@@ -18,7 +18,9 @@ function sinceLastYes(files: CaseFile[]): { yes: CaseFile | null; nos: CaseFile[
   const on = (file: CaseFile) => file.decision!.decidedOn;
   const decided = files.filter((file) => file.decision).sort((a, b) => (on(a) < on(b) ? -1 : on(a) > on(b) ? 1 : 0));
   const yes = decided.findLast(({ record, decision }) => decision!.outcome === "approved" && record.reason !== "monitoring") ?? null;
-  return { yes, nos: decided.filter((file) => file.decision!.outcome === "declined" && (yes === null || on(file) >= on(yes))) };
+  // The file that was approved has everything from the one it follows, also when both were decided on the same day.
+  const isOver = (file: CaseFile) => yes !== null && (on(file) < on(yes) || file.record.id === yes.record.follows);
+  return { yes, nos: decided.filter((file) => file.decision!.outcome === "declined" && !isOver(file)) };
 }
 
 /** Only what is on the form. The page sends this to the browser, and the profile has more in it than they may read. */
@@ -51,8 +53,8 @@ export function knownFrom(file: CaseFile, files: CaseFile[], now: Subject): Know
 }
 
 /**
- * What somebody who applies again has signed since the last yes, newest first. The application they go on from comes last,
- * also when it is older, because nobody asks for the jobs on it twice.
+ * What somebody has signed since the last yes, newest first. The file they go on from comes last, also when it is older,
+ * because nobody asks for the jobs on it twice. For a review that is signed once more, that is all there is.
  */
 function signedBefore(file: CaseFile, files: CaseFile[]): CaseDocument[] {
   const { yes, nos } = sinceLastYes(files);
@@ -68,8 +70,8 @@ export async function startOf(db: Db, ws: string, file: CaseFile): Promise<{ fil
   return { files, known: knownFrom(file, files, now), before: signedBefore(file, files) };
 }
 
-/** A report in the Data Bank stays there, and nobody may pass it around. It is asked for again and says so again (45 CFR 60.20). */
-const isWrong = ({ requirement, findings }: Line) => !requirement.restricted && findings.some(({ kind, resolution }) => ["not_in_effect", "board_action"].includes(kind) || (kind === "possible_match" && !resolution));
+/** A report in the Data Bank is not one of these. It stays there, nobody may pass it around, and the next answer has it again (45 CFR 60.20). */
+const isWrong = ({ findings }: Line) => findings.some(({ kind, resolution }) => ["not_in_effect", "board_action"].includes(kind) || (kind === "possible_match" && !resolution));
 
 /**
  * What sources said that was wrong, on every file that ended with a no since the last yes. Somebody has to weigh it before

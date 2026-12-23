@@ -27,7 +27,7 @@ import { noteLook } from "@/server/access";
 import { trialPassword } from "@/server/accounts";
 import { membershipOf, otherFiles, whyNotAgain } from "@/server/again";
 import { formOn, startOf } from "@/server/carry";
-import { reviewMark } from "@/server/sign-review";
+import { againMark, reviewMark } from "@/server/sign-review";
 import { currentAccount, getDesk } from "@/server/desk";
 import { loadToldAbout } from "@/server/notices";
 import { getSession } from "@/server/session";
@@ -57,7 +57,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
     const next = others.find((one) => one.follows === id);
     const { subject, dueOn } = file.record;
     const password = account ? trialPassword((await getDesk()).secret, account) : ("not asked" as const);
-    const { says, agrees } = reviewStatement(subject.kind === "organization");
+    const { says, agrees } = reviewStatement(subject.kind === "organization", formOn(file) !== null);
     return (
       <ApplicantView
         file={file}
@@ -66,10 +66,10 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
         since={{ endedOn: member?.endedOn ?? null, appliedAgainOn: next?.receivedOn ?? null }}
         again={
           start && whyNotAgain(file, start.files, member) === null
-            ? { known: start.known, before: start.before, today, signer: person.name, shown: reviewMark(start.known, start.before), password }
+            ? { known: start.known, before: start.before, today, signer: person.name, shown: againMark(start.known, start.before), password }
             : null
         }
-        review={start && dueOn && waits ? { known: start.known, dueOn, today, signer: subject.name, says, agrees, shown: reviewMark(start.known), password, signedOn: formOn(file)?.receivedOn ?? null } : null}
+        review={start && dueOn && waits ? { known: start.known, before: start.before, dueOn, today, signer: subject.name, says, agrees, shown: reviewMark(start.known, start.before), password } : null}
       />
     );
   }

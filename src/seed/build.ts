@@ -71,10 +71,14 @@ export const canAsk = (line: Line) => line.source !== null && line.state === "ch
 /**
  * The source answered and something is wrong with it. It may have changed since, so a person can ask again. A check by
  * hand is a stand-in, so the source can always be asked for its own answer. A board can give a license back while the file
- * waits for the committee.
+ * waits for the committee, and an accreditor while the plan waits for a survey.
  */
 export const canAskAgain = (line: Line) =>
-  line.source !== null && line.check !== null && (line.state === "settle" || line.state === "with_colleague" || (line.state === "barred" ? !line.confirmed : line.check.method === "by_hand"));
+  line.source !== null &&
+  line.check !== null &&
+  (["settle", "with_colleague"].includes(line.state) ||
+    (line.requirement.shape === "accreditation" && ["ask_applicant", "with_applicant"].includes(line.state)) ||
+    (line.state === "barred" ? !line.confirmed : line.check.method === "by_hand"));
 
 export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[] } {
   const file: CaseFile = {

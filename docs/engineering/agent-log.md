@@ -214,6 +214,17 @@ All of these have one cause. A new file knew the one before it and nothing older
 
 Turning the reader's stories into tests found two more mistakes that nobody had reported. One coordinator could have settled a conviction that was suddenly a "no". And a source that answered without saying a status hid that it had said "revoked" before.
 
+**A third reader got the fixes, and said no as well.** All 1,855 tests passed. Its ten findings were smaller. Two were serious, and both were about a review that is signed more than once, which was new.
+
+- An owner of a hospital sold, bought a part back, and sold again, all on one review. The proof of the first sale counted for the second. If that owner had been excluded in between, nothing held the hospital.
+- A doctor named a conviction on the first signature. The plan was slow, so they signed again, and then a third time, with a no. By then nobody asked about the conviction.
+
+The reader did not think of the second one. It had written a program that signs, sells and changes its mind by chance, and that keeps its own list of every yes. We liked that so much that [every run of the tests does it now](testing.md#years-by-chance).
+
+**Our first version of that test was green with both mistakes put back.** It hardly ever got to a third signature. So people in it change their minds more often now, and it counts how often it gets to each case. The first thing that count caught was our own claim that it worked.
+
+GitHub had broken the safeguards of that version in the meantime, and seven of them went unnoticed. One was a condition that could never matter, and it is gone. One test had a name that promised more than it did. The others needed a line or two each.
+
 **A break can be wrong too.** One of our breaks changed a function in the database that a later file replaces. So it broke nothing, and the tests were right not to notice. The script now refuses such a break.
 
 ## Other mistakes, and what caught them

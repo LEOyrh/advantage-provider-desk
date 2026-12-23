@@ -41,11 +41,13 @@ export const LIMITS = {
   looks: 3000,
 } as const;
 
-/** `lookups` is what the copy this one replaces has asked, and `startedOver` is how many came before it today. */
-export async function createWorkspace(db: Db, openedFrom: string | null, { lookups = 0, startedOver = 0 } = {}): Promise<string> {
+/** What a new copy takes over from the one it replaces: what that one has asked, how many came before it, and since when they are counted. */
+type Replaced = { lookups: number; startedOver: number; countedSince: string | null };
+
+export async function createWorkspace(db: Db, openedFrom: string | null, { lookups, startedOver, countedSince }: Replaced = { lookups: 0, startedOver: 0, countedSince: null }): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, started_over, reminded_on) values ($1, $2, $3, $4, $5)", [ws, openedFrom, lookups, startedOver, DEMO_DATE]);
+    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, started_over, counted_since, reminded_on) values ($1, $2, $3, $4, coalesce($5::timestamptz, now()), $6)", [ws, openedFrom, lookups, startedOver, countedSince, DEMO_DATE]);
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -174,12 +176,14 @@ export const mayStartOver = async (db: Db, openedFrom: string | null) => (await 
 
 /**
  * A fresh copy in place of this one. Both count toward the same address, and the new one cannot ask the registry more
- * often than the old one could. Null when the old one is gone already, as after a double click.
+ * often than the old one could. A day after the first one the count begins again, or somebody who shows the demo every day
+ * would run out of it. Null when the old one is gone already, as after a double click.
  */
 export async function startOver(db: Db, ws: string, openedFrom: string | null): Promise<string | null> {
-  const [old] = await db.query<{ lookups: number; startedOver: number }>(
+  const [old] = await db.query<Replaced>(
     `delete from credentialing.workspace where id = $1
-     returning lookups, case when created_at > now() - interval '1 day' then started_over + 1 else 0 end as "startedOver"`,
+     returning lookups, case when counted_since > now() - interval '1 day' then started_over + 1 else 0 end as "startedOver",
+               case when counted_since > now() - interval '1 day' then counted_since::text end as "countedSince"`,
     [ws],
   );
   return old ? createWorkspace(db, openedFrom, old) : null;

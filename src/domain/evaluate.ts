@@ -296,26 +296,30 @@ function targetsFor(file: CaseFile, today: string): Target[] {
   });
 }
 
+const formFor = (file: CaseFile) => REQUIREMENTS.find((r) => r.track === file.record.subject.kind && r.shape === "statement")!;
+/** Every form that was signed on this file, oldest first. When the plan is slow, a review is signed more than once. */
+export const formsOn = (file: CaseFile): CaseDocument[] => file.documents.filter((doc) => formFor(file).documents.includes(doc.kind)).sort((a, b) => a.receivedOn.localeCompare(b.receivedOn));
+const newestForm = (file: CaseFile) => formsOn(file).slice(-1);
+
 /** What the signed form says for one field. Nothing counts unless the words are on the page and can be used. */
-function onForm(file: CaseFile, field: string): Reading[] {
-  const form = REQUIREMENTS.find((r) => r.track === file.record.subject.kind && r.shape === "statement")!;
-  return documentsFor(file, form, null, null)
-    .flatMap((doc) => latestReadings(file, doc, form))
-    .filter((r) => r.field === field && usable(r));
-}
+const onForm = (file: CaseFile, field: string, forms = newestForm(file)): Reading[] =>
+  forms.flatMap((doc) => latestReadings(file, doc, formFor(file))).filter((r) => r.field === field && usable(r));
 
 /** Values that most forms do not have. So nobody is asked to read them. */
 const alsoSaid = (file: CaseFile, documents: CaseDocument[], field: string) => file.readings.filter((r) => r.field === field && usable(r) && documents.some((doc) => doc.id === r.documentId));
 
 const FACILITY_FORM = REQUIREMENTS.find((r) => r.track === "organization" && r.shape === "statement")!;
 /** Whoever the form says does not own a part any more. */
-const formerOwners = (file: CaseFile) => alsoSaid(file, documentsFor(file, FACILITY_FORM, null, null), "owner_gone").map((r) => r.value);
+const formerOwners = (file: CaseFile) => alsoSaid(file, newestForm(file), "owner_gone").map((r) => r.value);
 const listedOwners = (file: CaseFile) => onForm(file, "owner").flatMap((r) => readOwner(r.value) ?? []);
 
-/** Each sale is a question of its own, so the database can tell whose it was. See saw_sale in 016. */
-const saleOf = (ownerId: string) => `${FACILITY_FORM.id}/${ownerId}/owner_gone`;
-/** Somebody has seen proof on this file that this owner has sold their part. */
-export const sawSale = ({ resolutions }: Pick<CaseFile, "resolutions">, ownerId: string) => last(resolutions.filter((r) => r.findingId === saleOf(ownerId)))?.outcome === "explained";
+/**
+ * Each sale is a question of its own, so the database can tell whose it was and which form has it. Somebody can sell, buy
+ * back and sell again before a review is over, and the proof of the first sale says nothing about the second. See saw_sale in 016.
+ */
+const saleOf = (file: CaseFile, ownerId: string) => `${FACILITY_FORM.id}/${ownerId}/owner_gone/${newestForm(file)[0]?.id}`;
+/** Somebody has seen proof that this owner has sold their part, since the newest form was signed. */
+export const sawSale = (file: CaseFile, ownerId: string) => last(file.resolutions.filter((r) => r.findingId === saleOf(file, ownerId)))?.outcome === "explained";
 
 /** The owners in the profile, and anyone else the signed form names, also whoever it says has sold. */
 function everyOwner(file: CaseFile): Owner[] {
@@ -343,13 +347,17 @@ export const ownership = (file: CaseFile) => sharesOn(file, ownersOf(file));
 /** The next form starts from these. Somebody saw proof of a sale on this file only, so the next one has to ask about it again. */
 export const ownersSaid = (file: CaseFile) => sharesOn(file, everyOwner(file));
 
-/** What the applicant has answered with yes, of the questions that a committee reads. */
-export const saidYes = (file: CaseFile) => Object.keys({ ...DECLARED, ...DECLARED_BY_ORGANIZATION }).filter((field) => onForm(file, field).some((r) => r.value.toLowerCase() === "yes"));
-/** Everything they wrote about what has changed. */
-export function saidChanged(file: CaseFile): string[] {
-  const form = REQUIREMENTS.find((r) => r.track === file.record.subject.kind && r.shape === "statement")!;
-  return alsoSaid(file, documentsFor(file, form, null, null), "changes").map((r) => r.value);
+/**
+ * What the applicant has answered with yes, of the questions that a committee reads, on any form of this file. A no on the
+ * second one does not take back what is on the first. Whoever approved the file has read all of them, and the last one is
+ * what they said yes to.
+ */
+export function saidYes(file: CaseFile): string[] {
+  const forms = file.decision?.outcome === "approved" ? newestForm(file) : formsOn(file);
+  return Object.keys({ ...DECLARED, ...DECLARED_BY_ORGANIZATION }).filter((field) => onForm(file, field, forms).some((r) => r.value.toLowerCase() === "yes"));
 }
+/** Everything they wrote about what has changed. A new form has what was on the one before it. */
+export const saidChanged = (file: CaseFile): string[] => alsoSaid(file, newestForm(file), "changes").map((r) => r.value);
 
 function evaluateLine(file: CaseFile, { requirement, target, targetName, location, gone = false, needed = true }: Target, today: string, ageless: boolean): Line {
   const id = target ? `${requirement.id}:${target}` : requirement.id;
@@ -518,7 +526,8 @@ export const wrongFrom = (check: SourceCheck, checks: SourceCheck[], wrong: (one
  * somebody has to weigh that. It does not matter how often it was fine since, who looked, or what else was wrong later.
  */
 function saidBeforeThat(check: SourceCheck, checks: SourceCheck[], { shape }: Requirement): SourceCheck[] {
-  if (shape !== "credential") return [];
+  // An accreditation can lapse, and a survey stands in for it. The Data Bank says for itself what it still has.
+  if (!["credential", "identity", "discipline"].includes(shape)) return [];
   const before = checks.slice(0, checks.indexOf(check)).filter((c) => wrongFrom(c, checks, isWrong) !== null);
   return [...new Map(before.map((c) => [plain(c.answer!.status!), c])).values()];
 }
@@ -692,13 +701,13 @@ function checkDocument({ file, requirement, documents, value, readings, location
         const former = formerOwners(file);
         for (const name of former) {
           const { id } = everyOwner(file).find((o) => same(o.name, name))!;
-          add("owner_gone", `${name} is not an owner any more`, `The form says that ${name} does not own 5% or more any more. Look at proof of it, such as the signed sale. Until then they are checked like every other owner.`, plain(name), saleOf(id));
+          add("owner_gone", `${name} is not an owner any more`, `The form says that ${name} does not own 5% or more any more. Look at proof of it, such as the signed sale. Until then they are checked like every other owner.`, saleOf(file, id), saleOf(file, id));
         }
         const named = readings.filter((r) => r.field === "owner");
         const listed = listedOwners(file);
         const differences = [
           ...(listed.length > 0 && listed.length < named.length ? ["The form names owners, and also says that nobody owns 5% or more."] : []),
-          ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => `${o.name} is on the form and not in the profile.`),
+          ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => `${o.name} is on the form with ${o.share}%, and not in the profile.`),
           ...subject.owners.flatMap((known) => {
             const form = listed.find((o) => same(o.name, known.name));
             if (former.some((name) => same(name, known.name))) return [];

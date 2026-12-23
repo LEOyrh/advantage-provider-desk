@@ -65,7 +65,7 @@ So when the day has come, and something they were asked for in time is still mis
 - The chair can end their place, with a vote, a written reason and a second reviewer, like every decline. "The full review was not finished" is the only reason that can be given, and approving is not possible.
 - Nothing happens if nobody does anything. The provider can still sign, and the file goes on.
 
-**Signing once more.** If the plan takes so long that a decision can no longer rest on the signature, the page asks for another one. What they signed the first time is printed under it, and both stay. Until then they keep their place.
+**Signing once more.** If the plan takes so long that a decision can no longer rest on the signature, the page asks for another one. What they signed before is printed under it, so the committee can read both, and both stay. A yes on either one goes to the committee. They get at least two weeks to sign. If those have passed, and the last day of the review too, the missing signature counts like anything else they never sent.
 
 **A slow plan is not their fault.** If they have sent everything and the plan is late, the chair cannot end anything. That holds too when the plan never asked, or when the day it gave them has not passed yet. The database refuses such a decision even if the app would let it through.
 

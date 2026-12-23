@@ -29,6 +29,28 @@ const settleAll = (file: CaseFile) => {
   }
 };
 
+it("does not ask for a certificate that they do without, although it was revoked", () => {
+  const { fenwick } = files();
+  const check = fenwick.checks.find((c) => c.requirementId === "dea")!;
+  check.answer = { ...check.answer!, status: "Revoked" };
+  fenwick.documents = fenwick.documents.filter((d) => d.kind !== "dea_certificate");
+  // Without it they cannot be approved as long as they prescribe controlled drugs.
+  expect(kinds(fenwick, "dea")).toEqual(["missing"]);
+  const answer = fenwick.readings.find((r) => r.field === "prescribes_controlled")!;
+  Object.assign(answer, { value: "no", quote: answer.quote.replace("Yes", "No") });
+  expect(kinds(fenwick, "dea")).toEqual(["board_action"]);
+});
+
+it("counts what a source said for whatever follows from a file, also when nobody can read the paper", () => {
+  const { fenwick } = files();
+  const check = fenwick.checks.find((c) => c.requirementId === "dea")!;
+  check.answer = { ...check.answer!, status: "Revoked" };
+  fenwick.readings.find((r) => r.field === "dea_expires")!.grounded = false;
+  const said = (ageless: boolean) => evaluate(fenwick, DEMO_DATE, { ageless }).lines.find((l) => l.id === "dea")!.findings.map((f) => f.kind);
+  // On the file itself the paper comes first. The next file and the claims system hear the rest as well.
+  expect([said(false), said(true)]).toEqual([["unreadable"], ["unreadable", "board_action"]]);
+});
+
 describe("a clean file", () => {
   it("is ready for the medical director", () => {
     const result = at(files().fenwick);

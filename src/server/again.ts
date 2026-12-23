@@ -13,7 +13,7 @@ import { MOST, countSent, keepSignature } from "./applications";
 import { formOn, isNewer, startOf, stillWrong, takeAlong } from "./carry";
 import { must, onFile, type Context, type Result } from "./commands";
 import { tellNews } from "./notices";
-import { reviewMark, signedAnswers, typedOn, type SigningReview } from "./sign-review";
+import { againMark, signedAnswers, typedOn, type SigningReview } from "./sign-review";
 
 /**
  * Applying again, after a no or after a place in the network has ended. The papers come along, and so does what was
@@ -74,12 +74,12 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
     must(!refusal, refusal ?? "");
     const then = evaluate(file, file.decision!.decidedOn);
     const form = formOn(file)!;
-    must(input.shown === reviewMark(known, signedBefore), "The application changed after this page was opened. Read it again.");
+    must(input.shown === againMark(known, signedBefore), "The application changed after this page was opened. Read it again.");
     const { answers, signer: name, typedName } = signedAnswers(known, input, today);
 
     const { subject, assignedTo } = file.record;
     const statement = againStatement(subject.kind === "organization");
-    const body = printReview(known, answers, today, signedBefore.map((one) => one.body));
+    const body = printReview(known, answers, today, { again: true, before: signedBefore.map((one) => one.body) });
     await insert(tx, "credential_case", [rows.caseRow(ws, { id, reason: "initial", receivedOn: today, assignedTo, subject, follows: caseId })]);
     await insert(tx, "person", [rows.personRow(ws, { id, name, role: "applicant", caseId: id })]);
 

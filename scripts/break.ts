@@ -49,7 +49,14 @@ const BREAKS: Break[] = [
     ["accept a quote that is not in the document", "!squash(document).includes(quote)", "false"],
     ["ignore short numbers, the bug from the first AI run", "said.has(word) || JOINERS", "word.length < 3 || said.has(word) || JOINERS"],
     ["accept a date the quote does not show", "every((date) => stated.has(date))", "every(() => true)"],
-    ["put a number together from two places in the quote", "return value.every((word, i) => i === 0 || ", "return value.every((word, i) => i >= 0 || "],
+    ["put a number together from two places in the quote", "n === 0 || together(part[n - 1], word)", "n >= 0 || together(part[n - 1], word)"],
+    ["take 12% where the page says 12.5%", ".replace(/(\\d)\\.(?=\\d)/g, \"$1p\")", ""],
+    ["take the front of a longer number for all of it", "    .replace(/(?<!\\d|\\d[,.])(\\d+)-(?=\\d+(?!\\d|[,.]\\d))/g, \"$1\")\n", ""],
+    ["refuse a share that does not stand right next to the name", " || onOneLine(reading.quote, parts[i - 1], part)", ""],
+    ["give an owner the share of the one before", "to > at && ", ""],
+    ["give an owner the share of the one after", "!line.slice(at + one.length, to).some(isNumber)", "true"],
+    ["put an owner and a share together from two lines", "quote.split(\"\\n\").map(words)", "[words(quote)]"],
+    ["read no date with a dash or a dot", "    if (day) found.add(", "    if (day && !/\\d[.-]\\d+[.-]\\d{4}/.test(quote)) found.add("],
     ["accept yes when the quote says no", "return words(quote).includes(reading.value.toLowerCase())", "return true"],
   ]),
   ...inFile("src/domain/fields.ts", [
@@ -238,7 +245,7 @@ const BREAKS: Break[] = [
     ["let somebody in while a name on the list is still open", "names.every((f) => f.resolution?.outcome === \"not_the_same_person\") : line", "true : line"],
     ["let the medical director alone bring back somebody who was confirmed at a place where they work", "...elsewhere.map((one) => `Confirmed on the", "...elsewhere.filter(() => Date.now() < 0).map((one) => `Confirmed on the"],
     ["let a clean list wipe out what somebody confirmed on the file", "const confirmed = confirmedHere(file, id, cleared ?? \"\");", "const confirmed = confirmedHere(file, id, cleared ?? \"\") && check?.answer?.found !== false;"],
-    ["hide from the committee that the license was suspended until last week", "if (shape !== \"credential\") return [];", "if (Date.now() > 0) return [];"],
+    ["hide from the committee that the license was suspended until last week", "if (![\"credential\", \"identity\", \"discipline\"].includes(shape)) return [];", "if (Date.now() > 0) return [];"],
     ["forget what a proof said once it is old", "const maxAgeDays = ageless ? null : requirement.maxAgeDays;", "const maxAgeDays = requirement.maxAgeDays;"],
     ["hold a former employee against a hospital for good", "if (!line.gone && line.confirmed)", "if (line.confirmed)"],
     ["read a signed file by who works there today", "file.decision ? file.decision.evidence.record : file.record", "file.record"],
@@ -271,7 +278,7 @@ const BREAKS: Break[] = [
     ["go by shares that somebody typed and took back", "share: asks ? shareIn(", "share: known ? shareIn("],
     ["leave out of the review who does not own a part any more", "...a.gone.map((name) => ({ field: \"owner_gone\"", `...(${NEVER} ? a.gone : []).map((name) => ({ field: "owner_gone"`],
     ["leave out of the review what was yes the last time", "known.saidYes.includes(field) && ", `${NEVER} && `],
-    ["lose the application that they sent before", "...(before === null ? [] : [\"\", BEFORE, \"\", before.map((form) => form.trim()).join(\"\\n\\n\")]),", ""],
+    ["lose the application that they sent before", "...(before.length === 0 ? [] : [\"\", BEFORE, \"\", before.map((form) => form.trim()).join(\"\\n\\n\")]),", ""],
     ["leave out of the next form what had changed on the last one", "changedBefore: known.changes", "changedBefore: []"],
     ["let a review end because the plan took too long to use the signature", " || (record.dueOn !== undefined && hasRunOut(state))", ""],
     ["open a full review before a signature would last", "export const OPENS = 180;", "export const OPENS = 181;"],
@@ -297,7 +304,9 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/server/sign-review.ts", [
     ["sign a full review twice", 'must(waitsForSignature(file, state), "There is nothing to sign here.");', ""],
-    ["sign a full review that changed after it was shown", "must(input.shown === reviewMark(known),", "must(input.shown !== null,"],
+    ["sign a full review that changed after it was shown", "must(input.shown === reviewMark(known, before),", "must(input.shown !== null,"],
+    ["leave the first signature off the second", "{ again: false, before: before.map((form) => form.body) });\n    const signed", "{ again: false, before: [] });\n    const signed"],
+    ["keep the second signature with the words of the first", "reviewStatement(organization, signed > 0)", "reviewStatement(organization, false)"],
     ["take a full review with an answer missing", 'must(!wrong, wrong?.text ?? "");', ""],
     ["sign a full review without agreeing to it", "must(input.agreed,", "must(input !== null,"],
     ["sign a full review with somebody else's name", "must(sameName(input.typedName, signer),", "must(input !== null,"],
@@ -305,7 +314,7 @@ const BREAKS: Break[] = [
     ["keep asking for a signature that has come", "requestId: openRequest(file, line.requirement.id, null)?.id ?? null", "requestId: null"],
     ["sign a full review after signing out", "must(await stillSignedIn(tx, account.account),", "must(account.account,"],
     ["sign the full review of somebody else", "must(mine.length > 0,", "must(mine.length >= 0,"],
-    ["give the second signature on a review the place of the first", "signedBefore === 0 ? `${caseId}-form` : `${caseId}-form-${signedBefore + 1}`", "`${caseId}-form`"],
+    ["give the second signature on a review the place of the first", "signed === 0 ? `${caseId}-form` : `${caseId}-form-${signed + 1}`", "`${caseId}-form`"],
     ["keep the name with a signature the way it was typed, line breaks and all", "typedName: oneLine(input.typedName)", "typedName: input.typedName"],
     ["keep no copy of a signed review", "      await keepSignature(tx, ws, caseId,", `      if (${NEVER}) await keepSignature(tx, ws, caseId,`],
   ]),
@@ -314,14 +323,15 @@ const BREAKS: Break[] = [
     ["leave a suspension behind when somebody applies again", "[\"not_in_effect\", ", "["],
     ["leave a name behind that nobody has compared", " || (kind === \"possible_match\" && !resolution)", ""],
     ["take a name along that somebody has ruled out", "(kind === \"possible_match\" && !resolution)", "kind === \"possible_match\""],
-    ["take along what was wrong before the last yes", "(yes === null || on(file) >= on(yes))", "true"],
+    ["take along what was wrong before the last yes", " && !isOver(file)", ""],
+    ["hold a no against somebody who was approved after it on the same day", " || file.record.id === yes.record.follows", ""],
     ["take the end of a monthly finding for a look at everything", " && record.reason !== \"monitoring\"", ""],
     ["forget a yes from a form that ended with a no", "const since = [...nos, ", "const since = ["],
     ["forget a yes from the form that they were approved on", "[...(yes ? [yes] : []), ...since].flatMap(saidYes)", "since.flatMap(saidYes)"],
     ["send the whole profile to the browser with the form", "subject: shownOf(now)", "subject: now"],
     ["ask about a sale again after an approval that took it over", "file.decision?.outcome === \"approved\" ?", `${NEVER} ?`],
     ["show only the last form to whoever applies again", "[...later.reverse(), file]", "[file]"],
-    ["take a report of the Data Bank along to another review", "!requirement.restricted && ", ""],
+    ["take a report of the Data Bank along to another review", "[\"not_in_effect\", \"board_action\"].includes(kind)", "[\"not_in_effect\", \"board_action\", \"claims_history\"].includes(kind)"],
     ["leave a suspension behind that was too old to count on the day of the decision", ", { ageless: true }).lines.filter(isWrong)", ").lines.filter(isWrong)"],
     ["take a source that did not answer along as something wrong", "    .filter((check) => check.outcome === \"answered\")\n", ""],
     ["let the plan read again what somebody typed, once there is a new file", "reader: r.reader === file.record.id ? to : r.reader", "reader: r.reader"],
@@ -331,8 +341,13 @@ const BREAKS: Break[] = [
     ["take an answer from an earlier file for one from today", "const checks = about.filter((c) => !c.copyOf);", "const checks = about;"],
     ["forget what was wrong on an earlier file", "const earlier = about.filter((c) => c.copyOf);", "const earlier = about.slice(0, 0);"],
     ["keep somebody on a new file who has left the place", "file.checks.some((c) => !c.copyOf && c.requirementId", "file.checks.some((c) => c.requirementId"],
-    ["take the word of an owner for a sale", "r.findingId === saleOf(ownerId)))?.outcome === \"explained\"", "r.findingId === saleOf(ownerId))) !== undefined"],
-    ["take the proof of one sale for the sale of somebody else", "`${FACILITY_FORM.id}/${ownerId}/owner_gone`", "`${FACILITY_FORM.id}/owner_gone`"],
+    ["take the word of an owner for a sale", "r.findingId === saleOf(file, ownerId)))?.outcome === \"explained\"", "r.findingId === saleOf(file, ownerId))) !== undefined"],
+    ["take the proof of one sale for the sale of somebody else", "${FACILITY_FORM.id}/${ownerId}/owner_gone/", "${FACILITY_FORM.id}/owner_gone/"],
+    ["take the proof of a first sale for the second", "/owner_gone/${newestForm(file)[0]?.id}`", "/owner_gone/${formsOn(file)[0]?.id}`"],
+    ["forget a yes from the first signature on a review", 'file.decision?.outcome === "approved" ? newestForm(file) : formsOn(file)', "newestForm(file)"],
+    ["hold a yes against somebody that the committee has read", 'file.decision?.outcome === "approved" ? newestForm(file) : formsOn(file)', "formsOn(file)"],
+    ["forget that a number was deactivated once it is active again", '!["credential", "identity", "discipline"].includes(shape)', '!["credential", "discipline"].includes(shape)'],
+    ["say the same of a new owner whatever they own", " is on the form with ${o.share}%, and not in the profile.", " is on the form and not in the profile."],
     ["hold an owner against a facility who has sold", " && sawSale(file, id)));", " && false));"],
     ["go by an old proof of sale when they own a part again", "!(former.some((one) => same(one, name)) && sawSale(file, id))", "!sawSale(file, id)"],
     ["say nothing about an excluded owner whom the new form leaves out", "if (!line && owner && sawSale(file, owner)) return [];", "if (!line && owner) return [];"],
@@ -365,7 +380,7 @@ const BREAKS: Break[] = [
     ["not tell the coordinator that a full review is open", 'if (opened) tell([assignedTo], "review"', `if (${NEVER}) tell([assignedTo], "review"`],
   ]),
   ...inFile("src/components/review-form.tsx", [
-    ["send a second application to the full review", "action={before ? applyAgain : signReview}", "action={signReview}"],
+    ["send a second application to the full review", "action={again ? applyAgain : signReview}", "action={signReview}"],
     ["send a full review with an answer missing", "return problemsIn(values).length > 0;", "return false;"],
     ["show a review in red before anybody has done anything", "wrong: tried || looked.has(field) ? wrong.get(field) : undefined", "wrong: wrong.get(field)"],
   ]),
@@ -392,7 +407,8 @@ const BREAKS: Break[] = [
     ["take an owner for gone who is in the profile, in the database", "    and not exists (select from owner o where o.workspace_id = ws and o.provider_id = provider and 'owner_exclusion:' || o.id = line)\n", ""],
     ["take an owner for gone who is on the file, in the database", "    and not exists (select from jsonb_array_elements(evidence -> 'lines') l where l ->> 'id' = line)\n", ""],
     ["take an owner for gone on the word of the applicant, in the database", "r.case_id = on_case and r.outcome = 'explained'\n", "r.case_id = on_case\n"],
-    ["take the proof of one sale for the sale of somebody else, in the database", "r.finding_id = replace(line, 'owner_exclusion:', 'facility_application/') || '/owner_gone'", "r.finding_id like '%/owner_gone'"],
+    ["take the proof of one sale for the sale of somebody else, in the database", "r.finding_id = replace(line, 'owner_exclusion:', 'facility_application/') || '/owner_gone/'", "r.finding_id like '%/owner_gone/'"],
+    ["take the proof of a first sale for the second, in the database", "order by d.received_on desc, d.seq desc limit 1", "order by d.received_on, d.seq limit 1"],
     ["hold a facility back for good when an owner was confirmed on the day of the approval, in the database", " or (d.decided_on = one.confirmed_on and saw_sale(ws, later.id, one.line))", ""],
     ["take a report of the Data Bank along to another review, in the database", "      and o.source <> 'npdb'\n", ""],
     ["change what a file is about", "create trigger guard_case before update on credential_case for each row execute function guard_case();", ""],
@@ -440,7 +456,7 @@ const BREAKS: Break[] = [
     ["apply again before there is a decision", '  if (!file.decision) return "This file is still open.";\n', ""],
     ["apply again from the older of two files", '  if (files.some((one) => isNewer(one, file) && isWhole(one))) return "There is a newer application already.";\n', ""],
     ["hold back a doctor whose review ended with a no, because a review asks about no jobs", " && isWhole(one)))", "))"],
-    ["apply again with a form that changed after it was shown", "must(input.shown === reviewMark(known, signedBefore),", "must(input.shown !== null,"],
+    ["apply again with a form that changed after it was shown", "must(input.shown === againMark(known, signedBefore),", "must(input.shown !== null,"],
     ["take the form of a full review for an application", "if (!isWhole(file)) return", `if (${NEVER}) return`],
     ["apply again for somebody else", "signed_application where account_id = $1 and", "signed_application where $1::text is not null and"],
     ["get around the limit by applying again", "must((await countSent(tx, account.account.id)) < MOST.applications,", "must((await countSent(tx, account.account.id)) >= 0,"],
@@ -612,7 +628,10 @@ const BREAKS: Break[] = [
     ["put news about somebody on the file of somebody else", "about !== undefined && (providerId === about.id ||", "about !== undefined && (providerId !== \"\" ||"],
     ["leave out of a hospital's file what it changes for its doctors", "(about.staff ?? []).some((one) => one.id === npi)", "Date.now() < 0"],
   ]),
-  ...inFile("src/seed/build.ts", [["leave nobody a way to ask the board again before the committee meets", "line.state === \"barred\" ? !line.confirmed :", "line.state === \"barred\" ? false :"]]),
+  ...inFile("src/seed/build.ts", [
+    ["leave nobody a way to ask an accreditor again", "line.requirement.shape === \"accreditation\" && ", "line.requirement.shape === \"accreditation\" && false && "],
+    ["leave nobody a way to ask the board again before the committee meets", "line.state === \"barred\" ? !line.confirmed :", "line.state === \"barred\" ? false :"],
+  ]),
   ...inFile("src/server/feed-commands.ts", [
     ["tell claims that somebody on the exclusion list is only out of the network", "...outside(neverPaid(npi, { subjects, files }), today,", "...outside(null, today,"],
     ["take a mailbox for the place where members go", "must(!/^p\\.?\\s*o\\.?\\s*box/i.test(street)", "must(street.length >= 0"],
@@ -937,6 +956,8 @@ const BREAKS: Break[] = [
   ...inFile("src/server/workspace.ts", [
     ["let starting over get around the limit", "createWorkspace(db, openedFrom, old) : null", "createWorkspace(db, null, old) : null"],
     ["count starting over as nothing", "started_over + 1 else 0", "0 else 0"],
+    ["never let the count of starting over end", "case when counted_since > now() - interval '1 day' then started_over + 1 else 0 end", "started_over + 1"],
+    ["begin the day of that count again with every copy", "coalesce($5::timestamptz, now())", "coalesce(now(), $5::timestamptz)"],
     ["let one address start over without end", "sum(1 + started_over)", "sum(1)"],
     ["fill the database with people on rosters", "people where workspace_id = $1 offset $3", "people where false offset $3"],
     ["let one address fill the demo", " && n.same < LIMITS.fromOneAddressADay", ""],
@@ -1446,7 +1467,8 @@ interface Report {
 
 const FEED = ["feed", "claims"];
 const HISTORIES = ["histories"];
-const STORIES = ["stories"];
+const STORIES = ["stories", "signatures"];
+const WALKS = ["walks"];
 const ROSTERS = ["roster", "rosters"];
 const RULES = ["application", "names", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
 const REMEDY = ["remedy", "problem-pages"];
@@ -1458,7 +1480,7 @@ const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const SCANS = ["page", "scans", "lessons"];
-const PARTS = [SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, HISTORIES];
+const PARTS = [SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, WALKS, HISTORIES];
 /** What probably notices when the most likely ones do not. The histories take over a minute, so nobody else waits for them. */
 const second = (file: string) => (/(evaluate|review|carry|again|describe|016_review)\.(ts|sql)$/.test(file) ? [STORIES, FEED] : /(feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
 const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /review/.test(file) && !file.startsWith("src/components") ? DATABASE : /appl|papers|made-up|again|carry|registry|session|dates|use-checked|components\/answers|review-form/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);

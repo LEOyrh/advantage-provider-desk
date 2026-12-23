@@ -813,14 +813,14 @@ describe("who can apply again", () => {
   it.each([
     ["after a no", file("a", "declined"), [], null, null],
     ["after their place has ended", file("a", "approved"), [file("b", "declined", { form: null })], { status: "ended" as const }, null],
-    ["not while the file is open", file("a", null), [], null, /still open/],
+    ["not while the file is open", file("a", null), [], null, /^This file is still open/],
     ["not without an application on it", file("a", "declined", { form: null }), [], null, /no application/],
     ["not from the older of two", file("a", "declined"), [file("b", "declined", { follows: "a" })], null, /newer application/],
     ["not with the form of a full review", file("a", "declined", { field: "discipline" }), [], { status: "ended" as const }, /does not ask about earlier jobs/],
     ["with the application, when the full review after it was declined", file("a", "approved", { receivedOn: EARLIER }), [file("b", "declined", { field: "discipline" })], { status: "ended" as const }, null],
     ["not with the application of an organization, when its full review was declined", file("a", "approved", { receivedOn: EARLIER, form: "ownership", kind: "organization" }), [file("b", "declined", { field: "owner", form: "ownership", kind: "organization" })], { status: "ended" as const }, /newer application/],
     ["not as a member", file("a", "approved"), [], { status: "active" as const }, /in the network/],
-    ["not while somebody looks at another file", file("a", "declined"), [file("b", null, { form: null })], null, /still open/],
+    ["not while somebody looks at another file", file("a", "declined"), [file("b", null, { form: null })], null, /^Another file about them is still open/],
   ])("%s", (_, one, others, member, why) => {
     const said = whyNotAgain(one, [one, ...others], member);
     if (why) expect(said).toMatch(why);

@@ -358,6 +358,7 @@ describe("room for every visitor", () => {
     expect(await findWorkspace(db, second)).not.toBeNull();
     expect(await hasRoom(db, "loop")).toBe(false);
   });
+  const later = (hours: number) => db.query("update credentialing.workspace set created_at = created_at - make_interval(hours => $1::int), counted_since = counted_since - make_interval(hours => $1::int)", [hours]);
   it("counts every time someone starts over, for a day", async () => {
     await add(LIMITS.fromOneAddressADay - 3, { from: "loop" });
     let copy = await createWorkspace(db, "loop");
@@ -369,10 +370,21 @@ describe("room for every visitor", () => {
     expect(await hasRoom(db, "loop")).toBe(false);
     expect(await mayStartOver(db, "someone else")).toBe(true);
     // The copy is from yesterday by now, and so is everything before it.
-    await db.query("update credentialing.workspace set created_at = now() - interval '25 hours'");
+    await later(25);
     expect(await mayStartOver(db, "loop")).toBe(true);
     await startOver(db, copy, "loop");
     expect(await db.query("select started_over from credentialing.workspace where opened_from = 'loop' and created_at > now() - interval '1 hour'")).toEqual([{ started_over: 0 }]);
+  });
+  it("lets somebody start over a few times every day, for as long as they like", async () => {
+    let copy = await createWorkspace(db, "loop");
+    for (let day = 1; day <= 8; day++) {
+      for (let i = 0; i < LIMITS.fromOneAddressADay / 4; i++) {
+        expect(await mayStartOver(db, "loop"), `day ${day}`).toBe(true);
+        copy = (await startOver(db, copy, "loop"))!;
+      }
+      // They stop at five in the afternoon and begin again at nine.
+      await later(16);
+    }
   });
   it("gives no new questions to the registry for starting over, or for doing it twice at once", async () => {
     let copy = await createWorkspace(db, "loop");

@@ -138,7 +138,7 @@ No table stores whether a line is checked, reviewed or done while a file is open
 
 | Table | One row is |
 |---|---|
-| `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account. It counts its questions to the real registry, and how often it was started over |
+| `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account. It counts its questions to the real registry, and how often it was started over since a day began for it |
 | `person` | Someone who can act on that desk |
 | `membership` | A provider's place in the network, and when their next review is due |
 | `roster_line` | One person at one place of a hospital or medical group, from one day to another, and the day the plan heard of it. A line can be ended once, and nothing else about it changes |

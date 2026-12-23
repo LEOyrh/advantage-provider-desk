@@ -3,7 +3,7 @@ import { BOXES, shareBox, type Known } from "@/domain/review";
 import type { Db } from "@/db/client";
 import type { CaseFile } from "@/domain/types";
 import { startOf } from "@/server/carry";
-import { reviewMark, type SigningReview } from "@/server/sign-review";
+import { againMark, reviewMark, type SigningReview } from "@/server/sign-review";
 
 /** The form of a full review or a second application, filled in the way a browser sends it: every box, and the shares as the plan has them. */
 export const typedFor = (known: Known, change: Record<string, string> = {}): Record<string, string> => ({
@@ -23,11 +23,11 @@ const signing = (known: Known, shown: string, { typed, ...change }: Change): Sig
 
 /** What a provider sends for the full review that is open. */
 export async function signingReview(db: Db, ws: string, file: CaseFile, change: Change = {}) {
-  const { known } = await startOf(db, ws, file);
-  return signing(known, reviewMark(known), change);
-}
-/** What somebody sends who applies again after this file. */
-export async function signingAgain(db: Db, ws: string, file: CaseFile, change: Change = {}) {
   const { known, before } = await startOf(db, ws, file);
   return signing(known, reviewMark(known, before), change);
+}
+/** What somebody sends who applies again. */
+export async function signingAgain(db: Db, ws: string, file: CaseFile, change: Change = {}) {
+  const { known, before } = await startOf(db, ws, file);
+  return signing(known, againMark(known, before), change);
 }

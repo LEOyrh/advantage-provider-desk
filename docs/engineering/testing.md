@@ -32,6 +32,8 @@ npm test
 | [papers.test.ts](../../tests/papers.test.ts) | Papers on your own file: both copies of each, what the AI reads, and that nothing is made up about somebody real |
 | [again.test.ts](../../tests/again.test.ts) | Applying again: what comes along, what starts over, and who may |
 | [stories.test.ts](../../tests/stories.test.ts) | Several files about the same person or hospital, one after the other: what each one still knows of those before it |
+| [signatures.test.ts](../../tests/signatures.test.ts) | A review that is signed two or three times, because the plan is slow: every signature counts |
+| [walks.test.ts](../../tests/walks.test.ts) | [Years in the life of one provider, by chance](#years-by-chance) |
 | [apply.test.ts](../../tests/apply.test.ts) | The pages and forms of the application, and that nobody else can open one |
 | [invitation.test.ts](../../tests/invitation.test.ts) | What whoever recruits may know, and when to call |
 | [invitations.test.ts](../../tests/invitations.test.ts) | Finding, inviting and following a provider, and that this role can do nothing else |
@@ -68,9 +70,29 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once, and each stops at the first red test. There are more than 800 safeguards on the list, so it takes the better part of an hour on one computer. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 1,100 safeguards on the list, so it takes the better part of an hour on one computer. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
+
+## Years by chance
+
+A story tests what somebody thought of. [walks.test.ts](../../tests/walks.test.ts) also plays what nobody did. A doctor or a hospital applies, signs, sells, buys back and changes an answer. Sources go wrong and get better. A coordinator settles what they like, and somebody decides too early. The numbers behind it come from a seed, so a walk goes the same way every time and on every computer.
+
+The walk keeps its own notes, and after each step it compares them with what the app says:
+
+- which answers were yes on a form since the last approval, and are a no now
+- which sales somebody has seen proof of since the newest signature
+- whether an excluded owner still holds the file
+
+Then everybody becomes honest and every source answers. Now the provider has to get in, and claims has to hear of it. If not, there is a dead end somewhere.
+
+It also counts how often it gets to each of these cases, and fails if it hardly does. Otherwise it could be green because nothing ever happened.
+
+Every run plays 24 walks. This plays 200 others of each kind:
+
+```bash
+WALK_FROM=100 WALK_MANY=200 npx vitest run tests/walks.test.ts
+```
 
 ## Walking through it
 

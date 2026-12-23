@@ -62,12 +62,14 @@ create trigger note_staff_answer after insert on source_check for each row when 
 alter table owner drop constraint owner_share_check;
 alter table owner add constraint owner_share_check check (share >= 0 and share <= 100);
 
--- A person has seen proof on this file that the owner on this line has sold their part. Each sale is a problem of its own
--- on the form, with the owner in its id.
+-- A person has seen proof on this file that the owner on this line has sold their part. Each sale is a problem of its own,
+-- with the owner and the form in its id. Only the newest form counts: whoever sold, bought back and sold again needs new proof.
 create function saw_sale(ws uuid, on_case text, line text) returns boolean language sql stable set search_path = credentialing as $$
   select exists (
     select from resolution r where r.workspace_id = ws and r.case_id = on_case and r.outcome = 'explained'
-      and r.finding_id = replace(line, 'owner_exclusion:', 'facility_application/') || '/owner_gone'
+      and r.finding_id = replace(line, 'owner_exclusion:', 'facility_application/') || '/owner_gone/' || (
+        select d.id from document d where d.workspace_id = ws and d.case_id = on_case and d.kind = 'ownership' order by d.received_on desc, d.seq desc limit 1
+      )
   )
 $$;
 
@@ -126,8 +128,9 @@ begin
 end $$;
 create trigger guard_case before update on credential_case for each row execute function guard_case();
 
--- Somebody who starts over gets a new copy of the sample files. This one replaces so many from the same day.
+-- Somebody who starts over gets a new copy of the sample files. This one replaces so many, counted since then.
 alter table workspace add column started_over int not null default 0 check (started_over >= 0);
+alter table workspace add column counted_since timestamptz not null default now();
 
 -- A plan that takes too long needs a second signature on the same review.
 alter table signed_application drop constraint signed_application_pkey;

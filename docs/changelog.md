@@ -13,7 +13,7 @@ December 23, 2026. It went live together with 0.16.0.
 - The committee can end the place of somebody who never finished. Nobody else can, nothing does it by itself, and not when the plan was the slow one.
 - The page of the monthly check says which reviews it opened, and what each one waits for.
 - An organization corrects its owners on the same form. Somebody who has sold is looked up on the exclusion list until a person has seen proof of the sale.
-- If the plan takes longer than a signature is good for, the provider can sign once more. Both signatures stay.
+- If the plan takes longer than a signature is good for, the provider can sign once more. Both signatures stay, and the new one has the old one printed under it.
 
 **Changed**
 
@@ -23,7 +23,10 @@ December 23, 2026. It went live together with 0.16.0.
 - When somebody applies again and writes what has changed, that shows up as something to settle. Before, it was only a line on the form.
 - If an answer was yes on an earlier form and is a no now, the committee reads both. One person cannot settle it.
 - Saying "I do without one" no longer hides that a registration was revoked.
-- One visitor can store less: people on rosters count toward what a desk holds, starting over counts as one more copy, and nobody applies more than five times.
+- An NPI number that was deactivated, and works again, comes up on the next file like a suspended license.
+- An accreditor that said "Lapsed" can be asked again while the plan waits for the applicant.
+- The quote check takes 12.5% for one number, knows more ways to write a date, and accepts a share that stands a few words after the owner.
+- One visitor can store less: people on rosters count toward what a desk holds, starting over counts as one more copy for a day, and nobody applies more than five times.
 - Names are compared in one way everywhere. Two people whose names differ by one vowel sign, as in Hindi, are two people, and "Dr." in front makes nobody somebody else.
 - A roster takes no NPI number that can belong to a real person, and nobody at a hospital with such a number is looked up on the made-up list.
 
@@ -34,6 +37,8 @@ The tests play whole reviews: opened, signed, papers sent, decided, and the next
 An agent that had not written the code was asked to prove 0.16.0 wrong. It found ten things, with every test green. That is why the two versions went live together. In the worst one, somebody whose license was suspended applied again, the board did not answer, and the new file knew nothing about it.
 
 Two more agents got the next version. One tried to break in, the other played stories with several files about the same hospital. Both said no, with 1,803 tests green. A new file knew the one before it and nothing older, so an excluded owner could get lost on the way. [The story](engineering/agent-log.md#an-eighth-one-the-form-that-asked-too-little) has the causes and what changed.
+
+A third agent got those fixes and found ten more things, two of them serious. Both were about a review that is signed more than once. One way it searched is a test now: [years in the life of a provider, by chance](engineering/testing.md#years-by-chance).
 
 The first tests of the review found that the old application came along with the papers. Its old signature could have stood in for the new one. Writing the page about it found the next mistake: the app would have opened a review for a medical group, which has a contract and no file.
 

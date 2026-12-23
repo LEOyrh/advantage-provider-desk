@@ -188,9 +188,10 @@ export function profileOf({ subject, owners, changes }: Known): [label: string, 
   ];
 }
 
-export const reviewStatement = (organization: boolean): Statement => ({
-  version: `${organization ? "organization-" : ""}review-2026-12-23`,
-  says: `${organization ? "I may sign for this organization. " : ""}I read what the plan has about ${organization ? "it" : "me"}, and I answered every question again today. Everything here is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to end ${organization ? "its" : "my"} place in the network. The plan may ask every source about it again.`,
+/** `once more` is for whoever signs the same review again. What they signed before is on the page and under the form. */
+export const reviewStatement = (organization: boolean, onceMore: boolean): Statement => ({
+  version: `${organization ? "organization-" : ""}review-${onceMore ? "once-more-" : ""}2026-12-23`,
+  says: `${organization ? "I may sign for this organization. " : ""}I read what the plan has about ${organization ? "it" : "me"}${onceMore ? " and what I signed before" : ""}, and I answered every question again today. Everything here is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to end ${organization ? "its" : "my"} place in the network. The plan may ask every source about it again.`,
   agrees: STATEMENT.agrees,
 });
 
@@ -206,14 +207,20 @@ const goneLine = (name: string) => `Does not own ${OWNER_FROM} percent or more a
 const takenBackLine = (question: string) => `The answer was yes before: ${question}`;
 export const BEFORE = "WHAT YOU SIGNED BEFORE THIS";
 
-/** The form as it is printed, in the words that get signed. `before` is what somebody who applies again has signed so far, newest first. */
-export function printReview(known: Known, a: ReviewAnswers, signedOn: string, before: string[] | null = null): string {
+/** What is signed: a full review, or an application that is sent again. `before` is what they have signed so far, newest first. */
+export interface Signing {
+  again: boolean;
+  before: string[];
+}
+
+/** The form as it is printed, in the words that get signed. */
+export function printReview(known: Known, a: ReviewAnswers, signedOn: string, { again, before }: Signing): string {
   const { subject } = known;
   const organization = subject.kind === "organization";
-  const { says, agrees } = (before === null ? reviewStatement : againStatement)(organization);
+  const { says, agrees } = again ? againStatement(organization) : reviewStatement(organization, before.length > 0);
   const owners = a.owners.length > 0 ? a.owners.map((owner) => `Owner now: ${ownerLine(owner)}`) : [NOBODY_OWNS];
   return [
-    before === null ? "FULL REVIEW OF A PLACE IN THE NETWORK" : "APPLICATION FOR A PLACE IN THE NETWORK, SENT AGAIN",
+    again ? "APPLICATION FOR A PLACE IN THE NETWORK, SENT AGAIN" : "FULL REVIEW OF A PLACE IN THE NETWORK",
     "Filled in on screen. A prototype, not a real plan.",
     "",
     organization ? "SECTION 1. WHAT THE PLAN HAS ABOUT THE ORGANIZATION" : "SECTION 1. WHAT THE PLAN HAS ABOUT YOU",
@@ -231,7 +238,7 @@ export function printReview(known: Known, a: ReviewAnswers, signedOn: string, be
     `${says} ${agrees}`,
     organization ? `Authorized officer: ${a.officer}, ${a.officerTitle}` : `Signed: ${subject.name}`,
     dateLine(signedOn),
-    ...(before === null ? [] : ["", BEFORE, "", before.map((form) => form.trim()).join("\n\n")]),
+    ...(before.length === 0 ? [] : ["", BEFORE, "", before.map((form) => form.trim()).join("\n\n")]),
   ].join("\n");
 }
 

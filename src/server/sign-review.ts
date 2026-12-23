@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { oneLine, sameName } from "@/domain/application";
-import { openRequest } from "@/domain/evaluate";
+import { formsOn, openRequest } from "@/domain/evaluate";
 import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
-import { answersOf, formLine, printReview, reviewProblems, reviewReadings, reviewStatement, waitsForSignature, type Known } from "@/domain/review";
+import { answersOf, formLine, printReview, reviewProblems, reviewReadings, reviewStatement, waitsForSignature, type Known, type Signing } from "@/domain/review";
 import type { CaseDocument, Reading } from "@/domain/types";
 import { stillSignedIn, type Account } from "./accounts";
 import { keepSignature } from "./applications";
@@ -19,10 +19,12 @@ import { must, onFile, openFile, type Context, type Result } from "./commands";
 const NO_DAY = "2000-01-01";
 /**
  * What they saw when they signed: every word of the form without their answers, and what a new no would take back. If any
- * of it changes in the meantime, the mark no longer fits. `before` is what whoever applies again has signed so far.
+ * of it changes in the meantime, the mark no longer fits.
  */
-export const reviewMark = (known: Known, before: CaseDocument[] | null = null) =>
-  sha256([printReview(known, answersOf(known, {}, NO_DAY), NO_DAY, before && before.map((form) => form.body)), known.saidYes]);
+const markOf = (known: Known, signing: Signing) => sha256([printReview(known, answersOf(known, {}, NO_DAY), NO_DAY, signing), known.saidYes]);
+/** `before` is what they have signed so far, newest first. */
+export const reviewMark = (known: Known, before: CaseDocument[]) => markOf(known, { again: false, before: before.map((form) => form.body) });
+export const againMark = (known: Known, before: CaseDocument[]) => markOf(known, { again: true, before: before.map((form) => form.body) });
 
 export interface SigningReview {
   /** Every box of the form, by name. */
@@ -54,16 +56,16 @@ export const signReview = (ctx: Context, caseId: string, input: SigningReview, a
     must(waitsForSignature(file, state), "There is nothing to sign here.");
     const { subject } = file.record;
     const organization = subject.kind === "organization";
-    const { known } = await startOf(tx, ws, file);
-    must(input.shown === reviewMark(known), "What we have about you changed after this page was opened. Read it again.");
+    const { known, before } = await startOf(tx, ws, file);
+    must(input.shown === reviewMark(known, before), "What we have about you changed after this page was opened. Read it again.");
     const { answers, typedName } = signedAnswers(known, input, today);
 
     const line = formLine(state)!;
-    const body = printReview(known, answers, today);
-    // A plan that takes too long needs a second signature.
-    const signedBefore = file.documents.filter((doc) => doc.id.startsWith(`${caseId}-form`)).length;
+    // A plan that takes too long needs a second signature. The first one stays, and is printed under it.
+    const body = printReview(known, answers, today, { again: false, before: before.map((form) => form.body) });
+    const signed = formsOn(file).length;
     const document = {
-      id: signedBefore === 0 ? `${caseId}-form` : `${caseId}-form-${signedBefore + 1}`,
+      id: signed === 0 ? `${caseId}-form` : `${caseId}-form-${signed + 1}`,
       kind: organization ? ("ownership" as const) : ("application" as const),
       title: "Full review",
       target: null,
@@ -74,7 +76,7 @@ export const signReview = (ctx: Context, caseId: string, input: SigningReview, a
     await insert(tx, "document", [rows.documentRow(ws, caseId, document)]);
     await insert(tx, "reading", typedOn(body, document.id, caseId, reviewReadings(answers, today)).map((reading) => rows.readingRow(ws, caseId, reading)));
 
-    const statement = reviewStatement(organization);
+    const statement = reviewStatement(organization, signed > 0);
     await log("review_signed", "Answered the questions of the full review and signed.", { document: document.id, statement: statement.version });
     if (account) {
       must(await stillSignedIn(tx, account.account), "You were signed out. Sign in again.");

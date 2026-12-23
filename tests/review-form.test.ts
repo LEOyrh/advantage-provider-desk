@@ -42,6 +42,8 @@ const GRACE: ReviewFormProps = {
   agrees: "I agree to sign here.",
   shown: "the mark",
   password: "not asked",
+  before: null,
+  again: false,
 };
 const show = (change: Partial<ReviewFormProps> = {}) => act(async () => root.render(createElement(ReviewForm, { ...GRACE, ...change })));
 const box = (name: string, value?: string) => document.querySelector<HTMLInputElement>(`[name="${name}"]${value ? `[value="${value}"]` : ""}`)!;
@@ -170,7 +172,7 @@ describe("the form of the full review", () => {
   });
 
   it("goes to the other button for somebody who applies again, with what they signed before to read", async () => {
-    await show({ before: "Read what you signed on Dec 28, 2026" });
+    await show({ again: true, before: "Read what you signed on Dec 28, 2026" });
     expect(document.body.textContent).toContain("Read what you signed on Dec 28, 2026");
     expect(document.body.textContent).toContain("and everything you signed before?");
     await choose({ stillRight: "yes", ...ALL_NO });

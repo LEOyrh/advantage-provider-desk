@@ -12,8 +12,10 @@ export interface ReviewFormProps {
   caseId: string;
   /** What the plan has about them. It is on the screen line by line, as it will be on the form. */
   known: Known;
-  /** What they signed before this, to read, for somebody who applies again. */
-  before?: ReactNode;
+  /** What they signed before this, to read, if there is anything. */
+  before: ReactNode;
+  /** They apply again after a no. Otherwise it is the full review of a member. */
+  again: boolean;
   today: string;
   signer: string;
   says: string;
@@ -29,7 +31,7 @@ const typedIn = (data: FormData) => Object.fromEntries(BOXES.map((box) => [box, 
  * The full review, and applying again: read what the plan has, answer the questions again, sign. An answer is looked at
  * as soon as it is given and a sentence when they leave the box. The server checks all of it again.
  */
-export function ReviewForm({ caseId, known, before, today, signer, says, agrees, shown, password }: ReviewFormProps) {
+export function ReviewForm({ caseId, known, before, again, today, signer, says, agrees, shown, password }: ReviewFormProps) {
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [looked, setLooked] = useState<ReadonlySet<string>>(new Set());
   const [tried, setTried] = useState(false);
@@ -55,7 +57,7 @@ export function ReviewForm({ caseId, known, before, today, signer, says, agrees,
 
   return (
     <SignForm
-      action={before ? applyAgain : signReview}
+      action={again ? applyAgain : signReview}
       shown={shown}
       agrees={agrees}
       signer={organization ? (typed.officer ?? "") : signer}

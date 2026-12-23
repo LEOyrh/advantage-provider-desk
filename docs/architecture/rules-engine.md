@@ -62,7 +62,7 @@ Early versions looked for bad answers. That let an answer through if it was bad 
 - A source that is silent takes nothing back. What it said last holds until it is too old.
 - A name on a list, or an action of a board, stays a problem until a person has settled it. A later answer without it does not.
 - What a source said on an [earlier file](../product/applying.md#applying-again) can raise a problem, and never passes a line.
-- A "no" on a form takes a line away, unless a source has said that something is wrong there. If a drug registration was revoked, saying "I do without one" does not make that go away.
+- A "no" on a form takes a line away, unless a source has said that something is wrong there. If a drug registration was revoked, saying "I do without one" does not make that go away. What does go away is a name or a number on the old certificate that differs from the source, because nobody goes by that paper any more.
 
 ## Every problem is raised
 

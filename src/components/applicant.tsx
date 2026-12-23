@@ -6,11 +6,11 @@ import { GROUNDS_NAMES, fullName, reasonOf } from "@/domain/describe";
 import type { Evaluation } from "@/domain/evaluate";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
 import { canExplain } from "@/domain/remedy";
-import type { CaseFile } from "@/domain/types";
+import type { CaseDocument, CaseFile } from "@/domain/types";
 import { CASES } from "@/seed/world";
 import { papersToSend } from "@/server/papers";
 import { ActionForm } from "./action-form";
-import { ApplyAgain, type AgainProps } from "./again";
+import { ApplyAgain, SignedBefore, type AgainProps } from "./again";
 import { Paper } from "./paper";
 import { PapersToSend } from "./papers";
 import { ReviewForm, type ReviewFormProps } from "./review-form";
@@ -24,7 +24,7 @@ interface Props {
   /** What they need to apply again, when they can. */
   again?: Omit<AgainProps, "caseId"> | null;
   /** What they need to sign a full review, while it waits for that. */
-  review?: (Omit<ReviewFormProps, "caseId" | "before"> & { dueOn: string; signedOn: string | null }) | null;
+  review?: (Omit<ReviewFormProps, "caseId" | "before" | "again"> & { before: CaseDocument[]; dueOn: string }) | null;
 }
 
 /**
@@ -76,16 +76,16 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
           </>
         ) : review ? (
           <>
-            <h2>{review.signedOn ? "Please sign your full review once more" : "It is time for your full review"}</h2>
+            <h2>{review.before.length > 0 ? "Please sign your full review once more" : "It is time for your full review"}</h2>
             <p className="mt-2 max-w-[62ch]">
-              {review.signedOn
-                ? `We took too long. You signed on ${longDate(review.signedOn)}, and that is too long ago for a decision to rest on it. `
+              {review.before.length > 0
+                ? `We took too long. You signed on ${longDate(review.before[0].receivedOn)}, and that is too long ago for a decision to rest on it. `
                 : `Every plan has to look at its doctors, hospitals and clinics again at least every three years. Yours is due by ${longDate(review.dueOn)}. `}
               Read what we have, answer {subject.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network while we work on it.
             </p>
             {open.length > 0 && <p className="mt-2 font-semibold">Please sign by {longDate(open[0].dueOn)}.</p>}
             <div className="mt-8 max-w-[66ch]">
-              <ReviewForm caseId={file.record.id} {...review} />
+              <ReviewForm {...review} caseId={file.record.id} again={false} before={review.before.length > 0 && <SignedBefore forms={review.before} />} />
             </div>
           </>
         ) : (
