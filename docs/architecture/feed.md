@@ -130,6 +130,7 @@ They have the layout that plans use for plan year 2027, from [Medicare's guide o
 - **Two formats.** Medicare takes plain JSON for 2027, and expects FHIR in a later year. FHIR is not built.
 - **One header is missing.** Medicare would like to know the length of the file in advance, and Next.js takes that header away. It counts as a remark (C4007). A real version would write the file to storage and serve it from there, which also suits a bigger file.
 - **Members are not told.** When their doctor leaves, a plan writes to them ([42 CFR 422.111(e)](https://www.ecfr.gov/current/title-42/section-422.111)). That takes a list of members, which this app does not have.
+- **Nobody says which part of a name is the last name.** The application has one box for a name, and the file for Medicare takes the last word. That is wrong for "Maria de la Cruz", and for a title that somebody writes without a comma. A real version would have a person say it once, next to the languages and the ZIP codes.
 - **Nobody signs the yearly statement** that the directory is right, which takes the plan's chief executive, or its head of finance or operations, and nobody asks each provider every 90 days whether it still is. The second one [starts with plan year 2028](../reference/rules.md#records-privacy-and-vendors).
 
 ## The code

@@ -239,6 +239,40 @@ describe("a request for a paper that nobody needs any more", () => {
     expect(await ask("Please tell us which number is right.")).toMatchObject({ ok: false });
   });
 
+  it("can be about another conviction, reported after the letter about the first", async () => {
+    const at = await approved("person");
+    const review = await at.review("2027-07-05");
+    const form = async (day: string) => (await at.state(review, day)).lines.find((one) => one.requirement.id === "application")!;
+    const ask = async (day: string, what: string) => cmd.askApplicant(await at.as("nora", day), review, [(await form(day)).id], what);
+    ok(await at.signReview(review, { felony: "yes", felonyNote: "Tax fraud, in Oklahoma, in 2019." }, "2027-08-20"));
+    ok(await ask("2027-08-20", "Please tell us what happened in 2019."));
+    ok(await cmd.writeLetter(await at.as(review, "2027-08-20"), review, "application", null, "I left income out in 2019 and paid all of it back."));
+    expect(await ask("2027-08-21", "Please tell us what happened in 2019.")).toMatchObject({ ok: false });
+    ok(await ask("2027-12-20", "Please sign your form once more."));
+    ok(await at.signReview(review, { felony: "yes", felonyNote: "Assault, in Texas, in November 2027." }, "2027-12-21"));
+    expect(waysOut(await at.load(review), await form("2027-12-21"), (id) => id).find((one) => one.way === "ask_applicant")?.stands).not.toBe("done");
+    ok(await ask("2027-12-21", "Please tell us what happened in Texas."));
+  });
+
+  it("can be about the number after they applied again, when the letter that came along is about the name", async () => {
+    const at = await applied("person");
+    await at.papers(at.id, FIRST);
+    boardHas({ status: "Revoked" });
+    await at.check(at.id, FIRST);
+    const license = async (id: string, day: string) => (await at.state(id, day)).lines.find((one) => one.requirement.id === "license")!;
+    ok(await cmd.askApplicant(await at.as("nora", FIRST), at.id, [(await license(at.id, FIRST)).id], NAMES));
+    ok(await cmd.writeLetter(await at.as(at.id, FIRST), at.id, "license", (await license(at.id, FIRST)).target, LETTER));
+    await at.settle(at.id, FIRST, "mismatch", "explained");
+    await at.settle(at.id, FIRST, "not_in_effect", "for_committee");
+    await at.decline(at.id, FIRST, "license");
+    const next = await at.again(at.id, {}, "2027-01-10");
+    sources((q, usual) => (q.requirementId === "license" ? { ...usual, ...OTHER_NUMBER } : null));
+    await at.check(next, "2027-01-10");
+    const line = await license(next, "2027-01-10");
+    expect([line.state, line.letters.length]).toEqual(["settle", 1]);
+    ok(await cmd.askApplicant(await at.as("nora", "2027-01-10"), next, [line.id], "Please tell us which number is right."));
+  });
+
   it.each(["person", "organization"] as const)("is not sent on a file of the monthly check, which has no page for them: %s", async (which) => {
     const at = await approved(which);
     const [what, who] = which === "person" ? ["license", "nora"] : ["facility_license", "ike"];

@@ -4,7 +4,7 @@ import { canStillDecline } from "./decide";
 import { awaitedOn, hasKind, isAbout, onlyTheirs, peopleWhoWorkedOn, unread, wasAskedFor, type Finding, type Line } from "./evaluate";
 import { isList, label } from "./fields";
 import { SOURCE_NAMES, TRIES } from "./policy";
-import type { ApplicantRequest, CaseFile, FindingKind, Person, Role } from "./types";
+import type { ApplicantRequest, CaseDocument, CaseFile, FindingKind, Person, Role } from "./types";
 
 /**
  * What to do when a line fails, one step after the other, and how a line that failed got fixed. Everything is worked
@@ -26,12 +26,18 @@ const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declar
 /** The monthly check opens a file about somebody who has not applied for anything. It has no page for them, so a question on it would reach nobody. */
 export const hasPage = (file: CaseFile) => file.record.reason !== "monitoring";
 
-/** They wrote a letter about this. One that came along from another file counts for everything on its line. */
-const isExplained = (file: CaseFile, line: Line, f: Finding) =>
-  line.letters.some((letter) => {
+const toExplain = (line: Line) => line.findings.filter((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
+/**
+ * They wrote a letter about this. One from another file answered a question on that file. And one from before the last
+ * paper on the line says nothing about that paper, as when they sign once more and report something else.
+ */
+const isExplained = (file: CaseFile, line: Line, f: Finding) => {
+  const at = (paper: CaseDocument) => file.documents.findIndex((d) => d.id === paper.id);
+  return line.letters.some((letter) => {
     const request = file.requests.find((r) => r.id === letter.requestId);
-    return !request || isAbout(request, f);
+    return request !== undefined && isAbout(request, f) && line.documents.every((paper) => at(paper) < at(letter));
   });
+};
 
 /**
  * What a request on this line is about if it is sent now: what they can explain, a copy nobody can read, or what only they
@@ -39,7 +45,7 @@ const isExplained = (file: CaseFile, line: Line, f: Finding) =>
  */
 export function questionOn(file: CaseFile, line: Line): Finding[] {
   const open = line.findings.filter((f) => !f.resolution);
-  if (line.state === "settle") return open.filter((f) => EXPLAINABLE.includes(f.kind) && !isExplained(file, line, f));
+  if (line.state === "settle") return toExplain(line).filter((f) => !isExplained(file, line, f));
   return line.state === "read" ? open.filter((f) => f.kind === "unreadable") : onlyTheirs(line);
 }
 
@@ -47,7 +53,7 @@ export function questionOn(file: CaseFile, line: Line): Finding[] {
 export const isWaiting = (file: CaseFile, line: Line) => wasAskedFor(awaitedOn(file, line), questionOn(file, line));
 
 /** A letter helps where the rules let a person weigh what it says. It never takes the place of a document. */
-export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && line.findings.some((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
+export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && toExplain(line).length > 0;
 
 /** They were asked to explain something. They can also do that on a day on which it does not show, as when an answer is too old. */
 export const takesLetter = ({ about }: ApplicantRequest, line: Line) => (about ? about.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) : canExplain(line));
@@ -134,7 +140,7 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
       add("repeat", open.some((f) => f.kind === "hands_differ") ? "Look again, because the two checks differ" : "Someone else does the same, without seeing the first answer");
     }
   } else if (open.length > 0) {
-    const told = line.letters.length > 0 && !request && !canRequest(line, file);
+    const told = !request && toExplain(line).every((f) => isExplained(file, line, f));
     if (hasPage(file) && canExplain(line)) add("ask_applicant", "Ask the applicant to explain", told ? "They sent a letter." : waits, told);
     const nobodyIsAsked = hasPage(file) ? null : "The provider has no page for this file. Phone or write to them if you need their side of it.";
     add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number, and say what you found" : "Decide what it means, and say why", nobodyIsAsked);

@@ -79,6 +79,8 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["you", { name: "x".repeat(121) }, "at most 120"],
   ["you", { name: "Reyes, Dana" }, "first name first"],
   ["you", { name: "de la Cruz, Maria, Jr." }, "first name first"],
+  ["you", { name: "Reyes; Dana" }, "first name first"],
+  ["you", { name: "Reyes\uFF0C Dana" }, "first name first"],
   ["you", { name: "Dana Reyes, Ed.D." }, "leave out titles"],
   ["you", { name: "Dana 123-45-6789" }, "Social Security"],
   ["you", { otherName: "Dana Reed\nSigned: Dana" }, "one line"],

@@ -282,7 +282,7 @@ export function withJobs(answers: Answers, jobs: Job[], today: string): Answers 
 }
 
 /** "Reyes, Dana" or "Dana Reyes, MD". Nobody could tell later which part is the last name, and Medicare asks for each. */
-const TURNED = /,(?!\s*(?:jr|sr|ii|iii|iv)\.?\s*$)/i;
+const TURNED = /,(?!\s*(?:jr|sr|ii|iii|iv)\.?\s*$)|[;\uFF0C\u060C\u3001]/i;
 const npiProblem = (npi: string) => (/^\d{10}$/.test(npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(npi) ? ` This has ${npi.length}.` : ""}`);
 
 /** What is wrong with a whole list, one thing at a time. */
