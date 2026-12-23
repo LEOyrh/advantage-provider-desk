@@ -1,6 +1,6 @@
 # How a file moves
 
-A file is one review of one provider: a first application, the three-year review, or something the monthly check found.
+A file is one review of one provider: a first application, the three-year review, or something found between two reviews.
 
 ## From application to decision
 
@@ -29,7 +29,7 @@ The day limits come from Oklahoma law, which the prototype treats as the plan's 
 
 ## The state of one line
 
-A file is a list of lines. Each line is one requirement for the person, for one of their locations, or for one of a facility's owners. A doctor with two clinics has two license lines.
+A file is a list of lines. Each line is one requirement for the person, for one of their locations, or for one of a facility's owners or staff. A doctor with two clinics has two license lines.
 
 ```mermaid
 %% The states a line can be in, and what moves it from one to the next
@@ -71,13 +71,15 @@ None of these states is saved while a file is open. They are worked out from the
 
 ## Individuals and facilities
 
-| | Practitioner | Facility |
-|---|---|---|
-| The question | Is this person qualified and in good standing? | Is this organization licensed, certified and inspected? |
-| Core proof | License for each place they work, training, board certification, discipline, claims history | State license, Medicare agreement, accreditation or a recent survey, liability cover |
-| Who else is checked | Nobody | Every owner on the form or in the profile |
-| Who decides | The medical director if clean, otherwise the committee | Always the committee |
-| Its own rule | A license is checked against each location, because a tribal health program can employ someone licensed in another state | If accreditation lapsed, a government survey from the last 36 months can stand in |
+| | Practitioner | Facility, such as a hospital | Medical group |
+|---|---|---|---|
+| The question | Is this person qualified and in good standing? | Is this organization licensed, certified and inspected? | Is each of its people? |
+| Core proof | License for each place they work, training, board certification, discipline, claims history | State license, Medicare agreement, accreditation or a recent survey, liability cover | One file for each doctor and nurse practitioner |
+| Who else is checked | Nobody | Every owner on the form or in the profile, and staff without a file of their own | The same |
+| Who decides | The medical director if clean, otherwise the committee | Always the committee | Nobody decides on the group as a whole. The committee gets anything found about it |
+| Its own rule | A license is checked against each location, because a tribal health program can employ someone licensed in another state | If accreditation lapsed, a government survey from the last 36 months can stand in | Being on its list lets nobody see members |
+
+[More about hospitals and medical groups](organizations.md).
 
 ## When things go wrong
 

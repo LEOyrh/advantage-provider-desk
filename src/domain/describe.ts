@@ -19,7 +19,7 @@ export const nameInLog = ({ name, role }: Person): string => (role === "applican
 export const REASON_NAMES: Record<CaseReason, string> = {
   initial: "First application",
   recredentialing: "Three-year review",
-  monitoring: "Found by the monthly check",
+  monitoring: "Found between two reviews",
 };
 
 export const OUTCOME_NAMES: Record<Outcome, string> = {

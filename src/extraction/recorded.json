@@ -1,6 +1,6 @@
 {
   "model": "claude-haiku-5-5",
-  "ranOn": "2026-12-22",
+  "ranOn": "2026-12-23",
   "prompts": {
     "fenwick/application": "2026-12-22.1",
     "fenwick/license": "2026-12-21.2",
@@ -43,6 +43,12 @@
     "redbud/accreditation": "2026-12-21.2",
     "redbud/survey": "2026-12-21.2",
     "redbud/insurance": "2026-12-21.2",
+    "persimmon/ownership": "2026-12-21.2",
+    "persimmon/license": "2026-12-21.2",
+    "persimmon/surgery-license": "2026-12-21.2",
+    "persimmon/medicare": "2026-12-21.2",
+    "persimmon/accreditation": "2026-12-21.2",
+    "persimmon/insurance": "2026-12-21.2",
     "arden/application": "2026-12-22.1",
     "arden/license": "2026-12-21.2",
     "arden/training": "2026-12-21.2",
@@ -884,6 +890,88 @@
         "field": "policy_expires",
         "value": "2027-04-01",
         "quote": "Policy period:    04/01/2026 to 04/01/2027"
+      }
+    ],
+    "persimmon/ownership": [
+      {
+        "field": "legal_name",
+        "value": "Persimmon Creek Hospital",
+        "quote": "Legal name of organization: Persimmon Creek Hospital"
+      },
+      {
+        "field": "attestation_date",
+        "value": "2026-12-03",
+        "quote": "Date signed: December 3, 2026"
+      },
+      {
+        "field": "owner",
+        "value": "Persimmon Creek Hospital Authority, 100%",
+        "quote": "1. Persimmon Creek Hospital Authority, 100%"
+      }
+    ],
+    "persimmon/license": [
+      {
+        "field": "license_number",
+        "value": "HO-DEMO-0127",
+        "quote": "License number: HO-DEMO-0127"
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-06-30",
+        "quote": "This license ends on June 30, 2027 unless renewed."
+      }
+    ],
+    "persimmon/surgery-license": [
+      {
+        "field": "license_number",
+        "value": "AS-DEMO-0412",
+        "quote": "License number: AS-DEMO-0412"
+      },
+      {
+        "field": "license_expires",
+        "value": "2027-06-30",
+        "quote": "This license ends on June 30, 2027 unless renewed."
+      }
+    ],
+    "persimmon/medicare": [
+      {
+        "field": "ccn",
+        "value": "37-DEMO-14",
+        "quote": "CMS Certification Number (CCN): 37-DEMO-14"
+      }
+    ],
+    "persimmon/accreditation": [
+      {
+        "field": "accreditor",
+        "value": "The Joint Commission",
+        "quote": "The Joint Commission"
+      },
+      {
+        "field": "accreditation_expires",
+        "value": "2028-04-16",
+        "quote": "Accredited through April 16, 2028"
+      }
+    ],
+    "persimmon/insurance": [
+      {
+        "field": "insured_name",
+        "value": "Persimmon Creek Hospital",
+        "quote": "Named insured:    Persimmon Creek Hospital"
+      },
+      {
+        "field": "per_claim",
+        "value": "$1,000,000",
+        "quote": "Each claim:       $1,000,000"
+      },
+      {
+        "field": "aggregate",
+        "value": "$3,000,000",
+        "quote": "Annual aggregate: $3,000,000"
+      },
+      {
+        "field": "policy_expires",
+        "value": "2027-07-01",
+        "quote": "Policy period:    07/01/2026 to 07/01/2027"
       }
     ],
     "arden/application": [

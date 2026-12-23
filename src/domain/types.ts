@@ -42,6 +42,15 @@ export interface Owner {
   share: number;
 }
 
+/** Somebody on the roster of an organization. Their number is their id. */
+export interface Staff {
+  id: string;
+  name: string;
+  /** In the network, or with a file open. Then they are checked there, and not once more here. */
+  own: boolean;
+  leftOn: string | null;
+}
+
 export interface Organization {
   kind: "organization";
   id: string;
@@ -50,6 +59,7 @@ export interface Organization {
   facilityType: string;
   locations: Location[];
   owners: Owner[];
+  staff: Staff[];
 }
 
 export type Subject = Practitioner | Organization;

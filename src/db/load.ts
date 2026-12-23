@@ -13,8 +13,10 @@ import type {
   Reading,
   Resolution,
   SourceCheck,
+  Staff,
   Subject,
 } from "@/domain/types";
+import type { RosterLine } from "@/domain/roster";
 import type { Db } from "./client";
 
 /** Reads whole files back out. Every query is limited to one workspace. */
@@ -35,7 +37,7 @@ export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
 }
 
 export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subject>> {
-  const [providers, locations, owners] = await Promise.all([
+  const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
       `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType"
        from ${S}.provider where workspace_id = $1`,
@@ -51,7 +53,18 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
       `select provider_id as "providerId", id, name, share::float8 as share from ${S}.owner where workspace_id = $1 order by share desc`,
       [ws],
     ),
+    db.query<Staff & { providerId: string }>(
+      `select r.organization_id as "providerId", r.npi as id, (array_agg(r.name order by r.seq desc))[1] as name,
+              case when bool_or(r.ended_on is null) then null else max(r.ended_on)::text end as "leftOn",
+              exists (select from ${S}.provider p where p.workspace_id = $1 and p.npi = r.npi and (
+                exists (select from ${S}.membership m where m.workspace_id = $1 and m.provider_id = p.id and m.status = 'active')
+                or exists (select from ${S}.credential_case c where c.workspace_id = $1 and c.provider_id = p.id
+                  and not exists (select from ${S}.decision d where d.workspace_id = $1 and d.case_id = c.id)))) as own
+       from ${S}.roster_line r where r.workspace_id = $1 group by r.organization_id, r.npi order by 3, r.npi`,
+      [ws],
+    ),
   ]);
+  const worksAt = group<Staff, "providerId">(staff, "providerId");
   const at = group<Location, "providerId">(locations, "providerId");
   const ownedBy = group<Owner, "providerId">(owners, "providerId");
   return new Map(
@@ -61,11 +74,20 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
       const subject =
         kind === "practitioner"
           ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places }
-          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [] };
+          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [] };
       return [id, subject as Subject];
     }),
   );
 }
+
+/** Every line there ever was, for one organization or for all of them. */
+export const loadRoster = (db: Db, ws: string, organizationId: string | null = null): Promise<RosterLine[]> =>
+  db.query<RosterLine>(
+    `select id, organization_id as "organizationId", npi, name, profession, location_id as "locationId", works_as as "worksAs", listed,
+            started_on::text as "startedOn", ended_on::text as "endedOn", ended_why as "endedWhy"
+     from ${S}.roster_line where workspace_id = $1 and ($2::text is null or organization_id = $2::text) order by seq`,
+    [ws, organizationId],
+  );
 
 export async function loadFiles(db: Db, ws: string, caseId: string | null = null): Promise<CaseFile[]> {
   const only = [ws, caseId];

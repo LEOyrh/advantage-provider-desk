@@ -139,6 +139,7 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account. It counts its questions to the real registry |
 | `person` | Someone who can act on that desk |
 | `membership` | A provider's place in the network, and when their next review is due |
+| `roster_line` | One person at one place of a hospital or medical group, from one day to another. A line can be ended once, and nothing else about it changes |
 | `monitoring_run` | One monthly check, with what was asked and what came back |
 | `invitation` | Someone the plan invited, and a hash of their link |
 | `invitation_progress` | Which part of the application comes next for them, and on which day they moved on. [Never an answer](../product/recruiting.md#what-you-do-not-see). It belongs to their account and goes with it |

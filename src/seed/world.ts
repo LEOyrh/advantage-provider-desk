@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Job } from "@/domain/form";
 import type { Part } from "@/domain/invitation";
+import { HOSPITAL, MEDICAL_GROUP } from "@/domain/policy";
+import type { WorksAs } from "@/domain/roster";
 import type { CaseReason, Location, Organization, Person, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";
@@ -79,6 +81,46 @@ export const REDBUD: Organization = {
     { id: "winslow", name: "Carol Winslow", share: 65 },
     { id: "stroud", name: "Victor Stroud", share: 35 },
   ],
+  staff: [],
+};
+
+/** One line of a sample roster. Who is on it shows everything that can be true of a person at an organization. */
+export interface OnRoster {
+  npi: string;
+  name: string;
+  profession: string;
+  place: string;
+  worksAs: WorksAs;
+  listed: boolean;
+  startedOn: string;
+}
+const works = (who: { npi: string; name: string; profession: string }, place: string, startedOn: string, worksAs: WorksAs = "independent", listed = true): OnRoster => ({
+  npi: who.npi,
+  name: who.name,
+  profession: who.profession,
+  place,
+  worksAs,
+  listed,
+  startedOn,
+});
+
+const MABRY = { npi: "1990000177", name: "Leon Mabry", profession: "MD" };
+const LINDGREN = { npi: "1990000185", name: "Theo Lindgren", profession: "MD" };
+const VEGA = { npi: "1990000193", name: "Marisol Vega", profession: "RN" };
+/** Two of the made-up doctors that can be invited in the demo. The rosters name them, and they have never applied. */
+const COLBERT = { npi: "1990000334", name: "Avery Colbert", profession: "MD" };
+const HALLORAN = { npi: "1990000342", name: "Quinn Halloran", profession: "MD" };
+const TEAGUE = { npi: "1990000326", name: "Jordan Teague", profession: "MD" };
+
+export const PERSIMMON: Organization = {
+  kind: "organization",
+  id: "persimmon",
+  name: "Persimmon Creek Hospital",
+  npi: "1990000136",
+  facilityType: HOSPITAL,
+  locations: [place("persimmon", "Persimmon Creek main hospital", "Broken Arrow"), place("coweta", "Persimmon Creek outpatient surgery", "Coweta")],
+  owners: [{ id: "authority", name: "Persimmon Creek Hospital Authority", share: 100 }],
+  staff: [], // from its roster, below
 };
 
 /** Invited by the time the demo opens, in days counted back from then. */
@@ -147,11 +189,70 @@ export const MEMBERS: Member[] = [
       facilityType: "Dialysis facility",
       locations: [place("henryetta", "Cedar Fork treatment center", "Henryetta")],
       owners: [{ id: "holt", name: "Denise Holt", share: 100 }],
+      staff: [],
     },
     since: "2025-05-09",
     nextReviewOn: "2028-05-09",
   },
 ];
+
+export const COTTONWOOD: Organization = {
+  kind: "organization",
+  id: "cottonwood",
+  name: "Cottonwood Bend Medical Group",
+  npi: "1990000144",
+  facilityType: MEDICAL_GROUP,
+  locations: [...FENWICK.locations, ...MARSH.locations, ...TILLERY.locations],
+  owners: [
+    { id: "sandoz", name: "Eleanor Sandoz", share: 60 },
+    { id: "pruitt", name: "Walter Pruitt", share: 40 },
+  ],
+  staff: [],
+};
+MEMBERS.push({ subject: COTTONWOOD, since: "2025-03-03", nextReviewOn: "2028-03-03" });
+
+const member = (id: string) => MEMBERS.find((m) => m.subject.id === id)!.subject as Practitioner;
+
+/** Who works where when the demo opens. */
+export const ROSTERS: Record<string, OnRoster[]> = {
+  persimmon: [
+    works(KESSLER, "persimmon", "2024-02-12"),
+    works(KESSLER, "coweta", "2024-02-12"),
+    works(member("lindqvist"), "persimmon", "2024-03-11"),
+    works(HARTWELL, "coweta", "2025-09-02"),
+    works(COLBERT, "persimmon", "2025-06-02", "hospital"), // hospital staff, and in the directory all the same
+    works(MABRY, "persimmon", "2023-01-09", "hospital", false),
+    works(LINDGREN, "persimmon", "2026-07-01", "trainee", false),
+  ],
+  cottonwood: [
+    works(FENWICK, "riverside", "2026-11-02"),
+    works(member("rusk"), "riverside", "2026-01-26"),
+    works(member("rusk"), "okmulgee", "2026-01-26"),
+    works(MARSH, "okmulgee", "2026-11-16"),
+    works(member("amadi"), "okmulgee", "2024-02-05"),
+    works(TILLERY, "muskogee", "2021-08-02"),
+    works(HALLORAN, "riverside", "2026-10-05"),
+    works(VEGA, "riverside", "2022-05-16", "supervised", false),
+  ],
+};
+
+/**
+ * The list the medical group sends in the demo, the way it comes out of a spreadsheet. One doctor is new and has never
+ * applied, a nurse is new and excluded from federal health programs, Dr. Amadi has left, and Colleen Rusk works at one place now.
+ */
+export const SAMPLE_LIST = [
+  ["NPI", "Provider name", "Title", "Practice location name", "Role", "Directory", "Start date"],
+  [FENWICK.npi, "Fenwick, Alice", "MD", "Riverside Family Clinic", "independent", "yes", "11/2/2026"],
+  ["1990000110", "Rusk, Colleen", "NP", "Riverside Family Clinic", "independent", "yes", "1/26/2026"],
+  [MARSH.npi, "Marsh, Joel", "NP", "Okmulgee Community Clinic", "independent", "yes", "11/16/2026"],
+  [TILLERY.npi, "Tillery, Owen", "DO", "Three Rivers Internal Medicine", "independent", "yes", "8/2/2021"],
+  [HALLORAN.npi, "Halloran, Quinn", "MD", "Riverside Family Clinic", "independent", "yes", "10/5/2026"],
+  [VEGA.npi, "Vega, Marisol", "RN", "Riverside Family Clinic", "supervised", "no", "5/16/2022"],
+  [TEAGUE.npi, "Teague, Jordan", "MD", "Okmulgee Community Clinic", "independent", "yes", "12/14/2026"],
+  ["1990000219", "Dunmore, Carla", "RN", "Okmulgee Community Clinic", "supervised", "no", "12/14/2026"],
+]
+  .map((row) => row.join("\t"))
+  .join("\n");
 
 export interface SeedCase {
   id: string;
@@ -429,6 +530,25 @@ Renata Kessler-Boyd, MD`,
     leaveUnreviewed: ["accreditation", "owner_exclusion:stroud"],
   },
   {
+    id: "persimmon",
+    reason: "initial",
+    receivedOn: "2026-12-07",
+    assignedTo: "ike",
+    subject: PERSIMMON,
+    shows: "A hospital with two licenses, and a name on the exclusion list among its staff.",
+    papers: [
+      p.ownership({ key: "persimmon/ownership", receivedOn: "2026-12-07" }, { name: PERSIMMON.name, signedOn: "2026-12-03", owners: PERSIMMON.owners, officer: "Judith Albrecht, Chief Executive Officer" }),
+      p.facilityLicense({ key: "persimmon/license", receivedOn: "2026-12-07", target: "persimmon" }, { name: PERSIMMON.name, number: "HO-DEMO-0127", expires: "2027-06-30", type: "General medical surgical hospital" }),
+      p.facilityLicense({ key: "persimmon/surgery-license", receivedOn: "2026-12-07", target: "coweta" }, { name: PERSIMMON.name, number: "AS-DEMO-0412", expires: "2027-06-30", type: "Ambulatory surgical center" }),
+      p.medicareAgreement({ key: "persimmon/medicare", receivedOn: "2026-12-07" }, { name: PERSIMMON.name, ccn: "37-DEMO-14", from: "2009-07-01" }),
+      p.accreditation({ key: "persimmon/accreditation", receivedOn: "2026-12-07" }, { name: PERSIMMON.name, body: "The Joint Commission", ends: "2028-04-16", program: "Hospital" }),
+      p.insurance({ key: "persimmon/insurance", receivedOn: "2026-12-07" }, { name: PERSIMMON.name, carrier: "Prairie States Mutual", policy: "HL-20931", starts: "2026-07-01", ends: "2027-07-01" }),
+    ],
+    held: [],
+    checkedOn: "2026-12-14",
+    leaveUnreviewed: [],
+  },
+  {
     id: "arden",
     reason: "initial",
     receivedOn: "2026-12-18",
@@ -453,5 +573,10 @@ Renata Kessler-Boyd, MD`,
     leaveUnreviewed: ["license:tribal", "malpractice_cover:tribal"],
   },
 ];
+
+for (const organization of [PERSIMMON, COTTONWOOD]) {
+  const known = new Set([...CASES, ...MEMBERS].map((entry) => entry.subject.npi));
+  organization.staff = [...new Map(ROSTERS[organization.id].map(({ npi, name }) => [npi, { id: npi, name, own: known.has(npi), leftOn: null }])).values()].sort((a, b) => (a.name < b.name ? -1 : 1));
+}
 
 export const ALL_PAPERS: Paper[] = CASES.flatMap((c) => [...c.papers, ...c.held.map((h) => h.paper)]);

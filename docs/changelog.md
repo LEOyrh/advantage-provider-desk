@@ -2,6 +2,24 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.14.0
+
+December 23, 2026
+
+**Added**
+
+- **[Hospitals and medical groups](product/organizations.md) have a roster.** You see everybody who works there and who may see members, and why the others may not.
+- Paste the new list a group sends. The app shows who is new, who left and what changed, before anything does. One row it cannot read stops the whole list.
+- New staff are looked up on the federal exclusion list in the same step. A match opens a file, and that person may not see members until somebody has compared the numbers.
+- Recruiters see the doctors on a roster who have never applied, with a button to invite them.
+- A sample hospital with two buildings, and a sample medical group with a list to try.
+
+**Changed**
+
+- [A medical group is its people](decisions.md#19-a-medical-group-is-its-people). It is not asked for a facility license. Each of its doctors has a file.
+- The network page keeps organizations apart from people.
+- A signed file reads the staff as they were on the day it was signed.
+
 ## 0.13.0
 
 December 23, 2026

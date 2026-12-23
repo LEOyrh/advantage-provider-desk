@@ -102,6 +102,58 @@ const BREAKS: Break[] = [
     ["let a reader answer twice about one scan", "create unique index on page_answer (workspace_id, read_id, step) where step <> 'person';\n", ""],
     ["forget what a desk has spent on scans once it is gone", "workspace_id uuid references workspace on delete set null", "workspace_id uuid references workspace on delete cascade"],
   ]),
+  ...inFile("src/domain/roster.ts", [
+    ["let hospital staff who are in the directory go without a review", 'worksAs === "independent" || (worksAs === "hospital" && listed)', 'worksAs === "independent"'],
+    ["let someone the plan turned down come back as supervised staff", "if (known?.outSince) return {", "if (known?.outSince && needsReview) return {"],
+    ["let a member of the network see patients while their name is on the exclusion list", "if (held) return {", "if (held && !known?.since) return {"],
+    ["look at only one of two jobs", "mine.some(needsOwnReview)", "needsOwnReview(mine[0])"],
+    ["take over the rows that can be read and forget the others", "problems.length > 0 ? { rows: [], problems } : { rows, problems }", "{ rows, problems }"],
+    ["take a physician for somebody who needs no review", 'worksAs === "supervised" && /^(MD|DO)$/i.test(profession)', "false"],
+    ["take hospital staff at a clinic", 'worksAs === "hospital" && !organization.hospital', "false"],
+    ["guess whether hospital staff are in the directory", 'listed === null && worksAs === "hospital"', "false"],
+    ["take a list with Social Security numbers", "if (hasSsn(line)) return", "if (false) return"],
+    ["repeat what stands where the NPI number should be", "and this one has ${npi.replace(/\\D/g, \"\").length}.", "and this is ${cell(\"npi\")}."],
+    ["take everybody off the roster who is not among the changes", "const left = whole ?", "const left = true ?"],
+    ["say nothing when a number belongs to someone else", "if (known && ![known.name", "if (false && ![known.name"],
+    ["say nothing when most of a roster would be gone", "if (left.length > 1 && left.length * 2 > current.size)", "if (false)"],
+    ["take one list for another", "sha256([organizationId, roster.filter((l) => l.endedOn === null).map((l) => l.id).sort(), comparison])", "sha256([organizationId])"],
+  ]),
+  ...inFile("src/server/rosters.ts", [
+    ["let anyone update a roster", 'onDesk(ctx, "update a roster", COORDINATOR,', 'onDesk(ctx, "update a roster", [ctx.person.role],'],
+    ["update a roster that changed after someone looked", "must(mark === input.mark,", "must(true,"],
+    ["update a roster without anyone looking at the notes", "must(comparison.look.length === 0 || input.looked,", "must(true,"],
+    ["wait for the monthly check to look at new staff", "const found = await screen(", "const found = null && await screen("],
+    ["hold nobody back before the numbers are compared", 'f.resolution?.outcome !== "not_the_same_person"', 'f.resolution?.outcome === "same_person"'],
+    ["keep it from recruiting that a new doctor has to apply", "if (fresh.length === 0) return;", "return;"],
+    ["show the people to invite to those who do not recruit", "if (!mayInvite(person.role)) return [];", ""],
+  ]),
+  ...inFile("src/domain/evaluate.ts", [
+    ["hold a former employee against a hospital for good", "if (!line.gone && line.findings", "if (line.findings"],
+    ["read a signed file by who works there today", "file.decision?.evidence.record ?? file.record", "file.record"],
+    ["leave the staff out of a hospital's file", ' || (reason !== "monitoring" && !s.own && s.leftOn === null)', ""],
+  ]),
+  ...inFile("src/domain/monitor.ts", [
+    ["say nothing when a place takes an excluded person back", ' && f.resolution.outcome !== "same_person"', ""],
+    ["forget the people on a roster in the monthly check", "return [...rest, ...staff];", "return rest;"],
+  ]),
+  ...inFile("src/domain/policy.ts", [["ask a medical group for a facility license", "!(requirement.facilitiesOnly &&", "!(false &&"]]),
+  ...inFile("src/db/load.ts", [["take someone who came back for gone", "case when bool_or(r.ended_on is null) then null", "case when false then null"]]),
+  ...inFile("src/components/roster.tsx", [["say that staff may see members at a hospital that is not in the network", "{open ? ", "{true ? "]]),
+  ...inFile("src/app/(desk)/network/[id]/roster/page.tsx", [["open the roster form to every role", "if (!mayUpdateRoster(person.role)) redirect(", "if (false) redirect("]]),
+  ...inFile("db/migrations/013_roster.sql", [
+    ["take a decision with no evidence in it", "if jsonb_typeof(new.evidence -> 'lines') is distinct from 'array' or", "if false and"],
+    ["let the medical director sign a file that is not clean, in the database", "if new.route = 'medical_director' and", "if false and"],
+    ["approve a file with a line open, in the database", "line ->> 'state' is distinct from 'done'", "false"],
+    ["approve someone confirmed on an exclusion list, in the database", "r.case_id = new.case_id and r.outcome = 'same_person'", "false"],
+    ["approve a place while an excluded person still works at one of its clinics", "l.ended_on is not null and l.ended_on <= new.decided_on", "l.ended_on <= new.decided_on"],
+    ["approve a place before an excluded person has left", "l.ended_on is not null and l.ended_on <= new.decided_on", "l.ended_on is not null"],
+    ["list a physician as supervised, in the database", "check (works_as <> 'supervised' or upper(profession) not in ('MD', 'DO'))", "check (true)"],
+    ["list hospital staff at a clinic, in the database", "(new.works_as <> 'hospital' or facility_type = 'Hospital')", "true"],
+    ["list one person twice at one place", "create unique index one_line_at_a_time", "create index one_line_at_a_time"],
+    ["rewrite a line of a roster", "to_jsonb(new) - 'ended_on' - 'ended_why' is distinct from to_jsonb(old) - 'ended_on' - 'ended_why'", "false"],
+    ["end a line of a roster twice", "if old.ended_on is not null or", "if"],
+    ["remove a line of a roster", "raise exception 'a line of a roster is ended, never removed' using errcode = 'restrict_violation';", "return old;"],
+  ]),
   ...inFile("src/domain/lesson.ts", [
     ["take a note to the AI that gives away the answer", "if (told) return", "if (false) return"],
     ["take a note to the AI with a long number", 'if (/\\d[\\d\\s-]{3,}\\d/.test(note)) return "Leave out long numbers. Write where to look.";', ""],
@@ -558,10 +610,6 @@ const BREAKS: Break[] = [
     ["wave a name match through as explained", "finding_id not like '%/possible_match' or outcome", "true or outcome"],
   ]),
   ...inFile("db/migrations/003_decision_evidence.sql", [
-    ["take a decision with no evidence in it", "if jsonb_typeof(new.evidence -> 'lines') is distinct from 'array' or", "if false and"],
-    ["let the medical director sign a file that is not clean, in the database", "if new.route = 'medical_director' and", "if false and"],
-    ["approve a file with a line open, in the database", "line ->> 'state' is distinct from 'done'", "false"],
-    ["approve someone confirmed on an exclusion list, in the database", "case_id = new.case_id and outcome = 'same_person'", "false"],
     ["take an empty identity check", "check (identity_check is null or length(trim(identity_check)) >= 10)", "check (true)"],
     ["empty a whole table of evidence", "for each statement execute function credentialing.keep_history()", "for each statement when (false) execute function credentialing.keep_history()"],
   ]),
@@ -823,6 +871,7 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
+const ROSTERS = ["roster", "rosters"];
 const RULES = ["application", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
 const REMEDY = ["remedy", "problem-pages"];
 const DATABASE = ["actions", "commands", "monthly"];
@@ -833,8 +882,8 @@ const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const SCANS = ["page", "scans", "lessons"];
-const PARTS = [SCANS, REMEDY, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
-const first = (file: string) => (/scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [SCANS, REMEDY, ROSTERS, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
+const first = (file: string) => (/roster/.test(file) ? ROSTERS : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

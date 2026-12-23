@@ -19,8 +19,9 @@ Everyone has a **Notices** button at the top of the page, with a number on it wh
 | A coordinator asks a colleague | The colleague, with the date | Yes |
 | The colleague answers | Whoever asked | |
 | The answer is late | The colleague, whoever asked, and compliance | Yes |
-| The monthly check finds something | Compliance, the medical directors, and the coordinator responsible | Yes |
+| The monthly check or a new roster finds something | Compliance, the medical directors, and the coordinator responsible | Yes |
 | Someone who was invited sends their application, or it is decided | Whoever invited them. [Never how it was decided](../product/recruiting.md#what-you-do-not-see) | |
+| A new roster has doctors who never applied | Everyone who recruits | |
 | An email could not be sent | The coordinator responsible: "Call them" | |
 
 The applicant's notice says that there is a decision, and not which one. A decline comes from the plan, in writing, with its reasons.

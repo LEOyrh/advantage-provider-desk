@@ -53,6 +53,10 @@ The list has three groups, and the first one is the work for today.
 
 You also get a [notice](../architecture/notifications.md) when someone you invited sends their application, and when it is decided.
 
+## People on a roster
+
+When a hospital or medical group [sends its list](organizations.md), some of the doctors on it have never applied. They are on your page under **On a roster, never invited**, with where they work and a button. You get a notice when a new list brings more of them.
+
 ## What you do not see
 
 **Never an answer.** The list says which part comes next: number, details, place, work history, questions, signature. For the yes-or-no questions it does not say which one. If someone stops at the question about felonies, that alone says something about them. The database has no column where an answer could go, and refuses the name of a question.

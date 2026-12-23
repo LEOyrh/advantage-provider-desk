@@ -15,6 +15,7 @@ import type {
 import { addDays, dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
 import type { Notice } from "@/domain/notices";
+import type { WorksAs } from "@/domain/roster";
 import type { Invited } from "@/seed/world";
 import type { Db, Row } from "./client";
 
@@ -22,7 +23,7 @@ import type { Db, Row } from "./client";
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step" | "escalation" | "escalation_reply";
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step" | "escalation" | "escalation_reply" | "roster_line";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
@@ -58,6 +59,20 @@ export const providerLocationRows = (ws: string, s: Subject): Row[] =>
 
 export const ownerRows = (ws: string, s: Subject): Row[] =>
   s.kind === "organization" ? s.owners.map((o) => ({ workspace_id: ws, provider_id: s.id, id: o.id, name: o.name, share: o.share })) : [];
+
+export const rosterRow = (ws: string, organizationId: string, addedBy: string, l: { npi: string; name: string; profession: string; locationId: string; worksAs: WorksAs; listed: boolean; startedOn: string }): Row => ({
+  workspace_id: ws,
+  id: randomUUID(),
+  organization_id: organizationId,
+  npi: l.npi,
+  name: l.name,
+  profession: l.profession,
+  location_id: l.locationId,
+  works_as: l.worksAs,
+  listed: l.listed,
+  started_on: l.startedOn,
+  added_by: addedBy,
+});
 
 export const caseRow = (ws: string, r: CaseRecord): Row => ({
   workspace_id: ws,

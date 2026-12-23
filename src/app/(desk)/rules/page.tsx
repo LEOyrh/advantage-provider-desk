@@ -35,7 +35,7 @@ export default async function RulesPage() {
       </div>
 
       <RuleTable title="For each practitioner" track="practitioner" />
-      <RuleTable title="For each facility" track="organization" />
+      <RuleTable title="For each organization" track="organization" />
 
       <h2 className="mt-12">What sends a file to the committee</h2>
       <ul className="mt-3 max-w-[66ch] list-disc space-y-1 pl-5">
@@ -85,8 +85,9 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
               <tr key={r.id} className="border-b border-line align-top last:border-0">
                 <th scope="row" className="w-72 px-4 py-3 font-normal">
                   <strong>{r.title}</strong>
-                  {r.per !== "subject" && <span className="text-soft"> for each {r.per}</span>}
+                  {(r.per === "location" || r.per === "owner") && <span className="text-soft"> for each {r.per}</span>}
                   <span className="block text-soft">{r.asks}</span>
+                  {r.facilitiesOnly && <span className="block">Not for a medical group.</span>}
                   {r.only === "initial" && <span className="block">First application only.</span>}
                   {r.only === "recredentialing" && <span className="block">Three-year review only.</span>}
                 </th>

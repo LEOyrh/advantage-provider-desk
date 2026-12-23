@@ -13,7 +13,7 @@ export interface Question {
   source: SourceId;
   requirementId: string;
   subject: Subject;
-  /** A location or owner, when the question is about one. */
+  /** A location, an owner or someone on the roster, when the question is about one. */
   target: string | null;
   /** How many times this has been asked before. */
   attempt: number;
@@ -23,7 +23,7 @@ export interface Question {
 export type Reply = { outcome: "answered"; answer: SourceAnswer } | { outcome: "down" };
 
 export function ask(question: Question): Reply {
-  const about = question.requirementId === "owner_exclusion" ? question.target! : question.subject.id;
+  const about = ["owner_exclusion", "staff_exclusion"].includes(question.requirementId) ? question.target! : question.subject.id;
   const special = SPECIAL[`${about}/${question.source}`]?.(question);
   return special ?? { outcome: "answered", answer: ordinaryAnswer(question) };
 }
@@ -69,6 +69,23 @@ const SPECIAL: Record<string, (question: Question) => Reply | null> = {
     answer: {
       found: true,
       matches: [{ name: "Victor Stroud", text: "Listed in Oklahoma, excluded in 2021 for false billing at a home health agency." }],
+    },
+  }),
+
+  // On the staff of the hospital. The list means someone else.
+  "1990000177/oig_exclusions": () => ({
+    outcome: "answered",
+    answer: {
+      found: true,
+      matches: [{ name: "Leon Mabry", text: "Listed in Arkansas, a nurse aide born in 1991, excluded in 2019 after a conviction for patient abuse." }],
+    },
+  }),
+  // On the list the medical group sends in the demo. Here the list means the same person.
+  "1990000219/oig_exclusions": () => ({
+    outcome: "answered",
+    answer: {
+      found: true,
+      matches: [{ name: "Carla Dunmore", text: "Listed in Oklahoma, a nurse, excluded in 2024 when her license was revoked." }],
     },
   }),
 
@@ -138,7 +155,7 @@ const PAPER_KINDS: Record<string, string> = {
 function paperFor(source: SourceId, requirementId: string, subjectId: string, target: string | null) {
   if (!CASES.some((c) => c.id === subjectId)) return undefined;
   const papers = ALL_PAPERS.filter((paper) => paper.key.startsWith(`${subjectId}/`) && paper.kind === PAPER_KINDS[requirementId]);
-  if (requirementId !== "license") return papers[0];
+  if (requirementId !== "license") return papers.find((paper) => paper.target === target) ?? papers[0];
   const state = source === "tx_medical_board" ? "TX" : "OK";
   return papers.find((paper) => paper.truth.license_state === state && (paper.target === null || paper.target === target));
 }

@@ -11,11 +11,11 @@ import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest, hasToStayOut } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
-import { monthlyQuestions, newToFile, readMonth, sayHit } from "@/domain/monitor";
+import { monthlyQuestions, newToFile, readMonth, sayHit, type MonthlyQuestion } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
-import type { CaseFile, Escalation, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
+import type { CaseFile, Escalation, Outcome, Person, Role, SourceAnswer, SourceCheck, Subject } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
@@ -515,6 +515,60 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
   return { result, answer: result.ok ? answer : null };
 };
 
+interface Look {
+  subject: Subject;
+  /** Their files, open and closed. */
+  theirs: CaseFile[];
+  questions: MonthlyQuestion[];
+  people: Person[];
+  /** What made us ask, for the log. */
+  because: "the monthly check" | "a new roster";
+}
+
+/**
+ * Asks about a provider between two full reviews. Anything new goes onto the file that is open, or opens one. Whoever
+ * calls this holds the desk and its files.
+ */
+export async function takeIn(tx: Db, ctx: Context, { subject, theirs, questions, people, because }: Look): Promise<MonitoringResult> {
+  const ws = ctx.workspaceId;
+  const today = dayIn(ctx.now);
+  const checks = questions.map((q): SourceCheck => {
+    const reply = ask({ ...q, subject, attempt: 0, on: today });
+    return {
+      id: randomUUID(),
+      requirementId: q.requirementId,
+      target: q.target,
+      source: q.source,
+      outcome: reply.outcome,
+      answer: reply.outcome === "answered" ? reply.answer : null,
+      checkedOn: today,
+      method: "automatic",
+      reference: null,
+      checkedBy: ctx.person.id,
+    };
+  });
+  const { fresh, cleared } = readMonth(subject, checks, theirs, today);
+  const found = [...new Set(fresh.map((hit) => hit.check))];
+  const open = theirs.find((f) => !f.decision);
+
+  // Two files on one day is rare, and possible when the first one is decided at once.
+  const taken = theirs.filter((f) => f.record.id.startsWith(`${subject.id}-${today}`)).length;
+  const caseId = open?.record.id ?? `${subject.id}-${today}${taken > 0 ? `-${taken + 1}` : ""}`;
+  const add = open ? newToFile(found, evaluate(open, today)) : found;
+  if (add.length > 0) {
+    if (!open) await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
+    await insert(tx, "source_check", add.map((check) => rows.checkRow(ws, caseId, check)));
+    const what = fresh.filter((hit) => add.includes(hit.check)).map(sayHit).join(" ");
+    const Because = because[0].toUpperCase() + because.slice(1);
+    await insert(tx, "audit_event", [
+      rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? `${Because} added to this file` : `Opened a file because of ${because}`}: ${what}` }),
+    ]);
+    const told = new Set([open?.record.assignedTo ?? "nora", ...people.filter((p) => ["compliance", "medical_director"].includes(p.role)).map((p) => p.id)]);
+    await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `${Because} found something new about ${subject.name}.` })), ctx.now);
+  }
+  return { providerId: subject.id, asked: checks.length, hits: fresh.map(sayHit), knownHits: cleared.map(sayHit), caseId: fresh.length > 0 ? caseId : null };
+}
+
 /**
  * Asks the monthly lists and boards about everyone in the network. Anything new goes onto the provider's open file, or
  * opens one. It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
@@ -536,44 +590,7 @@ export const runMonthly = (ctx: Context) =>
         const subject = subjects.get(member.providerId)!;
         const theirs = files.filter((f) => f.record.subject.id === subject.id);
         const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1) ?? null;
-        const checks = monthlyQuestions(subject, review && evaluate(review, today)).map((q): SourceCheck => {
-          const reply = ask({ ...q, subject, attempt: 0, on: today });
-          return {
-            id: randomUUID(),
-            requirementId: q.requirementId,
-            target: q.target,
-            source: q.source,
-            outcome: reply.outcome,
-            answer: reply.outcome === "answered" ? reply.answer : null,
-            checkedOn: today,
-            method: "automatic",
-            reference: null,
-            checkedBy: ctx.person.id,
-          };
-        });
-        const { fresh, cleared } = readMonth(subject, checks, theirs, today);
-        const found = [...new Set(fresh.map((hit) => hit.check))];
-        const open = theirs.find((f) => !f.decision);
-
-        const caseId = open?.record.id ?? `${subject.id}-${today}`;
-        const add = open ? newToFile(found, evaluate(open, today)) : found;
-        if (add.length > 0) {
-          if (!open) await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
-          await insert(tx, "source_check", add.map((check) => rows.checkRow(ws, caseId, check)));
-          const what = fresh.filter((hit) => add.includes(hit.check)).map(sayHit).join(" ");
-          await insert(tx, "audit_event", [
-            rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? "The monthly check added to this file" : "Opened a file because of the monthly check"}: ${what}` }),
-          ]);
-          const told = new Set([open?.record.assignedTo ?? "nora", ...people.filter((p) => ["compliance", "medical_director"].includes(p.role)).map((p) => p.id)]);
-          await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `The monthly check found something new about ${subject.name}.` })), ctx.now);
-        }
-        results.push({
-          providerId: subject.id,
-          asked: checks.length,
-          hits: fresh.map(sayHit),
-          knownHits: cleared.map(sayHit),
-          caseId: fresh.length > 0 ? caseId : null,
-        });
+        results.push(await takeIn(tx, ctx, { subject, theirs, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "the monthly check" }));
       }
 
       const questions = results.reduce((sum, r) => sum + r.asked, 0);

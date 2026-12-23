@@ -32,7 +32,7 @@ export interface Requirement {
   title: string;
   asks: string;
   track: Subject["kind"];
-  per: "subject" | "location" | "owner";
+  per: "subject" | "location" | "owner" | "staff";
   shape: Shape;
   /** Documents that can supply the applicant's side, best first. Empty when nothing is needed from them. */
   documents: DocumentKind[];
@@ -41,6 +41,8 @@ export interface Requirement {
   source: ((subject: Subject, state: string) => SourceId) | null;
   /** How old the proof may be on the day of the decision. */
   maxAgeDays: number | null;
+  /** Not for a medical group. The plan reviews its people instead. */
+  facilitiesOnly?: boolean;
   /** Leave out to apply to both a first application and a later full review. */
   only?: "initial" | "recredentialing";
   /** Checked again every month after approval. */
@@ -51,7 +53,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
-export const RULES_VERSION = "2026-12-23";
+export const RULES_VERSION = "2026-12-23.2";
 
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
@@ -383,6 +385,7 @@ export const REQUIREMENTS: Requirement[] = [
     title: "State facility license",
     asks: "Licensed by the Oklahoma State Department of Health.",
     track: "organization",
+    facilitiesOnly: true,
     per: "location",
     shape: "credential",
     documents: ["facility_license"],
@@ -397,6 +400,7 @@ export const REQUIREMENTS: Requirement[] = [
     title: "Medicare provider agreement",
     asks: "Home health agencies, hospitals and nursing facilities need one with CMS.",
     track: "organization",
+    facilitiesOnly: true,
     per: "subject",
     shape: "credential",
     documents: ["medicare_agreement"],
@@ -411,6 +415,7 @@ export const REQUIREMENTS: Requirement[] = [
     title: "Accreditation or inspection",
     asks: "Accredited, or passed a government survey in the last 36 months.",
     track: "organization",
+    facilitiesOnly: true,
     per: "subject",
     shape: "accreditation",
     documents: ["accreditation", "survey_report"],
@@ -482,7 +487,28 @@ export const REQUIREMENTS: Requirement[] = [
       { text: "Plans paid $72 million to providers missing from the Preclusion List, some because an excluded owner was not caught.", cite: "OIG data brief A-02-24-01013, Sept 2026", strength: "Plan choice" },
     ],
   },
+  {
+    id: "staff_exclusion",
+    title: "Exclusion list, each person on the roster",
+    asks: "Nobody who works there is excluded. Whoever has a file of their own is checked there.",
+    track: "organization",
+    per: "staff",
+    shape: "list",
+    documents: [],
+    fields: [],
+    source: from("oig_exclusions"),
+    maxAgeDays: 30,
+    monthly: true,
+    rules: [{ text: "No contract with an organization that employs an excluded person to give care.", cite: "42 CFR 422.204(b)(4), 422.752(a)(8)", strength: "Federal" }, MONTHLY],
+  },
 ];
+
+export const HOSPITAL = "Hospital";
+/** Not a facility: federal rules ask the plan to review each of its people (42 CFR 422.204(b)(2)). */
+export const MEDICAL_GROUP = "Medical group";
+
+export const isFor = (requirement: Requirement, subject: Subject) =>
+  requirement.track === subject.kind && !(requirement.facilitiesOnly && subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP);
 
 export const SOURCE_NAMES: Record<SourceId, string> = {
   nppes: "NPI registry (NPPES)",

@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
-import { FindForm, InviteButton, NewLink } from "@/components/invite";
+import { FindForm, FromRosters, InviteButton, NewLink } from "@/components/invite";
 import { dayIn } from "@/domain/dates";
 import { PARTS, ago, standing, withLetters, type Invitation, type Part, type Standing } from "@/domain/invitation";
 import { loadInvitations } from "@/server/invitations";
+import { loadUninvited } from "@/server/rosters";
 import { getRecruitingSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Invitations" };
@@ -18,7 +19,8 @@ export default async function Invitations() {
   const session = await getRecruitingSession();
   // People act in real time, on the made-up days of the demo too.
   const today = dayIn(new Date());
-  const all = (await loadInvitations(session)).map((invitation) => ({ invitation, state: standing(invitation, today) }));
+  const [invitations, uninvited] = await Promise.all([loadInvitations(session), loadUninvited(session)]);
+  const all = invitations.map((invitation) => ({ invitation, state: standing(invitation, today) }));
   return (
     <>
       <h1>Invitations</h1>
@@ -33,6 +35,7 @@ export default async function Invitations() {
               <InviteButton label="Invite a made-up doctor" />
             </div>
           </section>
+          <FromRosters people={uninvited} />
           {GROUPS.map(([group, title, about]) => {
             const people = all.filter((one) => one.state.group === group);
             if (people.length === 0) return null;

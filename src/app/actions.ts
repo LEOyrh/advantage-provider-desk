@@ -15,6 +15,7 @@ import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
 import { markRead } from "@/server/notices";
 import * as lessons from "@/server/lessons";
+import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
 import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
@@ -287,6 +288,22 @@ export async function newLink(_: LinkState, form: FormData): Promise<LinkState> 
   if (!input) return UNREADABLE as Extract<LinkState, { ok: false }>;
   const session = await getSession();
   return linkFor(session, invitations.renew(session, input.invitation));
+}
+
+/** A list of 500 people fits in this. */
+const list = typed.min(1).max(100_000);
+const wholeList = z.enum(["yes", "no"]);
+
+export async function compareList(_: rosters.Compared | null, form: FormData): Promise<rosters.Compared> {
+  const input = read(form, { organizationId: id, text: list, whole: wholeList });
+  if (!input) return { ok: false, problems: ["That list is empty or too long. It can have 500 people."] };
+  return rosters.compareList(await getSession(), input.organizationId, input.text, input.whole === "yes");
+}
+
+export async function takeList(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { organizationId: id, text: list, whole: wholeList, mark: short, looked: short });
+  if (!input) return UNREADABLE;
+  return finish(rosters.updateRoster(await getSession(), input.organizationId, { ...input, whole: input.whole === "yes", looked: input.looked === "yes" }));
 }
 
 export type RestrictedState = { result: Result; answer: SourceAnswer | null } | null;

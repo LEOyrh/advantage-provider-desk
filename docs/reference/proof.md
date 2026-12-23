@@ -20,6 +20,19 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | Checks are recent when the decision is made | CMS manual §60.3, NCQA | Most checks have a last day. After that they are done again. Insurance [does not yet](#not-done-yet) | `accept checks of any age` |
 | A tribal program's license exemption belongs to the job | 25 U.S.C. 1621t | It applies only where the program employs the person, and the committee decides | `stretch the tribal exemption to people it does not employ`, `keep the tribal exemption from the committee` |
 
+## Hospitals and medical groups
+
+[How it works](../product/organizations.md).
+
+| Rule | Source | What the app does | Broken to prove it |
+|---|---|---|---|
+| Each doctor in a group is reviewed | CMS manual §60.3 | Being on the list lets nobody see members. A physician cannot be listed as someone who needs no review | `take a physician for somebody who needs no review`, `list a physician as supervised, in the database`, `look at only one of two jobs` |
+| Hospital staff are reviewed if members can choose them | CMS manual §60.3 | The list has to say who is in the directory | `let hospital staff who are in the directory go without a review`, `guess whether hospital staff are in the directory` |
+| No contract with a place that employs an excluded person | 42 CFR 422.752(a)(8) | New staff are looked up in the same step, and everyone each month. The place cannot be approved while that person works there | `wait for the monthly check to look at new staff`, `forget the people on a roster in the monthly check`, `approve a place while an excluded person still works at one of its clinics` |
+| An excluded person who comes back is noticed | 42 CFR 422.752(a)(8) | A confirmed match is never taken as known | `say nothing when a place takes an excluded person back` |
+| A typing mistake takes nobody off a list | Practice | One row that cannot be read stops the whole list, and what looks odd needs a yes | `take over the rows that can be read and forget the others`, `say nothing when most of a roster would be gone`, `update a roster without anyone looking at the notes` |
+| You can see who worked where on any day | 42 CFR 422.504(d) | A line is ended, never edited or removed | `rewrite a line of a roster`, `remove a line of a roster` |
+
 ## The application
 
 [How it works](../product/applying.md).
