@@ -48,6 +48,8 @@ const SERIOUS = ["discipline_disclosed", "privileges_lost", "felony", "work_limi
 const BOXES = { felony: "felony", discipline: "discipline_disclosed", agencyAction: "agency_action" };
 const HARD = ["Suspended", "Revoked", "Probation", "down", "another name", "another name and number", "another number"];
 /** What somebody can explain in a letter. Written down here as well. */
+/** What a question is about. A new amount or another name in it is still the same question, and another yes or another change is not. */
+const subjectOf = (f: { kind: string; title: string; detail: string }) => (f.kind === "changed" || f.kind === "taken_back" ? `${f.title} ${f.detail}` : f.title);
 const TO_EXPLAIN = ["gap", "not_disclosed", "disclosed", "declared", "changed", "taken_back", "owner_gone", "mismatch", "low_cover"];
 const GOES_WRONG = {
   person: { license: HARD, identity: ["Deactivated"], dea: ["Revoked", "down"], board_certification: ["Revoked"], discipline: ["report"], claims_history: ["report"], exclusion: ["listed", "down"], preclusion: ["listed"] },
@@ -166,7 +168,7 @@ class Walk {
     for (const q of this.questions.filter((one) => one.id === file.record.id)) {
       const one = now.lines.find((each) => each.id === q.line);
       const open = one?.findings.filter((f) => !f.resolution) ?? [];
-      const shows = new Set(open.map((f) => `${f.title} ${f.detail}`));
+      const shows = new Set(open.map(subjectOf));
       // It is really gone when nothing on the line could hide it.
       if (open.every((f) => f.settledBy.length > 0)) for (const what of q.open) if (!shows.has(what)) q.open.delete(what);
       const newest = file.requests.filter((r) => r.requirementId === one?.requirement.id && r.target === one.target).at(-1);
@@ -286,7 +288,7 @@ class Walk {
       const result = await cmd.settleFinding(await this.at.as(this.coordinator, this.day), id, { findingId: f.id, fingerprint: f.fingerprint, outcome, reason: "We looked at it together with them.", identityCheck: "Compared the number online." });
       this.note(`${f.title}: ${outcome}${result.ok ? "" : `, refused: ${result.error}`}`);
       if (!result.ok) return;
-      for (const q of this.questions) if (q.id === id && q.line === f.lineId) q.open.delete(`${f.title} ${f.detail}`);
+      for (const q of this.questions) if (q.id === id && q.line === f.lineId) q.open.delete(subjectOf(f));
       if (isVictor) this.listed.add(VICTOR);
       if (f.kind === "owner_gone" && outcome === "explained") this.proven.add(f.title.replace(" is not an owner any more", ""));
       if (!friendly && this.chance(0.15)) return;
@@ -306,7 +308,7 @@ class Walk {
     for (const line of ok ? lines : []) {
       const open = line.findings.filter((f) => !f.resolution && TO_EXPLAIN.includes(f.kind));
       const request = requests.filter((r) => r.requirementId === line.requirement.id && r.target === line.target).at(-1)!.id;
-      this.questions.push({ id, line: line.id, request, on: this.day, about: open.map((f) => `${id} ${f.id}`), open: new Set(open.map((f) => `${f.title} ${f.detail}`)) });
+      this.questions.push({ id, line: line.id, request, on: this.day, about: open.map((f) => `${id} ${f.id}`), open: new Set(open.map(subjectOf)) });
     }
   }
   async askFor(id: string) {

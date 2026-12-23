@@ -6,9 +6,9 @@ import { ApplicantView } from "@/components/applicant";
 import { Evidence } from "@/components/evidence";
 import { routeWords } from "@/domain/describe";
 import { addDays } from "@/domain/dates";
-import { awaited, evaluate } from "@/domain/evaluate";
+import { awaited, evaluate, type Line } from "@/domain/evaluate";
 import { remindersOn } from "@/domain/notices";
-import { waysOut } from "@/domain/remedy";
+import { canRequest, waysOut } from "@/domain/remedy";
 import type { Known } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { applyAgain, confirmPassword } from "@/server/again";
@@ -217,6 +217,56 @@ describe("a request for a paper that nobody needs any more", () => {
     expect(await waiting()).toEqual([]);
     ok(await ask("Please tell us which number is right."));
     expect(await waiting()).toEqual(["Please tell us which number is right."]);
+  });
+
+  it("can be about something new after a letter, and never again about what the letter was for", async () => {
+    const at = await applied("person");
+    await at.papers(at.id, FIRST);
+    boardHas();
+    await at.check(at.id, FIRST);
+    const license = async () => (await at.state(at.id, FIRST)).lines.find((one) => one.requirement.id === "license")!;
+    const ask = async (what: string) => cmd.askApplicant(await at.as("nora", FIRST), at.id, [(await license()).id], what);
+    const step = async () => waysOut(await at.load(at.id), await license(), (id) => id).find((one) => one.way === "ask_applicant");
+    ok(await ask(NAMES));
+    ok(await cmd.writeLetter(await at.as(at.id, FIRST), at.id, "license", (await license()).target, LETTER));
+    expect(await ask(NAMES)).toMatchObject({ ok: false });
+    expect(await step()).toMatchObject({ stands: "done", note: "They sent a letter." });
+    boardHas(OTHER_NUMBER);
+    ok(await cmd.runChecks(await at.as("nora", FIRST), at.id, (await license()).id));
+    expect((await step())?.stands).not.toBe("done");
+    ok(await ask("Please tell us which number is right."));
+    expect((await at.load(at.id)).requests.at(-1)!.about).toEqual([expect.stringContaining("numbers differ")]);
+    expect(await ask("Please tell us which number is right.")).toMatchObject({ ok: false });
+  });
+
+  it.each(["person", "organization"] as const)("is not sent on a file of the monthly check, which has no page for them: %s", async (which) => {
+    const at = await approved(which);
+    const [what, who] = which === "person" ? ["license", "nora"] : ["facility_license", "ike"];
+    sources((q, usual) => (q.requirementId === what ? { ...usual, name: "Robin Q Somebody", status: "Probation" } : null));
+    await at.monthly("2027-02-01");
+    const file = (await at.files()).find((one) => one.record.reason === "monitoring")!;
+    const line: Line = (await at.state(file.record.id, "2027-02-01")).lines.find((one) => one.requirement.id === what)!;
+    expect([line.state, line.findings.map((f) => f.kind)]).toEqual(["settle", expect.arrayContaining(["mismatch"])]);
+    expect(canRequest(line, file)).toBe(false);
+    expect(await cmd.askApplicant(await at.as(who, "2027-02-01"), file.record.id, [line.id], NAMES)).toMatchObject({ ok: false, error: expect.stringContaining("no page") });
+    const steps = waysOut(file, line, (id) => id);
+    expect(steps.map((one) => one.way)).not.toContain("ask_applicant");
+    expect(steps.find((one) => one.way === "settle")).toMatchObject({ stands: "now", note: expect.stringContaining("Phone or write") });
+  });
+
+  it("is not on the page any more once the file is closed", async () => {
+    const at = await applied("person");
+    await at.papers(at.id, FIRST);
+    sources((q, usual) => (q.requirementId === "license" ? { ...usual, status: "Revoked" } : q.requirementId === "dea" ? { ...usual, name: "Robin Q Somebody" } : null));
+    await at.check(at.id, FIRST);
+    const dea = (await at.state(at.id, FIRST)).lines.find((one) => one.requirement.id === "dea")!;
+    ok(await cmd.askApplicant(await at.as("nora", FIRST), at.id, [dea.id], NAMES));
+    const page = async () => renderToStaticMarkup(createElement(ApplicantView, { file: await at.load(at.id), state: await at.state(at.id, "2026-12-29"), owned: true }));
+    expect(await page()).toContain(NAMES);
+    await at.settle(at.id, FIRST, "not_in_effect", "for_committee");
+    await at.decline(at.id, FIRST, "license");
+    expect(await page()).toContain("Your application was declined");
+    expect(await page()).not.toMatch(/Please tell us|Please send it by|Your letter/);
   });
 
   it("never gives its day to the signature that is due as well", async () => {

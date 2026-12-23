@@ -64,7 +64,7 @@ Asks for one or more things in a single message.
 |---|---|
 | Who | Coordinator |
 | Writes | An `applicant_request` for each line, due in 14 days |
-| Refused when | One was already asked for, is not something the applicant can send, or comes from the Data Bank |
+| Refused when | One was already asked for, is not something the applicant can send, or comes from the Data Bank. The monthly check opened the file, so the provider has no page for it |
 
 ### sendDocument
 

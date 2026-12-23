@@ -77,6 +77,9 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["you", { name: "Dana\nSigned: Somebody Else" }, "one line"],
   ["you", { name: "Dana\u2028Signed" }, "one line"],
   ["you", { name: "x".repeat(121) }, "at most 120"],
+  ["you", { name: "Reyes, Dana" }, "first name first"],
+  ["you", { name: "de la Cruz, Maria, Jr." }, "first name first"],
+  ["you", { name: "Dana Reyes, Ed.D." }, "leave out titles"],
   ["you", { name: "Dana 123-45-6789" }, "Social Security"],
   ["you", { otherName: "Dana Reed\nSigned: Dana" }, "one line"],
   ["you", { birthDate: "1984-02-30" }, "such a day"],
@@ -112,6 +115,7 @@ it.each<[StepId, Partial<Answers>, string]>([
 it.each<[StepId, Partial<Answers>]>([
   ["you", { birthDate: "2008-12-28" }],
   ["you", { name: "Søren O’Brien-Nuñez Jr." }],
+  ["you", { name: "Dana Reyes, Jr." }],
   ["work", { jobs: [{ from: "2026-12", to: "2026-12", place: "A clinic" }, { from: "2015-01", to: "2026-11", place: "A hospital" }] }],
   ["discipline", { discipline: "yes", disciplineNote: "Texas Medical Board, a reprimand in May 2022." }],
   ["discipline", { discipline: "yes", disciplineNote: "A late renewal. I paid a fine of $500 (10/2019)." }],
@@ -198,7 +202,8 @@ describe("the form that gets signed", () => {
     let accepted = 0;
     for (let i = 0; i < 4000; i += 1) {
       const odd = Array.from({ length: 1 + pick(5) }, () => PIECES[pick(PIECES.length)]).join(["", " "][pick(2)]);
-      const answers = tidy({ ...DANA, name: odd, jobs: [{ ...DANA.jobs[0], place: odd }, DANA.jobs[1]] }, TODAY);
+      // A comma belongs in a place, and not in a name.
+      const answers = tidy({ ...DANA, name: odd.replaceAll(",", " "), jobs: [{ ...DANA.jobs[0], place: odd }, DANA.jobs[1]] }, TODAY);
       if (openStep(answers, TODAY)) continue;
       accepted += 1;
       const page = printForm(formOf(answers, TODAY));

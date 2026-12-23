@@ -43,24 +43,24 @@ const PREFIXES = ["Mr.", "Mrs.", "Miss", "Ms.", "Dr."];
 const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV"];
 const among = (list: string[], word: string) => list.find((one) => plain(one) === plain(word));
 
-const TITLES = new Set("md do dds dmd dpm od dc np cnp crnp aprn fnp dnp pa rn lpn ma ms msn bsn phd psyd pharmd dpt pt ot mph mba facs facp faafp facog facc facep lcsw lpc lmft esq".split(" "));
-/** A capital and small letters is a name: somebody can be called Do, and nobody writes the title like that. */
-const isTitle = (word: string) => !/^\p{Lu}\p{Ll}+$/u.test(word) && TITLES.has(word.split("-")[0].replace(/[^a-z]/gi, "").toLowerCase());
+/** Only in capitals, because somebody can be called Do. */
+const TITLE = /^(?:M\.?D|D\.?O|(?:C|AP|F|D)?N\.?P|APRN|Ph\.?D)\.?$/;
 
+/** The application takes a name with the first name first, and behind a comma only Jr. and the like. Anything else there is a title. */
 function nameParts(name: string): NonNullable<DirectoryRecord["name"]> {
-  const [main = [], ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean)).filter((part) => part.length > 0);
-  // Behind a comma are titles, and at most Jr. is part of the name. Unless it is written as "de la Cruz, Maria, MD".
-  const [given = []] = rest;
-  const turned = given.length > 0 && !isTitle(given[0]) && !among(SUFFIXES, given[0]) && (main.length === 1 || /^\p{Lu}\p{Ll}/u.test(given[0]));
-  const family = main.filter((word) => !among(SUFFIXES, word)).join(" ");
-  const words = [...(turned ? [...given, family] : main), ...(turned ? [main, ...rest] : rest).flat().filter((word) => among(SUFFIXES, word))];
+  const [main, ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean));
+  const words = [...main, ...rest.flat().filter((word) => among(SUFFIXES, word))];
   const prefix = words.length > 2 ? among(PREFIXES, words[0]) : undefined;
   if (prefix) words.shift();
   const at = words.findIndex((word, i) => i > 1 && among(SUFFIXES, word));
   const suffix = at > 0 ? among(SUFFIXES, words[at]) : undefined;
   if (suffix) words.length = at;
-  const [first = "", last = ""] = [words[0], words.at(-1)];
-  return { ...(prefix && { prefix }), first, ...(words.length > 2 && { middle: words.slice(1, -1).join(" ") }), last, ...(suffix && { suffix }) };
+  if (words.length > 2 && TITLE.test(words.at(-1)!) && name !== name.toUpperCase()) words.pop();
+  // A last name can have several words. The first one in small letters begins it, as in "Maria de la Cruz".
+  const small = words.findIndex((word, i) => i > 0 && /^\p{Ll}[\p{Ll}'\u2019]/u.test(word));
+  const from = small > 0 && /^\p{Lu}/u.test(words[0]) ? small : words.length - 1;
+  const [first = "", middle, last] = [words[0], words.slice(1, from).join(" "), words.slice(from).join(" ")];
+  return { ...(prefix && { prefix }), first, ...(middle && { middle }), last, ...(suffix && { suffix }) };
 }
 
 /** One record for each provider, with every place where members can find them. */

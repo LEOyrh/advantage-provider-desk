@@ -281,6 +281,8 @@ export function withJobs(answers: Answers, jobs: Job[], today: string): Answers 
   return gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today)) ? next : { ...next, gapNote: "" };
 }
 
+/** "Reyes, Dana" or "Dana Reyes, MD". Nobody could tell later which part is the last name, and Medicare asks for each. */
+const TURNED = /,(?!\s*(?:jr|sr|ii|iii|iv)\.?\s*$)/i;
 const npiProblem = (npi: string) => (/^\d{10}$/.test(npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(npi) ? ` This has ${npi.length}.` : ""}`);
 
 /** What is wrong with a whole list, one thing at a time. */
@@ -319,7 +321,7 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
     case "barredNote":
       return a.barred === "yes" ? note(a.barredNote, "Say in a sentence who it was, for what, and when.") : null;
     case "name":
-      return line(a.name, "Write your full legal name.");
+      return line(a.name, "Write your full legal name.") ?? (TURNED.test(a.name) ? "Write your first name first, without a comma, and leave out titles such as MD." : null);
     case "otherName":
       return a.otherName.trim() ? line(a.otherName, "") : null;
     case "birthDate":

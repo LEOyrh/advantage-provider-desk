@@ -234,6 +234,14 @@ And the test that plays years by chance believed the app too much. It read each 
 
 GitHub had broken the safeguards of the third version in the meantime, and seven of them went unnoticed. One was a condition that seemed not to matter, and that is the one that had to come back. One test had a name that promised more than it did. The others needed a line or two each.
 
+**The fifth reader looked six times.** It began with eight small findings. After that, each look found something that our last fix had left open.
+
+- A question about a name also counted for the paper next to it, which nobody had read.
+- A question knew its problem by the place in the list. When another problem moved up, the question closed, and the page turned down the letter it had asked for.
+- We taught the public directory to turn "Reyes, Dana" around. It then published "Ed.D." as the first name of somebody who had written that title behind a comma.
+
+The last one was our third try at names, and each try had added cases. So we stopped. The application does not take a name like that any more, and the code for it is gone.
+
 **A break can be wrong too.** One of our breaks changed a function in the database that a later file replaces. So it broke nothing, and the tests were right not to notice. The script now refuses such a break.
 
 ## Other mistakes, and what caught them

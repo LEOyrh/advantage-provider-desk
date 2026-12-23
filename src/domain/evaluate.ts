@@ -583,11 +583,14 @@ export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>
 
 /**
  * Which problem this is, for a request that has to find it again months later. The number in an id says where a problem
- * stands, and that changes when another one comes or goes. What only new evidence can fix is there once on a line, and
- * its words have days in them, so there the id is right. A name that differs is the same question whatever name comes next.
+ * stands, and that changes when another one comes or goes. What only new evidence can fix is there once on a line, so there
+ * the id is right. The rest goes by its title: a name that differs, cover that is too low or a gap is the same question
+ * whatever name, amount or month comes next.
  */
-export const problemOf = (f: Finding) => (f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${f.kind === "mismatch" ? f.title : f.sameAs}` : f.id);
-const isAbout = (request: ApplicantRequest, finding: Finding) => !request.about || request.about.includes(problemOf(finding));
+export const problemOf = (f: Finding) => (f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${SEVERAL.includes(f.kind) ? f.sameAs : f.title}` : f.id);
+/** More than one of these can have the same title, and each is a question of its own. */
+const SEVERAL: FindingKind[] = ["changed", "taken_back", "owner_gone"];
+export const isAbout = (request: ApplicantRequest, finding: Finding) => !request.about || request.about.includes(problemOf(finding));
 /** Were they asked for all of this, or did some of it go wrong after that? */
 export const wasAskedFor = (request: ApplicantRequest | null, findings: Finding[]) => request !== null && findings.every((f) => isAbout(request, f));
 

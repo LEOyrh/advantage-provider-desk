@@ -224,6 +224,8 @@ describe("problems", () => {
     expect([waits(name, settled(number), name), waits(name, settled(name), number), waits(name, number)]).toEqual([true, false, false]);
     // The source has yet another name now. That is still the same question. Another yes on the form is not.
     expect(waits(name, shows("mismatch", "Names differ", "yet another"))).toBe(true);
+    // Neither is an amount that somebody has read again and written in another way.
+    expect(waits(shows("low_cover", "Cover is too low", "$500,000"), shows("low_cover", "Cover is too low", "500,000"))).toBe(true);
     expect(waits(shows("taken_back", "It was yes before", "felony"), shows("taken_back", "It was yes before", "drugs"))).toBe(false);
     // Somebody has read the paper by hand. Nobody needs a clear copy, whatever the source says.
     expect([waits(copy, down), waits(copy, copy)]).toEqual([false, true]);

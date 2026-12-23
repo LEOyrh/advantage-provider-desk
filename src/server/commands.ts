@@ -9,7 +9,7 @@ import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/dom
 import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
-import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
+import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
@@ -353,6 +353,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
   onFile(ctx, "ask the applicant for something", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const lines = [...new Set(lineIds)].map((id) => lineOf(state, id));
+    must(hasPage(file), "The provider has no page for this file, so nobody would see it. Phone or write to them.");
     must(lines.length > 0, "Choose what to ask for.");
     must(lines.every((line) => canRequest(line, file)), "One of these was already asked for, or is not something the applicant can send.");
     const text = safeText(message, 15, "The message");
@@ -360,7 +361,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
     await insert(
       tx,
       "applicant_request",
-      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn, about: questionOn(line).map(problemOf) })),
+      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn, about: questionOn(file, line).map(problemOf) })),
     );
     await log("asked_applicant", `Asked the applicant about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { lines: lines.map((line) => line.id), message: text, dueOn });
     return "Sent. The applicant can see it now.";

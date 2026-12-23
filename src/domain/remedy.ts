@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { canStillDecline } from "./decide";
-import { awaitedOn, hasKind, onlyTheirs, peopleWhoWorkedOn, unread, wasAskedFor, type Finding, type Line } from "./evaluate";
+import { awaitedOn, hasKind, isAbout, onlyTheirs, peopleWhoWorkedOn, unread, wasAskedFor, type Finding, type Line } from "./evaluate";
 import { isList, label } from "./fields";
 import { SOURCE_NAMES, TRIES } from "./policy";
 import type { ApplicantRequest, CaseFile, FindingKind, Person, Role } from "./types";
@@ -23,18 +23,28 @@ export interface Step {
 
 const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "changed", "taken_back", "owner_gone", "mismatch", "low_cover"];
 
+/** The monthly check opens a file about somebody who has not applied for anything. It has no page for them, so a question on it would reach nobody. */
+export const hasPage = (file: CaseFile) => file.record.reason !== "monitoring";
+
+/** They wrote a letter about this. One that came along from another file counts for everything on its line. */
+const isExplained = (file: CaseFile, line: Line, f: Finding) =>
+  line.letters.some((letter) => {
+    const request = file.requests.find((r) => r.id === letter.requestId);
+    return !request || isAbout(request, f);
+  });
+
 /**
  * What a request on this line is about if it is sent now: what they can explain, a copy nobody can read, or what only they
  * can send. A question about a name is not one about the paper next to it, which the plan may have and not have read.
  */
-export function questionOn(line: Line): Finding[] {
+export function questionOn(file: CaseFile, line: Line): Finding[] {
   const open = line.findings.filter((f) => !f.resolution);
-  if (line.state === "settle") return open.filter((f) => EXPLAINABLE.includes(f.kind));
+  if (line.state === "settle") return open.filter((f) => EXPLAINABLE.includes(f.kind) && !isExplained(file, line, f));
   return line.state === "read" ? open.filter((f) => f.kind === "unreadable") : onlyTheirs(line);
 }
 
 /** They were asked for all of this already. Once something else goes wrong, they can be asked again. */
-export const isWaiting = (file: CaseFile, line: Line) => wasAskedFor(awaitedOn(file, line), questionOn(line));
+export const isWaiting = (file: CaseFile, line: Line) => wasAskedFor(awaitedOn(file, line), questionOn(file, line));
 
 /** A letter helps where the rules let a person weigh what it says. It never takes the place of a document. */
 export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && line.findings.some((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
@@ -43,15 +53,17 @@ export const canExplain = (line: Line) => !line.requirement.restricted && ["sett
 export const takesLetter = ({ about }: ApplicantRequest, line: Line) => (about ? about.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) : canExplain(line));
 
 /**
- * Missing papers, papers nobody can read, and problems the applicant can explain. One request at a time for each line:
- * if what they send is not enough, ask again. Never a Data Bank result, which stays with the reviewers.
+ * Missing papers, papers nobody can read, and problems the applicant can explain and has not explained yet. One request at
+ * a time for each line: if a paper they send is not enough, ask again. Never a Data Bank result, which stays with the
+ * reviewers.
  */
 export const canRequest = (line: Line, file: CaseFile) =>
+  hasPage(file) &&
   !line.requirement.restricted &&
   !isWaiting(file, line) &&
   (line.state === "ask_applicant" ||
     line.state === "read" ||
-    (line.state === "settle" && line.letters.length === 0 && canExplain(line)));
+    (line.state === "settle" && questionOn(file, line).length > 0));
 
 /** Any open line, one question at a time. */
 export const canAskColleague = (line: Line) => !["done", "barred"].includes(line.state) && line.escalation === null;
@@ -122,8 +134,10 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
       add("repeat", open.some((f) => f.kind === "hands_differ") ? "Look again, because the two checks differ" : "Someone else does the same, without seeing the first answer");
     }
   } else if (open.length > 0) {
-    if (canExplain(line)) add("ask_applicant", "Ask the applicant to explain", line.letters.length > 0 ? "They sent a letter." : waits, line.letters.length > 0);
-    add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number, and say what you found" : "Decide what it means, and say why");
+    const told = line.letters.length > 0 && !request && !canRequest(line, file);
+    if (hasPage(file) && canExplain(line)) add("ask_applicant", "Ask the applicant to explain", told ? "They sent a letter." : waits, told);
+    const nobodyIsAsked = hasPage(file) ? null : "The provider has no page for this file. Phone or write to them if you need their side of it.";
+    add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number, and say what you found" : "Decide what it means, and say why", nobodyIsAsked);
     const latest = line.tries.at(-1);
     if (line.source) add("ask_source", `Ask the ${source} again, if it may have changed`, latest?.outcome === "down" ? `It did not answer on ${longDate(latest.checkedOn)}. What it said on ${longDate(line.check!.checkedOn)} still counts.` : null);
   }

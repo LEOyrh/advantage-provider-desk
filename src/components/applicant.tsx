@@ -35,7 +35,7 @@ interface Props {
 export function ApplicantView({ file, state, owned, since = { endedOn: null, appliedAgainOn: null }, again = null, review = null }: Props) {
   const { subject } = file.record;
   const place = (target: string | null) => subject.locations.find((l) => l.id === target)?.name;
-  const open = awaited(file, state);
+  const open = file.decision ? [] : awaited(file, state);
   // The day of another question is none for the signature, and neither is one from before the signature got too old.
   const form = formLine(state);
   const signBy = form?.state === "with_applicant" ? awaitedOn(file, form)!.dueOn : null;

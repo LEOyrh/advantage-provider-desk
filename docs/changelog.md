@@ -31,6 +31,8 @@ December 23, 2026. It went live together with 0.16.0.
 - The [file for Medicare](architecture/feed.md#the-public-directory) follows the final guide of September 2026, and no longer the draft. A hospital has its specialty in it, "Dr." and "Jr." stand where Medicare looks for them, and the check for ZIP codes wants five digits.
 - [Where the AI would run for a real plan](version-2/costs.md#where-the-model-runs) is Amazon Bedrock now, because of its health data agreement. The bill stays the same.
 - One visitor can store less: people on rosters count toward what a desk holds, starting over counts as one more copy for a day, and nobody applies more than five times.
+- The application wants the first name first, without a comma or a title. The file for Medicare has a place for each part of a name, and nobody could tell later which was which.
+- On a file that the monthly check opened, the app does not send the provider a question any more. They have no page for it, so nobody would have seen it.
 - Names are compared in one way everywhere. Two people whose names differ by one vowel sign, as in Hindi, are two people, and "Dr." in front makes nobody somebody else.
 - A roster takes no NPI number that can belong to a real person, and nobody at a hospital with such a number is looked up on the made-up list.
 
