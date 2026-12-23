@@ -38,7 +38,7 @@ npm test
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
 
-GitHub runs types, lint, tests and a production build on every pull request. It also breaks every safeguard on the list below, shared out over eight machines.
+GitHub runs types, lint, tests and a production build on every pull request. It also breaks every safeguard on the list below, shared out over twelve machines.
 
 ## Breaking things on purpose
 
