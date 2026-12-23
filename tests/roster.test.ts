@@ -348,7 +348,7 @@ describe("where somebody stands", () => {
 
 describe("what the rules make of it", () => {
   const { file } = buildCases().find(({ file }) => file.record.id === "persimmon")!;
-  const one = (id: string, name: string, change: Partial<Staff> = {}): Staff => ({ id, name, own: false, excluded: false, clearedOn: null, leftOn: null, ...change });
+  const one = (id: string, name: string, change: Partial<Staff> = {}): Staff => ({ id, name, own: false, excluded: false, confirmedOn: null, clearedOn: null, leftOn: null, ...change });
   const staffLines = (change: Partial<typeof file>, staff = PERSIMMON.staff) =>
     evaluate({ ...file, ...change, record: { ...file.record, ...change.record, subject: { ...PERSIMMON, staff } } }, DEMO_DATE).lines.filter((l) => l.requirement.id === "staff_exclusion");
 

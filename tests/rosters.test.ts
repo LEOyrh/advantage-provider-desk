@@ -112,7 +112,7 @@ describe("taking a list over", () => {
     ok(await update(`${HEAD}\n1990000193,Marisol Vega-Ortiz,RN,Riverside Family Clinic,supervised,no`, { whole: false }));
     const lines = (await loadRoster(db, ws, GROUP)).filter((l) => l.npi === "1990000193");
     expect(lines).toMatchObject([{ name: "Marisol Vega", endedWhy: "changed" }, { name: "Marisol Vega-Ortiz", startedOn: "2022-05-16", endedOn: null }]);
-    expect(await staff()).toContainEqual({ id: "1990000193", name: "Marisol Vega-Ortiz", own: false, excluded: false, clearedOn: null, leftOn: null });
+    expect(await staff()).toContainEqual({ id: "1990000193", name: "Marisol Vega-Ortiz", own: false, excluded: false, confirmedOn: null, clearedOn: null, leftOn: null });
   });
 
   it("refuses when the roster is another one than the one that was compared", async () => {

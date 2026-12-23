@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { daysBetween } from "./dates";
-import { evaluate, type Evaluation, type Finding } from "./evaluate";
+import { evaluate, stillRuledOut, type Evaluation, type Finding } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { REQUIREMENTS, isFor } from "./policy";
 import { confirmedOn } from "./stops";
@@ -72,7 +72,7 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
   const isKnown = ({ check, finding }: Hit) => {
     if (finding.kind !== "possible_match") return settled.some((r) => r.approved && r.sameAs === finding.sameAs);
     const last = confirmedOn(files, subject, check);
-    return settled.some((r) => r.outcome === "not_the_same_person" && r.sameAs === finding.sameAs && r.resolvedOn > last);
+    return settled.some((r) => r.outcome === "not_the_same_person" && r.sameAs === finding.sameAs && stillRuledOut(r.resolvedOn, last));
   };
   const hits = evaluate(month, today).lines.flatMap((line) => line.findings.map((finding) => ({ check: line.check!, finding })));
   return {

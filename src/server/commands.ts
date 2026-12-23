@@ -132,15 +132,12 @@ export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[
       });
       if (logged === 0) throw new Error("A change was made without a log line.");
       await tellNews(tx, ws, caseId, { file, state }, ctx.now);
-      // Someone who applies is no business of the directory and claims until there is a decision.
-      if (hold === "all" || (await isMember(tx, ws, file.record.subject.id))) await bringUpToDate(tx, ws, ctx.now, caseId);
+      // On every file. One about a hospital that is still applying can say something about a doctor who is in the network.
+      await bringUpToDate(tx, ws, ctx.now, caseId);
       return message;
     });
   });
 }
-
-const isMember = async (tx: Db, ws: string, providerId: string) =>
-  (await tx.query("select 1 from credentialing.membership where workspace_id = $1 and provider_id = $2", [ws, providerId])).length > 0;
 
 export const openFile = (file: CaseFile) => must(!file.decision, "This file is decided and closed.");
 

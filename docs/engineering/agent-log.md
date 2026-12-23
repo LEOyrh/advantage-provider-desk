@@ -173,6 +173,14 @@ That file had been part of hers for a few hours. Nobody had asked what becomes o
 
 The other findings were smaller. A name that came up at a group held no bills until the next monthly check, if the doctor had no file open. And when a group corrected somebody's first day, claims would have paid for days it had heard to be unpaid. The calendar in the roster test now knows corrections, and first days that are still to come.
 
+**The seventh reader got only the fixes of the sixth, and said no.** All 1,545 tests passed. A doctor was confirmed on the file of a group. While she waited for the committee, the list had a namesake, and a coordinator wrote down that it is somebody else. The committee took her back. When the group heard the same name again, her bills were held. This time no file opened, and no page had a question for anybody. She would have stayed on hold for good.
+
+Two rules answered one question: does it still count that somebody said "that is someone else"? The file said no, because it was said before she was back. The monthly check said yes, because it was said after she was confirmed. So the file held her, and the check that should have opened a file saw nothing to ask. The second rule was right. Now there is one function for it, and the file, the monthly check and claims all call it.
+
+We had a test for exactly this, and it wanted the wrong answer. It had been written from the code. And the short histories could not reach the place: six steps were too few to get there. Now some of them begin where the short ones end.
+
+It found two more. A name that came up on the file of a hospital that is still applying reached claims only with the next change on that desk. And a group could still get days paid that claims had heard to be unpaid, if it corrected the first day of somebody twice.
+
 **What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. What a test expects has to come from the rule, never from what the app says. And a rule about people has to be asked of every page that shows them: two pages had an answer about the same doctor, and they were not the same. When two tests know half a story each, nobody knows the whole one.
 
 ## Other mistakes, and what caught them
