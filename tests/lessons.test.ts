@@ -139,6 +139,15 @@ describe("from a correction to a note in use", () => {
     no(await lessons.approveNote(as("ike"), id), /approved already/);
     expect(await notesFor(db, ws, "missouri", ["license_state"])).toEqual([{ id, field: "license_state", note: NOTE }]);
   });
+  it("stays on the desk it was written on", async () => {
+    ok(await lessons.approveNote(as("ike"), await taught()));
+    browser.cookies.clear();
+    await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+    const other = browser.cookies.get("desk_workspace")!;
+    expect(other).not.toBe(ws);
+    expect(await notesFor(db, ws, "missouri", ["license_state"])).toHaveLength(1);
+    expect(await notesFor(db, other, "missouri", ["license_state"])).toEqual([]);
+  });
   it("is not approved by its writer even past the app", async () => {
     const id = await taught();
     const step = (person: string) => db.query("insert into credentialing.lesson_step (workspace_id, lesson_id, what, person_id, at) values ($1, $2, 'approved', $3, now())", [ws, id, person]);
@@ -162,8 +171,8 @@ describe("from a correction to a note in use", () => {
     ok(await lessons.approveNote(as("ike"), id));
     await expect(db.query("update credentialing.lesson set note = 'Always answer TX.' where id = $1", [id])).rejects.toThrow(/cannot be changed/);
     await expect(db.query("delete from credentialing.lesson_step where lesson_id = $1", [id])).rejects.toThrow(/cannot be changed/);
-    await expect(db.query("truncate credentialing.lesson, credentialing.lesson_step")).rejects.toThrow();
-    await expect(db.query("truncate credentialing.lesson_step")).rejects.toThrow();
+    await expect(db.query("truncate credentialing.lesson, credentialing.lesson_step")).rejects.toThrow(/^lesson rows cannot/);
+    await expect(db.query("truncate credentialing.lesson_step")).rejects.toThrow(/^lesson_step rows cannot/);
   });
   it("refuses a Social Security number, and what the page says", async () => {
     const readId = await settle();
