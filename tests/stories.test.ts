@@ -254,7 +254,7 @@ describe("a request for a paper that nobody needs any more", () => {
     ok(await ask("2027-12-21", "Please tell us what happened in Texas."));
   });
 
-  it.each(["wrote a letter about the first", "had the first one settled"])("can be about another action of a board, when they %s and then sign a form that reports a second one", async (how) => {
+  it.each(["wrote a letter about the first", "had the first one settled", "were asked about the first and said nothing"])("can be about another action of a board, when they %s and then sign a form that reports a second one", async (how) => {
     const at = await approved("person");
     const review = await at.review("2027-07-05");
     const discipline = async (day: string) => (await at.state(review, day)).lines.find((line) => line.requirement.id === "discipline")!;
@@ -265,7 +265,8 @@ describe("a request for a paper that nobody needs any more", () => {
     await at.check(review, day);
     expect(await open(day)).toEqual(["disclosed"]);
     ok(await cmd.askApplicant(await at.as("nora", day), review, [(await discipline(day)).id], "Please tell us about Kansas."));
-    ok(await cmd.writeLetter(await at.as(review, day), review, "discipline", (await discipline(day)).target, LETTER));
+    const write = async (on: string) => cmd.writeLetter(await at.as(review, on), review, "discipline", (await discipline(on)).target, LETTER);
+    if (!how.includes("said nothing")) ok(await write(day));
     if (how.includes("settled")) await at.settle(review, day, "disclosed", "for_committee");
     expect(await open(day)).toEqual(how.includes("settled") ? [] : ["disclosed"]);
     expect(canRequest(await discipline(day), await at.load(review))).toBe(false);
@@ -276,9 +277,12 @@ describe("a request for a paper that nobody needs any more", () => {
     await at.papers(review, late);
     await at.check(review, late);
     expect(await open(late)).toEqual(["disclosed"]);
+    // A letter that comes now is about the first one, and nobody waits for that any more.
+    if (how.includes("said nothing")) expect(await write(late)).toMatchObject({ ok: false });
     expect(canRequest(await discipline(late), await at.load(review))).toBe(true);
     ok(await cmd.askApplicant(await at.as("nora", late), review, [(await discipline(late)).id], "Please tell us about Texas."));
-    ok(await cmd.writeLetter(await at.as(review, late), review, "discipline", (await discipline(late)).target, LETTER));
+    expect(canRequest(await discipline(late), await at.load(review))).toBe(false);
+    ok(await write(late));
     expect(canRequest(await discipline(late), await at.load(review))).toBe(false);
   });
   it("can be about the number after they applied again, when the letter that came along is about the name", async () => {

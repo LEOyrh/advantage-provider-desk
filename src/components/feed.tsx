@@ -67,7 +67,8 @@ export function ListingForm({ subject, listing }: { subject: Subject; listing: L
         {several && (
           <label>
             Last name
-            <select name="lastName" defaultValue={names.find((one) => one === listing?.lastName) ?? names[0]} className="field mt-1 block">
+            <select name="lastName" defaultValue={names.find((one) => one === listing?.lastName) ?? ""} className="field mt-1 block">
+              <option value="">Nobody has said</option>
               {names.map((one) => (
                 <option key={one}>{one}</option>
               ))}

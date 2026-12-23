@@ -474,7 +474,9 @@ describe("the file for Medicare", () => {
     ["Dana Reyes", ["Reyes"]],
     ["Dr. Dana Q. Reyes Jr.", ["Reyes"]],
     ["Dana", []],
-    ["Dana Q", []],
+    ["Dana Q", ["Q"]],
+    ["John Smith V", ["V", "Smith V"]],
+    ["Ramesh K. S.", ["S."]],
     ["Maria de la Cruz", ["Cruz", "la Cruz", "de la Cruz"]],
     ["Jos\u00e9 Ortega y Gasset", ["Gasset", "Ortega y Gasset"]],
     ["Dr. Dana Van Reyes, III", ["Reyes", "Van Reyes"]],
@@ -489,7 +491,7 @@ describe("the file for Medicare", () => {
       expect(last).toBe(one);
       expect(name.replaceAll(",", "")).toContain([first, middle, last].filter(Boolean).join(" "));
     }
-    // What somebody said about an older name does not count for this one.
+    // What somebody said about another name does not count for this one.
     expect(asks("Fenwick")).toBe(all_.length > 1);
     expect(asksLastName({ ...entry, person: false, name, listing: entry.listing })).toBe(false);
     expect(directoryOf([{ entry: { ...entry, name, listing: { ...entry.listing, lastName: "Fenwick" } }, on: TODAY }])).toEqual(directoryOf([{ entry: { ...entry, name }, on: TODAY }]));

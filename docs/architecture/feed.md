@@ -109,7 +109,7 @@ They have the layout that plans use for plan year 2027, from [Medicare's guide o
 
 **Medicare's checks, before Medicare makes them.** It [publishes what it looks for](https://www.cms.gov/files/document/ma-provider-directory-testing-memo-05082026-final-pdf.pdf), with a code for each. The page runs those checks on your file and shows what is missing, with a form to put it right. The demo starts with one: P1012, nobody has said whether Colleen Rusk takes new patients.
 
-**A last name on its own.** Medicare wants the parts of a name apart, and the application has one box for it. No rule can split it: "Maria de la Cruz" and "Maria del Carmen Reyes" look alike to a program. So the page asks a person once if a name has more than two words, and offers every last name it could be. Until somebody answers, the file has the last word. An initial in the middle raises no question.
+**A last name on its own.** Medicare wants the parts of a name apart, and the application has one box for it. No rule can split it: "Maria de la Cruz" and "Maria del Carmen Reyes" look alike to a program. So the page asks a person once if a name has more than two words, and offers every last name it could be. Until somebody answers, the file has the last word, and the question stays. An initial in the middle raises none.
 
 ## What is made up, and what is missing
 

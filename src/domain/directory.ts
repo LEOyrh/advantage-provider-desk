@@ -55,7 +55,7 @@ function wordsOf(name: string) {
   return { prefix, words, suffix };
 }
 
-/** No last name starts with an initial. */
+/** No last name starts with an initial. At the end it can be all of it, or a number as in "John Smith V". */
 const INITIAL = /^\p{L}\.?$/u;
 
 /**
@@ -64,10 +64,10 @@ const INITIAL = /^\p{L}\.?$/u;
  */
 export const lastNames = (name: string): string[] => {
   const { words } = wordsOf(name);
-  return words.flatMap((word, i) => (i === 0 || INITIAL.test(word) ? [] : [words.slice(i).join(" ")])).reverse();
+  return words.flatMap((word, i) => (i === 0 || (INITIAL.test(word) && i < words.length - 1) ? [] : [words.slice(i).join(" ")])).reverse();
 };
 
-/** Nobody has said yet where the last name starts. An answer about an older name does not count for a new one. */
+/** Nobody has said yet where the last name starts. An answer counts for as long as the name ends with it. */
 export const asksLastName = ({ person, name, listing }: Pick<Entry, "person" | "name" | "listing">): boolean => {
   const all = lastNames(name);
   return person && all.length > 1 && !all.includes(listing.lastName ?? "");

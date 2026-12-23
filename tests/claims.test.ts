@@ -1068,6 +1068,10 @@ describe("on the pages", () => {
     expect(text(html)).toContain("For now the file has \u201cReyes\u201d.");
     expect([...html.matchAll(/<option[^>]*>([^<]*Reyes)<\/option>/g)].map(([, one]) => one)).toEqual(["Reyes", "Carmen Reyes", "del Carmen Reyes"]);
     expect(html.match(/name="lastName"/g)).toHaveLength(2);
+    // Whoever saves only a language has not answered it.
+    expect(html).toMatch(/<select name="lastName"[^>]*><option value="" selected="">Nobody has said<\/option>/);
+    ok((await actions.saveListing(null, form({ providerId: "hartwell", accepting: "yes", languages: "English, Spanish", sex: "Female", lastName: "" })))!);
+    expect(text(await show(FeedPage()))).toContain(asked);
     ok((await actions.saveListing(null, form({ providerId: "hartwell", accepting: "yes", languages: "English", sex: "Female", lastName: "Reyes" })))!);
     expect(text(await show(FeedPage()))).not.toContain(asked);
   });
