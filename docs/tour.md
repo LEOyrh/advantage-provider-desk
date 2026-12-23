@@ -44,6 +44,8 @@ Choose **Apply to join** on the home page, then **Look around without an account
 
 Then try **The 1945 license, as a bad copy**, and open **See what the page really says**. Both AIs read the same wrong license number.
 
+The first AI also learns. [Correct it once](architecture/learning.md#try-it), have Ike Sandoval approve your note, and give it the next page.
+
 ## The files
 
 | File | What it tests |

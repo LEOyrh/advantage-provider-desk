@@ -99,6 +99,8 @@ Reading text on the page with Google Document AI, instead of on our own server, 
 
 Nemotron costs more because it thinks out loud first, and that is billed. An open model is not the cheap choice here. It is the independent one.
 
+Turning a page into numbers, so that [notes from people](../architecture/learning.md) can be found again, costs [$0.01 for a million tokens](https://ai-gateway.vercel.sh/v1/models). That is a few millionths of a dollar for each page.
+
 These are prices without a health data agreement. [Who signs one](#who-signs-a-health-data-agreement).
 
 ## The rest of the bill

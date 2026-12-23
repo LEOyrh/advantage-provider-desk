@@ -1,6 +1,6 @@
 {
   "name": "advantage-provider-desk",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -11,7 +11,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "words": "tsx scripts/words.ts",
+    "vectors": "tsx scripts/vectors.ts",
     "record": "tsx scripts/record.ts",
+    "lessons": "tsx scripts/lessons.ts",
     "extract": "tsx scripts/extract.ts",
     "eval": "tsx scripts/eval.ts",
     "files": "tsx scripts/peek.ts",
@@ -38,6 +40,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite-pgvector": "0.2.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@tesseract.js-data/eng": "1.0.0",
     "@types/node": "^24.19.5",

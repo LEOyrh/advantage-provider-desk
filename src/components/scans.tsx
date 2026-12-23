@@ -8,7 +8,9 @@ import { askSecondReader, haveRead, putInFile, sayWhatPageSays, type PageAnswer 
 import { longDate } from "@/domain/dates";
 import { sameValue, type Box } from "@/domain/page";
 import type { Step } from "@/extraction/readers";
+import type { Lesson } from "@/server/lessons";
 import type { Heard, PageState, ValueState } from "@/server/scans";
+import { Lessons, Teach, type Run } from "./lessons";
 import { ScanPicture, type Spot } from "./scan-picture";
 
 export interface Sample {
@@ -29,9 +31,13 @@ export interface Sample {
 interface Props {
   samples: Sample[];
   pages: Record<string, PageState>;
+  lessons: Lesson[];
   /** Only a coordinator has pages read. */
   mayRead: boolean;
   coordinator: string;
+  /** Who is looking, if they are a coordinator, and who else is one. */
+  me: string | null;
+  others: string[];
 }
 
 const DRAGGED = "text/x-page";
@@ -43,9 +49,10 @@ const WORK: Record<Step, string[]> = {
   second: ["Starting from a clean desk", "Taking its own look", "Reading the hard parts slowly", "Tracing the loops in the handwriting", "Not peeking at the first answer"],
 };
 
-export function Scans({ samples, pages: before, mayRead, coordinator }: Props) {
+export function Scans({ samples, pages: before, lessons: known, mayRead, coordinator, me, others }: Props) {
   const [chosen, setChosen] = useState(samples[0].id);
   const [pages, setPages] = useState(before);
+  const [lessons, setLessons] = useState(known);
   const [work, setWork] = useState<{ id: string; step: Step } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -65,9 +72,12 @@ export function Scans({ samples, pages: before, mayRead, coordinator }: Props) {
   const keep = (answer: PageAnswer): PageState | null => {
     const { page } = answer;
     if (page) setPages((all) => ({ ...all, [page.scan]: page }));
-    if (answer.ok) return answer.page;
-    setError(answer.error);
-    return null;
+    if (!answer.ok) {
+      setError(answer.error);
+      return null;
+    }
+    setLessons(answer.lessons);
+    return answer.page;
   };
 
   async function readBySecond(id: string, readId: string) {
@@ -106,6 +116,19 @@ export function Scans({ samples, pages: before, mayRead, coordinator }: Props) {
       setWork(null);
     }
   }
+
+  const learn: Run = async (work) => {
+    setError(null);
+    try {
+      const answer = await work();
+      if (answer.ok) setLessons(answer.lessons);
+      else setError(answer.error);
+      return answer.ok;
+    } catch {
+      setError(LOST);
+      return false;
+    }
+  };
 
   const hold = (event: DragEvent) => {
     if (!event.dataTransfer.types.includes(DRAGGED)) return;
@@ -200,6 +223,8 @@ export function Scans({ samples, pages: before, mayRead, coordinator }: Props) {
               busy={busy}
               mayRead={mayRead && !work}
               point={setLooking}
+              lessons={lessons.filter((l) => l.scan === chosen && !l.stoppedBy)}
+              learn={learn}
               onRead={() => read(chosen)}
               onSecond={() => step(() => readBySecond(chosen, page!.readId))}
               onSay={(form) => step(async () => keep(await sayWhatPageSays({ scan: chosen, readId: page!.readId, ...form })))}
@@ -222,6 +247,7 @@ export function Scans({ samples, pages: before, mayRead, coordinator }: Props) {
           </p>
         </section>
       </div>
+      <Lessons lessons={lessons} me={me} others={others} run={learn} />
     </>
   );
 }
@@ -249,6 +275,9 @@ interface AnswersProps {
   busy: Step | null;
   mayRead: boolean;
   point: (field: string | null) => void;
+  /** The notes that were learned on this page and are not stopped. */
+  lessons: Lesson[];
+  learn: Run;
   onRead: () => void;
   onSecond: () => void;
   onSay: (form: Say) => Promise<void>;
@@ -256,7 +285,7 @@ interface AnswersProps {
 }
 
 /** What each reader did, in the order it happened, and then every value with what is known about it. */
-function Answers({ sample, page, busy, mayRead, point, onRead, onSecond, onSay, onFile }: AnswersProps) {
+function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, onSecond, onSay, onFile }: AnswersProps) {
   const [field, setField] = useState<string | null>(null);
   const [filing, setFiling] = useState(false);
   /** Goes up whenever someone settles a value or picks one, and takes the keyboard to what comes next. */
@@ -318,15 +347,18 @@ function Answers({ sample, page, busy, mayRead, point, onRead, onSecond, onSay, 
                   }}
                 />
               ) : (
-                asksPerson && !page.filed && v.standing !== "seen" && (
-                  <button type="button" className="mt-1 text-pen underline underline-offset-[0.18em]" onClick={() => {
+                <div className="mt-1 flex flex-wrap gap-x-5">
+                  {asksPerson && !page.filed && v.standing !== "seen" && (
+                  <button type="button" className="text-pen underline underline-offset-[0.18em]" onClick={() => {
                       setField(v.field);
                       setMoved((n) => n + 1);
                     }}
                   >
                     {v.person ? "Look again" : "Look at this one"}
                   </button>
-                )
+                  )}
+                  {asksPerson && wrongFirst(v) && !lessons.some((l) => l.field === v.field) && <Teach readId={page.readId} field={v.field} label={v.label} missed={!v.first} run={learn} />}
+                </div>
               )}
             </li>
           ))}
@@ -371,6 +403,9 @@ function Answers({ sample, page, busy, mayRead, point, onRead, onSecond, onSay, 
   );
 }
 
+/** Someone settled it, and the first AI had said something else or nothing. */
+const wrongFirst = ({ first, person }: ValueState) => Boolean(person?.value && !(first && sameValue(first.value, person.value)));
+
 const Told = ({ by, did }: { by: Heard; did: string }) => (
   <>
     <strong>{by.name}</strong>
@@ -378,6 +413,11 @@ const Told = ({ by, did }: { by: Heard; did: string }) => (
     <span className="text-soft">
       {by.how === "live" ? "Live." : "It cannot be asked right now, so this is an answer it gave earlier."} It took {by.seconds.toFixed(1)} seconds and cost ${by.dollars.toFixed(4)}.
     </span>
+    {by.notes.length > 0 && (
+      <span className="mt-1 block text-pen">
+        It had {by.notes.length === 1 ? "a note" : `${by.notes.length} notes`} from people: {by.notes.map(({ id, note }) => <q key={id} className="mr-1">{note}</q>)}
+      </span>
+    )}
   </>
 );
 

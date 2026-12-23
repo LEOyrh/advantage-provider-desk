@@ -10,11 +10,12 @@ import { asWritten, fits, label, valueIn } from "@/domain/fields";
 import { findOnPage, standing, textOf, type Box, type Said, type Standing } from "@/domain/page";
 import type { Reading } from "@/domain/types";
 import { readerOf, readersFor, type Step } from "@/extraction/readers";
-import { SCAN_PROMPT_VERSION, costOf, type Answer, type PageReader } from "@/extraction/scan";
+import { SCAN_PROMPT_VERSION, costOf, type Answer, type Note, type PageReader } from "@/extraction/scan";
 import recorded from "@/extraction/scans.json";
 import { pageText } from "@/extraction/page-text";
 import { SCANS, documentId, scanOf, type Scan } from "@/seed/scans";
 import { COORDINATOR, must, noSsn, onDesk, onFile, openFile, type Context, type Result } from "./commands";
+import { notesFor } from "./recall";
 
 /**
  * A page on its way into a file. One AI reads it, and a text reader looks for each value on the page. What it cannot
@@ -32,6 +33,8 @@ export const READ_LIMITS = {
 interface Told extends Answer {
   reader: string;
   how: "live" | "recorded";
+  /** What people had written down for it. */
+  notes: Note[];
 }
 
 /** One AI's answer, for people to look at. */
@@ -41,6 +44,7 @@ export interface Heard {
   how: "live" | "recorded";
   seconds: number;
   dollars: number;
+  notes: Note[];
 }
 
 export interface ValueState {
@@ -70,9 +74,9 @@ export interface PageState {
   filed: boolean;
 }
 
-const heard = ({ reader, how, ms, tokensIn, tokensOut }: Told): Heard => {
+const heard = ({ reader, how, ms, tokensIn, tokensOut, notes }: Told): Heard => {
   const { name, from, price } = readerOf(reader);
-  return { name, from, how, seconds: ms / 1000, dollars: costOf({ price }, { tokensIn, tokensOut }) };
+  return { name, from, how, seconds: ms / 1000, dollars: costOf({ price }, { tokensIn, tokensOut }), notes };
 };
 
 interface Row {
@@ -88,12 +92,14 @@ interface Row {
   ms: number;
   tokensIn: number;
   tokensOut: number;
+  notes: Note[];
 }
 
 const load = (db: Db, ws: string, where: { read: string } | { newest: true }) =>
   db.query<Row>(
     `select seq::int as seq, read_id as "readId", scan, step, reader, how, said, ms, tokens_in as "tokensIn", tokens_out as "tokensOut",
-            (select name from credentialing.person p where p.workspace_id = $1 and p.id = reader) as person
+            (select name from credentialing.person p where p.workspace_id = $1 and p.id = reader) as person,
+            (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'field', l.field, 'note', l.note) order by l.id), '[]') from credentialing.lesson l where l.workspace_id = $1 and l.id = any(notes)) as notes
      from credentialing.page_answer where workspace_id = $1
        and ${"read" in where ? "read_id = $2::uuid" : `read_id in (select distinct on (scan) read_id from credentialing.page_answer where workspace_id = $1 and step = 'first' order by scan, seq desc)`} order by seq`,
     "read" in where ? [ws, where.read] : [ws],
@@ -140,7 +146,7 @@ export async function loadPages(db: Db, ws: string): Promise<Record<string, Page
 const CHANGED = "This page has changed since you looked. Look at it again.";
 
 /** The newest reading of a page, if this is it. An older one cannot be worked on any more. */
-async function newest(db: Db, ws: string, readId: string): Promise<PageState> {
+export async function newest(db: Db, ws: string, readId: string): Promise<PageState> {
   const state = Object.values(await loadPages(db, ws)).find((page) => page.readId === readId);
   must(state, CHANGED);
   return state;
@@ -171,25 +177,25 @@ export interface Outside {
 }
 
 /** Live if it can be, and otherwise what the same model said when it was recorded. Either way it says which. */
-async function askReader(ctx: Context, scan: Scan, step: Step, fields: string[], { readers = readersFor(), openedFrom = null }: Outside): Promise<Told> {
+async function askReader(ctx: Context, scan: Scan, step: Step, fields: string[], notes: Note[], { readers = readersFor(), openedFrom = null }: Outside): Promise<Told> {
   const reader = readers[step];
   const only = (answer: Pick<Answer, "said">) => answer.said.filter((s) => fields.includes(s.field));
   if (reader.ready() && (await mayCall(ctx.db, ctx.workspaceId, openedFrom, reader.model))) {
     try {
-      const answer = await reader.read({ jpeg: await picture(scan), width: scan.width, height: scan.height, fields: Object.fromEntries(fields.map((f) => [f, scan.fields[f]])) });
-      return { ...answer, said: only(answer), reader: reader.model, how: "live" };
+      const answer = await reader.read({ jpeg: await picture(scan), width: scan.width, height: scan.height, fields: Object.fromEntries(fields.map((f) => [f, scan.fields[f]])), ...(notes.length > 0 && { notes }) });
+      return { ...answer, said: only(answer), reader: reader.model, how: "live", notes };
     } catch (error) {
       console.error(`${reader.name} did not read the page.`, error instanceof Error ? error.message : error);
     }
   }
   const saved = (recorded as unknown as Record<string, Record<Step, (Answer & { model: string }) | undefined> | undefined>)[scan.id]?.[step];
   must(saved, "The AI did not answer. Try again in a minute.");
-  return { said: only(saved), reader: saved.model, how: "recorded", ms: saved.ms, tokensIn: saved.tokensIn, tokensOut: saved.tokensOut };
+  return { said: only(saved), reader: saved.model, how: "recorded", ms: saved.ms, tokensIn: saved.tokensIn, tokensOut: saved.tokensOut, notes: [] };
 }
 
 const save = (tx: Db, ctx: Context, readId: string, scan: Scan, step: Step, told: Told) =>
   insert(tx, "page_answer", [
-    { workspace_id: ctx.workspaceId, read_id: readId, scan: scan.id, step, reader: told.reader, how: told.how, said: told.said, ms: Math.round(told.ms), tokens_in: told.tokensIn, tokens_out: told.tokensOut, at: ctx.now.toISOString() },
+    { workspace_id: ctx.workspaceId, read_id: readId, scan: scan.id, step, reader: told.reader, how: told.how, said: told.said, ms: Math.round(told.ms), tokens_in: told.tokensIn, tokens_out: told.tokensOut, notes: told.notes.map((n) => n.id), at: ctx.now.toISOString() },
   ]);
 
 /** Whoever changes what is known about a page waits for whoever is filing it, and the other way around. */
@@ -205,13 +211,14 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
     const scan = scanOf(scanId);
     must(scan, "There is no such page.");
     must(!(await filedOn(ctx.db, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);
-    const told = await askReader(ctx, scan, "first", Object.keys(scan.fields), outside);
+    const fields = Object.keys(scan.fields);
+    const told = await askReader(ctx, scan, "first", fields, await notesFor(ctx.db, ctx.workspaceId, scan.id, fields), outside);
     const seen = told.said.filter((s) => findOnPage(pageText(scan.id), s)).length;
     return change(async ({ tx, log }) => {
       await holdFile(tx, ctx.workspaceId, scan);
       must(!(await filedOn(tx, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);
       await save(tx, ctx, randomUUID(), scan, "first", told);
-      await log("page_read", `Had the AI read the page "${scan.title}"${told.how === "live" ? "" : " (a recorded answer)"}. It copied ${count(told.said.length, "value")}. The text reader found ${seen} of them on the page.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION });
+      await log("page_read", `Had the AI read the page "${scan.title}"${told.how === "live" ? "" : " (a recorded answer)"}${told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from people` : ""}. It copied ${count(told.said.length, "value")}. The text reader found ${seen} of them on the page.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION, notes: told.notes.map((n) => n.id) });
       return "Read.";
     });
   });
@@ -223,7 +230,7 @@ export const readAgain = (ctx: Context, readId: string, outside: Outside = {}): 
     must(state.next === "second", "This page needs no second reader.");
     const scan = scanOf(state.scan)!;
     const open = state.values.filter((v) => v.standing !== "seen").map((v) => v.field);
-    const told = await askReader(ctx, scan, "second", open, outside);
+    const told = await askReader(ctx, scan, "second", open, [], outside);
     return change(async ({ tx, log }) => {
       const again = await newest(tx, ctx.workspaceId, readId);
       must(again.next === "second", "Someone else already asked the second reader.");

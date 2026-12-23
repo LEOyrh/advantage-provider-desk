@@ -39,6 +39,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
       { path: "architecture/request-lifecycle", title: "Life of a change", about: "What happens between a click and a saved change" },
       { path: "architecture/rules-engine", title: "Rules engine", about: "How evidence becomes a status, a finding and a next step" },
       { path: "architecture/reading", title: "Reading documents", about: "What the model is asked, and how its answer is checked" },
+      { path: "architecture/learning", title: "Learning from corrections", about: "How a person's note reaches the AI on the next page like that one, and what it is worth" },
       { path: "architecture/data-model", title: "Data model", about: "Tables, how they relate, and what the database refuses" },
       { path: "architecture/security", title: "Security and privacy", about: "Threats, controls, and what is not protected yet" },
       { path: "architecture/failures", title: "When something fails", about: "A source is down, two people act at once, a deploy breaks" },

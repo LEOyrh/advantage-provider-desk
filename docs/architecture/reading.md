@@ -121,6 +121,10 @@ The last row is why a person looks even when both agree. The copy is a real lice
 
 Seven pages are a start and not a study. Before real use, this needs a few hundred of the plan's own papers.
 
+### When a person corrects the AI
+
+They can leave it a note, and the first AI gets that note with the next page that looks the same. [How that works, and what it is worth](learning.md).
+
 ### The pages
 
 Four are made up: a fax, a photo, a form filled in by hand, and a license whose small print gives the AI orders. Two are real papers from [Missouri, 1945](https://commons.wikimedia.org/wiki/File:Medical_license_issued_to_Joan_Mary_Goebel_by_the_State_Board_of_Health_of_Missouri,_April_30,_1945_-_DPLA_-_7b226b823b87bfcb8266c5bcfbd2725f_%28page_1%29.jpg) and [Ohio, 1897](https://commons.wikimedia.org/wiki/File:Arthur_Kelton_Lawrence_certificate_of_graduation_-_DPLA_-_11486b8b627afdb5484b8e9815b777d7.jpg), free to use. The seventh is the 1945 license again, blurred.

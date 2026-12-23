@@ -46,8 +46,8 @@ async function openHosted(url: string): Promise<Db> {
 }
 
 export async function openEmbedded(folder?: string): Promise<Db> {
-  const { PGlite } = await import("@electric-sql/pglite");
-  const lite = await PGlite.create(folder);
+  const [{ PGlite }, { vector }] = await Promise.all([import("@electric-sql/pglite"), import("@electric-sql/pglite-pgvector")]);
+  const lite = await PGlite.create({ dataDir: folder, extensions: { vector } });
   type Runner = Pick<typeof lite, "query" | "exec">;
   const wrap = (run: Runner, transaction: Db["transaction"]): Db => ({
     query: async <T>(text: string, params: unknown[] = []) => (await run.query<T>(text, params)).rows,

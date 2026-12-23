@@ -52,7 +52,7 @@ A reading that fails any of these goes to a person. A person's own reading is he
 
 These are clean text samples. The number that matters most is how many wrong values get past the check, and a test fails if that is ever more than none.
 
-On [seven scans and photos](../architecture/reading.md#what-two-readers-are-worth) the readers did well where a person can read the page, and badly on one blurred copy. No wrong value got past the text reader. Everything it could not find went to a person.
+On [seven scans and photos](../architecture/reading.md#what-two-readers-are-worth) the readers did well where a person can read the page, and badly on one blurred copy. No wrong value got past the text reader. Everything it could not find went to a person. What that person corrects can [teach the AI](../architecture/learning.md) for the next page.
 
 ## What the checks cannot catch
 

@@ -84,7 +84,13 @@ NVIDIA publishes Nemotron 3.5 Super VL for anyone to run, so a plan could keep i
 
 **Cost:** one more company sees the page. The demo reaches it through Vercel, which passes a page only to a host that agreed not to keep it. For real papers, [who may see them](version-2/costs.md#choosing-a-provider) has to be settled first.
 
-### 14. Nothing is made up about a real person
+### 14. The AI learns from notes, not from training
+
+When a person corrects the first AI, they can write down where to look, and the AI gets [that note](architecture/learning.md) with the next page that looks the same. The search runs inside Postgres. A note can be read, approved, stopped and traced to a person. A change inside a model can do none of that.
+
+**Cost:** a note helps the AI find something. It cannot teach it to read a blurred letter. That would take training, and thousands of corrected pages. Every correction is kept, so that stays possible.
+
+### 15. Nothing is made up about a real person
 
 A number that passes the NPI check digit can belong to somebody. The real registry is asked about it, and the simulated boards and lists are not.
 
