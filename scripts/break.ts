@@ -86,7 +86,7 @@ const BREAKS: Break[] = [
     ["let a person overrule the text reader on a scan", 'must(value.standing !== "seen", "The text reader already found this one on the page.");', ""],
     ["take a Social Security number off a scan", "const written = noSsn(verdict.written);", "const written = verdict.written;"],
     ["let any role have a scan read", 'onDesk(ctx, "have a page read", COORDINATOR,', 'onDesk(ctx, "have a page read", ["coordinator", "compliance", "medical_director", "committee_chair"],'],
-    ["let any role put a scan into a file", '"put a page into a file", caseId, COORDINATOR,', '"put a page into a file", caseId, ["coordinator", "compliance", "medical_director", "committee_chair"],'],
+    ["let any role put a scan into a file", 'onFile(ctx, tried, caseId, COORDINATOR,', 'onFile(ctx, tried, caseId, ["coordinator", "compliance", "medical_director", "committee_chair"],'],
     ["show one desk the scans of another", "where workspace_id = $1\n       and ${", "where $1::uuid is not null\n       and ${"],
   ]),
   ...inFile("src/app/(desk)/scans/page.tsx", [["offer everyone the button to have a scan read", 'mayRead={person.role === "coordinator"}', "mayRead"]]),
@@ -209,7 +209,9 @@ const BREAKS: Break[] = [
     ["ask the registry about a line it knows nothing of", "if (!wanted) return null;", "if (!line) return null;"],
     ["let one desk fill the database", "must(await mayChange(tx, ws), ", "must(true, "],
     ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
-    ["let any role run any command", "if (!roles.includes(ctx.person.role)) throw", "if (false) throw"],
+    ["let any role run any command on a file", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");\n    if (ctx', "if (ctx"],
+    ["let any role run any command on a desk", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");\n    // Asked', "// Asked"],
+    ["pay for an answer that a used-up desk cannot keep", "    must(await mayChange(ctx.db, ctx.workspaceId), FULL);\n", ""],
     ["let an applicant into someone else's file", 'if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw', "if (false) throw"],
     ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
     ["write somebody else's name in the log", "actor: ctx.person.id, action, caseId, summary, detail", 'actor: "nora", action, caseId, summary, detail'],
@@ -656,14 +658,15 @@ const only = new RegExp(process.argv[2] ?? "", "i");
 /** "2/8" is the second of eight shares, so that eight machines can do it at the same time. */
 const [share, shares] = (process.argv[3] ?? "1/1").split("/").map(Number);
 const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`)).filter((_, i) => i % shares === share - 1);
-if (chosen.length === 0) throw new Error("There is nothing to break.");
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
-const lost = chosen.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);
+// All of them, whichever were asked for. A list that no longer fits the code has to come to light at once.
+const lost = BREAKS.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);
 if (lost.length > 0) {
   console.error(`The code moved on. Each of these has to match exactly one place:\n${lost.map((b) => `  ${b.what}: "${b.find}" in ${b.file}`).join("\n")}`);
   process.exit(1);
 }
+if (chosen.length === 0) throw new Error("There is nothing to break.");
 
 /** The project as it is now, without anything git ignores. Packages are found one folder up. */
 function copyProject(to: string) {
