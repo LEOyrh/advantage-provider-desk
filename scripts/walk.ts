@@ -42,18 +42,27 @@ async function finish(walk: Walk, file: string, lines: number) {
   const { b, base } = walk;
   for (let i = 0; i < lines; i++) {
     await b.go(`${base}/cases/${file}`);
-    const button = await b.run<string | null>(`[...document.querySelectorAll("main button")].map((e) => e.innerText).find((t) => ["Settle and sign", "Mark as reviewed"].includes(t)) ?? null`);
+    await b.until("!!document.querySelector('#ways-out, #decision')", "the file");
+    // A way out that is not the first one to try is folded up. A person opens it, and so does this.
+    const button = await b.run<string | null>(`(() => {
+      const button = [...document.querySelectorAll("main button")].find((e) => ["Settle and sign", "Mark as reviewed"].includes(e.textContent.trim()));
+      const form = button?.closest("form");
+      if (!form) return null;
+      for (let fold = form.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+      form.dataset.now = "yes";
+      return button.textContent.trim();
+    })()`);
     if (!button) return;
     if (await b.run<boolean>(`[...document.querySelectorAll("main button")].some((e) => e.innerText === "Open the result")`)) {
       await b.click("Open the result", "main button");
       await b.until(`![...document.querySelectorAll("main button")].some((e) => /^Open/.test(e.innerText))`, "what the Data Bank says");
     }
     if (button === "Settle and sign") {
-      await b.run(`(document.querySelector("main input[name=outcome][value=for_committee]") ?? document.querySelector("main input[name=outcome]")).click()`);
-      await b.type("reason", "Read both papers, and the committee should weigh this.");
+      await b.run(`(document.querySelector("[data-now] input[value=for_committee]") ?? document.querySelector("[data-now] input[name=outcome]")).click()`);
+      await b.type("reason", "Read both papers, and the committee should weigh this.", "[data-now]");
     }
     const before = await b.run<string>("document.querySelector('main').innerText");
-    await b.click(button, "main button");
+    await b.click(button, "[data-now] button");
     await b.until(`document.querySelector("main").innerText !== ${JSON.stringify(before)} && ![...document.querySelectorAll("main button")].some((e) => e.innerText === "Signing")`, `something to change after “${button}”`);
     await wait(300);
   }
@@ -91,7 +100,9 @@ async function papers(walk: Walk, button: string, coordinator: string) {
   await b.click("Send good copies of all");
   await b.until(`!document.querySelector("#papers")`, "an empty list", 90);
   await b.sees("Nothing to do right now");
+  const file = await b.run<string>("location.href");
   await actAs(walk, coordinator);
+  await b.go(file);
   await b.click("Ask all");
   await b.until(`![...document.querySelectorAll("main button")].some((e) => /^(Ask all|Asking)/.test(e.innerText))`, "every answer", 60);
   await fits(walk);

@@ -97,8 +97,8 @@ export async function openBrowser(width: number, height = 1000) {
       await run(`${find}.click()`);
     },
     /** Puts a value in a box so that React hears about it. */
-    async type(name: string, value: string) {
-      const box = `document.querySelector('main [name="${name}"]:not([type=hidden])')`;
+    async type(name: string, value: string, inside = "main") {
+      const box = `document.querySelector('${inside} [name="${name}"]:not([type=hidden])')`;
       await until(`!!${box}`, `a box called ${name}`);
       await run(`(() => {
         const box = ${box};
