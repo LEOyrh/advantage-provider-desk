@@ -126,6 +126,7 @@ export async function renew(ctx: Context, id: string): Promise<Invited> {
   if (!mayInvite(ctx.person.role)) return NOT_YOURS;
   const code = newCode();
   return ctx.db.transaction(async (tx) => {
+    await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ctx.workspaceId]); // before what is on it
     if (!(await mayChange(tx, ctx.workspaceId))) return CHANGED_ENOUGH;
     const [found] = await tx.query<{ name: string }>(
       `update credentialing.invitation i set code_hash = $3 where workspace_id = $1 and id::text = $2

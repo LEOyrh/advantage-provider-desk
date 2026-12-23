@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { LIMITS } from "@/server/accounts";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { LIMITS, wentOut } from "@/server/accounts";
 import { LEAKED, OTHER, PASSWORD, no, ok, openSite, token } from "./support/accounts";
 
 /** How many tries and how many emails someone gets, and that the limits cannot be turned against the owner. */
@@ -198,7 +198,20 @@ describe("emails", () => {
 });
 
 describe("the daily total, which has to come last because the log cannot be emptied", () => {
-  const sentToday = async () => (await site.db.query("select id from credentialing.account_event where what = 'mail_sent'")).length;
+  const sentToday = async () => (await site.db.query<{ n: number }>(`select ${wentOut("mail_sent")} as n`))[0].n;
+
+  it("does not count a link that the email service refused, and writes the reason down", async () => {
+    const before = await sentToday();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    site.service.works = false;
+    ok(await site.visitor().signUp("nothing-came@example.com"));
+    site.service.works = true;
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+    expect(await sentToday()).toBe(before);
+    ok(await site.visitor().signUp("nothing-came@example.com"));
+    expect(await sentToday()).toBe(before + 1);
+  });
 
   it("counts emails that went out, and not requests that sent nothing", async () => {
     const before = await sentToday();

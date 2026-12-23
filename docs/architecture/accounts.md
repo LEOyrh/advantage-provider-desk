@@ -101,12 +101,12 @@ Two companies keep copies for a while. [Resend](https://resend.com/pricing) send
 
 This project adds what it lacks or leaves open: the limits, the idle sign-out, the password step on the link, the log, and deleting an account.
 
-It also sends an email whenever a password was changed. If it was not you, that email is how you find out, and it says how to take the account back. [NIST](https://pages.nist.gov/800-63-4/sp800-63b/events/) requires it after a reset. The database writes it together with the new password, and it is [tried for a week](notifications.md#from-a-change-to-an-inbox).
+It also sends an email whenever a password was changed. If it was not you, that email is how you find out, and it says how to take the account back. [NIST](https://pages.nist.gov/800-63-4/sp800-63b/events/) requires it after a reset. The database writes it together with the new password, and it is [tried 45 times](notifications.md#from-a-change-to-an-inbox).
 
 ## Known limits
 
 - **Someone can make you reset your password.** Ten wrong guesses stop everyone from signing in to your account for a while, you included. A reset gets you back in. When someone has used up your three reset emails for the hour, the links in them still work. The other choice is to let the guessing go on.
-- **Someone with many addresses can use up the day's emails**, or hold up one person's sign-up. A paid email plan and a test for humans would raise the bar.
+- **Someone with two internet addresses can use up the day's links.** One can cause 40 of the 75: ten each of sign-ups, new links, resets, and the emails about a new password. Someone with many can also hold up one person's sign-up. A paid email plan and a test for humans would raise the bar.
 - **Someone with ten internet addresses can use up the day's places for looking around.** Signing up and signing in still work then.
 - **One inbox can have many addresses.** Some services deliver dana+1 and dana+2 to the same person, and here they are two people, each with three emails.
 - **A password is the only step.** A passkey or a code from an app comes next, and staff will always need one.

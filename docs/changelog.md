@@ -32,6 +32,8 @@ A reviewer who had not written the code tried to break it, and found fifteen thi
 - The email about a new password could get lost without a trace. Now the database writes it together with the password.
 - "Mark all as read" also marked notices that were not on the page, so the record said that someone had opened what they never saw.
 
+A second reviewer then checked those fixes, and one of them had broken something. Once the coordinator was told to call someone, that person got no more emails about their file. All 850 tests had passed again.
+
 Breaking every safeguard on purpose found three more that no test was watching.
 
 ## 0.7.0

@@ -61,11 +61,11 @@ sequenceDiagram
 
 **A row has one sender at a time.** Claiming it moves its next try five minutes ahead. If the site stops in the middle, the claim runs out and someone else takes over.
 
-**A second try is not a second email.** The key is the id of the row. [Resend drops a copy with the same key for 24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys).
+**A second try is not a second email.** The key is the id of the row and a mark of the words. [Resend drops a copy with the same key for 24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys). When a new version of the site has other words, the key is new too. Then a second copy can arrive, and nothing gets lost.
 
 **It gives up in time.** The wait doubles after each try, up to four hours. After 20 hours the key is close to being forgotten, so it stops and tells the coordinator to call. The same happens when the daily limits have held an email back for two days.
 
-**The email about a new password is different.** The database writes it in the same step as the password, so there is no new password without it. It is tried for a week, because a second copy does no harm and nobody else would tell the owner.
+**The email about a new password is different.** The database writes it in the same step as the password, so there is no new password without it. It is tried 45 times, which takes about a week with the hourly run, because a second copy does no harm and nobody else would tell the owner.
 
 **Two things at once are one email.** While an email waits for its first try, the next notice for that person joins it.
 
@@ -73,7 +73,7 @@ sequenceDiagram
 
 Nothing happens when nobody does anything, so somebody has to look. Each desk is looked over once a day: by the first person who opens it. Each deadline is a notice once for each file, not every day.
 
-**An hourly run is built and tested, and switched off on the demo.** Without it, a desk that nobody opens reminds nobody, and an email that failed waits for the next change. A real plan needs it on. [How to switch it on](../engineering/deploying.md#the-hourly-run).
+**An hourly run is built and tested, and switched off on the demo.** Without it, a desk that nobody opens reminds nobody, and an email that failed waits for the next change on any desk. When that comes more than 20 hours later, it is a call for the coordinator and no longer an email. A real plan needs it on. [How to switch it on](../engineering/deploying.md#the-hourly-run).
 
 It would be a [cron job on Vercel](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs) that calls one address with a secret. Vercel does not repeat a call that failed, and may make one twice. So every step does what is left to do, and doing it again changes nothing. It also removes sign-ins and links that have run out.
 

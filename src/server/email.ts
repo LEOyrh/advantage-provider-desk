@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { fingerprintOf } from "@/domain/hash";
 import { RULES, type Links } from "./auth";
 
 /**
@@ -38,14 +39,15 @@ export function withButtons(text: string): string {
 }
 
 export async function sendWithResend(secret: string, { to, subject, text, key }: Email): Promise<void> {
+  const email = { from: FROM, to: [to], subject, text, html: withButtons(text) };
+  // The service refuses a key that comes back with other words. A new version of the site may have some, so they are in the key.
+  const once = key && `${key}-${fingerprintOf(email)}`;
   const answer = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", ...(key && { "idempotency-key": key }) },
-    body: JSON.stringify({ from: FROM, to: [to], subject, text, html: withButtons(text) }),
+    headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", ...(once && { "idempotency-key": once }) },
+    body: JSON.stringify(email),
     signal: AbortSignal.timeout(10_000),
   });
-  // The key was used before, with the words of an older version of the site. So that one arrived, and only its answer got lost.
-  if (answer.status === 409 && ((await answer.json().catch(() => null)) as { name?: string } | null)?.name === "invalid_idempotent_request") return;
   // The reason goes to the system log. The address does not.
   if (!answer.ok) throw new Error(`The email service answered ${answer.status}`);
 }

@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { cache } from "react";
 import { getDb, type Db } from "@/db/client";
-import { countingMail, findAccount, passwordChanged, type Desk } from "./accounts";
+import { countingMail, findAccount, linkMail, passwordChanged, type Desk } from "./accounts";
 import { createAuth, type Auth } from "./auth";
 import { linksIn, sendWithResend, type Email } from "./email";
 import { deliver } from "./notices";
@@ -27,9 +27,6 @@ async function sendNow(email: Email) {
   console.log(`\nTo: ${email.to}\nSubject: ${email.subject}\n\n${email.text}\n`);
 }
 
-/** For links. A failure is written down here, with its reason and without the address. The person can ask again. */
-const send = (email: Email) => sendNow(email).catch((error) => console.error("An email was not sent.", error));
-
 /** Sends what is waiting in the outbox. A failure stays there, and is tried again. */
 export async function deliverMail() {
   if (SECRET === null) return { sent: 0, failed: 0 };
@@ -41,7 +38,7 @@ const shared = globalThis as unknown as { deskAuth?: { db: Db; auth: Auth } };
 
 function authFor(db: Db, secret: string): Auth {
   if (shared.deskAuth?.db !== db) {
-    const auth = createAuth(db, linksIn(siteAddress, countingMail(db, secret, send)), {
+    const auth = createAuth(db, linksIn(siteAddress, linkMail(db, secret, sendNow)), {
       secret,
       baseURL: siteAddress,
       onPasswordChanged: (account) => passwordChanged(db, secret, account),
