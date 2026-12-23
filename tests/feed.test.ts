@@ -76,6 +76,13 @@ describe("a doctor in the network", () => {
     // The hospital there is gone, and its line for next month does not take anybody along.
     expect(says(world({ memberships: [member("dana"), member("group", "2024-01-01", "2026-12-20")], roster: [line("group", "b", { startedOn: "2027-01-04" })] })).b).toEqual(own);
   });
+  it("goes by what the list of today says about the directory, and not by one for next month", () => {
+    const soon = { startedOn: "2027-01-04" };
+    const listed = (place: string, today: RosterLine[], next: Partial<RosterLine>) =>
+      says(world({ memberships: [member("dana"), member("group"), member("hosp")], roster: [...today, line("group", place, { ...soon, ...next })] }))[place];
+    expect(listed("g", [line("hosp", "g", { listed: false })], { listed: true }), "nobody finds them there yet").toEqual(["in_network", "2025-05-05", false]);
+    expect(listed("b", [], { listed: false }), "members still find them at their own place").toEqual(["in_network", "2024-01-01", true]);
+  });
   it("is out of a place of their own when only a line that was a mistake had them there that day", () => {
     const left = line("hosp", "b", { endedOn: "2026-12-05", endedWhy: "left" });
     const other = (endedWhy: "changed" | "left") => says(world({ memberships: [member("dana"), member("group"), member("hosp")], roster: [left, line("group", "b", { endedOn: "2026-12-10", endedWhy })] })).b;
