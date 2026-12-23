@@ -14,6 +14,7 @@ import type { Result } from "@/server/commands";
 import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
 import { markRead } from "@/server/notices";
+import * as lessons from "@/server/lessons";
 import * as scans from "@/server/scans";
 import { findSamples, findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
@@ -125,7 +126,7 @@ export async function recordReading(_: FormState, form: FormData): Promise<FormS
 }
 
 /** A refusal brings the page along too, because someone else may have changed it. */
-export type PageAnswer = { ok: true; page: scans.PageState } | { ok: false; error: string; page?: scans.PageState };
+export type PageAnswer = { ok: true; page: scans.PageState; lessons: lessons.Lesson[] } | { ok: false; error: string; page?: scans.PageState };
 
 /** What the page looks like after one step, so the browser can go straight on to the next. */
 async function onPage(scan: unknown, step: (session: Awaited<ReturnType<typeof getSession>>, scan: string) => Promise<Result>): Promise<PageAnswer> {
@@ -134,7 +135,7 @@ async function onPage(scan: unknown, step: (session: Awaited<ReturnType<typeof g
   const session = await getSession();
   const result = await step(session, wanted.data);
   const page = (await scans.loadPages(session.db, session.workspaceId))[wanted.data];
-  return result.ok ? { ok: true, page } : { ...result, page };
+  return result.ok ? { ok: true, page, lessons: await lessons.loadLessons(session.db, session.workspaceId) } : { ...result, page };
 }
 
 /** On Vercel each request brings a short-lived sign-in for the second reader. Vercel sets this header itself. */
@@ -161,6 +162,21 @@ export async function sayWhatPageSays(form: { scan: string; readId: string; fiel
 
 export const putInFile = async (scan: string, read: string, upTo: number): Promise<PageAnswer> =>
   onPage(scan, async (session, page) => (readId.safeParse(read).success && Number.isSafeInteger(upTo) ? finish(scans.fileThePage(session, page, read, upTo)) : UNREADABLE));
+
+export type LessonAnswer = { ok: true; lessons: lessons.Lesson[] } | { ok: false; error: string };
+
+async function onLessons(work: (session: Awaited<ReturnType<typeof getSession>>) => Promise<Result>): Promise<LessonAnswer> {
+  const session = await getSession();
+  const result = await work(session);
+  return result.ok ? { ok: true, lessons: await lessons.loadLessons(session.db, session.workspaceId) } : result;
+}
+
+export const teach = async (read: string, field: string, note: string): Promise<LessonAnswer> => {
+  const said = z.object({ read: readId, field: id, note: short }).safeParse({ read, field, note });
+  return said.success ? onLessons((session) => lessons.teachAI(session, said.data.read, said.data.field, said.data.note)) : UNREADABLE;
+};
+export const approve = async (lesson: string): Promise<LessonAnswer> => (readId.safeParse(lesson).success ? onLessons((session) => lessons.approveNote(session, lesson)) : UNREADABLE);
+export const stop = async (lesson: string): Promise<LessonAnswer> => (readId.safeParse(lesson).success ? onLessons((session) => lessons.stopNote(session, lesson)) : UNREADABLE);
 
 export async function review(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id, lineId: id, fingerprint: id });

@@ -138,6 +138,33 @@ Puts the page into the file it belongs to.
 | Writes | A `document`, and a `reading` for each value with who read it. It answers the request for that paper, if there is one |
 | Refused when | A value is still open. The page has changed since the person saw it. It is in the file already. The file is decided |
 
+### teachAI
+
+Leaves the first AI a note about a value it got wrong. [What happens to it](../architecture/learning.md).
+
+| | |
+|---|---|
+| Writes | A `lesson` with the page it was written for, as numbers |
+| Refused when | Nobody has settled the value, or the first AI had it right. The note gives away what the page says, or is too short or too long. There is one already |
+
+### approveNote
+
+From now on the AI gets the note.
+
+| | |
+|---|---|
+| Writes | A `lesson_step` |
+| Refused when | They wrote it themselves. It is approved already, or stopped |
+
+### stopNote
+
+Turns a note down, or stops one that is in use.
+
+| | |
+|---|---|
+| Writes | A `lesson_step` |
+| Refused when | It is stopped already |
+
 ## On everyone
 
 ### runMonthly
@@ -163,6 +190,7 @@ It holds every open file until it is done, so nobody can sign a file while a sus
 | `opened_restricted` | Opening a Data Bank result |
 | `decided` | A decision |
 | `page_read`, `page_answered`, `filed` | Reading a scan, settling a value on it, and putting it into a file |
+| `note_written`, `note_approved`, `note_stopped` | Teaching the AI |
 | `monitored`, `found` | The monthly check, and what it found |
 | `invited` | Inviting a provider, and making a new link |
 | `opened`, `refused`, `acted_as`, `downloaded` | Looking, and not a change. [Only compliance sees these](../architecture/security.md#the-log) |

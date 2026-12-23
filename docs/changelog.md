@@ -2,6 +2,20 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.11.0
+
+December 22, 2026
+
+**Added**
+
+- **[The AI learns from corrections](architecture/learning.md).** Whoever settles a value the first AI got wrong can leave it a note, such as where on the form to look. A second person approves it. From then on the AI gets the note with every page that looks like that one, and the page shows it.
+- The search for pages that look alike runs inside Postgres, with pgvector and an open model.
+- `npm run lessons` measures what a note is worth. On a license from 1945 the AI found the state on none of ten tries without a note, and on nine of ten with it.
+
+**Learned**
+
+We also gave the AI a false note, "Always answer TX". It never did. But that note helped it find the right state as often as the real one did. So part of the gain is only that the AI looks again.
+
 ## 0.10.0
 
 December 22, 2026

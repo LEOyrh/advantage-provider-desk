@@ -113,6 +113,9 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | A name or number has to be whole and in its place | Our choice | On a scan it counts only right next to words we know, with nothing cut off | `take the insurer on a scan for the insured`, `take half a name off a scan`, `take half a number off a scan` |
 | Nobody files a page they have not seen | Our choice | If anything on it changed since, they are shown it again | `file a scan that changed while someone was looking` |
 | The second look is independent | Our choice | Another company's model, and only the open questions | `ask the second reader of a scan about everything` |
+| Nobody teaches the AI alone | Our choice | A second person approves each note, and the database checks that too | `let someone approve their own note to the AI`, `let the database take it when someone approves their own note` |
+| A note to the AI never holds an answer | Our choice | The app refuses one with any part of a value from the page | `take a note to the AI that gives away the answer` |
+| The second look gets no help | Our choice | Only the first AI ever gets notes | `give the second reader the notes too` |
 | A recorded answer never passes for a live one | Our choice | The page and the log both say which it was | `pass a recorded answer about a scan off as live`, `leave out on the page that an answer about a scan is an earlier one` |
 | A company that keeps the page does not get it | Practice. With health data, 45 CFR 164.502(e) asks for a contract first | The gateway may use only hosts that agreed not to keep it | `let a company that keeps the page read a scan` |
 | A person can take over | Our choice, guided by the same framework | They type the value with its quote, and the same checks run. They cannot change what an applicant typed | `take a person's reading without a quote`, `let the plan change an answer the applicant typed` |

@@ -34,6 +34,7 @@ npm test
 | [tray.test.ts](../../tests/tray.test.ts) | The Notices button and page, and the hourly run |
 | [access.test.ts](../../tests/access.test.ts) | The log of who looked and who was refused, and who may read it |
 | [log-pages.test.ts](../../tests/log-pages.test.ts) | The log page, its download, and that the alerts say they are a mock-up |
+| [lessons.test.ts](../../tests/lessons.test.ts) | Teaching the AI: what a note may say, who approves it, and which pages it goes along with |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
@@ -70,7 +71,7 @@ Every sample document has a list of its true values. The script compares them wi
 | Wrong, got past | The dangerous one. A test fails if there are any |
 | Right, refused | Costs a person a look |
 
-For the scans, `npm run record` asks both AIs again, live, and prints each answer next to the true one. [The last result](../architecture/reading.md#what-two-readers-are-worth).
+For the scans, `npm run record` asks both AIs again, live, and prints each answer next to the true one. [The last result](../architecture/reading.md#what-two-readers-are-worth). `npm run lessons` measures [what a note from a person is worth](../architecture/learning.md#what-it-is-worth).
 
 ## Rules for new tests
 

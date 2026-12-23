@@ -16,6 +16,7 @@ What could go wrong, what stops it, and what is not protected yet.
 | Two AIs make the same mistake on a scan | Their agreement is not taken for proof. A person looks, and then the board is asked. [It has happened](reading.md#what-two-readers-are-worth) |
 | Someone runs up the AI bill | Limits for each desk, each address and everyone together. A call is counted before it is made. Starting over does not reset the count for an address or for everyone. Above the limit, the site shows recorded answers |
 | A document contains instructions for the AI | The model only returns values, and none of them can approve. Some decide which lines apply, so a person reviews the application too. [More](../product/ai.md#instructions-hidden-in-a-document) |
+| Someone uses a [note to the AI](learning.md) to lead it astray | A second person approves each note. Notes stay on their desk, and only the first AI gets them. Every check comes after it as before |
 | A coordinator approves their own work | Refused by the command and by a database trigger |
 | Someone changes evidence after a decision | No updates or deletes, a closed file, and a hash made again each time the file is opened. [What the hash proves](#what-the-hash-proves) |
 | Two people act at once | The file is locked for the length of the change. A second signature is refused |
@@ -64,6 +65,7 @@ What could go wrong, what stops it, and what is not protected yet.
 | AI output is only a reading with a quote | Yes | No column for anything else |
 | A scan with something open stays out of the file | Yes | |
 | What a reader said about a scan is never edited | No code does it | Trigger |
+| Nobody approves their own note to the AI | Yes | Trigger |
 | A source that is down is never a pass | Yes | |
 | Every answer is reviewed by a named person | Yes | |
 | Nothing open when a file is approved | Yes, in the same transaction | Trigger, from the saved evidence |

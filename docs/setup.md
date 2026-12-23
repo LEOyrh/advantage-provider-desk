@@ -22,6 +22,8 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to go red. [Why](engineering/testing.md#breaking-things-on-purpose) | 20 minutes |
 | `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
 | `npm run record` | Has both AIs read the seven scans again, and scores them. Needs both ways in, below. About a cent | 1 minute |
+| `npm run lessons` | Reads two pages with and without a note from a person, and counts what is right. Needs a Claude key. About five cents | 1 minute |
+| `npm run vectors` | Turns the words of each scan into numbers again, to compare pages. Needs the way in for the second AI. Only after `npm run words` | A few seconds |
 | `npm run words` | Lists the words on each scan again, with Tesseract. Only after a scan has changed | 1 minute |
 | `npm run extract` | Runs the model on every sample document again. Needs the Claude command line tool, signed in | |
 | `npm run count` | Counts Oklahoma's Medicare providers again, from CMS. The [costs](version-2/costs.md) start from it | 10 seconds |

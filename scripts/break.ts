@@ -66,6 +66,9 @@ const BREAKS: Break[] = [
     ["take an error for an answer about a scan", "if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);", ""],
   ]),
   ...inFile("src/server/scans.ts", [
+    ["give the second reader the notes too", 'askReader(ctx, scan, "second", open, [], outside)', 'askReader(ctx, scan, "second", open, await notesFor(ctx.db, ctx.workspaceId, scan.id, open), outside)'],
+    ["say that a recorded answer about a scan was made with notes", "tokensOut: saved.tokensOut, notes: [] };", "tokensOut: saved.tokensOut, notes };"],
+    ["leave out of the log that the AI had notes", "told.notes.length > 0 ? ", "false ? "],
     ["let one desk read scans without end", "n.desk >= READ_LIMITS.perDesk || ", ""],
     ["let one address read scans without end", "n.address >= READ_LIMITS.perAddressADay || ", ""],
     ["let everyone together read scans without end", " || n.all >= READ_LIMITS.fromEveryoneADay", ""],
@@ -89,13 +92,42 @@ const BREAKS: Break[] = [
     ["let any role put a scan into a file", 'onFile(ctx, tried, caseId, COORDINATOR,', 'onFile(ctx, tried, caseId, ["coordinator", "compliance", "medical_director", "committee_chair"],'],
     ["show one desk the scans of another", "where workspace_id = $1\n       and ${", "where $1::uuid is not null\n       and ${"],
   ]),
-  ...inFile("src/app/(desk)/scans/page.tsx", [["offer everyone the button to have a scan read", 'mayRead={person.role === "coordinator"}', "mayRead"]]),
+  ...inFile("src/app/(desk)/scans/page.tsx", [["offer everyone the button to have a scan read", 'const mayRead = person.role === "coordinator";', "const mayRead = true;"]]),
   ...inFile("src/components/scans.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"It cannot be asked right now, so this is an answer it gave earlier."', '"Live."']]),
   ...inFile("db/migrations/010_scan.sql", [
     ["change what a reader said about a scan", "create trigger add_only before update or delete on page_answer for each row execute function add_only();\n", ""],
     ["empty the list of answers about scans", "create trigger keep_all before truncate on page_answer for each statement execute function keep_history();\n", ""],
     ["let a reader answer twice about one scan", "create unique index on page_answer (workspace_id, read_id, step) where step <> 'person';\n", ""],
     ["forget what a desk has spent on scans once it is gone", "workspace_id uuid references workspace on delete set null", "workspace_id uuid references workspace on delete cascade"],
+  ]),
+  ...inFile("src/domain/lesson.ts", [
+    ["take a note to the AI that gives away the answer", "if (told) return", "if (false) return"],
+    ["take a note to the AI with a long number", 'if (/\\d[\\d\\s-]{3,}\\d/.test(note)) return "Leave out long numbers. Write where to look.";', ""],
+    ["take a note to the AI in several lines", 'if (/[\\p{Cc}\\u2028\\u2029]/u.test(note)) return "Write it on one line.";', ""],
+  ]),
+  ...inFile("src/server/lessons.ts", [
+    ["let someone approve their own note to the AI", 'must(lesson.by.id !== ctx.person.id, "You wrote this note, so someone else has to approve it.");', ""],
+    ["take a note to the AI about something it read right", 'must(!value.first || !sameValue(value.first.value, value.person.value), "The AI read this one right, so there is nothing to learn.");', ""],
+    ["take a Social Security number in a note to the AI", "noSsn(written).replace", "written.replace"],
+    ["take notes to the AI without end", "must(all.length < LESSON_LIMITS.perDesk,", "must(true,"],
+    ["take two notes to the AI about one thing", "must(!all.some((l) => l.scan === page.scan && l.field === field && !l.stoppedBy),", "must(true,"],
+    ["let any role teach the AI", 'onDesk(ctx, "teach the AI", COORDINATOR,', 'onDesk(ctx, "teach the AI", ["coordinator", "compliance", "medical_director", "committee_chair"],'],
+    ["show one desk the notes of another", "where l.workspace_id = $1 order by", "where $1::uuid is not null order by"],
+  ]),
+  ...inFile("src/server/recall.ts", [
+    ["give the AI a note that nobody approved", "\n       and exists (select from credentialing.lesson_step s where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'approved')", ""],
+    ["give the AI a note that was stopped", "\n       and not exists (select from credentialing.lesson_step s where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'stopped')", ""],
+    ["give the AI a note from a page that looks different", "alike: 0.6,", "alike: 0,"],
+    ["give the AI a note about another field", "field = any($3::text[])", "$3::text[] is not null"],
+    ["give the AI the notes of another desk", "where workspace_id = $1 and field", "where $1::uuid is not null and field"],
+    ["give the AI the notes that fit least", "order by page_vector <=> $2::vector, seq desc", "order by page_vector <=> $2::vector desc, seq"],
+  ]),
+  ...inFile("db/migrations/011_lesson.sql", [
+    ["let the database take it when someone approves their own note", "create trigger second_person before insert on lesson_step for each row execute function second_person();\n", ""],
+    ["rewrite a note to the AI", "create trigger add_only before update or delete on lesson for each row execute function add_only();\n", ""],
+    ["take back an approval of a note", "create trigger add_only before update or delete on lesson_step for each row execute function add_only();\n", ""],
+    ["empty the list of notes to the AI", "create trigger keep_all before truncate on lesson for each statement execute function keep_history();\n", ""],
+    ["empty the list of approvals of notes", "create trigger keep_all before truncate on lesson_step for each statement execute function keep_history();\n", ""],
   ]),
   ...inFile("src/domain/ssn.ts", [
     ["store a Social Security number in raised digits", 'text.normalize("NFKC")', "text"],
@@ -687,9 +719,9 @@ const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
-const SCANS = ["page", "scans"];
+const SCANS = ["page", "scans", "lessons"];
 const PARTS = [SCANS, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
-const first = (file: string) => (/scan|readers|domain\/page/.test(file) ? SCANS : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const first = (file: string) => (/scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
