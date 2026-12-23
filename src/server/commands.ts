@@ -6,7 +6,7 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, openRequest, ownership, peopleWhoWorkedOn, requestFor, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
@@ -360,7 +360,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
     await insert(
       tx,
       "applicant_request",
-      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn, about: questionOn(line).map((f) => f.id) })),
+      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn, about: questionOn(line).map(problemOf) })),
     );
     await log("asked_applicant", `Asked the applicant about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { lines: lines.map((line) => line.id), message: text, dueOn });
     return "Sent. The applicant can see it now.";

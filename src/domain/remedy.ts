@@ -40,7 +40,7 @@ export const isWaiting = (file: CaseFile, line: Line) => wasAskedFor(awaitedOn(f
 export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && line.findings.some((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
 
 /** They were asked to explain something. They can also do that on a day on which it does not show, as when an answer is too old. */
-export const takesLetter = ({ about }: ApplicantRequest, line: Line) => (about ? about.some((id) => EXPLAINABLE.some((kind) => hasKind(id, kind))) : canExplain(line));
+export const takesLetter = ({ about }: ApplicantRequest, line: Line) => (about ? about.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) : canExplain(line));
 
 /**
  * Missing papers, papers nobody can read, and problems the applicant can explain. One request at a time for each line:

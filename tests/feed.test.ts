@@ -457,6 +457,12 @@ describe("the file for Medicare", () => {
     ["Reyes, Dana Q, Jr., MD", { first: "Dana", middle: "Q", last: "Reyes", suffix: "Jr." }],
     ["REYES, DANA", { first: "DANA", last: "REYES" }],
     ["Dana, MD", { first: "Dana", last: "Dana" }],
+    ["DANA, MD", { first: "DANA", last: "DANA" }],
+    ["Dana, Ph.D.", { first: "Dana", last: "Dana" }],
+    ["de la Cruz, Maria Q, PA-C", { first: "Maria", middle: "Q", last: "de la Cruz" }],
+    ["Van Reyes Jr., Dana", { first: "Dana", last: "Van Reyes", suffix: "Jr." }],
+    ["Reyes, D.J., MD", { first: "D.J.", last: "Reyes" }],
+    ["Nguyen, Do, DO", { first: "Do", last: "Nguyen" }],
     // Two words are a first and a last name, whatever they are.
     ["Miss Reyes", { first: "Miss", last: "Reyes" }],
     ["Dana Sr", { first: "Dana", last: "Sr" }],

@@ -581,25 +581,30 @@ const repeatOf = (check: SourceCheck, checks: SourceCheck[], maxAgeDays: number 
 export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>
   (["name", "number", "status", "expires"] as const).filter((what) => (what === "name" ? person : plain)(one[what] ?? "") !== (what === "name" ? person : plain)(other[what] ?? "")).map((what) => (what === "expires" ? "end date" : what));
 
-const isAbout = (request: ApplicantRequest, finding: Finding) => !request.about || request.about.includes(finding.id);
+/**
+ * Which problem this is, for a request that has to find it again months later. The number in an id says where a problem
+ * stands, and that changes when another one comes or goes. What only new evidence can fix is there once on a line, and
+ * its words have days in them, so there the id is right. A name that differs is the same question whatever name comes next.
+ */
+export const problemOf = (f: Finding) => (f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${f.kind === "mismatch" ? f.title : f.sameAs}` : f.id);
+const isAbout = (request: ApplicantRequest, finding: Finding) => !request.about || request.about.includes(problemOf(finding));
 /** Were they asked for all of this, or did some of it go wrong after that? */
 export const wasAskedFor = (request: ApplicantRequest | null, findings: Finding[]) => request !== null && findings.every((f) => isAbout(request, f));
 
-export const hasKind = (findingId: string, kind: FindingKind) => findingId.split("/").includes(kind);
+export const hasKind = (problem: string, kind: FindingKind) => problem.split("/").includes(kind);
 
 /**
  * Is anything open that this request was about? A problem can be there without showing: while an answer is too old, nobody
- * says whose name is in it. So one that does not show is open for as long as something may hide it. It is also open while
- * there is another of its kind, because the numbers move up when the first of them is gone. Nothing hides a paper that
- * nobody can read.
+ * says whose name is in it. So one that does not show is open for as long as something may hide it. Nothing hides a paper
+ * that nobody can read.
  */
 function stillOpen(request: ApplicantRequest, { findings }: Pick<Line, "findings">): boolean {
   const open = findings.filter((f) => !f.resolution);
   if (!request.about) return open.length > 0;
-  return request.about.some((id) => {
-    const shown = findings.find((f) => f.id === id);
-    if (shown) return !shown.resolution;
-    return open.some((f) => hasKind(id, f.kind) || (f.settledBy.length === 0 && !hasKind(id, "unreadable")));
+  return request.about.some((problem) => {
+    const shown = findings.filter((f) => problemOf(f) === problem);
+    if (shown.length > 0) return shown.some((f) => !f.resolution);
+    return !hasKind(problem, "unreadable") && open.some((f) => f.settledBy.length === 0);
   });
 }
 

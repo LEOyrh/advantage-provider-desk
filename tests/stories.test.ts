@@ -153,6 +153,7 @@ describe("a request for a paper that nobody needs any more", () => {
 
   const NAMES = "Please tell us why the names differ.";
   const LETTER = "I married in 2020, and the board still has the name I had before that.";
+  const OTHER_NUMBER = { number: "OK-DEMO-9999" };
   /** The board has another name for them, and may have another number. */
   const boardHas = (more: Partial<SourceAnswer> = {}) => sources((q, usual) => (q.requirementId === "license" ? { ...usual, name: "Robin Q Somebody", ...more } : null));
 
@@ -174,28 +175,69 @@ describe("a request for a paper that nobody needs any more", () => {
     expect(await at.decide(review, { outcome: "declined", grounds: "unfinished" }, "2027-12-29")).toMatchObject({ ok: false });
   });
 
-  it.each(["is hidden, because the answer is too old", "has another number, because the first one is gone"])("stays open while its problem %s", async (how) => {
+  it.each(["is hidden, because the answer is too old", "was the second of two and is the first now", "was the first and is the second of two now"])("stays open while its problem %s", async (how) => {
     const at = await applied("person");
     await at.papers(at.id, FIRST);
-    const hides = how.startsWith("is hidden");
-    boardHas(hides ? {} : { number: "OK-DEMO-9999" });
+    const [hides, wasSecond, isSecond] = [how.startsWith("is hidden"), how.startsWith("was the second"), how.startsWith("was the first")];
+    boardHas(wasSecond ? OTHER_NUMBER : {});
     await at.check(at.id, FIRST);
-    if (!hides) await at.settle(at.id, FIRST, "mismatch", "explained");
+    if (wasSecond) await at.settle(at.id, FIRST, "mismatch", "explained");
     const [asked, then] = hides ? [addDays(FIRST, 118), addDays(FIRST, 121)] : [FIRST, FIRST];
     const license = async () => (await at.state(at.id, then)).lines.find((one) => one.requirement.id === "license")!;
     ok(await cmd.askApplicant(await at.as("nora", asked), at.id, [(await license()).id], NAMES));
-    boardHas();
+    boardHas(isSecond ? OTHER_NUMBER : {});
     if (!hides) ok(await cmd.runChecks(await at.as("nora", then), at.id, (await license()).id));
+    // It is the number that stands first, so that is what they settle.
+    if (isSecond) await at.settle(at.id, then, "mismatch", "explained");
     await remind(at.db, at.ws, new Date(`${then}T15:00:00Z`));
 
     const line = await license();
-    expect(line.findings.map((f) => [f.kind, f.resolution])).toEqual([[hides ? "out_of_date" : "mismatch", null]]);
+    expect(line.findings.map((f) => [f.title.split(": ").at(-1), f.resolution?.outcome])).toEqual([...(isSecond ? [["numbers differ", "explained"]] : []), [hides ? "check is too old" : "Names differ", undefined]]);
     const [file, state] = [await at.load(at.id), await at.state(at.id, then)];
     expect(awaited(file, state).map((r) => r.message)).toEqual([NAMES]);
     expect(renderToStaticMarkup(createElement(ApplicantView, { file, state, owned: true }))).toContain("Your letter");
     ok(await cmd.writeLetter(await at.as(at.id, then), at.id, "license", line.target, LETTER));
     if (hides) ok(await cmd.runChecks(await at.as("nora", then), at.id, line.id));
-    expect(await license()).toMatchObject({ state: "settle", letters: [{ title: "Letter from the applicant" }], findings: [{ kind: "mismatch" }] });
+    // Somebody has to read it, so what was settled before it came is open again.
+    const { state: next, letters, findings } = await license();
+    expect([next, letters.length, findings.filter((f) => !f.resolution).length]).toEqual(["settle", 1, isSecond ? 2 : 1]);
+  });
+
+  it("is over when the name is right, also when the number is wrong now", async () => {
+    const at = await applied("person");
+    await at.papers(at.id, FIRST);
+    boardHas();
+    await at.check(at.id, FIRST);
+    const { id } = (await at.state(at.id, FIRST)).lines.find((one) => one.requirement.id === "license")!;
+    const ask = async (what: string) => cmd.askApplicant(await at.as("nora", FIRST), at.id, [id], what);
+    const waiting = async () => awaited(await at.load(at.id), await at.state(at.id, FIRST)).map((r) => r.message);
+    ok(await ask(NAMES));
+    sources((q, usual) => (q.requirementId === "license" ? { ...usual, ...OTHER_NUMBER } : null));
+    ok(await cmd.runChecks(await at.as("nora", FIRST), at.id, id));
+    expect(await waiting()).toEqual([]);
+    ok(await ask("Please tell us which number is right."));
+    expect(await waiting()).toEqual(["Please tell us which number is right."]);
+  });
+
+  it("never gives its day to the signature that is due as well", async () => {
+    const at = await approved("person");
+    const review = await at.review("2027-07-05");
+    boardHas();
+    ok(await at.signReview(review, { felony: "yes", felonyNote: "Tax fraud, in Oklahoma, in 2019." }, "2027-08-20"));
+    await at.papers(review, "2027-08-21");
+    await at.check(review, "2027-08-21");
+    const lines = (await at.state(review, "2027-08-21")).lines.filter((one) => ["application", "license"].includes(one.requirement.id)).map((one) => one.id);
+    ok(await cmd.askApplicant(await at.as("nora", "2027-08-21"), review, lines, "Please tell us more about this."));
+    const page = async (day: string) => {
+      const [file, state, { known, before }] = [await at.load(review), await at.state(review, day), await at.start(review)];
+      expect(awaited(file, state).map((r) => r.dueOn)).toContain("2027-09-04");
+      const form = { known, before, dueOn: file.record.dueOn!, today: day, signer: "Robin Ashby", says: "I sign", agrees: "I agree", shown: "x", password: "not asked" as const };
+      return renderToStaticMarkup(createElement(ApplicantView, { file, state, owned: true, review: form })).match(/Please sign by [^.<]*/g);
+    };
+    // The signature is too old, and nobody has asked for a new one yet.
+    expect(await page("2027-12-19")).toBeNull();
+    ok(await cmd.askApplicant(await at.as("nora", "2027-12-20"), review, ["application"], "Please sign your form once more."));
+    expect(await page("2027-12-20")).toEqual(["Please sign by Jan 3, 2028"]);
   });
 
   it("does not take a letter that is no longer needed, and says why", async () => {

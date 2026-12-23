@@ -3,9 +3,10 @@ import { sendDocument, writeLetter } from "@/app/actions";
 import { couldBeReal } from "@/domain/application";
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES, fullName, reasonOf } from "@/domain/describe";
-import { awaited, type Evaluation } from "@/domain/evaluate";
+import { awaited, awaitedOn, type Evaluation } from "@/domain/evaluate";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
 import { takesLetter } from "@/domain/remedy";
+import { formLine } from "@/domain/review";
 import type { CaseDocument, CaseFile } from "@/domain/types";
 import { CASES } from "@/seed/world";
 import { papersToSend } from "@/server/papers";
@@ -35,6 +36,9 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
   const { subject } = file.record;
   const place = (target: string | null) => subject.locations.find((l) => l.id === target)?.name;
   const open = awaited(file, state);
+  // The day of another question is none for the signature, and neither is one from before the signature got too old.
+  const form = formLine(state);
+  const signBy = form?.state === "with_applicant" ? awaitedOn(file, form)!.dueOn : null;
   const decision = file.decision;
   const papers = !decision && !review ? papersToSend(file, state) : [];
   const real = owned && !decision && couldBeReal(subject.npi);
@@ -83,7 +87,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
                 : `Every plan has to look at its doctors, hospitals and clinics again at least every three years. Yours is due by ${longDate(review.dueOn)}. `}
               Read what we have, answer {subject.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network while we work on it.
             </p>
-            {open.length > 0 && <p className="mt-2 font-semibold">Please sign by {longDate(open[0].dueOn)}.</p>}
+            {signBy && <p className="mt-2 font-semibold">Please sign by {longDate(signBy)}.</p>}
             <div className="mt-8 max-w-[66ch]">
               <ReviewForm {...review} caseId={file.record.id} again={false} before={review.before.length > 0 && <SignedBefore forms={review.before} />} />
             </div>

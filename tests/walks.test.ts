@@ -46,7 +46,7 @@ const VICTOR = "Victor Stroud";
 const SERIOUS = ["discipline_disclosed", "privileges_lost", "felony", "work_limits", "illegal_drugs", "agency_action", "barred_people"];
 /** The boxes on the form that the walks say yes in, and what the answers are called on the file. */
 const BOXES = { felony: "felony", discipline: "discipline_disclosed", agencyAction: "agency_action" };
-const HARD = ["Suspended", "Revoked", "Probation", "down", "another name", "another name and number"];
+const HARD = ["Suspended", "Revoked", "Probation", "down", "another name", "another name and number", "another number"];
 /** What somebody can explain in a letter. Written down here as well. */
 const TO_EXPLAIN = ["gap", "not_disclosed", "disclosed", "declared", "changed", "taken_back", "owner_gone", "mismatch", "low_cover"];
 const GOES_WRONG = {
@@ -67,7 +67,7 @@ const saidOn = (file: CaseFile, field: string) => file.readings.filter((r) => r.
 const yesOn = (file: CaseFile) => SERIOUS.filter((field) => saidOn(file, field).includes("yes"));
 
 /** How often the walks have seen each of these. A walk that never gets there would be green for nothing. */
-const seen = { "a yes that became a no": 0, "a yes on the first of three signatures": 0, "a sale without proof": 0, "a sale with proof": 0, "another sale after proof of the first": 0, "an excluded owner": 0, "a question that is still open on a form that is too old": 0, "a question that waits for an answer": 0, "a letter": 0, "a paper that nobody has read": 0 };
+const seen = { "a yes that became a no": 0, "a yes on the first of three signatures": 0, "a sale without proof": 0, "a sale with proof": 0, "another sale after proof of the first": 0, "an excluded owner": 0, "a question that is still open on a form that is too old": 0, "a question that waits for an answer": 0, "a question that is over": 0, "a letter": 0, "a paper that nobody has read": 0 };
 
 /** Everything about one walk: where it is, and what somebody who watched it would have written down. */
 class Walk {
@@ -114,7 +114,7 @@ class Walk {
     if (said === "down") return { outcome: "down" };
     if (said === "listed") return { outcome: "answered", answer: { found: true, matches: [{ name: q.name ?? q.subject.name, text: "Oklahoma.", since: "2021-04-20" }] } };
     if (said === "report") return { outcome: "answered", answer: { ...usual, found: true, actions: [{ on: "2020-01-01", text: "A payment of $185,000." }] } };
-    if (said.startsWith("another name")) return { outcome: "answered", answer: { ...usual, name: "Somebody Else Entirely", ...(said.endsWith("number") && { number: "OK-DEMO-9999" }) } };
+    if (said.startsWith("another")) return { outcome: "answered", answer: { ...usual, ...(said.includes("name") && { name: "Somebody Else Entirely" }), ...(said.includes("number") && { number: "OK-DEMO-9999" }) } };
     return { outcome: "answered", answer: { ...usual, status: said } };
   }
   newWorld() {
@@ -170,9 +170,15 @@ class Walk {
       // It is really gone when nothing on the line could hide it.
       if (open.every((f) => f.settledBy.length > 0)) for (const what of q.open) if (!shows.has(what)) q.open.delete(what);
       const newest = file.requests.filter((r) => r.requirementId === one?.requirement.id && r.target === one.target).at(-1);
-      if (newest?.id !== q.request || file.documents.some((d) => d.requestId === q.request) || ![...q.open].some((what) => shows.has(what))) continue;
+      if (newest?.id !== q.request || file.documents.some((d) => d.requestId === q.request)) continue;
+      const waits = awaited(file, now).some((r) => r.id === q.request);
+      if (q.open.size === 0) {
+        seen["a question that is over"]++;
+        if (waits) this.bad(`nothing they were asked about ${q.line} is open, and the question is`);
+      }
+      if (![...q.open].some((what) => shows.has(what))) continue;
       seen["a question that waits for an answer"]++;
-      if (!awaited(file, now).some((r) => r.id === q.request)) this.bad(`what they were asked about ${q.line} is open, and the question is not`);
+      if (!waits) this.bad(`what they were asked about ${q.line} is open, and the question is not`);
     }
 
     const gone = saidOn(file, "owner_gone");
@@ -266,6 +272,10 @@ class Walk {
     // A new answer can bring something back that did not show, so this is before anybody asks about it again.
     if (!this.honest) await this.look();
   }
+  async askAgain(id: string) {
+    for (const line of (await this.at.state(id, this.day)).lines.filter((one) => one.state === "settle" && one.check)) await cmd.runChecks(await this.at.as(this.coordinator, this.day), id, line.id);
+    await this.look();
+  }
   async settle(id: string, friendly: boolean, most = 40) {
     for (let i = 0; i < most; i++) {
       const f = (await this.at.state(id, this.day)).findings.find((one) => !one.resolution && one.settledBy.length > 0);
@@ -276,7 +286,7 @@ class Walk {
       const result = await cmd.settleFinding(await this.at.as(this.coordinator, this.day), id, { findingId: f.id, fingerprint: f.fingerprint, outcome, reason: "We looked at it together with them.", identityCheck: "Compared the number online." });
       this.note(`${f.title}: ${outcome}${result.ok ? "" : `, refused: ${result.error}`}`);
       if (!result.ok) return;
-      for (const q of this.questions) if (q.id === id) q.open.delete(`${f.title} ${f.detail}`);
+      for (const q of this.questions) if (q.id === id && q.line === f.lineId) q.open.delete(`${f.title} ${f.detail}`);
       if (isVictor) this.listed.add(VICTOR);
       if (f.kind === "owner_gone" && outcome === "explained") this.proven.add(f.title.replace(" is not an owner any more", ""));
       if (!friendly && this.chance(0.15)) return;
@@ -411,7 +421,8 @@ async function begin(which: Which, start: "applicant" | "member", seed: number) 
     await walk.sign(await at.load(id));
     await walk.look();
     // Often the board has another name for them, and somebody asks about it.
-    if (walk.chance(0.7)) walk.world = { [which === "person" ? "license" : "facility_license"]: "another name" };
+    const board = (says: string) => void (walk.world = { [which === "person" ? "license" : "facility_license"]: says });
+    if (walk.chance(0.7)) board("another name");
     // Some plans are so slow that a review is signed two or three times.
     for (let more = walk.pick([0, 1, 2, 2, 2]); more > 0; more--) {
       if (walk.chance(0.9)) {
@@ -423,6 +434,11 @@ async function begin(which: Which, start: "applicant" | "member", seed: number) 
         if (asks && walk.chance(0.5)) {
           await walk.papers(id);
           await walk.question(id);
+        }
+        // The board is asked again on the same day, and says something else.
+        if (asks && walk.chance(0.4)) {
+          board(walk.pick(["another name and number", "another number", "another name"]));
+          await walk.askAgain(id);
         }
         await walk.settle(id, true, asks ? walk.pick([1, 2, 40, 40]) : 40);
         await walk.look();

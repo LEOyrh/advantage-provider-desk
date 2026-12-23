@@ -43,12 +43,17 @@ const PREFIXES = ["Mr.", "Mrs.", "Miss", "Ms.", "Dr."];
 const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV"];
 const among = (list: string[], word: string) => list.find((one) => plain(one) === plain(word));
 
+const TITLES = new Set("md do dds dmd dpm od dc np cnp crnp aprn fnp dnp pa rn lpn ma ms msn bsn phd psyd pharmd dpt pt ot mph mba facs facp faafp facog facc facep lcsw lpc lmft esq".split(" "));
+/** A capital and small letters is a name: somebody can be called Do, and nobody writes the title like that. */
+const isTitle = (word: string) => !/^\p{Lu}\p{Ll}+$/u.test(word) && TITLES.has(word.split("-")[0].replace(/[^a-z]/gi, "").toLowerCase());
+
 function nameParts(name: string): NonNullable<DirectoryRecord["name"]> {
-  const [main, ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean));
-  // Behind a comma are titles, and at most Jr. is part of the name. Unless it is written as "Reyes, Dana, MD".
-  const inCapitals = (part: string[]) => part.join("") === part.join("").toUpperCase();
-  const turned = main.length === 1 && rest.length > 0 && (!inCapitals(rest[0]) || inCapitals(main));
-  const words = [...(turned ? rest.shift()! : []), ...main, ...rest.flat().filter((word) => among(SUFFIXES, word))];
+  const [main = [], ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean)).filter((part) => part.length > 0);
+  // Behind a comma are titles, and at most Jr. is part of the name. Unless it is written as "de la Cruz, Maria, MD".
+  const [given = []] = rest;
+  const turned = given.length > 0 && !isTitle(given[0]) && !among(SUFFIXES, given[0]) && (main.length === 1 || /^\p{Lu}\p{Ll}/u.test(given[0]));
+  const family = main.filter((word) => !among(SUFFIXES, word)).join(" ");
+  const words = [...(turned ? [...given, family] : main), ...(turned ? [main, ...rest] : rest).flat().filter((word) => among(SUFFIXES, word))];
   const prefix = words.length > 2 ? among(PREFIXES, words[0]) : undefined;
   if (prefix) words.shift();
   const at = words.findIndex((word, i) => i > 1 && among(SUFFIXES, word));
