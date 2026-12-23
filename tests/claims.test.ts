@@ -649,6 +649,17 @@ describe("a new roster", () => {
     ok(await update(start("1/11/2027"), false, "2027-02-10"));
     expect(await paid()).toEqual(["in_network", "2027-02-01"]);
   });
+  it("takes somebody out on the day the group lost its place, also when a list that comes later has another first day for them", async () => {
+    const start = (day: string) => `NPI,Name,Title,Location,Role,Directory,Start\n1990000102,Peter Amadi,MD,Okmulgee Community Clinic,independent,yes,${day}`;
+    ok(await update(start("1/14/2027"), false, "2027-01-04"));
+    await db.transaction(async (tx) => {
+      await tx.query("update credentialing.membership set status = 'ended', ended_on = '2027-01-11' where workspace_id = $1 and provider_id = 'cottonwood'", [ws]);
+      await bringUpToDate(tx, ws, new Date("2027-01-11T15:00:00Z"));
+    });
+    // The list puts right what the group said before. It does not make him somebody whom we only heard of after that.
+    ok(await update(start("1/8/2027"), false, "2027-01-18"));
+    expect((await about("Peter Amadi")).okmulgee.slice(0, 2)).toEqual(["out", "2027-01-11"]);
+  });
   it("lets somebody begin again on the day a new list gives, when nobody has said a later one", async () => {
     ok(await update(SAMPLE_LIST, true, "2027-01-05"));
     ok(await update("NPI,Name,Title,Location,Role,Directory,Start\n1990000102,Peter Amadi,MD,Okmulgee Community Clinic,independent,yes,1/20/2027", false, "2027-01-25"));
