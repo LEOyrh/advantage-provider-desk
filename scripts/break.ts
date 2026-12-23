@@ -342,6 +342,8 @@ const BREAKS: Break[] = [
     ["show a review in red before anybody has done anything", "wrong: tried || looked.has(field) ? wrong.get(field) : undefined", "wrong: wrong.get(field)"],
   ]),
   ...inFile("db/migrations/016_review.sql", [
+    ["approve a place where someone works who is excluded on their own file, in the database", "and excluded_person(c.workspace_id, l.npi)", "and false"],
+    ["refuse somebody because of what was over long ago, in the database", "w.on_file <> c.id and w.over_on is null and not since.over", "w.on_file <> c.id and not since.over"],
     ["take any answer of the list for a clear one, in the database", "and (s.answer -> 'found' = 'false' or exists (", "and (true or exists ("],
     ["rule somebody out for good because of a namesake, in the database", "r.outcome = 'not_the_same_person' and r.resolved_on > w.confirmed_on", "false"],
     ["go by what somebody compared before it was confirmed, in the database", "r.outcome = 'not_the_same_person' and r.resolved_on > w.confirmed_on", "r.outcome = 'not_the_same_person'"],
@@ -624,9 +626,7 @@ const BREAKS: Break[] = [
     ["hold what another place confirmed against someone for good", "p.npi = number and d.outcome = 'approved' and d.decided_on > one.confirmed_on", "false"],
     ["forget what another place confirmed", "r.outcome = 'same_person' and starts_with(r.finding_id, 'staff_exclusion:' || number || '/')", "false"],
     ["forget what was confirmed on a file of their own", "p.npi = number and r.outcome = 'same_person' and r.finding_id not like", "p.npi = number and false and r.finding_id not like"],
-    ["approve a place where someone works who is excluded on their own file, in the database", "and excluded_person(c.workspace_id, l.npi)", "and false"],
     ["hold it against somebody after it is over, in the database", " where line = 'exclusion' and over_on is null)", " where line = 'exclusion')"],
-    ["refuse somebody because of what was over long ago, in the database", "w.on_file <> c.id and w.over_on is null and not since.over", "w.on_file <> c.id and not since.over"],
     ["end an exclusion with an approval from the same day", "d.outcome = 'approved' and d.decided_on > one.confirmed_on", "d.outcome = 'approved' and d.decided_on >= one.confirmed_on"],
   ]),
   ...inFile("db/migrations/013_roster.sql", [
@@ -1373,6 +1373,20 @@ const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n")
 const lost = BREAKS.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);
 if (lost.length > 0) {
   console.error(`The code moved on. Each of these has to match exactly one place:\n${lost.map((b) => `  ${b.what}: "${b.find}" in ${b.file}`).join("\n")}`);
+  process.exit(1);
+}
+// A later file can replace a function of the database. Changing the old one does nothing, and it would look as if no test had noticed.
+const migrations = readdirSync(path.join(ROOT, "db/migrations")).sort();
+const replaced = BREAKS.filter(({ file, find }) => {
+  if (!file.startsWith("db/migrations/")) return false;
+  const before = read(path.join(ROOT, file)).split(find)[0];
+  const last = [...before.matchAll(/create (?:or replace )?function (\w+)/g)].at(-1);
+  // Between the first and the second pair of dollar signs is the function itself.
+  if (!last || before.slice(last.index).split("$$").length !== 2) return false;
+  return migrations.filter((one) => one > path.basename(file)).some((one) => read(path.join(ROOT, "db/migrations", one)).includes(`create or replace function ${last[1]}(`));
+});
+if (replaced.length > 0) {
+  console.error(`A later migration replaces the function that these change. Move them there:\n${replaced.map((b) => `  ${b.what}, in ${b.file}`).join("\n")}`);
   process.exit(1);
 }
 if (chosen.length === 0) throw new Error("There is nothing to break.");
