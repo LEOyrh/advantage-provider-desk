@@ -415,9 +415,9 @@ describe("what was wrong on the file before", () => {
     expect(copies.filter((id) => source.includes(id)).sort()).toEqual([...source].sort());
     expect(new Set(copies).size).toBe(copies.length);
     const files = [await at.load(caseId), await at.load(second)];
-    const yes = { ...files[0], decision: { ...files[0].decision!, outcome: "approved" as const, decidedOn: "2027-01-05" } };
+    const yes = { ...files[0], decision: { ...files[0].decision!, outcome: "approved" as const, seq: 1_000_000 } };
     expect(stillWrong([...files, yes], "x")).toEqual([]);
-    expect(stillWrong([...files, { ...yes, decision: { ...yes.decision, decidedOn: "2026-12-01" } }], "x").length).toBe(copies.length);
+    expect(stillWrong([...files, { ...yes, decision: { ...yes.decision, seq: 0 } }], "x").length).toBe(copies.length);
   });
 
   it("does not count a day on which nobody answered", async () => {

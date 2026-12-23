@@ -288,6 +288,8 @@ export interface Escalation {
 export type Grounds = "excluded" | "license" | "conduct" | "standards" | "unfinished" | "board_certification_only";
 
 export interface Decision {
+  /** Later decisions have higher numbers, also on the same day. The database gives it. */
+  seq?: number;
   outcome: "approved" | "declined";
   route: "medical_director" | "committee";
   decidedBy: string;

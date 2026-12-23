@@ -8,6 +8,9 @@ alter table credential_case
   add column due_on date,
   add check (due_on is null or reason = 'recredentialing');
 
+-- Two decisions about somebody can be on one day, and it matters which one came last.
+alter table decision add column seq bigint generated always as identity;
+
 alter table decision drop constraint decision_grounds_check;
 alter table decision add constraint decision_grounds_check
   check (grounds in ('excluded', 'license', 'conduct', 'standards', 'unfinished'));
@@ -128,9 +131,9 @@ begin
 end $$;
 create trigger guard_case before update on credential_case for each row execute function guard_case();
 
--- Somebody who starts over gets a new copy of the sample files. This one replaces so many, counted since then.
-alter table workspace add column started_over int not null default 0 check (started_over >= 0);
-alter table workspace add column counted_since timestamptz not null default now();
+-- Somebody who starts over gets a new copy of the sample files. When this one was opened, and the ones it replaces.
+alter table workspace add column opened_at timestamptz[] not null default array[now()];
+update workspace set opened_at = array[created_at];
 
 -- A plan that takes too long needs a second signature on the same review.
 alter table signed_application drop constraint signed_application_pkey;

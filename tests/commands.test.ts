@@ -358,7 +358,7 @@ describe("room for every visitor", () => {
     expect(await findWorkspace(db, second)).not.toBeNull();
     expect(await hasRoom(db, "loop")).toBe(false);
   });
-  const later = (hours: number) => db.query("update credentialing.workspace set created_at = created_at - make_interval(hours => $1::int), counted_since = counted_since - make_interval(hours => $1::int)", [hours]);
+  const later = (hours: number) => db.query("update credentialing.workspace set created_at = created_at - make_interval(mins => $1::int), opened_at = array(select one - make_interval(mins => $1::int) from unnest(opened_at) one)", [hours * 60]);
   it("counts every time someone starts over, for a day", async () => {
     await add(LIMITS.fromOneAddressADay - 3, { from: "loop" });
     let copy = await createWorkspace(db, "loop");
@@ -373,7 +373,31 @@ describe("room for every visitor", () => {
     await later(25);
     expect(await mayStartOver(db, "loop")).toBe(true);
     await startOver(db, copy, "loop");
-    expect(await db.query("select started_over from credentialing.workspace where opened_from = 'loop' and created_at > now() - interval '1 hour'")).toEqual([{ started_over: 0 }]);
+    expect(await db.query("select cardinality(opened_at) as opened from credentialing.workspace where opened_from = 'loop' and created_at > now() - interval '1 hour'")).toEqual([{ opened: 1 }]);
+  });
+  /** Starts over until the app says no, or `most` times. */
+  const startOverAndOver = async (copy: string, from: string, most: number = LIMITS.fromOneAddressADay * 2) => {
+    let times = 0;
+    for (; times < most && (await mayStartOver(db, from)); times++) copy = (await startOver(db, copy, from))!;
+    return { copy, times };
+  };
+  it("counts the last 24 hours, whenever somebody begins", async () => {
+    const first = await createWorkspace(db, "loop");
+    await later(23.9);
+    const before = await startOverAndOver(first, "loop", LIMITS.fromOneAddressADay - 5);
+    // The first copy is more than a day old by now. The ones after it are twelve minutes old.
+    await later(0.2);
+    const after = await startOverAndOver(before.copy, "loop");
+    expect(before.times + after.times).toBe(LIMITS.fromOneAddressADay);
+  });
+  it("lets somebody start over again a day after they used it all up, also when the mark of their address has changed since", async () => {
+    const monday = await startOverAndOver(await createWorkspace(db, "monday"), "monday");
+    expect(monday.times).toBe(LIMITS.fromOneAddressADay - 1);
+    await later(22);
+    const tuesday = await startOverAndOver(monday.copy, "tuesday");
+    expect(tuesday.times).toBe(1);
+    await later(3);
+    expect(await mayStartOver(db, "tuesday")).toBe(true);
   });
   it("lets somebody start over a few times every day, for as long as they like", async () => {
     let copy = await createWorkspace(db, "loop");
@@ -522,7 +546,7 @@ describe("the database on its own", () => {
       reason: "Everything is in order here.", grounds: null, review_in_months: 36, votes_for: null, votes_against: null, no_conflicts: false,
       fairness_reviewer: null, evidence_hash: "x", evidence: { route: "medical_director", lines: [{ id: "license", state: "done" }] }, ...over,
     };
-    return sql("insert into credentialing.decision select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [JSON.stringify([row])]);
+    return sql("insert into credentialing.decision overriding user value select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [JSON.stringify([row])]);
   };
 
   it("accepts a proper decision, once", async () => {

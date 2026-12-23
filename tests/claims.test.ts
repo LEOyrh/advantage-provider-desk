@@ -342,7 +342,7 @@ describe("a stop", () => {
     });
     it("keeps the database from taking an approval, until the list has nothing on a later day", async () => {
       const approve = (day: string) =>
-        db.query("insert into credentialing.decision select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [
+        db.query("insert into credentialing.decision overriding user value select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [
           JSON.stringify([{ workspace_id: ws, case_id: "fenwick", outcome: "approved", route: "medical_director", decided_by: "brandt", decided_on: day, reason: "Everything is in order here.", review_in_months: 12, no_conflicts: true, evidence_hash: "x", evidence: { route: "medical_director", lines: [{ id: "license", state: "done" }] } }]),
         ]);
       const ask = (id: string, found: boolean, day: string) =>

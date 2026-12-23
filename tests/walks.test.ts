@@ -43,6 +43,8 @@ const chances = (seed: number) => () => {
 const VICTOR = "Victor Stroud";
 /** The questions that only a committee may let go of. Written down here as well, so the app is not asked about itself. */
 const SERIOUS = ["discipline_disclosed", "privileges_lost", "felony", "work_limits", "illegal_drugs", "agency_action", "barred_people"];
+/** The boxes on the form that the walks say yes in, and what the answers are called on the file. */
+const BOXES = { felony: "felony", discipline: "discipline_disclosed", agencyAction: "agency_action" };
 const HARD = ["Suspended", "Revoked", "Probation", "down"];
 const GOES_WRONG = {
   person: { license: HARD, identity: ["Deactivated"], dea: ["Revoked", "down"], board_certification: ["Revoked"], discipline: ["report"], claims_history: ["report"], exclusion: ["listed", "down"], preclusion: ["listed"] },
@@ -76,6 +78,8 @@ class Walk {
   once = new Set<string>();
   log: string[] = [];
   wrong: string[] = [];
+  /** What was typed on the form that is about to be signed, in words of our own. */
+  typing: { yes: string[]; owns: string[]; gone: string[] } = { yes: [], owns: [], gone: [] };
 
   constructor(
     readonly at: At,
@@ -112,6 +116,8 @@ class Walk {
   async signed(id: string) {
     const file = await this.at.load(id);
     for (const r of file.readings) if (!r.grounded) this.bad(`nobody trusts what they typed: ${r.field}`);
+    const kept = { yes: yesOn(file), owns: saidOn(file, "owner").filter((one) => one !== "nobody"), gone: saidOn(file, "owner_gone") };
+    for (const what of ["yes", "owns", "gone"] as const) if ([...kept[what]].sort().join() !== [...this.typing[what]].sort().join()) this.bad(`they typed ${what}: ${this.typing[what]}, and the app has ${kept[what]}`);
     for (const [field, ago] of this.yeses) this.yeses.set(field, ago + 1);
     for (const field of yesOn(file)) this.yeses.set(field, 0);
     this.proven.clear();
@@ -148,6 +154,16 @@ class Walk {
 
   private async typed(id: string): Promise<Answers> {
     const { owners } = (await this.at.start(id)).known;
+    const typed = this.typeInto(owners);
+    const now = [...owners.map((o, i) => ({ name: o.name, share: typed[`owns${i + 1}`] ?? o.share })), ...(typed.newOwner1 ? [{ name: typed.newOwner1, share: typed.newShare1! }] : [])];
+    this.typing = {
+      yes: Object.entries(BOXES).filter(([box]) => typed[box] === "yes").map(([, field]) => field),
+      owns: now.filter((o) => o.share !== "0").map((o) => `${o.name}, ${o.share}%`),
+      gone: now.filter((o) => o.share === "0").map((o) => o.name),
+    };
+    return typed;
+  }
+  private typeInto(owners: { name: string; share: string }[]): Answers {
     const share = (i: number) => `owns${i + 1}`;
     // Few say yes twice in a row, so there is often something that became a no.
     const says = (answer: string, field: string) => this.chance(this.yeses.get(field) === 0 ? 0.15 : 0.45) && { [answer]: "yes", [`${answer}Note`]: `Something on ${this.day}.` };
@@ -312,8 +328,10 @@ class Walk {
 
 async function begin(which: Which, start: "applicant" | "member", seed: number) {
   const next = chances(seed * 7919);
-  const at = await applied(which, which === "organization" ? { owners: [{ name: "Delia Farrow", share: "35" }] } : next() < 0.4 ? { answers: { felony: { felony: "yes", felonyNote: "Tax fraud, in Oklahoma, in 2019." } } } : {});
+  const guilty = which === "person" && next() < 0.4;
+  const at = await applied(which, which === "organization" ? { owners: [{ name: "Delia Farrow", share: "35" }] } : guilty ? { answers: { felony: { felony: "yes", felonyNote: "Tax fraud, in Oklahoma, in 2019." } } } : {});
   const walk = new Walk(at, which, next);
+  walk.typing = { yes: which === "organization" ? ["agency_action"] : guilty ? ["felony"] : [], owns: which === "organization" ? ["Delia Farrow, 35%"] : [], gone: [] };
   await walk.signed(at.id);
   if (start === "member") {
     await at.work(at.id, walk.day);

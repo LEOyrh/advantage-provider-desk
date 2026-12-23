@@ -25,7 +25,9 @@ December 23, 2026. It went live together with 0.16.0.
 - Saying "I do without one" no longer hides that a registration was revoked.
 - An NPI number that was deactivated, and works again, comes up on the next file like a suspended license.
 - An accreditor that said "Lapsed" can be asked again while the plan waits for the applicant.
-- The quote check takes 12.5% for one number, knows more ways to write a date, and accepts a share that stands a few words after the owner.
+- The quote check takes 12.5% for one number, knows more ways to write a date, and accepts a share that stands a few words after the owner. It refuses a quote that is cut off inside a number, an owner with two numbers next to them, and a job with a date from another one.
+- An amount with its cents, such as $1,000,000.00, can be read.
+- A request for a paper goes away when the paper is not needed any more.
 - One visitor can store less: people on rosters count toward what a desk holds, starting over counts as one more copy for a day, and nobody applies more than five times.
 - Names are compared in one way everywhere. Two people whose names differ by one vowel sign, as in Hindi, are two people, and "Dr." in front makes nobody somebody else.
 - A roster takes no NPI number that can belong to a real person, and nobody at a hospital with such a number is looked up on the made-up list.
@@ -38,7 +40,7 @@ An agent that had not written the code was asked to prove 0.16.0 wrong. It found
 
 Two more agents got the next version. One tried to break in, the other played stories with several files about the same hospital. Both said no, with 1,803 tests green. A new file knew the one before it and nothing older, so an excluded owner could get lost on the way. [The story](engineering/agent-log.md#an-eighth-one-the-form-that-asked-too-little) has the causes and what changed.
 
-A third agent got those fixes and found ten more things, two of them serious. Both were about a review that is signed more than once. One way it searched is a test now: [years in the life of a provider, by chance](engineering/testing.md#years-by-chance).
+A third agent got those fixes and found ten more things, two of them serious. Both were about a review that is signed more than once. One way it searched is a test now: [years in the life of a provider, by chance](engineering/testing.md#years-by-chance). A fourth found eight, none of them serious. The two that mattered were several decisions on one day, and quotes that showed less than they seemed to.
 
 The first tests of the review found that the old application came along with the papers. Its old signature could have stood in for the new one. Writing the page about it found the next mistake: the app would have opened a review for a medical group, which has a contract and no file.
 

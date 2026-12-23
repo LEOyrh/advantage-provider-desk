@@ -130,7 +130,7 @@ The diagrams show the columns that matter most. The [SQL](../../db/migrations/00
 | `applicant_request` | One thing asked of the applicant | With a due date |
 | `escalation` | One question to one colleague | About one line, with a due date |
 | `escalation_reply` | Their answer, or that the question was taken back | One for each question |
-| `decision` | The end of a file | One for each file, with the full evidence and its hash |
+| `decision` | The end of a file | One for each file, with the full evidence and its hash. They are numbered, because a day can have more than one about the same person |
 
 No table stores whether a line is checked, reviewed or done while a file is open. [Why](../decisions.md#1-status-is-worked-out-never-stored). The copy of the evidence inside a decision keeps each line's state as it was that day, and `membership` says whether a provider is in the network.
 
@@ -138,7 +138,7 @@ No table stores whether a line is checked, reviewed or done while a file is open
 
 | Table | One row is |
 |---|---|
-| `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account. It counts its questions to the real registry, and how often it was started over since a day began for it |
+| `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account. It counts its questions to the real registry, and keeps the times at which it and the copies before it were opened |
 | `person` | Someone who can act on that desk |
 | `membership` | A provider's place in the network, and when their next review is due |
 | `roster_line` | One person at one place of a hospital or medical group, from one day to another, and the day the plan heard of it. A line can be ended once, and nothing else about it changes |

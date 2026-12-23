@@ -53,10 +53,10 @@ it("starting over still counts toward the visitor's address", async () => {
   expect(after[0].id).not.toBe(first.id);
   expect(after[0].from).toBe(first.from);
   // Forty times in a day is the most. The desk that is there stays as it is.
-  await db.query("update credentialing.workspace set started_over = $1::int", [LIMITS.fromOneAddressADay]);
+  await db.query("update credentialing.workspace set opened_at = array_fill(now(), array[$1::int])", [LIMITS.fromOneAddressADay]);
   await expect(actions.startOver()).rejects.toThrow("went to /?busy=today");
   expect(await copies()).toEqual(after);
-  await db.query("update credentialing.workspace set started_over = 0");
+  await db.query("update credentialing.workspace set opened_at = array[now()]");
 });
 
 it("a signature carries what was on the page", async () => {

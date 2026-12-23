@@ -7,6 +7,7 @@ import { fingerprintOf } from "./hash";
 import { person, plain } from "./names";
 import { CLOCK, DECLARED, DECLARED_BY_ORGANIZATION, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, isFor, type Requirement } from "./policy";
 import type {
+  ApplicantRequest,
   CaseDocument,
   CaseFile,
   Decision,
@@ -581,6 +582,13 @@ const repeatOf = (check: SourceCheck, checks: SourceCheck[], maxAgeDays: number 
 /** What two people wrote down differently after looking at the same record. */
 export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>
   (["name", "number", "status", "expires"] as const).filter((what) => (what === "name" ? person : plain)(one[what] ?? "") !== (what === "name" ? person : plain)(other[what] ?? "")).map((what) => (what === "expires" ? "end date" : what));
+
+/** Is somebody still waiting for what they asked for? Not once nothing is wrong on that line any more, as after a source has said that it is fine. */
+export const isAwaited = ({ findings }: Pick<Line, "findings">) => findings.some((f) => !f.resolution);
+
+/** What the applicant still has to send, of everything they were asked for. */
+export const awaited = (file: CaseFile, { lines }: Pick<Evaluation, "lines">): ApplicantRequest[] =>
+  file.requests.filter((r) => openRequest(file, r.requirementId, r.target)?.id === r.id && lines.some((line) => line.requirement.id === r.requirementId && line.target === r.target && isAwaited(line)));
 
 /** A request the applicant has not answered yet. */
 export const openRequest = (file: CaseFile, requirementId: string, target: string | null) =>

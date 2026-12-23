@@ -80,6 +80,7 @@ A story tests what somebody thought of. [walks.test.ts](../../tests/walks.test.t
 
 The walk keeps its own notes, and after each step it compares them with what the app says:
 
+- what was typed on the form
 - which answers were yes on a form since the last approval, and are a no now
 - which sales somebody has seen proof of since the newest signature
 - whether an excluded owner still holds the file

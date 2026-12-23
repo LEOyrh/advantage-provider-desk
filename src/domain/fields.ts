@@ -23,7 +23,7 @@ const FREE = {
 const INTRODUCED = {
   date: { all: (text: string) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on.", such: "October 31, 2027" },
   yes_no: { all: (text: string) => text.match(/\b(yes|no)\b/gi) ?? [], hint: "Answer yes or no, and copy the whole question with its answer.", such: "Yes" },
-  money: { all: (text: string) => text.match(/\d+(,\d{3})*/g) ?? [], hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on.", such: "$500,000" },
+  money: { all: (text: string) => (text.match(/\d+(,\d{3})*(\.\d+)?/g) ?? []).map((amount) => amount.replace(/\.0+$/, "")), hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on.", such: "$500,000" },
   state: { all: (text: string) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on.", such: "OK" },
 };
 

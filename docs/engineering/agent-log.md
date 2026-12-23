@@ -223,7 +223,16 @@ The reader did not think of the second one. It had written a program that signs,
 
 **Our first version of that test was green with both mistakes put back.** It hardly ever got to a third signature. So people in it change their minds more often now, and it counts how often it gets to each case. The first thing that count caught was our own claim that it worked.
 
-GitHub had broken the safeguards of that version in the meantime, and seven of them went unnoticed. One was a condition that could never matter, and it is gone. One test had a name that promised more than it did. The others needed a line or two each.
+**A fourth reader found nothing serious, and still said no.** All 1,946 tests passed. It had eight findings, two of them in the middle.
+
+- A no, another application, and a yes, all on one day. The next review brought up the old conviction again, though the committee had just read it. The app went by the date, and a day can have more than one decision. Now the database numbers them.
+- The check that a quote shows its value took "Delia Farrow, 20%" from "35% Delia Farrow, 20% Victor Stroud". It also took 12% when the quote stopped in the middle of 12.5%. Now an owner has to have one number next to them, a job has two dates of its own, and a quote cannot stop inside a number.
+
+One of the small ones was our own doing. We had removed a condition because taking it out changed no test. The reader found the case it was for: a report from the Data Bank with a status. The database would have refused the copy, and that person could not have applied again. The condition is back, with a test.
+
+And the test that plays years by chance believed the app too much. It read each answer from the file. If the app had stored a "yes" as a "no", the notes would have been wrong in the same way. It writes down what was typed now.
+
+GitHub had broken the safeguards of the third version in the meantime, and seven of them went unnoticed. One was a condition that seemed not to matter, and that is the one that had to come back. One test had a name that promised more than it did. The others needed a line or two each.
 
 **A break can be wrong too.** One of our breaks changed a function in the database that a later file replaces. So it broke nothing, and the tests were right not to notice. The script now refuses such a break.
 

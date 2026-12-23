@@ -157,7 +157,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       only,
     ),
     db.query<Decision & { caseId: string }>(
-      `select case_id as "caseId", outcome, route, decided_by as "decidedBy", decided_on::text as "decidedOn", reason, grounds, review_in_months as "reviewInMonths",
+      `select case_id as "caseId", seq::int as seq, outcome, route, decided_by as "decidedBy", decided_on::text as "decidedOn", reason, grounds, review_in_months as "reviewInMonths",
               votes_for as "votesFor", votes_against as "votesAgainst", fairness_reviewer as "fairnessReviewer", evidence, evidence_hash as "evidenceHash"
        from ${S}.decision ${where}`,
       only,

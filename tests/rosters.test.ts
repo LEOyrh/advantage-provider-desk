@@ -600,7 +600,7 @@ describe("the database", () => {
       workspace_id: ws, case_id: "persimmon", outcome: "approved", route: "committee", decided_by: "osei", decided_on: DEMO_DATE, reason: "Everything is in order here.", grounds: null, review_in_months: 12,
       votes_for: 4, votes_against: 0, no_conflicts: true, fairness_reviewer: null, evidence_hash: "x", evidence: { route: "committee", lines: [{ id: "license", state: "done" }] }, ...change,
     };
-    return db.query("insert into credentialing.decision select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [JSON.stringify([row])]);
+    return db.query("insert into credentialing.decision overriding user value select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [JSON.stringify([row])]);
   };
   it("does not approve a place while someone works there who is excluded on their own file", async () => {
     const kessler = "1990000037";

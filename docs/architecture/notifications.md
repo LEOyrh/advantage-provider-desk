@@ -10,7 +10,7 @@ Everyone has a **Notices** button at the top of the page, with a number on it wh
 |---|---|---|
 | An application is signed | The applicant, and the coordinator who gets the file | Yes |
 | The plan asks for something | The applicant, with the list and the date | Yes |
-| The applicant sends it | The coordinator responsible for the file | |
+| The applicant sends it, or signs a review once more | The coordinator responsible for the file | |
 | A file is ready to be signed | Whoever can sign it: the committee chair, or the medical directors if the file is clean | |
 | A decision is signed | The applicant, and the coordinator responsible | Yes |
 | A deadline is five days away | Whoever has the next step: applicant, coordinator, or the people who can sign | Yes |

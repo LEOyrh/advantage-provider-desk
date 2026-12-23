@@ -41,13 +41,13 @@ export const LIMITS = {
   looks: 3000,
 } as const;
 
-/** What a new copy takes over from the one it replaces: what that one has asked, how many came before it, and since when they are counted. */
-type Replaced = { lookups: number; startedOver: number; countedSince: string | null };
+/** What a new copy takes over from the one it replaces: what that one has asked, and when it and the ones before it were opened. */
+type Replaced = { lookups: number; opened: string };
 
-export async function createWorkspace(db: Db, openedFrom: string | null, { lookups, startedOver, countedSince }: Replaced = { lookups: 0, startedOver: 0, countedSince: null }): Promise<string> {
+export async function createWorkspace(db: Db, openedFrom: string | null, { lookups, opened }: Replaced = { lookups: 0, opened: "{}" }): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, started_over, counted_since, reminded_on) values ($1, $2, $3, $4, coalesce($5::timestamptz, now()), $6)", [ws, openedFrom, lookups, startedOver, countedSince, DEMO_DATE]);
+    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, opened_at, reminded_on) values ($1, $2, $3, $4::text::timestamptz[] || now(), $5)", [ws, openedFrom, lookups, opened, DEMO_DATE]);
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -153,12 +153,12 @@ export async function mayChange(db: Db, ws: string): Promise<boolean> {
   return !full;
 }
 
-/** Copies of the sample files: all of them, the newest, and what one address has opened since yesterday. Starting over is one more. */
+/** Copies of the sample files: all of them, the newest, and what one address has opened in the last 24 hours. Starting over is one more. */
 async function countCopies(db: Db, openedFrom: string | null) {
   const [n] = await db.query<{ all: number; recent: number; same: number }>(
     `select count(*)::int as "all",
             count(*) filter (where created_at > now() - interval '1 minute')::int as recent,
-            coalesce(sum(1 + started_over) filter (where opened_from = $1 and created_at > now() - interval '1 day'), 0)::int as same
+            coalesce(sum((select count(*) from unnest(opened_at) one where one > now() - interval '1 day')) filter (where opened_from = $1), 0)::int as same
      from credentialing.workspace where account_id is null`,
     [openedFrom],
   );
@@ -176,14 +176,13 @@ export const mayStartOver = async (db: Db, openedFrom: string | null) => (await 
 
 /**
  * A fresh copy in place of this one. Both count toward the same address, and the new one cannot ask the registry more
- * often than the old one could. A day after the first one the count begins again, or somebody who shows the demo every day
- * would run out of it. Null when the old one is gone already, as after a double click.
+ * often than the old one could. Each counts for a day, or somebody who shows the demo every day would run out of it. Null
+ * when the old one is gone already, as after a double click.
  */
 export async function startOver(db: Db, ws: string, openedFrom: string | null): Promise<string | null> {
   const [old] = await db.query<Replaced>(
     `delete from credentialing.workspace where id = $1
-     returning lookups, case when counted_since > now() - interval '1 day' then started_over + 1 else 0 end as "startedOver",
-               case when counted_since > now() - interval '1 day' then counted_since::text end as "countedSince"`,
+     returning lookups, array(select one from unnest(opened_at) one where one > now() - interval '1 day')::text as opened`,
     [ws],
   );
   return old ? createWorkspace(db, openedFrom, old) : null;

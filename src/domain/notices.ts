@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { daysBetween, longDate } from "./dates";
 import { cannotDecide } from "./decide";
-import { openRequest, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
+import { awaited, formsOn, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
 import { evidenceHash, evidenceRecord } from "./evidence";
 import { CLOCK, REQUIREMENTS, SOURCE_NAMES } from "./policy";
 import { waitsForSignature } from "./review";
@@ -84,7 +84,9 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   if (opened) tell(applicant, "asked", asked[0].id, `It is time for your full review. Check what we have, answer the questions and sign by ${longDate(asked[0].dueOn)}.`);
   else if (asked.length > 0) tell(applicant, "asked", asked[0].id, `We need something from you by ${longDate(asked[0].dueOn)}: ${listed(asked)}.`);
 
-  for (const document of added(file.documents, before?.file.documents).filter((d) => d.requestId !== null)) tell([assignedTo], "answered", document.id, `${subject.name} sent "${document.title}".`);
+  // Somebody can sign a review once more before anybody has asked them to.
+  const signed = before ? formsOn(file) : [];
+  for (const document of added(file.documents, before?.file.documents).filter((d) => d.requestId !== null || signed.includes(d))) tell([assignedTo], "answered", document.id, `${subject.name} sent "${document.title}".`);
 
   const name = (who: string) => people.find((p) => p.id === who)?.name ?? "A colleague";
   for (const e of added(file.escalations, before?.file.escalations)) tell([e.to], "escalated", e.id, `${name(e.askedBy)} has a question for you about ${subject.name}. Please answer by ${longDate(e.dueOn)}.`);
@@ -138,7 +140,7 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
     if (e.dueOn < today) tell([...new Set([e.askedBy, ...people.filter((p) => p.role === "compliance").map((p) => p.id)])].filter((who) => who !== e.to), "deadline", `Late ${e.id}`, `${subject.name}: a question to ${people.find((p) => p.id === e.to)?.name} has had no answer since ${longDate(e.askedOn)}.`);
   }
 
-  const waiting = file.requests.filter((r) => openRequest(file, r.requirementId, r.target)?.id === r.id && daysBetween(today, r.dueOn) <= SOON);
+  const waiting = awaited(file, state).filter((r) => daysBetween(today, r.dueOn) <= SOON);
   for (const dueOn of new Set(waiting.map((r) => r.dueOn)))
     tell(applicantOf(now, people), "deadline", `Send ${dueOn}`, `Please send this by ${longDate(dueOn)}: ${listed(waiting.filter((r) => r.dueOn === dueOn))}.`);
   return news;

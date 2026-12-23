@@ -2,15 +2,18 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApplicantView } from "@/components/applicant";
 import { Evidence } from "@/components/evidence";
 import { routeWords } from "@/domain/describe";
-import { evaluate } from "@/domain/evaluate";
+import { awaited, evaluate } from "@/domain/evaluate";
+import { remindersOn } from "@/domain/notices";
 import type { Known } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { applyAgain, confirmPassword } from "@/server/again";
 import * as cmd from "@/server/commands";
-import { readPapers, sendPaper } from "@/server/papers";
+import { papersToSend, readPapers, sendPaper } from "@/server/papers";
 import { loadNews } from "@/server/notices";
+import { loadPeople } from "@/db/load";
 import { signReview } from "@/server/sign-review";
 import type { Question, Reply } from "@/sources";
 import { PASSWORD } from "./support/accounts";
@@ -43,6 +46,88 @@ const suspended = (q: Question, usual: SourceAnswer) => (["ok_medical_board", "o
 
 openForApplicants();
 beforeEach(asUsual);
+
+describe("what was wrong before an approval", () => {
+  const LATER = "2027-07-20";
+  // Each no is on the day of the yes, or on the day before it. There is no difference.
+  it.each(["2027-01-05", "2027-01-06"])("is over after two applications that ended with a no, and a yes on %s", async (yes) => {
+    const at = await applied("person", { answers: { felony: { felony: "yes", felonyNote: "Convicted of health care fraud in May 2026." } } });
+    await at.papers(at.id, FIRST);
+    sources((q, usual) => (q.requirementId === "identity" ? { ...usual, status: "Deactivated" } : null));
+    await at.work(at.id, FIRST);
+    await at.decline(at.id, "2027-01-05", "conduct");
+    asUsual();
+    const second = await at.again(at.id, {}, "2027-01-05");
+    await at.work(second, "2027-01-05");
+    expect(problems(await at.state(second, "2027-01-05"))).toMatch(/An answer was yes before[^]*deactivated before/i);
+    await at.decline(second, "2027-01-05", "conduct");
+    const third = await at.again(second, {}, "2027-01-05");
+    await at.work(third, yes);
+    await at.approve(third, yes);
+    const review = await at.review(LATER);
+    expect((await at.start(review)).known.saidYes).toEqual([]);
+    ok(await at.signReview(review, {}, LATER));
+    await at.work(review, LATER);
+    expect((await at.state(review, LATER)).route).toBe("medical_director");
+    // The review ends with a no for another reason, and none of the old things come back.
+    await at.decline(review, LATER);
+    const last = await at.again(third, {}, LATER);
+    await at.work(last, LATER);
+    expect(problems(await at.state(last, LATER))).not.toMatch(/before/i);
+  });
+
+  it.each(["2027-11-08", "2027-11-09"])("is over after a review that ended with a no, and a new application with a yes on %s", async (yes) => {
+    const at = await approved("person");
+    const review = await at.review("2027-07-05");
+    ok(await at.signReview(review, { felony: "yes", felonyNote: "Convicted of health care fraud in May 2027.", stillRight: "no", changed: "I moved to Tulsa in June." }, "2027-11-01"));
+    await at.work(review, "2027-11-08");
+    await at.decline(review, "2027-11-08", "conduct");
+    const next = await at.again(at.id, {}, "2027-11-08");
+    await at.work(next, yes);
+    await at.approve(next, yes);
+    const later = await at.review("2028-06-01");
+    expect((await at.start(later)).known).toMatchObject({ saidYes: [], changes: [] });
+  });
+});
+
+describe("a request for a paper that nobody needs any more", () => {
+  it("is over once the paper is there, also when something is wrong with it", async () => {
+    const at = await applied("person");
+    const lines = (await at.state(at.id, FIRST)).lines.filter((line) => line.state === "ask_applicant");
+    ok(await cmd.askApplicant(await at.as("nora", FIRST), at.id, lines.map((line) => line.id), "Please send us what is missing here."));
+    const waiting = async () => {
+      const file = await at.load(at.id);
+      return awaited(file, evaluate(file, FIRST)).map((r) => r.requirementId);
+    };
+    expect(await waiting()).toEqual(lines.map((line) => line.requirement.id));
+    const license = lines.find((line) => line.requirement.id === "license")!;
+    ok(await sendPaper(await at.as(at.id, FIRST), at.id, "license", license.target, "wrong"));
+    // Nobody has read it yet, so the line is not fine. But it is for the plan to do something now.
+    expect((await at.state(at.id, FIRST)).lines.find((line) => line.id === license.id)).toMatchObject({ state: "read" });
+    expect(await waiting()).toEqual(lines.filter((line) => line !== license).map((line) => line.requirement.id));
+  });
+
+  it("is gone from the page, from the papers to send and from the reminders", async () => {
+    const at = await applied("organization");
+    await at.papers(at.id, FIRST);
+    sources((q, usual) => (q.requirementId === "accreditation" ? { ...usual, status: "Lapsed" } : null));
+    await at.check(at.id, FIRST);
+    const line = async () => (await at.state(at.id, "2026-12-29")).lines.find((one) => one.requirement.id === "accreditation")!;
+    ok(await cmd.askApplicant(await at.as("ike", "2026-12-29"), at.id, [(await line()).id], "Please send a survey report."));
+    const asked = async () => {
+      const file = await at.load(at.id);
+      const state = await at.state(at.id, "2026-12-29");
+      const [{ dueOn }] = file.requests;
+      const page = renderToStaticMarkup(createElement(ApplicantView, { file, state, owned: true }));
+      return [page.includes("Please send a survey report."), papersToSend(file, state).length > 0, remindersOn({ file, state }, dueOn, await loadPeople(at.db, at.ws)).some((n) => n.says.startsWith("Please send this by"))];
+    };
+    expect(await asked()).toEqual([true, true, true]);
+    asUsual();
+    ok(await cmd.runChecks(await at.as("ike", "2026-12-29"), at.id, (await line()).id));
+    expect((await line()).state).toBe("review");
+    expect(await asked()).toEqual([false, false, false]);
+  });
+});
 
 const BEFORE = "An answer was yes before";
 const FRAUD = { felony: "yes", felonyNote: "Convicted of health care fraud in May 2027." };
@@ -193,12 +278,42 @@ describe("what a source said that was wrong", () => {
       return { line: html, file: routeWords(state) };
     };
     const before = await said();
-    expect(before.file).toBe("Nothing on this file calls for the committee so far. But something was wrong on an earlier one. It comes up here once the source has been asked again.");
-    expect(before.line).toContain("Not asked yet. Something was wrong here on an earlier file. It comes up again once the source has been asked.");
+    expect(before.file).toBe("Nothing on this file calls for the committee so far. But something was wrong on an earlier one. It comes up here once the source has answered again.");
+    expect(before.line).toMatch(/Not asked yet\.<\/p><p[^>]*>Something was wrong here on an earlier file\. It comes up again once the source has answered\./);
     await at.check(next, "2027-01-11");
     const after = await said();
     expect(after.file).toMatch(/suspended before/i);
     expect(after.line).not.toContain("Not asked yet");
+  });
+
+  it("is announced as well while the source is down", async () => {
+    const at = await applied("person");
+    await at.papers(at.id, FIRST);
+    sources(suspended);
+    await at.work(at.id, FIRST);
+    await at.decline(at.id, FIRST, "license");
+    const next = await at.again(at.id, {}, "2027-01-11");
+    says.next = (q: Question): Reply | null => (q.requirementId === "license" ? { outcome: "down" } : null);
+    await at.check(next, "2027-01-11");
+    const file = await at.load(next);
+    const state = evaluate(file, "2027-01-11");
+    const line = state.lines.find((one) => one.requirement.id === "license")!;
+    expect(line.check).toMatchObject({ outcome: "down" });
+    expect(routeWords(state)).toContain("something was wrong on an earlier one");
+    const html = renderToStaticMarkup(createElement(Evidence, { file, line, people: [], person: (await at.as("nora", "2027-01-11")).person, open: true, events: [], next: null }));
+    expect(html).toContain("Something was wrong here on an earlier file. It comes up again once the source has answered.");
+  });
+
+  it("stays in the Data Bank, and keeps nobody from applying again", async () => {
+    const at = await applied("person");
+    await at.papers(at.id, FIRST);
+    sources((q, usual) => (["claims_history", "discipline"].includes(q.requirementId) ? { ...usual, status: "Revoked" } : null));
+    await at.work(at.id, FIRST);
+    expect(problems(await at.state(at.id, FIRST))).toMatch(/^claims_history: .*revoked/im);
+    await at.decline(at.id, FIRST);
+    asUsual();
+    const next = await at.again(at.id, {}, "2027-01-05");
+    expect((await at.load(next)).checks.map((c) => c.requirementId)).toEqual(["discipline"]);
   });
 
   it("comes along when the number on the paper was another one", async () => {

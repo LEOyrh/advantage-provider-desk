@@ -3,7 +3,7 @@ import { sendDocument, writeLetter } from "@/app/actions";
 import { couldBeReal } from "@/domain/application";
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES, fullName, reasonOf } from "@/domain/describe";
-import type { Evaluation } from "@/domain/evaluate";
+import { awaited, type Evaluation } from "@/domain/evaluate";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
 import { canExplain } from "@/domain/remedy";
 import type { CaseDocument, CaseFile } from "@/domain/types";
@@ -34,7 +34,7 @@ interface Props {
 export function ApplicantView({ file, state, owned, since = { endedOn: null, appliedAgainOn: null }, again = null, review = null }: Props) {
   const { subject } = file.record;
   const place = (target: string | null) => subject.locations.find((l) => l.id === target)?.name;
-  const open = file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id));
+  const open = awaited(file, state);
   const decision = file.decision;
   const papers = !decision && !review ? papersToSend(file, state) : [];
   const real = owned && !decision && couldBeReal(subject.npi);
