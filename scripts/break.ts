@@ -25,25 +25,65 @@ const inFile = (file: string, breaks: [what: string, find: string, put: string][
 const NEVER = "Date.now() < 0";
 
 const BREAKS: Break[] = [
+  ...inFile("src/domain/names.ts", [
+    ["take two people for one whose names differ by a vowel sign", "/[^\\p{L}\\p{M}\\p{N}]+/u", "/[^\\p{L}\\p{N}]+/u"],
+    ["miss a word in another alphabet", "/[^\\p{L}\\p{M}\\p{N}]+/u", "/[^a-zA-Z0-9]+/u"],
+    ["tell two names apart by an accent", "/[\\u0300-\\u036f\\p{Cf}\\p{DI}]/gu", "/[\\p{Cf}\\p{DI}]/gu"],
+    ["tell two names apart by something nobody can see", "/[\\u0300-\\u036f\\p{Cf}\\p{DI}]/gu", "/[\\u0300-\\u036f]/gu"],
+    ["sign with a sentence after the name", ".replace(TITLES, \"\")", ".replace(/,.*$/, \"\")"],
+    ["turn away a doctor who signs without the title that the desk writes", ".replace(/^dr /, \"\")", ""],
+    ["take the first letters of a name for a title", "/^dr /", "/^dr/"],
+  ]),
+  ...inFile("src/sources/index.ts", [
+    ["make something up about somebody who can be real", "if ([question.subject.npi, question.target ?? \"\"].some(couldBeReal)) return { outcome: \"down\" };", ""],
+    ["tell two spellings of a name on the exclusion list apart", "person(one.name) === person(name)", "one.name === name"],
+    ["look for an owner under the id and not the name", "?.name ?? called ?? \"\")", "?.name ?? target!)"],
+  ]),
+  ...inFile("src/domain/describe.ts", [
+    ["say that nothing calls for the committee, and not that something was wrong before", "state.lines.some(comesUpAgain) ? ", "state.lines.length === 0 ? "],
+    ["take a source that is down for one that has answered", "line.check?.outcome !== \"answered\"", "!line.check"],
+    ["go on announcing an old problem after the source has answered", "line.earlier.length > 0 && line.check?.outcome !== \"answered\"", "line.earlier.length > 0"],
+  ]),
   ...inFile("src/domain/ground.ts", [
     ["take a range of years for a date", "const DATE = /(?<!\\d)\\d{4}-(?:0[1-9]|1[0-2])", "const DATE = /\\d{4}-\\d{2}"],
-    ["miss a word in another alphabet", "split(/[^\\p{L}\\p{N}]+/u)", "split(/[^a-z0-9]+/)"],
     ["take a dash for a name", "return quote.includes(squash(reading.value));", "return true;"],
-    ["accept a quote that is not in the document", "!squash(document).includes(quote)", "false"],
-    ["ignore short numbers, the bug from the first AI run", "said.has(word) || JOINERS", "word.length < 3 || said.has(word) || JOINERS"],
+    ["accept a quote that is not in the document", "!standsIn(squash(document), quote)", "false"],
+    ["accept a quote that is cut off in the middle of a word or a number", "if (!ends.some(", "if (true || !ends.some("],
+    ["accept a quote that is cut off in front of the decimals", "|\\d[.,-]?\\n[.,-]?\\d/u.test(end)", "/u.test(end)"],
+    ["look for a whole quote in the first place only", "at = text.indexOf(quote, at + 1)) {", "at = -1) {"],
+    ["take a survey that says not for one that says yes", "places.every(isDenied)", "places.every(() => false)"],
+    ["refuse a value because of a not in the sentence before it", "DENIED.has(word) && i === all[at].i && (l === all[at].l ||", "DENIED.has(word) && (l === all[at].l ||"],
+    ["overlook a not when its sentence goes on in the next line", ".replace(/\\s*\\n\\s*(?=[a-z])/g, \" \")", ""],
+    ["refuse a value because of a not on the line above", "(all[at].n === 0 && l === all[at].l - 1)", "l === all[at].l - 1"],
+    ["take the dates of a job the wrong way around", "/^\\d/.test(to) && from > to", "false"],
+    ["take the name of a place for a month", "|${name.slice(0, 3)}`).join(\"|\")}|sept)", "|${name.slice(0, 3)}[a-z]*`).join(\"|\")}|sept)"],
+    ["read a date out of the dash between two others", "const quote = apart(squash(text));", "const quote = squash(text);"],
+    ["ignore short numbers, the bug from the first AI run", "heard.has(word) || JOINERS", "word.length < 3 || heard.has(word) || JOINERS"],
     ["accept a date the quote does not show", "every((date) => stated.has(date))", "every(() => true)"],
+    ["put a number together from two places in the quote", "n === 0 || together(part[n - 1], word)", "n >= 0 || together(part[n - 1], word)"],
+    ["take 12% where the page says 12.5%", ".replace(/(\\d)\\.(?=\\d)/g, \"$1p\")", ""],
+    ["take the front of a longer number for all of it", "    .replace(/(?<!\\d|\\d[,.])(\\d+)-(?=\\d+(?!\\d|[,.]\\d))/g, \"$1\")\n", ""],
+    ["give an owner one of two shares", "numbers.length === 1 && numbers[0] === share", "numbers.includes(share!)"],
+    ["take the number of an item for a share", "[line, ...line.split(ITEM)]", "[line]"],
+    ["put an owner and a share together from two lines", "isNumber(after[0] ?? \"\") && ", ""],
+    ["refuse a share on the line below the name", " || around(name, quote).some(({ before, after }) => isNumber(after[0] ?? \"\") && isShare([...before, ...after].filter(isNumber)))", ""],
+    ["refuse 12.5% where the page says 12.50%", "    .replace(/(\\.\\d*[1-9])0+(?!\\d)/g, \"$1\")\n", ""],
+    ["put a job together from two others", ".sort().join() === wanted);", ".sort().join().length > 0);"],
+    ["take a job from a line with another place", "if (around(words(place), line).length === 0) return false;", ""],
+    ["take a date in the name of a place for one of the job", "const rests = pieces.length === 1 ? pieces :", "const rests = pieces.length >= 1 ? [squash(line)] :"],
+    ["read no date with a dash or a dot", "    if (day) found.add(", "    if (day && !/\\d[.-]\\d+[.-]\\d{4}/.test(quote)) found.add("],
     ["accept yes when the quote says no", "return words(quote).includes(reading.value.toLowerCase())", "return true"],
   ]),
   ...inFile("src/domain/fields.ts", [
     ["take a yes from the wrong question", "return words ? [...new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain))] : [];", "return [...new Set(INTRODUCED[known.format].all(words ? line.slice(words.index + words[0].length) : line).map(plain))];"],
     ["take a no that answers the next question", "found.length === 1 && found[0] === plain(value)", "found.includes(plain(value))"],
     ["take what a person typed when it holds two dates", "return found.length === 1 ? (known.format", "return found.length > 0 ? (known.format"],
+    ["refuse an amount with its cents", ".map((amount) => amount.replace(/\\.0+$/, \"\"))", ""],
     ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],
   ]),
   ...inFile("src/domain/page.ts", [
     ["believe an AI about words that are not on the scan", "if (!place) return null;", "if (!place) return [0, 0, 1, 1] as Box;"],
     ["believe an AI whose value on a scan is not what it quotes", "if (!isGrounded(quote, { value, quote }) || ", "if ("],
-    ["call two names in another alphabet the same", "split(/[^\\p{L}\\p{N}]+/u)", "split(/[^a-z0-9]+/)"],
     ["take a value from anywhere on the scan", "belongTogether(l.box, v.box) && ", ""],
     ["take the insurer on a scan for the insured", 'beside.test(tokens(label).join(" ")) && ', ""],
     ["take a number off a scan that is not the one it quotes", " && sameValue(value, quote)", ""],
@@ -95,6 +135,10 @@ const BREAKS: Break[] = [
     ["show one desk the scans of another", 'where workspace_id = $1\n       and ${"read" in where ? "read_id = $2::uuid" : `read_id in (select distinct on (scan) read_id from credentialing.page_answer where workspace_id = $1 and step', 'where $1::uuid is not null\n       and ${"read" in where ? "read_id = $2::uuid" : `read_id in (select distinct on (scan) read_id from credentialing.page_answer where $1::uuid is not null and step'],
   ]),
   ...inFile("src/app/(desk)/scans/page.tsx", [["offer everyone the button to have a scan read", 'const mayRead = person.role === "coordinator";', "const mayRead = true;"]]),
+  ...inFile("src/components/applicant.tsx", [["go on asking on the page of a closed file", "file.decision ? [] : awaited(file, state)", "awaited(file, state)"],
+    ["go on asking on the page for a paper that nobody needs any more", "awaited(file, state)", "file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id))"],
+    ["ask for a signature by the day of another question", "form?.state === \"with_applicant\" ? awaitedOn(file, form)!.dueOn : null", "open[0]?.dueOn ?? null"],
+    ["ask for a signature by the day of an older question on the same form", "form?.state === \"with_applicant\" ? awaitedOn(file, form)!.dueOn : null", "form ? (awaitedOn(file, form)?.dueOn ?? null) : null"]]),
   ...inFile("src/components/scans.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"It cannot be asked right now, so this is an answer it gave earlier."', '"Live."']]),
   ...inFile("db/migrations/010_scan.sql", [
     ["change what a reader said about a scan", "create trigger add_only before update or delete on page_answer for each row execute function add_only();\n", ""],
@@ -113,6 +157,7 @@ const BREAKS: Break[] = [
     ["let someone see members before their first day", "if (line.startedOn > today) return", "if (false) return"],
   ]),
   ...inFile("src/domain/roster-list.ts", [
+    ["take somebody on a roster who can be real", "if (couldBeReal(npi)) return wrong(", `if (${NEVER}) return wrong(`],
     ["take over the rows that can be read and forget the others", "problems.length > 0 ? stop(...problems) : { rows, unread, problems }", "{ rows, unread, problems }"],
     ["take a physician for somebody who needs no review", "if (isPhysician(all)) return wrong(", "if (false) return wrong("],
     ["take any title for someone who is supervised", "if (unknown) return wrong(", "if (false) return wrong("],
@@ -165,6 +210,7 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/server/tell.ts", [["send the made-up staff's email to the applicant", "case when p.role = 'applicant' then w.account_id end", "w.account_id"]]),
   ...inFile("src/server/screening.ts", [
+    ["say nothing about why nobody at a place was looked up", "if (couldBeReal(all.subjects.get(organizationId)!.npi)) return \"Nobody", `if (${NEVER}) return "Nobody`],
     ["leave a doctor who was confirmed at a clinic without a file that somebody can decide", "if (self?.confirmed?.some((one) => one.line === \"exclusion\" && one.place !== null && one.over === null) &&", "if (self?.confirmed?.some(() => Date.now() < 0) &&"],
     ["open a file and say nothing about why", "    ...(owedFor ? [`Confirmed on", "    ...(Date.now() < 0 && owedFor ? [`Confirmed on"],
     ["keep a monthly finding from compliance", '["compliance", "medical_director"].includes(p.role)', '["medical_director"].includes(p.role)'],
@@ -219,12 +265,252 @@ const BREAKS: Break[] = [
     ["let somebody in while a name on the list is still open", "names.every((f) => f.resolution?.outcome === \"not_the_same_person\") : line", "true : line"],
     ["let the medical director alone bring back somebody who was confirmed at a place where they work", "...elsewhere.map((one) => `Confirmed on the", "...elsewhere.filter(() => Date.now() < 0).map((one) => `Confirmed on the"],
     ["let a clean list wipe out what somebody confirmed on the file", "const confirmed = confirmedHere(file, id, cleared ?? \"\");", "const confirmed = confirmedHere(file, id, cleared ?? \"\") && check?.answer?.found !== false;"],
-    ["hide from the committee that the license was suspended until last week", "if (shape !== \"credential\") return [];", "if (Date.now() > 0) return [];"],
+    ["hide from the committee that the license was suspended until last week", "if (![\"credential\", \"identity\", \"discipline\"].includes(shape)) return [];", "if (Date.now() > 0) return [];"],
     ["forget what a proof said once it is old", "const maxAgeDays = ageless ? null : requirement.maxAgeDays;", "const maxAgeDays = requirement.maxAgeDays;"],
     ["hold a former employee against a hospital for good", "if (!line.gone && line.confirmed)", "if (line.confirmed)"],
     ["read a signed file by who works there today", "file.decision ? file.decision.evidence.record : file.record", "file.record"],
     ["leave the staff out of a hospital's file", ' || (reason !== "monitoring" && !s.own && s.leftOn === null)', ""],
   ]),
+  ...inFile("src/server/papers.ts", [
+    ["send a paper that nobody waits for", 'must(wantsPaper(desk.file, line), "Nobody is waiting for this.");', ""],
+    ["go on asking for a paper that nobody needs any more", "awaitedOn(file, line) !== null", "openRequest(file, line.requirement.id, line.target) !== null"],
+    ["send a paper and leave the request open", "requestId: openRequest(file, requirement.id, target)?.id ?? null", "requestId: null"],
+    ["ask the AI for somebody who may not have a paper read", 'const theirs = role === "coordinator" || (role === "applicant" && own === caseId);', "const theirs = Boolean(role);"],
+    ["ask the AI about a paper it has read", " && !file.readings.some((r) => r.documentId === doc.id));", ");"],
+    ["ask the AI about a paper without counting it", "if (await mayCall(ctx.db, ctx.workspaceId, openedFrom, reader.model)) read.set", "read.set"],
+    ["write a reading down twice", "const now = unreadPapers(file);", "const now = waiting;"],
+    ["take silence for a reading", "(read.get(doc.id) ?? []).length > 0", "read.has(doc.id)"],
+    ["trust a value from a paper because the AI says so", "checkReadings(kind, body, await reader.read(kind, body))", "checkReadings(kind, body, await reader.read(kind, body)).map((one) => ({ ...one, grounded: true }))"],
+  ]),
+  ...inFile("src/seed/made-up.ts", [
+    ["make a paper up about somebody who can be real", "if (!nothingPrepared(subject) || couldBeReal(subject.npi)) return null;", "if (!nothingPrepared(subject)) return null;"],
+    ["make papers up for a file that has its own", "if (!nothingPrepared(subject) || couldBeReal(subject.npi)) return null;", "if (couldBeReal(subject.npi)) return null;"],
+    ["give every place of a facility the same license", "`FA-DEMO-${npi.slice(-4)}${nth}`", "`FA-DEMO-${npi.slice(-4)}1`"],
+    ["send a good copy that has run out", "while (daysBetween(on, end) < 60) end", `while (${NEVER}) end`],
+    ["send a policy that has not begun yet", "starts: monthsBefore(on, 5), ends: monthsBefore(on, -7)", "starts: monthsBefore(on, -5), ends: monthsBefore(on, -17)"],
+    ["send the right letter for the one from another employer", "plain(employer) !== plain(place.name)", "employer !== \"\""],
+    ["send a good copy for one with a mistake", "String((Number(digit) + 1) % 10)", "digit"],
+  ]),
+  ...inFile("src/domain/review.ts", [
+    ["write down a no where somebody typed yes", "typed[box] ?? \"\"", "typed[box] === \"yes\" ? \"no\" : (typed[box] ?? \"\")"],
+    ["forget on the way from the page to the form that somebody has sold", "changedBefore: known.changes, gone, takenBack", "changedBefore: known.changes, gone: [], takenBack"],
+    ["take a share that is no number", "return [...shares, ...names,", "return [...names,"],
+    ["take half of a new owner", "return isThere ? [{ field: box.name, text: `\${name} is on the list already.` }] : wrong;", "return isThere ? [{ field: box.name, text: `${name} is on the list already.` }] : [];"],
+    ["take one owner twice", "return isThere ? ", `return ${NEVER} ? `],
+    ["take more owners than the form has room for", "return [...shares, ...names, ...tooMany];", "return [...shares, ...names];"],
+    ["go by shares that somebody typed and took back", "share: asks ? shareIn(", "share: known ? shareIn("],
+    ["leave out of the review who does not own a part any more", "...a.gone.map((name) => ({ field: \"owner_gone\"", `...(${NEVER} ? a.gone : []).map((name) => ({ field: "owner_gone"`],
+    ["leave out of the review what was yes the last time", "known.saidYes.includes(field) && ", `${NEVER} && `],
+    ["lose the application that they sent before", "...(before.length === 0 ? [] : [\"\", BEFORE, \"\", before.map((form) => form.trim()).join(\"\\n\\n\")]),", ""],
+    ["leave out of the next form what had changed on the last one", "changedBefore: known.changes", "changedBefore: []"],
+    ["let a review end because the plan took too long to use the signature", " || (record.dueOn !== undefined && hasRunOut(state))", ""],
+    ["open a full review before a signature would last", "export const OPENS = 180;", "export const OPENS = 181;"],
+    ["leave less than two weeks to sign a full review", "return early > soonest ? early : soonest;", "return early;"],
+    ["take a name or number that somebody sends along with a review", "...Object.fromEntries(boxes.map((box) => [box, typed[box] ?? \"\"]))", "...typed"],
+    ["let somebody say that something has changed, and not what", 'changed: answers.stillRight === "no" ? note(', `changed: ${NEVER} ? note(`],
+    ["let a question of the full review go without an answer", "    ...askedAgain(known.subject.kind).flatMap((step) => problemsIn(step.id, answers, today)),\n", ""],
+    ["leave out of the review what has changed", "...(a.changed ? [changedLine(a.changed)] : [", `...(${NEVER} ? [changedLine(a.changed)] : [`],
+    ["let nobody look at what has changed since the last review", 'a.changed ? [{ field: "changes"', `${NEVER} ? [{ field: "changes"`],
+  ]),
+  ...inFile("src/server/reviews.ts", [
+    ["open a full review for somebody who has left", 'status !== "active" || ', ""],
+    ["open a full review beside another open file", " || theirs.some((file) => !file.decision)", ""],
+    ["open a full review for a medical group, which has a contract", "isGroup(subject) || ", ""],
+    ["leave the papers from the last time out of the full review", "last ? takeAlong(last, papersOf(last), record.id) :", `last && ${NEVER} ? takeAlong(last, papersOf(last), record.id) :`],
+    ["take the last signature for the new review", ".filter((doc) => !form.includes(doc))", ""],
+    ["ask for a paper again that is asked once in a lifetime", '.filter((line) => line.requirement.only !== "initial")', ""],
+    ["start a review from the file of a monthly finding", ' && file.record.reason !== "monitoring")', ")"],
+    ["open a full review without asking for a signature", '    await insert(tx, "applicant_request",', `    if (${NEVER}) await insert(tx, "applicant_request",`],
+    ["open a full review without a line in the log", 'await insert(tx, "audit_event", [\n', `if (${NEVER}) await insert(tx, "audit_event", [\n`],
+    ["open a full review and tell nobody", "    await tellNews(tx, ws, record.id, null, ctx.now);\n", ""],
+    ["give the review of a hospital to the coordinator for doctors", 'subject.kind === "organization" ? "ike" : "nora"', '"nora"'],
+  ]),
+  ...inFile("src/server/sign-review.ts", [
+    ["sign a full review twice", 'must(waitsForSignature(file, state), "There is nothing to sign here.");', ""],
+    ["sign a full review that changed after it was shown", "must(input.shown === reviewMark(known, before),", "must(input.shown !== null,"],
+    ["leave the first signature off the second", "{ again: false, before: before.map((form) => form.body) });\n    const signed", "{ again: false, before: [] });\n    const signed"],
+    ["keep the second signature with the words of the first", "reviewStatement(organization, signed > 0)", "reviewStatement(organization, false)"],
+    ["take a full review with an answer missing", 'must(!wrong, wrong?.text ?? "");', ""],
+    ["sign a full review without agreeing to it", "must(input.agreed,", "must(input !== null,"],
+    ["sign a full review with somebody else's name", "must(sameName(input.typedName, signer),", "must(input !== null,"],
+    ["let the name of the organization sign its review", "known.subject.kind === \"organization\" ? answers.officer : known.subject.name", "known.subject.name"],
+    ["keep asking for a signature that has come", "requestId: openRequest(file, line.requirement.id, null)?.id ?? null", "requestId: null"],
+    ["sign a full review after signing out", "must(await stillSignedIn(tx, account.account),", "must(account.account,"],
+    ["sign the full review of somebody else", "must(mine.length > 0,", "must(mine.length >= 0,"],
+    ["give the second signature on a review the place of the first", "signed === 0 ? `${caseId}-form` : `${caseId}-form-${signed + 1}`", "`${caseId}-form`"],
+    ["keep the name with a signature the way it was typed, line breaks and all", "typedName: oneLine(input.typedName)", "typedName: input.typedName"],
+    ["keep no copy of a signed review", "      await keepSignature(tx, ws, caseId,", `      if (${NEVER}) await keepSignature(tx, ws, caseId,`],
+  ]),
+  ...inFile("src/server/carry.ts", [
+    ["take every answer of the sources along when somebody applies again", ".lines.filter(isWrong)", ".lines"],
+    ["leave a suspension behind when somebody applies again", "[\"not_in_effect\", ", "["],
+    ["leave a name behind that nobody has compared", " || (kind === \"possible_match\" && !resolution)", ""],
+    ["take a name along that somebody has ruled out", "(kind === \"possible_match\" && !resolution)", "kind === \"possible_match\""],
+    ["take along what was wrong before the last yes", "decided.slice(at + 1)", "decided.slice(0)"],
+    ["go by the number of a decision and not by its day", "a.decision!.decidedOn.localeCompare(b.decision!.decidedOn) || ", ""],
+    ["hold a no against somebody who was approved after it on the same day", "a.decision!.seq! - b.decision!.seq!", "a.decision!.decidedOn.localeCompare(b.decision!.decidedOn) || (a.decision!.outcome === \"declined\" ? 1 : -1)"],
+    ["take an answer of the Data Bank along to another review", "!requirement.restricted && findings.some(", "findings.some("],
+    ["take the end of a monthly finding for a look at everything", " && record.reason !== \"monitoring\"", ""],
+    ["forget a yes from a form that ended with a no", "const since = [...nos, ", "const since = ["],
+    ["forget a yes from the form that they were approved on", "[...(yes ? [yes] : []), ...since].flatMap(saidYes)", "since.flatMap(saidYes)"],
+    ["send the whole profile to the browser with the form", "subject: shownOf(now)", "subject: now"],
+    ["ask about a sale again after an approval that took it over", "file.decision?.outcome === \"approved\" ?", `${NEVER} ?`],
+    ["show only the last form to whoever applies again", "[...later.reverse(), file]", "[file]"],
+    ["leave a suspension behind that was too old to count on the day of the decision", ", { ageless: true }).lines.filter(isWrong)", ").lines.filter(isWrong)"],
+    ["take a source that did not answer along as something wrong", "    .filter((check) => check.outcome === \"answered\")\n", ""],
+    ["let the plan read again what somebody typed, once there is a new file", "reader: r.reader === file.record.id ? to : r.reader", "reader: r.reader"],
+    ["leave behind what was read from a paper that comes along", "return documentId ? [{", `return documentId && ${NEVER} ? [{`],
+  ]),
+  ...inFile("src/domain/evaluate.ts", [
+    ["take an answer from an earlier file for one from today", "const checks = about.filter((c) => !c.copyOf);", "const checks = about;"],
+    ["forget what was wrong on an earlier file", "const earlier = about.filter((c) => c.copyOf);", "const earlier = about.slice(0, 0);"],
+    ["keep somebody on a new file who has left the place", "file.checks.some((c) => !c.copyOf && c.requirementId", "file.checks.some((c) => c.requirementId"],
+    ["take the word of an owner for a sale", "r.findingId === saleOf(file, ownerId)))?.outcome === \"explained\"", "r.findingId === saleOf(file, ownerId))) !== undefined"],
+    ["take the proof of one sale for the sale of somebody else", "${FACILITY_FORM.id}/${ownerId}/owner_gone/", "${FACILITY_FORM.id}/owner_gone/"],
+    ["take the proof of a first sale for the second", "/owner_gone/${newestForm(file)[0]?.id}`", "/owner_gone/${formsOn(file)[0]?.id}`"],
+    ["forget a yes from the first signature on a review", 'file.decision?.outcome === "approved" ? newestForm(file) : formsOn(file)', "newestForm(file)"],
+    ["hold a yes against somebody that the committee has read", 'file.decision?.outcome === "approved" ? newestForm(file) : formsOn(file)', "formsOn(file)"],
+    ["forget that a number was deactivated once it is active again", '!["credential", "identity", "discipline"].includes(shape)', '!["credential", "discipline"].includes(shape)'],
+    ["remind someone of what they already sent", "&& !file.documents.some((d) => d.requestId === r.id)", ""],
+    ["hold a question about one thing against somebody when another thing is missing", "return wasAskedFor(request, theirs) ?", "return request ?"],
+    ["end a request while its problem is only hidden", "return !hasKind(problem, \"unreadable\") && open.some((f) => f.settledBy.length === 0);", "return false;"],
+    ["know a problem by where it stands", "(f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${SEVERAL.includes(f.kind) ? f.sameAs : f.title}` : f.id)", "f.id"],
+    ["take a wrong number for the name they were asked about", "SEVERAL.includes(f.kind) ? f.sameAs : f.title", "SEVERAL.includes(f.kind) ? f.sameAs : \"\""],
+    ["end a question because another name or amount is in it now", "SEVERAL.includes(f.kind) ? f.sameAs : f.title", "f.sameAs"],
+    ["take another yes that became a no for the one they were asked about", "SEVERAL.includes(f.kind) ? f.sameAs : f.title", "f.title"],
+    ["wait for a clear copy of a paper that somebody has read by hand", "!hasKind(problem, \"unreadable\") && ", ""],
+    ["wait for a clear copy of a paper that nobody was asked for", "return wasAskedFor(request, unreadable) ?", "return request ?"],
+    ["leave the old request open next to a new one", "!r.endedOn && unanswered(file, r.requirementId, r.target).includes(r) &&", "openRequest(file, r.requirementId, r.target)?.id === r.id &&"],
+    ["say the same of a new owner whatever they own", " is on the form with ${o.share}%, and not in the profile.", " is on the form and not in the profile."],
+    ["hold an owner against a facility who has sold", " && sawSale(file, id)));", " && false));"],
+    ["go by an old proof of sale when they own a part again", "!(former.some((one) => same(one, name)) && sawSale(file, id))", "!sawSale(file, id)"],
+    ["say nothing about an excluded owner whom the new form leaves out", "if (!line && owner && sawSale(file, owner)) return [];", "if (!line && owner) return [];"],
+    ["hold an owner against a facility who was confirmed on another file and has sold", "if (!line && owner && sawSale(file, owner)) return [];", ""],
+    ["take an answer without a status for one that says it all", "answer.status && stopsWork(answer.status) ? [] : before", 'stopsWork(answer.status ?? "") ? [] : before'],
+    ["let go of a revoked registration because they say they do without it", " || file.checks.some((check) => check.requirementId === requirement.id && isWrong(check))", ""],
+    ["ask for a certificate that they say they do without", "const needsDocument = needed && ", "const needsDocument = "],
+    ["hold it against somebody that a registration they gave up is not there", "  if (!needed) return void (isWrong(check) && notActive(\"board_action\"));\n", ""],
+    ["leave what a source says out of what follows from a file, because of a bad paper", " || ageless;", ";"],
+    ["put the old copy of a license before a new one that nobody has read", "(stateOf(doc) ?? location.state) === location.state", "stateOf(doc) === location.state"],
+    ["ask again about a change because they signed once more", "\"claims_history\", \"changed\", ", "\"claims_history\", "],
+    ["forget that an owner says they have sold", "former.some((name) => same(name, o.name)) ? 0 : (", "("],
+    ["go by the old share of an owner", "listed.find((one) => same(one.name, o.name))?.share ?? o.share", "o.share"],
+    ["say nothing about an owner who is not one any more", "add(\"owner_gone\"", `if (${NEVER}) add("owner_gone"`],
+    ["say nothing about a yes from last time that is a no now", "alsoSaid(file, documents, \"taken_back\")", "alsoSaid(file, [], \"taken_back\")"],
+    ["ask again about a sale because something else has changed", "\"claims_history\", \"changed\", \"taken_back\", \"owner_gone\"]", "\"claims_history\", \"changed\", \"taken_back\"]"],
+    ["wait for the papers of somebody in the network before looking at what a source says", "(documentIsGood || countsAlone)", "documentIsGood"],
+    ["use a bad paper for the check of somebody in the network", "const copy = documentIsGood ? { value, documents } :", "const copy = documentIsGood || countsAlone ? { value, documents } :"],
+    ["hide what a source says about somebody in the network behind a missing paper", '  if (line.check && open.some((f) => f.kind === "unreadable" || f.kind === "missing") && open.some((f) => f.settledBy.length > 0)) return "settle";\n', ""],
+    ["say that somebody left out what they have not been asked yet", '  if (file.record.reason === "recredentialing" && !file.documents.some((doc) => doc.kind === "application")) return;\n', ""],
+    ["overlook that something has changed", "add(\"changed\", \"Something has changed\"", `if (${NEVER}) add("changed", "Something has changed"`],
+    ["call a review unfinished before its day", "  file.record.dueOn <= today &&\n", ""],
+    ["call a review unfinished before the day to send something has passed", "openRequest(file, line.requirement.id, line.target)!.dueOn < today", "openRequest(file, line.requirement.id, line.target)!.dueOn <= today"],
+    ["call a review unfinished that is ready for a decision", 'unfinished: stage !== "decided" && stage !== "ready" && isUnfinished', 'unfinished: stage !== "decided" && isUnfinished'],
+    ["give a full review the days of a first application", 'endsOn ? clock("Finish the review", endsOn) :', `endsOn && ${NEVER} ? clock("Finish the review", endsOn) :`],
+  ]),
+  ...inFile("src/domain/notices.ts", [
+    ["tell nobody that a review ran out unfinished", "  if (state.unfinished)\n", `  if (${NEVER})\n`],
+    ["ask for a full review with the words for a missing paper", 'if (opened) tell(applicant, "asked"', `if (${NEVER}) tell(applicant, "asked"`],
+    ["keep it from the coordinator that somebody has signed once more", " || signed.includes(d)", ""],
+    ["not tell the coordinator that a full review is open", 'if (opened) tell([assignedTo], "review"', `if (${NEVER}) tell([assignedTo], "review"`],
+  ]),
+  ...inFile("src/components/review-form.tsx", [
+    ["send a second application to the full review", "action={again ? applyAgain : signReview}", "action={signReview}"],
+    ["send a full review with an answer missing", "return problemsIn(values).length > 0;", "return false;"],
+    ["show a review in red before anybody has done anything", "wrong: tried || looked.has(field) ? wrong.get(field) : undefined", "wrong: wrong.get(field)"],
+  ]),
+  ...inFile("db/migrations/016_review.sql", [
+    ["approve a place where someone works who is excluded on their own file, in the database", "and excluded_person(c.workspace_id, l.npi)", "and false"],
+    ["refuse somebody because of what was over long ago, in the database", "w.on_file <> c.id and w.over_on is null and not since.over", "w.on_file <> c.id and not since.over"],
+    ["take any answer of the list for a clear one, in the database", "and (s.answer -> 'found' = 'false' or exists (", "and (true or exists ("],
+    ["rule somebody out for good because of a namesake, in the database", "r.outcome = 'not_the_same_person' and r.resolved_on > w.confirmed_on", "false"],
+    ["go by what somebody compared before it was confirmed, in the database", "r.outcome = 'not_the_same_person' and r.resolved_on > w.confirmed_on", "r.outcome = 'not_the_same_person'"],
+    ["take a clear answer from the same day for a later one, in the database", "s.checked_on > w.confirmed_on", "s.checked_on >= w.confirmed_on"],
+    ["take a decision with no evidence in it", "if jsonb_typeof(new.evidence -> 'lines') is distinct from 'array' or", "if false and"],
+    ["let the medical director sign a file that is not clean, in the database", "if new.route = 'medical_director' and", "if false and"],
+    ["approve a file with a line open, in the database", "line ->> 'state' is distinct from 'done'", "false"],
+    ["approve someone confirmed on an exclusion list, in the database", "r.case_id = new.case_id and r.outcome = 'same_person'\n        and not exists", "false and not exists"],
+    ["rule out a group for good that had an excluded nurse once, in the database", "starts_with(r.finding_id, 'staff_exclusion:' || l.npi || '/')", "false"],
+    ["approve a place while an excluded person still works at one of its clinics", "(l.ended_on is null or l.ended_on > new.decided_on)", "l.ended_on > new.decided_on"],
+    ["approve a place before an excluded person has left", "(l.ended_on is null or l.ended_on > new.decided_on)", "l.ended_on is null"],
+    ["take one check by hand for two, in the database", "where line ->> 'state' in ('done', 'barred') and c.method = 'by_hand'", "where false and c.method = 'by_hand'"],
+    ["decide while a colleague still has a question, in the database", "  if exists (\n    select 1 from escalation e", "  if false and exists (\n    select 1 from escalation e"],
+    ["let someone decide after they answered a question, in the database", "and case_id = new.case_id and kind = 'answered'", "and case_id = new.case_id and false"],
+    ["approve somebody whom nobody has looked up since, in the database", "))), false) as over", "))), true) as over"],
+    ["hold an owner who has sold against a facility, in the database", "      and not has_sold(c.workspace_id, c.provider_id, c.id, w.line, new.evidence)\n", ""],
+    ["hold it against a facility for good that somebody said on this file who the owner is", "        and not has_sold(c.workspace_id, c.provider_id, c.id, split_part(r.finding_id, '/', 1), new.evidence)\n", ""],
+    ["take an owner for gone who is in the profile, in the database", "    and not exists (select from owner o where o.workspace_id = ws and o.provider_id = provider and 'owner_exclusion:' || o.id = line)\n", ""],
+    ["take an owner for gone who is on the file, in the database", "    and not exists (select from jsonb_array_elements(evidence -> 'lines') l where l ->> 'id' = line)\n", ""],
+    ["take an owner for gone on the word of the applicant, in the database", "r.case_id = on_case and r.outcome = 'explained'\n", "r.case_id = on_case\n"],
+    ["take the proof of one sale for the sale of somebody else, in the database", "r.finding_id = replace(line, 'owner_exclusion:', 'facility_application/') || '/owner_gone/'", "r.finding_id like '%/owner_gone/'"],
+    ["take the proof of a first sale for the second, in the database", "order by d.received_on desc, d.seq desc limit 1", "order by d.received_on, d.seq limit 1"],
+    ["hold a facility back for good when an owner was confirmed on the day of the approval, in the database", " or (d.decided_on = one.confirmed_on and saw_sale(ws, later.id, one.line))", ""],
+    ["take a report of the Data Bank along to another review, in the database", "      and o.source <> 'npdb'\n", ""],
+    ["change what a file is about", "create trigger guard_case before update on credential_case for each row execute function guard_case();", ""],
+    ["give an owner less than nothing, in the database", "alter table owner add constraint owner_share_check check (share >= 0 and share <= 100);", ""],
+    ["leave no room for a second signature on a review", "alter table signed_application add primary key (workspace_id, case_id, signed_at);", "alter table signed_application add primary key (workspace_id, case_id);"],
+    // From 014, because 016 has the whole function again.
+    ["hold it against a nurse for good, in the database", "select min(later.asked_on) from staff_answer later", "select min(later.asked_on) filter (where false) from staff_answer later"],
+    ["clear a nurse with an answer from the same day", "later.asked_on > one.confirmed_on", "later.asked_on >= one.confirmed_on"],
+    ["clear a nurse because the roster has another name now", "          and lower(later.name) = (\n            select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= one.confirmed_on\n", "          and (true or lower(later.name) = (\n            select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= one.confirmed_on\n"],
+    ["clear a nurse of the name another place has her by", " and lower(l.name) = lower(s.name)) desc, s.seq desc", ") desc, s.seq desc"],
+    ["clear a nurse of a name that nobody has compared, because it is gone again", "select min(later.asked_on) from staff_answer later", "select max(later.asked_on) from staff_answer later"],
+    ["clear a nurse because the list was down", "later.found = false and", "later.found is distinct from true and"],
+    ["let a clean list bring back a doctor without a decision", "when one.place is null or exists (", "when one.place is null or false and exists ("],
+    ["hold what another place confirmed against someone for good", "p.npi = number and d.outcome = 'approved'\n", "p.npi = number and false\n"],
+    ["forget what another place confirmed", "r.outcome = 'same_person' and starts_with(r.finding_id, 'staff_exclusion:' || number || '/')", "false"],
+    ["forget what was confirmed on a file of their own", "p.npi = number and r.outcome = 'same_person' and r.finding_id not like", "p.npi = number and false and r.finding_id not like"],
+    ["end an exclusion with an approval from the same day", "(d.decided_on > one.confirmed_on or", "(d.decided_on >= one.confirmed_on or"],
+    ["forget to note what a file says about staff", "for each row when (new.requirement_id = 'staff_exclusion' and new.copy_of is null) execute", "for each row when (false) execute"],
+    ["note what a copy says about staff once more", "(new.requirement_id = 'staff_exclusion' and new.copy_of is null)", "(new.requirement_id = 'staff_exclusion')"],
+    ["take a copy for the second check by hand, in the database", " and other.copy_of is null", ""],
+    ["take a copy for an answer from today, in the database", " and s.copy_of is null", ""],
+    ["let a copy say something else than what was said", "create trigger guard_copy before insert on source_check for each row when (new.copy_of is not null) execute function guard_copy();", ""],
+    ["copy a copy", " and o.copy_of is null", ""],
+    ["copy an answer about somebody else", " and a.provider_id = b.provider_id", ""],
+    ["copy an answer from a file that ended with a yes", " and d.outcome = 'declined'", ""],
+    ["let the database end a review before its day", " and c.due_on <= new.decided_on", ""],
+    ["let the database end a review before the day to sign has passed", " and r.due_on < new.decided_on", ""],
+    ["let the database end a first application as unfinished", "when (new.grounds = 'unfinished')", "when (false)"],
+    ["let the database end a review that waits for the plan", "      and line ->> 'state' = 'with_applicant'\n", ""],
+    ["let the database end a review for a line they were never asked about", " on line ->> 'id' = r.requirement_id || coalesce(':' || r.target, '')", " on true"],
+    ["let the database end a review for something they were not asked for", "      and (r.about is null or not exists (", "      and (true or not exists ("],
+    ["let the database end a review for a request that was over already", "      and not exists (select from request_end e where e.workspace_id = r.workspace_id and e.request_id = r.id)\n", ""],
+    ["let the database end a review although they have answered", "      and not exists (select from document d where d.workspace_id = r.workspace_id and d.request_id = r.id)\n", ""],
+  ]),
+  ...inFile("src/server/again.ts", [
+    ["keep the old answers when somebody applies again", "along.readings.filter((r) => r.documentId !== signed || !anew.has(r.field))", "along.readings"],
+    ["keep what had changed the last time when somebody applies again", "new Set([...SAID_ANEW, ", "new Set(["],
+    ["take a paper along that was replaced", "new Set(then.lines.flatMap((line) => [...line.documents, ...line.letters]))", "new Set(file.documents)"],
+    ["leave a letter behind that the plan has asked for", "[...line.documents, ...line.letters]", "line.documents"],
+    ["leave behind what was wrong on the file before", "await insert(tx, \"source_check\", wrong.map(", `if (${NEVER}) await insert(tx, "source_check", wrong.map(`],
+    ["look for what was wrong on the last file only", "stillWrong(files, id)", "stillWrong([file], id)"],
+    ["keep nothing of the new answers with the signature", "{ ...before.answers, ...askedNow(subject.kind, answers) }", "before.answers"],
+    ["lose the answers nobody asks for again", "...askedNow(subject.kind, answers) }", "...answers }"],
+    ["let somebody in the network apply again", '  if (member?.status === "active") return "They are in the network.";\n', ""],
+    ["apply again beside a file that is still open", '  if (files.some((one) => !one.decision)) return "Another file about them is still open.";\n', ""],
+    ["apply again without end", "  if (files.filter((one) => one.record.reason === \"initial\").length >= MOST.applications)", `  if (${NEVER})`],
+    ["apply again before there is a decision", '  if (!file.decision) return "This file is still open.";\n', ""],
+    ["apply again from the older of two files", '  if (files.some((one) => isNewer(one, file) && isWhole(one))) return "There is a newer application already.";\n', ""],
+    ["hold back a doctor whose review ended with a no, because a review asks about no jobs", " && isWhole(one)))", "))"],
+    ["apply again with a form that changed after it was shown", "must(input.shown === againMark(known, signedBefore),", "must(input.shown !== null,"],
+    ["take the form of a full review for an application", "if (!isWhole(file)) return", `if (${NEVER}) return`],
+    ["apply again for somebody else", "signed_application where account_id = $1 and", "signed_application where $1::text is not null and"],
+    ["get around the limit by applying again", "must((await countSent(tx, account.account.id)) < MOST.applications,", "must((await countSent(tx, account.account.id)) >= 0,"],
+    ["apply again after signing out", "must(await stillSignedIn(tx, account.account),", "must(account.account,"],
+    ["apply again with any password", "return wrong ?? {", "return (Date.now() < 0 ? wrong : null) ?? {"],
+  ]),
+  ...inFile("src/app/actions.ts", [
+    ["apply again without being asked for the password", "if (signer && !signer.ok) return signer;\n  const result = await again.applyAgain(", "const result = await again.applyAgain("],
+    ["sign a full review without being asked for the password", "if (signer && !signer.ok) return signer;\n  return finish(reviews.signReview(", "return finish(reviews.signReview("],
+    ["leave somebody on the old file after they applied again", "  await rememberPerson(result.caseId);\n  redirect(`/cases/${result.caseId}`);", "  redirect(`/cases/${result.caseId}`);"],
+  ]),
+  ...inFile("db/migrations/015_again.sql", [
+    ["follow a file that is still open, in the database", "create trigger guard_follows before insert or update of follows on credential_case for each row when (new.follows is not null) execute function guard_follows();", ""],
+    ["follow one file twice, in the database", "  add check (follows is null or (reason = 'initial' and follows <> id)),\n  -- One application is followed by one. Whoever wants to try once more goes on from the newest.\n  add unique (workspace_id, follows);", "  add check (follows is null or (reason = 'initial' and follows <> id));"],
+    ["let a finding of the monthly check follow a file, in the database", "(reason = 'initial' and follows <> id)", "(follows <> id)"],
+  ]),
+  ...inFile("src/domain/evaluate.ts", [["overlook an organization that was barred", "Object.entries({ ...DECLARED, ...DECLARED_BY_ORGANIZATION })", "Object.entries({ ...DECLARED })"]]),
   ...inFile("src/domain/monitor.ts", [
     ["open no file in the monthly check for someone confirmed at a place where they work", "const owed = atWork && ", "const owed = Date.now() < 0 && atWork && "],
     ["open a file about the same exclusion every month", "!says?.lines.some((line) => line.requirement.id === \"exclusion\") ? checks", "true ? checks"],
@@ -235,8 +521,9 @@ const BREAKS: Break[] = [
     ["forget the people on a roster in the monthly check", "return [...rest, ...staff];", "return rest;"],
     ["ask about people who left the place long ago", "!s.own && s.leftOn === null && wanted", "!s.own && wanted"],
   ]),
-  ...inFile("src/domain/policy.ts", [["ask a medical group for a facility license", "!(requirement.facilitiesOnly &&", "!(false &&"]]),
+  ...inFile("src/domain/policy.ts", [["let a coordinator settle a yes that was taken back", "taken_back: [\"for_committee\"]", "taken_back: [\"explained\", \"for_committee\"]"], ["ask a medical group for a facility license", "!(requirement.facilitiesOnly &&", "!(false &&"]]),
   ...inFile("src/db/load.ts", [["leave the names from a place where they work out of their own file", "s.answer -> 'found' = 'true'", "false"],
+    ["take a copy for one more place that has the name", " and s.copy_of is null", ""],
     ["take a name that was confirmed at a place for one that was ruled out", "r.outcome = 'not_the_same_person' and r.same_as", "r.outcome = 'same_person' and r.same_as"],
     ["take someone who came back for gone", "case when bool_or(r.ended_on is null) then null", "case when false then null"],
     ["take the day a line was corrected for the day someone left", "(max(r.ended_on) filter (where r.ended_why = 'left'))::text", "max(r.ended_on)::text"],
@@ -274,8 +561,9 @@ const BREAKS: Break[] = [
     ["go on paying someone who was confirmed on the file of a hospital", "NO_PAY.includes(one.requirementId)), ...atWork]", "NO_PAY.includes(one.requirementId))]"],
     ["forget a stop once the proof is too old", "evaluate(file, today, { ageless: true })", "evaluate(file, today)"],
     ["pay from the later of two lists", "!endOf(one)).sort((a, b) => a.since.localeCompare(b.since))", "!endOf(one)).sort((a, b) => b.since.localeCompare(a.since))"],
-    ["never pay someone again whom the committee approved after the match", "approvals.find((day) => day > found.on)", "undefined as string | undefined"],
-    ["pay someone again because of an approval from the same day", "approvals.find((day) => day > found.on)", "approvals.find((day) => day >= found.on)"],
+    ["never pay someone again whom the committee approved after the match", "approvals.find(({ file, day }) => day > found.on || (", "approvals.find(({ file, day }) => false && ("],
+    ["pay someone again because of an approval from the same day", "(day === found.on && sold(file, found))", "day === found.on"],
+    ["stop paying a facility for good when an owner was confirmed on the day of the approval", " || (day === found.on && sold(file, found))", ""],
     ["pay for the years on the exclusion list once somebody is off it", "[member.since, ...ended, ...back].reduce(later)", "[member.since, ...back].reduce(later)"],
     ["hold it against a nurse for good that they were on the list once", "return works.length > 0 ? confirmedAbout([], atWork).never : null;", "return confirmedAbout([], atWork).never;"],
     ["leave a doctor with a suspended license in the directory", "since: later(member.since, lapse.since!), listed: false,", "since: later(member.since, lapse.since!), listed: true,"],
@@ -288,7 +576,7 @@ const BREAKS: Break[] = [
     ["hold the bills from the day of the first list on the file, and not from the first day", "].sort((a, b) => a.since.localeCompare(b.since));\n  if (named)", "];\n  if (named)"],
     ["pay on while nobody has compared a name on the list", "if (named) return", "if (named && Date.now() < 0) return"],
     ["pay for the time without a license", "[member.since, ...ended, ...back].reduce(later)", "[member.since, ...ended].reduce(later)"],
-    ["put a medical group in the directory next to its doctors", "subject.facilityType === MEDICAL_GROUP", "subject.facilityType === \"\""],
+    ["put a medical group in the directory next to its doctors", "const listed = !isGroup(subject);", "const listed = true;"],
     ["send members to someone whose license does not reach the place", "places.get(placeId)!);\n    if (reach === null) return null;", "places.get(placeId)!) ?? \"\";\n    if (reach === null) return null;"],
     ["go by a line that starts next month", "l.endedOn === null && l.startedOn <= today", "l.endedOn === null"],
     ["count the time at a hospital from before it was in the network", "const from = first === undefined ? member.since :", "const from = first === undefined ? \"\" :"],
@@ -352,6 +640,12 @@ const BREAKS: Break[] = [
     ["pay for the days between two organizations", "d.from < since && (d.to === null || d.to >= since)", "d.from < since"],
   ]),
   ...inFile("src/domain/directory.ts", [
+    ["leave a hospital without a specialty in the file for Medicare", "...(taxonomy.length > 0 && { specialty: taxonomy })", "...(entry.person && taxonomy.length > 0 && { specialty: taxonomy })"],
+    ["overlook that a hospital has no specialty in the file for Medicare", "!plan.specialty?.length && remark(\"P1009\"", "record.type === \"Individual\" && !plan.specialty?.length && remark(\"P1009\""],
+    ["take nine digits for a ZIP code that Medicare can read", "!/^\\d{5}$/.test(zip)", "!/^\\d{5}(-?\\d{4})?$/.test(zip)"],
+    ["publish Dr. as a first name", "  if (prefix) words.shift();\n", ""],
+    ["publish Jr. as a last name", "  if (suffix) words.length = at;\n", ""],
+    ["publish a title as a last name", "rest.flat().filter((word) => among(SUFFIXES, word))]", "rest.flat()]"],
     ["publish providers whom members must not find", "published.filter(({ entry }) => entry.listed)", "published"],
     ["say yes when nobody has said whether they take new patients", "...(listing.accepting !== null && {", "...({"],
     ["overlook that a provider is missing whether they take new patients", "plan.accepting === undefined && remark", "Date.now() < 0 && remark"],
@@ -377,7 +671,10 @@ const BREAKS: Break[] = [
     ["put news about somebody on the file of somebody else", "about !== undefined && (providerId === about.id ||", "about !== undefined && (providerId !== \"\" ||"],
     ["leave out of a hospital's file what it changes for its doctors", "(about.staff ?? []).some((one) => one.id === npi)", "Date.now() < 0"],
   ]),
-  ...inFile("src/seed/build.ts", [["leave nobody a way to ask the board again before the committee meets", "line.state === \"barred\" ? !line.confirmed :", "line.state === \"barred\" ? false :"]]),
+  ...inFile("src/seed/build.ts", [
+    ["leave nobody a way to ask an accreditor again", "line.requirement.shape === \"accreditation\" && ", "line.requirement.shape === \"accreditation\" && false && "],
+    ["leave nobody a way to ask the board again before the committee meets", "line.state === \"barred\" ? !line.confirmed :", "line.state === \"barred\" ? false :"],
+  ]),
   ...inFile("src/server/feed-commands.ts", [
     ["tell claims that somebody on the exclusion list is only out of the network", "...outside(neverPaid(npi, { subjects, files }), today,", "...outside(null, today,"],
     ["take a mailbox for the place where members go", "must(!/^p\\.?\\s*o\\.?\\s*box/i.test(street)", "must(street.length >= 0"],
@@ -399,6 +696,9 @@ const BREAKS: Break[] = [
     ["believe a crawler that has it from the future", "since <= Date.now() && ", ""],
   ]),
   ...inFile("src/server/commands.ts", [
+    ["keep new owners out of the profile", "  await insert(tx, \"owner\", now.filter(", `  if (${NEVER}) await insert(tx, "owner", now.filter(`],
+    ["keep an owner in the profile who has sold", "if (!stays.has(o.id)) await", `if (${NEVER}) await`],
+    ["keep the old share of an owner in the profile", "before.get(o.id)!.share !== o.share) await", `${NEVER}) await`],
     ["let somebody compare a name on the day it was confirmed, for nothing", "must(!(input.outcome === \"not_the_same_person\" && line.elsewhere && today <= line.elsewhere.on),", "must(true,"],
     ["decide about someone in the network and tell nobody", "      await bringUpToDate(tx, ws, ctx.now, caseId);\n", ""],
     ["say nothing to claims about a doctor when the file is about a place that is still applying", "      await bringUpToDate(tx, ws, ctx.now, caseId);\n", "      if (hold === \"all\" || state.decision) await bringUpToDate(tx, ws, ctx.now, caseId);\n"],
@@ -410,6 +710,14 @@ const BREAKS: Break[] = [
     ["take a correction for somebody new", "startedOn: now.startedOn ?? was.startedOn, addedOn: was.addedOn }", "startedOn: now.startedOn ?? was.startedOn, addedOn: today }"],
   ]),
   ...inFile("src/db/rows.ts", [["forget which name or which action somebody settled", "same_as: r.sameAs ?? null,", "same_as: null,"]]),
+  ...inFile("src/domain/evaluate.ts", [
+    ["bring a request that was over back with its old date", "unanswered(file, requirementId, target).filter((r) => !r.endedOn)", "unanswered(file, requirementId, target)"],
+    ["refuse an answer that comes just after the question was settled", "openRequest(file, requirementId, target) ?? last(unanswered(file, requirementId, target))", "openRequest(file, requirementId, target)"],
+  ]),
+  ...inFile("src/server/notices.ts", [
+    ["forget that a request was over", "  await endRequests(tx, ws, file, state, dayIn(now));\n", ""],
+    ["leave a request open that a change on another file has settled", "    for (const { file, state } of moments) await endRequests(tx, ws, file, state, today);\n", ""],
+  ]),
   ...inFile("src/server/notices.ts", [["let the day go by on which somebody starts", "    await bringUpToDate(tx, ws, now);\n", ""]]),
   ...inFile("src/app/actions.ts", [["save a change and leave claims for the hourly run", "    await tellClaims();\n", ""]]),
   ...inFile("src/app/api/sweep/route.ts", [["never send again what claims did not answer", "sendEverywhere(db)", "Promise.resolve(0)"]]),
@@ -425,33 +733,7 @@ const BREAKS: Break[] = [
     ["put someone in the network by a message alone", "create constraint trigger guard_in_network after insert on network_change deferrable initially deferred\n  for each row when (new.entry ->> 'status' in ('in_network', 'on_hold')) execute function guard_in_network();", ""],
     ["keep someone in the network whose place has ended, in the database", " and m.status = 'active'", ""],
     ["approve somebody who was confirmed at a place where they work, in the database", "create trigger guard_confirmed_before before insert on decision for each row when (new.outcome = 'approved') execute function guard_confirmed_before();", ""],
-    ["approve somebody whom nobody has looked up since, in the database", "w.line like '%:%') as over", "true) as over"],
-    ["hold an owner who is gone against a facility, in the database", "w.line like '%:%') as over", "false) as over"],
-    ["take any answer of the list for a clear one, in the database", "and (s.answer -> 'found' = 'false' or exists (", "and (true or exists ("],
-    ["rule somebody out for good because of a namesake, in the database", "r.outcome = 'not_the_same_person' and r.resolved_on > w.confirmed_on", "false"],
-    ["go by what somebody compared before it was confirmed, in the database", "r.outcome = 'not_the_same_person' and r.resolved_on > w.confirmed_on", "r.outcome = 'not_the_same_person'"],
-    ["hold it against a nurse for good, in the database", "select min(later.asked_on) from staff_answer later", "select min(later.asked_on) filter (where false) from staff_answer later"],
-    ["clear a nurse with an answer from the same day", "later.asked_on > one.confirmed_on", "later.asked_on >= one.confirmed_on"],
-    ["clear a nurse because the roster has another name now", "          and lower(later.name) = (\n            select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= one.confirmed_on\n", "          and (true or lower(later.name) = (\n            select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= one.confirmed_on\n"],
-    ["clear a nurse of the name another place has her by", " and lower(l.name) = lower(s.name)) desc, s.seq desc", ") desc, s.seq desc"],
-    ["clear a nurse of a name that nobody has compared, because it is gone again", "select min(later.asked_on) from staff_answer later", "select max(later.asked_on) from staff_answer later"],
-    ["clear a nurse because the list was down", "later.found = false and", "later.found is distinct from true and"],
-    ["let a clean list bring back a doctor without a decision", "when one.place is null or exists (", "when one.place is null or false and exists ("],
-    ["take a clear answer from the same day for a later one, in the database", "s.checked_on > w.confirmed_on", "s.checked_on >= w.confirmed_on"],
-    ["hold what another place confirmed against someone for good", "p.npi = number and d.outcome = 'approved' and d.decided_on > one.confirmed_on", "false"],
-    ["forget what another place confirmed", "r.outcome = 'same_person' and starts_with(r.finding_id, 'staff_exclusion:' || number || '/')", "false"],
-    ["forget what was confirmed on a file of their own", "p.npi = number and r.outcome = 'same_person' and r.finding_id not like", "p.npi = number and false and r.finding_id not like"],
-    ["take a decision with no evidence in it", "if jsonb_typeof(new.evidence -> 'lines') is distinct from 'array' or", "if false and"],
-    ["let the medical director sign a file that is not clean, in the database", "if new.route = 'medical_director' and", "if false and"],
-    ["approve a file with a line open, in the database", "line ->> 'state' is distinct from 'done'", "false"],
-    ["approve someone confirmed on an exclusion list, in the database", "r.case_id = new.case_id and r.outcome = 'same_person'\n        and not exists", "false and not exists"],
-    ["rule out a group for good that had an excluded nurse once, in the database", "starts_with(r.finding_id, 'staff_exclusion:' || l.npi || '/')", "false"],
-    ["approve a place while an excluded person still works at one of its clinics", "(l.ended_on is null or l.ended_on > new.decided_on)", "l.ended_on > new.decided_on"],
-    ["approve a place before an excluded person has left", "(l.ended_on is null or l.ended_on > new.decided_on)", "l.ended_on is null"],
-    ["approve a place where someone works who is excluded on their own file, in the database", "and excluded_person(c.workspace_id, l.npi)", "and false"],
     ["hold it against somebody after it is over, in the database", " where line = 'exclusion' and over_on is null)", " where line = 'exclusion')"],
-    ["refuse somebody because of what was over long ago, in the database", "w.on_file <> c.id and w.over_on is null and not since.over", "w.on_file <> c.id and not since.over"],
-    ["end an exclusion with an approval from the same day", "d.outcome = 'approved' and d.decided_on > one.confirmed_on", "d.outcome = 'approved' and d.decided_on >= one.confirmed_on"],
   ]),
   ...inFile("db/migrations/013_roster.sql", [
     ["list a physician as supervised, in the database", "check (works_as <> 'supervised' or ", "check (true or "],
@@ -459,7 +741,6 @@ const BREAKS: Break[] = [
     ["list an organization as somebody who works there, in the database", "npi = new.npi and kind = 'organization'", "false"],
     ["change what the exclusion list said about someone", "create trigger add_only before update or delete on staff_answer for each row execute function add_only();", ""],
     ["empty the list of what the exclusion list said", "create trigger keep_all before truncate on staff_answer for each statement execute function keep_history();", ""],
-    ["forget to note what a file says about staff", "create trigger note_staff_answer after insert on source_check for each row when (new.requirement_id = 'staff_exclusion') execute function note_staff_answer();", ""],
     ["list hospital staff at a clinic, in the database", "(new.works_as <> 'hospital' or facility_type = 'Hospital')", "true"],
     ["list one person twice at one place", "create unique index one_line_at_a_time", "create index one_line_at_a_time"],
     ["rewrite a line of a roster", "to_jsonb(new) - 'ended_on' - 'ended_why' is distinct from to_jsonb(old) - 'ended_on' - 'ended_why'", "false"],
@@ -490,9 +771,6 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("db/migrations/012_escalation.sql", [
     ["let anyone answer a colleague's question, in the database", "if new.kind = 'answered' and not exists", "if false and not exists"],
-    ["take one check by hand for two, in the database", "where line ->> 'state' in ('done', 'barred') and c.method = 'by_hand'", "where false and c.method = 'by_hand'"],
-    ["decide while a colleague still has a question, in the database", "  if exists (\n    select 1 from escalation e", "  if false and exists (\n    select 1 from escalation e"],
-    ["let someone decide after they answered a question, in the database", "and case_id = new.case_id and kind = 'answered'", "and case_id = new.case_id and false"],
     ["allow an answer to be edited", "array['escalation', 'escalation_reply']", "array['escalation']"],
   ]),
   ...inFile("src/domain/evaluate.ts", [
@@ -505,23 +783,37 @@ const BREAKS: Break[] = [
     ["lose a check by hand when the source stays silent", "return last(sinceItAnswered(checks).filter((c) => c.method === \"by_hand\")) ??", "return"],
     ["forget what a source said when it does not answer the next time", "(said && inTime(said, maxAgeDays, today) ? said : last(checks))", "last(checks)"],
     ["go on with an old answer because the source is silent now", "(said && inTime(said, maxAgeDays, today) ? said : last(checks))", "(said ?? last(checks))"],
-    ["say nothing when the source had said something else before", "for (const earlier of stopsWork(answer.status ?? \"\") ? [] : before) {", "for (const earlier of [] as SourceCheck[]) {"],
+    ["say nothing when the source had said something else before", "for (const earlier of answer.status && stopsWork(answer.status) ? [] : before) {", "for (const earlier of [] as SourceCheck[]) {"],
     ["show a single check by hand once it is old", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null && inTime(check, maxAgeDays, today)"],
     ["hide a check by hand that two people did", "repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "repeat === null"],
     ["let a file be declined over an open question", ": !asked && (barred.length > 0", ": (barred.length > 0"],
-    ["go on reading what nobody can read, after asking for a clear copy", "return asked ? \"with_applicant\" : \"read\";", "return \"read\";"],
+    ["go on reading what nobody can read, after asking for a clear copy", "return wasAskedFor(request, unreadable) ? \"with_applicant\" : \"read\";", "return \"read\";"],
     ["go on while a colleague still has a question", "return line.escalation && [", "return false && ["],
     ["let someone decide after they answered a question", "      ...file.escalations.flatMap((e) => [e.askedBy, e.reply?.by ?? null]),\n", ""],
     ["hold files decided earlier to the new rule about checks by hand", "check?.method === \"by_hand\" && !file.decision;", "check?.method === \"by_hand\";"],
     ["buy time by asking a source again", "line.tries.find((c) => c.outcome === \"answered\")?.checkedOn", "line.tries.findLast((c) => c.outcome === \"answered\")?.checkedOn"],
   ]),
   ...inFile("src/domain/evidence.ts", [
+    ["leave out of the evidence what was wrong on the file before", "earlier: line.earlier.length > 0 ?", `earlier: ${NEVER} ?`],
+    ["overlook that a copy on a signed file was changed", "        (later.earlier ?? []).every((one) => same(one, isSealed(one) ? file.checks.map(seal) : file.checks)) &&\n", ""],
+    ["write what the Data Bank said on an earlier file into the evidence", "line.earlier.map((check) => (line.requirement.restricted ? seal(check) : check))", "line.earlier"],
     ["copy a question about a Data Bank result into the decision", "(line.requirement.restricted ? sealWords(e) : e)", "e"],
     ["copy why a Data Bank finding was settled into the decision", "resolution && line.requirement.restricted ? sealReason(resolution) : resolution", "resolution"],
     ["overlook an answer from a colleague changed after the signature", "        (later.asked ?? []).every((asked) => same(asked, typeof asked.question === \"string\" ? file.escalations : file.escalations.map(sealWords))) &&\n", ""],
   ]),
   ...inFile("src/domain/remedy.ts", [
+    ["say nothing on a line about the file before", "[...earlier, ...tries, ...rest]", "[...tries, ...rest]"],
+    ["count a question about a name for the paper next to it as well", "return toExplain(line).filter((f) => !isExplained(file, line, f));", "return open;"],
+    ["take a letter when they were asked for a paper", "(about ? about.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) : canExplain(line))", "(about?.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) || canExplain(line))"],
+    ["refuse a letter on a day on which its problem does not show", "(about ? about.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) : canExplain(line))", "canExplain(line)"],
     ["ask the applicant about a Data Bank result", "  !line.requirement.restricted &&\n  !isWaiting", "  !isWaiting"],
+    ["send a question on a file that has no page for them", "  hasPage(file) &&\n", ""],
+    ["offer to send a question on a file that has no page for them", "if (hasPage(file) && canExplain(line))", "if (canExplain(line))"],
+    ["ask once more about what they wrote a letter about", ".filter((f) => !isExplained(file, line, f))", ""],
+    ["take a letter about a name for one about the number as well", " && isAbout(request, f) && ", " && "],
+    ["take a letter from another file for an answer on this one", "request !== undefined && isAbout(request, f)", "(!request || isAbout(request, f))"],
+    ["take a letter for what they reported after it", " && line.documents.every((paper) => at(paper) < at(letter))", ""],
+    ["say that they wrote a letter about everything on the line", "!request && toExplain(line).every((f) => isExplained(file, line, f))", "line.letters.length > 0"],
     ["ask someone about a Data Bank result who may not open it", "(line.requirement.restricted ? [\"medical_director\"] : [\"compliance\", \"medical_director\", \"coordinator\"])", "[\"compliance\", \"medical_director\", \"coordinator\"]"],
     ["ask the chair, who has to decide", "[\"compliance\", \"medical_director\", \"coordinator\"])", "[\"compliance\", \"medical_director\", \"coordinator\", \"committee_chair\"])"],
     ["let someone ask themselves", "colleague.id !== asker.id && ", ""],
@@ -551,7 +843,7 @@ const BREAKS: Break[] = [
     ["tell the log how the first person checked", "${after.hidden ? \"How stays hidden until someone else has done the same check.\" : `How: ${check.reference}`}", "How: ${check.reference}"],
     ["take four emoji for a sentence", "must([...clean].length >= atLeast", "must(clean.length >= atLeast"],
     ["ask two colleagues at once", "    must(!line.escalation, \"A colleague was already asked about this line.\");\n", ""],
-    ["take a letter in place of a document", "    must(canExplain(line), \"A letter cannot take the place of this document.\");\n", ""],
+    ["take a letter in place of a document", "    must(takesLetter(request, line), \"A letter cannot take the place of this document.\");\n", ""],
     ["take a letter nobody asked for", "    must(request, \"Nobody is waiting for this.\");\n    const line = ", "    const line = "],
     ["take a Social Security number in a question", "safeText(input.question, 15, \"The question\")", "input.question"],
     ["take a Social Security number in an answer", "safeText(answer, 15, \"The answer\")", "answer"],
@@ -583,6 +875,7 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/domain/dates.ts", [["date an evening signature tomorrow", 'timeZone: "America/Chicago"', 'timeZone: "UTC"']]),
   ...inFile("src/domain/application.ts", [
+    ["take a name with the last name first, or with a title", "TURNED.test(a.name)", NEVER],
     ["let a name add lines to the application", 'if (/[\\p{Cc}\\u2028\\u2029]/u.test(text)) return "Write this on one line.";', ""],
     ["take a Social Security number on the application", "hasSsn(text) ?", "false ?"],
     ["take a real NPI number for a made-up one", "% 10 === 0", "% 10 === 11"],
@@ -590,7 +883,6 @@ const BREAKS: Break[] = [
     ["keep a reason that was given for another gap", "gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today))", "true"],
     ["store characters that nobody can see", 'text.replace(/[\\p{Cf}\\p{DI}\\u2800]/gu, "")', "text"],
     ["store a gap that can pass for the space in front of an answer", '.replace(/\\p{Zs}+/gu, " ")', ""],
-    ["sign with a sentence after the name", '.replace(TITLES, "")', '.replace(/,.*$/, "")'],
     ["sign with a drawing after the name", "(typed === name || NAME.test(typed)) && ", ""],
     ["take a job that started in the year 201", "job.from < EARLIEST_JOB", "false"],
     ["take a yes about discipline without a word on what happened", 'a.discipline === "yes" ? note(', "false ? note("],
@@ -667,7 +959,10 @@ const BREAKS: Break[] = [
   ...inFile("src/domain/decide.ts", [
     ["let people decide files they worked on", "if (workedOn.has(person.id))", `if (${NEVER})`],
     ["let the medical director sign a committee file", 'evaluation.route === "committee" && person.role !== "committee_chair"', NEVER],
-    ["decide while lines are open", 'if (evaluation.stage !== "ready")', `if (${NEVER})`],
+    ["decide while lines are open", 'if (evaluation.stage !== "ready" && !(evaluation.unfinished && person.role === "committee_chair"))', `if (${NEVER})`],
+    ["let the medical director end a place for a review nobody finished", '!(evaluation.unfinished && person.role === "committee_chair")', "!evaluation.unfinished"],
+    ["decide more about an unfinished review than that it is unfinished", "if (evaluation.unfinished && (", `if (${NEVER} && (`],
+    ["call a review unfinished that has everything", 'if (input.grounds === "unfinished" && !evaluation.unfinished)', `if (${NEVER})`],
     ["approve a file that is ruled out", "if (evaluation.barred.length > 0)", `if (${NEVER})`],
     ["decline without a written reason", "if (input.reason.trim().length < 15)", `if (${NEVER})`],
     ["decline on board certification alone", 'if (input.grounds === "board_certification_only")', `if (${NEVER})`],
@@ -691,16 +986,18 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/server/commands.ts", [
     ["let the plan change an answer the applicant typed", "file.readings.some((r) => r.documentId === document.id && r.reader === caseId)", "false"],
-    ["ask the registry without end", '(await mayAskRegistry(ctx.db, ctx.workspaceId)) ? askRegistry(row.npi) : "too often"', "askRegistry(row.npi)"],
+    ["ask the registry without end", '  if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return "too often";\n', ""],
+    ["say that nobody answered when the number is that of a person", 'return reply.outcome === "down" ? null : {', 'return reply.outcome !== null ? null : {'],
     ["ask the registry about a line it knows nothing of", "if (!wanted) return null;", "if (!line) return null;"],
-    ["let one desk fill the database", "must(await mayChange(tx, ws), ", "must(true, "],
+    ["let one desk fill the database", "must(await mayChange(tx, ws), FULL);\n      const [file]", "must(true, FULL);\n      const [file]"],
+    ["go on with the monthly check on a full desk", "      must(await mayChange(tx, ws), FULL);\n      const [subjects", "      const [subjects"],
     ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
     ["let any role run any command on a file", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");\n    if (ctx', "if (ctx"],
     ["let any role run any command on a desk", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");\n    // Asked', "// Asked"],
     ["pay for an answer that a used-up desk cannot keep", "    must(await mayChange(ctx.db, ctx.workspaceId), FULL);\n", ""],
     ["let an applicant into someone else's file", 'if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw', "if (false) throw"],
-    ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
-    ["write somebody else's name in the log", "actor: ctx.person.id, action, caseId, summary, detail", 'actor: "nora", action, caseId, summary, detail'],
+    ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: actor ?? ctx.person.id, action, caseId, summary, detail })]);', ""],
+    ["write somebody else's name in the log", "actor: actor ?? ctx.person.id, action, caseId, summary, detail", 'actor: actor ?? "nora", action, caseId, summary, detail'],
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
     ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
     ["sign evidence nobody looked at", "must(input.fingerprint === hash", "must(true"],
@@ -709,16 +1006,22 @@ const BREAKS: Break[] = [
     ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
     ["store a Social Security number", "must(!hasSsn(clean)", "must(true"],
     ["open a Data Bank result to compliance", "REVIEWERS, async ({ state, log })", "[...REVIEWERS, \"compliance\"], async ({ state, log })"],
-    ["ask the monthly questions from the wrong file", ' && f.record.reason !== "monitoring").at(-1)', ").at(-1)"],
+    ["never open a full review", "const reviews = await openReviews(tx, ctx);", "const reviews = new Map<string, string>();"],
+    ["leave out of the monthly check which reviews it opened", "result.reviewId = reviews.get(result.providerId);", "result.reviewId = undefined;"],
     ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
-    ["keep new owners out of the profile", 'await insert(tx, "owner", added.map(', 'await insert(tx, "owner", added.slice(0, 0).map('],
   ]),
   ...inFile("src/app/actions.ts", [
-    ["forget the address when someone starts over", "session.workspaceId, await visitorMark()", "session.workspaceId, null"],
+    ["forget the address when someone starts over", "workspaces.startOver(session.db, session.workspaceId, from)", "workspaces.startOver(session.db, session.workspaceId, null)"],
+    ["start over as often as anyone likes", '  if (!(await workspaces.mayStartOver(session.db, from))) redirect("/?busy=today");\n', ""],
     ["throw away what someone signed by starting over", 'if (session.owned) redirect("/queue");', ""],
   ]),
   ...inFile("src/server/workspace.ts", [
-    ["let starting over get around the limit", "createWorkspace(db, openedFrom, old.lookups)", "createWorkspace(db, null, old.lookups)"],
+    ["let starting over get around the limit", "createWorkspace(db, openedFrom, old) : null", "createWorkspace(db, null, old) : null"],
+    ["count starting over as nothing", "array(select one from unnest(opened_at) one where one > now() - interval '1 day')::text as opened", "'{}' as opened"],
+    ["never let the count of starting over end", "from unnest(opened_at) one where one > now() - interval '1 day')) filter", "from unnest(opened_at) one)) filter"],
+    ["begin the day of that count again with every copy", "array(select one from unnest(opened_at) one where", "array(select now() from unnest(opened_at) one where"],
+    ["let one address start over without end", "sum((select count(*) from unnest(opened_at) one where one > now() - interval '1 day'))", "count(*)"],
+    ["fill the database with people on rosters", "people where workspace_id = $1 offset $3", "people where false offset $3"],
     ["let one address fill the demo", " && n.same < LIMITS.fromOneAddressADay", ""],
     ["let everyone in at once", " && n.recent < LIMITS.fromEveryoneAMinute", ""],
     ["take away a copy someone is using", "last_used_at < now() - interval '1 day' and id in", "id in"],
@@ -728,42 +1031,58 @@ const BREAKS: Break[] = [
     ["look up a cookie that is not an id", "/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)", "true"],
   ]),
   ...inFile("src/server/applications.ts", [
+    ["take the number of a doctor on the application of a hospital", "one.id === step)) {", `one.id === step) && ${NEVER}) {`],
     ["store an answer that has a problem", "for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });", ""],
     ["undo what someone corrected about themselves", "(another || next[field] === \"\")", "true"],
-    ["ask the registry about a made-up number", "!couldBeReal(npi) || alreadyKnown ? null", "alreadyKnown ? null"],
-    ["let one account keep the registry busy", "lookups > MOST.lookups ?", "false ?"],
-    ["take the number of an organization", "if (reply?.outcome === \"organization\") return", `if (${NEVER}) return`],
-    ["say that the registry did not answer when nobody asked it", "lookups > MOST.lookups ? null :", "lookups > MOST.lookups ? ({ outcome: \"down\" } as const) :"],
+    ["ask the registry about a made-up number", "!couldBeReal(npi) || alreadyKnown || ", "alreadyKnown || "],
+    ["let one account keep the registry busy", "|| !(await mayLookUp(db, accountId)) ? null", "|| ((await mayLookUp(db, accountId)) && false) ? null"],
+    ["take the number of an organization", 'if (reply?.outcome === "organization" || ', "if ("],
+    ["take the number of a person for an organization", ' || reply?.outcome === "person") return', ") return"],
+    ["say that the registry did not answer when nobody asked it", "!(await mayLookUp(db, accountId)) ? null : await ask(npi)", "false ? null : (await mayLookUp(db, accountId)) ? await ask(npi) : ({ outcome: \"down\" } as const)"],
+    ["show one applicant what the registry said about the other", "registry?.npi === aboutWhom(next).npi ? registry : null", "registry"],
+    ["follow the application of an organization as if it were that of the doctor who was invited", 'if (after.answers.applicant === "person") await', "await"],
     ["date the registry's answer on the day of the signature", "checkedOn: registry.askedOn", "checkedOn: today"],
     ["sign with a question still open", "if (open) return `One", "if (Date.now() < 0) return `One"],
     ["sign answers that changed after they were shown", "if (shownMark(draft.answers) !== input.shown)", `if (${NEVER})`],
     ["sign without agreeing to sign on screen", "if (!input.agreed)", `if (${NEVER})`],
-    ["sign with somebody else's name", "if (!sameName(typedName, draft.answers.name))", `if (${NEVER})`],
+    ["sign with somebody else's name", "if (!sameName(typedName, signer))", `if (${NEVER})`],
     ["sign after being signed out", "if (!(await stillSignedIn(tx, account)))", `if (${NEVER})`],
-    ["sign questions that changed after they were shown", ", printForm(formOf(answers, null))]", "]"],
-    ["take a list of jobs from a field on a form", 'field !== "jobs" && ', ""],
-    ["sign without the password", "if (entered.stop) return entered.stop as { ok: false; error: string };", ""],
+    ["sign questions that changed after they were shown", ", printed(answers, null)]", "]"],
+    ["take a list of jobs from a field on a form", "!lists.includes(field) && ", ""],
+    ["sign without the password", "  if (wrong) return wrong;\n", ""],
     ["sign twice with two taps", "if (problem) return { ok: false, error: problem };", ""],
-    ["let one account send applications without end", "if (sent >= MOST.applications)", `if (${NEVER})`],
-    ["send two applications for one NPI number", "if (await alreadySent(tx, account.id, draft.answers.npi))", `if (${NEVER})`],
+    ["let one account send applications without end", "if ((await countSent(tx, account.id)) >= MOST.applications)", `if (${NEVER})`],
+    ["count a full review as one of the applications of an account", " and c.reason = 'initial'", ""],
+    ["send two applications for one NPI number", "if (await alreadySent(tx, account.id, npi))", `if (${NEVER})`],
     ["call a changed application intact", "intact: sha256(signed) === hash", "intact: true"],
     ["show one account what another has signed", "where account_id = $1 order by signed_at desc", "where $1::text is not null order by signed_at desc"],
-    ["show a signature as a wrong password", "  await writeEvent(desk.db, \"password_confirmed\"", "  if (Date.now() < 0) await writeEvent(desk.db, \"password_confirmed\""],
-    ["leave the registry's answer off the file", "if (registry?.npi === answers.npi) {", `if (${NEVER}) {`],
+    ["leave the registry's answer off the file", "if (registry?.npi === npi) {", `if (${NEVER}) {`],
   ]),
   ...inFile("src/sources/registry.ts", [
+    ["let a star through to the registry", ".replace(/[^\\p{L}\\p{M}\\p{N}' -]/gu, \" \")", ""],
     ["take an error from the registry for an answer", "if (!response.ok) throw new Error(\"The registry did not answer.\");", "if (!response.ok) return [];"],
   ]),
   ...inFile("src/server/session.ts", [
     ["open somebody's own desk to anyone with its number", "if (workspace.accountId !== null && workspace.accountId !== (await currentAccount())?.id) return null;", ""],
   ]),
+  ...inFile("src/domain/application.ts", [
+    ["ask an organization what is for a clinician", '(applicant === "organization" ? ORGANIZATION_STEPS : PERSON_STEPS)', "PERSON_STEPS"],
+    ["sign for a hospital with the name of the hospital", "signer: a.officer", "signer: a.orgName"],
+    ["let whoever signs for an organization agree to the words for a clinician", '(applicant === "organization" ? ORGANIZATION_STATEMENT : STATEMENT)', "STATEMENT"],
+    ["take an empty list of owners for nobody", 'if (a.owners.length === 0 && a.noOwners === "yes") return null;', "if (a.owners.length === 0) return null;"],
+    ["say on one form that somebody owns it and that nobody does", 'tidied.noOwners = tidied.owners.length === 0 && answers.noOwners === "yes"', 'tidied.noOwners = answers.noOwners === "yes"'],
+    ["list one owner twice", " ?? twice(a.owners.map((owner) => owner.name))", ""],
+    ["take an owner with less than anybody asks about", "Number(share) < OWNER_FROM", "Number(share) < 0"],
+    ["leave out of the form that nobody owns it", '[{ field: "owner", value: NOBODY, quote: NOBODY_OWNS }]', "[]"],
+  ]),
   ...inFile("src/domain/typed.ts", [
-    ["lose a job that was typed beside the other button", 'return typed || form.has("add") ? job : null;', 'return form.has("add") ? job : null;'],
+    ["lose a job that was typed beside the other button", 'return adding || job.place !== "" || job.from !== "" || (job.to !== "" && job.to !== "present") ? job : null;', "return adding ? job : null;"],
+    ["lose an owner who was typed beside the other button", 'return adding || Object.values(item).some((value) => value !== "") ? item : null;', "return adding ? item : null;"],
     ["take text of any length from a form", "value.length <= 5000 && ", ""],
-    ["let a browser hand in a list of jobs", "  delete typed.jobs;\n", ""],
+    ["let a browser hand in a list of jobs", "  for (const { field } of Object.values(LISTS)) delete typed[field];\n", ""],
     ["call half a date a day that does not exist", '[day && day.padStart(2, "0")]', '[day.padStart(2, "0")]'],
     ["say nothing about a number that nobody has", " && !couldBeReal(digits)", " && false"],
-    ["check a job in the browser by other rules", "if (job) return jobProblems(", "if (job) return [];\n  if (job) return jobProblems("],
+    ["check a job in the browser by other rules", "    if (item) return itemProblems(", "    if (item) return [];\n    if (item) return itemProblems("],
   ]),
   ...inFile("src/components/use-checked.ts", [
     ["say nothing about a wrong box until someone goes on", "    if (!isEmpty(box) || problem(key)) lookAt(key);\n", ""],
@@ -775,16 +1094,16 @@ const BREAKS: Break[] = [
     ["leave someone to look for the problem", '?.focus();\n  }, [state, stops]);', ';\n  }, [state, stops]);'],
     ["ask for everything before someone may go back", 'if (!typed.has(key) || "anyway" in by.dataset)', 'if ("anyway" in by.dataset)'],
     ["lose something typed wrong without a word", 'if (!typed.has(key) || "anyway" in by.dataset) delete', "delete"],
-    ["lose half a job without a word", "      if (JOB.some((key) => typed.has(key))) JOB.forEach((key) => typed.add(key));\n", ""],
+    ["lose half a job without a word", "      if (together.some((key) => typed.has(key))) together.forEach((key) => typed.add(key));\n", ""],
     ["hold back someone who wants to leave it out", ' || "anyway" in by.dataset', ""],
-    ["comment on a name that is half typed", 'if (key === "npi" || cautions[key]) ', ""],
+    ["comment on a name that is half typed", 'if (key === "npi" || key === "orgNpi" || cautions[key]) ', ""],
   ]),
   ...inFile("src/components/answers.tsx", [["leave what was typed behind when someone jumps to another part", 'form={PART} name="to" value={id}', 'name="to" value={id}']]),
   ...inFile("src/components/apply-form.tsx", [
     ["forget a yes when someone looks something up", '          <input type="hidden" name={name} value="yes" />\n', ""],
     ["send a signature with another name on it", "if (!matches) wrong.typedName", "if (!name) wrong.typedName"],
     ["send a signature without the box", 'if (!data.has("agreed"))', `if (${NEVER})`],
-    ["send a signature without the password", 'if (!data.get("password"))', `if (${NEVER})`],
+    ["send a signature without the password", 'if (password !== "not asked" && !data.get("password"))', `if (${NEVER})`],
     ["say about a job only that something is wrong", '<Wrong id={`${id}-to`}>{to.wrong}</Wrong>', '<Wrong id={`${id}-to`}>{undefined}</Wrong>'],
     ["make no look chosen before anyone chose", "choice(value === \"no\" && !yes)", "choice(value !== \"yes\")"],
     ["send a yes for a no", "name={name} value=\"no\"", "name={name} value=\"yes\""],
@@ -806,6 +1125,9 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/server/accounts.ts", [
     ["take a Social Security number as somebody's name", "if (hasSsn(name))", `if (${NEVER})`],
+    ["show a signature as a wrong password", "  await writeEvent(desk.db, \"password_confirmed\"", "  if (Date.now() < 0) await writeEvent(desk.db, \"password_confirmed\""],
+    ["write down right passwords without end", "if (signed >= LIMITS.signaturesADay)", `if (${NEVER})`],
+    ["count the signatures of everybody together", "where account_id = $1 and what = 'password_confirmed'", "where $1::text is not null and what = 'password_confirmed'"],
     ["let someone guess one password forever", "account > LIMITS.triesPerAccount || ", ""],
     ["let one address try every account", " || address > LIMITS.triesPerAddress", ""],
     ["let slow guessing go on for good", "wrong > LIMITS.wrongInARow ? LOCKED : ", ""],
@@ -981,14 +1303,14 @@ const BREAKS: Break[] = [
     ["keep the time of each answer", "moved_on      date", "moved_on      timestamptz"],
     ["keep what someone did with an invitation after they are gone", "account_id    text references account on delete cascade", "account_id    text references account on delete set null"],
   ]),
-  ...inFile("src/server/workspace.ts", [["hand out new questions to the registry for starting over", "createWorkspace(db, openedFrom, old.lookups) : null", "createWorkspace(db, openedFrom) : null"]]),
+  ...inFile("src/server/workspace.ts", [["hand out new questions to the registry for starting over", "createWorkspace(db, openedFrom, old) : null", "createWorkspace(db, openedFrom, { ...old, lookups: 0 }) : null"]]),
   ...inFile("src/app/actions.ts", [["put the code of an invitation in the request log", "/invite#${made.code}", "/invite?code=${made.code}"]]),
   ...inFile("src/server/applications.ts", [
     ["replace what someone typed with the invitation", `if (next[field] === "") next[field] = letter[field];`, "next[field] = letter[field];"],
-    ["let the registry replace what someone typed", `const another = draft.answers.npi !== "" && next.npi`, "const another = next.npi"],
+    ["let the registry replace what someone typed", `const another = draft.answers[number] !== "" && next[number]`, "const another = next[number]"],
     ["mix an invitation into another application", `if (npi !== "" && npi !== letter.npi)`, "if (false)"],
-    ["leave the list standing still", "    await noteProgress(tx, accountId, after.answers, today);\n", ""],
-    ["forget to say that an application was sent", "    await noteSent(tx, account.id, draft.answers.npi, today);\n", ""],
+    ["leave the list standing still", " await noteProgress(tx, accountId, after.answers, today);", " void today;"],
+    ["forget to say that an application was sent", "    await noteSent(tx, account.id, npi, today);\n", ""],
   ]),
   ...inFile("src/server/commands.ts", [["tell whoever recruited them about a decline", "    await noteDecision(tx, ws, subject.npi);", "    if (approved) await noteDecision(tx, ws, subject.npi);"]]),
   ...inFile("src/server/session.ts", [
@@ -998,7 +1320,6 @@ const BREAKS: Break[] = [
   ...inFile("src/app/(apply)/actions.ts", [["show a stranger who was invited", `if (letter.used) return { state: "used", from };`, ""]]),
   ...inFile("src/sources/registry.ts", [
     ["show text from the registry as it came", `oneLine(value ?? "").slice(0, 200)`, `value?.trim() ?? ""`],
-    ["let a star through to the registry", ".replace(/[^\\p{L}\\p{N}' -]/gu, \" \")", ""],
     ["list former names as if they were current", "alsoKnownAs: former ? cased(former.last_name) : null", "alsoKnownAs: null"],
     ["take a nurse anesthetist for a nurse practitioner", "(C?NP|FNP|FNPC|AGNP)", "(C?NP|APRN|FNP|FNPC|AGNP)"],
     ["turn away a doctor who left the letters out", ` || (mainOf(entry)?.code.startsWith("20") ?? false)`, ""],
@@ -1006,7 +1327,7 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/domain/notices.ts", [
     ["tell the applicant how it was decided before the plan does", '"There is a decision on your application."', "`Your application was ${decision.outcome}.`"],
-    ["remind someone of what they already sent", "openRequest(file, r.requirementId, r.target)?.id === r.id && ", ""],
+    ["remind someone of what nobody needs any more", "awaited(file, state).filter(", "file.requests.filter("],
     ["remind people of a file that is decided", "  if (file.decision) return [];\n", ""],
     ["ask someone to decide a file they worked on", " && cannotDecide(state, p, peopleWhoWorkedOn(file)) === null", ""],
     ["remind of one file when two have the same deadline", "about: `${caseId} ${what}`", "about: what"],
@@ -1028,7 +1349,7 @@ const BREAKS: Break[] = [
     ["count notices as new that are on no page", " or ($3::int is null and n.read_at is null)", ""],
     ["take an email before the file it is about", " for no key update", ""],
     ["take an email before the desk it is about", "    for (const { ws } of desks) await holdOwner(tx, ws);\n", ""],
-    ["show one account what is new for another", "where s.account_id = $1 and n.read_at is null", "where $1::text is not null and n.read_at is null"],
+    ["show one account what is new for another", "where s.account_id = $1 and s.workspace_id = n.workspace_id", "where $1::text is not null and s.workspace_id = n.workspace_id"],
     ["send a second copy once the email service forgot the first", "if (mail.tooLate) {", "if (false) {"],
     ["give up on an email without telling anyone", "if (await handOver(db, mail.id)) count.failed", "if (await giveUpOn(db, mail.id, false)) count.failed"],
     ["take a failed email for one that was sent", 'await noteMailFailed(db, mail.id, error instanceof Error ? error.message : "No reason given");', "await noteMailSent(db, mail.id);"],
@@ -1179,6 +1500,20 @@ if (lost.length > 0) {
   console.error(`The code moved on. Each of these has to match exactly one place:\n${lost.map((b) => `  ${b.what}: "${b.find}" in ${b.file}`).join("\n")}`);
   process.exit(1);
 }
+// A later file can replace a function of the database. Changing the old one does nothing, and it would look as if no test had noticed.
+const migrations = readdirSync(path.join(ROOT, "db/migrations")).sort();
+const replaced = BREAKS.filter(({ file, find }) => {
+  if (!file.startsWith("db/migrations/")) return false;
+  const before = read(path.join(ROOT, file)).split(find)[0];
+  const last = [...before.matchAll(/create (?:or replace )?function (\w+)/g)].at(-1);
+  // Between the first and the second pair of dollar signs is the function itself.
+  if (!last || before.slice(last.index).split("$$").length !== 2) return false;
+  return migrations.filter((one) => one > path.basename(file)).some((one) => read(path.join(ROOT, "db/migrations", one)).includes(`create or replace function ${last[1]}(`));
+});
+if (replaced.length > 0) {
+  console.error(`A later migration replaces the function that these change. Move them there:\n${replaced.map((b) => `  ${b.what}, in ${b.file}`).join("\n")}`);
+  process.exit(1);
+}
 if (chosen.length === 0) throw new Error("There is nothing to break.");
 
 /** The project as it is now, without anything git ignores. Packages are found one folder up. */
@@ -1194,23 +1529,32 @@ interface Report {
 
 const FEED = ["feed", "claims"];
 const HISTORIES = ["histories"];
+const STORIES = ["stories", "signatures"];
+const WALKS = ["walks"];
 const ROSTERS = ["roster", "rosters"];
-const RULES = ["application", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
+const RULES = ["application", "names", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
 const REMEDY = ["remedy", "problem-pages"];
-const DATABASE = ["actions", "commands", "monthly"];
+const DATABASE = ["actions", "commands", "monthly", "reviews"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
-const APPLYING = ["applications", "signing", "apply", "form-checks"];
+const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks", "review-form"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const SCANS = ["page", "scans", "lessons"];
-const PARTS = [SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, HISTORIES];
+const PARTS = [SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, WALKS, HISTORIES];
 /** What probably notices when the most likely ones do not. The histories take over a minute, so nobody else waits for them. */
-const second = (file: string) => (/(evaluate|feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
-const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const second = (file: string) => (/(evaluate|review|carry|again|describe|016_review)\.(ts|sql)$/.test(file) ? [STORIES, FEED] : /(feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
+const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /review/.test(file) && !file.startsWith("src/components") ? DATABASE : /appl|papers|made-up|again|carry|registry|session|dates|use-checked|components\/answers|review-form/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
+
+/**
+ * The test file that noticed a slow one the last time, from the log of a whole run on GitHub. It is only where to look
+ * first. If nobody notices there, all the others still get their turn, so an old line in it costs time and nothing else.
+ */
+const SEEN = JSON.parse(read(path.join(ROOT, "scripts/break-seen.json"))) as Record<string, string>;
+const alone = new Map([...new Set(Object.values(SEEN))].map((name) => [name, [name]]));
 
 /** One red test is enough, so a run stops there. */
 async function runTests(cwd: string, only: string[]) {
@@ -1258,17 +1602,21 @@ async function main() {
         const original = read(target);
         writeFileSync(target, original.replace(find, () => put));
         let failed: string[] = [];
-        for (const part of new Set([first(file), ...second(file), ...PARTS])) {
+        let note = "";
+        for (const part of new Set([...(SEEN[what] ? [alone.get(SEEN[what])!] : []), first(file), ...second(file), ...PARTS])) {
           if (failed.length > 0) break;
           const total = await passing(part);
           const result = await runTests(lane, part);
           failed = result.failed;
           // A file that no longer loads would also go red, and that would prove nothing. It has no failing test of its own.
-          if (failed.length === 0 && result.total !== total) throw new Error(`"${what}" stopped the tests from loading.`);
+          if (failed.length === 0 && result.total !== total) {
+            note = ", because it stops the tests from loading, and that proves nothing";
+            break;
+          }
         }
         writeFileSync(target, original);
-        if (failed.length === 0) unnoticed.push(`${what} (${file})`);
-        console.log(failed.length === 0 ? `MISSED  ${what}` : `caught  ${what}\n        by: ${failed[0]}`);
+        if (failed.length === 0) unnoticed.push(`${what} (${file})${note}`);
+        console.log(failed.length === 0 ? `MISSED  ${what}${note}` : `caught  ${what}\n        by: ${failed[0]}`);
       }
     }),
   );

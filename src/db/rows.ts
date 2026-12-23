@@ -87,6 +87,8 @@ export const caseRow = (ws: string, r: CaseRecord): Row => ({
   reason: r.reason,
   received_on: r.receivedOn,
   assigned_to: r.assignedTo,
+  follows: r.follows ?? null,
+  due_on: r.dueOn ?? null,
 });
 
 export const documentRow = (ws: string, caseId: string, d: CaseDocument): Row => ({
@@ -127,6 +129,7 @@ export const checkRow = (ws: string, caseId: string, c: SourceCheck): Row => ({
   method: c.method,
   reference: c.reference,
   checked_by: c.checkedBy,
+  copy_of: c.copyOf ?? null,
 });
 
 export const escalationRow = (ws: string, caseId: string, e: Escalation): Row => ({
@@ -185,6 +188,7 @@ export const requestRow = (ws: string, caseId: string, r: ApplicantRequest): Row
   sent_by: r.sentBy,
   sent_on: r.sentOn,
   due_on: r.dueOn,
+  about: r.about ?? null,
 });
 
 export interface AuditEntry {

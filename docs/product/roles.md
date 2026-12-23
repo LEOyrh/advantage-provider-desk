@@ -16,7 +16,9 @@ Six roles. Each sees something else, [hears about something else](../architectur
 | Write the AI a note, or approve someone else's | Yes | | | | | |
 | Review a line, settle a problem | Yes | | | | | |
 | Ask the applicant for something | Yes | | | | | |
-| Send a document, or write a letter when asked | | | | | | Yes |
+| Have the AI read a paper that nobody has read | Yes | | | | | Their own |
+| Send a document that is missing, or write a letter when asked | | | | | | Yes |
+| Apply again after a decision | | | | | | Yes |
 | Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No | No |
 | Approve a clean file | | Yes | Yes | | | |
 | Approve anything else | | | Yes, with a vote | | | |

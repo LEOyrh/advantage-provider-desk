@@ -1,39 +1,70 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { sendDocument, writeLetter } from "@/app/actions";
+import { couldBeReal } from "@/domain/application";
 import { addDays, longDate } from "@/domain/dates";
-import { GROUNDS_NAMES, REASON_NAMES, fullName } from "@/domain/describe";
-import type { Evaluation } from "@/domain/evaluate";
+import { GROUNDS_NAMES, fullName, reasonOf } from "@/domain/describe";
+import { awaited, awaitedOn, type Evaluation } from "@/domain/evaluate";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
-import { canExplain } from "@/domain/remedy";
-import type { CaseFile } from "@/domain/types";
+import { takesLetter } from "@/domain/remedy";
+import { formLine } from "@/domain/review";
+import type { CaseDocument, CaseFile } from "@/domain/types";
 import { CASES } from "@/seed/world";
+import { papersToSend } from "@/server/papers";
 import { ActionForm } from "./action-form";
+import { ApplyAgain, SignedBefore, type AgainProps } from "./again";
 import { Paper } from "./paper";
+import { PapersToSend } from "./papers";
+import { ReviewForm, type ReviewFormProps } from "./review-form";
+
+interface Props {
+  file: CaseFile;
+  state: Evaluation;
+  owned: boolean;
+  /** What has happened after the decision on this file. */
+  since?: { endedOn: string | null; appliedAgainOn: string | null };
+  /** What they need to apply again, when they can. */
+  again?: Omit<AgainProps, "caseId"> | null;
+  /** What they need to sign a full review, while it waits for that. */
+  review?: (Omit<ReviewFormProps, "caseId" | "before" | "again"> & { before: CaseDocument[]; dueOn: string }) | null;
+}
 
 /**
  * What the applicant sees about their own file: what we need, what we have, and the decision. Reviewers' notes,
  * committee votes and Data Bank results are never passed to this page.
  */
-export function ApplicantView({ file, state, owned }: { file: CaseFile; state: Evaluation; owned: boolean }) {
+export function ApplicantView({ file, state, owned, since = { endedOn: null, appliedAgainOn: null }, again = null, review = null }: Props) {
   const { subject } = file.record;
   const place = (target: string | null) => subject.locations.find((l) => l.id === target)?.name;
-  const open = file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id));
+  const open = file.decision ? [] : awaited(file, state);
+  // The day of another question is none for the signature, and neither is one from before the signature got too old.
+  const form = formLine(state);
+  const signBy = form?.state === "with_applicant" ? awaitedOn(file, form)!.dueOn : null;
   const decision = file.decision;
+  const papers = !decision && !review ? papersToSend(file, state) : [];
+  const real = owned && !decision && couldBeReal(subject.npi);
+  const needed = open.length > 0 || papers.length > 0;
+  const left = decision?.outcome === "approved" && since.endedOn !== null;
+  const wasIn = file.record.reason !== "initial";
   return (
     <div className="max-w-3xl">
       <p className="text-soft">
-        {REASON_NAMES[file.record.reason]}, received {longDate(file.record.receivedOn)}
+        {reasonOf(file.record)}, {review ? "opened" : "received"} {longDate(file.record.receivedOn)}
       </p>
       <h1 className="mt-1">{fullName(subject)}</h1>
 
       <section className="sheet mt-6 p-6">
         {decision ? (
           <>
-            <h2>{decision.outcome === "approved" ? "You are in the network" : "Your application was declined"}</h2>
-            {decision.outcome === "approved" ? (
+            <h2>{decision.outcome === "declined" ? (wasIn ? "The plan has ended your place in the network" : "Your application was declined") : left ? "Your place in the network has ended" : file.record.reason === "recredentialing" ? "Your full review is done" : "You are in the network"}</h2>
+            {left ? (
               <p className="mt-2">
-                Approved on {longDate(decision.decidedOn)}. Your claims are paid as in-network from {longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the
-                latest.{file.record.reason !== "monitoring" && ` Your next full review is in ${decision.reviewInMonths} months.`}
+                Approved on {longDate(decision.decidedOn)}, and ended on {longDate(since.endedOn!)}. You should have a letter with the reason and your right to a hearing.
+              </p>
+            ) : decision.outcome === "approved" ? (
+              <p className="mt-2">
+                Approved on {longDate(decision.decidedOn)}.{" "}
+                {wasIn ? "You stay in the network." : `Your claims are paid as in-network from ${longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the latest.`}
+                {file.record.reason !== "monitoring" && ` Your next full review is in ${decision.reviewInMonths} months.`}
               </p>
             ) : (
               <>
@@ -47,25 +78,52 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
               </>
             )}
           </>
+        ) : review ? (
+          <>
+            <h2>{review.before.length > 0 ? "Please sign your full review once more" : "It is time for your full review"}</h2>
+            <p className="mt-2 max-w-[62ch]">
+              {review.before.length > 0
+                ? `We took too long. You signed on ${longDate(review.before[0].receivedOn)}, and that is too long ago for a decision to rest on it. `
+                : `Every plan has to look at its doctors, hospitals and clinics again at least every three years. Yours is due by ${longDate(review.dueOn)}. `}
+              Read what we have, answer {subject.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network while we work on it.
+            </p>
+            {signBy && <p className="mt-2 font-semibold">Please sign by {longDate(signBy)}.</p>}
+            <div className="mt-8 max-w-[66ch]">
+              <ReviewForm {...review} caseId={file.record.id} again={false} before={review.before.length > 0 && <SignedBefore forms={review.before} />} />
+            </div>
+          </>
         ) : (
           <>
-            <h2>{open.length > 0 ? "We need something from you" : "Nothing to do right now"}</h2>
+            <h2>{needed ? "We need something from you" : "Nothing to do right now"}</h2>
             <p className="mt-2">
-              {open.length > 0
+              {needed
                 ? "Your file keeps moving while you gather these."
                 : state.stage === "ready"
                   ? "Your file is complete and waiting for a decision."
                   : "We are checking your file with licensing boards and other sources. We will write here if we need anything."}
             </p>
+            {real && (
+              <p className="mt-3 max-w-[62ch]">
+                <strong>This is as far as it goes.</strong> The NPI number on your application can belong to somebody real. This prototype takes no real papers, and makes nothing up
+                about anybody real. To see the rest, apply again with the button that fills everything in.
+              </p>
+            )}
           </>
         )}
       </section>
+
+      {since.appliedAgainOn && <p className="mt-6">You applied again on {longDate(since.appliedAgainOn)}. That application has a page of its own.</p>}
+      {again && <ApplyAgain caseId={file.record.id} {...again} />}
+      <PapersToSend file={file} wanted={papers} />
 
       {open.map((request) => {
         const requirement = REQUIREMENTS.find((r) => r.id === request.requirementId)!;
         const line = state.lines.find((l) => l.requirement.id === request.requirementId && l.target === request.target);
         const sample = !owned && CASES.find((c) => c.id === file.record.id)?.held.some((h) => h.requirementId === request.requirementId && h.target === request.target);
         const fields = { caseId: file.record.id, requirementId: request.requirementId, target: request.target ?? "" };
+        const explains = line !== undefined && takesLetter(request, line);
+        if (review && line?.requirement.shape === "statement") return null; // the form above asks for it
+        if (!explains && papers.some((one) => one.line === line)) return null; // it is on the list above
         return (
           <section key={request.id} className="sheet mt-4 p-6">
             <h3>
@@ -76,7 +134,7 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
             <p className="mb-4 mt-1 text-soft">Please send it by {longDate(request.dueOn)}.</p>
             {sample ? (
               <ActionForm action={sendDocument} fields={fields} submit="Send the sample document" busy="Sending" />
-            ) : line && canExplain(line) ? (
+            ) : explains ? (
               <ActionForm action={writeLetter} fields={fields} submit="Send my letter" busy="Sending">
                 <label className="block">
                   <span className="label">Your letter</span>
@@ -84,15 +142,14 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
                   <span className="text-sm text-soft">Say what happened and when. Leave out Social Security numbers.</span>
                 </label>
               </ActionForm>
-            ) : owned ? (
-              <p className="border-t border-line pt-3">You will be able to send it here. That part is being built next.</p>
             ) : (
-              <p className="border-t border-line pt-3">The demo has no sample document for this one.</p>
+              <p className="border-t border-line pt-3">{owned ? "This one cannot be sent here." : "The demo has no sample document for this one."}</p>
             )}
           </section>
         );
       })}
 
+      {file.documents.length > 0 && (
       <section className="mt-10">
         <h2>What we have from you</h2>
         <p className="mt-1 max-w-[62ch] text-soft">You can check all of it here. If something is wrong, write to the credentialing office and we will fix it.</p>
@@ -106,13 +163,14 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
                   <span className="text-soft"> received {longDate(document.receivedOn)}</span>
                 </summary>
                 <div className="mt-3">
-                  <Paper document={document} readings={[]} typed={owned} />
+                  <Paper document={document} readings={[]} typed={file.readings.some((r) => r.documentId === document.id && r.reader === file.record.id)} />
                 </div>
               </details>
             </li>
           ))}
         </ul>
       </section>
+      )}
     </div>
   );
 }

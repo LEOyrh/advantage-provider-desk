@@ -1,0 +1,46 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { sendAllPapers, sendPaper } from "@/app/actions";
+import { longDate } from "@/domain/dates";
+import { lineName } from "@/domain/describe";
+import { awaitedOn } from "@/domain/evaluate";
+import type { CaseFile } from "@/domain/types";
+import type { Wanted } from "@/server/papers";
+import { ActionForm } from "./action-form";
+
+/** What somebody still has to send, if the sample files have nothing prepared for them. Each paper is made up, right or with a mistake in it. */
+export function PapersToSend({ file, wanted }: { file: CaseFile; wanted: Wanted[] }) {
+  if (wanted.length === 0) return null;
+  const caseId = file.record.id;
+  return (
+    <section aria-labelledby="papers" className="mt-8">
+      <h2 id="papers">{wanted.length === 1 ? "One paper to send" : `${wanted.length} papers to send`}</h2>
+      <p className="mt-1 max-w-[62ch] text-soft">
+        This prototype takes no real papers. It makes each one up, with the name on your file, and an AI reads it when it arrives. Send one with a mistake in it to see
+        who notices.
+      </p>
+      {wanted.length > 1 && (
+        <div className="mt-4">
+          <ActionForm action={sendAllPapers} fields={{ caseId }} submit={`Send good copies of all ${wanted.length}`} busy="Sending and reading them" />
+        </div>
+      )}
+      <ul className="sheet mt-4 divide-y divide-line">
+        {wanted.map(({ line, mistake }) => {
+          const { requirement, target } = line;
+          const request = line.state === "ask_applicant" ? null : awaitedOn(file, line);
+          const fields = { caseId, requirementId: requirement.id, target: target ?? "" };
+          return (
+            <li key={line.id} className="px-5 py-4 sm:px-6">
+              <h3>{lineName(line)}</h3>
+              <p className="mt-1 max-w-[62ch] text-soft">{request ? `${request.message} Please send it by ${longDate(request.dueOn)}.` : requirement.asks}</p>
+              <div className="mt-3 flex flex-wrap items-start gap-x-3 gap-y-3">
+                <ActionForm action={sendPaper} fields={{ ...fields, copy: "right" }} submit="Send a good copy" busy="Sending and reading it" quiet={wanted.length > 1} />
+                <ActionForm action={sendPaper} fields={{ ...fields, copy: "wrong" }} submit="Send one with a mistake" busy="Sending and reading it" quiet />
+              </div>
+              <p className="mt-2 text-sm text-soft">The mistake: {mistake}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

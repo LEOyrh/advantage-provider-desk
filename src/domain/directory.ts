@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { isDate } from "./dates";
 import type { Entry } from "./feed";
+import { plain } from "./names";
 
 /**
- * The file from which Medicare's own site takes a plan's directory. The layout is the one plans publish today for plan
- * year 2027. The problems have the numbers of CMS, so that a letter from CMS and this page speak of the same thing.
+ * The file from which Medicare's own site takes a plan's directory. The layout is the one plans publish for plan year
+ * 2027, from the guide of CMS of September 4, 2026. The problems have the numbers of CMS, so that a letter from CMS and this page speak of the same thing.
  */
 
 /** Made up. A real one is the contract, the plan and the segment, as CMS gave them out. */
@@ -15,7 +16,7 @@ const NETWORK = "Advantage Provider Desk sample network";
 export interface DirectoryRecord {
   npi: string;
   type: "Individual" | "Facility";
-  name?: { first: string; middle?: string; last: string };
+  name?: { prefix?: string; first: string; middle?: string; last: string; suffix?: string };
   facilityName?: string;
   facilityType?: string[];
   sex?: string;
@@ -37,11 +38,26 @@ export interface Published {
   on: string;
 }
 
-const nameParts = (name: string) => {
-  const words = name.split(" ");
-  const [first, last] = [words[0], words.at(-1)!];
-  return words.length > 2 ? { first, middle: words.slice(1, -1).join(" "), last } : { first, last };
-};
+/** The only ones that CMS takes, and how it writes them. */
+const PREFIXES = ["Mr.", "Mrs.", "Miss", "Ms.", "Dr."];
+const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV"];
+const among = (list: string[], word: string) => list.find((one) => plain(one) === plain(word));
+
+/**
+ * The application takes a name with the first name first, and behind a comma only Jr. and the like. The last word is the
+ * last name. That is wrong for "Maria de la Cruz", and any rule that gets her right gets "Maria del Carmen Reyes" wrong.
+ */
+function nameParts(name: string): NonNullable<DirectoryRecord["name"]> {
+  const [main, ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean));
+  const words = [...main, ...rest.flat().filter((word) => among(SUFFIXES, word))];
+  const prefix = words.length > 2 ? among(PREFIXES, words[0]) : undefined;
+  if (prefix) words.shift();
+  const at = words.findIndex((word, i) => i > 1 && among(SUFFIXES, word));
+  const suffix = at > 0 ? among(SUFFIXES, words[at]) : undefined;
+  if (suffix) words.length = at;
+  const [first = "", last = ""] = [words[0], words.at(-1)];
+  return { ...(prefix && { prefix }), first, ...(words.length > 2 && { middle: words.slice(1, -1).join(" ") }), last, ...(suffix && { suffix }) };
+}
 
 /** One record for each provider, with every place where members can find them. */
 export function directoryOf(published: Published[]): DirectoryRecord[] {
@@ -59,7 +75,7 @@ export function directoryOf(published: Published[]): DirectoryRecord[] {
         {
           maPlanId: PLAN_ID,
           ...(listing.accepting !== null && { accepting: listing.accepting ? ("accepting" as const) : ("not accepting" as const) }),
-          ...(entry.person && taxonomy.length > 0 && { specialty: taxonomy }),
+          ...(taxonomy.length > 0 && { specialty: taxonomy }),
           addresses: mine.map(({ entry: { place } }) => ({ address: place.street, city: place.city, state: place.state, zip: place.zip, phone: place.phone })),
           networks: [NETWORK],
           year: [PLAN_YEAR],
@@ -96,12 +112,12 @@ export function problemsIn(records: DirectoryRecord[], today: string): Problem[]
       isDate(record.lastUpdatedOn) && record.lastUpdatedOn > today && remark("P1014", "The last change is in the future."),
       ...record.plans.flatMap((plan) => [
         plan.addresses.length === 0 && hidden("A2001", "There is no address."),
-        record.type === "Individual" && !plan.specialty?.length && remark("P1009", "There is no specialty."),
+        !plan.specialty?.length && remark("P1009", "There is no specialty."),
         plan.accepting === undefined && remark("P1012", "It does not say whether they take new patients."),
         ...plan.addresses.flatMap(({ address, city, state, zip, phone }) => [
           !city && remark("A2002", "A city is missing."),
           !/^[A-Z]{2}$/.test(state) && remark(state ? "A2004" : "A2003", `The state in ${city} is ${state ? "not two letters" : "missing"}.`),
-          !/^\d{5}(-?\d{4})?$/.test(zip) && remark(zip ? "A2006" : "A2005", `The ZIP code in ${city} is ${zip ? "not one" : "missing"}.`),
+          !/^\d{5}$/.test(zip) && remark(zip ? "A2006" : "A2005", `The ZIP code in ${city} is ${zip ? "not one" : "missing"}.`),
           !address && remark("A2007", `The street in ${city} is missing.`),
           !/^\d{10}$/.test(phone) && remark(phone ? "A2010" : "A2009", `The phone number in ${city} is ${phone ? "not one" : "missing"}.`),
         ]),

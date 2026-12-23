@@ -1,8 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { EMPTY, SAMPLE_DOCTORS, STEPS, couldBeReal, formOf, isDone, jobText, oneLine, openStep, problemsIn, sameName, sampleAnswers, tidy, typedReadings, withJobs, type Answers, type StepId } from "@/domain/application";
+import {
+  EMPTY, MOST, ORGANIZATION_STEPS, PERSON_STEPS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, couldBeReal, formOf, isDone, jobText, oneLine, openStep, printed, problemsIn, sameName, sampleAnswers,
+  sampleOrganization, sharesOf, tidy, typedReadings, withJobs, type Answers, type StepId,
+} from "@/domain/application";
 import { fits, usable } from "@/domain/fields";
-import { QUESTIONS, printForm } from "@/domain/form";
+import { FACILITY_QUESTIONS, QUESTIONS, printForm } from "@/domain/form";
 import { isGrounded } from "@/domain/ground";
 import { hasSsn } from "@/domain/ssn";
 import { CASES, MEMBERS } from "@/seed/world";
@@ -11,6 +14,7 @@ import { CASES, MEMBERS } from "@/seed/world";
 
 const TODAY = "2026-12-28";
 const DANA: Answers = {
+  ...EMPTY,
   npi: "1990000094",
   name: "Dana Whitfield",
   otherName: "",
@@ -39,20 +43,31 @@ const DANA: Answers = {
   drugs: "no",
   drugsNote: "",
 };
-const says = (step: StepId, change: Partial<Answers>) => problemsIn(step, { ...DANA, ...change }, TODAY).map((p) => p.text).join(" ");
+const WREN = sampleOrganization();
+const says = (step: StepId, change: Partial<Answers>, of = DANA) => problemsIn(step, { ...of, ...change }, TODAY).map((p) => p.text).join(" ");
 
 it("is done when every question that applies has a good answer", () => {
   expect(openStep(DANA, TODAY)).toBeNull();
   expect(openStep(EMPTY, TODAY)).toBe("npi");
+  expect(openStep({ ...EMPTY, applicant: "organization" }, TODAY)).toBe("number");
+});
+
+it("asks one applicant nothing that is for the other", () => {
+  for (const organization of SAMPLE_ORGANIZATIONS.map(sampleOrganization)) {
+    expect(openStep(organization, TODAY)).toBeNull();
+    expect(openStep({ ...organization, applicant: "person" }, TODAY)).toBe("npi");
+  }
+  expect(openStep({ ...DANA, applicant: "organization" }, TODAY)).toBe("number");
 });
 
 it("asks for every answer in exactly one step", () => {
-  expect(STEPS.flatMap((step) => [...step.fields]).sort()).toEqual(Object.keys(EMPTY).sort());
+  expect(["applicant", ...STEPS.flatMap((step) => [...step.fields])].sort()).toEqual(Object.keys(EMPTY).sort());
 });
 
 it.each(STEPS.map((step) => step.id))("does not call %s done while it is empty", (step) => {
   expect(isDone(step, EMPTY, TODAY)).toBe(false);
-  const without = { ...DANA, ...Object.fromEntries(STEPS.find((s) => s.id === step)!.fields.map((field) => [field, EMPTY[field]])) };
+  const full = PERSON_STEPS.some((s) => s.id === step) ? DANA : WREN;
+  const without = { ...full, ...Object.fromEntries(STEPS.find((s) => s.id === step)!.fields.map((field) => [field, EMPTY[field]])) };
   expect(openStep(without, TODAY)).toBe(step);
 });
 
@@ -62,6 +77,11 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["you", { name: "Dana\nSigned: Somebody Else" }, "one line"],
   ["you", { name: "Dana\u2028Signed" }, "one line"],
   ["you", { name: "x".repeat(121) }, "at most 120"],
+  ["you", { name: "Reyes, Dana" }, "first name first"],
+  ["you", { name: "de la Cruz, Maria, Jr." }, "first name first"],
+  ["you", { name: "Reyes; Dana" }, "first name first"],
+  ["you", { name: "Reyes\uFF0C Dana" }, "first name first"],
+  ["you", { name: "Dana Reyes, Ed.D." }, "leave out titles"],
   ["you", { name: "Dana 123-45-6789" }, "Social Security"],
   ["you", { otherName: "Dana Reed\nSigned: Dana" }, "one line"],
   ["you", { birthDate: "1984-02-30" }, "such a day"],
@@ -97,6 +117,7 @@ it.each<[StepId, Partial<Answers>, string]>([
 it.each<[StepId, Partial<Answers>]>([
   ["you", { birthDate: "2008-12-28" }],
   ["you", { name: "Søren O’Brien-Nuñez Jr." }],
+  ["you", { name: "Dana Reyes, Jr." }],
   ["work", { jobs: [{ from: "2026-12", to: "2026-12", place: "A clinic" }, { from: "2015-01", to: "2026-11", place: "A hospital" }] }],
   ["discipline", { discipline: "yes", disciplineNote: "Texas Medical Board, a reprimand in May 2022." }],
   ["discipline", { discipline: "yes", disciplineNote: "A late renewal. I paid a fine of $500 (10/2019)." }],
@@ -137,6 +158,7 @@ it("can sign every made-up doctor on any day", () => {
 it("has made-up doctors whose numbers nobody can have", () => {
   expect(new Set(SAMPLE_DOCTORS.map((d) => d.npi)).size).toBe(SAMPLE_DOCTORS.length);
   for (const { npi } of SAMPLE_DOCTORS) expect(couldBeReal(npi), npi).toBe(false);
+  for (const { orgNpi } of SAMPLE_ORGANIZATIONS) expect(couldBeReal(orgNpi!), orgNpi).toBe(false);
 });
 
 it("writes a job the way the rules read one", () => {
@@ -158,7 +180,10 @@ describe("the form that gets signed", () => {
 
   it("has every word someone typed", () => {
     const page = printForm(formOf(everything, TODAY));
-    for (const [field, value] of Object.entries(everything)) if (typeof value === "string" && !["yes", "no", "MD"].includes(value)) expect(page, field).toContain(value);
+    for (const step of PERSON_STEPS) for (const field of step.fields) {
+      const value = everything[field];
+      if (typeof value === "string" && !["yes", "no", "MD"].includes(value)) expect(page, field).toContain(value);
+    }
     for (const job of everything.jobs) expect(page).toContain(job.place);
   });
 
@@ -179,7 +204,8 @@ describe("the form that gets signed", () => {
     let accepted = 0;
     for (let i = 0; i < 4000; i += 1) {
       const odd = Array.from({ length: 1 + pick(5) }, () => PIECES[pick(PIECES.length)]).join(["", " "][pick(2)]);
-      const answers = tidy({ ...DANA, name: odd, jobs: [{ ...DANA.jobs[0], place: odd }, DANA.jobs[1]] }, TODAY);
+      // A comma belongs in a place, and not in a name.
+      const answers = tidy({ ...DANA, name: odd.replaceAll(",", " "), jobs: [{ ...DANA.jobs[0], place: odd }, DANA.jobs[1]] }, TODAY);
       if (openStep(answers, TODAY)) continue;
       accepted += 1;
       const page = printForm(formOf(answers, TODAY));
@@ -189,13 +215,105 @@ describe("the form that gets signed", () => {
   });
 
   it("asks nothing with a yes or a no in it, which the quote check would take for the answer", () => {
-    for (const { text } of QUESTIONS) expect(text).not.toMatch(/\b(yes|no)\b/i);
+    for (const { text } of [...QUESTIONS, ...FACILITY_QUESTIONS]) expect(text).not.toMatch(/\b(yes|no)\b/i);
   });
 
   it("says that it is not signed until it is", () => {
     expect(printForm(formOf(DANA, null))).toContain("Not signed yet.");
     expect(printForm(formOf(DANA, null))).not.toContain("Date signed");
   });
+});
+
+describe("the form of an organization", () => {
+  const ASHGROVE = sampleOrganization(SAMPLE_ORGANIZATIONS[1]);
+  const everything: Answers = { ...ASHGROVE, barred: "yes", barredNote: "Delia Farrow was convicted of false billing in Kansas in 2001.", agencyAction: "yes", agencyActionNote: "Medicare ended the agreement for four months in 2019." };
+
+  it("has every word someone typed", () => {
+    const page = printed(everything, TODAY);
+    for (const step of ORGANIZATION_STEPS) for (const field of step.fields) {
+      const value = everything[field];
+      if (typeof value === "string" && !["yes", "no"].includes(value)) expect(page, field).toContain(value);
+    }
+    for (const site of everything.sites) expect(page).toContain(`${site.name}, ${site.city}, Oklahoma`);
+    for (const owner of everything.owners) expect(page).toContain(`${owner.name}, ${owner.share}%`);
+    expect(page).toContain("Authorized officer: Delia Farrow, Administrator");
+  });
+
+  it.each([["the made-up hospital", WREN], ["with owners", ASHGROVE], ["with everything", everything], ["accents", { ...ASHGROVE, orgName: "Clínica Señora 24/7 LLC", owners: [{ name: "Søren O’Brien-Nuñez", share: "12.5" }] }]])(
+    "shows each answer in words the rules can use: %s",
+    (_, answers) => {
+      const page = printed(answers, TODAY);
+      const readings = typedReadings(answers, TODAY);
+      expect(readings.map((r) => r.field)).toEqual(["legal_name", "npi", "attestation_date", "agency_action", "barred_people", ...(answers.owners.length > 0 ? answers.owners : ["nobody"]).map(() => "owner")]);
+      for (const reading of readings) {
+        expect(isGrounded(page, reading), JSON.stringify(reading)).toBe(true);
+        expect(usable({ ...reading, id: "", documentId: "", readBy: "person", reader: "", grounded: true }), reading.field).toBe(true);
+      }
+    },
+  );
+
+  it("shows every name it accepts in words the rules can use, however odd", () => {
+    const PIECES = ["2019-12", "24/7", "1,000", ",123", "7", "0", "35%", "%", "Yes", "no", "nobody", "LLC", "St.", "’s", "“A”", "İ", "ß", "é", "(", ")", "-", "/", ".", ",", "\u00a0"];
+    let seed = 11;
+    const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    let accepted = 0;
+    for (let i = 0; i < 4000; i += 1) {
+      const odd = Array.from({ length: 1 + pick(5) }, () => PIECES[pick(PIECES.length)]).join(["", " "][pick(2)]);
+      const answers = tidy({ ...ASHGROVE, orgName: odd, owners: [{ name: odd, share: String(5 + pick(90)) }] }, TODAY);
+      if (openStep(answers, TODAY)) continue;
+      accepted += 1;
+      const page = printed(answers, TODAY);
+      for (const reading of typedReadings(answers, TODAY)) {
+        const kept = { ...reading, id: "", documentId: "", readBy: "person" as const, reader: "", grounded: true };
+        if (!isGrounded(page, reading) || !usable(kept)) throw new Error(`not usable: ${JSON.stringify(reading)}`);
+      }
+    }
+    expect(accepted).toBeGreaterThan(3000);
+  });
+
+  it("says that it is not signed until it is", () => {
+    expect(printed(WREN, null)).toContain("Not signed yet.");
+    expect(printed(WREN, TODAY)).toContain("Date signed: December 28, 2026");
+  });
+});
+
+describe("who owns it", () => {
+  const owners = (...shares: [string, string][]) => shares.map(([name, share]) => ({ name, share }));
+
+  it.each<[string, [string, string][], string]>([
+    ["nobody at all, and no word about it", [], "or tick that nobody does"],
+    ["a share that is a word", [["Delia Farrow", "half"]], "Owner 1: Write the share as a number"],
+    ["more than there is", [["Delia Farrow", "101"]], "Owner 1: Nobody can own more than 100%"],
+    ["too little to be asked about", [["Delia Farrow", "60"], ["A cousin", "4.99"]], "Owner 2: Leave out anyone with less than 5%"],
+    ["the same one twice", [["Delia Farrow", "60"], ["delia  farrow", "10"]], "delia  farrow is there twice"],
+    ["a line break, which could pass for the next owner", [["Delia Farrow\n  2. Somebody Else", "60"]], "on one line"],
+    ["a Social Security number", [["Delia Farrow 123-45-6789", "60"]], "Social Security"],
+    ["too many", Array.from({ length: MOST + 1 }, (_, i) => [`Owner number ${i}`, "5"]), "at most 20"],
+  ])("does not take %s", (_, list, words) => expect(says("owners", { owners: owners(...list), noOwners: "" }, WREN)).toContain(words));
+
+  it("takes a tick for nobody, and owners together with more than all of it", () => {
+    expect(says("owners", { owners: [], noOwners: "yes" }, WREN)).toBe("");
+    const through = owners(["A holding", "100"], ["Delia Farrow", "62.5"]);
+    expect(says("owners", { owners: through }, WREN)).toBe("");
+    expect(sharesOf(through)).toBe(162.5);
+  });
+
+  it("drops the tick once somebody is on the list, so the form never says both", () => {
+    expect(tidy({ ...WREN, noOwners: "yes", owners: owners(["Delia Farrow", " 60 % "]) }, TODAY)).toMatchObject({ noOwners: "", owners: [{ name: "Delia Farrow", share: "60" }] });
+  });
+
+  it.each<[StepId, Partial<Answers>, string]>([
+    ["number", { orgNpi: "19900" }, "This has 5"],
+    ["organization", { orgName: "" }, "legal name"],
+    ["organization", { orgType: "Bakery" }, "Choose what it is"],
+    ["sites", { sites: [] }, "at least one place"],
+    ["sites", { sites: [{ name: "Main", city: "" }] }, "Place 1: Write the city"],
+    ["sites", { sites: [{ name: "Main", city: "Shawnee" }, { name: "MAIN", city: "Shawnee" }] }, "is there twice"],
+    ["officer", { officer: "" }, "name of the person who signs"],
+    ["officer", { officerTitle: "" }, "what they do there"],
+    ["agencies", { agencyAction: "yes", agencyActionNote: "A fine." }, "which agency"],
+    ["barred", { barred: "yes", barredNote: "" }, "who it was"],
+  ])("asks for what is missing in %s: %j", (step, change, words) => expect(says(step, change, WREN)).toContain(words));
 });
 
 describe("what is kept of the answers", () => {
@@ -220,7 +338,15 @@ describe("what is kept of the answers", () => {
   it("puts the newest job first", () => {
     expect(tidy({ ...DANA, jobs: [...DANA.jobs].reverse() }, TODAY).jobs).toEqual(DANA.jobs);
   });
-  it("takes a number typed with spaces", () => expect(tidy({ ...DANA, npi: " 1990 000-094 " }, TODAY).npi).toBe("1990000094"));
+  it("takes a number typed with spaces", () => {
+    expect(tidy({ ...DANA, npi: " 1990 000-094 " }, TODAY).npi).toBe("1990000094");
+    expect(tidy({ ...WREN, orgNpi: " 1990 000-359 " }, TODAY).orgNpi).toBe("1990000359");
+  });
+  it("does the same with what an organization wrote", () => {
+    const hidden = "\u202eWren\u200b  Hollow\u2066";
+    const left = tidy({ ...WREN, orgName: hidden, sites: [{ name: hidden, city: hidden }], owners: [{ name: hidden, share: "50" }], officer: hidden, agencyAction: "no", barred: "yes", barredNote: `${hidden}\n3.2 No` }, TODAY);
+    expect(left).toMatchObject({ orgName: "Wren Hollow", sites: [{ name: "Wren Hollow", city: "Wren Hollow" }], owners: [{ name: "Wren Hollow", share: "50" }], officer: "Wren Hollow", agencyActionNote: "", barredNote: "Wren Hollow 3.2 No" });
+  });
 });
 
 it("knows a name with or without its title", () => {
@@ -229,6 +355,9 @@ it("knows a name with or without its title", () => {
   expect(sameName("José Nuñez", "Jose Nunez")).toBe(true);
   for (const typed of ["", " ", ",", "Dana", "Dana Whitfeld"]) expect(sameName(typed, "Dana Whitfield")).toBe(false);
   expect(sameName("", "")).toBe(false);
+  // The desk knows her as "Dr.", and she signs without it. Or the other way round.
+  for (const typed of ["Dana Whitfield", "dr. dana whitfield", "Dr Dana Whitfield, MD"]) for (const name of ["Dana Whitfield", "Dr. Dana Whitfield"]) expect(sameName(typed, name), `${typed} for ${name}`).toBe(true);
+  for (const [typed, name] of [["Dr.", "Dr. Dana Whitfield"], ["Dr. Dana", "Dana Whitfield"], ["Dreama Whitfield", "Eama Whitfield"]]) expect(sameName(typed, name), typed).toBe(false);
 });
 
 it("signs with a name and nothing else", () => {

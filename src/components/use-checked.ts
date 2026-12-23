@@ -2,9 +2,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, type ChangeEvent, type FocusEvent, type FormEvent } from "react";
-import type { Problem, StepId } from "@/domain/application";
-import type { Job } from "@/domain/form";
-import { PART, caution, problemsTyped } from "@/domain/typed";
+import { LISTS, isListStep, type Problem, type StepId } from "@/domain/application";
+import { PART, caution, problemsTyped, type Lists } from "@/domain/typed";
 
 /**
  * Checks a part of the application while someone fills it in, with the rules the server uses. A box is looked at when
@@ -17,12 +16,11 @@ export type Save = (state: StepState, form: FormData) => Promise<StepState>;
 
 const keyOf = (problem: Problem) => problem.part ?? problem.field;
 const boxOf = (target: EventTarget) => (target as HTMLElement).closest<HTMLElement>("[data-field]");
-/** The boxes of a job belong together: half a job is something someone typed. */
-const JOB = ["place", "from", "to"];
+const NONE: Lists = { jobs: [], sites: [], owners: [] };
 const isEmpty = (box: HTMLElement) =>
   [...box.querySelectorAll<HTMLInputElement>("input:not([type=hidden]), select, textarea")].every((input) => (input.type === "radio" || input.type === "checkbox" ? !input.checked : input.value.trim() === ""));
 
-export function useChecked(action: Save, step: StepId, today: string, jobs: Job[] = []) {
+export function useChecked(action: Save, step: StepId, today: string, lists: Lists = NONE) {
   const [state, run, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
   /** What the browser has found since the server last answered: a problem, or null where a box is right. */
@@ -44,7 +42,7 @@ export function useChecked(action: Save, step: StepId, today: string, jobs: Job[
 
   const look = (data: FormData) => {
     const all: Record<string, string> = {};
-    for (const p of problemsTyped(step, data, jobs, today)) all[keyOf(p)] ??= p.text;
+    for (const p of problemsTyped(step, data, lists, today)) all[keyOf(p)] ??= p.text;
     return all;
   };
   /** One box, and whatever was looked at before, because the end of a job can be wrong because of its start. */
@@ -66,7 +64,7 @@ export function useChecked(action: Save, step: StepId, today: string, jobs: Job[
     if (!key) return;
     const target = event.target as unknown as HTMLInputElement;
     // Nobody has to read about a name that is only half typed. A number says by itself when it is complete.
-    if (key === "npi" || cautions[key]) setCautions((before) => ({ ...before, [key]: caution(key, target.value) }));
+    if (key === "npi" || key === "orgNpi" || cautions[key]) setCautions((before) => ({ ...before, [key]: caution(key, target.value) }));
     if (problem(key) || target.type === "radio") lookAt(key);
   };
 
@@ -79,7 +77,9 @@ export function useChecked(action: Save, step: StepId, today: string, jobs: Job[
     if (leaving) {
       // Going somewhere else is always fine. Losing something without a word is not.
       const typed = new Set([...form.current!.querySelectorAll<HTMLElement>("[data-field]")].filter((box) => !isEmpty(box)).map((box) => box.dataset.field!));
-      if (JOB.some((key) => typed.has(key))) JOB.forEach((key) => typed.add(key));
+      // The boxes of a job belong together: half a job is something someone typed. The same goes for a place or an owner.
+      const together: readonly string[] = isListStep(step) ? LISTS[step].boxes : [];
+      if (together.some((key) => typed.has(key))) together.forEach((key) => typed.add(key));
       for (const key of Object.keys(wrong)) if (!typed.has(key) || "anyway" in by.dataset) delete wrong[key];
     }
     if (Object.keys(wrong).length === 0) {

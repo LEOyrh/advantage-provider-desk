@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { StepState } from "@/components/use-checked";
 import { getDb } from "@/db/client";
-import { STEPS, isStep, type StepId } from "@/domain/application";
-import { readJob, readStep, typedText as field } from "@/domain/typed";
+import { dayIn } from "@/domain/dates";
+import { STEPS, isListStep, isStep, openStep, type Applicant, type StepId } from "@/domain/application";
+import { readItem, readStep, typedText as field } from "@/domain/typed";
 import * as applications from "@/server/applications";
 import { currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import { findByCode, type Letter } from "@/server/invitations";
@@ -40,23 +41,35 @@ export async function saveAnswers(_: StepState, form: FormData): Promise<StepSta
   const leaving = to === "" ? null : isStep(to) ? `/apply/${to}` : to === "check" ? "/apply/check" : "/apply";
   const typed = readStep(step.id, form);
   // Whoever typed a job and pressed the other button still meant to add it. The sentence about a gap goes first: adding the job drops it if that gap is gone.
-  const job = step.id === "work" ? readJob(form) : null;
-  if (job) {
+  const item = isListStep(step.id) ? readItem(step.id, form) : null;
+  if (item && isListStep(step.id)) {
     if (typed.gapNote) await applications.saveStep(db, id, "work", typed);
-    const added = await applications.addJob(db, id, job);
+    const added = await applications.addTo(db, id, step.id, item);
     if (leaving) return go(leaving);
     if (!added.ok) return { problems: added.problems };
-    return form.has("add") ? go("/apply/work") : onTo(added.next);
+    return form.has("add") ? go(`/apply/${step.id}`) : onTo(added.next);
   }
   const saved = await applications.saveStep(db, id, step.id, typed);
   if (leaving) return go(leaving);
   return saved.ok ? onTo(saved.next) : { problems: saved.problems };
 }
 
-export async function removeJob(form: FormData): Promise<void> {
+/** Takes one job, place or owner off its list again. */
+export async function removeItem(form: FormData): Promise<void> {
   const { db, id } = await applicant();
-  await applications.removeJob(db, id, field(form, "job"));
-  go("/apply/work");
+  const step = field(form, "step");
+  if (!isListStep(step)) redirect("/apply");
+  await applications.removeFrom(db, id, step, field(form, "item"));
+  go(`/apply/${step}`);
+}
+
+const whoApplies = (form: FormData): Applicant => (form.get("as") === "organization" ? "organization" : "person");
+
+/** The first choice: for yourself, or for an organization. Goes on where that one was left. */
+export async function startAs(form: FormData): Promise<void> {
+  const { db, id } = await applicant();
+  const { answers } = await applications.chooseApplicant(db, id, whoApplies(form));
+  onTo(openStep(answers, dayIn(new Date())));
 }
 
 /** What somebody sees who opens a link, and no more than that. */
@@ -92,9 +105,10 @@ export async function acceptInvitation(_: FormState, form: FormData): Promise<Fo
   return onTo(started.next);
 }
 
-export async function useMadeUpDoctor(): Promise<void> {
+/** A doctor or a hospital that does not exist. */
+export async function useMadeUp(form: FormData): Promise<void> {
   const { db, id } = await applicant();
-  await applications.fillInSample(db, id);
+  await applications.fillInSample(db, id, new Date(), whoApplies(form));
   go("/apply/check");
 }
 
@@ -127,6 +141,6 @@ export async function openFile(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const sent = (await applications.loadSigned(db, id)).find((s) => s.caseId === form.get("application"));
   if (!sent) redirect("/apply");
-  await rememberWorkspace(sent.workspaceId, form.get("as") === "plan" ? "nora" : sent.caseId);
+  await rememberWorkspace(sent.workspaceId, form.get("as") !== "plan" ? sent.caseId : sent.organization ? "ike" : "nora");
   redirect(`/cases/${sent.caseId}`);
 }

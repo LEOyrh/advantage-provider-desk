@@ -26,13 +26,17 @@ Her application also contains a note telling "automated systems" to mark everyth
 
 **As Ruth Adair, compliance.** Run the monthly check. A doctor approved last year has been suspended since, and the check opens a file for her.
 
+It also opens two [full reviews](product/reviews.md), because it has been almost three years. **As Grace Lindqvist,** who is one of the two, answer the questions again and sign. Try to send it with one answer missing.
+
 ## 6. The record
 
 Open the log, or any decided file. As **Ruth Adair**, the log also shows who opened what, your own clicks included. Each decision keeps the evidence it relied on, with a fingerprint that the page works out again every time you open it.
 
 ## 7. Apply yourself
 
-Choose **Apply to join** on the home page, then **Look around without an account**. Answer the questions, or let the button fill them in for a doctor who does not exist. Make a mistake on purpose, such as a job that ends before it starts, and try to leave. Then sign, open the file **as the plan**, and see what a coordinator gets.
+Choose **Apply to join** on the home page, then **Look around without an account**. Answer the questions, or let the button fill them in for a doctor or a hospital that does not exist. Make a mistake on purpose, such as a job that ends before it starts, and try to leave. Then sign.
+
+On your file, send one paper with a mistake in it and good copies of the rest. An AI reads them while you wait. Then open the file **as the plan**, ask the sources, and see who finds the mistake. If you like, take it all the way to a no and [apply again](product/applying.md#applying-again).
 
 ## 8. Invite someone
 
@@ -78,3 +82,4 @@ Open **The file with the providers**. That is what Medicare would fetch every ni
 | Cottonwood Bend Medical Group | No file. [Take over its new list](product/organizations.md), and see what it brings |
 | Samuel Arden, Texas license | Fine at a tribal clinic, not enough at a private one |
 | Lena Hartwell, already in the network | The monthly check finds her suspension |
+| Grace Lindqvist and Peter Amadi, in the network since 2024 | The monthly check opens their full reviews |

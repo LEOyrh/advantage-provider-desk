@@ -2,10 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths } from "@/domain/dates";
 import { cannotDecide, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
+import { awaitedOn, evaluate, peopleWhoWorkedOn, problemOf, type Finding } from "@/domain/evaluate";
 import { findGaps } from "@/domain/gaps";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
-import type { CaseFile, Person } from "@/domain/types";
+import { SETTLED_BY } from "@/domain/policy";
+import { takesLetter } from "@/domain/remedy";
+import type { ApplicantRequest, CaseFile, FindingKind, Person } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 
@@ -28,6 +30,28 @@ const settleAll = (file: CaseFile) => {
     file.resolutions.push({ id: f.id, findingId: f.id, fingerprint: f.fingerprint, outcome: f.settledBy[0], reason: "Looked at with the source.", identityCheck: null, resolvedBy: "ike", resolvedOn: DEMO_DATE });
   }
 };
+
+it("does not ask for a certificate that they do without, although it was revoked", () => {
+  const { fenwick } = files();
+  const check = fenwick.checks.find((c) => c.requirementId === "dea")!;
+  check.answer = { ...check.answer!, status: "Revoked" };
+  fenwick.documents = fenwick.documents.filter((d) => d.kind !== "dea_certificate");
+  // Without it they cannot be approved as long as they prescribe controlled drugs.
+  expect(kinds(fenwick, "dea")).toEqual(["missing"]);
+  const answer = fenwick.readings.find((r) => r.field === "prescribes_controlled")!;
+  Object.assign(answer, { value: "no", quote: answer.quote.replace("Yes", "No") });
+  expect(kinds(fenwick, "dea")).toEqual(["board_action"]);
+});
+
+it("counts what a source said for whatever follows from a file, also when nobody can read the paper", () => {
+  const { fenwick } = files();
+  const check = fenwick.checks.find((c) => c.requirementId === "dea")!;
+  check.answer = { ...check.answer!, status: "Revoked" };
+  fenwick.readings.find((r) => r.field === "dea_expires")!.grounded = false;
+  const said = (ageless: boolean) => evaluate(fenwick, DEMO_DATE, { ageless }).lines.find((l) => l.id === "dea")!.findings.map((f) => f.kind);
+  // On the file itself the paper comes first. The next file and the claims system hear the rest as well.
+  expect([said(false), said(true)]).toEqual([["unreadable"], ["unreadable", "board_action"]]);
+});
 
 describe("a clean file", () => {
   it("is ready for the medical director", () => {
@@ -167,6 +191,55 @@ describe("problems", () => {
     fenwick.requests.push({ id: "r", requirementId: "dea", target: null, message: "", sentBy: "asked", sentOn: DEMO_DATE, dueOn: DEMO_DATE });
     fenwick.readings[0] = { ...fenwick.readings[0], readBy: "person", reader: "read" };
     expect([...peopleWhoWorkedOn(fenwick)].sort()).toEqual(["asked", "checked", "read"]);
+  });
+
+  it("waits for a clear copy only once somebody has asked for one", () => {
+    const { marsh } = files();
+    const asked = (about: string[] | null) => {
+      marsh.requests = [{ id: "r", requirementId: "board_certification", target: null, message: "", sentBy: "nora", sentOn: DEMO_DATE, dueOn: DEMO_DATE, about }];
+      return line(marsh, "board_certification").state;
+    };
+    expect(line(marsh, "board_certification").state).toBe("read");
+    expect(asked(["board_certification/missing"])).toBe("read");
+    expect(asked(["board_certification/unreadable"])).toBe("with_applicant");
+    // One from before anybody kept what a request was about.
+    expect(asked(null)).toBe("with_applicant");
+  });
+
+  it("waits for an answer while what it was about is open, or something may hide it", () => {
+    const { marsh } = files();
+    const at = line(marsh, "board_certification");
+    const shows = (kind: FindingKind, title: string = kind, sameAs = title) =>
+      ({ id: `board_certification/${kind}`, lineId: "board_certification", kind, title, sameAs, settledBy: SETTLED_BY[kind] ?? [], resolution: null }) as unknown as Finding;
+    const settled = (finding: Finding) => ({ ...finding, resolution: {} }) as Finding;
+    const waits = (about: Finding, ...findings: Finding[]) => {
+      marsh.requests = [{ id: "r", requirementId: "board_certification", target: null, message: "", sentBy: "nora", sentOn: DEMO_DATE, dueOn: DEMO_DATE, about: [problemOf(about)] }];
+      return awaitedOn(marsh, { ...at, findings }) !== null;
+    };
+    const [name, number, down, copy] = [shows("mismatch", "Names differ"), shows("mismatch", "Numbers differ"), shows("source_down"), shows("unreadable")];
+    expect([waits(name), waits(name, name), waits(name, settled(name))]).toEqual([false, true, false]);
+    // A source that is down says nothing about the name it had before. A settled problem stays settled all the same.
+    expect([waits(name, down), waits(name, settled(name), down)]).toEqual([true, false]);
+    // It is about this one, wherever it stands, and not about another of its kind.
+    expect([waits(name, settled(number), name), waits(name, settled(name), number), waits(name, number)]).toEqual([true, false, false]);
+    // The source has yet another name now. That is still the same question. Another yes on the form is not.
+    expect(waits(name, shows("mismatch", "Names differ", "yet another"))).toBe(true);
+    // Neither is an amount that somebody has read again and written in another way.
+    expect(waits(shows("low_cover", "Cover is too low", "$500,000"), shows("low_cover", "Cover is too low", "500,000"))).toBe(true);
+    expect(waits(shows("taken_back", "It was yes before", "felony"), shows("taken_back", "It was yes before", "drugs"))).toBe(false);
+    // Somebody has read the paper by hand. Nobody needs a clear copy, whatever the source says.
+    expect([waits(copy, down), waits(copy, copy)]).toEqual([false, true]);
+  });
+
+  it("takes a letter when they were asked to explain something, and not in place of a paper", () => {
+    const { marsh } = files();
+    const at = { ...line(marsh, "board_certification"), state: "settle" as const, findings: [{ kind: "mismatch", resolution: null }] as unknown as Finding[] };
+    const request = (about: string[] | null) => ({ about }) as ApplicantRequest;
+    // The names differ, and what they were asked for is the paper.
+    expect([takesLetter(request(["board_certification/missing"]), at), takesLetter(request(["board_certification/mismatch/Names differ"]), at)]).toEqual([false, true]);
+    expect(takesLetter(request(["facility_application/owner_gone/a1b2"]), { ...at, state: "check", findings: [] })).toBe(true);
+    // One from before anybody kept what a request was about goes by what is open now.
+    expect([takesLetter(request(null), at), takesLetter(request(null), { ...at, findings: [] })]).toEqual([true, false]);
   });
 
   it("does not ask a source until the document side is in order", () => {
@@ -404,6 +477,11 @@ describe("the evidence behind a signature", () => {
     const { kessler } = files();
     expect(JSON.stringify(kessler.checks)).toContain("bile duct");
     expect(JSON.stringify(evidenceRecord(kessler, at(kessler)))).not.toMatch(/bile duct|185,000/);
+    // Nor on the next file, where it is a copy.
+    kessler.checks = kessler.checks.map((c) => ({ ...c, copyOf: "before" }));
+    const next = evidenceRecord(kessler, at(kessler));
+    expect(next.lines.find((line) => line.id === "claims_history")!.earlier).toHaveLength(1);
+    expect(JSON.stringify(next)).not.toMatch(/bile duct|185,000/);
   });
 });
 

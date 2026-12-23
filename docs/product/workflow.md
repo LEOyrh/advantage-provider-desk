@@ -23,9 +23,10 @@ flowchart TD
   G --> N[In the network. Checked<br/>every month, full review<br/>within 36 months]
   K -- approved --> N
   K -- declined --> X[Written reason and<br/>a check for bias]
+  X -. they apply again .-> A
 ```
 
-The day limits come from Oklahoma law, which the prototype treats as the plan's own target. [Why](../reference/rules.md#oklahomas-clock). If the monthly check finds something new, it goes back to a person for review, on a file that is open or a new one.
+The day limits come from Oklahoma law, which the prototype treats as the plan's own target. [Why](../reference/rules.md#oklahomas-clock). If the monthly check finds something new, it goes back to a person for review, on a file that is open or a new one. After a no, [they can apply again](applying.md#applying-again).
 
 ## The state of one line
 
@@ -97,6 +98,6 @@ None of these states is saved while a file is open. They are worked out from the
 
 - **At once** the provider is in the member directory, and claims pays them from that day. [What follows from what](../architecture/feed.md#what-follows-from-what).
 - **Every month** someone presses one button, and the lists and boards are asked again about everyone in the network. The answers go through the same rules as a file. The prototype does not start it by itself.
-- Something new goes onto the provider's open file, or opens one. A file opened this way goes to the committee, unless a source was only down and now answers cleanly.
+- Something new goes onto the provider's open file, or opens one. A file opened this way goes to the committee, unless a source was only down and now answers cleanly. The provider has no page for such a file, so the app does not send them a question. The coordinator phones or writes, and puts what they said into the reason.
 - What people already settled does not come back. A name that turned out to be someone else stays settled until the record changes.
-- **Every 36 months**, or 12 if the signer chose a closer look, a full review is due. The network page shows the date, and nothing opens the file by itself yet. Training and work history are skipped, because they do not change. The plan's own quality and complaint record is added.
+- **Every 36 months**, or 12 if the signer chose a closer look, a full review is due. The monthly check opens it six months before, and the provider signs again. Training and work history are skipped, because they do not change. The plan's own quality and complaint record is added. [How the full review goes](reviews.md).

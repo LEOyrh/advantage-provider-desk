@@ -3,9 +3,9 @@
 
 import { useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { FormState } from "@/app/actions";
-import { sameName, type StepId } from "@/domain/application";
+import { LISTS, OWNER_FROM, sameName, type ListStep, type StepId } from "@/domain/application";
+import type { Lists } from "@/domain/typed";
 import { Tick } from "./tick";
-import type { Job } from "@/domain/form";
 import { useChecked, type Save } from "./use-checked";
 
 /**
@@ -97,7 +97,7 @@ export interface Ask {
   hint?: string;
   value: string;
   /** Text on one line unless it says otherwise. */
-  kind?: "digits" | "birthday" | "note" | "choice";
+  kind?: "digits" | "number" | "birthday" | "note" | "choice";
   options?: Record<string, string>;
   /** What the browser may fill in by itself. */
   fill?: string;
@@ -105,7 +105,7 @@ export interface Ask {
 
 const YES_NO = { yes: "Yes", no: "No" };
 
-function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off", wrong, right, caution }: Ask & Seen) {
+export function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off", wrong, right, caution }: Ask & Seen) {
   const id = useId();
   const [digits, setDigits] = useState(kind === "digits" ? value.length : 0);
   const about = `${id}${name}-hint ${id}${name}-wrong ${id}${name}-caution`;
@@ -153,6 +153,8 @@ function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off",
         <textarea {...input} rows={3} />
       ) : kind === "digits" ? (
         <input {...input} inputMode="numeric" className="field max-w-60 text-lg" onChange={(event) => setDigits(event.target.value.replace(/\D/g, "").length)} />
+      ) : kind === "number" ? (
+        <input {...input} inputMode="decimal" className="field max-w-40" />
       ) : (
         <input {...input} />
       )}
@@ -257,13 +259,15 @@ export function QuestionForm({ action, step, today, name, value, after }: Questi
   );
 }
 
+type See = (part: string) => Seen;
+
 /** One job at a time. They are put in order for you. */
-function JobFields({ see, pending }: { see: (part: string) => Seen; pending: boolean }) {
+function JobFields({ see }: { see: See }) {
   const [still, setStill] = useState(false);
   const id = useId();
   const [place, from, to] = ["place", "from", "to"].map(see);
   return (
-    <div className="space-y-4">
+    <>
       <div data-field="place">
         <Label id={id} right={place.right}>
           Where you worked, and the city
@@ -287,42 +291,76 @@ function JobFields({ see, pending }: { see: (part: string) => Seen; pending: boo
           <Wrong id={`${id}-to`}>{to.wrong}</Wrong>
         </fieldset>
       )}
-      <Wrong id={`${id}-wrong`}>{see("jobs").wrong}</Wrong>
-      <button type="submit" name="add" value="job" disabled={pending} className="btn btn-quiet">
-        {pending ? "Adding it" : "Add this job"}
-      </button>
-    </div>
+    </>
   );
 }
 
-/** Another job and the question about a gap are one form, so whatever was typed is sent with either button. */
-export function WorkForm({ action, today, jobs, gap }: { action: Save; today: string; jobs: Job[]; gap?: Ask }) {
-  const { props, pending, problem, isRight, heldBackFrom } = useChecked(action, "work", today, jobs);
-  const [open, setOpen] = useState(false);
-  const first = jobs.length === 0;
-  const see = (part: string): Seen => ({ wrong: problem(part), right: isRight(part) });
-  const wrong = ["place", "from", "to", "jobs"].some((part) => problem(part));
-  const job = <JobFields see={see} pending={pending} />;
+const SiteFields = ({ see }: { see: See }) => (
+  <>
+    <Field name="siteName" label="Name of the place" hint="As it is on its license" value="" {...see("siteName")} />
+    <Field name="siteCity" label="City in Oklahoma" value="" {...see("siteCity")} />
+  </>
+);
+
+const OwnerFields = ({ see }: { see: See }) => (
+  <>
+    <Field name="ownerName" label="Name of the person or company" value="" {...see("ownerName")} />
+    <Field name="ownerShare" label="How much of it they own, in percent" hint="For example 35 or 12.5" value="" kind="number" {...see("ownerShare")} />
+  </>
+);
+
+const ADDED = {
+  work: { one: "job", Fields: JobFields },
+  sites: { one: "place", Fields: SiteFields },
+  owners: { one: "owner", Fields: OwnerFields },
+} as const;
+
+/** Nobody owns a nonprofit or a county hospital. An empty list does not say that, so somebody has to. */
+function Nobody({ none, onChange }: { none: boolean; onChange: (none: boolean) => void }) {
   return (
-    <form {...props} className={first ? "" : "mt-4 space-y-7"}>
-      <input type="hidden" name="step" value="work" />
-      {first ? (
-        <div className="space-y-6">
-          {job}
-          <HeldBack to={heldBackFrom} />
-        </div>
-      ) : (
-        <>
-          <details open={open || wrong} onToggle={(event) => setOpen(event.currentTarget.open)}>
-            <summary className="font-semibold text-pen">Add another job</summary>
-            <div className="mt-4">{job}</div>
-          </details>
-          {gap && <Field {...gap} {...see(gap.name)} />}
-          <HeldBack to={heldBackFrom} />
-          <button type="submit" disabled={pending} className="btn px-6 py-2.5 text-lg">
-            {pending ? "Saving" : "Save and continue"}
-          </button>
-        </>
+    <label className="flex w-fit items-center gap-2" data-field="owners">
+      <input type="checkbox" name="noOwners" value="yes" checked={none} onChange={(event) => onChange(event.target.checked)} className="size-5" />
+      Nobody owns {OWNER_FROM} percent or more
+    </label>
+  );
+}
+
+/** What is added to a list and the question about a gap are one form, so whatever was typed is sent with either button. */
+export function ListForm({ action, step, today, lists, gap, nobody = false }: { action: Save; step: ListStep; today: string; lists: Lists; gap?: Ask; nobody?: boolean }) {
+  const { props, pending, problem, isRight, heldBackFrom } = useChecked(action, step, today, lists);
+  const [open, setOpen] = useState(false);
+  const [none, setNone] = useState(nobody);
+  const { field, boxes } = LISTS[step];
+  const { one, Fields } = ADDED[step];
+  const first = lists[field].length === 0;
+  const see = (part: string): Seen => ({ wrong: problem(part), right: isRight(part) });
+  const wrong = [field, ...boxes].some((part) => problem(part));
+  const adding = (
+    <div className="space-y-4">
+      <Fields see={see} />
+      <Wrong id={`${field}-wrong`}>{problem(field)}</Wrong>
+      <button type="submit" name="add" value={one} disabled={pending} className="btn btn-quiet">
+        {pending ? "Adding it" : `Add this ${one}`}
+      </button>
+    </div>
+  );
+  return (
+    <form {...props} className={first ? "space-y-6" : "mt-4 space-y-7"}>
+      <input type="hidden" name="step" value={step} />
+      {first && step === "owners" && <Nobody none={none} onChange={setNone} />}
+      {!first && (
+        <details open={open || wrong} onToggle={(event) => setOpen(event.currentTarget.open)}>
+          <summary className="font-semibold text-pen">Add another {one}</summary>
+          <div className="mt-4">{adding}</div>
+        </details>
+      )}
+      {first && !none && adding}
+      {gap && <Field {...gap} {...see(gap.name)} />}
+      <HeldBack to={heldBackFrom} />
+      {(!first || none) && (
+        <button type="submit" disabled={pending} className="btn px-6 py-2.5 text-lg">
+          {pending ? "Saving" : "Save and continue"}
+        </button>
       )}
     </form>
   );
@@ -335,12 +373,14 @@ interface SignFormProps {
   agrees: string;
   /** The name on the form. Another one cannot sign it. */
   signer: string;
-  /** Only for someone who looks around without an account of their own. */
-  password: string | null;
+  /** Filled in for someone who looks around without an account of their own. Not asked for at all on the sample files, where nobody has one. */
+  password: string | null | "not asked";
+  /** For a form with questions of its own above the signature. True keeps it from being sent. It says itself what is wrong. */
+  stopsAt?: (data: FormData) => boolean;
   children: ReactNode;
 }
 
-export function SignForm({ action, shown, agrees, signer, password, children }: SignFormProps) {
+export function SignForm({ action, shown, agrees, signer, password, stopsAt, children }: SignFormProps) {
   const [state, run, pending] = useActionState(action, null);
   const [name, setName] = useState("");
   const [visible, setVisible] = useState(false);
@@ -352,16 +392,17 @@ export function SignForm({ action, shown, agrees, signer, password, children }: 
   const matches = sameName(name, signer);
   const nameWrong = found.typedName ?? (left && name.trim() && !matches ? `Your form says ${signer}. Type it like that.` : undefined);
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    form.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-wrong=true]")?.focus();
   }, [found]);
   const check = (event: FormEvent<HTMLFormElement>) => {
     const data = new FormData(event.currentTarget);
     const wrong: typeof found = {};
     if (!data.has("agreed")) wrong.agreed = "Tick this first. It says that you agree to sign here.";
     if (!matches) wrong.typedName = name.trim() ? `Your form says ${signer}. Type it like that.` : "Type your name.";
-    if (!data.get("password")) wrong.password = "Type your password.";
+    if (password !== "not asked" && !data.get("password")) wrong.password = "Type your password.";
+    const stopped = stopsAt?.(data) ?? false;
     setFound(wrong);
-    if (Object.keys(wrong).length > 0) event.preventDefault();
+    if (stopped || Object.keys(wrong).length > 0) event.preventDefault();
   };
   const settle = (key: keyof typeof found) => found[key] && setFound((before) => ({ ...before, [key]: undefined }));
   return (
@@ -394,11 +435,13 @@ export function SignForm({ action, shown, agrees, signer, password, children }: 
           className="field"
         />
         <Wrong id={`${id}name-wrong`}>{nameWrong}</Wrong>
-        <p aria-hidden className="mt-3 h-14 overflow-hidden border-b border-ink pl-2 font-signature text-5xl leading-[3.6rem] whitespace-nowrap text-pen">
-          {name}
-        </p>
+        <div aria-hidden className="@container mt-3 h-14 overflow-hidden border-b border-ink">
+          <p className="pl-2 font-signature leading-[3.6rem] whitespace-nowrap text-pen" style={{ fontSize: `min(3rem, ${Math.round(230 / Math.max(name.length, 1))}cqi)` }}>
+            {name}
+          </p>
+        </div>
       </div>
-      <div>
+      <div hidden={password === "not asked"}>
         <label className="label" htmlFor={`${id}password`}>
           Your password, so nobody else can sign for you
         </label>

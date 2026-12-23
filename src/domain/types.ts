@@ -102,6 +102,10 @@ export interface CaseRecord {
   /** The coordinator who works the file. */
   assignedTo: string;
   subject: Subject;
+  /** The decided file they applied with before, for a new application after a no. */
+  follows?: string;
+  /** For a full review: the day the last one runs out. */
+  dueOn?: string;
 }
 
 export type DocumentKind =
@@ -201,6 +205,8 @@ export interface SourceCheck {
   reference: string | null;
   /** The person who asked, or who did it by hand. Null for the checks that were made before the demo opens. */
   checkedBy: string | null;
+  /** The check on an earlier file that this is a copy of. It says what was wrong then, and is no answer for today. */
+  copyOf?: string;
 }
 
 /** A named person confirming one line of the file. Tied to the evidence they saw. */
@@ -229,6 +235,9 @@ export type FindingKind =
   | "not_disclosed"
   | "disclosed"
   | "declared"
+  | "changed"
+  | "taken_back"
+  | "owner_gone"
   | "claims_history"
   | "possible_match"
   | "license_exemption"
@@ -261,6 +270,10 @@ export interface ApplicantRequest {
   sentBy: string;
   sentOn: string;
   dueOn: string;
+  /** The problems that were open on its line that day. It counts for no other. Null for one from before this was kept, which counts for all. */
+  about?: string[] | null;
+  /** The day all of that was settled. It stays over, whatever goes wrong there later. */
+  endedOn?: string | null;
 }
 
 /** A question about one line, for one colleague. */
@@ -276,9 +289,11 @@ export interface Escalation {
   reply: { kind: "answered" | "taken_back"; says: string | null; by: string; on: string } | null;
 }
 
-export type Grounds = "excluded" | "license" | "conduct" | "standards" | "board_certification_only";
+export type Grounds = "excluded" | "license" | "conduct" | "standards" | "unfinished" | "board_certification_only";
 
 export interface Decision {
+  /** Later decisions have higher numbers, also on the same day. The database gives it. */
+  seq?: number;
   outcome: "approved" | "declined";
   route: "medical_director" | "committee";
   decidedBy: string;

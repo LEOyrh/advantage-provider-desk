@@ -24,7 +24,7 @@ A reading counts only if its quote is in the document and the quote shows the va
 
 On a scan, a plain text reader stands in for the document's text. What it cannot make out goes to a second AI from another company, and then to a person, even if the two agree. We tried it: on a blurred license [both read the same wrong number](architecture/reading.md#what-two-readers-are-worth).
 
-**Cost:** it is strict. In the recorded run it refused one correct value out of 182, and a person had to read that one. On readable scans a person looked at 13 of 21 values, and the first AI already had 12 of them right. It also cannot tell whether a name or number was taken from the wrong place on the page. The person who reviews the line is there for that.
+**Cost:** it is strict. In the recorded run it refused one correct value out of 202, and a person had to read that one. On readable scans a person looked at 13 of 21 values, and the first AI already had 12 of them right. It also cannot tell whether a name or number was taken from the wrong place on the page. The person who reviews the line is there for that.
 
 ### 4. No "review all" button
 
@@ -134,6 +134,26 @@ Most matches with the exclusion list are somebody else with the same name. While
 
 **Cost:** for some days, members can make an appointment with someone who turns out to be excluded. A plan can choose the other way in one line of [feed.ts](../src/domain/feed.ts).
 
+### 22. Applying again is a new file
+
+After a no, the old file could have been opened again. Then a decision would no longer be the end of a file, and what the committee saw that day would change under its signature. So there is a new file that names the old one. The papers come along, because a license does not get worse by being sent twice. Answers of sources and reviews stay behind, because they are about a day that is over.
+
+One kind of answer comes along after all: what was wrong. Our first version left it behind too, and somebody whose license was suspended could have been approved on a new file, in a week when the board did not answer. Now the new file has a copy of it with its old day. A copy never counts as an answer. It can only raise a question.
+
+**Cost:** the coordinator goes through every line again, also the ones where nothing has changed. And somebody who was declined for a reason that is long over has to have it settled once more.
+
+### 23. A yes or a no is never carried over
+
+The first form for applying again asked for one thing: what has changed. A felony written into that box raised nothing, because no rule reads a sentence. So every question is asked again, on the same form as the full review, and the rules look at the answers.
+
+**Cost:** seven more answers for a doctor who only had to finish a course.
+
+### 24. An owner leaves with proof
+
+A home health agency whose owner is on the exclusion list can sell that share and come back. It could also just leave the name off the form. The app cannot tell which one it is. So a name that was once on the form stays on the next one, with a share of 0, and is looked up like all the others until a coordinator has written down what proof they saw.
+
+**Cost:** an honest seller sends one more paper. The app does not read that paper. It relies on the person who does.
+
 ## Assumptions
 
 | Assumption | Why it matters | Who can confirm it |
@@ -148,6 +168,10 @@ Most matches with the exclusion list are somebody else with the same name. While
 | The contract with a medical group is looked at every three years | Our number. No rule read for this sets one | Contracting |
 | The day of the decision is the first day in the network | A contract with the provider can say another one | Contracting |
 | Bills are held while a license is suspended, or a name on a list is not compared | The rules say when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
+| A full review opens 180 days before the last one runs out | A signature counts for 180 days. Other plans write to their providers at about the same time | Compliance |
+| Only the committee ends a place for a review nobody finished | Some plans do it by themselves when the day comes. No rule read for this asks for that | Medical director, counsel |
+| A signed sale is enough proof that an owner has left | No rule read for this says what counts | Compliance, counsel |
+| Somebody who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
 | Federal tort cover and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
 
@@ -156,7 +180,7 @@ Most matches with the exclusion list are somebody else with the same name. While
 | Left out | Why | What it would take |
 |---|---|---|
 | Site visits by the plan | They can stand in for a lapsed accreditation, and need their own form and visitor | One more kind of evidence on the accreditation line |
-| Closing a file nobody finishes | An applicant who never answers, or withdraws, stays in the queue | An end state that is not a decision, with its own notice |
+| Closing a first application nobody finishes | An applicant who never answers, or withdraws, stays in the queue. A [full review](product/reviews.md#if-they-never-finish) can be ended, because there is a place to lose | An end state that is not a decision, with its own notice |
 | The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
 | Sign-in for staff | You can act as anyone, which shows the roles better. Real use needs it first | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
 | Live source checks, apart from the NPI registry | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |

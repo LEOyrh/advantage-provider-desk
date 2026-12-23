@@ -258,6 +258,8 @@ export interface SeedCase {
   id: string;
   reason: CaseReason;
   receivedOn: string;
+  /** For a full review: the day the last one runs out. */
+  dueOn?: string;
   assignedTo: "nora" | "ike";
   subject: Subject;
   /** One line for the landing page and the README. */
@@ -489,6 +491,7 @@ Renata Kessler-Boyd, MD`,
     id: "calloway",
     reason: "recredentialing",
     receivedOn: "2026-12-02",
+    dueOn: "2027-02-04",
     assignedTo: "ike",
     subject: CALLOWAY,
     shows: "Shares a name with someone on the federal exclusion list.",
@@ -518,7 +521,7 @@ Renata Kessler-Boyd, MD`,
     subject: REDBUD,
     shows: "A facility whose accreditation lapsed, with an owner to look at.",
     papers: [
-      p.ownership({ key: "redbud/ownership", receivedOn: "2026-11-23" }, { name: REDBUD.name, signedOn: "2026-11-19", owners: REDBUD.owners, officer: "Carol Winslow, Administrator" }),
+      p.ownership({ key: "redbud/ownership", receivedOn: "2026-11-23" }, REDBUD, { signedOn: "2026-11-19", officer: "Carol Winslow, Administrator" }),
       p.facilityLicense({ key: "redbud/license", receivedOn: "2026-11-23" }, { name: REDBUD.name, number: "HH-DEMO-0391", expires: "2027-07-31", type: "Home care agency" }),
       p.medicareAgreement({ key: "redbud/medicare", receivedOn: "2026-11-23" }, { name: REDBUD.name, ccn: "37-DEMO-88", from: "2016-02-01" }),
       p.accreditation({ key: "redbud/accreditation", receivedOn: "2026-11-23" }, { name: REDBUD.name, body: "Community Health Accreditation Partner", ends: "2026-09-30" }),
@@ -537,7 +540,7 @@ Renata Kessler-Boyd, MD`,
     subject: PERSIMMON,
     shows: "A hospital with two licenses, and a name on the exclusion list among its staff.",
     papers: [
-      p.ownership({ key: "persimmon/ownership", receivedOn: "2026-12-07" }, { name: PERSIMMON.name, signedOn: "2026-12-03", owners: PERSIMMON.owners, officer: "Judith Albrecht, Chief Executive Officer" }),
+      p.ownership({ key: "persimmon/ownership", receivedOn: "2026-12-07" }, PERSIMMON, { signedOn: "2026-12-03", officer: "Judith Albrecht, Chief Executive Officer" }),
       p.facilityLicense({ key: "persimmon/license", receivedOn: "2026-12-07", target: "persimmon" }, { name: PERSIMMON.name, number: "HO-DEMO-0127", expires: "2027-06-30", type: "General medical surgical hospital" }),
       p.facilityLicense({ key: "persimmon/surgery-license", receivedOn: "2026-12-07", target: "coweta" }, { name: PERSIMMON.name, number: "AS-DEMO-0412", expires: "2027-06-30", type: "Ambulatory surgical center" }),
       p.medicareAgreement({ key: "persimmon/medicare", receivedOn: "2026-12-07" }, { name: PERSIMMON.name, ccn: "37-DEMO-14", from: "2009-07-01" }),

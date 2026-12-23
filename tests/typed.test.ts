@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { CHAPTERS, STEPS, isStep, sampleAnswers, type StepId } from "@/domain/application";
-import { caution, problemsTyped, readJob, readStep, typedText } from "@/domain/typed";
+import { STEPS, chaptersFor, isStep, sampleAnswers, stepsFor, type StepId } from "@/domain/application";
+import { caution, problemsTyped, readItem, readStep, typedText } from "@/domain/typed";
 
 /** Reading the boxes of a form, which the browser and the server do with the same functions. */
 
@@ -11,7 +11,8 @@ const form = (fields: Record<string, string>) => {
   for (const [name, value] of Object.entries(fields)) data.set(name, value);
   return data;
 };
-const wrong = (step: StepId, fields: Record<string, string>, jobs = sampleAnswers(TODAY).jobs) => problemsTyped(step, form(fields), jobs, TODAY).map((p) => `${p.part ?? p.field}: ${p.text}`);
+const readJob = (data: FormData) => readItem("work", data);
+const wrong = (step: StepId, fields: Record<string, string>, jobs = sampleAnswers(TODAY).jobs) => problemsTyped(step, form(fields), { jobs, sites: [], owners: [] }, TODAY).map((p) => `${p.part ?? p.field}: ${p.text}`);
 const JOB = { place: "A clinic", fromMonth: "05", fromYear: "2019", toMonth: "04", toYear: "2021" };
 
 describe("reading a box", () => {
@@ -28,7 +29,7 @@ describe("reading a box", () => {
     expect(readStep("you", form({ birthDateMonth: "05", birthDateDay: "7", birthDateYear: "1984" })).birthDate).toBe("1984-05-07");
     expect(readStep("you", form({})).birthDate).toBe("");
     expect(readJob(form(JOB))).toEqual({ place: "A clinic", from: "2019-05", to: "2021-04" });
-    expect(readJob(form({ ...JOB, still: "on" }))?.to).toBe("present");
+    expect(readJob(form({ ...JOB, still: "on" }))).toMatchObject({ to: "present" });
   });
   it("takes only the boxes of that part, and never a list of jobs", () => {
     expect(readStep("felony", form({ felony: "no", discipline: "no", jobs: "x" }))).toEqual({ felony: "no" });
@@ -40,6 +41,17 @@ describe("reading a box", () => {
     expect(readJob(form({ add: "job" }))).toEqual({ place: "", from: "", to: "" });
     for (const name of Object.keys(JOB)) expect(readJob(form({ [name]: "05" })), name).not.toBeNull();
   });
+  it("does the same with a place and an owner", () => {
+    expect(readItem("sites", form({}))).toBeNull();
+    expect(readItem("sites", form({ siteCity: "Shawnee" }))).toEqual({ name: "", city: "Shawnee" });
+    expect(readItem("owners", form({ noOwners: "yes" }))).toBeNull();
+    expect(readItem("owners", form({ ownerName: "Delia Farrow", ownerShare: "60%" }))).toEqual({ name: "Delia Farrow", share: "60%" });
+    expect(readItem("owners", form({ add: "owner" }))).toEqual({ name: "", share: "" });
+  });
+  it("takes a box without a tick for no tick", () => {
+    expect(readStep("owners", form({ noOwners: "yes", owners: "x" }))).toEqual({ noOwners: "yes" });
+    expect(readStep("owners", form({}))).toEqual({ noOwners: "" });
+  });
 });
 
 describe("what is wrong with it", () => {
@@ -49,6 +61,13 @@ describe("what is wrong with it", () => {
     expect(wrong("work", { ...JOB, toYear: "2027" })).toEqual(["to: It cannot end in the future. If you still work there, say so below."]);
     expect(wrong("work", { ...JOB, fromYear: "2027", still: "on" })).toEqual(["from: It cannot start in the future."]);
     expect(wrong("work", JOB)).toEqual([]);
+    expect(wrong("sites", { siteName: "Main hospital" })).toEqual(["siteCity: Write the city."]);
+    expect(wrong("owners", { ownerName: "Delia Farrow", ownerShare: "sixty" })).toEqual(["ownerShare: Write the share as a number, such as 35."]);
+  });
+  it("says it about the list when nothing is on it", () => {
+    expect(wrong("sites", {})).toEqual(["sites: Add at least one place where members are seen."]);
+    expect(wrong("owners", {})).toEqual(["owners: Add everyone who owns 5% or more, or tick that nobody does."]);
+    expect(wrong("owners", { noOwners: "yes" })).toEqual([]);
   });
   it("asks about a gap in the jobs that are there", () => {
     expect(wrong("work", { gapNote: "" })).toEqual([expect.stringMatching(/^gapNote: Nothing is listed from \w+ \d{4} to \w+ \d{4}/)]);
@@ -75,7 +94,11 @@ it("points out a likely slip without holding anyone up", () => {
   expect(caution("name", "Dana Wh1tfield")).toContain("a digit");
 });
 
-it("has every part under one heading, in the order they are asked", () => {
-  expect(CHAPTERS.flatMap((chapter) => [...chapter.steps])).toEqual(STEPS.map((step) => step.id));
+it.each(["person", "organization"] as const)("has every part for a %s under one heading, in the order they are asked", (applicant) => {
+  expect(chaptersFor({ applicant }).flatMap((chapter) => [...chapter.steps] as StepId[])).toEqual(stepsFor({ applicant }).map((step) => step.id));
+});
+
+it("tells a part of an application from anything else", () => {
+  expect(new Set(STEPS.map((step) => step.id)).size).toBe(STEPS.length);
   expect([isStep("work"), isStep("check"), isStep("")]).toEqual([true, false, false]);
 });

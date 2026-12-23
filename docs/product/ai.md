@@ -19,6 +19,8 @@ The limit is built in, not a promise. The table that holds readings has no colum
 
 **For the sample files:** Claude Haiku 5.5, run once over the 50 sample documents. Its exact answers, mistakes included, are stored in the repository and replayed by the site.
 
+**For papers on a file that somebody opened here:** Claude Haiku 5.5 too, live. It gets the same instructions as for the sample files. The papers [are made up](applying.md#papers) from the application.
+
 **For scans:** two, from two companies, while you watch. Claude Haiku 5.5 goes first. What a plain text reader cannot find on the page goes to Nemotron 3.5 Super VL from NVIDIA, an open model, which is not told what the first one said. [How that works, and how well](../architecture/reading.md#scans-and-handwriting).
 
 ## What the model never sees
@@ -33,7 +35,7 @@ The limit is built in, not a promise. The table that holds readings has no colum
 Three checks run in order. They are ordinary code, not another model.
 
 1. **The quote is in the document.** Letter for letter, apart from spaces, case and quote marks.
-2. **The quote shows the value.** Every word, number and date in the value has to be in the quote. "25%" is not "35%".
+2. **The quote shows the value.** Every word, number and date in the value has to be in the quote. "25%" is not "35%". A number has to stand there in one piece. So nobody can put a license number together from two lines, or take 12% from a page that says 12.5%.
 3. **The value is usable, and it is the right one.** A date has to be a date the rules can compare. A date, an amount, or a yes or no also has to come right after the words that introduce it, with no other one behind it.
 
 A reading that fails any of these goes to a person. A person's own reading is held to the same three checks, and so is every answer typed into [an application](applying.md).
@@ -44,9 +46,9 @@ A reading that fails any of these goes to a person. A person's own reading is he
 
 | | |
 |---|---|
-| Documents | 50 |
-| Values in them | 182 |
-| Right, with a quote that shows it | 181 |
+| Documents | 56 |
+| Values in them | 202 |
+| Right, with a quote that shows it | 201 |
 | Wrong | 0 |
 | Right, but refused by the quote check | 1 |
 

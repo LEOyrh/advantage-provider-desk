@@ -36,7 +36,7 @@ export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: S
   }
   if (workedOn.has(person.id)) return NOT_THEIRS.worked;
   if (evaluation.lines.some((line) => line.escalation)) return "A colleague was asked about this file. First the question has to be answered or taken back.";
-  if (evaluation.stage !== "ready") {
+  if (evaluation.stage !== "ready" && !(evaluation.unfinished && person.role === "committee_chair")) {
     const left = evaluation.progress.total - evaluation.progress.done;
     return `${left} ${left === 1 ? "line is" : "lines are"} still open.`;
   }
@@ -61,6 +61,8 @@ export const needsVote = (evaluation: Evaluation, outcome: DecisionInput["outcom
 export function refuseDecision(evaluation: Evaluation, input: DecisionInput, person: Person, workedOn: Set<string>, people: Person[]): string | null {
   const blocked = cannotDecide(evaluation, person, workedOn);
   if (blocked) return blocked;
+  if (evaluation.unfinished && (input.outcome !== "declined" || input.grounds !== "unfinished")) return "Something is still missing. All that can be decided now is that the review was not finished in time.";
+  if (input.grounds === "unfinished" && !evaluation.unfinished) return "Nothing is missing here that they were asked for in time.";
   if (input.reason.trim().length < 15) return "Write the reason in a full sentence. An auditor will read it.";
 
   // Only the committee declines, and the reason has to stand up.

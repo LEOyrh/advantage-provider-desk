@@ -12,6 +12,8 @@ To try it, open the demo and go to **Network**, then **Cottonwood Bend Medical G
 | A hospital, home health agency or other facility | The organization: license, Medicare agreement, accreditation, insurance, owners. The people in the next table are reviewed on top of that | Persimmon Creek Hospital |
 | A medical group | Each of its doctors and nurse practitioners. [Not the group](../decisions.md#19-a-medical-group-is-its-people) | Cottonwood Bend Medical Group |
 
+A hospital, a home health agency or a group [applies on this site](applying.md#what-it-asks-a-hospital-or-another-organization), like a doctor does.
+
 Not everybody who works there needs a file. Medicare's manual [says who does](../reference/rules.md#people-who-work-for-an-organization):
 
 | How they work | Review of their own |

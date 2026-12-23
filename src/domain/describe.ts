@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Clock, Evaluation, Line, LineState } from "./evaluate";
-import type { CaseReason, Grounds, Outcome, Person, Role, Subject } from "./types";
+import type { CaseReason, CaseRecord, Grounds, Outcome, Person, Role, Subject } from "./types";
 
 /** The words the screens use for things the rules work out. */
 
@@ -17,6 +17,9 @@ export const ROLE_NAMES: Record<Role, string> = {
 
 /** In the log. Applicants choose their own name, and it can be the name of someone at the plan. */
 export const nameInLog = ({ name, role }: Person): string => (role === "applicant" ? `${name}, applicant` : name);
+
+/** Why there is a file, in a few words. */
+export const reasonOf = ({ reason, follows }: { reason: CaseReason; follows?: CaseRecord["follows"] | null }): string => (follows ? "New application after a decision" : REASON_NAMES[reason]);
 
 export const REASON_NAMES: Record<CaseReason, string> = {
   initial: "First application",
@@ -37,6 +40,7 @@ export const GROUNDS_NAMES: Record<Grounds, string> = {
   license: "No license in effect",
   conduct: "Professional conduct",
   standards: "Does not meet the plan's standards",
+  unfinished: "The full review was not finished in time",
   board_certification_only: "No board certification, and nothing else",
 };
 
@@ -55,6 +59,7 @@ export function nextSteps(state: Evaluation): string[] {
   const down = state.lines.filter((line) => line.state === "check" && line.findings.some((f) => f.kind === "source_down")).length;
   const asked = state.lines.filter((line) => line.escalation).length;
   const steps = [
+    state.unfinished && "Not finished in time, so the committee can end it",
     count("ask_applicant") && `Ask for ${plural(count("ask_applicant"), "document")}`,
     count("read") && `Read ${plural(count("read"), "value")} by hand`,
     down && `Try ${plural(down, "source")} again`,
@@ -82,6 +87,17 @@ export const LINE_STATES: Record<LineState, string> = {
 };
 
 export const lineName = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
+
+/** Something was wrong here on an earlier file, and the source has not answered since. Until then it raises no problem. */
+export const comesUpAgain = (line: Line) => line.earlier.length > 0 && line.check?.outcome !== "answered";
+export const WRONG_BEFORE = "Something was wrong here on an earlier file. It comes up again once the source has answered.";
+
+/** Why this goes to the committee, or that nothing calls for it. */
+export function routeWords(state: Evaluation): string {
+  if (state.routeReasons.length > 0) return state.routeReasons.join(" ");
+  if (state.stage === "ready") return "Nothing on this file calls for the committee.";
+  return `Nothing on this file calls for the committee so far.${state.lines.some(comesUpAgain) ? " But something was wrong on an earlier one. It comes up here once the source has answered again." : ""}`;
+}
 
 export function due(clock: Clock): string {
   if (clock.daysLeft < 0) return `${plural(-clock.daysLeft, "day")} late`;

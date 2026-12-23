@@ -7,7 +7,7 @@ import { evaluate } from "@/domain/evaluate";
 import { readByHand, runChecks } from "@/server/commands";
 import { QUESTIONS } from "@/domain/form";
 import { passwordChanged, recentActivity } from "@/server/accounts";
-import { MOST, addJob, fillInSample, loadSigned, removeJob, shownMark, sign } from "@/server/applications";
+import { MOST, addTo, fillInSample, loadSigned, removeFrom, shownMark, sign } from "@/server/applications";
 import { LIMITS, createWorkspace, findWorkspace, hasRoom } from "@/server/workspace";
 import { NOW, REAL, TODAY, applicant, here, openForApplicants, person, someone, sql } from "./support/applicants";
 import { PASSWORD } from "./support/accounts";
@@ -227,10 +227,10 @@ describe("the file that arrives", () => {
   it("has every gap, not only the first", async () => {
     const dana = await someone();
     await fillInSample(here.site.db, dana.id, NOW);
-    await removeJob(here.site.db, dana.id, jobText((await dana.draft()).jobs[0]), NOW);
+    await removeFrom(here.site.db, dana.id, "work", jobText((await dana.draft()).jobs[0]), NOW);
     expect((await dana.draft()).gapNote).toBe(""); // it was about another gap
     await dana.save("work", { gapNote: "I looked after a parent, and then I moved." });
-    await addJob(here.site.db, dana.id, { from: "2025-03", to: "2025-06", place: "A clinic" }, NOW);
+    await addTo(here.site.db, dana.id, "work", { from: "2025-03", to: "2025-06", place: "A clinic" }, NOW);
     await dana.save("work", { gapNote: "I looked after a parent, and then I moved." });
     await dana.sign();
     const [{ workspaceId }] = await dana.signed();

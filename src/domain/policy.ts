@@ -53,7 +53,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
-export const RULES_VERSION = "2026-12-23.4";
+export const RULES_VERSION = "2026-12-23.7";
 
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
@@ -87,6 +87,12 @@ export const DECLARED: Record<string, string> = {
   felony: "a felony conviction",
   work_limits: "a limit on doing the work",
   illegal_drugs: "current illegal drug use",
+};
+
+/** The same for an organization. */
+export const DECLARED_BY_ORGANIZATION: Record<string, string> = {
+  agency_action: "action by an agency or an accreditor",
+  barred_people: "a conviction, or a ban from a federal program",
 };
 
 const PSV: Citation = {
@@ -369,16 +375,33 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "facility_application",
     title: "Signed application and ownership",
-    asks: "Signed by an officer, naming everyone who owns 5% or more.",
+    asks: "Signed by an officer, naming everyone who owns 5% or more, and saying what agencies have done about it before.",
     track: "organization",
     per: "subject",
     shape: "statement",
     documents: ["ownership"],
-    fields: ["legal_name", "attestation_date", "owner"],
+    fields: ["legal_name", "attestation_date", ...Object.keys(DECLARED_BY_ORGANIZATION), "owner"],
     source: null,
     maxAgeDays: 180,
     monthly: false,
-    rules: [{ text: "A documented process for every contracted provider. The 5% line is this plan's choice.", cite: "42 CFR 422.204(b)", strength: "Plan choice" }],
+    rules: [
+      { text: "A documented process for every contracted provider. The 5% line is this plan's choice, and the one Medicare uses.", cite: "42 CFR 422.204(b), CMS-855A sections 5 and 6", strength: "Plan choice" },
+      { text: "The same questions about sanctions and convictions that Medicare asks a facility.", cite: "CMS-855A section 3", strength: "Plan choice" },
+    ],
+  },
+  {
+    id: "facility_identity",
+    title: "NPI number of the organization",
+    asks: "The number belongs to this organization. It identifies it. It does not prove that it is licensed.",
+    track: "organization",
+    per: "subject",
+    shape: "identity",
+    documents: ["ownership"],
+    fields: ["npi"],
+    source: from("nppes"),
+    maxAgeDays: 120,
+    monthly: false,
+    rules: [{ text: "Match every record to the right organization before relying on it.", cite: "Plan procedure", strength: "Plan choice" }],
   },
   {
     id: "facility_license",
@@ -506,6 +529,17 @@ export const REQUIREMENTS: Requirement[] = [
 export const HOSPITAL = "Hospital";
 /** Not a facility: federal rules ask the plan to review each of its people (42 CFR 422.204(b)(2)). */
 export const MEDICAL_GROUP = "Medical group";
+export const isGroup = (subject: Subject) => subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP;
+
+/** The kinds that can apply on this site, and what the choice is called. The state health department licenses the first five. */
+export const FACILITY_TYPES: Record<string, string> = {
+  [HOSPITAL]: "Hospital",
+  "Home health agency": "Home health agency",
+  "Skilled nursing facility": "Skilled nursing facility",
+  "Surgery center": "Surgery center",
+  Hospice: "Hospice",
+  [MEDICAL_GROUP]: "Medical group or clinic",
+};
 
 export const isFor = (requirement: Requirement, subject: Subject) =>
   requirement.track === subject.kind && !(requirement.facilitiesOnly && subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP);
@@ -550,6 +584,9 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   not_disclosed: ["for_committee"],
   disclosed: ["for_committee"],
   declared: ["for_committee"],
+  changed: ["explained", "for_committee"],
+  taken_back: ["for_committee"],
+  owner_gone: ["explained", "for_committee"],
   claims_history: ["for_committee"],
   possible_match: ["not_the_same_person", "same_person"],
   license_exemption: ["accepted_alternative", "for_committee"],
@@ -565,6 +602,8 @@ export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   not_disclosed: "An action the application left out.",
   disclosed: "An action the applicant reports and no board shows.",
   declared: "Action against a license, lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",
+  taken_back: "An answer that was yes on a form before this one, and is a no now.",
+  owner_gone: "An owner who does not own part of the facility any more, according to its form.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
   tort_cover: "Federal tort cover in place of a policy.",

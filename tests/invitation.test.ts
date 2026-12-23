@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { EMPTY, STEPS, isDone, sampleAnswers, type Answers } from "@/domain/application";
+import { EMPTY, PERSON_STEPS, isDone, sampleAnswers, type Answers } from "@/domain/application";
 import { addDays } from "@/domain/dates";
 import { ago, messageFor, partOf, standing, type Invitation, type Part } from "@/domain/invitation";
 
@@ -31,12 +31,12 @@ describe("how far someone is", () => {
 
   it("follows the application from the first step to the signature", () => {
     expect(partOf(EMPTY, TODAY)).toBe("npi");
-    expect((["npi", "you", "place", "work"] as const).map((step) => partOf(without(STEPS.find((s) => s.id === step)!.fields), TODAY))).toEqual(["npi", "you", "place", "work"]);
+    expect((["npi", "you", "place", "work"] as const).map((step) => partOf(without(PERSON_STEPS.find((s) => s.id === step)!.fields), TODAY))).toEqual(["npi", "you", "place", "work"]);
     expect(partOf(full, TODAY)).toBe("sign");
   });
 
   it("never tells one yes-or-no question from another", () => {
-    const personal = STEPS.filter((step) => !["npi", "you", "place", "work"].includes(step.id));
+    const personal = PERSON_STEPS.filter((step) => !["npi", "you", "place", "work"].includes(step.id));
     expect(personal.length).toBeGreaterThan(5);
     for (const step of personal) {
       const answers = without(step.fields);

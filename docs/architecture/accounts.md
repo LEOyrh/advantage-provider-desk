@@ -47,6 +47,7 @@ The code has no way around the sign-in. A back door for demonstrations would be 
 | Wrong guesses at one account | 10 in any 15 minutes | Enough for a person, too few for a program |
 | Tries from one address | 50 in any 15 minutes | An office shares an address |
 | Wrong guesses in a row | 100, then only a new password helps | NIST's limit |
+| Passwords entered to sign something | 20 a day for each account | Each one is a line that nobody can delete, so nobody should be able to write them without end |
 | Emails to one person | 3 of a kind in an hour | Nobody can use the site to fill an inbox |
 | Emails asked for from one address | 10 of a kind in a day | One person cannot use up the day for everyone |
 | Links and password emails in total | 60 a day, then no new sign-ups. 75, then none at all | The free email plan stops at 100, and [notices have 15 of their own](notifications.md#limits). People with an account can still get in when sign-ups are full |
@@ -86,7 +87,7 @@ The code in a link comes after a `#`. A browser keeps that part to itself, so a 
 | `account_event` | What happened and when, with marks in place of the email and address | Not decided yet |
 | `outbox` | Which of three emails you were sent, and when. No address, no text | Until the account goes |
 | `application_draft` | Your answers so far, and what the NPI registry said | Until you sign, or the account goes |
-| `signed_application` | What you signed, and the file on your desk | Until the account goes. A real plan has to keep it |
+| `signed_application` | What you signed, each time, and the files on your desk | Until the account goes. A real plan has to keep it |
 | `invitation_progress` | If the plan invited you: which part you are at, and the day you moved on | Until the account goes. That you were invited stays |
 
 Anyone can delete their account from the account page, with their password. The name, email, password, answers and desk go at once. The log stays, because someone who broke in should not be able to erase it by deleting the account.

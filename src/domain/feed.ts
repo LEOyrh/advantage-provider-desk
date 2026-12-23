@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Membership } from "@/db/load";
 import { longDate } from "./dates";
-import { evaluate, namedAtWork, stillRuledOut, type Line } from "./evaluate";
+import { evaluate, namedAtWork, sawSale, stillRuledOut, type Line } from "./evaluate";
 import { sha256 } from "./hash";
 import type { Moment } from "./notices";
-import { MEDICAL_GROUP, SOURCE_NAMES, licensingBoard } from "./policy";
+import { SOURCE_NAMES, isGroup, licensingBoard } from "./policy";
 import { has, later, presenceAt, without, type Closed, type Host } from "./presence";
 import { reachedOn, type Known, type RosterLine } from "./roster";
 import { confirmedIn, lapseOf, namedSince, type Confirmed } from "./stops";
@@ -80,7 +80,6 @@ export const momentOf = (file: CaseFile, today: string): Moment => ({ file, stat
 
 /** The lists that say nobody may pay this provider. An excluded owner is another matter, see below. */
 const NO_PAY = ["exclusion", "preclusion", "opt_out", "facility_exclusion", "facility_preclusion"];
-const isGroup = (subject: Subject) => subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP;
 
 interface About {
   today: string;
@@ -95,9 +94,10 @@ interface About {
 
 /** What was confirmed about a provider and still counts, the days on which the rest of it ended, and all the days on a list. */
 function confirmedAbout(files: CaseFile[], atWork: Confirmed[]) {
-  const approvals = files.flatMap(({ decision }) => (decision?.outcome === "approved" ? [decision.decidedOn] : [])).sort();
-  /** Only an approval from a later day ends it. */
-  const endOf = (found: Confirmed) => approvals.find((day) => day > found.on);
+  const approvals = files.flatMap((file) => (file.decision?.outcome === "approved" ? [{ file, day: file.decision.decidedOn }] : [])).sort((a, b) => a.day.localeCompare(b.day));
+  const sold = (file: CaseFile, { requirementId, target }: Confirmed) => requirementId === "owner_exclusion" && target !== null && sawSale(file, target);
+  /** Only an approval from a later day ends it. For an owner one from the same day does too, if somebody had seen proof there that they sold. */
+  const endOf = (found: Confirmed) => approvals.find(({ file, day }) => day > found.on || (day === found.on && sold(file, found)))?.day;
   const onFile = files.flatMap(confirmedIn);
   const lists = [...onFile.filter((one) => NO_PAY.includes(one.requirementId)), ...atWork];
   const owners = onFile.filter((one) => one.requirementId === "owner_exclusion");

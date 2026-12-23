@@ -5,8 +5,7 @@ import { redirect } from "next/navigation";
 import { SignForm } from "@/components/apply-form";
 import { getDb } from "@/db/client";
 import { dayIn } from "@/domain/dates";
-import { STATEMENT, formOf, openStep } from "@/domain/application";
-import { printForm } from "@/domain/form";
+import { aboutWhom, openStep, printed, statementFor } from "@/domain/application";
 import { loadDraft, shownMark } from "@/server/applications";
 import { trialPassword } from "@/server/accounts";
 import { currentAccount, getDesk } from "@/server/desk";
@@ -20,14 +19,16 @@ export default async function Sign() {
   const { answers, started } = await loadDraft(await getDb(), account.id);
   if (!started) redirect("/apply");
   if (openStep(answers, dayIn(new Date()))) redirect("/apply/check");
-  const page = <div className="px-4 py-4 font-mono text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap">{printForm(formOf(answers, null))}</div>;
+  const statement = statementFor(answers);
+  const { name, signer } = aboutWhom(answers);
+  const page = <div className="px-4 py-4 font-mono text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap">{printed(answers, null)}</div>;
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
       <section className="sheet p-6 sm:p-8">
-        <h1>Sign your application</h1>
+        <h1>Sign {answers.applicant === "organization" ? `for ${name}` : "your application"}</h1>
         <div className="mt-6">
-          <SignForm action={signApplication} shown={shownMark(answers)} agrees={STATEMENT.agrees} signer={answers.name} password={trialPassword((await getDesk()).secret, account)}>
-            <p className="border-l-4 border-ink pl-4">{STATEMENT.says}</p>
+          <SignForm action={signApplication} shown={shownMark(answers)} agrees={statement.agrees} signer={signer} password={trialPassword((await getDesk()).secret, account)}>
+            <p className="border-l-4 border-ink pl-4">{statement.says}</p>
           </SignForm>
         </div>
         <p className="mt-6 border-t border-line pt-5 text-soft">

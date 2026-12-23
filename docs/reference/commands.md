@@ -64,7 +64,7 @@ Asks for one or more things in a single message.
 |---|---|
 | Who | Coordinator |
 | Writes | An `applicant_request` for each line, due in 14 days |
-| Refused when | One was already asked for, is not something the applicant can send, or comes from the Data Bank |
+| Refused when | One was already asked for, is not something the applicant can send, or comes from the Data Bank. The monthly check opened the file, so the provider has no page for it |
 
 ### sendDocument
 
@@ -85,6 +85,56 @@ The applicant explains something in their own words.
 | Who | The applicant on that file |
 | Writes | A `document` that points to the request |
 | Refused when | Nobody asked, or it was already sent. The line needs a document, and a letter cannot take its place. It has fewer than 30 characters or more than 2,000 |
+
+### sendPaper
+
+Sends one paper of somebody who applied on this site. Nobody can send a real one here, so [the app makes it up](../product/applying.md#papers), right or with a mistake in it.
+
+| | |
+|---|---|
+| Who | The applicant on that file |
+| Writes | A `document`, as an answer to the request if there is one |
+| Refused when | The file does not wait for it. The NPI number can belong to somebody real, or the file is one of the samples. The file is decided |
+
+### sendAll
+
+Sends a good copy of everything that is still missing.
+
+| | |
+|---|---|
+| Who | The applicant on that file |
+| Writes | A `document` for each |
+| Refused when | Nothing is missing, or the app has no paper for it. The file is decided |
+
+### readPapers
+
+Has the AI read every paper on the file that nobody has read. The page calls it by itself when papers arrive.
+
+| | |
+|---|---|
+| Who | The applicant on that file, or a coordinator |
+| Writes | A `reading` for each value, with the model and the version of its instructions |
+| Refused when | Everything is read. The AI does not answer, or [the limit](../architecture/security.md) is reached. Then a person reads the paper. The file is decided |
+
+### applyAgain
+
+Opens a new file after a no, or after their place in the network has ended. The papers come along, and so does what a source said that was wrong on any file since the last yes. Nothing else that anybody checked or reviewed does. [How it works](../product/applying.md#applying-again).
+
+| | |
+|---|---|
+| Who | The applicant on that file |
+| Writes | A `credential_case` that follows the old one, a `person` for its applicant, the `document` rows and what was read from them, a `reading` for each new answer, a `source_check` with `copy_of` for what was wrong, and a `signed_application` when they have an account |
+| Refused when | The file is open, or there is a newer application. It is a full review of a person, which does not ask about earlier jobs. They are in the network. Another file about them is open. An answer is missing, or something has changed and they do not say what. The application or what the plan has about them changed after the page was opened. The box is not ticked, or the name is not theirs. They, or this account, have sent five applications |
+
+### signReview
+
+Signs the [full review](../product/reviews.md) that the monthly check has opened.
+
+| | |
+|---|---|
+| Who | The provider on that file |
+| Writes | The signed form as a `document`, a `reading` for each answer, and a `signed_application` when they have an account |
+| Refused when | It is not a full review, or it is signed already and a decision can still rest on that signature. An answer is missing, or something has changed and they do not say what. What the plan has about them changed after the page was opened. The box is not ticked, or the name is not theirs |
 
 ### askColleague
 
@@ -205,13 +255,13 @@ Turns a note down, or stops one that is in use.
 
 ### runMonthly
 
-Asks the monthly lists and boards about every active provider.
+Asks the monthly lists and boards about every active provider, and opens the [full reviews](../product/reviews.md#when-it-opens) that are due.
 
 | | |
 |---|---|
 | Who | Coordinator, compliance |
-| Writes | A `monitoring_run`, new checks on open files, and new files where there is none |
-| Refused when | It already ran today |
+| Writes | A `monitoring_run`, new checks on open files, and new files where there is none. For a full review also a `person` for the provider, their papers from last time and a request to sign |
+| Refused when | It already ran today, or the desk is full |
 
 It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
 
@@ -283,6 +333,8 @@ Only in the demo: turns the stand-in for claims off and on.
 | `corrected` | Reading by hand |
 | `reviewed`, `settled` | Reviewing and settling. The reason is left out when it is about a Data Bank result |
 | `asked_applicant`, `sent` | Requests, and the documents and letters that answer them |
+| `read` | The AI reading papers. The app writes it, with the model |
+| `received`, `applied_again` | An application that arrives, and the old file it follows |
 | `asked_colleague`, `colleague_answered`, `question_taken_back` | A question to a colleague. The words are left out when it is about a Data Bank result |
 | `opened_restricted` | Opening a Data Bank result |
 | `decided` | A decision |

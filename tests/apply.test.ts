@@ -2,8 +2,8 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { STATEMENT, STEPS, sampleAnswers, type StepId } from "@/domain/application";
-import { QUESTIONS } from "@/domain/form";
+import { ORGANIZATION_STATEMENT, ORGANIZATION_STEPS, PERSON_STEPS, STATEMENT, STEPS, sampleAnswers, sampleOrganization, stepsFor, type StepId } from "@/domain/application";
+import { FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS } from "@/domain/form";
 import { dayIn } from "@/domain/dates";
 import { loadDraft, loadSigned, shownMark } from "@/server/applications";
 import { createWorkspace } from "@/server/workspace";
@@ -80,10 +80,13 @@ const page = async (path: keyof typeof PAGES, params: Record<string, string> = {
 const step = (name: string) => page("[step]/", { step: name });
 const save = (fields: Record<string, string>) => actions.saveAnswers(null, form(fields));
 const addJob = (fields: Record<string, string>) => save({ step: "work", add: "job", ...fields });
-const useDoctor = () => expect(actions.useMadeUpDoctor()).rejects.toThrow("went to /apply/check");
+const asDoctor = () => expect(actions.useMadeUp(form({ as: "person" }))).rejects.toThrow("went to /apply/check");
+const asHospital = () => expect(actions.useMadeUp(form({ as: "organization" }))).rejects.toThrow("went to /apply/check");
+/** Fills in everything for the one who is asked this. */
+const fillInFor = (name: string) => (ORGANIZATION_STEPS.some((s) => s.id === name) ? asHospital() : asDoctor());
 const signForm = async (change: Record<string, string> = {}) => {
   const now = await answers();
-  return form({ typedName: now.name, password: PASSWORD, agreed: "yes", shown: shownMark(now), ...change });
+  return form({ typedName: now.applicant === "organization" ? now.officer : now.name, password: PASSWORD, agreed: "yes", shown: shownMark(now), ...change });
 };
 
 describe("without an account", () => {
@@ -94,7 +97,7 @@ describe("without an account", () => {
     expect(html).toContain('href="/sign-up"');
     expect(html).toContain("This is a prototype, not a real plan.");
     expect(html).toContain("Look around without an account");
-    expect(html).toContain(`Answer ${STEPS.length} short parts`);
+    expect(html).toContain(`A clinician has ${PERSON_STEPS.length} of them, and an organization ${ORGANIZATION_STEPS.length}.`);
     expect(html).not.toContain("made-up doctor</button>");
   });
   it.each(["check/", "sign/"] as const)("asks to sign in before %s", async (path) => await expect(page(path)).rejects.toThrow("went to /sign-in?note=ended"));
@@ -103,7 +106,7 @@ describe("without an account", () => {
     await expect(page("sent/[id]/", { id: "x" })).rejects.toThrow("went to /sign-in?note=ended");
   });
   it("accepts nothing", async () => {
-    const calls = [save({ step: "npi", npi: "1990000300" }), addJob({}), actions.removeJob(form({})), actions.useMadeUpDoctor(), actions.signApplication(null, form({})), actions.openFile(form({}))];
+    const calls = [save({ step: "npi", npi: "1990000300" }), addJob({}), actions.removeItem(form({})), actions.useMadeUp(form({})), actions.startAs(form({ as: "organization" })), actions.signApplication(null, form({})), actions.openFile(form({}))];
     for (const call of calls) await expect(call).rejects.toThrow("went to /sign-in?note=ended");
   });
   it("is closed while accounts are", async () => {
@@ -155,7 +158,7 @@ describe("filling it in", () => {
       expect((await answers()).jobs).toHaveLength(jobs.length + 1);
       await expect(save({ step: "work", place: "Half a job", to: "board" })).rejects.toThrow("went to /apply/board");
       expect((await answers()).jobs).toHaveLength(jobs.length + 1);
-      await expect(actions.removeJob(form({ job: "2008-03 to 2009-04 at On the way" }))).rejects.toThrow("went to /apply/work");
+      await expect(actions.removeItem(form({ step: "work", item: "2008-03 to 2009-04 at On the way" }))).rejects.toThrow("went to /apply/work");
     });
     it("keeps a yes without its sentence, and asks for the sentence later", async () => {
       await expect(save({ step: "limits", limits: "yes", limitsNote: "", to: "npi" })).rejects.toThrow("went to /apply/npi");
@@ -169,7 +172,7 @@ describe("filling it in", () => {
     await expect(addJob({ place: "Another", fromMonth: "01", fromYear: "2016", toMonth: "04", toYear: "2019" })).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toEqual([{ from: "2019-05", to: "present", place: "A clinic" }, { from: "2016-01", to: "2019-04", place: "Another" }]);
     expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", part: "to", text: "Choose the month and write the year it ended, or say you still work there." }] });
-    await expect(actions.removeJob(form({ job: "2016-01 to 2019-04 at Another" }))).rejects.toThrow("went to /apply/work");
+    await expect(actions.removeItem(form({ step: "work", item: "2016-01 to 2019-04 at Another" }))).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toHaveLength(1);
   });
   it("adds a job that was typed, whichever button was pressed", async () => {
@@ -200,14 +203,16 @@ describe("filling it in", () => {
 });
 
 describe("the questions on the screen", () => {
-  beforeEach(useDoctor);
+  beforeEach(asDoctor);
 
   it.each(STEPS.map((s) => s.id))("%s has a heading, a form, the answer so far and a way back", async (name) => {
+    await fillInFor(name);
+    const steps = stepsFor(await answers()).map((s) => s.id as StepId);
     const html = await step(name);
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain(`<input type="hidden" name="step" value="${name}"/>`);
     expect(html).toContain('aria-current="step"');
-    const back = STEPS[STEPS.findIndex((s) => s.id === name) - 1]?.id ?? "start";
+    const back = steps[steps.indexOf(name) - 1] ?? "start";
     expect(html).toMatch(new RegExp(`<form id="part"[^>]*>`));
     const [away] = /<button [^>]*>Back</.exec(html)!;
     for (const part of ['type="submit"', 'form="part"', 'name="to"', `value="${back}"`]) expect(away).toContain(part);
@@ -215,14 +220,15 @@ describe("the questions on the screen", () => {
     expect(/<button (?!type="button")[^>]*>/.exec(html.slice(html.indexOf('<form id="part"')))![0]).not.toContain('name="to"');
     expect(html.indexOf('<form id="part"')).toBeLessThan(html.indexOf('name="to"'));
     const ways = [...html.matchAll(/<button [^>]*name="to"[^>]*>/g)].filter(([tag]) => tag.includes('form="part"')).map(([tag]) => / value="(\w+)"/.exec(tag)![1]);
-    expect(ways).toEqual(expect.arrayContaining([...STEPS.map((s) => s.id).filter((other) => other !== name), "check"]));
-    expect(ways.filter((way) => way === name)).toEqual([]);
+    // Every other part of this application, and none of the other one.
+    expect(new Set(ways)).toEqual(new Set([back, ...steps.filter((other) => other !== name), "check"]));
     for (const [, inputId] of html.matchAll(/<(?:input|textarea) (?:id="([^"]+)")/g)) expect(html).toContain(`for="${inputId}"`);
   });
 
-  it.each(QUESTIONS.map((q) => q.answer))("asks about %s in the words that get signed", async (answer) => {
+  it.each([...QUESTIONS, ...FACILITY_QUESTIONS].map((q) => q.answer))("asks about %s in the words that get signed", async (answer) => {
     const { id: name } = STEPS.find((s) => (s.fields as readonly string[]).includes(answer))!;
-    const text = QUESTIONS.find((q) => q.answer === answer)!.text;
+    await fillInFor(name);
+    const text = [...QUESTIONS, ...FACILITY_QUESTIONS].find((q) => q.answer === answer)!.text;
     expect(await step(name)).toContain(`<h1>${text}</h1>`);
     const check = await page("check/");
     expect(check).toContain(text);
@@ -236,7 +242,8 @@ describe("the questions on the screen", () => {
     expect(buttons[0]).toBe(buttons[1]);
   });
 
-  it.each(STEPS.filter((s) => QUESTIONS.some((q) => q.answer === s.fields[0])).map((s) => [s.id, s.fields[0]]))("sends yes for Yes and no for No in %s", async (name, answer) => {
+  it.each(STEPS.filter((s) => [...QUESTIONS, ...FACILITY_QUESTIONS].some((q) => q.answer === s.fields[0])).map((s) => [s.id, s.fields[0]]))("sends yes for Yes and no for No in %s", async (name, answer) => {
+    await fillInFor(name);
     const sent = [...(await step(name)).matchAll(/<button ([^>]*)>(Yes|No)</g)].map(([, tag, word]) => [/ name="(\w+)"/.exec(tag)![1], / value="(\w+)"/.exec(tag)![1], word].join(" "));
     expect(sent).toEqual([`${answer} yes Yes`, `${answer} no No`]);
   });
@@ -279,13 +286,13 @@ describe("the questions on the screen", () => {
     expect(await page("check/")).toContain("Something is still open: Illegal drugs.");
     expect(await page("check/")).not.toContain('href="/apply/sign"');
     await expect(page("sign/")).rejects.toThrow("went to /apply/check");
-    expect(await page("")).toContain("10 of 11 parts are done.");
+    expect(await page("")).toContain("10 of 11 parts for Robin Ashby are done.");
   });
 });
 
 describe("signing and after", () => {
   it("shows the statement and the whole form that gets signed", async () => {
-    await useDoctor();
+    await asDoctor();
     const html = await page("sign/");
     expect(html).toContain(STATEMENT.says);
     expect(html).toContain(STATEMENT.agrees);
@@ -296,14 +303,14 @@ describe("signing and after", () => {
 
   it("fills in the password only for someone who looks around", async () => {
     const field = (html: string) => /<input[^>]*name="password"[^>]*>/.exec(html)![0];
-    await useDoctor();
+    await asDoctor();
     const own = await page("sign/");
     expect(field(own)).not.toContain("value=");
     expect(own).not.toContain("only looking around");
     const guest = site.visitor();
     await guest.tryOut();
     browser.visitor = guest;
-    await useDoctor();
+    await asDoctor();
     const html = await page("sign/");
     const password = trialPassword(SECRET, (await guest.who())!)!;
     expect(field(html)).toContain(`value="${password}"`);
@@ -313,7 +320,7 @@ describe("signing and after", () => {
   });
 
   it("says what is wrong and keeps the answers", async () => {
-    await useDoctor();
+    await asDoctor();
     expect(await actions.signApplication(null, await signForm({ agreed: "" }))).toMatchObject({ ok: false, error: expect.stringContaining("Tick the box") });
     expect(await actions.signApplication(null, await signForm({ shown: "x" }))).toMatchObject({ ok: false });
     expect(await loadSigned(site.db, id)).toEqual([]);
@@ -324,7 +331,7 @@ describe("signing and after", () => {
     let workspaceId: string;
     beforeAll(async () => {
       browser.visitor = dana;
-      await useDoctor();
+      await asDoctor();
       await expect(actions.signApplication(null, await signForm())).rejects.toThrow("went to /apply/sent/application-");
       [{ caseId, workspaceId }] = await loadSigned(site.db, id);
     });
@@ -397,7 +404,7 @@ describe("signing and after", () => {
       expect(await frame()).not.toContain("Back to your application");
     });
 
-    it("shows the applicant their own words, and no sample to send", async () => {
+    it("shows the applicant their own words, and what the plan asked for", async () => {
       await expect(actions.openFile(form({ application: caseId, as: "plan" }))).rejects.toThrow();
       const asked = form({ caseId, message: "Please send a copy of your license." });
       asked.append("line", `license:${caseId}-place`);
@@ -406,7 +413,7 @@ describe("signing and after", () => {
       const { default: Case } = await import("@/app/(desk)/cases/[id]/page");
       const html = renderToStaticMarkup(await Case({ params: Promise.resolve({ id: caseId }), searchParams: Promise.resolve({}) }));
       expect(html).toContain("Please send a copy of your license.");
-      expect(html).toContain("You will be able to send it here.");
+      expect(html).toContain("Send a good copy");
       expect(html).toContain("Filled in and signed on this site.");
       expect(html).not.toMatch(/Send the sample document|Sample\. Made up/);
     });
@@ -414,7 +421,71 @@ describe("signing and after", () => {
 });
 
 it("has something to say for every step", async () => {
-  await useDoctor();
-  const titles = await Promise.all(STEPS.map(async ({ id: name }: { id: StepId }) => /<h1>([^<]+)/.exec(await step(name))![1]));
-  expect(new Set(titles).size).toBe(STEPS.length);
+  const titles = new Set<string>();
+  for (const { id: name } of STEPS) {
+    await fillInFor(name);
+    titles.add(/<h1>([^<]+)/.exec(await step(name))![1]);
+  }
+  expect(titles.size).toBe(STEPS.length);
+});
+
+describe("an organization", () => {
+  beforeEach(async () => {
+    browser.visitor = sam;
+    id = (await sam.who())!.id;
+    await site.db.query("delete from credentialing.application_draft where account_id = $1", [id]);
+  });
+
+  it("is the other of two ways to start, and both keep what was typed", async () => {
+    const start = await page("");
+    expect(start).toContain("I am a doctor or a nurse practitioner");
+    expect(start).toContain("I sign for an organization");
+    await expect(actions.startAs(form({ as: "organization" }))).rejects.toThrow("went to /apply/number");
+    await expect(save({ step: "number", orgNpi: "1990 000 359" })).rejects.toThrow("went to /apply/organization");
+    await expect(actions.startAs(form({ as: "person" }))).rejects.toThrow("went to /apply/npi");
+    await expect(save({ step: "npi", npi: "1990000300" })).rejects.toThrow("went to /apply/you");
+    await expect(actions.startAs(form({ as: "organization" }))).rejects.toThrow("went to /apply/organization");
+    expect(await answers()).toMatchObject({ applicant: "organization", orgNpi: "1990000359", npi: "1990000300" });
+    expect(await page("")).toContain("Apply for yourself instead");
+  });
+
+  it("is not asked what is for a person, and the other way round", async () => {
+    await asHospital();
+    await expect(step("felony")).rejects.toThrow("went to /apply");
+    expect(await page("check/")).not.toContain("Hospital privileges");
+    await asDoctor();
+    await expect(step("owners")).rejects.toThrow("went to /apply");
+  });
+
+  it("fills in its places and owners one at a time, and takes them off again", async () => {
+    await asHospital();
+    const html = await step("owners");
+    expect(html).toMatch(/<input[^>]*name="noOwners"[^>]*checked=""/);
+    await expect(save({ step: "owners", add: "owner", ownerName: "Delia Farrow", ownerShare: "60 %" })).rejects.toThrow("went to /apply/owners");
+    expect(await answers()).toMatchObject({ noOwners: "", owners: [{ name: "Delia Farrow", share: "60" }] });
+    expect(await step("owners")).toContain("Delia Farrow, 60%");
+    expect(await save({ step: "owners", add: "owner", ownerName: "A cousin", ownerShare: "3" })).toEqual({ problems: [{ field: "owners", part: "ownerShare", text: "Leave out anyone with less than 5%." }] });
+    await expect(actions.removeItem(form({ step: "owners", item: "Delia Farrow, 60%" }))).rejects.toThrow("went to /apply/owners");
+    expect(await save({ step: "owners" })).toMatchObject({ problems: [{ field: "owners", text: expect.stringContaining("tick that nobody does") }] });
+    await expect(save({ step: "sites", add: "site", siteName: "North clinic", siteCity: "Prague" })).rejects.toThrow("went to /apply/sites");
+    await expect(actions.removeItem(form({ step: "sites", item: "North clinic, Prague, Oklahoma" }))).rejects.toThrow("went to /apply/sites");
+    expect((await answers()).sites).toHaveLength(2);
+    await expect(save({ step: "owners", noOwners: "yes" })).rejects.toThrow("went to /apply/check");
+  });
+
+  it("is signed by the officer it names, and gets a receipt about the organization", async () => {
+    await asHospital();
+    const shown = await page("sign/");
+    expect(shown).toContain(ORGANIZATION_STATEMENT.says);
+    expect(shown).not.toContain(STATEMENT.says);
+    expect(shown).toContain(NOBODY_OWNS);
+    const { orgName, officer } = sampleOrganization();
+    expect(await actions.signApplication(null, await signForm({ typedName: orgName }))).toMatchObject({ ok: false, error: `Type your name as it is on the application: ${officer}.` });
+    await expect(actions.signApplication(null, await signForm())).rejects.toThrow("went to /apply/sent/application-");
+    const [{ caseId }] = await loadSigned(site.db, id);
+    const receipt = await page("sent/[id]/", { id: caseId });
+    expect(receipt).toContain(orgName);
+    expect(receipt).toContain(`Signed by ${officer}`);
+    expect(await page("")).toContain(`<strong>${orgName}</strong>, signed by ${officer}`);
+  });
 });

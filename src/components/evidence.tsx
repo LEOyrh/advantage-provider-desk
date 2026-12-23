@@ -1,14 +1,15 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
-import { askSources, review } from "@/app/actions";
+import { askSources, readPapers, review } from "@/app/actions";
 import type { AuditEvent } from "@/db/load";
 import { longDate, monthName } from "@/domain/dates";
-import { LINE_STATES, OUTCOME_NAMES, lineName } from "@/domain/describe";
+import { LINE_STATES, OUTCOME_NAMES, WRONG_BEFORE, comesUpAgain, lineName } from "@/domain/describe";
 import { unread, type Finding, type Line } from "@/domain/evaluate";
 import { label, usable } from "@/domain/fields";
 import { SOURCE_NAMES } from "@/domain/policy";
 import type { CaseFile, Person, SourceAnswer } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
+import { unreadPapers } from "@/server/papers";
 import { REVIEWERS, putRight, waysOut } from "@/domain/remedy";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
@@ -56,6 +57,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         {line.findings.map((finding) => (
           <Problem key={finding.fingerprint} finding={finding} name={name} reads={!requirement.restricted || REVIEWERS.includes(person.role)} />
         ))}
+        {!line.needed && <p className="max-w-[62ch] text-soft">They say that they do without this now. The line is here because of what the source said about it.</p>}
         <Questions file={file} line={line} person={person} open={open} name={name} />
         {failed && <Remedy file={file} line={line} people={people} person={person} works={works} name={name} />}
         {(failed || putRight(file, line, name).length > 0) && <Story line={line} events={events} name={name} />}
@@ -77,6 +79,12 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
               <p className="text-soft">
                 {document.title}, received {longDate(document.receivedOn)}
               </p>
+              {works && unreadPapers(file).includes(document) && (
+                <div className="mt-3">
+                  <p className="mb-2 max-w-[62ch]">Nobody has read this yet. The AI did not answer when it arrived.</p>
+                  <ActionForm action={readPapers} fields={{ caseId }} submit="Have the AI read it" busy="Reading" />
+                </div>
+              )}
               <table className="mt-3 w-full text-left">
                 <thead className="sr-only">
                   <tr>
@@ -125,8 +133,9 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
               ) : line.check ? (
                 <Said line={line} name={name} />
               ) : (
-                <p className="text-soft">{line.state === "check" ? "Not asked yet." : "Not asked yet. The document side comes first."}</p>
+                <p className="text-soft">{`Not asked yet.${line.state === "check" ? "" : " The document side comes first."}`}</p>
               )}
+              {comesUpAgain(line) && <p className="mt-1 text-soft">{WRONG_BEFORE}</p>}
             </div>
             {works && !failed && canAsk(line) && (
               <div className="mt-4">

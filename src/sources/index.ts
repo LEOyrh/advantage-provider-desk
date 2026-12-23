@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { couldBeReal } from "@/domain/application";
+import { person } from "@/domain/names";
 import type { SourceAnswer, SourceId, Subject } from "@/domain/types";
+import { madeUpPaper, nothingPrepared } from "@/seed/made-up";
 import { ALL_PAPERS, CASES } from "@/seed/world";
 
 /**
@@ -15,6 +18,8 @@ export interface Question {
   subject: Subject;
   /** A location, an owner or someone on the roster, when the question is about one. */
   target: string | null;
+  /** What the file calls them, for an owner that only the form names. */
+  name?: string;
   /** How many times this has been asked before. */
   attempt: number;
   on: string;
@@ -23,6 +28,8 @@ export interface Question {
 export type Reply = { outcome: "answered"; answer: SourceAnswer } | { outcome: "down" };
 
 export function ask(question: Question): Reply {
+  // Nothing may be made up about a real person. Whoever calls this has made sure already, and this is the last chance to.
+  if ([question.subject.npi, question.target ?? ""].some(couldBeReal)) return { outcome: "down" };
   const special = SPECIAL[`${question.subject.id}/${question.source}`]?.(question);
   return special ?? { outcome: "answered", answer: ordinaryAnswer(question) };
 }
@@ -68,7 +75,7 @@ const SPECIAL: Record<string, (question: Question) => Reply | null> = {
           answer: {
             found: true,
             name: "Lena Hartwell",
-            number: "OK-DEMO-18093",
+            number: "OK-DEMO-00078",
             status: "Suspended",
             detail: "Emergency suspension on December 15, 2026, while the board investigates prescribing.",
           },
@@ -96,27 +103,27 @@ const EXCLUDED: NonNullable<SourceAnswer["matches"]> = [
   { name: "Carla Dunmore", since: "2024-03-20", text: "Listed in Oklahoma, a nurse, excluded in 2024 when her license was revoked." },
 ];
 
-function onExclusionList({ requirementId, subject, target }: Question): SourceAnswer {
+function onExclusionList({ requirementId, subject, target, name: called }: Question): SourceAnswer {
   const people = subject.kind === "organization" ? [...subject.owners, ...subject.staff] : [];
-  // An owner that only the form names is not in the profile yet, and has the name as an id.
-  const name = ["owner_exclusion", "staff_exclusion"].includes(requirementId) ? (people.find((one) => one.id === target)?.name ?? target!.replaceAll("-", " ")) : subject.name;
-  const matches = EXCLUDED.filter((one) => one.name.toLowerCase() === name.toLowerCase());
+  // An owner that only the form names is not in the profile yet.
+  const name = ["owner_exclusion", "staff_exclusion"].includes(requirementId) ? (people.find((one) => one.id === target)?.name ?? called ?? "") : subject.name;
+  const matches = EXCLUDED.filter((one) => person(one.name) === person(name));
   return matches.length > 0 ? { found: true, matches } : { found: false };
 }
 
 const LISTS: SourceId[] = ["cms_preclusion", "cms_opt_out", "sam"];
 
 function ordinaryAnswer(question: Question): SourceAnswer {
-  const { source, requirementId, subject, target } = question;
+  const { source, requirementId, subject, target, on } = question;
   if (source === "oig_exclusions") return onExclusionList(question);
   if (LISTS.includes(source)) return { found: false };
   if (requirementId === "discipline" || requirementId === "claims_history") return { found: true, name: subject.name, actions: [] };
   if (requirementId === "performance") {
     return { found: true, name: subject.name, detail: "Two member complaints since the last review, both about waiting times and both closed. No appeals. Quality measures at or above the plan average." };
   }
-  if (requirementId === "identity") return { found: true, name: subject.name, number: subject.npi, status: "Active" };
+  if (requirementId === "identity" || requirementId === "facility_identity") return { found: true, name: subject.name, number: subject.npi, status: "Active" };
 
-  const truth = paperFor(source, requirementId, subject.id, target)?.truth;
+  const truth = (nothingPrepared(subject) ? madeUpPaper(subject, requirementId, target, "right", on)?.paper : paperFor(source, requirementId, subject.id, target))?.truth;
   const text = (field: string) => (typeof truth?.[field] === "string" ? (truth[field] as string) : undefined);
   return {
     found: true,

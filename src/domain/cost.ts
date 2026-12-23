@@ -34,7 +34,7 @@ export const YEARS_BETWEEN_REVIEWS = 3;
 /** Above this many tokens in one request, Haiku costs five times as much. */
 export const HAIKU_LONG_REQUEST = 100_000;
 
-/** Dollars per million tokens in Google's cloud, kept in the United States. Read December 22, 2026. */
+/** Dollars per million tokens on Amazon Bedrock, kept in the United States. Google's cloud charges the same. Read December 23, 2026. */
 export const MODELS = {
   "Claude Haiku 5.5": { in: 0.11, out: 0.55 },
   "Claude Sonnet 5.6": { in: 2.2, out: 11 },

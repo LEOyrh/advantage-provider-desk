@@ -6,9 +6,9 @@ import { RosterTable } from "@/components/roster";
 import { ClaimsState, ListingForm, PlaceForm, StatusName, inDirectory } from "@/components/feed";
 import { loadFiles, loadLastChanges, loadListings, loadMemberships, loadPlaces, loadRoster, loadRuns, loadSubjects } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
-import { REASON_NAMES, fullName, nextSteps, what } from "@/domain/describe";
+import { fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
-import { MEDICAL_GROUP } from "@/domain/policy";
+import { isGroup } from "@/domain/policy";
 import { noteLook } from "@/server/access";
 import { loadColleagues } from "@/server/colleagues";
 import { mayMendFeed } from "@/server/feed-commands";
@@ -42,7 +42,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   await noteLook(session, "opened", files.at(-1)?.record.id ?? null, `Opened the profile of ${subject.name}, NPI ${subject.npi}.`);
   const watched = runs.flatMap((run) => run.results.filter((r) => r.providerId === id).map((r) => ({ ...r, ranOn: run.ranOn })));
 
-  const isGroup = subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP;
+  const group = isGroup(subject);
   const facts: [string, string][] = [
     ["NPI", subject.npi],
     ...(subject.kind === "practitioner"
@@ -53,7 +53,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
         ] as [string, string][])
       : ([["Type", subject.facilityType]] as [string, string][])),
     ["Status", membership?.status === "active" ? `In network since ${longDate(membership.since)}` : membership ? `Left on ${longDate(membership.endedOn!)}` : "Not in the network"],
-    ...(membership?.status === "active" && membership.nextReviewOn ? ([[isGroup ? "Next contract review" : "Next full review", longDate(membership.nextReviewOn)]] as [string, string][]) : []),
+    ...(membership?.status === "active" && membership.nextReviewOn ? ([[group ? "Next contract review" : "Next full review", longDate(membership.nextReviewOn)]] as [string, string][]) : []),
   ];
 
   return (
@@ -99,7 +99,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
             <details className="mt-3">
               <summary>Change what members see</summary>
               <div className="mt-4 space-y-6">
-                {!isGroup && <ListingForm subject={subject} listing={listings.get(id)} />}
+                {!group && <ListingForm subject={subject} listing={listings.get(id)} />}
                 {told.map(({ entry }) => (
                   <div key={entry.place.id}>
                     <h3>{entry.place.name}</h3>
@@ -156,7 +156,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
               {subject.owners.map((o) => (
                 <li key={o.id} className="border-t-2 border-ink pt-2">
                   <h3>{o.name}</h3>
-                  <p className="text-soft">Owns {o.share}%</p>
+                  <p className="text-soft">{o.share > 0 ? `Owns ${o.share}%` : "Says they have sold. Checked every month until somebody has seen proof."}</p>
                 </li>
               ))}
             </ul>
@@ -166,14 +166,14 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
           <h2>Files</h2>
           {files.length === 0 && (
             <p className="mt-2 text-soft">
-              {isGroup ? "None. A medical group has a contract, and its people have the files." : "Approved before this system. The old file is on paper."}
+              {group ? "None. A medical group has a contract, and its people have the files." : "Approved before this system. The old file is on paper."}
             </p>
           )}
           <ul className="mt-3 space-y-3">
             {files.map((file) => (
               <li key={file.record.id}>
                 <Link href={`/cases/${file.record.id}`} className="font-bold">
-                  {REASON_NAMES[file.record.reason]}, {longDate(file.record.receivedOn)}
+                  {reasonOf(file.record)}, {longDate(file.record.receivedOn)}
                 </Link>
                 <span className="block text-soft">{nextSteps(evaluate(file, dayIn(now))).join(". ")}</span>
               </li>

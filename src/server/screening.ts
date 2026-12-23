@@ -4,6 +4,7 @@ import type { Db } from "@/db/client";
 import { loadFiles, loadMemberships, loadPeople, loadSubjects, type MonitoringResult } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
+import { couldBeReal } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
 import { isNews, sayHit, sortAnswers, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
 import type { CaseFile, Person, SourceCheck, Subject } from "@/domain/types";
@@ -99,9 +100,11 @@ async function screen(tx: Db, ctx: Context, { subjects, files, memberships, peop
   return questions.length > 0 ? takeIn(tx, ctx, { subject, files, questions, people, because }) : null;
 }
 
-/** After a new list. Returns what to say about it. */
+/** After a new list. Returns what to say about it. The exclusion list is made up, so nobody at a real place is asked about. */
 export async function screenNew(tx: Db, ctx: Context, organizationId: string, npis: string[]): Promise<string | null> {
-  const result = await screen(tx, ctx, await loadAll(tx, ctx.workspaceId), organizationId, new Set(npis), "a new roster");
+  const all = await loadAll(tx, ctx.workspaceId);
+  if (couldBeReal(all.subjects.get(organizationId)!.npi)) return "Nobody on it was looked up. The number of this organization can be a real one, and the exclusion list in this demo is made up.";
+  const result = await screen(tx, ctx, all, organizationId, new Set(npis), "a new roster");
   if (!result) return null;
   if (result.hits.length > 0) return `Look at this now: ${result.hits.join(" ")}`;
   return result.asked === 1 ? "The person we looked up is not on the exclusion list." : `We looked up ${result.asked} people, and none of them is on the exclusion list.`;

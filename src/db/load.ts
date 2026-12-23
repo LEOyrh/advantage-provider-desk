@@ -50,7 +50,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
                     and (f.id = c.id and starts_with(r.finding_id, 'staff_exclusion:' || p.npi || '/') or f.provider_id = p.id and starts_with(r.finding_id, 'exclusion/'))
                 )) order by s.seq)
                 from ${S}.source_check s join ${S}.credential_case c on c.workspace_id = $1 and c.id = s.case_id join ${S}.provider o on o.workspace_id = $1 and o.id = c.provider_id
-                where s.workspace_id = $1 and s.requirement_id = 'staff_exclusion' and s.target = p.npi and s.answer -> 'found' = 'true'
+                where s.workspace_id = $1 and s.requirement_id = 'staff_exclusion' and s.copy_of is null and s.target = p.npi and s.answer -> 'found' = 'true'
               ) end as "namedAtWork"
        from ${S}.provider p where workspace_id = $1`,
       [ws],
@@ -118,8 +118,8 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   const where = "where workspace_id = $1 and ($2::text is null or case_id = $2::text)";
   const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, escalations, decisions] = await Promise.all([
     loadSubjects(db, ws),
-    db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string }>(
-      `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo"
+    db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string; follows: string | null; dueOn: string | null }>(
+      `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo", follows, due_on::text as "dueOn"
        from ${S}.credential_case where workspace_id = $1 and ($2::text is null or id = $2::text) order by received_on, id`,
       only,
     ),
@@ -131,8 +131,8 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       `select case_id as "caseId", id, document_id as "documentId", field, value, quote, read_by as "readBy", reader, grounded from ${S}.reading ${where} order by seq`,
       only,
     ),
-    db.query<SourceCheck & { caseId: string }>(
-      `select case_id as "caseId", id, requirement_id as "requirementId", target, source, outcome, answer, checked_on::text as "checkedOn", method, reference, checked_by as "checkedBy"
+    db.query<Omit<SourceCheck, "copyOf"> & { caseId: string; copyOf: string | null }>(
+      `select case_id as "caseId", id, requirement_id as "requirementId", target, source, outcome, answer, checked_on::text as "checkedOn", method, reference, checked_by as "checkedBy", copy_of as "copyOf"
        from ${S}.source_check ${where} order by seq`,
       only,
     ),
@@ -146,7 +146,9 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       only,
     ),
     db.query<ApplicantRequest & { caseId: string }>(
-      `select case_id as "caseId", id, requirement_id as "requirementId", target, message, sent_by as "sentBy", sent_on::text as "sentOn", due_on::text as "dueOn" from ${S}.applicant_request ${where} order by seq`,
+      `select case_id as "caseId", id, requirement_id as "requirementId", target, message, sent_by as "sentBy", sent_on::text as "sentOn", due_on::text as "dueOn", about,
+              (select e.ended_on::text from ${S}.request_end e where e.workspace_id = r.workspace_id and e.request_id = r.id) as "endedOn"
+       from ${S}.applicant_request r ${where} order by seq`,
       only,
     ),
     db.query<Escalation & { caseId: string }>(
@@ -157,7 +159,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       only,
     ),
     db.query<Decision & { caseId: string }>(
-      `select case_id as "caseId", outcome, route, decided_by as "decidedBy", decided_on::text as "decidedOn", reason, grounds, review_in_months as "reviewInMonths",
+      `select case_id as "caseId", seq::int as seq, outcome, route, decided_by as "decidedBy", decided_on::text as "decidedOn", reason, grounds, review_in_months as "reviewInMonths",
               votes_for as "votesFor", votes_against as "votesAgainst", fairness_reviewer as "fairnessReviewer", evidence, evidence_hash as "evidenceHash"
        from ${S}.decision ${where}`,
       only,
@@ -167,7 +169,8 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   const by = {
     documents: group<CaseDocument, "caseId">(documents, "caseId"),
     readings: group<Reading, "caseId">(readings, "caseId"),
-    checks: group<SourceCheck, "caseId">(checks, "caseId"),
+    // Only on a copy. What was signed before there were any has no such word in it.
+    checks: group<SourceCheck, "caseId">(checks.map(({ copyOf, ...check }) => ({ ...check, ...(copyOf && { copyOf }) })), "caseId"),
     reviews: group<LineReview, "caseId">(reviews, "caseId"),
     resolutions: group<Resolution, "caseId">(resolutions, "caseId"),
     requests: group<ApplicantRequest, "caseId">(requests, "caseId"),
@@ -179,7 +182,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
     // A decided file keeps the profile it was decided on. The provider's own profile can change after that.
     const subject = decision?.evidence.record?.subject ?? subjects.get(c.providerId)!;
     return {
-      record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject },
+      record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject, ...(c.follows && { follows: c.follows }), ...(c.dueOn && { dueOn: c.dueOn }) },
       documents: by.documents.get(c.id) ?? [],
       readings: by.readings.get(c.id) ?? [],
       checks: by.checks.get(c.id) ?? [],
@@ -264,6 +267,8 @@ export interface MonitoringResult {
   /** Hits a person already cleared, so nobody has to clear them again each month. */
   knownHits: string[];
   caseId: string | null;
+  /** The full review that was opened with this run. */
+  reviewId?: string;
 }
 
 export interface MonitoringRun {

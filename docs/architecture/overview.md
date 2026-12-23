@@ -52,7 +52,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 | Piece | Today | Could become | What changes |
 |---|---|---|---|
 | Who is asking | A menu, in the demo | [Accounts](accounts.md), or the plan's sign-in | [session.ts](../../src/server/session.ts) |
-| Reading | A recorded run for the sample files, [live for scans](reading.md#scans-and-handwriting) | Live for every document, with other models | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
+| Reading | A recorded run for the sample files. Live for [scans](reading.md#scans-and-handwriting), and for papers on a file that somebody opened here | Live for every document, with other models | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
 | A source | Simulated answers | An API, a monthly file, a vendor, or a person | One adapter behind [ask](../../src/sources/index.ts) |
 | Claims | A stand-in with tables of its own | The plan's claims system | [claims.ts](../../src/payer/claims.ts) |
 | Database | Neon | Any hosted Postgres | A connection string |

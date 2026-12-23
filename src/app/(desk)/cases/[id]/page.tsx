@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Fragment } from "react";
 import { askSources } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { ApplicantView } from "@/components/applicant";
@@ -15,13 +16,19 @@ import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadChanges, loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { canCheckFairness, cannotDecide } from "@/domain/decide";
-import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
+import { LINE_STATES, due, fullName, lineName, reasonOf, routeWords, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { waitsFor } from "@/domain/remedy";
+import { reviewStatement, waitsForSignature } from "@/domain/review";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
 import { noteLook } from "@/server/access";
+import { trialPassword } from "@/server/accounts";
+import { membershipOf, otherFiles, whyNotAgain } from "@/server/again";
+import { formOn, startOf } from "@/server/carry";
+import { againMark, reviewMark } from "@/server/sign-review";
+import { currentAccount, getDesk } from "@/server/desk";
 import { loadToldAbout } from "@/server/notices";
 import { getSession } from "@/server/session";
 
@@ -41,7 +48,31 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   await noteLook(session, "opened", id, "Opened the file.");
   const today = dayIn(now);
   const state = evaluate(file, today);
-  if (person.role === "applicant") return <ApplicantView file={file} state={state} owned={owned} />;
+  const others = await otherFiles(db, workspaceId, file.record);
+  if (person.role === "applicant") {
+    const member = await membershipOf(db, workspaceId, file.record.subject.id);
+    const waits = waitsForSignature(file, state);
+    const start = file.decision || waits ? await startOf(db, workspaceId, file) : null;
+    const account = owned ? await currentAccount() : null;
+    const next = others.find((one) => one.follows === id);
+    const { subject, dueOn } = file.record;
+    const password = account ? trialPassword((await getDesk()).secret, account) : ("not asked" as const);
+    const { says, agrees } = reviewStatement(subject.kind === "organization", formOn(file) !== null);
+    return (
+      <ApplicantView
+        file={file}
+        state={state}
+        owned={owned}
+        since={{ endedOn: member?.endedOn ?? null, appliedAgainOn: next?.receivedOn ?? null }}
+        again={
+          start && whyNotAgain(file, start.files, member) === null
+            ? { known: start.known, before: start.before, today, signer: person.name, shown: againMark(start.known, start.before), password }
+            : null
+        }
+        review={start && dueOn && waits ? { known: start.known, before: start.before, dueOn, today, signer: subject.name, says, agrees, shown: reviewMark(start.known, start.before), password } : null}
+      />
+    );
+  }
 
   const { subject, reason, receivedOn } = file.record;
   const chosen = state.lines.find((line) => line.id === query.line) ?? state.lines.find((line) => line.escalation?.to === person.id) ?? state.lines.find((line) => needs(person, line)) ?? state.lines[0];
@@ -56,7 +87,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   return (
     <>
       <p className="text-soft">
-        {REASON_NAMES[reason]}, {reason === "monitoring" ? "opened" : "received"} {longDate(receivedOn)}
+        {reasonOf(file.record)}, {reason === "monitoring" || waitsForSignature(file, state) ? "opened" : "received"} {longDate(receivedOn)}
       </p>
       <h1 className="mt-1">
         <Link href={`/network/${subject.id}`} className="text-ink no-underline hover:underline">
@@ -66,6 +97,22 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       <p className="mt-1 text-lg text-soft">
         {what(subject)} at {subject.locations.map((l) => l.name).join(" and ")}
       </p>
+
+      {others.length > 0 && (
+        <p className="mt-2">
+          Also about them:{" "}
+          {others.map((one, i) => (
+            <Fragment key={one.id}>
+              {i > 0 && ", "}
+              <Link href={`/cases/${one.id}`}>
+                {reasonOf(one).toLowerCase()} of {longDate(one.receivedOn)}
+              </Link>{" "}
+              ({one.outcome ? `${one.outcome} ${longDate(one.decidedOn!)}` : "open"})
+            </Fragment>
+          ))}
+          .
+        </p>
+      )}
 
       <Standing state={state} />
       {decides && refusal === null && (
@@ -119,6 +166,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
                 chair={person.role === "committee_chair"}
                 monitoring={reason === "monitoring"}
                 barred={state.barred[0] ?? null}
+                unfinished={state.unfinished ? longDate(file.record.dueOn!) : null}
                 reviewers={people.filter((p) => canCheckFairness(p, person, worked)).map(({ id, name }) => ({ id, name }))}
                 signer={person.name}
               />
@@ -155,7 +203,6 @@ const waitingText = (state: Evaluation) =>
 
 function Standing({ state }: { state: Evaluation }) {
   if (state.stage === "decided") return null;
-  const reasons = state.routeReasons;
   return (
     <div className="mt-5 flex flex-wrap gap-x-12 gap-y-4 border-y border-line py-4">
       {state.barred.length > 0 && (
@@ -174,7 +221,7 @@ function Standing({ state }: { state: Evaluation }) {
       )}
       <div className="max-w-[60ch]">
         <p className="font-bold">{state.route === "committee" ? "Goes to the committee" : "Goes to the medical director"}</p>
-        <p className="text-soft">{reasons.length > 0 ? reasons.join(" ") : `Nothing on this file calls for the committee${state.stage === "ready" ? "" : " so far"}.`}</p>
+        <p className="text-soft">{routeWords(state)}</p>
       </div>
       {state.goodUntil && (
         <div className="max-w-[36ch]">

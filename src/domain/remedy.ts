@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { canStillDecline } from "./decide";
-import { openRequest, peopleWhoWorkedOn, unread, type Line } from "./evaluate";
+import { awaitedOn, hasKind, isAbout, onlyTheirs, peopleWhoWorkedOn, unread, wasAskedFor, type Finding, type Line } from "./evaluate";
 import { isList, label } from "./fields";
 import { SOURCE_NAMES, TRIES } from "./policy";
-import type { CaseFile, FindingKind, Person, Role } from "./types";
+import type { ApplicantRequest, CaseDocument, CaseFile, FindingKind, Person, Role } from "./types";
 
 /**
  * What to do when a line fails, one step after the other, and how a line that failed got fixed. Everything is worked
@@ -21,23 +21,55 @@ export interface Step {
   note: string | null;
 }
 
-export const isWaiting = (file: CaseFile, line: Line) => openRequest(file, line.requirement.id, line.target) !== null;
+const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "changed", "taken_back", "owner_gone", "mismatch", "low_cover"];
 
-const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "mismatch", "low_cover"];
+/** The monthly check opens a file about somebody who has not applied for anything. It has no page for them, so a question on it would reach nobody. */
+export const hasPage = (file: CaseFile) => file.record.reason !== "monitoring";
 
-/** A letter helps where the rules let a person weigh what it says. It never takes the place of a document. */
-export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && line.findings.some((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
+const toExplain = (line: Line) => line.findings.filter((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
+/**
+ * They wrote a letter about this. One from another file answered a question on that file. And one from before the last
+ * paper on the line says nothing about that paper, as when they sign once more and report something else.
+ */
+const isExplained = (file: CaseFile, line: Line, f: Finding) => {
+  const at = (paper: CaseDocument) => file.documents.findIndex((d) => d.id === paper.id);
+  return line.letters.some((letter) => {
+    const request = file.requests.find((r) => r.id === letter.requestId);
+    return request !== undefined && isAbout(request, f) && line.documents.every((paper) => at(paper) < at(letter));
+  });
+};
 
 /**
- * Missing papers, papers nobody can read, and problems the applicant can explain. One request at a time for each line:
- * if what they send is not enough, ask again. Never a Data Bank result, which stays with the reviewers.
+ * What a request on this line is about if it is sent now: what they can explain, a copy nobody can read, or what only they
+ * can send. A question about a name is not one about the paper next to it, which the plan may have and not have read.
+ */
+export function questionOn(file: CaseFile, line: Line): Finding[] {
+  const open = line.findings.filter((f) => !f.resolution);
+  if (line.state === "settle") return toExplain(line).filter((f) => !isExplained(file, line, f));
+  return line.state === "read" ? open.filter((f) => f.kind === "unreadable") : onlyTheirs(line);
+}
+
+/** They were asked for all of this already. Once something else goes wrong, they can be asked again. */
+export const isWaiting = (file: CaseFile, line: Line) => wasAskedFor(awaitedOn(file, line), questionOn(file, line));
+
+/** A letter helps where the rules let a person weigh what it says. It never takes the place of a document. */
+export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && toExplain(line).length > 0;
+
+/** They were asked to explain something. They can also do that on a day on which it does not show, as when an answer is too old. */
+export const takesLetter = ({ about }: ApplicantRequest, line: Line) => (about ? about.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) : canExplain(line));
+
+/**
+ * Missing papers, papers nobody can read, and problems the applicant can explain and has not explained yet. One request at
+ * a time for each line: if a paper they send is not enough, ask again. Never a Data Bank result, which stays with the
+ * reviewers.
  */
 export const canRequest = (line: Line, file: CaseFile) =>
+  hasPage(file) &&
   !line.requirement.restricted &&
   !isWaiting(file, line) &&
   (line.state === "ask_applicant" ||
     line.state === "read" ||
-    (line.state === "settle" && line.letters.length === 0 && canExplain(line)));
+    (line.state === "settle" && questionOn(file, line).length > 0));
 
 /** Any open line, one question at a time. */
 export const canAskColleague = (line: Line) => !["done", "barred"].includes(line.state) && line.escalation === null;
@@ -89,7 +121,7 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
     if (isDone) done.add(way);
   };
   const source = line.source && SOURCE_NAMES[line.source];
-  const request = openRequest(file, line.requirement.id, line.target);
+  const request = isWaiting(file, line) ? awaitedOn(file, line) : null;
   const waits = request && `Asked. Waiting for an answer by ${longDate(request.dueOn)}.`;
 
   if (open.some((f) => f.kind === "unreadable")) {
@@ -108,8 +140,10 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
       add("repeat", open.some((f) => f.kind === "hands_differ") ? "Look again, because the two checks differ" : "Someone else does the same, without seeing the first answer");
     }
   } else if (open.length > 0) {
-    if (canExplain(line)) add("ask_applicant", "Ask the applicant to explain", line.letters.length > 0 ? "They sent a letter." : waits, line.letters.length > 0);
-    add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number, and say what you found" : "Decide what it means, and say why");
+    const told = !request && toExplain(line).every((f) => isExplained(file, line, f));
+    if (hasPage(file) && canExplain(line)) add("ask_applicant", "Ask the applicant to explain", told ? "They sent a letter." : waits, told);
+    const nobodyIsAsked = hasPage(file) ? null : "The provider has no page for this file. Phone or write to them if you need their side of it.";
+    add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number, and say what you found" : "Decide what it means, and say why", nobodyIsAsked);
     const latest = line.tries.at(-1);
     if (line.source) add("ask_source", `Ask the ${source} again, if it may have changed`, latest?.outcome === "down" ? `It did not answer on ${longDate(latest.checkedOn)}. What it said on ${longDate(line.check!.checkedOn)} still counts.` : null);
   }
@@ -166,6 +200,7 @@ export function storyOf(line: Line, events: Logged[]): Beat[] {
     const says = check.method === "by_hand" ? (line.hidden ? "Checked by hand. How stays hidden until someone else has done the same check." : `Checked by hand. How: ${check.reference}`) : check.outcome === "down" ? `The ${source} did not answer.` : `The ${source} answered.`;
     return { seq: event?.seq ?? i - line.tries.length, at: event?.at ?? check.checkedOn, who: check.checkedBy ?? "system", says, went: check.outcome === "down" ? ("wrong" as const) : null };
   });
+  const earlier = line.earlier.map((check, i) => ({ seq: i - line.earlier.length - line.tries.length, at: check.checkedOn, who: check.checkedBy ?? "system", says: "Something was wrong here, on an earlier file that ended with a no.", went: "wrong" as const }));
   const papers = [...line.documents, ...line.letters].map((d) => `"${d.id}"`);
   const about = (event: Logged) => {
     const detail = inside(event);
@@ -173,5 +208,5 @@ export function storyOf(line: Line, events: Logged[]): Beat[] {
     return detail.includes(`"${line.id}"`) || detail.includes(`"${line.id}/`) || papers.some((id) => detail.includes(id));
   };
   const rest = events.filter(about).map((e) => ({ seq: e.seq, at: e.at, who: e.actor, says: e.summary, went: ["reviewed", "settled"].includes(e.action) ? ("right" as const) : null }));
-  return [...tries, ...rest].sort((a, b) => a.seq - b.seq).map(({ at, who, says, went }) => ({ at, who, says, went }));
+  return [...earlier, ...tries, ...rest].sort((a, b) => a.seq - b.seq).map(({ at, who, says, went }) => ({ at, who, says, went }));
 }

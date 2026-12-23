@@ -10,7 +10,7 @@ Everyone has a **Notices** button at the top of the page, with a number on it wh
 |---|---|---|
 | An application is signed | The applicant, and the coordinator who gets the file | Yes |
 | The plan asks for something | The applicant, with the list and the date | Yes |
-| The applicant sends it | The coordinator responsible for the file | |
+| The applicant sends it, or signs a review once more | The coordinator responsible for the file | |
 | A file is ready to be signed | Whoever can sign it: the committee chair, or the medical directors if the file is clean | |
 | A decision is signed | The applicant, and the coordinator responsible | Yes |
 | A deadline is five days away | Whoever has the next step: applicant, coordinator, or the people who can sign | Yes |
@@ -20,6 +20,8 @@ Everyone has a **Notices** button at the top of the page, with a number on it wh
 | The colleague answers | Whoever asked | |
 | The answer is late | The colleague, whoever asked, and compliance | Yes |
 | The monthly check or a new roster finds something | Compliance, the medical directors, and the coordinator responsible | Yes |
+| The monthly check opens a [full review](../product/reviews.md) | The provider, with the day to sign by, and the coordinator responsible | The provider |
+| A full review is due, and something they were asked for in time is missing | The committee chair, once | Yes |
 | Someone who was invited sends their application, or it is decided | Whoever invited them. [Never how it was decided](../product/recruiting.md#what-you-do-not-see) | |
 | A new roster has doctors who never applied | Everyone who recruits | |
 | Claims refuses a change, or has not answered three times | The coordinators | |

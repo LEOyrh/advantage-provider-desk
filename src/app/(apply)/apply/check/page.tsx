@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AllAnswers } from "@/components/answers";
 import { getDb } from "@/db/client";
 import { dayIn } from "@/domain/dates";
-import { STEPS, openStep } from "@/domain/application";
+import { STEPS, aboutWhom, openStep } from "@/domain/application";
 import { loadDraft } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
 
@@ -22,7 +22,7 @@ export default async function Check() {
     <div className="mx-auto max-w-3xl">
       <section className="sheet p-6 sm:p-8">
         <h1>Check your answers</h1>
-        <p className="mt-3 text-soft">This is everything you told us, and all we will send. Change what is not right.</p>
+        <p className="mt-3 text-soft">This is everything you told us{answers.applicant === "organization" && aboutWhom(answers).name && ` about ${aboutWhom(answers).name}`}, and all we will send. Change what is not right.</p>
         <AllAnswers answers={answers} today={today} />
         <div className="border-t-2 border-ink pt-6">
           {open ? (

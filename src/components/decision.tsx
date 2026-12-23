@@ -18,6 +18,8 @@ interface Props {
   monitoring: boolean;
   /** Why this file cannot be approved, if it cannot. */
   barred: string | null;
+  /** The day a full review was due that the provider did not finish. Then there is one thing left to decide. */
+  unfinished: string | null;
   reviewers: { id: string; name: string }[];
   signer: string;
 }
@@ -26,9 +28,9 @@ interface Props {
  * The form a medical director or committee chair signs. The server checks all of it again. The database checks who
  * signed, the vote, the grounds and the second reviewer once more.
  */
-export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring, barred, reviewers, signer }: Props) {
+export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring, barred, unfinished, reviewers, signer }: Props) {
   const [state, run, pending] = useActionState(decide, null);
-  const [outcome, setOutcome] = useState<"approved" | "declined" | "">(barred ? "declined" : "");
+  const [outcome, setOutcome] = useState<"approved" | "declined" | "">(barred || unfinished ? "declined" : "");
   const declining = outcome === "declined";
   const voting = committee || declining;
   return (
@@ -36,15 +38,21 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
       <input type="hidden" name="caseId" value={caseId} />
       <input type="hidden" name="fingerprint" value={fingerprint} />
       {barred && <p className="border-l-4 border-flag pl-3">This file cannot be approved. {barred}</p>}
+      {unfinished && (
+        <p className="border-l-4 border-wait pl-3">
+          This review was due {unfinished}, and what the provider was asked for in time never came. The committee can end their place in the network for that. If you would
+          rather wait, do nothing, and the file goes on as soon as it comes.
+        </p>
+      )}
 
       <fieldset className="flex flex-wrap gap-3">
         <legend className="sr-only">Approve or decline</legend>
         {(["approved", "declined"] as const).map((choice) => {
-          const off = (choice === "approved" && barred !== null) || (choice === "declined" && !chair);
+          const off = (choice === "approved" && (barred !== null || unfinished !== null)) || (choice === "declined" && !chair);
           return (
             <label key={choice} className={`sheet flex items-center gap-2 px-4 py-2.5 font-semibold ${off ? "opacity-50" : ""}`}>
               <input type="radio" name="outcome" value={choice} required disabled={off} checked={outcome === choice} onChange={() => setOutcome(choice)} />
-              {choice === "approved" ? "Approve" : "Decline"}
+              {choice === "approved" ? "Approve" : unfinished ? "End their place" : "Decline"}
             </label>
           );
         })}
@@ -74,11 +82,11 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
         <>
           <label className="block">
             <span className="label">What does it rest on?</span>
-            <select name="grounds" className="field" required defaultValue="">
+            <select name="grounds" className="field" required defaultValue={unfinished ? "unfinished" : ""}>
               <option value="" disabled>
                 Choose one
               </option>
-              {(Object.keys(GROUNDS_NAMES) as Grounds[]).map((g) => (
+              {(Object.keys(GROUNDS_NAMES) as Grounds[]).filter((g) => (g === "unfinished") === (unfinished !== null)).map((g) => (
                 <option key={g} value={g}>
                   {GROUNDS_NAMES[g]}
                 </option>

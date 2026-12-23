@@ -6,26 +6,27 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
-import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest, hasToStayOut } from "@/domain/remedy";
+import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
-import type { CaseFile, Escalation, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
+import type { CaseFile, Escalation, Organization, Outcome, Owner, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
-import { askRegistry, type RegistryReply } from "@/sources/registry";
+import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
 import { noteLook } from "./access";
 import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
 import { tellNews } from "./notices";
 import { holdFiles, holdOwner } from "./outbox";
+import { lastReview, openReviews } from "./reviews";
 import { screenWhereTheyWork, takeIn } from "./screening";
-import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
+import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
  * Everything a person can do. Each command checks the role, locks the file, evaluates it fresh, makes the change, writes
@@ -50,13 +51,14 @@ export function must<T>(value: T | null | undefined | false, message: string): a
   if (value === null || value === undefined || value === false) throw new Refused(message);
 }
 
-interface Desk {
+export interface Desk {
   tx: Db;
   ws: string;
   today: string;
   file: CaseFile;
   state: Evaluation;
-  log(action: string, summary: string, detail?: Row): Promise<void>;
+  /** `actor` is only for what the app did by itself. */
+  log(action: string, summary: string, detail?: Row, actor?: "system"): Promise<void>;
 }
 
 /** By now the change is undone, so the line about a refusal is written on its own. */
@@ -69,8 +71,6 @@ async function attempt(ctx: Context, tried: string, caseId: string | null, work:
     throw error;
   }
 }
-
-const FULL = `This desk has had ${LIMITS.changes} changes, and that is the most it can.`;
 
 type Change = Pick<Desk, "tx" | "log">;
 
@@ -125,9 +125,9 @@ export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[
         today,
         file,
         state,
-        log: async (action, summary, detail) => {
+        log: async (action, summary, detail, actor) => {
           logged += 1;
-          await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);
+          await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: actor ?? ctx.person.id, action, caseId, summary, detail })]);
         },
       });
       if (logged === 0) throw new Error("A change was made without a log line.");
@@ -156,7 +156,7 @@ export function noSsn(text: string): string {
   return clean;
 }
 
-function safeText(text: string, atLeast: number, what: string): string {
+export function safeText(text: string, atLeast: number, what: string): string {
   const clean = noSsn(text);
   // Counted the way the database counts, where one emoji is one character.
   must([...clean].length >= atLeast, `${what} needs a full sentence.`);
@@ -169,7 +169,7 @@ export const COORDINATOR: Role[] = ["coordinator"];
  * The other sources are simulated, and nothing may be made up about a real person. So a number that could belong to one
  * goes to the real registry and nowhere else. The registry is asked before the file is locked, because it can be slow.
  */
-async function askForReal(ctx: Context, caseId: string, lineId: string | null): Promise<RegistryReply | "too often" | null> {
+async function askForReal(ctx: Context, caseId: string, lineId: string | null): Promise<RegistryReply | OrganizationReply | "too often" | null> {
   if (!COORDINATOR.includes(ctx.person.role)) return null;
   const [row] = await ctx.db.query<{ npi: string }>(
     "select p.npi from credentialing.credential_case c join credentialing.provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id where c.workspace_id = $1 and c.id = $2",
@@ -180,7 +180,14 @@ async function askForReal(ctx: Context, caseId: string, lineId: string | null): 
   const line = evaluate(file, dayIn(ctx.now)).lines.find((l) => l.source === "nppes");
   const wanted = line && !file.decision && (lineId === null ? canAsk(line) : line.id === lineId && (canAsk(line) || canAskAgain(line)));
   if (!wanted) return null;
-  return (await mayAskRegistry(ctx.db, ctx.workspaceId)) ? askRegistry(row.npi) : "too often";
+  if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return "too often";
+  return file.record.subject.kind === "organization" ? askRegistryForOrganization(row.npi) : askRegistry(row.npi);
+}
+
+/** What the registry said, for the file. A number that belongs to the other kind of applicant is not a record of this one. */
+function answerOf(reply: RegistryReply | OrganizationReply): SourceAnswer | null {
+  if (reply.outcome === "answered") return reply.answer;
+  return reply.outcome === "down" ? null : { found: false, detail: `The registry has this number for ${reply.outcome === "person" ? "a person" : "an organization"}.` };
 }
 
 export const runChecks = async (ctx: Context, caseId: string, lineId: string | null) => {
@@ -196,7 +203,7 @@ export const runChecks = async (ctx: Context, caseId: string, lineId: string | n
     must(!real || registry, "The file changed just now, so nobody was asked. Try again.");
     const checks = lines.map((line): SourceCheck => {
       if (!real) return askSource(file, line, today, randomUUID(), ctx.person.id);
-      const answered = registry !== "too often" && registry?.outcome === "answered" ? registry.answer : null;
+      const answered = registry && registry !== "too often" ? answerOf(registry) : null;
       return { id: randomUUID(), requirementId: line.requirement.id, target: line.target, source: "nppes", outcome: answered ? "answered" : "down", answer: answered, checkedOn: today, method: "automatic", reference: null, checkedBy: ctx.person.id };
     });
     await insert(tx, "source_check", checks.map((check) => rows.checkRow(ws, caseId, check)));
@@ -346,6 +353,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
   onFile(ctx, "ask the applicant for something", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const lines = [...new Set(lineIds)].map((id) => lineOf(state, id));
+    must(hasPage(file), "The provider has no page for this file, so nobody would see it. Phone or write to them.");
     must(lines.length > 0, "Choose what to ask for.");
     must(lines.every((line) => canRequest(line, file)), "One of these was already asked for, or is not something the applicant can send.");
     const text = safeText(message, 15, "The message");
@@ -353,7 +361,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
     await insert(
       tx,
       "applicant_request",
-      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn })),
+      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn, about: questionOn(file, line).map(problemOf) })),
     );
     await log("asked_applicant", `Asked the applicant about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { lines: lines.map((line) => line.id), message: text, dueOn });
     return "Sent. The applicant can see it now.";
@@ -416,7 +424,7 @@ export const takeBackQuestion = (ctx: Context, caseId: string, escalationId: str
 export const sendDocument = (ctx: Context, caseId: string, requirementId: string, target: string | null) =>
   onFile(ctx, "send a document", caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
     openFile(file);
-    const request = openRequest(file, requirementId, target);
+    const request = requestFor(file, requirementId, target);
     must(request, "Nobody is waiting for this.");
     const held = CASES.find((c) => c.id === caseId)?.held.find((h) => h.requirementId === requirementId && h.target === target);
     must(held, "There is no sample document for this one.");
@@ -434,10 +442,11 @@ export const writeLetter = (ctx: Context, caseId: string, requirementId: string,
   onFile(ctx, "write a letter", caseId, ["applicant"], async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const request = openRequest(file, requirementId, target);
+    must(request || !requestFor(file, requirementId, target), "This question is not open any more, so nobody needs the letter.");
     must(request, "Nobody is waiting for this.");
     const line = state.lines.find((l) => l.requirement.id === requirementId && l.target === target);
     must(line, "This line is not part of the file.");
-    must(canExplain(line), "A letter cannot take the place of this document.");
+    must(takesLetter(request, line), "A letter cannot take the place of this document.");
     const body = safeText(text, 30, "Your letter");
     must(body.length <= 2000, "Keep the letter under 2,000 characters.");
     const id = `letter-${request.id}`;
@@ -451,6 +460,14 @@ export interface Signature extends DecisionInput {
   fingerprint: string;
 }
 
+async function keepOwners(tx: Db, ws: string, { id, owners }: Organization, now: Owner[]) {
+  const before = new Map(owners.map((o) => [o.id, o]));
+  const stays = new Set(now.map((o) => o.id));
+  for (const o of owners) if (!stays.has(o.id)) await tx.query("delete from credentialing.owner where workspace_id = $1 and provider_id = $2 and id = $3", [ws, id, o.id]);
+  for (const o of now) if (before.has(o.id) && before.get(o.id)!.share !== o.share) await tx.query("update credentialing.owner set share = $4 where workspace_id = $1 and provider_id = $2 and id = $3", [ws, id, o.id, o.share]);
+  await insert(tx, "owner", now.filter((o) => !before.has(o.id)).map((o) => ({ workspace_id: ws, provider_id: id, id: o.id, name: o.name, share: o.share })));
+}
+
 export const decide = (ctx: Context, caseId: string, input: Signature) =>
   onFile(ctx, "decide the file", caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
     const refusal = refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), await loadPeople(tx, ws));
@@ -462,6 +479,9 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     const evidence = evidenceRecord(file, state);
     const hash = evidenceHash(evidence);
     must(input.fingerprint === hash, "The evidence changed while you were looking. Reload the page and read it again.");
+    // From now on the profile has the owners and the shares of the signed form, and the monthly check asks about them.
+    // Everybody who comes in was checked with the rest. This comes first, because the database looks at it when it takes the decision.
+    if (approved && file.record.subject.kind === "organization") await keepOwners(tx, ws, file.record.subject, ownership(file));
     await insert(tx, "decision", [
       {
         workspace_id: ws,
@@ -491,10 +511,6 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
            set status = 'active', ended_on = null, since = case when m.status = 'ended' then excluded.since else m.since end, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
         [ws, providerId, today, addMonths(today, input.reviewInMonths!), why === "monitoring"],
       );
-      // Owners the form added were checked with the rest. From now on they are in the profile, and in the monthly check.
-      const known = subject.kind === "organization" ? subject.owners : [];
-      const added = ownersOf(file).filter((o) => !known.some((k) => k.id === o.id));
-      await insert(tx, "owner", added.map((o) => ({ workspace_id: ws, provider_id: providerId, id: o.id, name: o.name, share: o.share })));
     } else {
       await tx.query(
         "update credentialing.membership set status = 'ended', ended_on = $3::date where workspace_id = $1 and provider_id = $2 and status = 'active'",
@@ -539,6 +555,7 @@ export const runMonthly = (ctx: Context) =>
       const today = dayIn(ctx.now);
       await holdOwner(tx, ws);
       await holdFiles(tx, ws);
+      must(await mayChange(tx, ws), FULL);
       const [subjects, memberships, files, runs, people] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws), loadPeople(tx, ws)]);
       must(!runs.some((run) => run.ranOn === today), "This already ran today.");
 
@@ -546,14 +563,17 @@ export const runMonthly = (ctx: Context) =>
       for (const member of memberships.filter((m) => m.status === "active")) {
         const subject = subjects.get(member.providerId)!;
         const theirs = files.filter((f) => f.record.subject.id === subject.id);
-        const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1) ?? null;
+        const review = lastReview(theirs);
         results.push(await takeIn(tx, ctx, { subject, files, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "the monthly check" }));
       }
+
+      const reviews = await openReviews(tx, ctx);
+      for (const result of results) if (reviews.has(result.providerId)) result.reviewId = reviews.get(result.providerId);
 
       const questions = results.reduce((sum, r) => sum + r.asked, 0);
       const flagged = results.filter((r) => r.hits.length > 0).length;
       await insert(tx, "monitoring_run", [{ workspace_id: ws, id: randomUUID(), ran_on: today, ran_by: ctx.person.id, providers: results.length, questions, results }]);
-      const summary = `Asked ${questions} questions about ${results.length} providers. ${flagged === 0 ? "Nothing new." : `${flagged} ${flagged === 1 ? "needs" : "need"} a look.`}`;
+      const summary = `Asked ${questions} questions about ${results.length} providers. ${flagged === 0 ? "Nothing new." : `${flagged} ${flagged === 1 ? "needs" : "need"} a look.`}${reviews.size === 0 ? "" : ` Opened ${reviews.size} full ${reviews.size === 1 ? "review" : "reviews"}.`}`;
       await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action: "monitored", caseId: null, summary })]);
       await bringUpToDate(tx, ws, ctx.now);
       return summary;

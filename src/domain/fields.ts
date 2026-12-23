@@ -12,7 +12,7 @@ import type { Reading } from "./types";
 const FREE = {
   text: { fits: (v: string) => v.trim() !== "", hint: "Copy it from the document." },
   job: { fits: (v: string) => /^\d{4}-(0[1-9]|1[0-2]) to (\d{4}-(0[1-9]|1[0-2])|present) at \S/i.test(v), hint: "" },
-  owner: { fits: (v: string) => readOwner(v) !== null, hint: "" },
+  owner: { fits: (v: string) => readOwner(v) !== null || v.toLowerCase() === NOBODY, hint: "" },
 };
 
 /**
@@ -23,7 +23,7 @@ const FREE = {
 const INTRODUCED = {
   date: { all: (text: string) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on.", such: "October 31, 2027" },
   yes_no: { all: (text: string) => text.match(/\b(yes|no)\b/gi) ?? [], hint: "Answer yes or no, and copy the whole question with its answer.", such: "Yes" },
-  money: { all: (text: string) => text.match(/\d+(,\d{3})*/g) ?? [], hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on.", such: "$500,000" },
+  money: { all: (text: string) => (text.match(/\d+(,\d{3})*(\.\d+)?/g) ?? []).map((amount) => amount.replace(/\.0+$/, "")), hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on.", such: "$500,000" },
   state: { all: (text: string) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on.", such: "OK" },
 };
 
@@ -35,6 +35,9 @@ const ENDS = /expires|ends on|valid until|valid through|accredited through/i;
 const FIELDS: Record<string, Field> = {
   full_name: { label: "name", format: "text" },
   legal_name: { label: "legal name", format: "text" },
+  changes: { label: "what has changed", format: "text" },
+  owner_gone: { label: "former owner", format: "text" },
+  taken_back: { label: "question answered with yes before", format: "text" },
   attestation_date: { label: "signature date", format: "date", about: /date signed/i },
   discipline_disclosed: { label: "answer about discipline", format: "yes_no", about: /loss of the license\?/i },
   board_certified: { label: "answer about board certification", format: "yes_no", about: /certified by a specialty board\?/i },
@@ -43,6 +46,8 @@ const FIELDS: Record<string, Field> = {
   felony: { label: "answer about a felony", format: "yes_no", about: /convicted of a felony\?/i },
   work_limits: { label: "answer about doing the work safely", format: "yes_no", about: /without accommodation\?/i },
   illegal_drugs: { label: "answer about illegal drugs", format: "yes_no", about: /use illegal drugs now\?/i },
+  agency_action: { label: "answer about agencies", format: "yes_no", about: /end of an agreement\?/i },
+  barred_people: { label: "answer about convictions and bans", format: "yes_no", about: /barred from a federal health program\?/i },
   npi: { label: "NPI number", format: "text" },
   license_number: { label: "license number", format: "text", beside: /^license (no|number)$/i },
   license_state: { label: "state", format: "state", about: /state of/i },
@@ -128,6 +133,9 @@ export function valueIn(field: string, written: string): string | null {
 
 /** The one test every rule goes through: the words are on the page, and the value can be used. */
 export const usable = (reading: Reading) => reading.grounded && fits(reading.field, reading);
+
+/** What a form says that has no owner to name, such as that of a nonprofit. */
+export const NOBODY = "nobody";
 
 /** "Name, 35%" as a name and a share. */
 export function readOwner(value: string): { name: string; share: number } | null {

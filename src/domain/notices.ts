@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { daysBetween, longDate } from "./dates";
 import { cannotDecide } from "./decide";
-import { openRequest, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
+import { awaited, formsOn, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
 import { evidenceHash, evidenceRecord } from "./evidence";
 import { CLOCK, REQUIREMENTS, SOURCE_NAMES } from "./policy";
+import { waitsForSignature } from "./review";
 import type { ApplicantRequest, CaseFile, Person } from "./types";
 
 /**
@@ -26,6 +27,7 @@ export const EMAILED = {
   escalated: true,
   replied: false,
   second_look: false,
+  review: false,
   roster: false,
   feed: false,
 } as const;
@@ -71,15 +73,20 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   const tell = about(id, news);
   const added = <T extends { id: string }>(rows: T[], old: T[] = []) => rows.filter((row) => !old.some((o) => o.id === row.id));
 
-  if (!before) {
-    tell(applicant, "signed", id, "Your application is in. There is nothing else to do right now.");
+  const opened = !before && waitsForSignature(file, state);
+  if (opened) tell([assignedTo], "review", id, `The full review of ${subject.name} is open and waits for their signature. It has to be decided by ${longDate(file.record.dueOn!)}.`);
+  else if (!before) {
+    tell(applicant, "signed", id, "Your application is in. Your file shows what comes next.");
     tell([assignedTo], "signed", id, `${subject.name} sent an application. The file is yours.`);
   }
 
   const asked = added(file.requests, before?.file.requests);
-  if (asked.length > 0) tell(applicant, "asked", asked[0].id, `We need something from you by ${longDate(asked[0].dueOn)}: ${listed(asked)}.`);
+  if (opened) tell(applicant, "asked", asked[0].id, `It is time for your full review. Check what we have, answer the questions and sign by ${longDate(asked[0].dueOn)}.`);
+  else if (asked.length > 0) tell(applicant, "asked", asked[0].id, `We need something from you by ${longDate(asked[0].dueOn)}: ${listed(asked)}.`);
 
-  for (const document of added(file.documents, before?.file.documents).filter((d) => d.requestId !== null)) tell([assignedTo], "answered", document.id, `${subject.name} sent "${document.title}".`);
+  // Somebody can sign a review once more before anybody has asked them to.
+  const signed = before ? formsOn(file) : [];
+  for (const document of added(file.documents, before?.file.documents).filter((d) => d.requestId !== null || signed.includes(d))) tell([assignedTo], "answered", document.id, `${subject.name} sent "${document.title}".`);
 
   const name = (who: string) => people.find((p) => p.id === who)?.name ?? "A colleague";
   for (const e of added(file.escalations, before?.file.escalations)) tell([e.to], "escalated", e.id, `${name(e.askedBy)} has a question for you about ${subject.name}. Please answer by ${longDate(e.dueOn)}.`);
@@ -98,7 +105,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   const { decision } = file;
   if (decision && !before?.file.decision) {
     const by = people.find((p) => p.id === decision.decidedBy)!.name;
-    tell(applicant, "decided", id, "There is a decision on your application.");
+    tell(applicant, "decided", id, file.record.reason === "recredentialing" ? "There is a decision on your full review." : "There is a decision on your application.");
     tell([assignedTo], "decided", id, decision.outcome === "approved" ? `${by} approved ${subject.name}.` : `${by} declined ${subject.name}. The written notice is due within ${CLOCK.denialNotice} days.`);
   }
   return news;
@@ -123,6 +130,9 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
     tell(ready ? decidersOf(now, people) : [assignedTo], "deadline", `${clock.label} ${clock.dueOn}`, `${subject.name}: ${what} by ${longDate(clock.dueOn)}.`);
   }
 
+  if (state.unfinished)
+    tell(people.filter((p) => p.role === "committee_chair").map((p) => p.id), "deadline", `Unfinished ${file.record.dueOn}`, `${subject.name} did not finish the full review that was due ${longDate(file.record.dueOn!)}. The committee can end their place in the network.`);
+
   for (const e of file.escalations) {
     if (e.reply || e.dueOn > today) continue;
     tell([e.to], "deadline", `Answer ${e.id}`, `${subject.name}: a question is waiting for your answer. It was due ${longDate(e.dueOn)}.`);
@@ -130,7 +140,7 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
     if (e.dueOn < today) tell([...new Set([e.askedBy, ...people.filter((p) => p.role === "compliance").map((p) => p.id)])].filter((who) => who !== e.to), "deadline", `Late ${e.id}`, `${subject.name}: a question to ${people.find((p) => p.id === e.to)?.name} has had no answer since ${longDate(e.askedOn)}.`);
   }
 
-  const waiting = file.requests.filter((r) => openRequest(file, r.requirementId, r.target)?.id === r.id && daysBetween(today, r.dueOn) <= SOON);
+  const waiting = awaited(file, state).filter((r) => daysBetween(today, r.dueOn) <= SOON);
   for (const dueOn of new Set(waiting.map((r) => r.dueOn)))
     tell(applicantOf(now, people), "deadline", `Send ${dueOn}`, `Please send this by ${longDate(dueOn)}: ${listed(waiting.filter((r) => r.dueOn === dueOn))}.`);
   return news;

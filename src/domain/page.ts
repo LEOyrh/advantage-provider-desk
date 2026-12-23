@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { answersOn, fits, wordsBeside } from "./fields";
 import { isGrounded } from "./ground";
+import { wordsIn } from "./names";
 
 /**
  * Is a value that an AI read off a scan really on the page? A separate text reader, which knows nothing of the
@@ -25,7 +26,7 @@ export interface Said {
   box: Box | null;
 }
 
-const tokens = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const tokens = (text: string) => wordsIn(text.toLowerCase());
 const union = (boxes: Box[]): Box => [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
 
 interface Place {

@@ -16,7 +16,7 @@ state.clock;        // the next deadline
 
 ## A requirement is data
 
-Each of the 24 requirements is one entry in [policy.ts](../../src/domain/policy.ts). The Rules page in the app prints the same list, so what Compliance reads is what the system does.
+Each of the 25 requirements is one entry in [policy.ts](../../src/domain/policy.ts). The Rules page in the app prints the same list, so what Compliance reads is what the system does.
 
 | Field | What it says | For a state license |
 |---|---|---|
@@ -61,6 +61,8 @@ Early versions looked for bad answers. That let an answer through if it was bad 
 - What one person wrote down by hand is not an answer yet. A second person has to write down the same.
 - A source that is silent takes nothing back. What it said last holds until it is too old.
 - A name on a list, or an action of a board, stays a problem until a person has settled it. A later answer without it does not.
+- What a source said on an [earlier file](../product/applying.md#applying-again) can raise a problem, and never passes a line.
+- A "no" on a form takes a line away, unless a source has said that something is wrong there. If a drug registration was revoked, saying "I do without one" does not make that go away. What does go away is a name or a number on the old certificate that differs from the source, because nobody goes by that paper any more.
 
 ## Every problem is raised
 
@@ -78,6 +80,9 @@ A line can have several problems, and each is settled on its own. Clearing a spe
 | Licensed elsewhere, working at a tribal program | Accepted, or for the committee. The file goes to the committee either way |
 | Federal tort cover instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
 | Accreditation lapsed, recent survey on file | Accepted, or for the committee. The file goes to the committee either way |
+| Something has changed since last time | Explained, or for the committee |
+| An answer was yes on an earlier form, and is a no now | For the committee, which reads both |
+| An owner who says they have sold | Explained once somebody has seen proof, or for the committee |
 | Missing, unreadable, too old, source down | Only new evidence settles it |
 
 The list is `SETTLED_BY` in the policy. A command refuses any answer that is not on it.

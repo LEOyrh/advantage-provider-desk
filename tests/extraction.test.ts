@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { fits } from "@/domain/fields";
+import { itemProblems, jobText, ownerProblems } from "@/domain/application";
+import { fits, valueIn } from "@/domain/fields";
+import { jobLine, ownerLine } from "@/domain/form";
 import { datesIn, isGrounded } from "@/domain/ground";
 import { REQUIREMENTS } from "@/domain/policy";
 import { checkReadings, fieldsFor, userPrompt } from "@/extraction/extract";
@@ -28,9 +30,135 @@ describe("the quote check", () => {
     expect(isGrounded(page, { value: "Victor Stroud, 25%", quote: "2. Victor Stroud, 35%" })).toBe(false);
     expect(isGrounded(page, { value: "Victor Stroud, 35%", quote: "2. Victor Stroud, 35%" })).toBe(true);
   });
+  it("wants every word and number, however short", () => {
+    expect(isGrounded("Floor 34", { value: "12", quote: "Floor 34" })).toBe(false);
+    expect(isGrounded("Name: Al Marsh", { value: "Jo Marsh", quote: "Name: Al Marsh" })).toBe(false);
+    expect(isGrounded("Name: Jo Marsh", { value: "Jo Marsh", quote: "Name: Jo Marsh" })).toBe(true);
+  });
   it("does not take one digit out of a longer number", () => {
     expect(isGrounded("Limit $1,000,000", { value: "$1,000", quote: "Limit $1,000,000" })).toBe(false);
   });
+  it("does not put a number together from two places", () => {
+    const card = "Name: Robin Ashby 00300\nLicense No.  OK-DEMO-00301\nIssued 2024";
+    const all = card.slice(6);
+    expect(isGrounded(card, { value: "OK-DEMO-00300", quote: all })).toBe(false);
+    expect(isGrounded(card, { value: "OK DEMO 00300", quote: all })).toBe(false);
+    expect(isGrounded(card, { value: "OK-DEMO-00301", quote: all })).toBe(true);
+  });
+  it.each([
+    ["Victor Stroud, 12%", "1. Victor Stroud, 12.5%"],
+    ["Victor Stroud, 5%", "1. Victor Stroud, 5.75%"],
+    ["Victor Stroud, 25%", "1. Victor Stroud, 0.25%"],
+    ["12.25", "Lines 12, 25"],
+    ["$1,000", "Limit $1,000.50"],
+    ["12345", "License No. 12345-678"],
+    ["OK-DEMO-0030", "License No. OK-DEMO-0030-1."],
+    ["Delia Farrow, 35%", "1. Delia Farrow, 25% 2. Victor Stroud, 35%"],
+    ["Victor Stroud, 25%", "Delia Farrow, 25% Victor Stroud, 35%"],
+    ["Delia Farrow, 35%", "Delia Farrow\nVictor Stroud, 35%"],
+    ["Victor Stroud, 35%", "Stroud Holdings, 35%, and Victor Stroud, 20%"],
+    ["Delia Farrow, 20%", "35% Delia Farrow, 20% Victor Stroud"],
+    ["Delia Farrow, 20%", "35% Delia Farrow\n20% Victor Stroud"],
+    ["Victor Farrow, 35%", "Victor Stroud, 20% Delia Farrow, 35%"],
+    ["Victor Stroud, 100%", "Victor Stroud, 100 shares (20%)"],
+    ["Victor Stroud, 33%", "Victor Stroud, 33 1/3%"],
+    ["Victor Stroud, 35%", "Victor Stroud\nDelia Farrow\n35%"],
+    ["2015-01 to 2024-07 at Clinic A", "Clinic A 01/2015 - 03/2016\nClinic B 05/2021 - 07/2024"],
+    ["2015-01 to 2024-07 at Clinic A", "Clinic A 01/2015 - 03/2016; Clinic B 05/2021 - 07/2024"],
+    ["2015-01 to present at Clinic A", "Clinic A 01/2015 - 03/2016"],
+    ["2015-01 to 2016-03 at Clinic A", "Clinic A 01/2015 - present, on leave since 03/2016"],
+    ["2015-01 to 2016-03 at Clinic 2", "Clinic 24, 01/2015 - 03/2016"],
+    ["2015-08 to 2019-03 at Augusta Clinic", "Augusta Clinic, Augusta 2015 to Marion 2019"],
+    ["2024-07 to 2019-10 at Clinic A", "Clinic A 10/2019 - 07/2024"],
+    ["in substantial compliance", "The facility was not in substantial compliance."],
+    ["in substantial compliance", "The facility was not found in substantial compliance."],
+    ["in substantial compliance", "The facility was not, on that day,\nin substantial compliance."],
+    ["in substantial compliance", "The facility is no longer in substantial compliance."],
+    ["in substantial compliance", "On that day the facility was not found\nto be in substantial compliance."],
+    ["in substantial compliance", "The facility was no\n  longer in substantial compliance."],
+    ["in substantial compliance", "The facility wasn't in substantial compliance."],
+  ])("does not take %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(false));
+  it.each([
+    ["Victor Stroud, 12.5%", "1. Victor Stroud    12.5 %"],
+    ["Victor Stroud, 12.5%", "1. Victor Stroud (12.5%)"],
+    ["Victor Stroud, 12%", "1. Victor Stroud, 12.00%"],
+    ["Victor Stroud, 12.5%", "1. Victor Stroud, 12.50%"],
+    ["3M Holdings, 20%", "3M Holdings owns 20%"],
+    ["Farrow, Delia, 35%", "(2) Farrow, Delia   35%"],
+    ["Victor Stroud, 35%", "1. Victor Stroud owns 35%"],
+    ["Victor Stroud, 35%", "1. Victor Stroud, Tulsa, 35%"],
+    ["Victor Stroud, 35%", "35% Victor Stroud"],
+    ["Victor Stroud, 35%", "Victor Stroud\n35%"],
+    ["Victor Stroud, 35%", "1. Delia Farrow, 25% 2. Victor Stroud, 35%"],
+    ["$1,000,000", "Each claim: $1,000,000.00"],
+    ["$1,000,000", "Limits 1,000,000-3,000,000"],
+    ["37-0091", "(CCN): 370091"],
+    ["12345-678", "License No. 12345-678"],
+    ["2019-10 to 2024-07 at Clinic 24", "Clinic 24 (October 2019 - July 2024)"],
+    ["2019-10 to 2024-07 at Clinic 24", "Clinic 24, 10/2019-07/2024"],
+    ["2019-10 to present at Clinic 24", "Clinic 23, 05/2015 - 09/2019\n10/2019 to Present  Clinic 24"],
+    ["2019-10 to 2024-07 at The May 2019 Clinic", "10/2019 to 07/2024   The May 2019 Clinic"],
+    ["2019-10 to 2019-12 at 10/2019", "10/2019 to 12/2019   10/2019"],
+    ["2019-10 to 2024-07 at Arrowhead Care, Tulsa", "Oct 2019 to Sept 2019, no: Oct 2019 to Jul 2024\nOct 2019 to Jul 2024   Arrowhead Care - Tulsa"],
+    ["in substantial compliance", "The facility was in substantial compliance, and not in 2019."],
+    ["in substantial compliance", "This does not replace the license. The facility was in substantial compliance."],
+    ["in substantial compliance", "The survey took longer than planned, and the facility was in substantial compliance."],
+    ["Jo Marsh", "License No. 12, Jo Marsh"],
+    ["Jo Marsh", "This certificate is not transferable\nName Jo Marsh"],
+    ["in substantial compliance", "This is not a license.\nthe facility was in substantial compliance"],
+    ["OK-DEMO-0030", "Not valid without a seal\nLicense number OK-DEMO-0030"],
+    ["2019-10 to 2019-10 at Clinic A", "Clinic A 10/2019 - 10/2019"],
+  ])("takes %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(true));
+  it.each(["October 31st, 2027", "the 31st of October 2027", "31 October, 2027", "31-Oct-2027", "OCT 31 2027", "Oct. 31 , 2027", "10-31-2027", "10.31.2027", "10 / 31 / 2027", "2027/10/31", "2027.10.31"])("reads the date in: %s", (text) => {
+    const page = `Expires ${text}`;
+    expect([...datesIn(page)].filter((one) => one.length === 10)).toEqual(["2027-10-31"]);
+    expect(isGrounded(page, { value: "2027-10-31", quote: page })).toBe(true);
+  });
+  it.each(["10/31/27", "DEMO-10-31-2027", "10-31-2027-4", "License 110.31.2027"])("sees no date in: %s", (text) => expect([...datesIn(text)].filter((one) => one.length === 10)).toEqual([]));
+
+  it.each([
+    ["Victor Stroud, 12%", "1. Victor Stroud, 12.5%", "1. Victor Stroud, 12"],
+    ["Victor Stroud, 3%", "1. Victor Stroud, 35%", "1. Victor Stroud, 3"],
+    ["OK-DEMO-0030", "License No. OK-DEMO-00301", "License No. OK-DEMO-0030"],
+    ["OK-DEMO-0030", "License No. OK-DEMO-0030-1", "License No. OK-DEMO-0030"],
+    ["$1,000", "Each claim: $1,000,000", "Each claim: $1,000"],
+    ["0091", "(CCN): 370091", "0091"],
+    ["500", "Limit 1,500", "500"],
+    ["Jo Marsh", "Name: Jo Marshall", "Name: Jo Marsh"],
+  ])("does not take %s from %s when the quote is cut off: %s", (value, page, quote) => expect(isGrounded(page, { value, quote })).toBe(false));
+  it("takes a quote that is cut off in one place and whole in another", () => {
+    expect(isGrounded("Limit 1,500\nFee 500", { value: "500", quote: "500" })).toBe(true);
+  });
+  it("takes everything that somebody can type, however odd", () => {
+    let seed = 7;
+    const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const pick = (list: string[]) => list[Math.floor(next() * list.length)]!;
+    const BITS = ["Farrow", "O'Brien", "Müller", "3M", "12", "12.5", "1,000", "12,350", "5.0", "2019", "2019-10", "2019-10-31", "10/31/2019", "2019-2021", "A-12", "12-34", "12345-678", "1.000", "LLC", "&", "no", "yes", "No.", "to", "at", "(II)", "24/7", "35%", "1/3", ".5", "7.", "-9", "May 2019", "Marion", "ß", "½", "0.0", "00", "1,00"];
+    const text = (most: number) => Array.from({ length: 1 + Math.floor(next() * most) }, () => pick(BITS)).join(pick([" ", " ", ", ", ",", "-", " - ", "/"]));
+    const refused = new Set<string>();
+    let tried = 0;
+    const take = (field: string, value: string, quote: string) => {
+      tried++;
+      if (!isGrounded(`Before\n${quote}\nAfter`, { value, quote }) || !fits(field, { value, quote })) refused.add(`${field}: ${value} from ${quote}`);
+    };
+    for (let i = 0; i < 6000; i++) {
+      const owner = { name: text(4), share: pick(["5", "35", "12.5", "33.33", "100", "5.0", "20.10"]) };
+      if (ownerProblems(owner).length === 0) take("owner", ownerLine(owner), ownerLine(owner));
+      const job = { from: "2015-03", to: pick(["2019-10", "present"]), place: text(4) };
+      if (itemProblems("work", job, "2026-12-28").length === 0) take("job", jobText(job), jobLine(job));
+      const changes = text(6);
+      take("changes", changes, `What has changed: ${changes}`);
+    }
+    expect([...refused]).toEqual([]);
+    expect(tried).toBeGreaterThan(10_000);
+  });
+  it("takes an amount with its cents, when there are none", () => {
+    const [quote, odd] = ["Each claim: $1,000,000.00", "Each claim: $1,000,000.50"];
+    expect(fits("per_claim", { value: "$1,000,000", quote })).toBe(true);
+    expect(valueIn("per_claim", quote)).toBe("$1,000,000");
+    expect(fits("per_claim", { value: "$1,000,000", quote: odd })).toBe(false);
+  });
+
   it("does not mix up month and day", () => {
     expect(isGrounded("Expires 11/1/2026", { value: "2026-11-01", quote: "Expires 11/1/2026" })).toBe(true);
     expect(isGrounded("Expires 11/1/2026", { value: "2026-01-11", quote: "Expires 11/1/2026" })).toBe(false);

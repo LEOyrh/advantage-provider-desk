@@ -25,12 +25,40 @@ export const QUESTIONS = [
 
 export type Question = (typeof QUESTIONS)[number]["answer"];
 
+/** What an organization is asked. Medicare asks both of every facility that enrolls (form CMS-855A, section 3). */
+export const FACILITY_QUESTIONS = [
+  {
+    answer: "agencyAction",
+    field: "agency_action",
+    text: "Has a licensing agency, Medicare, Medicaid or an accreditor ever acted against this organization, for example with a fine, limits on a license, or the end of an agreement?",
+  },
+  {
+    answer: "barred",
+    field: "barred_people",
+    text: "Has this organization, an owner or someone who runs it ever been convicted of a crime linked to health care, or been barred from a federal health program?",
+  },
+] as const;
+
+export type FacilityQuestion = (typeof FACILITY_QUESTIONS)[number]["answer"];
+
 export interface Job {
   /** Months, as 2021-06. */
   from: string;
   /** A month, or "present". */
   to: string;
   place: string;
+}
+
+/** A place where an organization sees members. */
+export interface Site {
+  name: string;
+  city: string;
+}
+
+/** Someone who owns part of it. The share is in percent, as typed. */
+export interface Owned {
+  name: string;
+  share: string;
 }
 
 export interface Form {
@@ -49,6 +77,20 @@ export interface Form {
   signedOn: string | null;
 }
 
+export interface FacilityForm {
+  name: string;
+  npi: string;
+  type: string;
+  sites: Site[];
+  owners: Owned[];
+  yes: Partial<Record<FacilityQuestion, string>>;
+  /** Who signs, with their title. */
+  officer: string;
+  statement: string;
+  copy?: string;
+  signedOn: string | null;
+}
+
 const slashed = (month: string) => `${month.slice(5)}/${month.slice(0, 4)}`;
 export const spelledOut = (date: string) =>
   new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${date}T00:00:00Z`));
@@ -57,10 +99,22 @@ export const jobLine = (job: Job) => `${slashed(job.from)} to ${job.to === "pres
 export const nameLine = (name: string) => `Full legal name: ${name}`;
 export const npiLine = (npi: string) => `National Provider Identifier: ${npi}`;
 export const dateLine = (signedOn: string) => `Date signed: ${spelledOut(signedOn)}`;
-export const answerLine = (question: Question, yes: Form["yes"]) => {
-  const at = QUESTIONS.findIndex((q) => q.answer === question);
-  return `3.${at + 1} ${QUESTIONS[at].text}  ${question in yes ? "Yes" : "No"}`;
+const asked = (questions: readonly { answer: string; text: string }[], question: string, yes: object) => {
+  const at = questions.findIndex((q) => q.answer === question);
+  return `3.${at + 1} ${questions[at].text}  ${question in yes ? "Yes" : "No"}`;
 };
+export const answerLine = (question: Question, yes: Form["yes"]) => asked(QUESTIONS, question, yes);
+
+export const legalNameLine = (name: string) => `Legal name of organization: ${name}`;
+export const siteLine = (site: Site) => `${site.name}, ${site.city}, Oklahoma`;
+export const ownerLine = (owner: Owned) => `${owner.name}, ${owner.share}%`;
+export const NOBODY_OWNS = "Nobody owns 5 percent or more.";
+export const facilityAnswerLine = (question: FacilityQuestion, yes: FacilityForm["yes"]) => asked(FACILITY_QUESTIONS, question, yes);
+
+const details = (what: string | undefined) => (what ? [`    Details: ${what}`] : []);
+/** Every question with its answer, and what the person wrote about a yes. */
+export const questionLines = (yes: Form["yes"]) => QUESTIONS.flatMap(({ answer }) => [answerLine(answer, yes), ...details(yes[answer])]);
+export const facilityQuestionLines = (yes: FacilityForm["yes"]) => FACILITY_QUESTIONS.flatMap(({ answer }) => [facilityAnswerLine(answer, yes), ...details(yes[answer])]);
 
 export function printForm(form: Form): string {
   return [
@@ -76,7 +130,7 @@ export function printForm(form: Form): string {
     ...form.jobs.map(jobLine),
     "",
     "SECTION 3. QUESTIONS",
-    ...QUESTIONS.flatMap(({ answer }) => [answerLine(answer, form.yes), ...(form.yes[answer] ? [`    Details: ${form.yes[answer]}`] : [])]),
+    ...questionLines(form.yes),
     "",
     "SECTION 4. COMMENTS",
     form.comments || "None.",
@@ -85,5 +139,31 @@ export function printForm(form: Form): string {
     form.statement,
     form.signedOn ? `Signed: ${form.name}` : "Not signed yet.",
     ...(form.signedOn ? [dateLine(form.signedOn)] : []),
+  ].join("\n");
+}
+
+export function printFacilityForm(form: FacilityForm): string {
+  return [
+    "FACILITY APPLICATION AND OWNERSHIP DISCLOSURE",
+    form.copy ?? "Made-up data for a prototype.",
+    "",
+    "SECTION 1. THE ORGANIZATION",
+    legalNameLine(form.name),
+    npiLine(form.npi),
+    `What it is: ${form.type}`,
+    "Where it sees members:",
+    ...form.sites.map((site) => `  ${siteLine(site)}`),
+    "",
+    "SECTION 2. OWNERS",
+    "List every person or company that owns 5 percent or more.",
+    ...(form.owners.length > 0 ? form.owners.map((owner, i) => `  ${i + 1}. ${ownerLine(owner)}`) : [`  ${NOBODY_OWNS}`]),
+    "",
+    "SECTION 3. QUESTIONS",
+    ...facilityQuestionLines(form.yes),
+    "",
+    "SECTION 4. STATEMENT",
+    form.statement,
+    `Authorized officer: ${form.officer}`,
+    form.signedOn ? dateLine(form.signedOn) : "Not signed yet.",
   ].join("\n");
 }

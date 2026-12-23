@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate, longDate } from "./dates";
 import { sha256 } from "./hash";
-import { WORKS_AS, plain, type Known, type RosterLine, type WorksAs } from "./roster";
+import { couldBeReal } from "./application";
+import { plain } from "./names";
+import { WORKS_AS, type Known, type RosterLine, type WorksAs } from "./roster";
 import { hasSsn } from "./ssn";
 
 /** Reading a list that an organization sent, and comparing it with the roster the plan has. */
@@ -202,6 +204,8 @@ export function readRoster(text: string, { hospital, places, titles, today }: Li
     // Nine digits can be a slip or a Social Security number, so what stands there is never repeated.
     const npi = cell("npi").replace(/[\s-]/g, "");
     if (!/^\d{10}$/.test(npi)) return wrong(npi === "" ? "there is no NPI number." : `an NPI number has 10 digits, and this one has ${npi.replace(/\D/g, "").length}.`);
+    // The exclusion list here is made up, and whoever is on a roster is looked up on it.
+    if (couldBeReal(npi)) return wrong(`NPI ${npi} can belong to a real person, and this prototype is for made-up people only. Change its last digit.`);
     if (hasSsn(row.join(","))) return wrong("this looks like a Social Security number. Take that column out, we do not need it.");
 
     const [whole, first, last] = [nameFrom(cell("name")), nameFrom(cell("first")), nameFrom(cell("last"))];

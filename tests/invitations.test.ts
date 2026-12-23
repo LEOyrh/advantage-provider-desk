@@ -6,12 +6,15 @@ import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { PARTS } from "@/domain/invitation";
 import { DEMO_DATE, INVITED, PEOPLE } from "@/seed/world";
-import { fillInSample, startInvited } from "@/server/applications";
+import { chooseApplicant, fillInSample, saveStep, startInvited } from "@/server/applications";
 import * as commands from "@/server/commands";
 import * as feed from "@/server/feed-commands";
 import * as invitations from "@/server/invitations";
 import { MOST_INVITATIONS } from "@/server/invitations";
 import * as lessons from "@/server/lessons";
+import * as again from "@/server/again";
+import { signReview } from "@/server/sign-review";
+import * as papers from "@/server/papers";
 import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
 import { LIMITS, createWorkspace } from "@/server/workspace";
@@ -93,6 +96,11 @@ describe("who may", () => {
       savePlace: () => feed.savePlace(tessa, "heartland", nothing),
       saveListing: () => feed.saveListing(tessa, "rusk", nothing),
       switchClaims: () => feed.switchClaims(tessa, false),
+      sendPaper: () => papers.sendPaper(tessa, "marsh", "insurance", null, "right"),
+      sendAll: () => papers.sendAll(tessa, "marsh"),
+      readPapers: () => papers.readPapers(tessa, "marsh"),
+      applyAgain: () => again.applyAgain(tessa, "marsh", nothing),
+      signReview: () => signReview(tessa, "marsh", nothing),
     };
     // A new command has to be added here, so nobody forgets to think about this role.
     expect(Object.keys(tries).sort()).toEqual(COMMANDS);
@@ -408,6 +416,18 @@ describe("taking it up", () => {
     const put = (part: string) => sql("update credentialing.invitation_progress set part = $3 where workspace_id = $1 and npi = $2", [ws, ROBIN.npi, part]);
     await put("questions");
     for (const { id } of STEPS.filter((step) => !(step.id in PARTS))) await expect(put(id), id).rejects.toThrow("invitation_progress_part_check");
+  });
+
+  it("stands still while the same person fills in the form of an organization", async () => {
+    const [robin, { code }] = [await someone(), await invite()];
+    await start(robin.id, code);
+    const before = await list();
+    const later = new Date("2026-12-30T18:00:00Z");
+    await chooseApplicant(here.site.db, robin.id, "organization", later);
+    await saveStep(here.site.db, robin.id, "number", { orgNpi: "1990000359" }, later);
+    expect(await list()).toEqual(before);
+    await chooseApplicant(here.site.db, robin.id, "person", later);
+    expect(await list()).not.toEqual(before);
   });
 
   it("looks the same after a yes as after a no, whichever question it was", async () => {

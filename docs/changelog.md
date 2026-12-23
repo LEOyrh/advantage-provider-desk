@@ -2,6 +2,78 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.17.0
+
+December 23, 2026. It went live together with 0.16.0.
+
+**Added**
+
+- **[The full review opens by itself](product/reviews.md).** Six months before the last one runs out, the monthly check opens the file and asks the provider to sign.
+- The provider reads what the plan has, says what has changed, answers the questions again and signs. Papers from last time come along if they applied here.
+- The committee can end the place of somebody who never finished. Nobody else can, nothing does it by itself, and not when the plan was the slow one.
+- The page of the monthly check says which reviews it opened, and what each one waits for.
+- An organization corrects its owners on the same form. Somebody who has sold is looked up on the exclusion list until a person has seen proof of the sale.
+- If the plan takes longer than a signature is good for, the provider can sign once more. Both signatures stay, and the new one has the old one printed under it. The coordinator hears of each one.
+
+**Changed**
+
+- [Applying again](product/applying.md#applying-again) has the form of the full review. Every question is asked again.
+- A suspension, an action of a board or a name nobody has compared comes along to the new file, with its day. That goes for every file since the last yes. Reports from the Data Bank stay behind, as the law wants, and it is asked again.
+- What a source says about somebody in the network counts at once. Before, a suspension stayed hidden on a full review until a copy of the license had come in.
+- When somebody applies again and writes what has changed, that shows up as something to settle. Before, it was only a line on the form.
+- If an answer was yes on an earlier form and is a no now, the committee reads both. One person cannot settle it.
+- Saying "I do without one" no longer hides that a registration was revoked.
+- An NPI number that was deactivated, and works again, comes up on the next file like a suspended license.
+- An accreditor that said "Lapsed" can be asked again while the plan waits for the applicant.
+- The quote check takes 12.5% for one number, knows more ways to write a date, and accepts a share that stands a few words after the owner. It refuses a quote that is cut off inside a number, an owner with two numbers next to them, and a job with a date from another one.
+- An amount with its cents, such as $1,000,000.00, can be read.
+- A request for a paper goes away when the paper is not needed any more, and it stays away. If something else goes wrong there months later, the provider is asked again and gets a new date.
+- The [file for Medicare](architecture/feed.md#the-public-directory) follows the final guide of September 2026, and no longer the draft. A hospital has its specialty in it, "Dr." and "Jr." stand where Medicare looks for them, and the check for ZIP codes wants five digits.
+- [Where the AI would run for a real plan](version-2/costs.md#where-the-model-runs) is Amazon Bedrock now, because of its health data agreement. The bill stays the same.
+- One visitor can store less: people on rosters count toward what a desk holds, starting over counts as one more copy for a day, and nobody applies more than five times.
+- The application wants the first name first, without a comma or a title. The file for Medicare has a place for each part of a name, and takes the last word for the last name.
+- On a file that the monthly check opened, the app does not send the provider a question any more. They have no page for it, so nobody would have seen it.
+- Names are compared in one way everywhere. Two people whose names differ by one vowel sign, as in Hindi, are two people, and "Dr." in front makes nobody somebody else.
+- A roster takes no NPI number that can belong to a real person, and nobody at a hospital with such a number is looked up on the made-up list.
+
+**How it was checked**
+
+The tests play whole reviews: opened, signed, papers sent, decided, and the next one three years later. Others go wrong on purpose. The provider never signs, signs late, or sends everything while the plan does nothing.
+
+An agent that had not written the code was asked to prove 0.16.0 wrong. It found ten things, with every test green. That is why the two versions went live together. In the worst one, somebody whose license was suspended applied again, the board did not answer, and the new file knew nothing about it.
+
+Two more agents got the next version. One tried to break in, the other played stories with several files about the same hospital. Both said no, with 1,803 tests green. A new file knew the one before it and nothing older, so an excluded owner could get lost on the way. [The story](engineering/agent-log.md#an-eighth-one-the-form-that-asked-too-little) has the causes and what changed.
+
+A third agent got those fixes and found ten more things, two of them serious. Both were about a review that is signed more than once. One way it searched is a test now: [years in the life of a provider, by chance](engineering/testing.md#years-by-chance). A fourth found eight, none of them serious. The two that mattered were several decisions on one day, and quotes that showed less than they seemed to.
+
+The first tests of the review found that the old application came along with the papers. Its old signature could have stood in for the new one. Writing the page about it found the next mistake: the app would have opened a review for a medical group, which has a contract and no file.
+
+## 0.16.0
+
+December 23, 2026. It went live together with 0.17.0.
+
+**Added**
+
+- **[Hospitals and other organizations can apply](product/applying.md#what-it-asks-a-hospital-or-another-organization).** Seven short parts: its number, what it is, its places, its owners, who signs, and what agencies, courts and federal programs have done. A person signs for it, with their title.
+- **[Papers on your own file](product/applying.md#papers).** Somebody who applied here can now send what is missing, without waiting to be asked. The app makes each paper up. You choose a good copy, or one with a mistake to see who notices.
+- An AI reads each paper when it arrives, live. If it does not answer, a person at the plan reads it.
+- **[Applying again](product/applying.md#applying-again)** after a no, or after a place in the network has ended. The papers come along, and every check starts over. You sign again for the new day.
+- With that, an application can go all the way on your own desk: from the first question to the network, or to a no and back.
+- [What it covers](coverage.md): each job of a credentialing platform, where you can watch it here, and what is missing.
+
+**Changed**
+
+- A new copy of an accreditation certificate replaces the old one. Before, a clear copy did not help once a smudged one was on the file.
+- The first page asks who applies, a person or an organization.
+
+**How it was checked**
+
+New: every change now goes through the finished site [in a real browser](engineering/testing.md#walking-through-it), on a screen and on a phone, from the first question to a no and a second application.
+
+A made-up doctor and a made-up hospital go from the signature to the decision, once with good papers and once with a mistake in each paper. Every mistake is found, and a good copy puts it right. The model read 72 of 72 values right from the made-up papers, and left the smudged dates empty.
+
+One test plays the longest way there is. A doctor is approved, turns out to be on the exclusion list, and is declined. She applies again too early and is declined once more. Then the list lets her go, and the committee takes her back. Claims pays from that day on, and not for the time in between.
+
 ## 0.15.0
 
 December 23, 2026

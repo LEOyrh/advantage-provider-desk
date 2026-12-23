@@ -6,10 +6,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { BOXES } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { readersFor } from "@/extraction/readers";
+import * as again from "@/server/again";
 import * as commands from "@/server/commands";
-import { deliverSoon, siteAddress } from "@/server/desk";
+import { deliverSoon, getDesk, siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
 import { sendChanges } from "@/server/feed";
 import * as feed from "@/server/feed-commands";
@@ -17,8 +19,10 @@ import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
 import { markRead } from "@/server/notices";
 import * as lessons from "@/server/lessons";
+import * as papers from "@/server/papers";
 import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
+import * as reviews from "@/server/sign-review";
 import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
@@ -83,7 +87,9 @@ export async function openDemo(form?: FormData): Promise<void> {
 export async function startOver(): Promise<void> {
   const session = await getSession();
   if (session.owned) redirect("/queue");
-  const fresh = await workspaces.startOver(session.db, session.workspaceId, await visitorMark());
+  const from = await visitorMark();
+  if (!(await workspaces.mayStartOver(session.db, from))) redirect("/?busy=today");
+  const fresh = await workspaces.startOver(session.db, session.workspaceId, from);
   if (fresh) await rememberWorkspace(fresh);
   redirect("/queue");
 }
@@ -222,6 +228,66 @@ export async function sendDocument(_: FormState, form: FormData): Promise<FormSt
   return finish(commands.sendDocument(await getSession(), input.caseId, input.requirementId, input.target || null));
 }
 
+const havePapersRead = async (session: Awaited<ReturnType<typeof getSession>>, caseId: string) => papers.readPapers(session, caseId, { openedFrom: await visitorMark() });
+
+/** For someone who applied here. The paper counts as sent whether or not the AI answers. */
+export async function sendPaper(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, requirementId: id, target: short, copy: z.enum(["right", "wrong"]) });
+  if (!input) return UNREADABLE;
+  const session = await getSession();
+  const sent = await papers.sendPaper(session, input.caseId, input.requirementId, input.target || null, input.copy);
+  if (sent.ok) await havePapersRead(session, input.caseId);
+  return finish(Promise.resolve(sent));
+}
+
+/** Everything that is still missing, in one go. */
+export async function sendAllPapers(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id });
+  if (!input) return UNREADABLE;
+  const session = await getSession();
+  const sent = await papers.sendAll(session, input.caseId);
+  if (sent.ok) await havePapersRead(session, input.caseId);
+  return finish(Promise.resolve(sent));
+}
+
+export async function readPapers(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id });
+  if (!input) return UNREADABLE;
+  return finish(havePapersRead(await getSession(), input.caseId));
+}
+
+/** The form that the full review and applying again have in common. */
+function readSigned(form: FormData) {
+  const input = read(form, { caseId: id, typedName: short, agreed: short, shown: short, password: typed.max(5000) });
+  const answers = read(form, Object.fromEntries(BOXES.map((box) => [box, text])));
+  return input && answers && { ...input, typed: answers as Record<string, string>, agreed: input.agreed === "yes" };
+}
+
+/** Opens a new file for someone who was declined, and goes on there as them. */
+export async function applyAgain(_: FormState, form: FormData): Promise<FormState> {
+  const input = readSigned(form);
+  if (!input) return UNREADABLE;
+  const session = await getSession();
+  const signer = session.owned ? await again.confirmPassword(await getDesk(), input.password) : null;
+  if (signer && !signer.ok) return signer;
+  const result = await again.applyAgain(session, input.caseId, input, signer);
+  if (!result.ok) return result;
+  await tellClaims();
+  deliverSoon();
+  await rememberPerson(result.caseId);
+  redirect(`/cases/${result.caseId}`);
+}
+
+/** The full review of somebody who is in the network, from the page of the provider. */
+export async function signReview(_: FormState, form: FormData): Promise<FormState> {
+  const input = readSigned(form);
+  if (!input) return UNREADABLE;
+  const session = await getSession();
+  const signer = session.owned ? await again.confirmPassword(await getDesk(), input.password) : null;
+  if (signer && !signer.ok) return signer;
+  return finish(reviews.signReview(session, input.caseId, input, signer));
+}
+
 export async function askColleague(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id, lineId: id, to: id, question: text });
   if (!input) return { ok: false, error: "Choose who to ask." };
@@ -254,7 +320,7 @@ export async function decide(_: FormState, form: FormData): Promise<FormState> {
     fingerprint: id,
     outcome: z.enum(["approved", "declined"]),
     reason: text,
-    grounds: z.union([z.literal("").transform(() => null), z.enum(["excluded", "license", "conduct", "standards", "board_certification_only"])]),
+    grounds: z.union([z.literal("").transform(() => null), z.enum(["excluded", "license", "conduct", "standards", "unfinished", "board_certification_only"])]),
     reviewInMonths: count,
     votesFor: count,
     votesAgainst: count,

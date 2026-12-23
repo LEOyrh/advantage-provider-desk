@@ -73,7 +73,7 @@ const asked = async () => {
 const askMarsh = (day = DEMO_DATE) => cmd.askApplicant(as("nora", day), "marsh", ["malpractice_cover:okmulgee", "state_drug_registration"], "Please send these so we can finish your file.");
 
 it("has the same kinds in the code and in the database", () => {
-  const sql = readFileSync("db/migrations/014_feed.sql", "utf8");
+  const sql = readFileSync("db/migrations/016_review.sql", "utf8");
   const [, list] = /notice_kind_check\s+check \(kind in \(([^)]+)\)\)/.exec(sql)!;
   expect(list.split(", ").map((kind) => kind.replaceAll("'", "")).sort()).toEqual(Object.keys(EMAILED).sort());
 });
@@ -166,7 +166,7 @@ describe("the monthly check", () => {
 
   it("tells nobody when there is nothing new", async () => {
     const names = (await told(async () => ok(await cmd.runMonthly(as("ruth"))))).map((n) => n.says).join();
-    expect(names).not.toContain("Lindqvist");
+    expect(names).not.toContain("Rusk");
   });
 });
 

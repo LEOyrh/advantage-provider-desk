@@ -438,10 +438,37 @@ describe("the file for Medicare", () => {
           addresses: [{ address: "12 Sample Street", city: "Tulsa", state: "OK", zip: "74101", phone: "9185550100" }, { address: "12 Sample Street", city: "Tulsa", state: "OK", zip: "74101", phone: "9185550100" }],
         }],
       },
-      expect.objectContaining({ npi: "1990000918", type: "Facility", facilityName: "Sample Hospital", facilityType: ["282N00000X"] }),
+      expect.objectContaining({ npi: "1990000918", type: "Facility", facilityName: "Sample Hospital", facilityType: ["282N00000X"], plans: [expect.objectContaining({ specialty: ["282N00000X"] })] }),
     ]);
     expect(files[1]).not.toHaveProperty("sex");
     expect(problemsIn(files, TODAY)).toEqual([]);
+  });
+  it.each([
+    ["Dana Reyes", { first: "Dana", last: "Reyes" }],
+    ["Dr. Dana Q Reyes", { prefix: "Dr.", first: "Dana", middle: "Q", last: "Reyes" }],
+    ["Dana Reyes Jr.", { first: "Dana", last: "Reyes", suffix: "Jr." }],
+    ["dr Dana Van Reyes, III, MD, FACP", { prefix: "Dr.", first: "Dana", middle: "Van", last: "Reyes", suffix: "III" }],
+    ["Dana  Reyes, MD", { first: "Dana", last: "Reyes" }],
+    ["Dana Reyes, RN, FNP-C", { first: "Dana", last: "Reyes" }],
+    ["Dana Reyes, PA-C", { first: "Dana", last: "Reyes" }],
+    ["Dana Reyes, Jr., DDS", { first: "Dana", last: "Reyes", suffix: "Jr." }],
+    ["Dana Reyes Jr. MD", { first: "Dana", last: "Reyes", suffix: "Jr." }],
+    ["Dana Reyes, Ed.D.", { first: "Dana", last: "Reyes" }],
+    ["Dana Reyes, Md", { first: "Dana", last: "Reyes" }],
+    ["Lan Thi Do", { first: "Lan", middle: "Thi", last: "Do" }],
+    ["Maria del Carmen Reyes", { first: "Maria", middle: "del Carmen", last: "Reyes" }],
+    ["Dr. Luca Q d\u2019Angelo Jr.", { prefix: "Dr.", first: "Luca", middle: "Q", last: "d\u2019Angelo", suffix: "Jr." }],
+    ["dana q reyes", { first: "dana", middle: "q", last: "reyes" }],
+    ["Dana, MD", { first: "Dana", last: "Dana" }],
+    ["DANA, MD", { first: "DANA", last: "DANA" }],
+    ["Dana, Ph.D.", { first: "Dana", last: "Dana" }],
+    // Two words are a first and a last name, whatever they are.
+    ["Miss Reyes", { first: "Miss", last: "Reyes" }],
+    ["Dana Sr", { first: "Dana", last: "Sr" }],
+    ["Dana", { first: "Dana", last: "Dana" }],
+  ])("puts each part of %s where Medicare looks for it", (name, parts) => {
+    const [entry] = all.filter((one) => one.person);
+    expect(directoryOf([{ entry: { ...entry, name }, on: TODAY }])[0].name).toEqual(parts);
   });
   it("never says why somebody is on hold", () => {
     const held = entriesOf(world({ files: [file(doctor, [said("exclusion", named())])] }));
@@ -465,6 +492,7 @@ describe("the file for Medicare", () => {
     ["P1007", "remark", { ...good, name: { first: "Dana", last: "" } }],
     ["P1008", "remark", { ...files[1], facilityName: "" }],
     ["P1009", "remark", plan({ specialty: undefined })],
+    ["P1009", "remark", { ...files[1], plans: [{ ...files[1].plans[0], specialty: undefined }] }],
     ["P1010", "remark", { ...good, sex: undefined }],
     ["P1011", "remark", { ...good, languages: [] }],
     ["P1012", "remark", plan({ accepting: undefined })],
@@ -475,6 +503,7 @@ describe("the file for Medicare", () => {
     ["A2004", "remark", there({ state: "Oklahoma" })],
     ["A2005", "remark", there({ zip: "" })],
     ["A2006", "remark", there({ zip: "7410" })],
+    ["A2006", "remark", there({ zip: "74101-1234" })],
     ["A2007", "remark", there({ address: "" })],
     ["A2009", "remark", there({ phone: "" })],
     ["A2010", "remark", there({ phone: "918-555-0100" })],

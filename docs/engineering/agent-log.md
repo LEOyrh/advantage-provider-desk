@@ -189,6 +189,61 @@ The test had the same condition as the code, because we had written both on the 
 
 **What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. What a test expects has to come from the rule, never from what the app says. And a rule about people has to be asked of every page that shows them: two pages had an answer about the same doctor, and they were not the same. When two tests know half a story each, nobody knows the whole one.
 
+## An eighth one: the form that asked too little
+
+Whoever got a no can apply again. The first version of that was short: say whether anything has changed, sign, done. The old application and its papers came along. Every test passed. A new reader got the change with its eight written claims, and said no. It had ten findings, and four of them were serious.
+
+- A doctor was declined because the board had suspended the license. The second file knew nothing of it. If the board's site was down that day, nobody deciding would have read about the suspension.
+- Somebody on the exclusion list had the same name, and nobody had compared the numbers yet. The second file did not ask about it either.
+- Somebody wrote "I was convicted of a felony in March" under "What has changed". Every question on the file still said no.
+- A hospital was declined because an owner was excluded. The owner sold. The hospital could apply as often as it liked, and the old owner was on every file.
+
+Each of these could have had its own repair. They had one cause, though: the short form took old answers for new ones. So the short form is gone. Applying again now uses the form of the full review, which was being built at the time. It asks every question again, prints the old application under the new answers, and lets an organization change its owners. What a source said that was wrong comes along as a copy, marked as one, and it never counts as an answer for today. An owner who has sold stays checked until somebody at the plan has seen proof of the sale.
+
+Then the breaks had their turn. Ninety-two of them were new or had changed. Some went unnoticed, and most of those only needed a test. Two showed code that nothing depended on, and that code is gone.
+
+The walk in a real browser found what no test could. A long name was cut off in the signature line on a phone. And a doctor could not sign her own name, because the app wanted "Dr." in front of it.
+
+**A reader and an attacker got the next version, and both said no.** All 1,803 tests passed. The attacker tried to get around the rules, and found that an answer that had changed from yes to no raised nothing. The reader played whole stories, with several files about the same person or hospital. Eight of its twelve findings were serious.
+
+- A hospital was in the network. On its full review it named a new owner, and that owner was excluded, so the committee said no. Then it applied again from its *first* form, which did not know the new owner. It was approved, and claims paid.
+- A drug registration was revoked while a review was open. The doctor signed that review with "I do not prescribe controlled drugs". The line went away, and the revocation with it.
+- The plan took longer over a review than a signature is good for. The doctor had no way to sign once more, and the chair could end their place for it.
+
+All of these have one cause. A new file knew the one before it and nothing older. Now everything since the last yes comes along: what a source said that was wrong, what was written under "What has changed", each yes, and each form that was signed. The stories are [tests of their own](../../tests/stories.test.ts) now.
+
+Turning the reader's stories into tests found two more mistakes that nobody had reported. One coordinator could have settled a conviction that was suddenly a "no". And a source that answered without saying a status hid that it had said "revoked" before.
+
+**A third reader got the fixes, and said no as well.** All 1,855 tests passed. Its ten findings were smaller. Two were serious, and both were about a review that is signed more than once, which was new.
+
+- An owner of a hospital sold, bought a part back, and sold again, all on one review. The proof of the first sale counted for the second. If that owner had been excluded in between, nothing held the hospital.
+- A doctor named a conviction on the first signature. The plan was slow, so they signed again, and then a third time, with a no. By then nobody asked about the conviction.
+
+The reader did not think of the second one. It had written a program that signs, sells and changes its mind by chance, and that keeps its own list of every yes. We liked that so much that [every run of the tests does it now](testing.md#years-by-chance).
+
+**Our first version of that test was green with both mistakes put back.** It hardly ever got to a third signature. So people in it change their minds more often now, and it counts how often it gets to each case. The first thing that count caught was our own claim that it worked.
+
+**A fourth reader found nothing serious, and still said no.** All 1,946 tests passed. It had eight findings, two of them in the middle.
+
+- A no, another application, and a yes, all on one day. The next review brought up the old conviction again, though the committee had just read it. The app went by the date, and a day can have more than one decision. Now the database numbers them.
+- The check that a quote shows its value took "Delia Farrow, 20%" from "35% Delia Farrow, 20% Victor Stroud". It also took 12% when the quote stopped in the middle of 12.5%. Now an owner has to have one number next to them, a job has two dates of its own, and a quote cannot stop inside a number.
+
+One of the small ones was our own doing. We had removed a condition because taking it out changed no test. The reader found the case it was for: a report from the Data Bank with a status. The database would have refused the copy, and that person could not have applied again. The condition is back, with a test.
+
+And the test that plays years by chance believed the app too much. It read each answer from the file. If the app had stored a "yes" as a "no", the notes would have been wrong in the same way. It writes down what was typed now.
+
+GitHub had broken the safeguards of the third version in the meantime, and seven of them went unnoticed. One was a condition that seemed not to matter, and that is the one that had to come back. One test had a name that promised more than it did. The others needed a line or two each.
+
+**The fifth reader looked seven times.** It began with eight small findings. After that, each look found something that our last fix had left open.
+
+- A question about a name also counted for the paper next to it, which nobody had read.
+- A question knew its problem by the place in the list. When another problem moved up, the question closed, and the page turned down the letter it had asked for.
+- We taught the public directory to turn "Reyes, Dana" around. It then published "Ed.D." as the first name of somebody who had written that title behind a comma.
+
+The last one was our third try at names. The fourth got "Maria de la Cruz" right and "Maria del Carmen Reyes" wrong. Each try had added cases, and no case can tell those two apart. So we stopped. The application does not take a title or a turned name any more, the file takes the last word, and the page about it [says where that is wrong](../architecture/feed.md#the-public-directory).
+
+**A break can be wrong too.** One of our breaks changed a function in the database that a later file replaces. So it broke nothing, and the tests were right not to notice. The script now refuses such a break.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

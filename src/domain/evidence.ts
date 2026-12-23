@@ -30,6 +30,7 @@ export const evidenceRecord = (file: CaseFile, state: Evaluation) => ({
     readings: line.readings,
     check: sealed(line),
     repeat: line.repeat,
+    earlier: line.earlier.length > 0 ? line.earlier.map((check) => (line.requirement.restricted ? seal(check) : check)) : undefined,
     asked: file.escalations.filter((e) => e.lineId === line.id).map((e) => (line.requirement.restricted ? sealWords(e) : e)),
     findings: line.findings.map(({ id, kind, title, detail, resolution }) => ({ id, kind, title, detail, resolution: resolution && line.requirement.restricted ? sealReason(resolution) : resolution })),
     review: line.review,
@@ -57,6 +58,8 @@ export function stillMatches(file: CaseFile): boolean {
         same(check, isSealed(check) ? file.checks.map(seal) : file.checks) &&
         // Files signed before version 0.12 do not have these two.
         same(later.repeat ?? null, file.checks) &&
+        // Only files of somebody who applied again have these.
+        (later.earlier ?? []).every((one) => same(one, isSealed(one) ? file.checks.map(seal) : file.checks)) &&
         (later.asked ?? []).every((asked) => same(asked, typeof asked.question === "string" ? file.escalations : file.escalations.map(sealWords))) &&
         same(review, file.reviews) &&
         readings.every((reading) => same(reading, file.readings)) &&

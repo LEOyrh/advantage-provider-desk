@@ -2,8 +2,9 @@
 import type { Db } from "@/db/client";
 import { loadFiles, loadPeople } from "@/db/load";
 import { dayIn } from "@/domain/dates";
-import { evaluate } from "@/domain/evaluate";
+import { evaluate, overNow, type Evaluation } from "@/domain/evaluate";
 import { newsOn, remindersOn, type Moment, type NoticeKind } from "@/domain/notices";
+import type { CaseFile } from "@/domain/types";
 import { LIMITS } from "./accounts";
 import type { Context } from "./commands";
 import { TRIALS, letter, type Email } from "./email";
@@ -17,7 +18,16 @@ import { deskClock } from "./workspace";
 /** Looks at a file after a change and tells whoever has to know. `before` is null when the file has just come in. */
 export async function tellNews(tx: Db, ws: string, caseId: string, before: Moment | null, now: Date): Promise<void> {
   const [[file], people] = await Promise.all([loadFiles(tx, ws, caseId), loadPeople(tx, ws)]);
-  await tell(tx, ws, newsOn(before, { file, state: evaluate(file, dayIn(now)) }, people), now);
+  const state = evaluate(file, dayIn(now));
+  await tell(tx, ws, newsOn(before, { file, state }, people), now);
+  await endRequests(tx, ws, file, state, dayIn(now));
+}
+
+/** Writes down which requests are over. Without that, an old one would come back with its old date when its line has another problem later. */
+async function endRequests(tx: Db, ws: string, file: CaseFile, state: Evaluation, today: string): Promise<void> {
+  if (file.decision) return;
+  for (const { id } of overNow(file, state))
+    await tx.query("insert into credentialing.request_end (workspace_id, request_id, case_id, ended_on) values ($1, $2, $3, $4::date) on conflict do nothing", [ws, id, file.record.id, today]);
 }
 
 /** The person who invited someone hears that it worked, and later that it was decided. Never how, and only the day. */
@@ -35,7 +45,10 @@ export async function remind(db: Db, ws: string, now: Date): Promise<void> {
     const mine = await tx.query("update credentialing.workspace set reminded_on = $2::date where id = $1 and (reminded_on is null or reminded_on < $2::date) returning id", [ws, today]);
     if (mine.length === 0) return;
     const [files, people] = await Promise.all([loadFiles(tx, ws), loadPeople(tx, ws)]);
-    await tell(tx, ws, files.flatMap((file) => remindersOn({ file, state: evaluate(file, today) }, today, people)), now);
+    const moments = files.map((file) => ({ file, state: evaluate(file, today) }));
+    await tell(tx, ws, moments.flatMap((moment) => remindersOn(moment, today, people)), now);
+    // A change on another file, or the date alone, can be what a line was waiting for.
+    for (const { file, state } of moments) await endRequests(tx, ws, file, state, today);
     // Some things change with the date alone: a license runs out, or somebody starts at another place.
     await bringUpToDate(tx, ws, now);
   });
@@ -152,7 +165,7 @@ export const loadToldAbout = (db: Db, ws: string, caseId: string) =>
 /** What is new for the owner of an account, on every application they signed. For the pages before they open a file. */
 export const loadNews = (db: Db, accountId: string) =>
   db.query<Told & { workspaceId: string; to: string }>(
-    `select ${COLUMNS}, n.workspace_id as "workspaceId", n.person_id as "to" from ${NOTICES} join credentialing.signed_application s on s.workspace_id = n.workspace_id and s.case_id = n.person_id
-     where s.account_id = $1 and n.read_at is null order by n.at desc, n.seq desc limit 20`,
+    `select ${COLUMNS}, n.workspace_id as "workspaceId", n.person_id as "to" from ${NOTICES}
+     where n.read_at is null and exists (select from credentialing.signed_application s where s.account_id = $1 and s.workspace_id = n.workspace_id and s.case_id = n.person_id) order by n.at desc, n.seq desc limit 20`,
     [accountId],
   );

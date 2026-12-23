@@ -10,7 +10,7 @@ import type { DocumentKind } from "@/domain/types";
  */
 
 /** The fields are part of the prompt, so a new field makes a new version for that kind of document only. */
-const CHANGED: Partial<Record<DocumentKind, string>> = { application: "2026-12-22.1" };
+const CHANGED: Partial<Record<DocumentKind, string>> = { application: "2026-12-22.1", ownership: "2026-12-23.1" };
 export const promptVersion = (kind: DocumentKind) => CHANGED[kind] ?? "2026-12-21.2";
 
 /**
@@ -65,8 +65,11 @@ const FIELDS: Partial<Record<DocumentKind, Record<string, string>>> = {
   },
   ownership: {
     legal_name: "Legal name of the organization.",
+    npi: "National Provider Identifier, 10 digits.",
     attestation_date: "Date the statement was signed, as YYYY-MM-DD.",
-    owner: 'One reading for each owner, written as the name, a comma, then the percentage with a % sign.',
+    agency_action: "Answer to the question about action by an agency or an accreditor: yes or no.",
+    barred_people: "Answer to the question about a conviction or a ban from a federal health program: yes or no.",
+    owner: 'One reading for each owner, written as the name, a comma, then the percentage with a % sign. If the form says that nobody owns 5 percent or more, one reading with the value "nobody".',
   },
   facility_license: {
     license_number: "License number.",

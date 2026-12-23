@@ -47,9 +47,10 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 | Stop | What ends it |
 |---|---|
 | A name that nobody has compared | Somebody compares the numbers and says who it is. If the list had it only when it was asked for a group they work for, that can be on either file |
-| Confirmed on a list, on their own file | That file is declined. Once they are off the list they need a new file, and the committee decides on that. Opening it is [not built yet](#what-is-made-up-and-what-is-missing) |
+| Confirmed on a list, on their own file | That file is declined. Once they are off the list they [apply again](../product/applying.md#applying-again), and the committee decides on the new file |
 | Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file. That answers for every name the list had until then, also on the files of places where they work. Whom somebody has compared on their own file since it was confirmed stays compared |
-| A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again |
+| An owner of a facility | A person has seen proof that they have sold, and the committee approves the facility after that. Both can be on the day they were confirmed. If they are named as an owner again later, that needs proof of a new sale |
+| A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again. Meanwhile claims pays nothing for the nurse. The place itself stays in the network, and cannot be approved again before they have left or are off the list |
 | A suspended license | The board gives it back, and the committee sees both answers before it decides |
 | A license that ran out | The board shows the renewal, also when the monthly check is the one that hears of it |
 
@@ -104,7 +105,7 @@ The demo publishes both files. You find the links on the page:
 - `index.json` lists the files.
 - `providers.json` has every provider members can find, with their places, languages and [specialty codes](https://taxonomy.nucc.org/), and whether they take new patients.
 
-They have the layout that plans use for plan year 2027. Medicare's program comes every night and asks whether anything has changed. If nothing has, the answer is short: 304, and no file.
+They have the layout that plans use for plan year 2027, from [Medicare's guide of September 4, 2026](https://www.cms.gov/files/zip/mpf-ma-provider-directory-technical-guide-09042026-final-zip.zip). Medicare's program comes every night and asks whether anything has changed. If nothing has, the answer is short: 304, and no file.
 
 **Medicare's checks, before Medicare makes them.** It [publishes what it looks for](https://www.cms.gov/files/document/ma-provider-directory-testing-memo-05082026-final-pdf.pdf), with a code for each. The page runs those checks on your file and shows what is missing, with a form to put it right. The demo starts with one: P1012, nobody has said whether Colleen Rusk takes new patients.
 
@@ -112,7 +113,7 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 
 - **The claims system is a stand-in.** It keeps its own tables, can be turned off, and refuses to pay at an address without a street. A real one has its own format, such as a file or the X12 274 transaction. Only [claims.ts](../../src/payer/claims.ts) would change.
 - **The plan's number is made up** (H9999-001-000), and so is every provider in the file.
-- **Nobody can apply again yet.** After a refusal, or after the end of their place in the network, a provider needs a new file. The rules and the database are ready for it, and there is no button. It comes next.
+- **Members from the old records cannot apply again here.** Their first application is not in this app, so there is nothing to sign again. They would have to fill in a new one, and that opens a desk of its own.
 - **A confirmed match cannot be taken back.** Somebody who confirmed the wrong person can only decline the file. A real version needs a correction that two people sign.
 - **A wrong list costs days.** If a group leaves somebody out by mistake and puts them back a week later, that week stays unpaid. The app cannot know which of the two lists was wrong. A person has to tell claims.
 - **A message has one status and one day.** It says what counts from that day on, and what claims has heard about the days before stays as it was. So somebody who left a place in June and is on the exclusion list since October has two messages. If claims was down in between, it only hears the second. A real one would get every stretch of days.
@@ -125,11 +126,12 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 - **A second license that names no place** does not count at a hospital in that state yet. The review has to say for which place it is.
 - **A license that runs out after an approval** is noticed by the next monthly check, so up to a month later. The hold then counts from its last day.
 - **The contract is taken as signed.** Approval means that someone is qualified. A plan also needs a contract with them before it pays in-network rates. Here the day of the decision is the first day.
-- **The layout is from a draft.** We read [Medicare's guide of November 2025](https://www.cms.gov/files/document/mpf-ma-provider-directory-technical-guide-11072025-final-draft-pdf.pdf), its test codes of May 2026 and its answers of September 2026. The guide was updated in September 2026, and we have not read that one. Compare them before using this for real.
+- **Medicare will ask whether a date older than 30 days is right** (C4010). The file gives the day of the last real change, so most providers get that remark sooner or later, and the page does not show it. The guide also takes the day somebody last confirmed that nothing has changed. This app does not ask providers for that yet.
 - **Two formats.** Medicare takes plain JSON for 2027, and expects FHIR in a later year. FHIR is not built.
 - **One header is missing.** Medicare would like to know the length of the file in advance, and Next.js takes that header away. It counts as a remark (C4007). A real version would write the file to storage and serve it from there, which also suits a bigger file.
 - **Members are not told.** When their doctor leaves, a plan writes to them ([42 CFR 422.111(e)](https://www.ecfr.gov/current/title-42/section-422.111)). That takes a list of members, which this app does not have.
-- **Nobody signs the yearly statement** that the directory is right, and nobody asks each provider every 90 days whether it still is. The second one [starts with plan year 2028](../reference/rules.md#records-privacy-and-vendors).
+- **Nobody says which part of a name is the last name.** The application has one box for a name, and the file for Medicare takes the last word. That is wrong for "Maria de la Cruz", and for a title that somebody writes without a comma. A real version would have a person say it once, next to the languages and the ZIP codes.
+- **Nobody signs the yearly statement** that the directory is right, which takes the plan's chief executive, or its head of finance or operations, and nobody asks each provider every 90 days whether it still is. The second one [starts with plan year 2028](../reference/rules.md#records-privacy-and-vendors).
 
 ## The code
 

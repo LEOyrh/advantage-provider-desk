@@ -12,7 +12,7 @@ import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/
 import { noteLook } from "./access";
 import type { Context } from "./commands";
 import { tellInviter } from "./notices";
-import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
+import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
  * Finding a provider in the public registry, inviting them, and following how far they are. Whoever recruits has no part
@@ -35,7 +35,7 @@ async function notYours(ctx: Context, tried: string): Promise<typeof NOT_YOURS> 
 const NO_ANSWER = no("The national registry did not answer. Try again in a minute.");
 
 const ASKED_ENOUGH = no(`This desk has asked the registry ${LIMITS.lookups} times, and that is the most it can.`);
-const CHANGED_ENOUGH = no(`This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
+const CHANGED_ENOUGH = no(FULL);
 
 export type Found = Listed & { here: "invited" | "file" | null };
 
@@ -61,7 +61,7 @@ async function lookUp(ctx: Context, npi: string): Promise<No | { ok: true; npi: 
   if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;
   const reply = await askRegistry(npi);
   if (reply.outcome === "down") return NO_ANSWER;
-  if (reply.outcome === "organization") return no("This number belongs to an organization. The application for facilities is not built yet.");
+  if (reply.outcome === "organization") return no("This number belongs to an organization. Whoever signs for it can apply on this site. Invitations are for doctors and nurse practitioners.");
   if (!reply.facts) return no("The national registry has nobody with this number.");
   if (reply.answer.status !== "Active") return no("The national registry says this number is no longer active.");
   if (!reply.fits) return no(`${reply.facts.name} is registered as something else than a doctor or nurse practitioner. The form for other professions is not built yet.`);

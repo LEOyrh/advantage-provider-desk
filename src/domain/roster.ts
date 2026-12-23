@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { stateName } from "./describe";
+import { plain } from "./names";
 import type { Location } from "./types";
 
 /**
@@ -91,9 +92,6 @@ export interface Colleague {
   known: Known | null;
   held: Held | null;
 }
-
-/** Names and titles without accents, capitals or punctuation. */
-export const plain = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** Only these two may see members. */
 const MAY: Standing[] = ["in_network", "no_review"];
