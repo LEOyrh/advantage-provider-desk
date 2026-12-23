@@ -116,11 +116,13 @@ describe.each(["person", "organization"] as const)("a %s who was declined", (whi
     expect(reasonOf(file.record)).toBe("New application after a decision");
     // Every paper and value, and nothing that anybody decided or any source said.
     expect(file.documents.map((d) => [d.kind, d.target]).sort()).toEqual(before.documents.map((d) => [d.kind, d.target]).sort());
-    const values = (one: CaseFile) => one.readings.filter((r) => r.field !== "attestation_date").map((r) => [r.field, r.value, r.quote, r.readBy, r.grounded]).sort();
+    const values = (one: CaseFile) => one.readings.filter((r) => !["attestation_date", "changes"].includes(r.field)).map((r) => [r.field, r.value, r.quote, r.readBy, r.grounded]).sort();
     expect(values(file)).toEqual(values(before));
     expect(file).toMatchObject({ checks: [], reviews: [], resolutions: [], requests: [], decision: null });
     const form = file.documents.find((d) => d.receivedOn === TODAY && d.body.includes("SIGNED AGAIN"))!;
     expect(form.body).toContain("What has changed since then: I have a letter from my last employer now.");
+    // Somebody has to look at what is new, and say what was done about it.
+    expect((await at.lines(id)).flatMap((line) => line.findings).filter((f) => f.kind === "changed")).toMatchObject([{ detail: expect.stringContaining("I have a letter from my last employer now."), settledBy: ["explained", "for_committee"] }]);
     expect((await at.lines(id)).filter((line) => ["read", "ask_applicant"].includes(line.state))).toEqual([]);
 
     // The old file is as it was, and still what was signed.
@@ -309,8 +311,8 @@ describe("a sample file", () => {
 });
 
 describe("who can apply again", () => {
-  const file = (decision: object | null) => ({ record: { id: "a" }, decision }) as unknown as CaseFile;
-  const form = {} as never;
+  const file = (decision: object | null, field = "job") => ({ record: { id: "a", subject: { kind: "practitioner" } }, readings: [{ documentId: "form", field }], decision }) as unknown as CaseFile;
+  const form = { id: "form" } as never;
   const other = (change: Partial<OtherFile>): OtherFile => ({ id: "b", reason: "monitoring", receivedOn: TODAY, follows: null, outcome: "declined", decidedOn: TODAY, ...change });
   const no1 = { outcome: "declined" };
   it.each([
@@ -319,6 +321,7 @@ describe("who can apply again", () => {
     ["not while the file is open", file(null), form, [], null, /still open/],
     ["not without an application on it", file(no1), null, [], null, /no application/],
     ["not from the older of two", file(no1), form, [other({ follows: "a", reason: "initial" })], null, /newer application/],
+    ["not with the form of a full review", file(no1, "discipline"), form, [], { status: "ended" as const }, /does not ask about earlier jobs/],
     ["not as a member", file({ outcome: "approved" }), form, [], { status: "active" as const }, /in the network/],
     ["not while somebody looks at another file", file(no1), form, [other({ outcome: null, decidedOn: null })], null, /still open/],
   ])("%s", (_, one, paper, others, member, why) => {

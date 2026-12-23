@@ -1,0 +1,349 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadAudit, loadFiles, loadLastChanges, loadMemberships, loadPeople, loadRuns } from "@/db/load";
+import { addDays } from "@/domain/dates";
+import type { DecisionInput } from "@/domain/decide";
+import { evaluate } from "@/domain/evaluate";
+import { evidenceHash, evidenceRecord } from "@/domain/evidence";
+import { BOXES, answersOf, askedAgain, opensOn, reviewProblems, signBy, waitsForSignature } from "@/domain/review";
+import type { SourceAnswer } from "@/domain/types";
+import { DEMO_DATE } from "@/seed/world";
+import { confirmPassword } from "@/server/again";
+import * as cmd from "@/server/commands";
+import { remind } from "@/server/notices";
+import { readPapers, sendAll } from "@/server/papers";
+import { reviewMark, signReview, type SigningReview } from "@/server/sign-review";
+import { createWorkspace } from "@/server/workspace";
+import type { Question, Reply } from "@/sources";
+import { PASSWORD } from "./support/accounts";
+import { NOW, applicant, here, openForApplicants } from "./support/applicants";
+import { reader } from "./support/reader";
+
+/** The full review: it opens by itself, the provider signs it, everything is checked again, and one that nobody finishes can be ended. */
+
+const says = vi.hoisted(() => ({ answers: {} as Record<string, unknown> }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/sources", async (load) => {
+  const real = (await load()) as { ask: (q: Question) => Reply };
+  return { ...real, ask: (q: Question) => says.answers[`${q.subject.id}/${q.source}`] ?? real.ask(q) };
+});
+const answer = (who: string, source: string, said: SourceAnswer) => (says.answers[`${who}/${source}`] = { outcome: "answered", answer: said });
+
+openForApplicants();
+
+const GRACE = `lindqvist-review-${DEMO_DATE}`;
+const DUE = "2027-03-05";
+let ws: string;
+beforeEach(async () => {
+  says.answers = {};
+  ws = await createWorkspace(here.site.db, null);
+});
+
+const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const no = (result: cmd.Result, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
+const as = async (id: string, day = DEMO_DATE): Promise<cmd.Context> => ({ db: here.site.db, workspaceId: ws, person: (await loadPeople(here.site.db, ws)).find((p) => p.id === id)!, now: new Date(`${day}T18:00:00Z`) });
+const load = async (id: string) => (await loadFiles(here.site.db, ws, id))[0];
+const state = async (id: string, day = DEMO_DATE) => evaluate(await load(id), day);
+const monthly = async (day = DEMO_DATE) => ok(await cmd.runMonthly(await as("ruth", day)));
+const reviews = async () => (await loadFiles(here.site.db, ws)).filter((f) => f.record.reason === "recredentialing").map((f) => f.record.id).sort();
+const dueOn = (who: string, day: string) => here.site.db.query("update credentialing.membership set next_review_on = $3::date where workspace_id = $1 and provider_id = $2", [ws, who, day]);
+const news = (caseId: string) => here.site.db.query<{ to: string; kind: string; says: string }>("select person_id as \"to\", kind, says from credentialing.notice where workspace_id = $1 and case_id = $2 order by seq", [ws, caseId]);
+
+const NO_TO_ALL = Object.fromEntries(BOXES.map((box) => [box, box.endsWith("Note") || box === "changed" ? "" : "no"]));
+const TYPED: Record<string, string> = { ...NO_TO_ALL, stillRight: "yes" };
+const signing = async (id: string, change: Partial<SigningReview> = {}): Promise<SigningReview> => {
+  const { subject } = (await load(id)).record;
+  return { typed: TYPED, typedName: subject.name, agreed: true, shown: reviewMark(subject), ...change };
+};
+const signed = async (id: string, change: Partial<SigningReview> = {}, day = DEMO_DATE) => signReview(await as(id, day), id, await signing(id, change));
+
+const vote = { votesFor: 5, votesAgainst: 0, noConflicts: true };
+const APPROVE: DecisionInput = { outcome: "approved", reason: "Everything on the file is in order again.", grounds: null, reviewInMonths: 36, ...vote, fairnessReviewer: null };
+const END: DecisionInput = { outcome: "declined", reason: "Asked three times, and the signature never came.", grounds: "unfinished", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, fairnessReviewer: "lund" };
+const decide = async (who: string, id: string, input: DecisionInput, day = DEMO_DATE) => {
+  const file = await load(id);
+  return cmd.decide(await as(who, day), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
+};
+/** Everything a coordinator does between the papers and the decision. */
+async function work(id: string, day = DEMO_DATE, who = "ike") {
+  if ((await state(id, day)).lines.some((line) => line.state === "check")) ok(await cmd.runChecks(await as(who, day), id, null));
+  for (const f of (await state(id, day)).findings.filter((one) => !one.resolution)) {
+    const outcome = (["explained", "accepted_alternative", "not_the_same_person", "for_committee"] as const).find((one) => f.settledBy.includes(one))!;
+    ok(await cmd.settleFinding(await as(who, day), id, { findingId: f.id, fingerprint: f.fingerprint, outcome, reason: "We looked at it together.", identityCheck: "Compared the Social Security number online." }));
+  }
+  for (const line of (await state(id, day)).lines.filter((one) => one.state === "review")) ok(await cmd.reviewLine(await as(who, day), id, line.id, line.fingerprint));
+}
+
+describe("when it opens", () => {
+  it("is six months before the last one runs out, and leaves two weeks to sign at the least", () => {
+    expect([opensOn("2027-08-28"), opensOn("2027-03-05")]).toEqual(["2027-03-01", "2026-09-06"]);
+    expect(signBy("2027-03-01", "2027-08-28")).toBe("2027-05-30");
+    expect(signBy("2026-12-28", "2027-02-02")).toBe("2027-01-11");
+    expect(signBy("2027-02-28", "2027-02-02")).toBe("2027-03-14");
+  });
+
+  it("is with the monthly check, for everybody whose turn it is, and once", async () => {
+    expect(await reviews()).toEqual(["calloway"]);
+    await monthly();
+    expect(await reviews()).toEqual([`amadi-review-${DEMO_DATE}`, "calloway", GRACE]);
+    const [run] = await loadRuns(here.site.db, ws);
+    expect(run.results.flatMap((r) => r.reviewId ?? []).sort()).toEqual([`amadi-review-${DEMO_DATE}`, GRACE]);
+    expect((await loadAudit(here.site.db, ws, null)).find((e) => e.action === "monitored")!.summary).toMatch(/Opened 2 full reviews\.$/);
+    await monthly("2027-01-28");
+    expect(await reviews()).toHaveLength(3);
+  });
+
+  it.each([[0, 1], [1, 0]])("counts the days, %i more than 180", async (more, opened) => {
+    await dueOn("lindqvist", addDays(DEMO_DATE, 180 + more));
+    await monthly();
+    expect((await reviews()).filter((id) => id === GRACE)).toHaveLength(opened);
+  });
+
+  it("says what it is, whose it is and by when, and asks them to sign", async () => {
+    await monthly();
+    const { record, requests, documents, checks } = await load(GRACE);
+    expect(record).toMatchObject({ reason: "recredentialing", receivedOn: DEMO_DATE, dueOn: DUE, assignedTo: "nora", subject: { id: "lindqvist" } });
+    expect({ documents, checks }).toEqual({ documents: [], checks: [] });
+    expect(requests).toMatchObject([{ requirementId: "application", dueOn: "2027-01-11" }]);
+    expect((await as(GRACE)).person).toMatchObject({ name: "Grace Lindqvist", role: "applicant", caseId: GRACE });
+    expect((await news(GRACE)).map(({ to, kind }) => [to, kind]).sort()).toEqual([[GRACE, "asked"], ["nora", "review"]]);
+    expect((await news(GRACE)).map((n) => n.says).join(" ")).toContain("sign by Jan 11, 2027");
+    expect((await loadAudit(here.site.db, ws, GRACE)).map((e) => [e.actor, e.action])).toContainEqual(["system", "review_opened"]);
+    // They stay in the network, and claims hears nothing.
+    expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", nextReviewOn: DUE });
+  });
+
+  it("waits while another file about them is open, and comes with the next check after that", async () => {
+    answer("lindqvist", "fsmb", { found: true, name: "Grace Lindqvist", actions: [{ on: "2026-12-20", text: "Oklahoma, fine for late paperwork." }] });
+    await monthly();
+    const found = `lindqvist-${DEMO_DATE}`;
+    expect(await reviews()).not.toContain(GRACE);
+    await work(found);
+    ok(await decide("osei", found, APPROVE));
+    await monthly("2027-01-28");
+    expect(await reviews()).toContain("lindqvist-review-2027-01-28");
+  });
+});
+
+describe("the form", () => {
+  const person = async () => (await load(GRACE)).record.subject;
+  const problems = async (change: Record<string, string>) => {
+    const subject = await person();
+    return reviewProblems(subject.kind, answersOf(subject, { ...TYPED, ...change }, DEMO_DATE), DEMO_DATE).map((p) => p.field);
+  };
+  beforeEach(() => monthly());
+
+  it("asks a doctor seven questions, and none about school or earlier jobs", async () => {
+    expect(askedAgain("practitioner").map((s) => s.id)).toEqual(["board", "controlled", "discipline", "privileges", "felony", "limits", "drugs"]);
+    expect(askedAgain("organization").map((s) => s.id)).toEqual(["officer", "agencies", "barred"]);
+  });
+  it("wants every answer, and a sentence where one is needed", async () => {
+    const subject = await person();
+    expect(reviewProblems("practitioner", answersOf(subject, {}, DEMO_DATE), DEMO_DATE)).toHaveLength(8);
+    expect(await problems({})).toEqual([]);
+    expect(await problems({ stillRight: "no" })).toEqual(["changed"]);
+    expect(await problems({ discipline: "yes" })).toEqual(["disciplineNote"]);
+    expect(await problems({ discipline: "yes", disciplineNote: "A fine in Texas in 2021 for late records." })).toEqual([]);
+    expect(await problems({ stillRight: "no", changed: "My number is 123-45-6789 since May." })).toEqual(["changed"]);
+  });
+  it("does not take a name or a number that somebody sends along", async () => {
+    const answers = answersOf(await person(), { ...TYPED, npi: "1234567893", name: "Somebody Else", specialty: "Surgery" }, DEMO_DATE);
+    expect(answers).toMatchObject({ npi: "1990000094", name: "Grace Lindqvist", specialty: "" });
+  });
+
+  it("is refused with a question open, without the tick, under another name, or after something changed", async () => {
+    no(await signed(GRACE, { typed: { ...TYPED, felony: "" } }), /./);
+    no(await signed(GRACE, { agreed: false }), /Tick the box/);
+    no(await signed(GRACE, { typedName: "Grace Lind" }), /Grace Lindqvist/);
+    no(await signed(GRACE, { shown: "x" }), /changed after this page was opened/);
+    no(await signReview(await as("nora"), GRACE, await signing(GRACE)), /./);
+    no(await signReview(await as(`amadi-review-${DEMO_DATE}`), GRACE, await signing(GRACE)), /./);
+    expect((await load(GRACE)).documents).toEqual([]);
+  });
+
+  it("becomes a paper on the file that says what they saw and answered, and the request is done", async () => {
+    ok(await signed(GRACE, { typed: { ...TYPED, stillRight: "no", changed: "I see patients on Fridays too since May.", discipline: "yes", disciplineNote: "A fine in Texas in 2021." } }));
+    const { documents, readings, requests } = await load(GRACE);
+    expect(documents).toMatchObject([{ kind: "application", title: "Full review", requestId: requests[0].id }]);
+    for (const line of ["Full legal name: Grace Lindqvist", "National Provider Identifier: 1990000094", "What has changed: I see patients on Fridays too since May.", "    Details: A fine in Texas in 2021.", "Signed: Grace Lindqvist"]) expect(documents[0].body).toContain(line);
+    expect(readings.length).toBeGreaterThan(5);
+    expect(readings.every((r) => r.grounded && r.readBy === "person" && r.reader === GRACE)).toBe(true);
+    const now = await state(GRACE);
+    expect(waitsForSignature(await load(GRACE), now)).toBe(false);
+    expect(now.findings.map((f) => f.kind)).toEqual(expect.arrayContaining(["changed", "declared"]));
+    expect(now.findings.find((f) => f.kind === "changed")).toMatchObject({ settledBy: ["explained", "for_committee"], detail: expect.stringContaining("Fridays") });
+    expect((await loadAudit(here.site.db, ws, GRACE))[0]).toMatchObject({ actor: GRACE, action: "review_signed" });
+    expect((await news(GRACE)).at(-1)).toMatchObject({ to: "nora", kind: "answered" });
+    no(await signed(GRACE), /nothing to sign/);
+  });
+  it("says that nothing changed when nothing did", async () => {
+    ok(await signed(GRACE));
+    expect((await load(GRACE)).documents[0].body).toContain("SECTION 2. IS IT STILL RIGHT\nYes, all of it.");
+    expect((await state(GRACE)).findings.filter((f) => f.kind === "changed")).toEqual([]);
+  });
+});
+
+describe("from the signature to the decision", () => {
+  it("is a file like any other: papers, every source again, and the next three years", async () => {
+    await monthly();
+    ok(await signed(GRACE));
+    ok(await sendAll(await as(GRACE), GRACE));
+    ok(await readPapers(await as(GRACE), GRACE, { reader: reader() }));
+    await work(GRACE);
+    const now = await state(GRACE);
+    expect(now).toMatchObject({ stage: "ready", clock: { label: expect.any(String) } });
+    expect(now.lines.filter((line) => line.source).every((line) => line.check?.checkedOn === DEMO_DATE)).toBe(true);
+    ok(await decide(now.route === "committee" ? "osei" : "brandt", GRACE, now.route === "committee" ? APPROVE : { ...APPROVE, votesFor: null, votesAgainst: null }));
+    expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", since: "2024-03-05", nextReviewOn: "2029-12-28" });
+    const [hers] = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");
+    expect(hers.entry).toMatchObject({ status: "in_network", since: "2024-03-05" });
+    // And the next check has nothing to open.
+    await monthly("2027-01-28");
+    expect(await reviews()).toHaveLength(3);
+  });
+
+  it("does not keep the committee from acting on a suspension that comes in before they have signed", async () => {
+    await monthly("2026-12-27");
+    const id = "lindqvist-review-2026-12-27";
+    answer("lindqvist", "ok_medical_board", { found: true, name: "Grace Lindqvist", status: "Suspended" });
+    await monthly();
+    // It is the first thing to do on the file, although no copy of the license is on it yet.
+    const [line] = (await state(id)).lines.filter((one) => one.requirement.id === "license");
+    expect(line).toMatchObject({ state: "settle", documents: [] });
+    const f = line.findings.find((one) => one.kind === "not_in_effect")!;
+    ok(await cmd.settleFinding(await as("nora"), id, { findingId: f.id, fingerprint: f.fingerprint, outcome: "for_committee", reason: "For them to weigh.", identityCheck: "" }));
+    expect(await state(id)).toMatchObject({ stage: "ready", route: "committee", unfinished: false, barred: [expect.stringContaining("suspended")] });
+    ok(await decide("osei", id, { ...END, grounds: "license", reason: "The board suspended the license this month." }));
+    expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "ended" });
+  });
+
+  it("does not say that they left something out before they have answered", async () => {
+    await monthly("2026-12-27");
+    const id = "lindqvist-review-2026-12-27";
+    answer("lindqvist", "fsmb", { found: true, name: "Grace Lindqvist", actions: [{ on: "2026-12-20", text: "Oklahoma, fine for late paperwork." }] });
+    await monthly();
+    const kinds = async () => (await state(id)).findings.map((f) => f.kind);
+    expect(await kinds()).toContain("board_action");
+    expect(await kinds()).not.toContain("not_disclosed");
+    ok(await signed(id));
+    expect(await kinds()).toContain("not_disclosed");
+  });
+
+  it("is signed by an officer for an organization, whose name nobody has yet", async () => {
+    await dueOn("cedarfork", "2027-05-01");
+    await monthly();
+    const id = (await reviews()).find((one) => one.startsWith("cedarfork"))!;
+    expect(await load(id)).toMatchObject({ record: { assignedTo: "ike" }, requests: [{ requirementId: "facility_application" }] });
+    const typed = { ...TYPED, officer: "Marian Oakes", officerTitle: "Administrator" };
+    no(await signed(id, { typed: { ...typed, officer: "" } }), /./);
+    no(await signed(id, { typed }), /Marian Oakes/);
+    ok(await signed(id, { typed, typedName: "marian oakes" }));
+    const [form] = (await load(id)).documents;
+    expect(form).toMatchObject({ kind: "ownership" });
+    expect(form.body).toContain("Authorized officer: Marian Oakes, Administrator");
+    expect((await state(id)).route).toBe("committee");
+  });
+});
+
+describe("one that nobody finishes", () => {
+  const LATE = "2027-03-05";
+  const BEFORE = "2027-03-04";
+  beforeEach(() => monthly());
+
+  it("can be ended from the day it was due, by the committee and for that reason only", async () => {
+    expect((await state(GRACE, BEFORE)).unfinished).toBe(false);
+    no(await decide("osei", GRACE, END, BEFORE), /still open/);
+    expect(await state(GRACE, LATE)).toMatchObject({ unfinished: true });
+    no(await decide("brandt", GRACE, END, LATE), /still open/);
+    no(await decide("osei", GRACE, APPROVE, LATE), /Something is still missing/);
+    no(await decide("osei", GRACE, { ...END, grounds: "standards" }, LATE), /Something is still missing/);
+    no(await decide("osei", GRACE, { ...END, fairnessReviewer: null }, LATE), /second reviewer/);
+    ok(await decide("osei", GRACE, END, LATE));
+    expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "ended", endedOn: LATE });
+    const hers = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");
+    expect(hers.map((c) => [c.entry.status, c.entry.since])).toEqual(hers.map(() => ["out", LATE]));
+    expect((await news(GRACE)).filter((n) => n.to === GRACE).at(-1)!.says).toBe("There is a decision on your full review.");
+  });
+
+  it("tells the chair once, and never ends anything by itself", async () => {
+    const said = async () => (await news(GRACE)).filter((n) => n.to === "osei").map((n) => n.says);
+    await remind(here.site.db, ws, new Date(`${BEFORE}T18:00:00Z`));
+    expect(await said()).toEqual([]);
+    for (const day of [LATE, "2027-03-06", "2027-06-01"]) await remind(here.site.db, ws, new Date(`${day}T18:00:00Z`));
+    expect(await said()).toEqual(["Grace Lindqvist did not finish the full review that was due Mar 5, 2027. The committee can end their place in the network."]);
+    expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active" });
+  });
+
+  it("goes on when they do it late after all", async () => {
+    expect((await state(GRACE, LATE)).unfinished).toBe(true);
+    ok(await signed(GRACE, {}, LATE));
+    // Now it is the plan's turn to ask for the papers. Whoever was not asked has not missed anything.
+    expect((await state(GRACE, LATE)).unfinished).toBe(false);
+    no(await decide("osei", GRACE, END, LATE), /still open/);
+    const missing = (await state(GRACE, LATE)).lines.filter((line) => line.state === "ask_applicant").map((line) => line.id);
+    ok(await cmd.askApplicant(await as("nora", LATE), GRACE, missing, "Please send us these papers."));
+    expect((await state(GRACE, LATE)).unfinished).toBe(false);
+    expect((await state(GRACE, "2027-04-30")).unfinished).toBe(true);
+  });
+
+  it("is not on them when the plan is the one who is late", async () => {
+    ok(await signed(GRACE));
+    ok(await sendAll(await as(GRACE), GRACE));
+    ok(await readPapers(await as(GRACE), GRACE, { reader: reader() }));
+    expect(await state(GRACE, "2027-04-30")).toMatchObject({ unfinished: false, stage: "working" });
+    no(await decide("osei", GRACE, END, "2027-04-30"), /still open/);
+  });
+
+  it("is not a reason on a first application, or on a review that has everything", async () => {
+    no(await decide("osei", "tillery", END), /./);
+    const write = (id: string, day: string) =>
+      here.site.db.query(
+        `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, grounds, votes_for, votes_against, no_conflicts, fairness_reviewer, evidence, evidence_hash)
+         values ($1, $2, 'declined', 'committee', 'osei', $3::date, 'It was not finished in time.', 'unfinished', 0, 5, true, 'lund', '{"route": "committee", "lines": [{"id": "application", "state": "with_applicant"}]}', 'x')`,
+        [ws, id, day],
+      );
+    // The database keeps to it as well, whatever the app says.
+    await expect(write("tillery", LATE)).rejects.toThrow(/only a full review/);
+    await expect(write(GRACE, BEFORE)).rejects.toThrow(/only a full review/);
+    await write(GRACE, LATE);
+  });
+});
+
+describe("somebody who applied on this site", () => {
+  it("has their papers from the last time, and signs with their password", async () => {
+    const robin = await applicant();
+    ws = robin.workspaceId;
+    ok(await sendAll(await as(robin.caseId), robin.caseId));
+    ok(await readPapers(await as(robin.caseId), robin.caseId, { reader: reader() }));
+    await work(robin.caseId);
+    const before = await state(robin.caseId);
+    ok(await decide(before.route === "committee" ? "osei" : "brandt", robin.caseId, before.route === "committee" ? APPROVE : { ...APPROVE, votesFor: null, votesAgainst: null }));
+    await dueOn(robin.caseId, "2027-05-01");
+    await monthly();
+
+    const id = (await reviews()).find((one) => one !== robin.caseId)!;
+    const [first, file] = [await load(robin.caseId), await load(id)];
+    // The papers, and what was read from them. Not the application, and nothing that is asked once in a lifetime.
+    expect(file.documents.length).toBeGreaterThan(2);
+    expect(file.documents.map((d) => d.kind)).not.toEqual(expect.arrayContaining(["application"]));
+    for (const doc of file.documents) expect(first.documents.map((d) => d.body)).toContain(doc.body);
+    expect(file.documents.map((d) => d.id).filter((one) => first.documents.some((d) => d.id === one))).toEqual([]);
+    expect(file).toMatchObject({ checks: [], reviews: [], resolutions: [], decision: null });
+
+    const entered = await confirmPassword(robin.desk(), PASSWORD);
+    if (!entered.ok) throw new Error(entered.error);
+    const input = await signing(id);
+    ok(await signReview({ ...(await as(id)), now: NOW }, id, input, entered));
+    const kept = (await robin.signed()).find((one) => one.caseId === id);
+    expect(kept).toMatchObject({ intact: true, document: (await load(id)).documents.find((d) => d.title === "Full review")!.body });
+  });
+
+  it("cannot sign for somebody else on the same desk", async () => {
+    const robin = await applicant();
+    await monthly();
+    const entered = await confirmPassword(robin.desk(), PASSWORD);
+    if (!entered.ok) throw new Error(entered.error);
+    no(await signReview(await as(GRACE), GRACE, await signing(GRACE), entered), /not yours to sign/);
+    expect((await load(GRACE)).documents).toEqual([]);
+  });
+});

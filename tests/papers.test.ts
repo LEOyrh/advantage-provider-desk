@@ -356,6 +356,6 @@ describe("making a paper up", () => {
   it("does not change what a source says about somebody else", () => {
     const question = { source: "dea" as const, requirementId: "dea", target: null, attempt: 0, on: TODAY };
     expect(ask({ ...question, subject: person() })).toMatchObject({ answer: { number: "XX0000300", expires: "2028-06-30" } });
-    expect(ask({ ...question, subject: person({ id: "lindqvist" }) })).toEqual({ outcome: "answered", answer: { found: true, name: "Dana Whitcomb", status: "Active", number: undefined, expires: undefined } });
+    expect(ask({ ...question, subject: person({ id: "somebody" }) })).toEqual({ outcome: "answered", answer: { found: true, name: "Dana Whitcomb", status: "Active", number: undefined, expires: undefined } });
   });
 });

@@ -363,8 +363,11 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     }
   }
   const documentIsGood = !problems.some((p) => !SETTLED_BY[p.kind]);
-  if (source && check && documentIsGood) {
-    checkAnswer({ file, requirement, maxAgeDays, check, before, heard, repeat, inDoubt, value, documents, targetName, today }, add);
+  // The plan pays somebody in the network while their review goes on. What a source says about them counts before their papers are in.
+  const isPaid = file.record.reason === "recredentialing";
+  if (source && check && (documentIsGood || isPaid)) {
+    const copy = documentIsGood ? { value, documents } : { value: () => null, documents: [] };
+    checkAnswer({ file, requirement, maxAgeDays, check, before, heard, repeat, inDoubt, targetName, today, ...copy }, add);
   }
   const confirmed = confirmedHere(file, id, cleared ?? "");
   if (elsewhere && check?.answer && check.checkedOn <= elsewhere.on && !confirmed) {
@@ -543,6 +546,8 @@ function stateWithoutColleague(line: Line, asked: boolean): LineState {
   // A license that is not in effect rules out approval once a person has looked at it, whoever is deciding. If the
   // record may belong to someone else, that has to be answered first.
   if (line.findings.some((f) => f.kind === "not_in_effect" && f.resolution) && !open.some((f) => f.kind === "mismatch")) return "barred";
+  // Something a source says about somebody in the network does not wait for their papers.
+  if (line.check && open.some((f) => f.kind === "unreadable" || f.kind === "missing") && open.some((f) => f.settledBy.length > 0)) return "settle";
   if (open.some((f) => f.kind === "unreadable")) return asked ? "with_applicant" : "read";
   const fromApplicant = open.some((f) => f.kind === "missing" || (!line.source && (f.kind === "expired" || f.kind === "out_of_date")));
   if (fromApplicant) return asked ? "with_applicant" : "ask_applicant";
@@ -632,8 +637,9 @@ function checkDocument({ file, requirement, documents, value, readings, location
         const said = readings.find((r) => r.field === field && r.value.toLowerCase() === "yes");
         if (said) add("declared", `The applicant reports ${what}`, `The application says: "${said.quote}" What they wrote about it is on the form.`);
       }
-      const changes = value("changes");
-      if (changes) add("changed", "Something has changed", `They wrote: "${changes}" Say what was done about it.`);
+      // Most forms have nothing here, so it is not one of the values that have to be read.
+      const changes = last(file.readings.filter((r) => r.field === "changes" && documents.some((doc) => doc.id === r.documentId)));
+      if (changes) add("changed", "Something has changed", `They wrote: "${changes.value}" Say what was done about it.`);
       if (subject.kind === "organization") {
         const named = readings.filter((r) => r.field === "owner");
         const listed = named.flatMap((r) => readOwner(r.value) ?? []);
@@ -820,6 +826,8 @@ function checkAccreditation(answer: SourceAnswer, { source, value, today, unclea
 
 /** What the applicant told us about discipline, next to what the boards show. Both directions matter. */
 function compareDisclosure(file: CaseFile, shown: boolean, source: string, add: Add) {
+  // Nobody has left anything out of a form that they have not signed yet.
+  if (file.record.reason === "recredentialing" && !file.documents.some((doc) => doc.kind === "application")) return;
   const told = last(onForm(file, "discipline_disclosed"));
   const saidYes = told?.value.toLowerCase() === "yes";
   if (shown && !saidYes) add("not_disclosed", "The application says there was no discipline", `The application says: "${told?.quote ?? "nothing"}" The ${source} shows otherwise.`);

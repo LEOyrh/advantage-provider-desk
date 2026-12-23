@@ -69,6 +69,7 @@ export const lastReview = (files: CaseFile[]) => files.filter((file) => file.dec
 
 /** Without the form, which gets signed again, and without what is asked once in a lifetime. */
 function papersOf(file: CaseFile) {
-  const lines = evaluate(file, file.decision!.decidedOn).lines.filter((line) => line.requirement.only !== "initial" && line.requirement.shape !== "statement");
-  return [...new Set(lines.flatMap((line) => line.documents))];
+  const { lines } = evaluate(file, file.decision!.decidedOn);
+  const form = lines.find((line) => line.requirement.shape === "statement")?.documents ?? [];
+  return [...new Set(lines.filter((line) => line.requirement.only !== "initial").flatMap((line) => line.documents))].filter((doc) => !form.includes(doc));
 }

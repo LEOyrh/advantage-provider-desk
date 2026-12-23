@@ -398,7 +398,7 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     // The file of the group still has the old name, and that is answered for. The months after that are quiet.
     for (const day of ["2027-02-28", "2027-03-31"]) {
       ok(await cmd.runMonthly(as("ruth", day)));
-      expect((await loadFiles(db, ws)).filter((f) => f.record.subject.id === "amadi" && !f.decision), day).toEqual([]);
+      expect((await loadFiles(db, ws)).filter((f) => f.record.subject.id === "amadi" && !f.decision && f.record.reason === "monitoring"), day).toEqual([]);
       expect((await about("Peter Amadi")).okmulgee, day).toEqual(["in_network", LATER, true, expect.any(String)]);
     }
     // If the list has it again there, that is new.
@@ -446,6 +446,7 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     ok(late);
     const third = (late as { caseId: string }).caseId;
     ok(await cmd.runChecks(as("nora", BACK), third, null));
+    ok(await settle(third, "application/changed", "explained", "", BACK));
     await review(third, BACK);
     await stopped();
     expect(await sign("brandt", third, yes, BACK)).toMatchObject({ ok: false });

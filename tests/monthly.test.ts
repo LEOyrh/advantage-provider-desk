@@ -164,6 +164,8 @@ describe("after the committee looked at a monthly finding", () => {
   };
 
   it("asks everything again the next month, and does not bring the same finding back", async () => {
+    // Her full review is years away, so nothing else is open.
+    await db.query("update credentialing.membership set next_review_on = '2029-01-01' where workspace_id = $1 and provider_id = 'lindqvist'", [ws]);
     const asked = (await run("2026-12-27"))("lindqvist").asked;
     await keep();
     expect((await run(JANUARY))("lindqvist")).toMatchObject({ asked, hits: [], caseId: null });
