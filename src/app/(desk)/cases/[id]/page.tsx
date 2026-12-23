@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Fragment } from "react";
 import { askSources } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { ApplicantView } from "@/components/applicant";
@@ -15,13 +16,16 @@ import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadChanges, loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { canCheckFairness, cannotDecide } from "@/domain/decide";
-import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
+import { LINE_STATES, due, fullName, lineName, reasonOf, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { waitsFor } from "@/domain/remedy";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
 import { noteLook } from "@/server/access";
+import { trialPassword } from "@/server/accounts";
+import { againMark, formOn, membershipOf, otherFiles, whyNotAgain } from "@/server/again";
+import { currentAccount, getDesk } from "@/server/desk";
 import { loadToldAbout } from "@/server/notices";
 import { getSession } from "@/server/session";
 
@@ -41,7 +45,26 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   await noteLook(session, "opened", id, "Opened the file.");
   const today = dayIn(now);
   const state = evaluate(file, today);
-  if (person.role === "applicant") return <ApplicantView file={file} state={state} owned={owned} />;
+  const others = await otherFiles(db, workspaceId, file.record);
+  if (person.role === "applicant") {
+    const member = await membershipOf(db, workspaceId, file.record.subject.id);
+    const form = file.decision ? formOn(evaluate(file, file.decision.decidedOn)) : null;
+    const account = owned ? await currentAccount() : null;
+    const next = others.find((one) => one.follows === id);
+    return (
+      <ApplicantView
+        file={file}
+        state={state}
+        owned={owned}
+        since={{ endedOn: member?.endedOn ?? null, appliedAgainOn: next?.receivedOn ?? null }}
+        again={
+          form && whyNotAgain(file, form, others, member) === null
+            ? { form, signer: person.name, shown: againMark(form), password: account ? trialPassword((await getDesk()).secret, account) : "not asked" }
+            : null
+        }
+      />
+    );
+  }
 
   const { subject, reason, receivedOn } = file.record;
   const chosen = state.lines.find((line) => line.id === query.line) ?? state.lines.find((line) => line.escalation?.to === person.id) ?? state.lines.find((line) => needs(person, line)) ?? state.lines[0];
@@ -56,7 +79,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   return (
     <>
       <p className="text-soft">
-        {REASON_NAMES[reason]}, {reason === "monitoring" ? "opened" : "received"} {longDate(receivedOn)}
+        {reasonOf(file.record)}, {reason === "monitoring" ? "opened" : "received"} {longDate(receivedOn)}
       </p>
       <h1 className="mt-1">
         <Link href={`/network/${subject.id}`} className="text-ink no-underline hover:underline">
@@ -66,6 +89,22 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       <p className="mt-1 text-lg text-soft">
         {what(subject)} at {subject.locations.map((l) => l.name).join(" and ")}
       </p>
+
+      {others.length > 0 && (
+        <p className="mt-2">
+          Also about them:{" "}
+          {others.map((one, i) => (
+            <Fragment key={one.id}>
+              {i > 0 && ", "}
+              <Link href={`/cases/${one.id}`}>
+                {reasonOf(one).toLowerCase()} of {longDate(one.receivedOn)}
+              </Link>{" "}
+              ({one.outcome ? `${one.outcome} ${longDate(one.decidedOn!)}` : "open"})
+            </Fragment>
+          ))}
+          .
+        </p>
+      )}
 
       <Standing state={state} />
       {decides && refusal === null && (

@@ -87,6 +87,7 @@ export const caseRow = (ws: string, r: CaseRecord): Row => ({
   reason: r.reason,
   received_on: r.receivedOn,
   assigned_to: r.assignedTo,
+  follows: r.follows ?? null,
 });
 
 export const documentRow = (ws: string, caseId: string, d: CaseDocument): Row => ({

@@ -8,8 +8,9 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { SourceAnswer } from "@/domain/types";
 import { readersFor } from "@/extraction/readers";
+import * as again from "@/server/again";
 import * as commands from "@/server/commands";
-import { deliverSoon, siteAddress } from "@/server/desk";
+import { deliverSoon, getDesk, siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
 import { sendChanges } from "@/server/feed";
 import * as feed from "@/server/feed-commands";
@@ -249,6 +250,21 @@ export async function readPapers(_: FormState, form: FormData): Promise<FormStat
   const input = read(form, { caseId: id });
   if (!input) return UNREADABLE;
   return finish(havePapersRead(await getSession(), input.caseId));
+}
+
+/** Opens a new file for someone who was declined, and goes on there as them. */
+export async function applyAgain(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, typedName: short, agreed: short, changed: text, shown: short, password: typed.max(5000) });
+  if (!input) return UNREADABLE;
+  const session = await getSession();
+  const signer = session.owned ? await again.confirmPassword(await getDesk(), input.password) : null;
+  if (signer && !signer.ok) return signer;
+  const result = await again.applyAgain(session, input.caseId, { ...input, agreed: input.agreed === "yes" }, signer);
+  if (!result.ok) return result;
+  await tellClaims();
+  deliverSoon();
+  await rememberPerson(result.caseId);
+  redirect(`/cases/${result.caseId}`);
 }
 
 export async function askColleague(_: FormState, form: FormData): Promise<FormState> {

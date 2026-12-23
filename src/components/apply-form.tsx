@@ -373,8 +373,8 @@ interface SignFormProps {
   agrees: string;
   /** The name on the form. Another one cannot sign it. */
   signer: string;
-  /** Only for someone who looks around without an account of their own. */
-  password: string | null;
+  /** Filled in for someone who looks around without an account of their own. Not asked for at all on the sample files, where nobody has one. */
+  password: string | null | "not asked";
   children: ReactNode;
 }
 
@@ -397,7 +397,7 @@ export function SignForm({ action, shown, agrees, signer, password, children }: 
     const wrong: typeof found = {};
     if (!data.has("agreed")) wrong.agreed = "Tick this first. It says that you agree to sign here.";
     if (!matches) wrong.typedName = name.trim() ? `Your form says ${signer}. Type it like that.` : "Type your name.";
-    if (!data.get("password")) wrong.password = "Type your password.";
+    if (password !== "not asked" && !data.get("password")) wrong.password = "Type your password.";
     setFound(wrong);
     if (Object.keys(wrong).length > 0) event.preventDefault();
   };
@@ -436,7 +436,7 @@ export function SignForm({ action, shown, agrees, signer, password, children }: 
           {name}
         </p>
       </div>
-      <div>
+      <div hidden={password === "not asked"}>
         <label className="label" htmlFor={`${id}password`}>
           Your password, so nobody else can sign for you
         </label>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { cannotDecide } from "@/domain/decide";
-import { REASON_NAMES, due, fullName, nextSteps, what } from "@/domain/describe";
+import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation } from "@/domain/evaluate";
 import type { CaseFile, Person } from "@/domain/types";
 import { getStaffSession } from "@/server/session";
@@ -96,7 +96,7 @@ function Files({ items, people }: { items: Item[]; people: Person[] }) {
                 </Link>
                 <span className="block text-soft">
                   {what(file.record.subject)}
-                  {file.record.reason !== "initial" && `. ${REASON_NAMES[file.record.reason]}`}
+                  {(file.record.reason !== "initial" || file.record.follows) && `. ${reasonOf(file.record)}`}
                 </span>
               </th>
               <td className="px-4 py-3">

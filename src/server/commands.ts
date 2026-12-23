@@ -160,7 +160,7 @@ export function noSsn(text: string): string {
   return clean;
 }
 
-function safeText(text: string, atLeast: number, what: string): string {
+export function safeText(text: string, atLeast: number, what: string): string {
   const clean = noSsn(text);
   // Counted the way the database counts, where one emoji is one character.
   must([...clean].length >= atLeast, `${what} needs a full sentence.`);

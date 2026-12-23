@@ -88,6 +88,8 @@ export interface CaseRecord {
   /** The coordinator who works the file. */
   assignedTo: string;
   subject: Subject;
+  /** The decided file they applied with before, for a new application after a no. */
+  follows?: string;
 }
 
 export type DocumentKind =

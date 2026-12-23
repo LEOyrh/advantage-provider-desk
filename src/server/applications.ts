@@ -6,7 +6,7 @@ import { insert } from "@/db/rows";
 import {
   EMPTY, LISTS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, aboutWhom, couldBeReal, itemProblems, itemText, oneLine, openStep, printed, problemsIn, sameName, sampleAnswers, sampleOrganization,
   statementFor, tidy, typedReadings, withItems,
-  type Answers, type Applicant, type Item, type ListStep, type Problem, type StepId,
+  type Answers, type Applicant, type Item, type ListStep, type Problem, type Statement, type StepId,
 } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
 import { isGrounded } from "@/domain/ground";
@@ -133,7 +133,7 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: T
   return problems.length > 0 ? { ok: false, problems } : { ok: true, next: openStep(after.answers, today) };
 }
 
-const ALREADY_SENT = "You already sent an application with this NPI number.";
+const ALREADY_SENT = "You already sent an application with this NPI number. If it was declined, open its file to apply again.";
 
 const alreadySent = async (db: Db, accountId: string, npi: string) =>
   (await db.query("select 1 from credentialing.provider p join credentialing.workspace w on w.id = p.workspace_id where w.account_id = $1 and p.npi = $2", [accountId, npi])).length > 0;
@@ -325,11 +325,27 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
   await tellNews(tx, ws, key, null, now);
 
-  const signed = { accountId: account.id, typedName, statementVersion: statement.version, statement: `${statement.says} ${statement.agrees}`, answers, document: document.body, signedAt: at, addressMark };
+  await keepSignature(tx, ws, key, { accountId: account.id, typedName, statement, answers, document: document.body, signedAt: at, addressMark });
+  return key;
+}
+
+interface Signed {
+  accountId: string;
+  typedName: string;
+  statement: Statement;
+  answers: Answers;
+  document: string;
+  signedAt: string;
+  addressMark: string | null;
+}
+
+/** What was signed, by whom, when and how, with a fingerprint of all of it. */
+export async function keepSignature(tx: Db, ws: string, caseId: string, { statement, ...rest }: Signed): Promise<void> {
+  const signed = { ...rest, statementVersion: statement.version, statement: `${statement.says} ${statement.agrees}` };
   await insert(tx, "signed_application", [
     {
       workspace_id: ws,
-      case_id: key,
+      case_id: caseId,
       account_id: signed.accountId,
       typed_name: signed.typedName,
       statement_version: signed.statementVersion,
@@ -341,7 +357,6 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
       hash: sha256(signed),
     },
   ]);
-  return key;
 }
 
 export interface SignedApplication {

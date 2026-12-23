@@ -107,8 +107,8 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   const where = "where workspace_id = $1 and ($2::text is null or case_id = $2::text)";
   const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, escalations, decisions] = await Promise.all([
     loadSubjects(db, ws),
-    db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string }>(
-      `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo"
+    db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string; follows: string | null }>(
+      `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo", follows
        from ${S}.credential_case where workspace_id = $1 and ($2::text is null or id = $2::text) order by received_on, id`,
       only,
     ),
@@ -168,7 +168,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
     // A decided file keeps the profile it was decided on. The provider's own profile can change after that.
     const subject = decision?.evidence.record?.subject ?? subjects.get(c.providerId)!;
     return {
-      record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject },
+      record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject, ...(c.follows && { follows: c.follows }) },
       documents: by.documents.get(c.id) ?? [],
       readings: by.readings.get(c.id) ?? [],
       checks: by.checks.get(c.id) ?? [],

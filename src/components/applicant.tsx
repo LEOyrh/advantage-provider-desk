@@ -2,7 +2,7 @@
 import { sendDocument, writeLetter } from "@/app/actions";
 import { couldBeReal } from "@/domain/application";
 import { addDays, longDate } from "@/domain/dates";
-import { GROUNDS_NAMES, REASON_NAMES, fullName } from "@/domain/describe";
+import { GROUNDS_NAMES, fullName, reasonOf } from "@/domain/describe";
 import type { Evaluation } from "@/domain/evaluate";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
 import { canExplain } from "@/domain/remedy";
@@ -10,14 +10,25 @@ import type { CaseFile } from "@/domain/types";
 import { CASES } from "@/seed/world";
 import { papersToSend } from "@/server/papers";
 import { ActionForm } from "./action-form";
+import { ApplyAgain, type AgainProps } from "./again";
 import { Paper } from "./paper";
 import { PapersToSend } from "./papers";
+
+interface Props {
+  file: CaseFile;
+  state: Evaluation;
+  owned: boolean;
+  /** What has happened after the decision on this file. */
+  since?: { endedOn: string | null; appliedAgainOn: string | null };
+  /** What they need to apply again, when they can. */
+  again?: Omit<AgainProps, "caseId" | "organization"> | null;
+}
 
 /**
  * What the applicant sees about their own file: what we need, what we have, and the decision. Reviewers' notes,
  * committee votes and Data Bank results are never passed to this page.
  */
-export function ApplicantView({ file, state, owned }: { file: CaseFile; state: Evaluation; owned: boolean }) {
+export function ApplicantView({ file, state, owned, since = { endedOn: null, appliedAgainOn: null }, again = null }: Props) {
   const { subject } = file.record;
   const place = (target: string | null) => subject.locations.find((l) => l.id === target)?.name;
   const open = file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id));
@@ -25,18 +36,23 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
   const papers = owned && !decision ? papersToSend(file, state) : [];
   const real = owned && !decision && couldBeReal(subject.npi);
   const needed = open.length > 0 || papers.length > 0;
+  const left = decision?.outcome === "approved" && since.endedOn !== null;
   return (
     <div className="max-w-3xl">
       <p className="text-soft">
-        {REASON_NAMES[file.record.reason]}, received {longDate(file.record.receivedOn)}
+        {reasonOf(file.record)}, received {longDate(file.record.receivedOn)}
       </p>
       <h1 className="mt-1">{fullName(subject)}</h1>
 
       <section className="sheet mt-6 p-6">
         {decision ? (
           <>
-            <h2>{decision.outcome === "approved" ? "You are in the network" : "Your application was declined"}</h2>
-            {decision.outcome === "approved" ? (
+            <h2>{decision.outcome === "declined" ? "Your application was declined" : left ? "Your place in the network has ended" : "You are in the network"}</h2>
+            {left ? (
+              <p className="mt-2">
+                Approved on {longDate(decision.decidedOn)}, and ended on {longDate(since.endedOn!)}. You should have a letter with the reason and your right to a hearing.
+              </p>
+            ) : decision.outcome === "approved" ? (
               <p className="mt-2">
                 Approved on {longDate(decision.decidedOn)}. Your claims are paid as in-network from {longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the
                 latest.{file.record.reason !== "monitoring" && ` Your next full review is in ${decision.reviewInMonths} months.`}
@@ -73,6 +89,8 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
         )}
       </section>
 
+      {since.appliedAgainOn && <p className="mt-6">You applied again on {longDate(since.appliedAgainOn)}. That application has a page of its own.</p>}
+      {again && <ApplyAgain caseId={file.record.id} organization={subject.kind === "organization"} {...again} />}
       <PapersToSend file={file} wanted={papers} />
 
       {open.map((request) => {

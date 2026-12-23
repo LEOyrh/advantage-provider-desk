@@ -6,7 +6,7 @@ import { RosterTable } from "@/components/roster";
 import { ClaimsState, ListingForm, PlaceForm, StatusName, inDirectory } from "@/components/feed";
 import { loadFiles, loadLastChanges, loadListings, loadMemberships, loadPlaces, loadRoster, loadRuns, loadSubjects } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
-import { REASON_NAMES, fullName, nextSteps, what } from "@/domain/describe";
+import { fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { MEDICAL_GROUP } from "@/domain/policy";
 import { noteLook } from "@/server/access";
@@ -173,7 +173,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
             {files.map((file) => (
               <li key={file.record.id}>
                 <Link href={`/cases/${file.record.id}`} className="font-bold">
-                  {REASON_NAMES[file.record.reason]}, {longDate(file.record.receivedOn)}
+                  {reasonOf(file.record)}, {longDate(file.record.receivedOn)}
                 </Link>
                 <span className="block text-soft">{nextSteps(evaluate(file, dayIn(now))).join(". ")}</span>
               </li>

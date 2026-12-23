@@ -387,6 +387,13 @@ export const ORGANIZATION_STATEMENT: Statement = {
 };
 export const statementFor = ({ applicant }: Who): Statement => (applicant === "organization" ? ORGANIZATION_STATEMENT : STATEMENT);
 
+/** For an application that is sent again. A signature is about the day it was given. */
+export const againStatement = (organization: boolean): Statement => ({
+  version: `${organization ? "organization-" : ""}again-2026-12-23`,
+  says: `${organization ? "I may sign for this organization. " : ""}I read this application again. Together with what I wrote below it, everything in it is correct and complete today, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask every source about it again.`,
+  agrees: STATEMENT.agrees,
+});
+
 /** Without the characters that show nothing. Nobody can check or sign what they cannot see. */
 const visible = (text: string) => text.replace(/[\p{Cf}\p{DI}\u2800]/gu, "");
 /** The form puts two spaces between a question and its answer. A wide gap in a note could pass for that. */

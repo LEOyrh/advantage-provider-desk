@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Clock, Evaluation, Line, LineState } from "./evaluate";
-import type { CaseReason, Grounds, Outcome, Person, Role, Subject } from "./types";
+import type { CaseReason, CaseRecord, Grounds, Outcome, Person, Role, Subject } from "./types";
 
 /** The words the screens use for things the rules work out. */
 
@@ -17,6 +17,9 @@ export const ROLE_NAMES: Record<Role, string> = {
 
 /** In the log. Applicants choose their own name, and it can be the name of someone at the plan. */
 export const nameInLog = ({ name, role }: Person): string => (role === "applicant" ? `${name}, applicant` : name);
+
+/** Why there is a file, in a few words. */
+export const reasonOf = ({ reason, follows }: { reason: CaseReason; follows?: CaseRecord["follows"] | null }): string => (follows ? "New application after a decision" : REASON_NAMES[reason]);
 
 export const REASON_NAMES: Record<CaseReason, string> = {
   initial: "First application",
