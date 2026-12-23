@@ -134,6 +134,12 @@ Most matches with the exclusion list are somebody else with the same name. While
 
 **Cost:** for some days, members can make an appointment with someone who turns out to be excluded. A plan can choose the other way in one line of [feed.ts](../src/domain/feed.ts).
 
+### 22. Applying again is a new file
+
+After a no, the old file could have been opened again. Then a decision would no longer be the end of a file, and what the committee saw that day would change under its signature. So there is a new file that names the old one. The papers come along, because a license does not get worse by being sent twice. Answers of sources and reviews stay behind, because they are about a day that is over.
+
+**Cost:** the coordinator goes through every line again, also the ones where nothing has changed.
+
 ## Assumptions
 
 | Assumption | Why it matters | Who can confirm it |
@@ -148,6 +154,7 @@ Most matches with the exclusion list are somebody else with the same name. While
 | The contract with a medical group is looked at every three years | Our number. No rule read for this sets one | Contracting |
 | The day of the decision is the first day in the network | A contract with the provider can say another one | Contracting |
 | Bills are held while a license is suspended, or a name on a list is not compared | The rules say when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
+| Somebody who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
 | Federal tort cover and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
 

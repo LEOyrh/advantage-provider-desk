@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicantView } from "@/components/applicant";
 import { loadAudit, loadFiles, loadMemberships, loadPeople } from "@/db/load";
 import type { Applicant } from "@/domain/application";
@@ -12,13 +12,31 @@ import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { CaseFile } from "@/domain/types";
 import { againMark, applyAgain, confirmPassword, formOn, otherFiles, whyNotAgain, type OtherFile, type SigningAgain } from "@/server/again";
 import * as cmd from "@/server/commands";
-import { readPapers, sendAll } from "@/server/papers";
+import { readPapers, sendAll, sendPaper } from "@/server/papers";
 import { createWorkspace } from "@/server/workspace";
 import { PASSWORD } from "./support/accounts";
 import { NOW, TODAY, applicant, here, openForApplicants, sql } from "./support/applicants";
 import { reader } from "./support/reader";
 
+const browser = vi.hoisted(() => ({ db: null as unknown, who: null as unknown, cookies: new Map<string, string>() }));
+const signedIn = () => browser.who as { who(): Promise<unknown>; desk(): unknown } | null;
+
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ refresh: () => {}, revalidatePath: () => {} }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`went to ${to}`);
+  },
+}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({
+    get: (name: string) => (browser.cookies.has(name) ? { value: browser.cookies.get(name) } : undefined),
+    set: (name: string, value: string) => browser.cookies.set(name, value),
+  }),
+}));
+vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
+vi.mock("@/server/desk", () => ({ currentAccount: async () => signedIn()?.who() ?? null, getDesk: async () => signedIn()!.desk(), deliverSoon: () => {} }));
 
 /** After a no: a new file with the papers from last time, a new signature, and every check done again. */
 
@@ -144,6 +162,21 @@ describe("the signature", () => {
     expect(await dana.at.others(dana.caseId)).toEqual([]);
   });
 
+  it("is not taken from somebody who has signed out in the meantime", async () => {
+    const { at, caseId, signer, signOut } = await declined();
+    const entered = await signer();
+    await signOut();
+    no(await applyAgain(await at.as(caseId), caseId, await at.input(caseId), entered), /signed out/);
+    expect(await at.others(caseId)).toEqual([]);
+  });
+
+  it("covers what they typed the first time, so nobody at the plan can read it again in another way", async () => {
+    const { at, again } = await declined();
+    const id = ((await again()) as { caseId: string }).caseId;
+    const typed = (await at.load(id)).readings.find((one) => one.field === "felony")!;
+    no(await cmd.readByHand(await at.as("nora"), id, { documentId: typed.documentId, field: "felony", value: typed.value, quote: typed.quote }), /typed and signed this/);
+  });
+
   it("is no way around the limit on applications", async () => {
     const dana = await declined();
     let { caseId } = dana;
@@ -167,6 +200,56 @@ describe("the signature", () => {
     const file = await at.load((result as { caseId: string }).caseId);
     expect(file.readings.filter((r) => r.field === "attestation_date").map((r) => r.value)).toEqual(["2027-12-28"]);
     expect(evaluate(file, "2027-12-28").lines.find((line) => line.requirement.id === "application")!.findings.map((f) => f.kind)).not.toContain("expired");
+  });
+});
+
+it("leaves a paper behind that was replaced by a better one", async () => {
+  const dana = await applicant();
+  const at = desk(dana.workspaceId);
+  const { caseId } = dana;
+  const ai = async () => ok(await readPapers(await at.as(caseId), caseId, { reader: reader() }));
+  ok(await sendPaper(await at.as(caseId), caseId, "training", null, "wrong"));
+  ok(await sendAll(await at.as(caseId), caseId));
+  await ai();
+  ok(await cmd.askApplicant(await at.as("nora"), caseId, ["training"], "Please send us a copy without a smudge."));
+  ok(await sendPaper(await at.as(caseId), caseId, "training", null, "right"));
+  await ai();
+  ok(await cmd.runChecks(await at.as("nora"), caseId, null));
+  await at.settleAll(caseId);
+  await at.reviewAll(caseId);
+  ok(await at.decide(caseId, DECLINE));
+  const letters = async (id: string) => (await at.load(id)).documents.filter((d) => d.kind === "training_letter").map((d) => d.body.includes("[not readable]"));
+  expect((await letters(caseId)).sort()).toEqual([false, true]);
+  const result = await applyAgain(await at.as(caseId), caseId, await at.input(caseId));
+  ok(result);
+  expect(await letters((result as { caseId: string }).caseId)).toEqual([false]);
+});
+
+describe("the button on the page", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
+  afterEach(() => void vi.useRealTimers());
+  const press = async (fields: Record<string, string>) => {
+    const { applyAgain: button } = await import("@/app/actions");
+    const data = new FormData();
+    for (const [name, value] of Object.entries(fields)) data.set(name, value);
+    return button(null, data);
+  };
+
+  it("asks for the password on somebody's own desk, and goes on there with the new file", async () => {
+    const { at, caseId, workspaceId, desk: from, who } = await declined();
+    Object.assign(browser, { db: here.site.db, who: { who, desk: from } });
+    browser.cookies.clear();
+    browser.cookies.set("desk_workspace", workspaceId);
+    browser.cookies.set("desk_person", caseId);
+    const { typedName, shown } = await at.input(caseId);
+    const typed = { caseId, typedName, shown, agreed: "yes", changed: "" };
+    expect(await press({ ...typed, password: "a wrong one" })).toMatchObject({ ok: false, error: expect.stringMatching(/not your password/) });
+    expect(await press({ ...typed, agreed: "", password: PASSWORD })).toMatchObject({ ok: false, error: expect.stringMatching(/Tick the box/) });
+    expect(await at.others(caseId)).toEqual([]);
+    await expect(press({ ...typed, password: PASSWORD })).rejects.toThrow(/^went to .cases.file-/);
+    const [next] = await at.others(caseId);
+    expect(next).toMatchObject({ follows: caseId, receivedOn: TODAY });
+    expect(browser.cookies.get("desk_person")).toBe(next.id);
   });
 });
 

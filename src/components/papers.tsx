@@ -15,8 +15,8 @@ export function PapersToSend({ file, wanted }: { file: CaseFile; wanted: Wanted[
     <section aria-labelledby="papers" className="mt-8">
       <h2 id="papers">{wanted.length === 1 ? "One paper to send" : `${wanted.length} papers to send`}</h2>
       <p className="mt-1 max-w-[62ch] text-soft">
-        This prototype takes no real papers. It makes each one up, so that it fits your application. An AI reads it when it arrives. Send one with a mistake in it to see who
-        notices.
+        This prototype takes no real papers. It makes each one up, with the name from your application, and an AI reads it when it arrives. Send one with a mistake in it to see
+        who notices.
       </p>
       {wanted.length > 1 && (
         <div className="mt-4">

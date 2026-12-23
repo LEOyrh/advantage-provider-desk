@@ -213,6 +213,51 @@ const BREAKS: Break[] = [
     ["read a signed file by who works there today", "file.decision ? file.decision.evidence.record : file.record", "file.record"],
     ["leave the staff out of a hospital's file", ' || (reason !== "monitoring" && !s.own && s.leftOn === null)', ""],
   ]),
+  ...inFile("src/server/papers.ts", [
+    ["send a paper that nobody waits for", 'must(wantsPaper(desk.file, line), "Nobody is waiting for this.");', ""],
+    ["send a paper and leave the request open", "requestId: openRequest(file, requirement.id, target)?.id ?? null", "requestId: null"],
+    ["ask the AI for somebody who may not have a paper read", 'const theirs = role === "coordinator" || (role === "applicant" && own === caseId);', "const theirs = Boolean(role);"],
+    ["ask the AI about a paper it has read", " && !file.readings.some((r) => r.documentId === doc.id));", ");"],
+    ["ask the AI about a paper without counting it", "if (await mayCall(ctx.db, ctx.workspaceId, openedFrom, reader.model)) read.set", "read.set"],
+    ["write a reading down twice", "const now = unreadPapers(file);", "const now = waiting;"],
+    ["take silence for a reading", "(read.get(doc.id) ?? []).length > 0", "read.has(doc.id)"],
+    ["trust a value from a paper because the AI says so", "checkReadings(kind, body, await reader.read(kind, body))", "checkReadings(kind, body, await reader.read(kind, body)).map((one) => ({ ...one, grounded: true }))"],
+  ]),
+  ...inFile("src/seed/made-up.ts", [
+    ["make a paper up about somebody who can be real", "if (!appliedHere(subject) || couldBeReal(subject.npi)) return null;", "if (!appliedHere(subject)) return null;"],
+    ["make papers up for a file that has its own", "if (!appliedHere(subject) || couldBeReal(subject.npi)) return null;", "if (couldBeReal(subject.npi)) return null;"],
+    ["give every place of a facility the same license", "`FA-DEMO-${npi.slice(-4)}${nth}`", "`FA-DEMO-${npi.slice(-4)}1`"],
+    ["send a good copy for one with a mistake", "String((Number(digit) + 1) % 10)", "digit"],
+  ]),
+  ...inFile("src/server/again.ts", [
+    ["let somebody in the network apply again", '  if (member?.status === "active") return "They are in the network.";\n', ""],
+    ["apply again beside a file that is still open", '  if (others.some((one) => one.outcome === null)) return "Another file about them is still open.";\n', ""],
+    ["apply again before there is a decision", '  if (!file.decision) return "This file is still open.";\n', ""],
+    ["apply again from the older of two files", '  if (others.some((one) => one.follows === file.record.id)) return "There is a newer application already.";\n', ""],
+    ["apply again with a form that changed after it was shown", "must(input.shown === againMark(form!),", "must(input.shown !== null,"],
+    ["apply again without signing", "must(input.agreed,", "must(input !== null,"],
+    ["apply again with somebody else's name", "must(sameName(input.typedName, name),", "must(input !== null,"],
+    ["leave out of the form what has changed", "`What has changed since then: ${changed}`", '"What has changed since then: Nothing."'],
+    ["take a Social Security number in what has changed", 'safeText(input.changed, 5, "What has changed")', "input.changed"],
+    ["keep the old day of the signature when somebody applies again", ' && !(from === form!.id && r.field === "attestation_date")', ""],
+    ["take a paper along that was replaced", "new Set(then!.lines.flatMap((line) => line.documents))", "new Set(file.documents)"],
+    ["take the answers of the sources along when somebody applies again", "    const at = ctx.now.toISOString();\n", '    await insert(tx, "source_check", file.checks.map((one) => rows.checkRow(ws, id, { ...one, id: randomUUID() })));\n    const at = ctx.now.toISOString();\n'],
+    ["let the plan read again what somebody typed, once they apply again", "reader: r.reader === caseId ? id : r.reader", "reader: r.reader"],
+    ["apply again for somebody else", "mine.find((one) => one.caseId === caseId)", "(mine[0] ?? { answers: {} })"],
+    ["get around the limit by applying again", "must(mine.length < MOST.applications,", "must(mine.length >= 0,"],
+    ["apply again after signing out", "must(await stillSignedIn(tx, account.account),", "must(account.account,"],
+    ["apply again with any password", "if (entered.stop) return", "if (Date.now() < 0) return"],
+  ]),
+  ...inFile("src/app/actions.ts", [
+    ["apply again without being asked for the password", "const signer = session.owned ? await again.confirmPassword(await getDesk(), input.password) : null;", "const signer = null as Awaited<ReturnType<typeof again.confirmPassword>> | null;"],
+    ["leave somebody on the old file after they applied again", "  await rememberPerson(result.caseId);\n  redirect(`/cases/${result.caseId}`);", "  redirect(`/cases/${result.caseId}`);"],
+  ]),
+  ...inFile("db/migrations/015_again.sql", [
+    ["follow a file that is still open, in the database", "create trigger guard_follows before insert or update of follows on credential_case for each row when (new.follows is not null) execute function guard_follows();", ""],
+    ["follow one file twice, in the database", "  add check (follows is null or (reason = 'initial' and follows <> id)),\n  -- One application is followed by one. Whoever wants to try once more goes on from the newest.\n  add unique (workspace_id, follows);", "  add check (follows is null or (reason = 'initial' and follows <> id));"],
+    ["let a finding of the monthly check follow a file, in the database", "(reason = 'initial' and follows <> id)", "(follows <> id)"],
+  ]),
+  ...inFile("src/domain/evaluate.ts", [["overlook an organization that was barred", "{ ...DECLARED, ...DECLARED_BY_ORGANIZATION }", "{ ...DECLARED }"]]),
   ...inFile("src/domain/monitor.ts", [
     ["open no file in the monthly check for someone confirmed at a place where they work", "const owed = atWork && ", "const owed = Date.now() < 0 && atWork && "],
     ["open a file about the same exclusion every month", "!says?.lines.some((line) => line.requirement.id === \"exclusion\") ? checks", "true ? checks"],
@@ -671,8 +716,8 @@ const BREAKS: Break[] = [
     ["let any role run any command on a desk", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");\n    // Asked', "// Asked"],
     ["pay for an answer that a used-up desk cannot keep", "    must(await mayChange(ctx.db, ctx.workspaceId), FULL);\n", ""],
     ["let an applicant into someone else's file", 'if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw', "if (false) throw"],
-    ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
-    ["write somebody else's name in the log", "actor: ctx.person.id, action, caseId, summary, detail", 'actor: "nora", action, caseId, summary, detail'],
+    ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: actor ?? ctx.person.id, action, caseId, summary, detail })]);', ""],
+    ["write somebody else's name in the log", "actor: actor ?? ctx.person.id, action, caseId, summary, detail", 'actor: actor ?? "nora", action, caseId, summary, detail'],
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
     ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
     ["sign evidence nobody looked at", "must(input.fingerprint === hash", "must(true"],
@@ -770,7 +815,7 @@ const BREAKS: Break[] = [
     ["forget a yes when someone looks something up", '          <input type="hidden" name={name} value="yes" />\n', ""],
     ["send a signature with another name on it", "if (!matches) wrong.typedName", "if (!name) wrong.typedName"],
     ["send a signature without the box", 'if (!data.has("agreed"))', `if (${NEVER})`],
-    ["send a signature without the password", 'if (!data.get("password"))', `if (${NEVER})`],
+    ["send a signature without the password", 'if (password !== "not asked" && !data.get("password"))', `if (${NEVER})`],
     ["say about a job only that something is wrong", '<Wrong id={`${id}-to`}>{to.wrong}</Wrong>', '<Wrong id={`${id}-to`}>{undefined}</Wrong>'],
     ["make no look chosen before anyone chose", "choice(value === \"no\" && !yes)", "choice(value !== \"yes\")"],
     ["send a yes for a no", "name={name} value=\"no\"", "name={name} value=\"yes\""],
@@ -1185,14 +1230,14 @@ const RULES = ["application", "typed", "cost", "evaluate", "answers", "extractio
 const REMEDY = ["remedy", "problem-pages"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
-const APPLYING = ["applications", "signing", "facility-apply", "apply", "form-checks"];
+const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const SCANS = ["page", "scans", "lessons"];
 const PARTS = [SCANS, REMEDY, ROSTERS, FEED, HISTORIES, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
-const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|papers|made-up|again|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

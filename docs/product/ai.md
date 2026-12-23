@@ -19,6 +19,8 @@ The limit is built in, not a promise. The table that holds readings has no colum
 
 **For the sample files:** Claude Haiku 5.5, run once over the 50 sample documents. Its exact answers, mistakes included, are stored in the repository and replayed by the site.
 
+**For papers on a file that somebody opened here:** Claude Haiku 5.5 too, live. It gets the same instructions as for the sample files. The papers [are made up](applying.md#papers) from the application.
+
 **For scans:** two, from two companies, while you watch. Claude Haiku 5.5 goes first. What a plain text reader cannot find on the page goes to Nemotron 3.5 Super VL from NVIDIA, an open model, which is not told what the first one said. [How that works, and how well](../architecture/reading.md#scans-and-handwriting).
 
 ## What the model never sees

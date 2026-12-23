@@ -27,6 +27,9 @@ npm test
 | [form-checks.test.ts](../../tests/form-checks.test.ts) | The application in a stand-in for a browser: typing, leaving a box, going back, signing |
 | [applications.test.ts](../../tests/applications.test.ts) | Saving answers, and the NPI registry |
 | [signing.test.ts](../../tests/signing.test.ts) | The signature: who can sign, what is kept, and the file that arrives |
+| [facility-apply.test.ts](../../tests/facility-apply.test.ts) | The application of an organization, from its number to the committee |
+| [papers.test.ts](../../tests/papers.test.ts) | Papers on your own file: both copies of each, what the AI reads, and that nothing is made up about somebody real |
+| [again.test.ts](../../tests/again.test.ts) | Applying again: what comes along, what starts over, and who may |
 | [apply.test.ts](../../tests/apply.test.ts) | The pages and forms of the application, and that nobody else can open one |
 | [invitation.test.ts](../../tests/invitation.test.ts) | What whoever recruits may know, and when to call |
 | [invitations.test.ts](../../tests/invitations.test.ts) | Finding, inviting and following a provider, and that this role can do nothing else |

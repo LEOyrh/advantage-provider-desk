@@ -190,6 +190,26 @@ describe("reading what arrived", () => {
     expect(await calls()).toBe(PAPERS.person.length);
   });
 
+  it("writes nothing down twice when two people ask at the same moment", async () => {
+    const { all, read, file } = await openFor();
+    ok(await all());
+    const slow = reader();
+    let first = true;
+    const meanwhile = reader({
+      read: async (kind, body) => {
+        if (first) {
+          first = false;
+          ok(await read(slow, "nora"));
+        }
+        return slow.read(kind, body);
+      },
+    });
+    no(await read(meanwhile), /nothing left to read/);
+    const { readings } = await file();
+    const values = readings.filter((one) => one.readBy === "ai").map((one) => [one.documentId, one.field].join());
+    expect(new Set(values).size).toBe(values.length);
+  });
+
   it("stops at the limit of the desk, and a person goes on", async () => {
     const { all, read, workspaceId } = await openFor();
     await sql("insert into credentialing.model_call (workspace_id, opened_from, model) select $1, null, 'a-stand-in' from generate_series(1, $2::int)", [workspaceId, READ_LIMITS.perDesk]);

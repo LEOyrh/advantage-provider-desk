@@ -75,7 +75,10 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | What they signed stays as it was | NCQA CR 8 | The database refuses changes, and the receipt compares the hash | `change an application after it was signed`, `call a changed application intact` |
 | They can keep a copy | 12A O.S. 15-108(c) | A download with the form, the time and the hash | `leave the form out of the copy` |
 | It is theirs alone | Practice | Only their account opens it | `show one account what another has signed`, `open somebody's own desk to anyone with its number` |
-| Nothing is made up about a real person | Practice | Real numbers go to the real registry only | `make something up about a real person` |
+| Nothing is made up about a real person | Practice | Real numbers go to the real registry only, and get no made-up papers | `make something up about a real person`, `make a paper up about somebody who can be real` |
+| A yes or no about an organization is as serious as one about a person | CMS-855A section 3 | It goes to the committee with what was written | `overlook an organization that was barred` |
+| Applying again starts every check over | 42 CFR 422.204(b)(2)(i) | A new file, without the answers and reviews of the old one | `take the answers of the sources along when somebody applies again`, `follow a file that is still open, in the database` |
+| It is signed again | NCQA CR 3 | With the name, the password and the day | `apply again without signing`, `keep the old day of the signature when somebody applies again` |
 
 ## Recruiting
 
@@ -181,7 +184,7 @@ Built to [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), wh
 | Rule | Source | What is missing |
 |---|---|---|
 | Staff sign in, with a second step | NIST, and any security review | Applicants have accounts. Staff are still a menu in the demo |
-| An applicant signs again when an answer changes, or when the signature gets too old | NCQA CR 3 | A signed form cannot be changed, and an old one holds up the file. There is no way to sign again |
+| An applicant signs again when an answer changes, or when the signature gets too old | NCQA CR 3 | They can once a file is decided. While it is open, a signed form cannot be changed, and an old one holds it up |
 | The hospital privileges someone has now | CMS manual §60.3 | Not asked for. A list from the applicant would do |
 | A letter with the reason after a decline, and an appeal | 42 CFR 422.202 and 422.205 | The file shows when the letter is due. Nothing writes or sends it |
 | Who sat on the committee, and its minutes | NCQA CR 2 | Its chair records the count of votes, without names |

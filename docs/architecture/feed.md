@@ -46,7 +46,7 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 | Stop | What ends it |
 |---|---|
 | A name that nobody has compared | Somebody compares the numbers and says who it is. If the list had it only when it was asked for a group they work for, that can be on either file |
-| Confirmed on a list, on their own file | That file is declined. Once they are off the list they need a new file, and the committee decides on that. Opening it is [not built yet](#what-is-made-up-and-what-is-missing) |
+| Confirmed on a list, on their own file | That file is declined. Once they are off the list they [apply again](../product/applying.md#applying-again), and the committee decides on the new file |
 | Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file |
 | A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again |
 | A suspended license | The board gives it back, and the committee sees both answers before it decides |
@@ -111,7 +111,7 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 
 - **The claims system is a stand-in.** It keeps its own tables, can be turned off, and refuses to pay at an address without a street. A real one has its own format, such as a file or the X12 274 transaction. Only [claims.ts](../../src/payer/claims.ts) would change.
 - **The plan's number is made up** (H9999-001-000), and so is every provider in the file.
-- **Nobody can apply again yet.** After a refusal, or after the end of their place in the network, a provider needs a new file. The rules and the database are ready for it, and there is no button. It comes next.
+- **Members from the old records cannot apply again here.** Their first application is not in this app, so there is nothing to sign again. They would have to fill in a new one, and that opens a desk of its own.
 - **A confirmed match cannot be taken back.** Somebody who confirmed the wrong person can only decline the file. A real version needs a correction that two people sign.
 - **A wrong list costs days.** If a group leaves somebody out by mistake and puts them back a week later, that week stays unpaid. The app cannot know which of the two lists was wrong. A person has to tell claims.
 - **The letter from the Inspector General is not on the file.** The app goes by the list. If an exclusion is overturned from its first day on, somebody has to tell claims to pay for the time in between.
