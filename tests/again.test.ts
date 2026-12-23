@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicantView } from "@/components/applicant";
-import { loadAudit, loadFiles, loadMemberships, loadPeople } from "@/db/load";
+import { loadAudit, loadFiles, loadMemberships, loadPeople, loadSubjects } from "@/db/load";
 import type { Applicant } from "@/domain/application";
 import type { DecisionInput } from "@/domain/decide";
 import { reasonOf } from "@/domain/describe";
@@ -12,7 +12,7 @@ import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { DECLARED, DECLARED_BY_ORGANIZATION } from "@/domain/policy";
 import { storyOf } from "@/domain/remedy";
 import { BEFORE, profileOf } from "@/domain/review";
-import type { CaseFile, Organization, SourceCheck } from "@/domain/types";
+import type { CaseFile, Organization, Practitioner, SourceCheck } from "@/domain/types";
 import { applyAgain, confirmPassword, formOn, otherFiles, whyNotAgain, type OtherFile } from "@/server/again";
 import { addTo, fillInSample } from "@/server/applications";
 import { stillWrong } from "@/server/carry";
@@ -441,11 +441,13 @@ describe("what was wrong on the file before", () => {
 
   it("is no new answer about somebody on a roster", async () => {
     const ws = await createWorkspace(here.site.db, null);
+    await twin("provider", ws, "marsh", { id: "leon", name: "Leon Mabry", npi: "1990000177" });
+    const named = async () => ((await loadSubjects(here.site.db, ws)).get("leon") as Practitioner).namedAtWork;
     const answers = () => sql("select asked_on::text as on from credentialing.staff_answer where workspace_id = $1 and npi = '1990000177'", [ws]);
     const [{ id }] = (await sql("select id from credentialing.source_check where workspace_id = $1 and case_id = 'persimmon' and target = '1990000177'", [ws])) as { id: string }[];
-    expect(await answers()).toHaveLength(1);
+    expect([await answers(), await named()]).toMatchObject([{ length: 1 }, { length: 1 }]);
     await next(ws, "persimmon", id);
-    expect(await answers()).toHaveLength(1);
+    expect([await answers(), await named()]).toMatchObject([{ length: 1 }, { length: 1 }]);
   });
 });
 

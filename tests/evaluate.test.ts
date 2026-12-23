@@ -404,6 +404,11 @@ describe("the evidence behind a signature", () => {
     const { kessler } = files();
     expect(JSON.stringify(kessler.checks)).toContain("bile duct");
     expect(JSON.stringify(evidenceRecord(kessler, at(kessler)))).not.toMatch(/bile duct|185,000/);
+    // Nor on the next file, where it is a copy.
+    kessler.checks = kessler.checks.map((c) => ({ ...c, copyOf: "before" }));
+    const next = evidenceRecord(kessler, at(kessler));
+    expect(next.lines.find((line) => line.id === "claims_history")!.earlier).toHaveLength(1);
+    expect(JSON.stringify(next)).not.toMatch(/bile duct|185,000/);
   });
 });
 
