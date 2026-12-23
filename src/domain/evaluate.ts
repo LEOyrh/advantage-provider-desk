@@ -585,10 +585,28 @@ const isAbout = (request: ApplicantRequest, finding: Finding) => !request.about 
 /** Were they asked for all of this, or did some of it go wrong after that? */
 export const wasAskedFor = (request: ApplicantRequest | null, findings: Finding[]) => request !== null && findings.every((f) => isAbout(request, f));
 
+export const hasKind = (findingId: string, kind: FindingKind) => findingId.split("/").includes(kind);
+
+/**
+ * Is anything open that this request was about? A problem can be there without showing: while an answer is too old, nobody
+ * says whose name is in it. So one that does not show is open for as long as something may hide it. It is also open while
+ * there is another of its kind, because the numbers move up when the first of them is gone. Nothing hides a paper that
+ * nobody can read.
+ */
+function stillOpen(request: ApplicantRequest, { findings }: Pick<Line, "findings">): boolean {
+  const open = findings.filter((f) => !f.resolution);
+  if (!request.about) return open.length > 0;
+  return request.about.some((id) => {
+    const shown = findings.find((f) => f.id === id);
+    if (shown) return !shown.resolution;
+    return open.some((f) => hasKind(id, f.kind) || (f.settledBy.length === 0 && !hasKind(id, "unreadable")));
+  });
+}
+
 /** The request on a line that still waits for an answer. There is none once what it was about is settled, as after a source has said that all is fine. */
 export function awaitedOn(file: CaseFile, line: Pick<Line, "requirement" | "target" | "findings">): ApplicantRequest | null {
   const request = openRequest(file, line.requirement.id, line.target);
-  return request && line.findings.some((f) => !f.resolution && isAbout(request, f)) ? request : null;
+  return request && stillOpen(request, line) ? request : null;
 }
 
 /** What the applicant still has to send, of everything they were asked for. */
@@ -612,6 +630,10 @@ const unanswered = (file: CaseFile, requirementId: string, target: string | null
 /** What a paper that comes in now is an answer to. Somebody can still have the page open when a colleague settles the question without them. */
 export const requestFor = (file: CaseFile, requirementId: string, target: string | null) => openRequest(file, requirementId, target) ?? last(unanswered(file, requirementId, target));
 
+/** What nobody but the applicant can send. */
+export const onlyTheirs = ({ findings, source }: Pick<Line, "findings" | "source">) =>
+  findings.filter((f) => !f.resolution && (f.kind === "missing" || (!source && (f.kind === "expired" || f.kind === "out_of_date"))));
+
 function stateOf(line: Line, request: ApplicantRequest | null): LineState {
   const own = stateWithoutColleague(line, request);
   // Whoever asked a colleague wants to hear the answer before signing. Work that is still missing can go on.
@@ -629,8 +651,8 @@ function stateWithoutColleague(line: Line, request: ApplicantRequest | null): Li
   if (line.check && open.some((f) => f.kind === "unreadable" || f.kind === "missing") && open.some((f) => f.settledBy.length > 0)) return "settle";
   const unreadable = open.filter((f) => f.kind === "unreadable");
   if (unreadable.length > 0) return wasAskedFor(request, unreadable) ? "with_applicant" : "read";
-  // Only they can send this. Whoever was asked about something else on this line has not been asked for it.
-  const theirs = open.filter((f) => f.kind === "missing" || (!line.source && (f.kind === "expired" || f.kind === "out_of_date")));
+  // Whoever was asked about something else on this line has not been asked for it.
+  const theirs = onlyTheirs(line);
   if (theirs.length > 0) return wasAskedFor(request, theirs) ? "with_applicant" : "ask_applicant";
   if (line.source && !line.check) return "check";
   if (open.some((f) => f.kind === "second_look" || f.kind === "hands_differ")) return "confirm";

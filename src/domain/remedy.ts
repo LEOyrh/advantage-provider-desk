@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { canStillDecline } from "./decide";
-import { awaitedOn, peopleWhoWorkedOn, unread, wasAskedFor, type Line } from "./evaluate";
+import { awaitedOn, hasKind, onlyTheirs, peopleWhoWorkedOn, unread, wasAskedFor, type Finding, type Line } from "./evaluate";
 import { isList, label } from "./fields";
 import { SOURCE_NAMES, TRIES } from "./policy";
-import type { CaseFile, FindingKind, Person, Role } from "./types";
+import type { ApplicantRequest, CaseFile, FindingKind, Person, Role } from "./types";
 
 /**
  * What to do when a line fails, one step after the other, and how a line that failed got fixed. Everything is worked
@@ -21,13 +21,26 @@ export interface Step {
   note: string | null;
 }
 
-/** They were asked about everything that is open here. Once something else goes wrong, they can be asked again. */
-export const isWaiting = (file: CaseFile, line: Line) => wasAskedFor(awaitedOn(file, line), line.findings.filter((f) => !f.resolution));
-
 const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "changed", "taken_back", "owner_gone", "mismatch", "low_cover"];
+
+/**
+ * What a request on this line is about if it is sent now: what they can explain, a copy nobody can read, or what only they
+ * can send. A question about a name is not one about the paper next to it, which the plan may have and not have read.
+ */
+export function questionOn(line: Line): Finding[] {
+  const open = line.findings.filter((f) => !f.resolution);
+  if (line.state === "settle") return open.filter((f) => EXPLAINABLE.includes(f.kind));
+  return line.state === "read" ? open.filter((f) => f.kind === "unreadable") : onlyTheirs(line);
+}
+
+/** They were asked for all of this already. Once something else goes wrong, they can be asked again. */
+export const isWaiting = (file: CaseFile, line: Line) => wasAskedFor(awaitedOn(file, line), questionOn(line));
 
 /** A letter helps where the rules let a person weigh what it says. It never takes the place of a document. */
 export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && line.findings.some((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
+
+/** They were asked to explain something. They can also do that on a day on which it does not show, as when an answer is too old. */
+export const takesLetter = ({ about }: ApplicantRequest, line: Line) => (about ? about.some((id) => EXPLAINABLE.some((kind) => hasKind(id, kind))) : canExplain(line));
 
 /**
  * Missing papers, papers nobody can read, and problems the applicant can explain. One request at a time for each line:
@@ -90,8 +103,7 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
     if (isDone) done.add(way);
   };
   const source = line.source && SOURCE_NAMES[line.source];
-  // In these two they were not asked for what is missing now, whatever else they were asked.
-  const request = line.state === "ask_applicant" || line.state === "read" ? null : awaitedOn(file, line);
+  const request = isWaiting(file, line) ? awaitedOn(file, line) : null;
   const waits = request && `Asked. Waiting for an answer by ${longDate(request.dueOn)}.`;
 
   if (open.some((f) => f.kind === "unreadable")) {

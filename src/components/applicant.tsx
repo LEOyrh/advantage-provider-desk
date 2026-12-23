@@ -5,7 +5,7 @@ import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES, fullName, reasonOf } from "@/domain/describe";
 import { awaited, type Evaluation } from "@/domain/evaluate";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
-import { canExplain } from "@/domain/remedy";
+import { takesLetter } from "@/domain/remedy";
 import type { CaseDocument, CaseFile } from "@/domain/types";
 import { CASES } from "@/seed/world";
 import { papersToSend } from "@/server/papers";
@@ -117,7 +117,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
         const line = state.lines.find((l) => l.requirement.id === request.requirementId && l.target === request.target);
         const sample = !owned && CASES.find((c) => c.id === file.record.id)?.held.some((h) => h.requirementId === request.requirementId && h.target === request.target);
         const fields = { caseId: file.record.id, requirementId: request.requirementId, target: request.target ?? "" };
-        const explains = line !== undefined && canExplain(line);
+        const explains = line !== undefined && takesLetter(request, line);
         if (review && line?.requirement.shape === "statement") return null; // the form above asks for it
         if (!explains && papers.some((one) => one.line === line)) return null; // it is on the list above
         return (

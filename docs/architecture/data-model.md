@@ -128,7 +128,7 @@ The diagrams show the columns that matter most. The [SQL](../../db/migrations/00
 | `line_review` | A person signed for a line | Carries the fingerprint of what they saw |
 | `resolution` | A person settled a problem | Carries a fingerprint, a reason, and an identity check for name matches. Also which name or action it was, so that nobody is asked about the same one twice |
 | `applicant_request` | One thing asked of the applicant | With a due date, and the problems it was `about`. It counts for no other |
-| `request_end` | The day a request was over without a paper | Because all of that was settled, or a newer request took its place. It stays over, so a problem that comes later needs a new request with a new date |
+| `request_end` | The day a request was over without a paper | Because all of that was settled or is gone, or a newer request took its place. A problem that is only hidden, as when an answer is too old, keeps it open. Once it is over it stays over, so a problem that comes later needs a new request with a new date |
 | `escalation` | One question to one colleague | About one line, with a due date |
 | `escalation_reply` | Their answer, or that the question was taken back | One for each question |
 | `decision` | The end of a file | One for each file, with the full evidence and its hash. They are numbered too, because a day can have more than one about the same person |

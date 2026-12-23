@@ -2,10 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths } from "@/domain/dates";
 import { cannotDecide, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
+import { awaitedOn, evaluate, peopleWhoWorkedOn, type Finding } from "@/domain/evaluate";
 import { findGaps } from "@/domain/gaps";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
-import type { CaseFile, Person } from "@/domain/types";
+import { SETTLED_BY } from "@/domain/policy";
+import { takesLetter } from "@/domain/remedy";
+import type { ApplicantRequest, CaseFile, FindingKind, Person } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 
@@ -202,6 +204,35 @@ describe("problems", () => {
     expect(asked(["board_certification/unreadable"])).toBe("with_applicant");
     // One from before anybody kept what a request was about.
     expect(asked(null)).toBe("with_applicant");
+  });
+
+  it("waits for an answer while what it was about is open, or something may hide it", () => {
+    const { marsh } = files();
+    const at = line(marsh, "board_certification");
+    const shows = (kind: FindingKind, n = 1, settled = false) =>
+      ({ id: `board_certification/${n === 1 ? "" : `${n}/`}${kind}`, kind, settledBy: SETTLED_BY[kind] ?? [], resolution: settled ? {} : null }) as unknown as Finding;
+    const waits = (about: string, ...findings: Finding[]) => {
+      marsh.requests = [{ id: "r", requirementId: "board_certification", target: null, message: "", sentBy: "nora", sentOn: DEMO_DATE, dueOn: DEMO_DATE, about: [`board_certification/${about}`] }];
+      return awaitedOn(marsh, { ...at, findings }) !== null;
+    };
+    expect([waits("mismatch"), waits("mismatch", shows("mismatch")), waits("mismatch", shows("mismatch", 1, true))]).toEqual([false, true, false]);
+    // A source that is down says nothing about the name it had before. A settled problem stays settled all the same.
+    expect([waits("mismatch", shows("source_down")), waits("mismatch", shows("mismatch", 1, true), shows("source_down"))]).toEqual([true, false]);
+    // The first of two is gone, so the second has its number now. And with something else it is over.
+    expect([waits("2/mismatch", shows("mismatch")), waits("mismatch", shows("board_action"))]).toEqual([true, false]);
+    // Somebody has read the paper by hand. Nobody needs a clear copy, whatever the source says.
+    expect([waits("unreadable", shows("source_down")), waits("unreadable", shows("unreadable"))]).toEqual([false, true]);
+  });
+
+  it("takes a letter when they were asked to explain something, and not in place of a paper", () => {
+    const { marsh } = files();
+    const at = { ...line(marsh, "board_certification"), state: "settle" as const, findings: [{ kind: "mismatch", resolution: null }] as unknown as Finding[] };
+    const request = (about: string[] | null) => ({ about }) as ApplicantRequest;
+    // The names differ, and what they were asked for is the paper.
+    expect([takesLetter(request(["board_certification/missing"]), at), takesLetter(request(["board_certification/2/mismatch"]), at)]).toEqual([false, true]);
+    expect(takesLetter(request(["ownership/o1/owner_gone/form-2"]), { ...at, state: "check", findings: [] })).toBe(true);
+    // One from before anybody kept what a request was about goes by what is open now.
+    expect([takesLetter(request(null), at), takesLetter(request(null), { ...at, findings: [] })]).toEqual([true, false]);
   });
 
   it("does not ask a source until the document side is in order", () => {

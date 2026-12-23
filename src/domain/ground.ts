@@ -120,7 +120,8 @@ export function isGrounded(document: string, reading: { value: string; quote: st
 
   // "Not found in substantial compliance" does not say that it is. Only what comes before it in the same sentence counts.
   // It can stand at the end of the line above, when the value begins the next one.
-  const all = reading.quote.replace(/\bno longer\b/gi, "never").split(/[.;:](?=\s)/).flatMap((sentence, i) => sentence.split("\n").flatMap((line, l) => words(line).map((word, n) => ({ word, i, l, n }))));
+  // A line that begins with a small letter goes on with the one above.
+  const all = reading.quote.replace(/\s*\n\s*(?=[a-z])/g, " ").replace(/\bno longer\b/gi, "never").split(/[.;:](?=\s)/).flatMap((sentence, i) => sentence.split("\n").flatMap((line, l) => words(line).map((word, n) => ({ word, i, l, n }))));
   const places = placesOf(words(reading.value), all.map(({ word }) => word));
   const isDenied = (at: number) => all.slice(0, at).some(({ word, i, l }) => DENIED.has(word) && i === all[at].i && (l === all[at].l || (all[at].n === 0 && l === all[at].l - 1)));
   if (places.length > 0 && places.every(isDenied)) return false;

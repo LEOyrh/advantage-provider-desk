@@ -69,6 +69,8 @@ So when the day has come, and something they were asked for in time is still mis
 
 **A slow plan is not their fault.** If they have sent everything and the plan is late, the chair cannot end anything. That holds too when the plan never asked, or when the day it gave them has not passed yet. The database refuses such a decision even if the app would let it through.
 
+**A question counts only for what it was about.** Nobody loses their place over a paper because they were asked about a name. One question can be about two things, such as a move and a yes on the form. Then they see it until both are settled, even if its words are only about the first.
+
 ## What is missing
 
 - **A letter 60 days before.** Medicare wants [60 days of written notice](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf) before a plan ends a contract without cause. The app shows its own notice and sends no letter.

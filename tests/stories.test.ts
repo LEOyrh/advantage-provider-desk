@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicantView } from "@/components/applicant";
 import { Evidence } from "@/components/evidence";
 import { routeWords } from "@/domain/describe";
+import { addDays } from "@/domain/dates";
 import { awaited, evaluate } from "@/domain/evaluate";
 import { remindersOn } from "@/domain/notices";
 import { waysOut } from "@/domain/remedy";
@@ -150,6 +151,53 @@ describe("a request for a paper that nobody needs any more", () => {
     ok(await at.decide(review, { outcome: "declined", grounds: "unfinished" }, "2028-01-13"));
   });
 
+  const NAMES = "Please tell us why the names differ.";
+  const LETTER = "I married in 2020, and the board still has the name I had before that.";
+  /** The board has another name for them, and may have another number. */
+  const boardHas = (more: Partial<SourceAnswer> = {}) => sources((q, usual) => (q.requirementId === "license" ? { ...usual, name: "Robin Q Somebody", ...more } : null));
+
+  it.each(["2027-12-03", null])("is not about a paper that the plan has not read, when they were asked about a name (again on %s)", async (again) => {
+    const at = await approved("person");
+    const review = await at.review("2027-07-05");
+    boardHas();
+    ok(await at.signReview(review, {}, "2027-12-01"));
+    await at.check(review, "2027-12-01");
+    const license = async (day: string) => (await at.state(review, day)).lines.find((one) => one.requirement.id === "license")!;
+    const ask = async (day: string) => ok(await cmd.askApplicant(await at.as("nora", day), review, [(await license(day)).id], NAMES));
+    await ask("2027-12-01");
+    // They answer with a copy of their license. The AI is not there that day, so nobody has read it.
+    ok(await sendPaper(await at.as(review, "2027-12-02"), review, "license", (await license("2027-12-01")).target, "right"));
+    if (again) await ask(again);
+    await at.settle(review, "2027-12-04", "mismatch", "explained");
+    expect((await license("2027-12-29")).state).toBe("read");
+    expect((await at.state(review, "2027-12-29")).unfinished).toBe(false);
+    expect(await at.decide(review, { outcome: "declined", grounds: "unfinished" }, "2027-12-29")).toMatchObject({ ok: false });
+  });
+
+  it.each(["is hidden, because the answer is too old", "has another number, because the first one is gone"])("stays open while its problem %s", async (how) => {
+    const at = await applied("person");
+    await at.papers(at.id, FIRST);
+    const hides = how.startsWith("is hidden");
+    boardHas(hides ? {} : { number: "OK-DEMO-9999" });
+    await at.check(at.id, FIRST);
+    if (!hides) await at.settle(at.id, FIRST, "mismatch", "explained");
+    const [asked, then] = hides ? [addDays(FIRST, 118), addDays(FIRST, 121)] : [FIRST, FIRST];
+    const license = async () => (await at.state(at.id, then)).lines.find((one) => one.requirement.id === "license")!;
+    ok(await cmd.askApplicant(await at.as("nora", asked), at.id, [(await license()).id], NAMES));
+    boardHas();
+    if (!hides) ok(await cmd.runChecks(await at.as("nora", then), at.id, (await license()).id));
+    await remind(at.db, at.ws, new Date(`${then}T15:00:00Z`));
+
+    const line = await license();
+    expect(line.findings.map((f) => [f.kind, f.resolution])).toEqual([[hides ? "out_of_date" : "mismatch", null]]);
+    const [file, state] = [await at.load(at.id), await at.state(at.id, then)];
+    expect(awaited(file, state).map((r) => r.message)).toEqual([NAMES]);
+    expect(renderToStaticMarkup(createElement(ApplicantView, { file, state, owned: true }))).toContain("Your letter");
+    ok(await cmd.writeLetter(await at.as(at.id, then), at.id, "license", line.target, LETTER));
+    if (hides) ok(await cmd.runChecks(await at.as("nora", then), at.id, line.id));
+    expect(await license()).toMatchObject({ state: "settle", letters: [{ title: "Letter from the applicant" }], findings: [{ kind: "mismatch" }] });
+  });
+
   it("does not take a letter that is no longer needed, and says why", async () => {
     const at = await approved("person");
     const review = await at.review("2027-07-05");
@@ -158,7 +206,7 @@ describe("a request for a paper that nobody needs any more", () => {
     expect(await write()).toMatchObject({ ok: false, error: "Nobody is waiting for this." });
     ok(await cmd.askApplicant(await at.as("nora", "2027-08-21"), review, ["application"], "Please tell us where the new place is."));
     await at.settle(review, "2027-08-22", "changed", "explained");
-    expect(await write()).toMatchObject({ ok: false, error: expect.stringContaining("settled this while you were writing") });
+    expect(await write()).toMatchObject({ ok: false, error: "This question is not open any more, so nobody needs the letter." });
   });
 
   it("is over the next day when nothing on its own file has changed", async () => {

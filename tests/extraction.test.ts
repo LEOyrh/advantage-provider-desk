@@ -74,6 +74,8 @@ describe("the quote check", () => {
     ["in substantial compliance", "The facility was not found in substantial compliance."],
     ["in substantial compliance", "The facility was not, on that day,\nin substantial compliance."],
     ["in substantial compliance", "The facility is no longer in substantial compliance."],
+    ["in substantial compliance", "On that day the facility was not found\nto be in substantial compliance."],
+    ["in substantial compliance", "The facility was no\n  longer in substantial compliance."],
     ["in substantial compliance", "The facility wasn't in substantial compliance."],
   ])("does not take %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(false));
   it.each([
@@ -103,6 +105,7 @@ describe("the quote check", () => {
     ["in substantial compliance", "The survey took longer than planned, and the facility was in substantial compliance."],
     ["Jo Marsh", "License No. 12, Jo Marsh"],
     ["Jo Marsh", "This certificate is not transferable\nName Jo Marsh"],
+    ["in substantial compliance", "This is not a license.\nthe facility was in substantial compliance"],
     ["OK-DEMO-0030", "Not valid without a seal\nLicense number OK-DEMO-0030"],
     ["2019-10 to 2019-10 at Clinic A", "Clinic A 10/2019 - 10/2019"],
   ])("takes %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(true));

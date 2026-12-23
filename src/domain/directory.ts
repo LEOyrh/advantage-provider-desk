@@ -45,8 +45,10 @@ const among = (list: string[], word: string) => list.find((one) => plain(one) ==
 
 function nameParts(name: string): NonNullable<DirectoryRecord["name"]> {
   const [main, ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean));
-  // Behind a comma are titles, and at most Jr. is part of the name. Unless it is written as "Reyes, Dana".
-  const words = main.length > 1 ? [...main, ...rest.flat().filter((word) => among(SUFFIXES, word))] : [...main, ...rest.flat()];
+  // Behind a comma are titles, and at most Jr. is part of the name. Unless it is written as "Reyes, Dana, MD".
+  const inCapitals = (part: string[]) => part.join("") === part.join("").toUpperCase();
+  const turned = main.length === 1 && rest.length > 0 && (!inCapitals(rest[0]) || inCapitals(main));
+  const words = [...(turned ? rest.shift()! : []), ...main, ...rest.flat().filter((word) => among(SUFFIXES, word))];
   const prefix = words.length > 2 ? among(PREFIXES, words[0]) : undefined;
   if (prefix) words.shift();
   const at = words.findIndex((word, i) => i > 1 && among(SUFFIXES, word));

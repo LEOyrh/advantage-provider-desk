@@ -57,7 +57,7 @@ Fields nobody asked for are dropped before any of this.
 
 **A page can be too crowded.** "Delia Farrow, 25% Victor Stroud, 35%" on one line, or a job whose dates are on the next line, is refused even when the value is right. So is "Victor Stroud, 35%, since 2019", which has two numbers next to a name. The check cannot tell which number belongs to whom, so it does not guess. The plan asks for a clearer copy.
 
-**It finds the words, and does not understand them.** "Victor Stroud, 100 shares" passes for 100%, and "Victor Stroud sold 35%" for an owner of 35%. A "not" earlier in the same sentence is noticed, even one that is about something else, and other ways to say no are not. A person sees the quote next to the value before they sign the line.
+**It finds the words, and does not understand them.** "Victor Stroud, 100 shares" passes for 100%, and "Victor Stroud sold 35%" for an owner of 35%. A "not" earlier in the same sentence is noticed, even one that is about something else. On the line above it counts if the next line begins with a small letter or with the value itself. Other ways to say no are not noticed. A person sees the quote next to the value before they sign the line.
 
 **Half of a number can get through.** The check takes "12345" from "12345/678", and "DEMO-00300" from "OK-DEMO-00300", because a slash and a hyphen also stand between things that are apart. For a license, a registration or an agreement, the source has the whole number, and a different one is a problem on the file.
 
