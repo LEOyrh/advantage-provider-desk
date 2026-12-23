@@ -67,6 +67,9 @@ What could go wrong, what stops it, and what is not protected yet.
 | What a reader said about a scan is never edited | No code does it | Trigger |
 | Nobody approves their own note to the AI | Yes | Trigger |
 | A source that is down is never a pass | Yes | |
+| A check by hand counts once two people did it | Yes, and they have to say the same | Trigger, for the two people |
+| Nothing is approved while a colleague has an open question | Yes | Trigger |
+| Only the person who was asked can answer | Yes | Trigger |
 | Every answer is reviewed by a named person | Yes | |
 | Nothing open when a file is approved | Yes, in the same transaction | Trigger, from the saved evidence |
 | A license that is not in effect rules out approval | Yes | Trigger, from the saved evidence |

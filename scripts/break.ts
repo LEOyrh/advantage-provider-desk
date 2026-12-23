@@ -124,6 +124,65 @@ const BREAKS: Break[] = [
     ["give the AI the notes of another desk", "where workspace_id = $1 and field", "where $1::uuid is not null and field"],
     ["give the AI the notes that fit least", "order by page_vector <=> $2::vector, seq desc", "order by page_vector <=> $2::vector desc, seq"],
   ]),
+  ...inFile("db/migrations/012_escalation.sql", [
+    ["let anyone answer a colleague's question, in the database", "if new.kind = 'answered' and not exists", "if false and not exists"],
+    ["take one check by hand for two, in the database", "where line ->> 'state' in ('done', 'barred') and c.method = 'by_hand'", "where false and c.method = 'by_hand'"],
+    ["approve while a colleague still has a question, in the database", "if new.outcome = 'approved' and exists (", "if false and exists ("],
+    ["let someone decide after they answered a question, in the database", "and case_id = new.case_id and kind = 'answered'", "and case_id = new.case_id and false"],
+    ["allow an answer to be edited", "array['escalation', 'escalation_reply']", "array['escalation']"],
+  ]),
+  ...inFile("src/domain/evaluate.ts", [
+    ["count a check by hand that nobody repeated", "  if (inDoubt) {", "  if (Date.now() < 0) {"],
+    ["pass two checks by hand that differ", "if (differ.length > 0) return add(\"hands_differ\"", "if (Date.now() < 0) return add(\"hands_differ\""],
+    ["let one person do both checks by hand", " && c.checkedBy !== check.checkedBy", ""],
+    ["count a first check by hand of any age", "(maxAgeDays === null || daysBetween(c.checkedOn, today) <= maxAgeDays)", "true"],
+    ["tell the second person what the first one saw", "`One person checked this by hand on ${longDate(check.checkedOn)}.", "`One person checked this by hand and saw ${answer.status}."],
+    ["keep a check by hand after the source answered for itself", "const standing = (checks: SourceCheck[]) => last(sinceItAnswered(checks).filter(", "const standing = (checks: SourceCheck[]) => last(checks.filter("],
+    ["lose a check by hand when the source stays silent", "last(sinceItAnswered(checks).filter((c) => c.method === \"by_hand\")) ?? last(checks);", "last(checks);"],
+    ["go on while a colleague still has a question", "return line.escalation && [", "return false && ["],
+    ["let someone decide after they answered a question", "      ...file.escalations.flatMap((e) => [e.askedBy, e.reply?.by ?? null]),\n", ""],
+    ["hold files decided earlier to the new rule about checks by hand", "check?.method === \"by_hand\" && !file.decision;", "check?.method === \"by_hand\";"],
+    ["buy time by asking a source again", "line.tries.find((c) => c.outcome === \"answered\")?.checkedOn", "line.tries.findLast((c) => c.outcome === \"answered\")?.checkedOn"],
+  ]),
+  ...inFile("src/domain/evidence.ts", [
+    ["copy a question about a Data Bank result into the decision", "(line.requirement.restricted ? sealWords(e) : e)", "e"],
+    ["overlook an answer from a colleague changed after the signature", "        (later.asked ?? []).every((asked) => same(asked, typeof asked.question === \"string\" ? file.escalations : file.escalations.map(sealWords))) &&\n", ""],
+  ]),
+  ...inFile("src/domain/remedy.ts", [
+    ["ask the applicant about a Data Bank result", "  !line.requirement.restricted &&\n  !isWaiting", "  !isWaiting"],
+    ["ask someone about a Data Bank result who may not open it", "(line.requirement.restricted ? [\"medical_director\"] : [\"compliance\", \"medical_director\", \"coordinator\"])", "[\"compliance\", \"medical_director\", \"coordinator\"]"],
+    ["ask the chair, who has to decide", "[\"compliance\", \"medical_director\", \"coordinator\"])", "[\"compliance\", \"medical_director\", \"coordinator\", \"committee_chair\"])"],
+    ["let someone ask themselves", "colleague.id !== asker.id && ", ""],
+    ["leave a failed line without a way out", "if ([\"done\", \"barred\"].includes(line.state) || (open.length === 0 && !line.escalation)) return [];", "if (line.state !== \"check\") return [];"],
+    ["leave out that a source had failed", "if (silent > 0) says.push(", "if (Date.now() < 0) says.push("],
+    ["send the second check to whoever did the first", "return line.state !== \"confirm\" || line.repeat !== null || line.check!.checkedBy !== person.id;", "return true;"],
+  ]),
+  ...inFile("src/domain/notices.ts", [
+    ["leave a colleague in the dark about a question", "tell([e.to], \"escalated\"", "tell([], \"escalated\""],
+    ["keep a colleague's answer from whoever asked", "tell([e.askedBy], \"replied\"", "tell([], \"replied\""],
+    ["keep a late question between two people", "if (e.dueOn < today) tell(", "if (Date.now() < 0) tell("],
+    ["send for a second check from whoever did the first", "p.role === \"coordinator\" && p.id !== check.checkedBy", "p.role === \"coordinator\""],
+  ]),
+  ...inFile("src/server/commands.ts", [
+    ["let the same person repeat their own check", "    must(line.state !== \"confirm\" || line.repeat || line.check!.checkedBy !== ctx.person.id, \"You did this check. Someone else has to repeat it.\");\n", ""],
+    ["let anyone answer a colleague's question", "    if (asked.to !== ctx.person.id) throw new NotTheirs(\"Only the person who was asked can answer.\");\n", ""],
+    ["answer a question that is closed", "  must(!asked.reply, \"This question is closed.\");\n", ""],
+    ["ask two colleagues at once", "    must(!line.escalation, \"A colleague was already asked about this line.\");\n", ""],
+    ["take a letter in place of a document", "    must(canExplain(line), \"A letter cannot take the place of this document.\");\n", ""],
+    ["take a letter nobody asked for", "    must(request, \"Nobody is waiting for this.\");\n    const line = ", "    const line = "],
+    ["take a Social Security number in a question", "safeText(input.question, 15, \"The question\")", "input.question"],
+    ["take a Social Security number in an answer", "safeText(answer, 15, \"The answer\")", "answer"],
+    ["take a Social Security number in a letter", "safeText(text, 30, \"Your letter\")", "text"],
+    ["put a question about a Data Bank result in the log", "(line.requirement.restricted ? \".\" : `: ${words}`)", "`: ${words}`"],
+  ]),
+  ...inFile("src/components/evidence.tsx", [
+    ["show the second person what the first one saw", "if (line.state === \"confirm\" && !repeat) return <p>", "if (Date.now() < 0) return <p>"],
+  ]),
+  ...inFile("src/components/remedy.tsx", [
+    ["show the forms to people who cannot use them", "works ? formFor(way, props) : null", "formFor(way, props)"],
+    ["offer the answer to someone who was not asked", "open && e.to === person.id ? (", "open ? ("],
+    ["show compliance a question about a Data Bank result", "line.requirement.restricted && !REVIEWERS.includes(person.role)", "Date.now() < 0"],
+  ]),
   ...inFile("db/migrations/011_lesson.sql", [
     ["let the database take it when someone approves their own note", "create trigger second_person before insert on lesson_step for each row execute function second_person();\n", ""],
     ["rewrite a note to the AI", "create trigger add_only before update or delete on lesson for each row execute function add_only();\n", ""],
@@ -256,8 +315,7 @@ const BREAKS: Break[] = [
     ["take a person's reading without a quote", "must(isGrounded(document.body, reading)", "must(true"],
     ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
     ["store a Social Security number", "must(!hasSsn(clean)", "must(true"],
-    ["open a Data Bank result to compliance", '["coordinator", "medical_director", "committee_chair"], async ({ state, log })', '["coordinator", "medical_director", "committee_chair", "compliance"], async ({ state, log })'],
-    ["ask the applicant about a Data Bank result", "!line.requirement.restricted &&\n", ""],
+    ["open a Data Bank result to compliance", "REVIEWERS, async ({ state, log })", "[...REVIEWERS, \"compliance\"], async ({ state, log })"],
     ["ask the monthly questions from the wrong file", ' && f.record.reason !== "monitoring").at(-1)', ").at(-1)"],
     ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
     ["keep new owners out of the profile", 'await insert(tx, "owner", added.map(', 'await insert(tx, "owner", added.slice(0, 0).map('],
@@ -714,6 +772,7 @@ interface Report {
 }
 
 const RULES = ["application", "cost", "evaluate", "answers", "extraction", "invitation"];
+const REMEDY = ["remedy", "problem-pages"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
 const APPLYING = ["applications", "signing", "apply"];
@@ -722,8 +781,8 @@ const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const SCANS = ["page", "scans", "lessons"];
-const PARTS = [SCANS, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
-const first = (file: string) => (/scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [SCANS, REMEDY, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
+const first = (file: string) => (/scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

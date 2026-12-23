@@ -7,7 +7,7 @@ import { ROLE_NAMES, lineName } from "@/domain/describe";
 import { unread, type Finding, type Line } from "@/domain/evaluate";
 import { hint, isList, label } from "@/domain/fields";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
-import { bestToAsk, canAskColleague, canBeAsked, canRequest, storyOf, waysOut, type Way } from "@/domain/remedy";
+import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, storyOf, waysOut, type Way } from "@/domain/remedy";
 import type { CaseFile, Outcome, Person } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
 import { ActionForm } from "./action-form";
@@ -256,6 +256,7 @@ export function AskColleague({ line, caseId, people, person }: { line: Line; cas
 /** Questions about this line and what came back. Whoever was asked can answer right here. */
 export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Line; person: Person; open: boolean; name: (id: string) => string }) {
   const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
+  if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>There was a question about this result. Only the people who review the file can read it.</p>;
   return asked.map((e) => (
     <div key={e.id} className="border-l-4 border-l-pen">
       <h3>

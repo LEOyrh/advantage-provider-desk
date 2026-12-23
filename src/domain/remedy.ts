@@ -41,7 +41,10 @@ export const canRequest = (line: Line, file: CaseFile) =>
 /** Any open line, one question at a time. */
 export const canAskColleague = (line: Line) => !["done", "barred"].includes(line.state) && line.escalation === null;
 
-/** Data Bank results are for the reviewers, so a question about one goes to a medical director. Nobody asks whoever decides. */
+/** Data Bank results may be used only for the review they were requested for, so only the people who do that review see them. */
+export const REVIEWERS: Role[] = ["coordinator", "medical_director", "committee_chair"];
+
+/** A question about a Data Bank result goes to a medical director, because the others may not open it. The chair is never asked: they decide. */
 export const canBeAsked = (colleague: Person, asker: Person, line: Line) =>
   colleague.id !== asker.id && (line.requirement.restricted ? ["medical_director"] : ["compliance", "medical_director", "coordinator"]).includes(colleague.role);
 

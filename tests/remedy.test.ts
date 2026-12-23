@@ -4,7 +4,7 @@ import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles } from "@/db/load";
 import type { DecisionInput } from "@/domain/decide";
 import { evaluate, peopleWhoWorkedOn, type Line } from "@/domain/evaluate";
-import { evidenceHash, evidenceRecord } from "@/domain/evidence";
+import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { bestToAsk, canBeAsked, fallsTo, putRight, storyOf, waitsFor, waysOut } from "@/domain/remedy";
 import type { Outcome } from "@/domain/types";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
@@ -227,18 +227,56 @@ describe("a question to a colleague", () => {
     expect(on("2027-01-01")).toEqual(["brandt", "nora", "ruth"]);
   });
 
+  it("stays with the reviewers when it is about a Data Bank result", async () => {
+    ok(await ask("brandt", "claims_history", "Is a settlement of 210,000 dollars usual here?"));
+    const [{ id }] = (await load("kessler")).file.escalations;
+    ok(await cmd.answerColleague(as("brandt"), "kessler", id, "Yes, 210,000 dollars is not much for this field."));
+    expect(JSON.stringify(await loadAudit(db, ws, "kessler"))).not.toContain("210,000");
+    const { file, state } = await load("kessler");
+    const evidence = evidenceRecord(file, state);
+    expect(JSON.stringify(evidence)).not.toContain("210,000");
+    file.decision = { outcome: "declined", route: "committee", decidedBy: "osei", decidedOn: DEMO_DATE, reason: "In order.", grounds: "conduct", reviewInMonths: null, votesFor: 0, votesAgainst: 5, fairnessReviewer: "lund", evidence, evidenceHash: evidenceHash(evidence) };
+    expect(stillMatches(file)).toBe(true);
+    file.escalations[0].reply!.says = "No, that is unusual for this field.";
+    expect(stillMatches(file)).toBe(false);
+  });
+
+  it("stands in the log and in the signed evidence, word for word, when it is about anything else", async () => {
+    ok(await ask("ruth", "discipline"));
+    expect(JSON.stringify(await loadAudit(db, ws, "kessler"))).toContain("Is one settlement of this size unusual");
+    const { file, state } = await load("kessler");
+    expect(JSON.stringify(evidenceRecord(file, state))).toContain("Is one settlement of this size unusual");
+  });
+
   it("stops an approval while it is open, in the database too", async () => {
     ok(await cmd.askColleague(as("nora"), "marsh", "work_history", { to: "ruth", question: "Does our policy want this gap in writing?" }));
     const { file, state } = await load("marsh");
     const evidence = structuredClone(evidenceRecord(file, state)) as unknown as { lines: { state: string }[] };
     for (const l of evidence.lines) l.state = "done";
-    const insert = (outcome: string) =>
+    const insert = () =>
       db.query(
         `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, review_in_months, evidence, evidence_hash)
-         values ($1, 'marsh', $2, 'medical_director', 'brandt', $3, 'Everything is in order here.', 36, $4, $5)`,
-        [ws, outcome, DEMO_DATE, JSON.stringify(evidence), "a".repeat(64)],
+         values ($1, 'marsh', 'approved', 'medical_director', 'brandt', $2, 'Everything is in order here.', 36, $3, $4)`,
+        [ws, DEMO_DATE, JSON.stringify(evidence), "a".repeat(64)],
       );
-    await expect(insert("approved")).rejects.toThrow(/has not answered/);
+    await expect(insert()).rejects.toThrow(/has not answered/);
+  });
+
+  it("shuts whoever answered out of the decision, in the database too", async () => {
+    ok(await cmd.askColleague(as("nora"), "marsh", "work_history", { to: "brandt", question: "Does our policy want this gap in writing?" }));
+    const [{ id }] = (await load("marsh")).file.escalations;
+    ok(await cmd.answerColleague(as("brandt"), "marsh", id, "Yes, a short letter is enough for this."));
+    const { file, state } = await load("marsh");
+    const evidence = structuredClone(evidenceRecord(file, state)) as unknown as { lines: { state: string }[] };
+    for (const l of evidence.lines) l.state = "done";
+    const insert = (who: string) =>
+      db.query(
+        `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, review_in_months, evidence, evidence_hash)
+         values ($1, 'marsh', 'approved', 'medical_director', $2, $3, 'Everything is in order here.', 36, $4, $5)`,
+        [ws, who, DEMO_DATE, JSON.stringify(evidence), "a".repeat(64)],
+      );
+    await expect(insert("brandt")).rejects.toThrow(/worked on a file/);
+    await expect(insert("lund")).resolves.toBeDefined();
   });
 });
 

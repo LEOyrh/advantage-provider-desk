@@ -90,7 +90,19 @@ When a person corrects the first AI, they can write down where to look, and the 
 
 **Cost:** a note helps the AI find something. It cannot teach it to read a blurred letter. That would take training, and thousands of corrected pages. Every correction is kept, so that stays possible.
 
-### 15. Nothing is made up about a real person
+### 15. A check by hand takes two people
+
+When a board does not answer, somebody phones. Until version 0.12 that one person's note counted as the answer. Now a second person does the same check, and is not told what the first one wrote. If the two differ, neither counts. Once the board answers for itself, its answer takes their place.
+
+**Cost:** two calls to the same board, and a team of one coordinator cannot finish such a file. They would need the source to come back.
+
+### 16. Asking for help is part of the file
+
+Questions between colleagues end up in email, where nobody finds them later. Here a question belongs to one line, has one name and one date on it, and holds that line until it is answered. The question and the answer are signed with the decision.
+
+**Cost:** a medical director who answers cannot decide that file, so a plan needs two of them. The form says so before the question is sent.
+
+### 17. Nothing is made up about a real person
 
 A number that passes the NPI check digit can belong to somebody. The real registry is asked about it, and the simulated boards and lists are not.
 

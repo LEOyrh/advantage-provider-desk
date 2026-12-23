@@ -58,6 +58,7 @@ Early versions looked for bad answers. That let an answer through if it was bad 
 - No status, no name, no number, or an end date that is not a date: each stops the line.
 - No end date is allowed only while the copy on file is still in date.
 - No answer is not a pass.
+- What one person wrote down by hand is not an answer yet. A second person has to write down the same.
 
 ## Every problem is raised
 

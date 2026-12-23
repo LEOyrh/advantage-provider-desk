@@ -9,7 +9,7 @@ import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/dom
 import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
-import { canAskColleague, canBeAsked, canExplain, canRequest } from "@/domain/remedy";
+import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { monthlyQuestions, newToFile, readMonth, sayHit } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
@@ -346,6 +346,9 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
     return "Sent. The applicant can see it now.";
   });
 
+/** Compliance reads the log, and may not see what the Data Bank says. */
+const inTheLog = (line: Line, words: string) => (line.requirement.restricted ? "." : `: ${words}`);
+
 /** The usual steps did not help, or it takes someone who knows more. One named person gets the question, and a day to answer by. */
 export const askColleague = (ctx: Context, caseId: string, lineId: string, input: { to: string; question: string }) =>
   onFile(ctx, "ask a colleague", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
@@ -360,7 +363,7 @@ export const askColleague = (ctx: Context, caseId: string, lineId: string, input
     must(question.length <= 500, "Keep the question under 500 characters.");
     const asked: Escalation = { id: randomUUID(), lineId, to: to.id, question, askedBy: ctx.person.id, askedOn: today, dueOn: addDays(today, CLOCK.colleague), reply: null };
     await insert(tx, "escalation", [rows.escalationRow(ws, caseId, asked)]);
-    await log("asked_colleague", `Asked ${to.name} about "${nameOf(line)}": ${question}`, { line: lineId, escalation: asked.id, dueOn: asked.dueOn });
+    await log("asked_colleague", `Asked ${to.name} about "${nameOf(line)}"${inTheLog(line, question)}`, { line: lineId, escalation: asked.id, dueOn: asked.dueOn });
     return `${to.name} has until ${asked.dueOn} to answer.`;
   });
 
@@ -380,7 +383,8 @@ export const answerColleague = (ctx: Context, caseId: string, escalationId: stri
     const says = safeText(answer, 15, "The answer");
     must(says.length <= 1000, "Keep the answer under 1,000 characters.");
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "answered", says, by: ctx.person.id, on: today })]);
-    await log("colleague_answered", `Answered the question about "${nameOf(lineOf(state, asked.lineId))}": ${says}`, { line: asked.lineId, escalation: asked.id });
+    const line = lineOf(state, asked.lineId);
+    await log("colleague_answered", `Answered the question about "${nameOf(line)}"${inTheLog(line, says)}`, { line: asked.lineId, escalation: asked.id });
     return "Sent. The coordinator goes on from here.";
   });
 
@@ -494,7 +498,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
 /** Data Bank results are hidden until someone with a reason to see them opens one, and each opening is logged. */
 export const openRestricted = async (ctx: Context, caseId: string, lineId: string): Promise<{ result: Result; answer: SourceAnswer | null }> => {
   let answer: SourceAnswer | null = null;
-  const result = await onFile(ctx, "open a Data Bank result", caseId, ["coordinator", "medical_director", "committee_chair"], async ({ state, log }) => {
+  const result = await onFile(ctx, "open a Data Bank result", caseId, REVIEWERS, async ({ state, log }) => {
     const line = lineOf(state, lineId);
     const { check } = line;
     must(check?.answer, "There is no result to open.");

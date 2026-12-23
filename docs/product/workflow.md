@@ -12,7 +12,7 @@ flowchart TD
   B1 --> B
   B -- yes --> C[Ask each source<br/>start within 7 days]
   C --> D{Did it answer?}
-  D -- no --> D1[Try again, or check<br/>by hand and say how]
+  D -- no --> D1[Try again. Then two people<br/>check it by hand]
   D1 --> D
   D -- yes --> E[A person reviews<br/>each answer]
   E --> F{Any problem?}
@@ -41,7 +41,11 @@ stateDiagram-v2
   Read --> Check: a person read it
   [*] --> Check: paper in order
   Check --> Settle: problem found
+  Check --> Confirm: checked by hand
+  Confirm --> Review: a second person agrees
   Check --> Review: answer is fine
+  Settle --> Colleague: question sent
+  Colleague --> Settle: answered
   Settle --> Done: settled
   Settle --> Barred: cannot be approved
   Review --> Done: reviewed
@@ -54,7 +58,9 @@ stateDiagram-v2
 | With the applicant | Applicant | They were asked and have not answered |
 | Read | Coordinator | The AI could not read a value, or its quote does not show it |
 | Check | Coordinator | The source has not been asked, did not answer, or answered badly |
+| Confirm | Another coordinator | One person checked by hand, and a second has to do the same. Or both did, and they differ |
 | Settle | Coordinator | Something is wrong and a person has to say what it means |
+| With a colleague | Whoever was asked | A question about this line has no answer yet. Work that is still missing can go on |
 | Review | Coordinator | The answer is fine and nobody has signed for it yet |
 | Done | Nobody | All marks are there |
 | Barred | Committee chair | A confirmed exclusion, or a license not in effect. The file can only be declined |
@@ -79,7 +85,8 @@ None of these states is saved while a file is open. They are worked out from the
 |---|---|---|
 | The application is incomplete | Lists what is missing and starts a 10-day clock | Asks the applicant for each one. Every request has a due date |
 | Two records disagree | Raises a problem with both sides quoted | Explains it, or leaves it for the committee. The policy lists which problems allow which answer |
-| A source does not answer | Counts it as no answer, never as a pass | Tries again. For a license or certificate, they can phone and record who they spoke to |
+| A source does not answer | Counts it as no answer, never as a pass | Tries again. For a license or certificate, two people can check by hand, one after the other. [The steps](../architecture/failures.md#from-failed-to-passed) |
+| Nobody on the file knows what to make of it | The line waits, and nothing can be signed | Asks a colleague by name. They have three days |
 | A name is on an exclusion list | Calls it a possible match | Compares the Social Security number and records how. The number itself is refused |
 | The evidence changes after a review | Reopens the line | Reviews it again |
 | A check gets too old before the decision | Reopens the line | Asks the source again |

@@ -15,6 +15,10 @@ Everyone has a **Notices** button at the top of the page, with a number on it wh
 | A decision is signed | The applicant, and the coordinator responsible | Yes |
 | A deadline is five days away | Whoever has the next step: applicant, coordinator, or the people who can sign | Yes |
 | A source did not answer, and the day is over | The coordinator responsible | |
+| Someone checked by hand | The other coordinators: a second person has to do the same | |
+| A coordinator asks a colleague | The colleague, with the date | Yes |
+| The colleague answers | Whoever asked | |
+| The answer is late | The colleague, whoever asked, and compliance | Yes |
 | The monthly check finds something | Compliance, the medical directors, and the coordinator responsible | Yes |
 | Someone who was invited sends their application, or it is decided | Whoever invited them. [Never how it was decided](../product/recruiting.md#what-you-do-not-see) | |
 | An email could not be sent | The coordinator responsible: "Call them" | |

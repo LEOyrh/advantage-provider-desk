@@ -126,6 +126,8 @@ The diagrams show the columns that matter most. The [SQL](../../db/migrations/00
 | `line_review` | A person signed for a line | Carries the fingerprint of what they saw |
 | `resolution` | A person settled a problem | Carries a fingerprint, a reason, and an identity check for name matches |
 | `applicant_request` | One thing asked of the applicant | With a due date |
+| `escalation` | One question to one colleague | About one line, with a due date |
+| `escalation_reply` | Their answer, or that the question was taken back | One for each question |
 | `decision` | The end of a file | One for each file, with the full evidence and its hash |
 
 No table stores whether a line is checked, reviewed or done while a file is open. [Why](../decisions.md#1-status-is-worked-out-never-stored). The copy of the evidence inside a decision keeps each line's state as it was that day, and `membership` says whether a provider is in the network.
@@ -170,7 +172,7 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on fourteen tables, signed applications and the list of who looked included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
+**Editing or deleting evidence.** A trigger on sixteen tables, signed applications and the list of who looked included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
 
 **Changing what someone was told.** A notice can be opened once, and linked to its email. Nothing else about it can change, and it goes only with its desk.
 
@@ -185,6 +187,8 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 **A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. With a line open, or a problem that needs the committee, it refuses a signature that ignores it. Nobody confirmed on an exclusion list can be approved, whatever the copy says.
 
 **A name match settled without saying how the numbers were compared.** A check by hand without a name or a method is refused too.
+
+**A decision that rests on one person's check by hand.** A trigger looks for a second person's check of the same thing. It also refuses an approval while a colleague has an open question, and a signature by someone who answered one.
 
 Tests talk to the database directly, around the app, to prove each of these.
 

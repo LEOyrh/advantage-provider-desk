@@ -135,6 +135,14 @@ describe("a question to a colleague", () => {
     expect(words(await page("ruth", "queue"))).not.toContain("Someone asked you");
   });
 
+  it("about a Data Bank result is not shown to compliance", async () => {
+    await send("nora", actions.askColleague, { ...question, lineId: "claims_history", to: "brandt", question: "Is a settlement of 210,000 dollars usual here?" });
+    expect(words(await kessler("brandt", { line: "claims_history" }))).toContain("210,000");
+    const html = words(await kessler("ruth", { line: "claims_history" }));
+    expect(html).toContain("Only the people who review the file can read it.");
+    expect(html).not.toContain("210,000");
+  });
+
   it("can only go to someone who may see the line, and starts with whoever most likely knows", async () => {
     const choices = (html: string) => [...part(html, 'name="to"', "</select>").matchAll(/<option value="([^"]+)"( selected="")?/g)].map(([, id, chosen]) => id + (chosen ? "*" : ""));
     expect(choices(await kessler("nora", { line: "claims_history" }))).toEqual(["brandt*", "lund"]);

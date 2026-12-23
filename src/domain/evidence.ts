@@ -2,17 +2,18 @@
 import type { Evaluation, Line } from "./evaluate";
 import { sha256 } from "./hash";
 import { RULES_VERSION } from "./policy";
-import type { CaseFile, SourceCheck } from "./types";
+import type { CaseFile, Escalation, SourceCheck } from "./types";
 
 /**
  * What a decision rests on, written down at the moment it is signed. The fingerprint stored with a decision is the
  * hash of exactly this record, so anyone can compute it again from what is stored and see whether it still matches.
  */
 
-/** Data Bank answers are not copied. Their hash is, so a change would still show. */
+/** Data Bank answers are not copied, and neither is what people wrote to each other about one. Their hash is, so a change would still show. */
 const seal = (check: SourceCheck) => ({ ...check, answer: { sealed: sha256(check.answer) } });
 const sealed = (line: Line): (Omit<SourceCheck, "answer"> & { answer: unknown }) | null =>
   line.check && line.requirement.restricted ? seal(line.check) : line.check;
+const sealWords = ({ question, reply, ...asked }: Escalation) => ({ ...asked, question: { sealed: sha256(question) }, reply: reply && { ...reply, says: { sealed: sha256(reply.says) } } });
 
 export const evidenceRecord = (file: CaseFile, state: Evaluation) => ({
   rules: RULES_VERSION,
@@ -28,7 +29,7 @@ export const evidenceRecord = (file: CaseFile, state: Evaluation) => ({
     readings: line.readings,
     check: sealed(line),
     repeat: line.repeat,
-    asked: file.escalations.filter((e) => e.lineId === line.id),
+    asked: file.escalations.filter((e) => e.lineId === line.id).map((e) => (line.requirement.restricted ? sealWords(e) : e)),
     findings: line.findings.map(({ id, kind, title, detail, resolution }) => ({ id, kind, title, detail, resolution })),
     review: line.review,
   })),
@@ -55,7 +56,7 @@ export function stillMatches(file: CaseFile): boolean {
         same(check, isSealed(check) ? file.checks.map(seal) : file.checks) &&
         // Files signed before version 0.12 do not have these two.
         same(later.repeat ?? null, file.checks) &&
-        (later.asked ?? []).every((asked) => same(asked, file.escalations)) &&
+        (later.asked ?? []).every((asked) => same(asked, typeof asked.question === "string" ? file.escalations : file.escalations.map(sealWords))) &&
         same(review, file.reviews) &&
         readings.every((reading) => same(reading, file.readings)) &&
         findings.every(({ resolution }) => same(resolution, file.resolutions)),
