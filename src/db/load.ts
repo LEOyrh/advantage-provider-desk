@@ -40,7 +40,8 @@ export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
 export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subject>> {
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
-      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType"
+      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType",
+              case when kind = 'practitioner' then (select jsonb_build_object('place', w.place, 'on', w.confirmed_on) from ${S}.confirmed_at_work($1, npi) w) end as "confirmedAtWork"
        from ${S}.provider where workspace_id = $1`,
       [ws],
     ),
@@ -74,7 +75,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
       const places = at.get(id) ?? [];
       const subject =
         kind === "practitioner"
-          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places }
+          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...((p.confirmedAtWork as object | null) && { confirmedAtWork: p.confirmedAtWork }) }
           : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [] };
       return [id, subject as Subject];
     }),
@@ -225,9 +226,18 @@ export interface Change {
 }
 const CHANGE = `id, seq::int as seq, entry, case_id as "caseId", made_on::text as "madeOn", claims, tries, answer, receipt`;
 
+export interface LastChange extends Change {
+  /** The last day on which members could see a difference in this provider, at any place. Null if they never saw them. */
+  shownOn: string | null;
+}
+
 /** The last one for each provider at each place. That is what both systems go by. */
-export const loadLastChanges = (db: Db, ws: string): Promise<Change[]> =>
-  db.query<Change>(`select distinct on (npi, location_id) ${CHANGE} from ${S}.network_change where workspace_id = $1 order by npi, location_id, seq desc`, [ws]);
+export const loadLastChanges = (db: Db, ws: string): Promise<LastChange[]> =>
+  db.query<LastChange>(
+    `select distinct on (npi, location_id) ${CHANGE}, (max(made_on) filter (where for_members) over (partition by npi))::text as "shownOn"
+     from ${S}.network_change where workspace_id = $1 order by npi, location_id, seq desc`,
+    [ws],
+  );
 
 /** Newest first, of the whole desk or because of one file. */
 export const loadChanges = (db: Db, ws: string, limit: number, caseId: string | null = null): Promise<Change[]> =>

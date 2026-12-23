@@ -318,10 +318,34 @@ describe("somebody on the list is excluded from federal health programs", () => 
       ok(await same(AMADI, "not_the_same_person"));
       expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "in_network", may: true });
     });
+    it("goes on keeping them away when the check behind it is too old to decide on", async () => {
+      const inMarch = async () => {
+        const [subjects, memberships, files] = await Promise.all([loadSubjects(db, ws), loadMemberships(db, ws), loadFiles(db, ws)]);
+        return (await loadColleagues(db, ws, "2027-03-15", { subjects, memberships, files })).get(GROUP)!.find((p) => p.name === "Peter Amadi");
+      };
+      expect(await inMarch()).toMatchObject({ standing: "held", may: false, held: { confirmed: false } });
+      ok(await same(AMADI));
+      expect(await inMarch()).toMatchObject({ standing: "held", may: false, held: { caseId: AMADI, line: "exclusion", confirmed: true } });
+    });
+    it("goes from the file of one place to every other place they work at", async () => {
+      // The group asked about them while they were still applying. Now they are in the network, and nobody asks for them any more.
+      await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'old', 'cottonwood', 'monitoring', '2026-12-20', 'nora')", [ws]);
+      await db.query(
+        `insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, target, source, outcome, answer, checked_on, method, checked_by)
+         values ($1, 'old', 'old', 'staff_exclusion', '1990000102', 'oig_exclusions', 'answered', '{"found": true, "matches": [{"name": "Peter Amadi", "text": "Tulsa."}]}', '2026-12-20', 'automatic', 'nora')`,
+        [ws],
+      );
+      ok(await update(`${HEAD}\n1990000102,Peter Amadi,MD,Persimmon Creek main hospital,independent,yes`, { whole: false, id: "persimmon" }));
+      expect((await state("persimmon")).lines.some((l) => l.targetName === "Peter Amadi")).toBe(false);
+      ok(await same("old"));
+      expect((await state("persimmon")).lines.find((l) => l.targetName === "Peter Amadi")).toMatchObject({ findings: [{ kind: "possible_match" }] });
+      expect((await state("persimmon")).barred).toEqual(["Peter Amadi is on the OIG exclusion list, confirmed on another file."]);
+      expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "held", held: { caseId: "old", line: "staff_exclusion:1990000102", confirmed: true } });
+    });
     it("goes to every place they work at the moment it is confirmed", async () => {
       ok(await same(AMADI));
       expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "held", held: { confirmed: true } });
-      expect(await state(FILE)).toMatchObject({ barred: ["Peter Amadi is on the OIG exclusion list, confirmed on their own file."], lines: [{ targetName: "Peter Amadi" }] });
+      expect(await state(FILE)).toMatchObject({ barred: ["Peter Amadi is on the OIG exclusion list, confirmed on another file."], lines: [{ targetName: "Peter Amadi" }] });
       expect((await loadTray(as("ruth"))).map((n) => n.says)).toContain("A look at someone who works there found something new about Cottonwood Bend Medical Group.");
       // Nobody can talk it away on the file of the group.
       ok(await same(FILE, "not_the_same_person"));
@@ -342,7 +366,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
     it("rules out a hospital that is still applying", async () => {
       const before = (await state("persimmon")).lines.length;
       ok(await same(`lindqvist-${DEMO_DATE}`));
-      expect(await state("persimmon")).toMatchObject({ barred: ["Grace Lindqvist is on the OIG exclusion list, confirmed on their own file."] });
+      expect(await state("persimmon")).toMatchObject({ barred: ["Grace Lindqvist is on the OIG exclusion list, confirmed on another file."] });
       expect((await state("persimmon")).lines).toHaveLength(before + 1);
     });
   });

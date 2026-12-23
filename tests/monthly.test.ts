@@ -86,6 +86,17 @@ describe("something new about a provider whose file is already open", () => {
     expect((await run())("calloway").hits).toHaveLength(1); // the name on the exclusion list, still unsettled
     expect((await load("calloway")).file.checks).toHaveLength(before);
   });
+  it("goes on it once the proof there is too old, although it says the same, and nobody hears that it is new", async () => {
+    const before = (await load("calloway")).file.checks.length;
+    // The name is on the file since December 15, and a check of the list is good for 30 days.
+    const day = "2027-01-15";
+    expect((await load("calloway", day)).state.lines.find((l) => l.id === "exclusion")!.state).toBe("check");
+    expect((await run(day))("calloway").hits).toHaveLength(1);
+    const { file, state } = await load("calloway", day);
+    expect(file.checks).toHaveLength(before + 1);
+    expect(state.lines.find((l) => l.id === "exclusion")).toMatchObject({ state: "settle", findings: [{ kind: "possible_match" }] });
+    expect((await loadAudit(db, ws, "calloway", 5)).map((e) => e.action)).not.toContain("found");
+  });
   it("leaves the file alone when a source is only down", async () => {
     answer("calloway", "ok_medical_board", "down");
     expect((await run())("calloway").hits.join()).toMatch(/did not answer/);

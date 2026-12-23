@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db } from "@/db/client";
-import { loadLastChanges, type Change } from "@/db/load";
+import { loadLastChanges, type LastChange } from "@/db/load";
 import { directoryOf, type DirectoryRecord } from "@/domain/directory";
 
 /** The public directory of a desk. Anyone may read it, as the rules ask for, so it holds nothing that is not for members. */
 
-export const directoryFrom = (changes: Change[]) => directoryOf(changes.map(({ entry, madeOn }) => ({ entry, on: madeOn })));
+export const directoryFrom = (changes: LastChange[]) => directoryOf(changes.map(({ entry, shownOn, madeOn }) => ({ entry, on: shownOn ?? madeOn })));
 
 /** Whoever signed up here to try the form is a real person. Their desk has no public directory. */
 export async function findDirectory(db: Db, id: string): Promise<{ records: DirectoryRecord[]; changedAt: Date } | null> {

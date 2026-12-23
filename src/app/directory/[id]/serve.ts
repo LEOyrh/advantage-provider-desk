@@ -24,5 +24,6 @@ function hasIt(headers: Headers, tag: string, changedAt: Date): boolean {
   // A server in between may mark a tag as weak when it packs the file.
   if (tags !== null) return tags.split(",").some((one) => ["*", tag].includes(one.trim().replace(/^W\//, "")));
   const since = Date.parse(headers.get("if-modified-since") ?? "");
-  return !Number.isNaN(since) && changedAt.getTime() <= since;
+  // A date that is still to come says nothing about what the crawler has.
+  return since <= Date.now() && changedAt.getTime() <= since;
 }

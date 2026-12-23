@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { loadLastChanges, loadPlaces, loadSubjects, type Change } from "@/db/load";
 import { dayIn } from "@/domain/dates";
-import { STATUS_NAMES, differences, type Difference, type Entry, type Listing } from "@/domain/feed";
+import { STATUS_NAMES, differences, sayDifference, type Difference, type Entry, type Listing } from "@/domain/feed";
 import type { Role } from "@/domain/types";
 import { ClaimsDown, recordsOf, setAnswers } from "@/payer/claims";
 import { COORDINATOR, must, onDesk, type Context, type Result } from "./commands";
@@ -57,11 +57,16 @@ export const correctClaims = (ctx: Context, key: string): Promise<Result> =>
         npi, name: wrong.name, providerId: null, person: true, taxonomy: [], place: { id: placeId, name: wrong.placeName, street: "", city: "", state: "", zip: "", phone: "" },
         status: "out", since: today, listed: false, listing: { accepting: null, languages: [], sex: null }, why: "Claims had them, and the network does not.",
       };
-      await writeChanges(tx, ws, ctx.now, [{ entry: last ?? nobody, claims: true }], null);
+      await writeChanges(tx, ws, ctx.now, [{ entry: last ?? nobody, claims: true, members: false }], null);
       await log("corrected_claims", `Corrected claims: ${wrong.name} at ${wrong.placeName}. It had ${wrong.claims ? `"${STATUS_NAMES[wrong.claims.status]}" since ${wrong.claims.since}` : "nothing"}.`, { npi, place: placeId, had: wrong.claims });
       return "";
     });
-    return (await sendChanges(ctx.db, ctx.workspaceId)) > 0 ? "Claims has it right now." : "It is on its way. Claims has not taken it yet.";
+    await sendChanges(ctx.db, ctx.workspaceId);
+    // A receipt says that claims took the message. Only what it has now says whether that helped.
+    const now = await compareClaims(ctx);
+    const still = now?.find((one) => one.key === key);
+    if (!now || still?.onItsWay) return "It is on its way. Claims has not taken it yet.";
+    return still ? `Claims took it and still has it wrong. ${sayDifference(still)} Somebody has to call the people who run it.` : "Claims has it right now.";
   });
 
 /** The address and the phone number of a place, for every provider who works there. */

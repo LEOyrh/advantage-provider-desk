@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { daysBetween } from "./dates";
 import { evaluate, type Evaluation, type Finding } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { REQUIREMENTS, isFor } from "./policy";
@@ -76,16 +77,22 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
 
 export const sayHit = ({ finding }: Hit) => `${finding.title}. ${finding.detail}`;
 
+const lineFor = (check: SourceCheck, open: Evaluation) => open.lines.find((l) => l.requirement.id === check.requirementId && l.target === check.target);
+/** Is that anything else than what the file says already? */
+export const isNews = (check: SourceCheck, open: Evaluation) => fingerprintOf(lineFor(check, open)?.check?.answer) !== fingerprintOf(check.answer);
+
 /**
  * What goes onto a file that is already open. `found` are the answers that need a person. One about something the file
- * has no line for goes on it even if the source was down, or nobody would ever ask again. A clean answer about someone on
- * a roster goes on the line that waits for it.
+ * has no line for goes on it even if the source was down, or nobody would ever ask again. One that says the same as the
+ * file goes on it when that proof is too old. A clean answer about someone on a roster goes on the line that waits for it.
  */
 export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: Evaluation): SourceCheck[] {
   return checks.filter((check) => {
-    const line = open.lines.find((l) => l.requirement.id === check.requirementId && l.target === check.target);
+    const line = lineFor(check, open);
     if (!line) return found.has(check);
     if (check.outcome !== "answered") return false;
-    return found.has(check) ? fingerprintOf(line.check?.answer) !== fingerprintOf(check.answer) : line.requirement.per === "staff" && !line.check;
+    if (!found.has(check)) return line.requirement.per === "staff" && !line.check;
+    const { maxAgeDays } = line.requirement;
+    return isNews(check, open) || (maxAgeDays !== null && daysBetween(line.check!.checkedOn, check.checkedOn) > maxAgeDays);
   });
 }

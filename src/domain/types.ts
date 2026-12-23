@@ -34,6 +34,8 @@ export interface Practitioner {
   profession: "MD" | "DO" | "NP";
   specialty: string;
   locations: Location[];
+  /** Confirmed on the exclusion list on the file of a place where they work, and not approved on their own since. */
+  confirmedAtWork?: { place: string; on: string } | null;
 }
 
 export interface Owner {
@@ -48,7 +50,7 @@ export interface Staff {
   name: string;
   /** In the network themselves. Then the plan checks them there, and not once more here. */
   own: boolean;
-  /** Confirmed on the exclusion list on a file of their own, and not approved since. */
+  /** Confirmed on the exclusion list on any file, and not approved on their own since. */
   excluded: boolean;
   leftOn: string | null;
 }

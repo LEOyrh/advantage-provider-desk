@@ -44,6 +44,8 @@ create table network_change (
   -- The file it came from, if it came from one.
   case_id      text,
   made_on      date not null,
+  -- Could members see a difference? The directory dates its records by this.
+  for_members  boolean not null,
   -- The real clock, for programs that ask whether the directory has changed. made_on is the day on the desk.
   told_at      timestamptz not null default now(),
   -- How far claims is with it. The directory has it at once, because it is read here.
@@ -54,8 +56,9 @@ create table network_change (
   receipt      text,
   primary key (workspace_id, id),
   foreign key (workspace_id, case_id) references credential_case on delete cascade,
-  check (entry ->> 'npi' = npi and entry -> 'place' ->> 'id' = location_id),
+  check (coalesce(entry ->> 'npi' = npi and entry -> 'place' ->> 'id' = location_id, false)),
   check (coalesce(entry ->> 'status' in ('in_network', 'on_hold', 'do_not_pay', 'out'), false)),
+  check (coalesce(entry ->> 'since' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and jsonb_typeof(entry -> 'listed') = 'boolean', false)),
   -- Members cannot find someone who is out of the network, or whom nobody may pay.
   check (coalesce(entry ->> 'status' in ('in_network', 'on_hold') or entry -> 'listed' = 'false', false)),
   check ((claims = 'taken') = (receipt is not null)),
@@ -72,9 +75,11 @@ begin
     end if;
     return old;
   end if;
-  if (new.workspace_id, new.seq, new.id, new.npi, new.location_id, new.entry, new.case_id, new.made_on, new.told_at)
-     is distinct from (old.workspace_id, old.seq, old.id, old.npi, old.location_id, old.entry, old.case_id, old.made_on, old.told_at)
-     or (old.claims in ('not_needed', 'taken', 'replaced') and new.claims <> old.claims)
+  if (new.workspace_id, new.seq, new.id, new.npi, new.location_id, new.entry, new.case_id, new.made_on, new.for_members, new.told_at)
+     is distinct from (old.workspace_id, old.seq, old.id, old.npi, old.location_id, old.entry, old.case_id, old.made_on, old.for_members, old.told_at)
+     or not (new.claims = old.claims
+       or (old.claims = 'waiting' and new.claims in ('taken', 'refused', 'replaced'))
+       or (old.claims = 'refused' and new.claims in ('waiting', 'replaced')))
      or (old.receipt is not null and new.receipt is distinct from old.receipt) then
     raise exception 'what another system was told, and its receipt, stay as they are' using errcode = 'restrict_violation';
   end if;
@@ -82,6 +87,30 @@ begin
 end $$;
 create trigger guard_network_change before update or delete on network_change for each row execute function guard_network_change();
 create trigger keep_all before truncate on network_change for each statement execute function keep_history();
+
+-- The last change is the one with the highest number, so nobody may choose a number.
+create function guard_order() returns trigger language plpgsql set search_path = credentialing as $$
+begin
+  if new.seq is distinct from currval(pg_get_serial_sequence('credentialing.network_change', 'seq')) then
+    raise exception 'the database gives out the number of a change' using errcode = 'restrict_violation';
+  end if;
+  return new;
+end $$;
+create trigger guard_order before insert on network_change for each row execute function guard_order();
+
+-- Nobody gets into the network by a message alone. There has to be a place in the network that came from a decision.
+create function guard_in_network() returns trigger language plpgsql set search_path = credentialing as $$
+begin
+  if not exists (
+    select 1 from membership m join provider p on p.workspace_id = m.workspace_id and p.id = m.provider_id
+    where m.workspace_id = new.workspace_id and p.npi = new.npi and m.status = 'active'
+  ) then
+    raise exception 'this provider has no place in the network' using errcode = 'check_violation';
+  end if;
+  return null;
+end $$;
+create constraint trigger guard_in_network after insert on network_change deferrable initially deferred
+  for each row when (new.entry ->> 'status' in ('in_network', 'on_hold')) execute function guard_in_network();
 
 -- Nobody loses their place in the network while claims and the directory are left in the dark. Checked when everything
 -- of one change is in.
@@ -101,6 +130,56 @@ begin
 end $$;
 create constraint trigger guard_told after insert or update on membership deferrable initially deferred
   for each row when (new.status = 'ended') execute function guard_told();
+
+-- Confirmed on the exclusion list on the file of a place where they work, and not approved on a file of their own since.
+create function confirmed_at_work(ws uuid, number text) returns table (place text, confirmed_on date)
+language sql stable set search_path = credentialing as $$
+  select o.name, r.resolved_on from resolution r
+    join credential_case c on c.workspace_id = r.workspace_id and c.id = r.case_id
+    join provider o on o.workspace_id = c.workspace_id and o.id = c.provider_id
+  where r.workspace_id = ws and r.outcome = 'same_person' and starts_with(r.finding_id, 'staff_exclusion:' || number || '/')
+    and not exists (
+      select 1 from credential_case later
+        join provider p on p.workspace_id = later.workspace_id and p.id = later.provider_id
+        join decision d on d.workspace_id = later.workspace_id and d.case_id = later.id
+      where later.workspace_id = ws and p.npi = number and d.outcome = 'approved' and d.decided_on > r.resolved_on
+    )
+  order by r.resolved_on desc limit 1
+$$;
+
+-- As in 013, and now it does not matter on whose file somebody confirmed it.
+create or replace function excluded_person(ws uuid, number text) returns boolean language sql stable set search_path = credentialing as $$
+  select exists (select 1 from confirmed_at_work(ws, number)) or exists (
+    select 1 from provider p
+      join credential_case c on c.workspace_id = p.workspace_id and c.provider_id = p.id
+      join resolution r on r.workspace_id = c.workspace_id and r.case_id = c.id
+    where p.workspace_id = ws and p.npi = number and p.kind = 'practitioner'
+      and r.outcome = 'same_person' and r.finding_id like 'exclusion/%'
+      and not exists (
+        select 1 from credential_case later join decision d on d.workspace_id = later.workspace_id and d.case_id = later.id
+        where later.workspace_id = ws and later.provider_id = p.id and d.outcome = 'approved' and d.decided_on > r.resolved_on
+      )
+  )
+$$;
+
+-- Only a clear answer from a later day lets them back in.
+create function guard_confirmed_at_work() returns trigger language plpgsql set search_path = credentialing as $$
+begin
+  if exists (
+    select 1 from credential_case c
+      join provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id
+      cross join lateral confirmed_at_work(c.workspace_id, p.npi) w
+    where c.workspace_id = new.workspace_id and c.id = new.case_id and p.kind = 'practitioner'
+      and not exists (
+        select 1 from source_check s
+        where s.workspace_id = c.workspace_id and s.case_id = c.id and s.requirement_id = 'exclusion' and s.answer -> 'found' = 'false' and s.checked_on > w.confirmed_on
+      )
+  ) then
+    raise exception 'somebody confirmed on the exclusion list at a place where they work cannot be approved' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger guard_confirmed_at_work before insert on decision for each row when (new.outcome = 'approved') execute function guard_confirmed_at_work();
 
 -- The claims system of the demo. It belongs to someone else: this app talks to it through src/payer/claims.ts, and
 -- reads nothing in here for itself.

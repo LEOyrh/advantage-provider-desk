@@ -2,7 +2,9 @@
 import type { Db } from "@/db/client";
 import { loadRoster, loadStaffAnswers, type Membership } from "@/db/load";
 import { evaluate } from "@/domain/evaluate";
+import { momentOf } from "@/domain/feed";
 import { colleagues, type Colleague, type Held, type Known } from "@/domain/roster";
+import { confirmedIn } from "@/domain/stops";
 import type { CaseFile, Practitioner, Subject } from "@/domain/types";
 
 /** Who works where, and what the plan knows about them from their own files. */
@@ -55,13 +57,17 @@ function heldBy(subjects: Subject[], files: CaseFile[], today: string): Map<stri
   const excluded = new Set(subjects.flatMap((s) => (s.kind === "organization" ? s.staff.filter((one) => one.excluded).map((one) => one.id) : [])));
   const held = new Map<string, Held>();
   for (const file of files) {
-    const { subject } = file.record;
-    if (file.decision && !(isPerson(subject) && excluded.has(subject.npi))) continue;
-    for (const line of evaluate(file, today).lines) {
-      const who = isPerson(subject) ? line.requirement.id === "exclusion" && subject.npi : line.requirement.per === "staff" && !line.gone && line.target;
-      const matches = who ? line.findings.filter((f) => f.kind === "possible_match" && f.resolution?.outcome !== "not_the_same_person") : [];
-      if (!who || matches.length === 0 || held.get(who)?.confirmed) continue;
-      held.set(who, { caseId: file.record.id, line: line.id, confirmed: matches.some((f) => f.resolution?.outcome === "same_person") });
+    const { subject, id: caseId } = file.record;
+    const whom = (requirementId: string, target: string | null) => (isPerson(subject) ? requirementId === "exclusion" && subject.npi : requirementId === "staff_exclusion" && target);
+    for (const { requirementId, target } of confirmedIn(file)) {
+      const who = whom(requirementId, target);
+      if (who && excluded.has(who)) held.set(who, { caseId, line: target ? `${requirementId}:${target}` : requirementId, confirmed: true });
+    }
+    if (file.decision) continue;
+    for (const line of momentOf(file, today).state.lines) {
+      const who = whom(line.requirement.id, line.target);
+      const open = line.findings.some((f) => f.kind === "possible_match" && !f.resolution);
+      if (who && open && !line.gone && !held.has(who)) held.set(who, { caseId, line: line.id, confirmed: false });
     }
   }
   return held;

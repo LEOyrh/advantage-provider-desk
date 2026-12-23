@@ -7,6 +7,7 @@ import { insert } from "@/db/rows";
 import { addDays } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
 import { evaluate } from "@/domain/evaluate";
+import { momentOf } from "@/domain/feed";
 import { monthlyQuestions } from "@/domain/monitor";
 import { newsOn, remindersOn } from "@/domain/notices";
 import type { Subject } from "@/domain/types";
@@ -84,7 +85,7 @@ export async function createWorkspace(db: Db, openedFrom: string | null, lookups
     const feed = feedRows(ws, {
       subjects,
       memberships: MEMBERS.map((m) => ({ providerId: m.subject.id, status: "active" as const, since: m.since, nextReviewOn: m.nextReviewOn, endedOn: null })),
-      moments: built.map(({ file }) => ({ file, state: evaluate(file, DEMO_DATE) })),
+      moments: built.map(({ file }) => momentOf(file, DEMO_DATE)),
       roster: await loadRoster(tx, ws),
       on: lastRun,
     });

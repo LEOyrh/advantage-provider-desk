@@ -4,8 +4,7 @@ import { loadFiles, loadLastChanges, loadListings, loadMemberships, loadPeople, 
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
-import { evaluate } from "@/domain/evaluate";
-import { concernsClaims, entriesOf, keyOf, newsFor, type Entry } from "@/domain/feed";
+import { concernsClaims, concernsMembers, entriesOf, keyOf, momentOf, newsFor, type Entry } from "@/domain/feed";
 import { ClaimsDown, receive } from "@/payer/claims";
 import { loadColleagues } from "./colleagues";
 import { tell } from "./tell";
@@ -27,7 +26,7 @@ export const FEED = {
 } as const;
 
 /** The last thing that was said about each provider at each place. */
-export const lastOf = (changes: Change[]) => new Map(changes.map((change) => [keyOf(change.entry), change]));
+export const lastOf = <C extends Change>(changes: C[]) => new Map(changes.map((change) => [keyOf(change.entry), change]));
 export const entriesIn = (last: Map<string, Change>) => new Map([...last].map(([key, { entry }]) => [key, entry]));
 
 /**
@@ -42,25 +41,31 @@ export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: strin
   ]);
   const colleagues = await loadColleagues(tx, ws, today, { subjects, memberships, files });
   const told = lastOf(changes);
-  const news = newsFor(entriesIn(told), entriesOf({ subjects, memberships, moments: files.map((file) => ({ file, state: evaluate(file, today) })), colleagues, roster, places, listings }), today);
+  const news = newsFor(entriesIn(told), entriesOf({ today, subjects, memberships, moments: files.map((file) => momentOf(file, today)), colleagues, roster, places, listings }), today);
   if (news.length === 0) return;
   const forClaims = (entry: Entry) => {
     const before = told.get(keyOf(entry));
     // What claims has not taken yet goes along with the new one. So the last change always says how far claims is.
     return concernsClaims(before?.entry, entry) || before?.claims === "waiting" || before?.claims === "refused";
   };
-  await writeChanges(tx, ws, now, news.map((entry) => ({ entry, claims: forClaims(entry) })), caseId);
+  await writeChanges(tx, ws, now, news.map((entry) => ({ entry, claims: forClaims(entry), members: concernsMembers(told.get(keyOf(entry))?.entry, entry) })), caseId);
 }
 
-/** Every change comes through here: the older ones for the same place are done with, and there is a line in the log. */
-export async function writeChanges(tx: Db, ws: string, now: Date, news: { entry: Entry; claims: boolean }[], caseId: string | null) {
+/**
+ * Every change comes through here: the older ones for the same place are done with, and there is a line in the log.
+ * Whoever calls it holds the row of this desk.
+ */
+export async function writeChanges(tx: Db, ws: string, now: Date, news: { entry: Entry; claims: boolean; members: boolean }[], caseId: string | null) {
   // What nobody has taken yet is out of date now. If claims did hear it, the new one has a higher number.
   await tx.query(
     `update credentialing.network_change c set claims = 'replaced'
      from jsonb_to_recordset($2::text::jsonb) n(npi text, place text) where c.workspace_id = $1 and c.npi = n.npi and c.location_id = n.place and c.claims in ('waiting', 'refused')`,
     [ws, JSON.stringify(news.filter((n) => n.claims).map(({ entry }) => ({ npi: entry.npi, place: entry.place.id })))],
   );
-  await insert(tx, "network_change", news.map(({ entry, claims }) => rows.changeRow(ws, { entry, claims: claims ? "waiting" : "not_needed", caseId, madeOn: dayIn(now) })));
+  // A program that has the directory asks by the second whether it changed. So no two changes share one, and none is dated
+  // to before it waited for its turn.
+  const [{ at }] = await tx.query<{ at: string }>("select greatest(clock_timestamp(), max(told_at) + interval '1 second')::text as at from credentialing.network_change where workspace_id = $1", [ws]);
+  await insert(tx, "network_change", news.map(({ entry, claims, members }) => ({ ...rows.changeRow(ws, { entry, claims: claims ? "waiting" : "not_needed", forMembers: members, caseId, madeOn: dayIn(now) }), told_at: at })));
   const names = [...new Set(news.map(({ entry }) => entry.name))];
   await insert(tx, "audit_event", [
     rows.auditRow(ws, {

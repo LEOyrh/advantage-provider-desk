@@ -7,7 +7,7 @@ import { monthlyQuestions } from "@/domain/monitor";
 import { MEDICAL_GROUP, REQUIREMENTS, isFor } from "@/domain/policy";
 import { colleagues, needsOwnReview, type Around, type Held, type Known, type RosterLine } from "@/domain/roster";
 import { CAN_BE_SUPERVISED, MOST_ROWS, compareRoster, contradictions, markOf, readRoster, sumUp, type ListOf, type Row } from "@/domain/roster-list";
-import type { Organization, SourceCheck, Staff } from "@/domain/types";
+import type { Organization, Practitioner, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { COTTONWOOD, DEMO_DATE, PERSIMMON, ROSTERS, SAMPLE_LIST } from "@/seed/world";
 
@@ -340,10 +340,32 @@ describe("what the rules make of it", () => {
   });
   it("rules out a hospital while someone works there who is excluded on their own file, whatever this file says", () => {
     const barred = (person: Staff) => evaluate({ ...file, record: { ...file.record, subject: { ...PERSIMMON, staff: [person] } } }, DEMO_DATE).barred;
-    expect(barred(one("1990000094", "Grace Lindqvist", { excluded: true }))).toEqual(["Grace Lindqvist is on the OIG exclusion list, confirmed on their own file."]);
+    expect(barred(one("1990000094", "Grace Lindqvist", { excluded: true }))).toEqual(["Grace Lindqvist is on the OIG exclusion list, confirmed on another file."]);
     expect(barred(one("1990000094", "Grace Lindqvist", { excluded: true, leftOn: "2027-01-15" }))).toHaveLength(1);
     expect(barred(one("1990000094", "Grace Lindqvist", { excluded: true, leftOn: DEMO_DATE }))).toEqual([]);
     expect(barred(one("1990000094", "Grace Lindqvist"))).toEqual([]);
+  });
+  describe("a doctor who was confirmed on the file of a place where they work", () => {
+    const { file: fenwick } = buildCases().find(({ file }) => file.record.id === "fenwick")!;
+    const other = { place: "Sample Group", on: "2026-12-20" };
+    const at = (checkedOn: string, answer: SourceAnswer, confirmedAtWork: typeof other | null = other) => {
+      const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn, answer }];
+      return evaluate({ ...fenwick, checks, record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmedAtWork } as Practitioner } }, DEMO_DATE);
+    };
+    it("cannot be approved on their own, until the list has been asked again on a later day and has nothing", () => {
+      const ruledOut = ["Alice Fenwick is on the OIG exclusion list, confirmed on the file of Sample Group on Dec 20, 2026."];
+      expect(at("2026-12-20", { found: false }).barred, "the same day may have been before it").toEqual(ruledOut);
+      expect(at("2026-12-20", { found: false }).lines.find((l) => l.id === "exclusion")).toMatchObject({ state: "check", findings: [{ kind: "out_of_date" }] });
+      expect(at("2026-12-21", { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] }).barred).toEqual(ruledOut);
+      for (const free of [at("2026-12-21", { found: false }), at("2026-12-20", { found: false }, null)]) expect([free.barred, free.lines.find((l) => l.id === "exclusion")!.findings]).toEqual([[], []]);
+    });
+    it("is said once when their own file says it too", () => {
+      const own = at("2026-12-21", { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] });
+      const [finding] = own.findings.filter((f) => f.kind === "possible_match");
+      const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn: "2026-12-21", answer: { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] } }];
+      const settled = { id: "r", findingId: finding.id, fingerprint: finding.fingerprint, outcome: "same_person" as const, reason: "The number is the same.", identityCheck: "Compared it.", resolvedBy: "nora", resolvedOn: DEMO_DATE };
+      expect(evaluate({ ...fenwick, checks, resolutions: [settled], record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmedAtWork: other } as Practitioner } }, DEMO_DATE).barred).toEqual(["Alice Fenwick is on the OIG exclusion list, confirmed by Social Security number."]);
+    });
   });
   it("names the person on the list, not the hospital", () => {
     const { findings } = staffLines({}).find((l) => l.targetName === "Leon Mabry")!;

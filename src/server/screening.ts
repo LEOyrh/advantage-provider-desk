@@ -6,7 +6,7 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
-import { newToFile, readMonth, sayHit, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
+import { isNews, newToFile, readMonth, sayHit, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
 import type { CaseFile, Person, SourceCheck, Subject } from "@/domain/types";
 import { ask } from "@/sources";
 import type { Context } from "./commands";
@@ -53,8 +53,9 @@ export async function takeIn(tx: Db, ctx: Context, { subject, theirs, questions,
   // Two files on one day is rare, and possible when the first one is decided at once.
   const taken = theirs.filter((f) => f.record.id.startsWith(`${subject.id}-${today}`)).length;
   const caseId = open?.record.id ?? `${subject.id}-${today}${taken > 0 ? `-${taken + 1}` : ""}`;
-  const add = open ? newToFile(checks, found, evaluate(open, today)) : [...found];
-  const news = fresh.filter((hit) => add.includes(hit.check));
+  const says = open && evaluate(open, today);
+  const add = says ? newToFile(checks, found, says) : [...found];
+  const news = fresh.filter((hit) => add.includes(hit.check) && (!says || isNews(hit.check, says)));
   if (add.length > 0) {
     if (!open) await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
     await insert(tx, "source_check", add.map((check) => rows.checkRow(ws, caseId, check)));

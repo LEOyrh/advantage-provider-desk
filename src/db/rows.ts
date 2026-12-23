@@ -217,7 +217,7 @@ export function progressRows(ws: string, id: string, i: Invited, today = dayIn(n
   return [{ workspace_id: ws, invitation_id: id, npi: i.npi, code_hash: nobodysLink(id), part: i.part, moved_on: moved, sent_on: i.sent ? moved : null }];
 }
 
-export const changeRow = (ws: string, c: { entry: Entry; claims: string; caseId: string | null; madeOn: string }): Row => ({
+export const changeRow = (ws: string, c: { entry: Entry; claims: string; forMembers: boolean; caseId: string | null; madeOn: string }): Row => ({
   workspace_id: ws,
   id: randomUUID(),
   npi: c.entry.npi,
@@ -225,6 +225,7 @@ export const changeRow = (ws: string, c: { entry: Entry; claims: string; caseId:
   entry: c.entry,
   case_id: c.caseId,
   made_on: c.madeOn,
+  for_members: c.forMembers,
   claims: c.claims,
 });
 

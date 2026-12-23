@@ -53,7 +53,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
-export const RULES_VERSION = "2026-12-23.2";
+export const RULES_VERSION = "2026-12-23.3";
 
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
@@ -111,7 +111,7 @@ const STANDARDS: Citation = {
   strength: "Federal",
 };
 
-const licensingBoard = (subject: Subject, state: string): SourceId => {
+export const licensingBoard = (subject: Subject, state: string): SourceId => {
   if (state === "TX") return "tx_medical_board";
   const profession = (subject as Practitioner).profession;
   if (profession === "DO") return "ok_osteopathic_board";

@@ -8,7 +8,7 @@ import { ClaimsState, ListingForm, PlaceForm, StatusName, inDirectory } from "@/
 import { loadChanges, loadLastChanges, loadListings, loadPlaces, loadSubjects, type Change } from "@/db/load";
 import { addDays, dayIn, longDate } from "@/domain/dates";
 import { DAYS_TO_PUBLISH, problemsIn } from "@/domain/directory";
-import { inWords, keyOf } from "@/domain/feed";
+import { inWords, keyOf, sayDifference } from "@/domain/feed";
 import { doesAnswer } from "@/payer/claims";
 import { directoryFrom, directoryId } from "@/server/directory";
 import { compareClaims, mayMendFeed } from "@/server/feed-commands";
@@ -123,9 +123,7 @@ export default async function FeedPage() {
           })}
           {toCorrect.map((one) => (
             <Task key={one.key} title={`${one.name} at ${one.placeName}`}>
-              <p>
-                {one.claims ? `Claims has: ${inWords(one.claims)}.` : "Claims has nothing."} {one.ours ? `It should have: ${inWords(one.ours)}.` : "Nobody by that number has a place in this network."}
-              </p>
+              <p>{sayDifference(one)}</p>
               {may && <ActionForm action={correctClaims} fields={{ key: one.key }} submit="Correct claims" busy="Sending" quiet />}
             </Task>
           ))}

@@ -337,7 +337,8 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
       }),
     ]);
     await log("settled", `"${finding.title}": ${SETTLED_AS[input.outcome]}.${line.requirement.restricted ? "" : ` ${reason}`}`, { finding: finding.id, outcome: input.outcome, evidence: finding.detail, identityCheck });
-    if (input.outcome === "same_person" && file.record.subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, file.record.subject.npi);
+    const them = file.record.subject.kind === "practitioner" ? file.record.subject.npi : line.requirement.per === "staff" && line.target;
+    if (input.outcome === "same_person" && them) await screenWhereTheyWork(tx, ctx, them);
     return "Settled, with your name and reason on it.";
   }, "all");
 
