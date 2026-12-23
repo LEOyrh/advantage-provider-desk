@@ -126,6 +126,20 @@ describe("a new desk", () => {
   });
 });
 
+describe("news that comes along with a day", () => {
+  it("does not go on the file of somebody else", async () => {
+    // The group says that Peter Amadi starts at Riverside on January 5. That day the first thing that happens is on another file.
+    await db.query(
+      `insert into credentialing.roster_line (workspace_id, id, organization_id, npi, name, profession, location_id, works_as, listed, started_on, added_by)
+       values ($1, gen_random_uuid(), 'cottonwood', '1990000102', 'Peter Amadi', 'DO', 'riverside', 'independent', true, '2027-01-05', 'nora')`,
+      [ws],
+    );
+    ok(await sign("brandt", "fenwick", {}, "2027-01-05"));
+    const both = (await loadChanges(db, ws, 1000)).filter((one) => one.entry.since === "2027-01-05");
+    expect(both.map((one) => [one.entry.name, one.entry.place.id, one.caseId]).sort()).toEqual([["Alice Fenwick", "riverside", "fenwick"], ["Peter Amadi", "riverside", null]]);
+  });
+});
+
 describe("a signed decision", () => {
   it("puts a new doctor into the directory and into claims, with a receipt", async () => {
     ok(await sign("brandt", "fenwick", {}));
@@ -287,6 +301,8 @@ describe("a stop", () => {
       const since = (await about("Grace Lindqvist")).heartland[1];
       ok(await cmd.runChecks(as("nora"), "persimmon", "staff_exclusion:1990000094"));
       expect((await about("Grace Lindqvist")).heartland).toEqual(["on_hold", DEMO_DATE, true, "waiting"]);
+      // It says on the hospital's file what that did to her.
+      expect((await loadChanges(db, ws, 1))[0]).toMatchObject({ caseId: "persimmon", entry: { name: "Grace Lindqvist" } });
       ok(await settle("persimmon", "staff_exclusion:1990000094/possible_match", "not_the_same_person", compared));
       expect((await about("Grace Lindqvist")).heartland.slice(0, 2)).toEqual(["in_network", since]);
     });

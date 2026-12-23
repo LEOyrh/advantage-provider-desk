@@ -14,7 +14,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | The board gave it back | Goes on holding them until the file is decided. Then it pays, from the day of the decision | Listed again from that day |
 | Their license ran out | Holds bills from the day after its last day | Taken out |
 | The board shows that it was renewed after all, or two people see that by hand | Pays from the day we saw that. With two people it is the day of the second one. Care in between stays on hold | Listed again |
-| Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day this name was first seen. A namesake who was ruled out before does not count | Stays. Most of these matches are someone else |
+| Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day this name was first seen. A namesake who was ruled out before on their own file does not count | Stays. Most of these matches are someone else |
 | The next answer of the list leaves that name out | Goes on holding them. Somebody still has to say who that was | Stays |
 | The list had that name when it was asked for a group they work for | The same as on their own file, and at once, whether or not they have a file open, and also when that group is still applying itself. Nobody can approve them before somebody has compared the numbers | The same |
 | One person looked at a board by hand and saw a suspension | Hears nothing until a second person has seen the same. Then it holds bills from that day | Stays until then |
@@ -38,7 +38,7 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 
 **Proof gets old, and a stop does not.** A look at an exclusion list is good for 30 days, and most others for 120. After that nobody may decide on it, and the app asks again. What it found still stands. Nothing ends because a month went by.
 
-**A source cannot answer for a person.** Whether a name on a list is this doctor, and what an action of a board means, is for somebody to say. So the name and the action stay on the file until somebody has, also when a later answer leaves them out. The hold stays as well, and an answer that is not complete changes nothing. Once is enough: a name that somebody has ruled out holds no money again, unless they were confirmed since.
+**A source cannot answer for a person.** Whether a name on a list is this doctor, and what an action of a board means, is for somebody to say. So the name and the action stay on the file until somebody has, also when a later answer leaves them out. The hold stays as well, and an answer that is not complete changes nothing. On a file of their own, once is enough: a name that somebody has ruled out there holds no money again, unless they were confirmed since. What somebody said on the file of a place counts for that file. If the list has the name for another place or on their own file after that, somebody says it once more.
 
 **Days are kept, and not guessed.** Several organizations can have the same doctor at one place, and each can say something else about the past. The app keeps the days: from when to when each organization had a place in the network, and from when to when each had the doctor on its list. A day counts for a place when both are true. What a doctor says about their own office counts too, until an organization there says that they left. After that it takes an organization in the network, or the doctor's next full review, to bring them back. So a gap stays a gap, whoever lists the doctor later. And while an organization has no place in the network, what it says about the past opens no day.
 
@@ -48,7 +48,7 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 |---|---|
 | A name that nobody has compared | Somebody compares the numbers and says who it is. If the list had it only when it was asked for a group they work for, that can be on either file |
 | Confirmed on a list, on their own file | That file is declined. Once they are off the list they need a new file, and the committee decides on that. Opening it is [not built yet](#what-is-made-up-and-what-is-missing) |
-| Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file. That answers for every name the list had until then, also on the files of places where they work. Whom somebody has compared since it was confirmed stays compared |
+| Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file. That answers for every name the list had until then, also on the files of places where they work. Whom somebody has compared on their own file since it was confirmed stays compared |
 | A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again |
 | A suspended license | The board gives it back, and the committee sees both answers before it decides |
 | A license that ran out | The board shows the renewal, also when the monthly check is the one that hears of it |
@@ -120,6 +120,7 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 - **The letter from the Inspector General is not on the file.** The app goes by the list. If an exclusion is overturned from its first day on, somebody has to tell claims to pay for the time in between.
 - **A nurse who was confirmed, and shares the name with somebody else on the list,** stays held after they come off it themselves, because the list never has nothing under that name. A person has to sort that out outside of the app.
 - **Somebody without a file who is excluded a second time** is unpaid since the first time, although they were off the list in between. Claims has nobody like that today.
+- **A nurse who was confirmed twice, under two names,** can be asked about once more for the older name after both are over. The app keeps the end of the last one only.
 - **A nurse who applies later on** starts with a new file, and what was over for them needs a decision there. An application opens a desk of its own today, so the two do not meet yet.
 - **A second license that names no place** does not count at a hospital in that state yet. The review has to say for which place it is.
 - **A license that runs out after an approval** is noticed by the next monthly check, so up to a month later. The hold then counts from its last day.
