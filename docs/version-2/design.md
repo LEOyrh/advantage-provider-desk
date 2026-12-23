@@ -143,10 +143,12 @@ Three things are still open:
 
 ## Logging and alerts
 
+> Alerts are a mock-up for now: open **Alerts (mock-up)** in the bar on top. It shows the page with made-up alerts, and nothing watches for them yet. The log works.
+
 Two logs, because two people read them.
 
-- **The file history** is for auditors. It exists today: who did what to which file and why. Version 2 adds sign-ins, failed sign-ins, role changes, exports and every view of a sensitive document.
-- **The system log** is for whoever runs it: errors, slow sources, failed emails, model spending.
+- **The file history** is for auditors. It has every change, and since 0.9.0 also who opened a file, who was refused, who acted as someone else, and who downloaded the log. Sign-ins have [their own log](../architecture/accounts.md#what-is-kept). Role changes come with staff accounts.
+- **The system log** is for whoever runs it: errors, slow sources, failed emails, model spending. Not built.
 
 | Alert | When | Who |
 |---|---|---|

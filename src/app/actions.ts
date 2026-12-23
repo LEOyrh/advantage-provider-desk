@@ -50,6 +50,7 @@ async function finish(work: Promise<Result>): Promise<Result> {
 
 /** Opens the sample files: the ones this browser had before, or a fresh copy. */
 export async function openDemo(form?: FormData): Promise<void> {
+  const recruits = form?.get("as") === "recruiter";
   const session = await findSession();
   if (!session || session.owned) {
     const db = await getDb();
@@ -59,11 +60,9 @@ export async function openDemo(form?: FormData): Promise<void> {
       if (!(await workspaces.hasRoom(db, from))) redirect("/?busy=1");
       samples = await workspaces.createWorkspace(db, from);
     }
-    await rememberWorkspace(samples);
-  }
-  if (form?.get("as") !== "recruiter") redirect("/queue");
-  await rememberPerson(RECRUITER);
-  redirect("/invitations");
+    await rememberWorkspace(samples, recruits ? RECRUITER : undefined);
+  } else if (recruits) await rememberPerson(RECRUITER);
+  redirect(recruits ? "/invitations" : "/queue");
 }
 
 /** Never for a desk that belongs to an account: what someone signed is not a sample to throw away. */
@@ -84,7 +83,7 @@ export async function actAs(form: FormData): Promise<void> {
   if (person.role === "recruiter") redirect("/invitations");
   const from = String(form.get("from") ?? "");
   if (from === "/invitations" && mayInvite(person.role)) redirect(from);
-  redirect(/^\/(cases|network|monitoring|rules|log|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
+  redirect(/^\/(cases|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
 /** Opens what a notice is about, and marks it as read. */

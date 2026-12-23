@@ -76,6 +76,20 @@ It also broke 18 safeguards that were not on the script's list. No test noticed 
 
 **How it was checked.** One example would have proved one example. The new test takes all 50 sample documents and tries every run of lines as a quote, for every date, amount, state, yes and no on the page. Only the true value may come out, and it has to come out. Nine older tests failed at first. Seven of those had changed a value and left the quote as it was, which is what the new rule refuses, so their quotes were corrected.
 
+## A fifth one: the fix that broke something else
+
+**What happened.** The free email plan allows a hundred emails a day, so the app holds some back. A reviewer found that one could wait for good without anybody hearing of it. The fix: after two days, the app gives up on that email and asks the coordinator to call. With it, 850 tests passed, and 167 of 167 broken safeguards were caught.
+
+The fix had a hole. A new notice joins an email that is still waiting, so that three changes in a row are one email. It also joined the one the app had given up on. From then on that applicant got no more emails about their file, and nobody was told again.
+
+**How it showed up.** A second agent got only the difference and one question: do these fixes hold? It filled the limit, let two days pass, and had the plan ask for two documents. No email went out.
+
+**Why the tests missed it.** The test for the fix ended where the finding ended. It checked that someone is asked to call. It did not check what happens the day after.
+
+**The change.** Two conditions in one statement: an email that was given up takes nothing more in. The next notice starts a new one.
+
+**How it was checked.** The test now goes on for one more day and wants the new email. Then the safeguards were broken again, 130 of them, and one was missed. The app must not give up on an email that someone else is sending at that moment, and the test only had one that was already sent. Now it has both. The second agent looked at the new version too, and only then was it released.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

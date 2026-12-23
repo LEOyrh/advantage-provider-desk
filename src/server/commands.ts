@@ -5,7 +5,7 @@ import { loadFiles, loadMemberships, loadPeople, loadRuns, loadSubjects, type Mo
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
-import { needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
+import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
 import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, unread, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
@@ -19,6 +19,7 @@ import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/bu
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
 import { askRegistry, type RegistryReply } from "@/sources/registry";
+import { noteLook } from "./access";
 import { noteDecision } from "./invitations";
 import { tell, tellNews } from "./notices";
 import { holdOwner } from "./outbox";
@@ -41,6 +42,8 @@ export type Result = { ok: true; message: string } | { ok: false; error: string 
 
 /** A rule said no. The message is for the person using the app. */
 class Refused extends Error {}
+/** Not theirs to do, whatever they typed. This one goes into the log. */
+class NotTheirs extends Refused {}
 function must<T>(value: T | null | undefined | false, message: string): asserts value is T {
   if (value === null || value === undefined || value === false) throw new Refused(message);
 }
@@ -54,23 +57,25 @@ interface Desk {
   log(action: string, summary: string, detail?: Row): Promise<void>;
 }
 
-async function attempt(work: () => Promise<string>): Promise<Result> {
+/** By now the change is undone, so the line about a refusal is written on its own. */
+async function attempt(ctx: Context, tried: string, caseId: string | null, work: () => Promise<string>): Promise<Result> {
   try {
     return { ok: true, message: await work() };
   } catch (error) {
+    if (error instanceof NotTheirs) await noteLook(ctx, "refused", caseId, `Tried to ${tried} and was told: "${error.message}"`);
     if (error instanceof Refused) return { ok: false, error: error.message };
     throw error;
   }
 }
 
-function onFile(ctx: Context, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>): Promise<Result> {
-  return attempt(async () => {
-    must(roles.includes(ctx.person.role), "Your role cannot do this.");
-    must(ctx.person.role !== "applicant" || ctx.person.caseId === caseId, "You can only open your own file.");
+function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>): Promise<Result> {
+  return attempt(ctx, tried, caseId, async () => {
+    if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");
+    if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotTheirs("You can only open your own file.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       await holdOwner(tx, ws);
-      const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for update", [ws, caseId]);
+      const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for no key update", [ws, caseId]);
       must(found.length === 1, "This file does not exist.");
       must(await mayChange(tx, ws), `This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
       const [file] = await loadFiles(tx, ws, caseId);
@@ -140,7 +145,7 @@ async function askForReal(ctx: Context, caseId: string, lineId: string | null): 
 
 export const runChecks = async (ctx: Context, caseId: string, lineId: string | null) => {
   const registry = await askForReal(ctx, caseId, lineId);
-  return onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
+  return onFile(ctx, "ask the sources", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const real = couldBeReal(file.record.subject.npi);
     const asked = lineId === null ? state.lines.filter(canAsk) : state.lines.filter((line) => line.id === lineId && (canAsk(line) || canAskAgain(line)));
@@ -176,7 +181,7 @@ export interface HandCheck {
 
 /** A person phoned or looked it up themselves. It counts the same, with their name and how they did it. */
 export const checkByHand = (ctx: Context, caseId: string, lineId: string, input: HandCheck) =>
-  onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
+  onFile(ctx, "check a line by hand", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const line = lineOf(state, lineId);
     const { source } = line;
@@ -212,7 +217,7 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
 
 /** A person reads a value the AI missed or got wrong. The first reading stays on file. */
 export const readByHand = (ctx: Context, caseId: string, input: { documentId: string; field: string; value: string; quote: string }) =>
-  onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, file, state, log }) => {
+  onFile(ctx, "correct a reading", caseId, COORDINATOR, async ({ tx, ws, file, state, log }) => {
     openFile(file);
     const document = file.documents.find((d) => d.id === input.documentId);
     must(document, "That document is not in this file.");
@@ -232,7 +237,7 @@ export const readByHand = (ctx: Context, caseId: string, input: { documentId: st
   });
 
 export const reviewLine = (ctx: Context, caseId: string, lineId: string, fingerprint: string) =>
-  onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
+  onFile(ctx, "review a line", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const line = lineOf(state, lineId);
     must(line.fingerprint === fingerprint, "The evidence changed while you were looking. Read it again.");
@@ -259,7 +264,7 @@ const SETTLED_AS: Record<Outcome, string> = {
 };
 
 export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =>
-  onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
+  onFile(ctx, "settle a problem", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const finding = state.findings.find((f) => f.id === input.findingId);
     must(finding, "This problem is no longer on the file.");
@@ -285,7 +290,7 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
   });
 
 export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], message: string) =>
-  onFile(ctx, caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
+  onFile(ctx, "ask the applicant for something", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const lines = [...new Set(lineIds)].map((id) => lineOf(state, id));
     must(lines.length > 0, "Choose what to ask for.");
@@ -318,7 +323,7 @@ export const canRequest = (line: Line, file: CaseFile) =>
 
 /** The applicant answers a request. In the demo the document is one of the samples kept back for this. */
 export const sendDocument = (ctx: Context, caseId: string, requirementId: string, target: string | null) =>
-  onFile(ctx, caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
+  onFile(ctx, "send a document", caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
     openFile(file);
     const request = openRequest(file, requirementId, target);
     must(request, "Nobody is waiting for this.");
@@ -339,8 +344,9 @@ export interface Signature extends DecisionInput {
 }
 
 export const decide = (ctx: Context, caseId: string, input: Signature) =>
-  onFile(ctx, caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
+  onFile(ctx, "decide the file", caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
     const refusal = refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), await loadPeople(tx, ws));
+    if (refusal && (Object.values(NOT_THEIRS) as string[]).includes(refusal)) throw new NotTheirs(refusal);
     must(!refusal, refusal ?? "");
     const reason = safeText(input.reason, 15, "The reason");
     const approved = input.outcome === "approved";
@@ -399,7 +405,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
 /** Data Bank results are hidden until someone with a reason to see them opens one, and each opening is logged. */
 export const openRestricted = async (ctx: Context, caseId: string, lineId: string): Promise<{ result: Result; answer: SourceAnswer | null }> => {
   let answer: SourceAnswer | null = null;
-  const result = await onFile(ctx, caseId, ["coordinator", "medical_director", "committee_chair"], async ({ state, log }) => {
+  const result = await onFile(ctx, "open a Data Bank result", caseId, ["coordinator", "medical_director", "committee_chair"], async ({ state, log }) => {
     const line = lineOf(state, lineId);
     const { check } = line;
     must(check?.answer, "There is no result to open.");
@@ -416,14 +422,14 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
  * opens one. It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
  */
 export const runMonthly = (ctx: Context) =>
-  attempt(async () => {
-    must(["coordinator", "compliance"].includes(ctx.person.role), "Your role cannot do this.");
+  attempt(ctx, "run the monthly check", null, async () => {
+    if (!["coordinator", "compliance"].includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);
       await holdOwner(tx, ws);
       await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ws]);
-      await tx.query("select id from credentialing.credential_case where workspace_id = $1 order by id for update", [ws]);
+      await tx.query("select id from credentialing.credential_case where workspace_id = $1 order by id for no key update", [ws]);
       const [subjects, memberships, files, runs, people] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws), loadPeople(tx, ws)]);
       must(!runs.some((run) => run.ranOn === today), "This already ran today.");
 

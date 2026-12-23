@@ -30,6 +30,8 @@ npm test
 | [notices.test.ts](../../tests/notices.test.ts) | Who hears about what, who does not, and that nobody can change it afterwards |
 | [outbox.test.ts](../../tests/outbox.test.ts) | That an email goes out once, says nothing, and is never lost without somebody hearing of it |
 | [tray.test.ts](../../tests/tray.test.ts) | The Notices button and page, and the hourly run |
+| [access.test.ts](../../tests/access.test.ts) | The log of who looked and who was refused, and who may read it |
+| [log-pages.test.ts](../../tests/log-pages.test.ts) | The log page, its download, and that the alerts say they are a mock-up |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |

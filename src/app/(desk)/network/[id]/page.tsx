@@ -6,23 +6,26 @@ import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { REASON_NAMES, fullName, nextSteps, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
-import { getStaffSession } from "@/server/session";
+import { noteLook } from "@/server/access";
+import { getSession, getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage({ params }: PageProps<"/network/[id]">) {
   const { id } = await params;
-  const { db, workspaceId, now } = await getStaffSession();
-  const [subjects, memberships, allFiles, runs] = await Promise.all([
-    loadSubjects(db, workspaceId),
+  const { db, workspaceId, now } = await getSession();
+  const subject = (await loadSubjects(db, workspaceId)).get(id);
+  // With the name, or somebody who tries one after the other leaves one line that does not say so.
+  const session = await getStaffSession(subject ? `open the profile of ${subject.name}, NPI ${subject.npi}` : "open a profile that is not here", id);
+  if (!subject) notFound();
+  const [memberships, allFiles, runs] = await Promise.all([
     loadMemberships(db, workspaceId),
     loadFiles(db, workspaceId),
     loadRuns(db, workspaceId),
   ]);
-  const subject = subjects.get(id);
-  if (!subject) notFound();
   const membership = memberships.find((m) => m.providerId === id);
   const files = allFiles.filter((f) => f.record.subject.id === id);
+  await noteLook(session, "opened", files.at(-1)?.record.id ?? null, `Opened the profile of ${subject.name}, NPI ${subject.npi}.`);
   const watched = runs.flatMap((run) => run.results.filter((r) => r.providerId === id).map((r) => ({ ...r, ranOn: run.ranOn })));
 
   const facts: [string, string][] = [

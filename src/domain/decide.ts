@@ -21,19 +21,26 @@ export interface DecisionInput {
   fairnessReviewer: string | null;
 }
 
+/** Said to someone who may not make this decision, however well the form is filled in. */
+export const NOT_THEIRS = {
+  worked: "You worked on this file, so someone else has to decide it.",
+  committee: "This file is not clean, so it goes to the committee.",
+  decline: "Only the committee can decline a provider.",
+} as const;
+
 /** Can this person decide this file at all? Returns the reason if not. */
 export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: Set<string>): string | null {
   if (evaluation.decision) return "This file already has a decision.";
   if (person.role !== "medical_director" && person.role !== "committee_chair") {
     return "Only the medical director or the committee chair can decide a file.";
   }
-  if (workedOn.has(person.id)) return "You worked on this file, so someone else has to decide it.";
+  if (workedOn.has(person.id)) return NOT_THEIRS.worked;
   if (evaluation.stage !== "ready") {
     const left = evaluation.progress.total - evaluation.progress.done;
     return `${left} ${left === 1 ? "line is" : "lines are"} still open.`;
   }
   if (evaluation.route === "committee" && person.role !== "committee_chair") {
-    return "This file is not clean, so it goes to the committee.";
+    return NOT_THEIRS.committee;
   }
   return null;
 }
@@ -52,7 +59,7 @@ export function refuseDecision(evaluation: Evaluation, input: DecisionInput, per
   if (input.reason.trim().length < 15) return "Write the reason in a full sentence. An auditor will read it.";
 
   // Only the committee declines, and the reason has to stand up.
-  if (input.outcome === "declined" && person.role !== "committee_chair") return "Only the committee can decline a provider.";
+  if (input.outcome === "declined" && person.role !== "committee_chair") return NOT_THEIRS.decline;
   if (needsVote(evaluation, input.outcome)) {
     const { votesFor, votesAgainst } = input;
     if (votesFor === null || votesAgainst === null || votesFor + votesAgainst < 3) return "Record the committee's vote. At least three members have to vote.";

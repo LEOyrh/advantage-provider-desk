@@ -74,6 +74,7 @@ What could go wrong, what stops it, and what is not protected yet.
 | A desk opens only for the account it belongs to | Yes | |
 | Nothing is made up about a real person | Yes | |
 | Every change to a file has a log line | Yes, or the change fails | |
+| Every look at a file has a log line | Yes, or the page does not open. A demo desk stops at 3,000 | |
 | Whoever has to know about a change is told | Yes, or the change fails | |
 | What someone was told is never edited | No code does it | Trigger |
 
@@ -89,7 +90,11 @@ It catches a change to any one of them, even by someone who went around the app.
 
 ## The log
 
-Every change writes one line in the same transaction: who, what, when, on which file and why. Opening a Data Bank result is logged too. Sign-ins have [their own log](accounts.md#what-is-kept). Lines cannot be edited. NCQA names false dates, and crediting a check to someone who did not do it, as violations, so the log keeps both the working date and the moment the row was written.
+Every change writes one line in the same transaction: who, what, when, on which file and why. Opening a Data Bank result is logged too.
+
+**Who looked** is in the log as well: opening a file or a profile, being refused, acting as someone else, and downloading the log. The line is written before the page is made, so nobody opens the page of a file without one. Opening the same page twice within ten minutes is one line, or reloading it would bury the rest, and so is the same refusal. A look at a profile is filed under that provider's newest file. Two things are not logged: a list, such as the work queue, the monthly check or the history of a file in the log, and who someone was on another desk before they came to this one. Only compliance reads these lines, because they say something about colleagues. Compliance can download the log for an auditor, and that is a line too.
+
+Health plans that hold health data have to review such records regularly ([45 CFR 164.308(a)(1)(ii)(D)](https://www.law.cornell.edu/cfr/text/45/164.308)). Whether credentialing data counts is [a question for the plan](../version-2/design.md#questions-for-the-plan). Reviewing it is up to people: nothing here raises an alarm yet. Sign-ins have [their own log](accounts.md#what-is-kept). Lines cannot be edited. A demo desk stops writing down looks after 3,000, and the log then says so. NCQA names false dates, and crediting a check to someone who did not do it, as violations, so the log keeps both the working date and the moment the row was written. The spreadsheet has both.
 
 ## In the browser
 
@@ -101,7 +106,7 @@ Pages send a content security policy, `nosniff`, a same-origin referrer policy, 
 |---|---|---|
 | Staff cannot sign in | Applicants can. The demo lets you act as anyone | [Invitations](../version-2/design.md#accounts), always with a second step |
 | A password is the only step | It is the first version | A passkey or a code from an app |
-| No alerts | Nobody is on call for a demo | [Admin log and alerts](../version-2/design.md#logging-and-alerts) |
+| No alerts, only a mock-up of them | Nobody is on call for a demo | [Admin log and alerts](../version-2/design.md#logging-and-alerts) |
 | The database owner can switch off triggers | One database login does everything | A second login for the app that cannot change tables |
 | The log can be deleted with the database | One copy | Copy it to separate storage that only accepts new lines |
 | No virus scan | There is no upload | Files stay locked until scanned |

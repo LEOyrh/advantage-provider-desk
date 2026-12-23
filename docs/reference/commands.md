@@ -124,3 +124,4 @@ It holds every open file until it is done, so nobody can sign a file while a sus
 | `decided` | A decision |
 | `monitored`, `found` | The monthly check, and what it found |
 | `invited` | Inviting a provider, and making a new link |
+| `opened`, `refused`, `acted_as`, `downloaded` | Looking, and not a change. [Only compliance sees these](../architecture/security.md#the-log) |

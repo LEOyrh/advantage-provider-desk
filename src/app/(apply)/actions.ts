@@ -11,7 +11,7 @@ import * as applications from "@/server/applications";
 import { currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import { findByCode, type Letter } from "@/server/invitations";
 import { loadNews, markRead } from "@/server/notices";
-import { forgetInvitation, rememberInvitation, rememberPerson, rememberWorkspace } from "@/server/session";
+import { forgetInvitation, rememberInvitation, rememberWorkspace } from "@/server/session";
 import type { FormState } from "../actions";
 
 /** The forms of the guided application. Each one finds out who is asking, reads the form, and hands over to applications.ts. */
@@ -129,8 +129,7 @@ export async function openNews(form: FormData): Promise<void> {
   const news = (await loadNews(db, id)).find((n) => n.id === form.get("notice"));
   if (!news) go("/apply");
   await markRead({ db, workspaceId: news.workspaceId, person: { id: news.to }, now: new Date() }, [news.id]);
-  await rememberWorkspace(news.workspaceId);
-  await rememberPerson(news.to);
+  await rememberWorkspace(news.workspaceId, news.to);
   redirect(`/cases/${news.to}`);
 }
 
@@ -139,7 +138,6 @@ export async function openFile(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const sent = (await applications.loadSigned(db, id)).find((s) => s.caseId === form.get("application"));
   if (!sent) redirect("/apply");
-  await rememberWorkspace(sent.workspaceId);
-  if (form.get("as") !== "plan") await rememberPerson(sent.caseId);
+  await rememberWorkspace(sent.workspaceId, form.get("as") === "plan" ? "nora" : sent.caseId);
   redirect(`/cases/${sent.caseId}`);
 }

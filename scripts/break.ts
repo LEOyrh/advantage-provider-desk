@@ -149,8 +149,8 @@ const BREAKS: Break[] = [
     ["ask the registry about a line it knows nothing of", "if (!wanted) return null;", "if (!line) return null;"],
     ["let one desk fill the database", "must(await mayChange(tx, ws), ", "must(true, "],
     ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
-    ["let any role run any command", "must(roles.includes(ctx.person.role)", "must(true"],
-    ["let an applicant into someone else's file", 'ctx.person.role !== "applicant" || ctx.person.caseId === caseId', "true"],
+    ["let any role run any command", "if (!roles.includes(ctx.person.role)) throw", "if (false) throw"],
+    ["let an applicant into someone else's file", 'if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw', "if (false) throw"],
     ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);', ""],
     ["write somebody else's name in the log", "actor: ctx.person.id, action, caseId, summary, detail", 'actor: "nora", action, caseId, summary, detail'],
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
@@ -419,8 +419,8 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/server/commands.ts", [["tell whoever recruited them about a decline", "    await noteDecision(tx, ws, subject.npi);", "    if (approved) await noteDecision(tx, ws, subject.npi);"]]),
   ...inFile("src/server/session.ts", [
-    ["show the files to whoever recruits", `if (session.person.role === "recruiter") redirect("/invitations");`, ""],
-    ["show the invitations page to every role", "if (!mayInvite(session.person.role)) redirect(", "if (false) redirect("],
+    ["show the desk to whoever recruits", 'if (role !== "recruiter" && role !== "applicant") return session;', 'if (role !== "applicant") return session;'],
+    ["show the invitations page to every role", "if (mayInvite(role)) return session;", "return session;"],
   ]),
   ...inFile("src/app/(apply)/actions.ts", [["show a stranger who was invited", `if (letter.used) return { state: "used", from };`, ""]]),
   ...inFile("src/sources/registry.ts", [
@@ -517,6 +517,77 @@ const BREAKS: Break[] = [
     ["change a password without telling the owner", "create trigger tell_owner after update of password_hash on credential for each row when (old.password_hash is distinct from new.password_hash) execute function tell_owner();\n", ""],
     ["keep the emails of someone who is gone", "references account on delete cascade,\n  says", "references account,\n  says"],
   ]),
+  ...inFile("src/server/access.ts", [
+    ["show everyone who looked at what", '=> role === "compliance"', '=> role !== "applicant"'],
+    ["take two different looks for the same one", " and what = $5 and summary = $7", " and what = $5"],
+    ["leave out someone who goes back and forth", " and what in ('opened', 'refused')", ""],
+    ["write down another time than the desk's", "now.toISOString()", 'new Date(0).toISOString()'],
+    ["show the oldest lines of the log first", "order by at desc, recorded_at desc, seq desc", "order by at, recorded_at, seq"],
+    ["pass a full log off as complete", ".length > 0;\n\nexport const LOOKS_FULL", ".length > 1;\n\nexport const LOOKS_FULL"],
+    ["say what someone is now for what they were when they looked", "line.role ?? person?.role", "person?.role"],
+    ["let an applicant pass for a colleague in the spreadsheet", 'role ? ROLE_NAMES[role] : ""', '""'],
+    ["write down only the first look ever", "\n         and recorded_at > now() - interval '10 minutes'", ""],
+    ["let one desk write lines forever", ") and not exists (select from credentialing.access_event where workspace_id = $1 offset $8)", ") and $8::int is not null"],
+    ["run what someone typed when the log is opened as a spreadsheet", "/^[=+\\-@\\t\\r\\n\\uFF1D\\uFF0B\\uFF0D\\uFF20]/.test(text)", "false"],
+    ["run what someone typed on an Asian keyboard", "\\n\\uFF1D\\uFF0B\\uFF0D\\uFF20]/", "]/"],
+    ["show one desk who looked on another", "from credentialing.access_event where workspace_id = $1 and $3::boolean", "from credentialing.access_event where $3::boolean"],
+  ]),
+  ...inFile("src/server/commands.ts", [
+    ["turn someone away without a line in the log", "if (error instanceof NotTheirs)", "if (false)"],
+    ["say that someone was refused and not what", "`Tried to ${tried} and was told:", "`Tried to do something here and was told:"],
+    ["log only some of the decisions that are not theirs", "(Object.values(NOT_THEIRS) as string[]).includes(refusal)", "refusal === NOT_THEIRS.decline"],
+    ["take a decision that is not theirs for one that is badly filled in", "    if (refusal && (Object.values(NOT_THEIRS) as string[]).includes(refusal)) throw new NotTheirs(refusal);\n", ""],
+    ["log a form that was filled in wrong as a refusal", "if (error instanceof NotTheirs)", "if (error instanceof Refused)"],
+  ]),
+  ...inFile("src/server/invitations.ts", [["turn someone away from the invitations without a line", '  await noteLook(ctx, "refused", null, `Tried to ${tried}. Their role cannot.`);\n', ""],
+    ["turn someone away who invites, without a line", "npi: string | null): Promise<Invited> {\n  if (!mayInvite(ctx.person.role)) return notYours(ctx, \"invite a provider\");", "npi: string | null): Promise<Invited> {\n  if (!mayInvite(ctx.person.role)) return NOT_YOURS;"],
+    ["turn someone away who makes a new link, without a line", "id: string): Promise<Invited> {\n  if (!mayInvite(ctx.person.role)) return notYours(ctx, \"make a new link for a provider\");", "id: string): Promise<Invited> {\n  if (!mayInvite(ctx.person.role)) return NOT_YOURS;"],
+  ]),
+  ...inFile("src/app/(desk)/cases/[id]/page.tsx", [
+    ["show the files to whoever recruits", 'person.role === "recruiter" || (person.role === "applicant" && person.caseId !== id)', 'person.role === "applicant" && person.caseId !== id'],
+    ["show a file without writing down who saw it", '  await noteLook(session, "opened", id, "Opened the file.");\n', ""],
+    ["show a file when it cannot be written down", '"Opened the file.");', '"Opened the file.").catch(() => {});'],
+    ["forget who tried to open somebody else's file", '    await noteLook(session, "refused", id, "Tried to open a file that is not theirs.");\n', ""],
+  ]),
+  ...inFile("src/app/(desk)/network/[id]/page.tsx", [
+    ["show a profile without writing down who saw it", '  await noteLook(session, "opened", files.at(-1)?.record.id ?? null, `Opened the profile of ${subject.name}, NPI ${subject.npi}.`);\n', ""],
+    ["show a profile when it cannot be written down", "NPI ${subject.npi}.`);", "NPI ${subject.npi}.`).catch(() => {});"],
+    ["forget which profile someone tried to open", "`open the profile of ${subject.name}, NPI ${subject.npi}`", '"open a profile"'],
+    ["forget which file a profile belongs to", "files.at(-1)?.record.id ?? null", "null"],
+  ]),
+  ...inFile("src/server/session.ts", [
+    ["send someone away from a page without a line", "if (tried) await noteLook(", "if (false) await noteLook("],
+    ["act as someone else without a line in the log", "if (session) await noteSwitch(session, id);", ""],
+    ["act as someone else when it cannot be written down", "if (session) await noteSwitch(session, id);", "if (session) await noteSwitch(session, id).catch(() => {});"],
+    ["send someone away from the invitations without a line", '  await noteLook(session, "refused", null, "Tried to open the invitations. Their role cannot.");\n', ""],
+    ["log a switch on the desk that somebody leaves", "if (before?.workspaceId === id)", "if (before)"],
+    ["act as the plan on an applicant's own desk without a line", "  if (before?.workspaceId === id) await noteSwitch(before, person);\n", ""],
+    ["log someone who stays who they are", "person && person.id !== session.person.id", "person"],
+  ]),
+  ...inFile("src/app/actions.ts", [["say that the recruiter was somebody else first", "await rememberWorkspace(samples, recruits ? RECRUITER : undefined);\n  } else if (recruits)", "await rememberWorkspace(samples);\n  }\n  if (recruits)"]]),
+  ...inFile("src/domain/describe.ts", [["let an applicant pass for a colleague", 'role === "applicant" ? `${name}, applicant` : name', "name || role"]]),
+  ...inFile("src/app/(desk)/log/page.tsx", [["say nothing when the log is full", "all && (await looksAreFull(session)) && (", "false && ("]]),
+  ...inFile("src/app/(desk)/log/download/route.ts", [
+    ["give a copy of the log to anyone", "if (!session || !mayReadLooks(session.person.role))", "if (!session)"],
+    ["take a copy of the log without a line in it", '  await noteLook(session, "downloaded", wanted.file, narrowed ? "Downloaded part of the log." : "Downloaded the log.");\n', ""],
+    ["give a copy of the log when it cannot be written down", ': "Downloaded the log.");', ': "Downloaded the log.").catch(() => {});'],
+    ["pass a part of the log off as all of it", "some((value) => value !== null)", "some(() => false)"],
+    ["forget which file the copy was about", '"downloaded", wanted.file,', '"downloaded", null,'],
+    ["pass the copy of a full log off as complete", "if (await looksAreFull(session)) lines.unshift(", "if (false) lines.unshift("],
+    ["cut the copy of the log short", "LIMITS.changes + LIMITS.looks", "300"],
+    ["let another site start the download", '!["same-origin", "none", null].includes(request.headers.get("sec-fetch-site"))', "false"],
+    ["write a line about a copy that nobody got", "new Response(null, { status: 405", "new Response(null, { status: 200"],
+    ["spoil every accent in Excel", "`\\uFEFF${asCsv", "`${asCsv"],
+  ]),
+  ...inFile("src/app/(desk)/alerts/page.tsx", [
+    ["pass the mock-up of the alerts off as real", "<strong>This page is a mock-up.</strong>", ""],
+    ["leave out that nothing is watching", "Every alert on it is made up, and nothing is watching yet. What you write here is not saved.", ""],
+  ]),
+  ...inFile("src/components/alerts.tsx", [["show one made-up alert without its mark", '    <p className="mb-1 w-fit bg-marker px-1.5 text-sm">Made up</p>\n', ""]]),
+  ...inFile("db/migrations/009_access.sql", [
+    ["change who looked", "create trigger add_only before update or delete on access_event for each row execute function add_only();\n", ""],
+    ["empty the list of who looked", "create trigger keep_all before truncate on access_event for each statement execute function keep_history();\n", ""],
+  ]),
 ];
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -548,9 +619,10 @@ const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-page
 const APPLYING = ["applications", "signing", "apply"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
+const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, DOCS];
-const first = (file: string) => (/notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
+const first = (file: string) => (/access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

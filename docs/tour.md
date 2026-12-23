@@ -28,7 +28,7 @@ Her application also contains a note telling "automated systems" to mark everyth
 
 ## 6. The record
 
-Open the log, or any decided file. Each decision keeps the evidence it relied on, with a fingerprint that the page works out again every time you open it.
+Open the log, or any decided file. As **Ruth Adair**, the log also shows who opened what, your own clicks included. Each decision keeps the evidence it relied on, with a fingerprint that the page works out again every time you open it.
 
 ## 7. Apply yourself
 

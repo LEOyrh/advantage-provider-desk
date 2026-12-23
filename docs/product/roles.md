@@ -6,6 +6,7 @@ Six roles. Each sees something else, [hears about something else](../architectur
 |---|---|---|---|---|---|---|
 | See all files, the network, rules and log | Yes | Yes | Yes | Yes | No | No |
 | See their own file | | | | | | Yes |
+| See who looked at what, and download the log | | | | Yes | | |
 | Ask a source, or check by hand | Yes | | | | | |
 | Correct a reading | Yes | | | | | |
 | Review a line, settle a problem | Yes | | | | | |

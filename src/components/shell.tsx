@@ -15,6 +15,7 @@ const PAGES = [
   ["/monitoring", "Monthly check"],
   ["/rules", "Rules"],
   ["/log", "Log"],
+  ["/alerts", "Alerts (mock-up)"],
 ] as const;
 const INVITATIONS = ["/invitations", "Invitations"] as const;
 
