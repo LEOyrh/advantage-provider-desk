@@ -1032,7 +1032,7 @@ const BREAKS: Break[] = [
 const ROOT = path.resolve(import.meta.dirname, "..");
 const HOME = path.join(ROOT, ".break");
 const only = new RegExp(process.argv[2] ?? "", "i");
-/** "2/12" is the second of twelve shares, so that twelve machines can do it at the same time. */
+/** "2/16" is the second of sixteen shares, so that sixteen machines can do it at the same time. */
 const [share, shares] = (process.argv[3] ?? "1/1").split("/").map(Number);
 const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`)).filter((_, i) => i % shares === share - 1);
 
