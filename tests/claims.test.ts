@@ -514,7 +514,8 @@ describe("on the pages", () => {
   });
   it("says why someone who is approved cannot be found yet", async () => {
     // The only place they work at belongs to a hospital that is not in the network.
-    await db.query("insert into credentialing.provider_location (workspace_id, provider_id, location_id, employed) values ($1, 'persimmon', 'riverside', false)", [ws]);
+    await db.query("update credentialing.roster_line set ended_on = '2026-12-01', ended_why = 'left' where workspace_id = $1 and npi = '1990000011'", [ws]);
+    await db.query("insert into credentialing.provider_location (workspace_id, provider_id, location_id, position, employed) values ($1, 'persimmon', 'riverside', 9, false)", [ws]);
     await db.query(
       "insert into credentialing.roster_line (workspace_id, id, organization_id, npi, name, profession, location_id, works_as, listed, started_on, added_by) values ($1, gen_random_uuid(), 'persimmon', '1990000011', 'Alice Fenwick', 'MD', 'riverside', 'independent', true, '2026-01-01', 'nora')",
       [ws],

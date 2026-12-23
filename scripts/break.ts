@@ -150,13 +150,16 @@ const BREAKS: Break[] = [
     ["take over what the plan knows better", ", ...contradictions(list, known, new Map(all.filter((s) => !isPerson(s)).map((s) => [s.npi, s.name])))]", "]"],
     ["compare names with this roster only", "comparison = compareRoster(roster, list, whole, known, { others, unread })", "comparison = compareRoster(roster, list, whole, known, { unread })"],
     ["forget what somebody looked at", ", lookedAt: comparison.look }", " }"],
-    ["forget an excluded person once their own file is closed", "if (file.decision && !(isPerson(subject) && excluded.has(subject.npi))) continue;", "if (file.decision) continue;"],
-    ["keep the exclusion of a doctor from the places they work at", 'isPerson(subject) ? line.requirement.id === "exclusion" && subject.npi :', "isPerson(subject) ? false :"],
     ["tell recruiting about someone who only has another start date", "!needsOwnReview(was) && needsOwnReview(now)", "needsOwnReview(now)"],
-    ["hold nobody back before the numbers are compared", 'f.resolution?.outcome !== "not_the_same_person"', 'f.resolution?.outcome === "same_person"'],
     ["keep it from recruiting that a new doctor has to apply", "if (fresh.length === 0) return;", "return;"],
     ["show the people to invite to those who do not recruit", "if (!mayInvite(person.role)) return [];", ""],
   ]),
+  ...inFile("src/server/colleagues.ts", [
+    ["forget an excluded person once their own file is closed", "if (file.decision && !(isPerson(subject) && excluded.has(subject.npi))) continue;", "if (file.decision) continue;"],
+    ["keep the exclusion of a doctor from the places they work at", 'isPerson(subject) ? line.requirement.id === "exclusion" && subject.npi :', "isPerson(subject) ? false :"],
+    ["hold nobody back before the numbers are compared", 'f.resolution?.outcome !== "not_the_same_person"', 'f.resolution?.outcome === "same_person"'],
+  ]),
+  ...inFile("src/server/tell.ts", [["send the made-up staff's email to the applicant", "case when p.role = 'applicant' then w.account_id end", "w.account_id"]]),
   ...inFile("src/server/screening.ts", [
     ["keep a monthly finding from compliance", '["compliance", "medical_director"].includes(p.role)', '["medical_director"].includes(p.role)'],
     ["keep no answer about staff that opened no file", "await keepAnswers(tx, ws, subject,", "if (!tx) await keepAnswers(tx, ws, subject,"],
@@ -182,6 +185,78 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/components/roster.tsx", [["say that staff may see members at a hospital that is not in the network", "{open ? ", "{true ? "]]),
   ...inFile("src/app/(desk)/network/[id]/roster/page.tsx", [["open the roster form to every role", "if (!mayUpdateRoster(person.role)) redirect(", "if (false) redirect("]]),
+  ...inFile("src/domain/feed.ts", [
+    ["go on paying someone confirmed on the exclusion list", "const never = confirmedOn(files, NO_PAY);", "const never = confirmedOn(files, []);"],
+    ["pay an excluded provider up to the day somebody noticed", ".filter((day) => day !== undefined).sort()[0] ?? line.check!.checkedOn", ".filter((day) => day === null).sort()[0] ?? line.check!.checkedOn"],
+    ["never pay someone again whom the committee approved after the match", "f.resolution?.outcome === \"same_person\" && !approvedAfter(f.resolution.resolvedOn)", "f.resolution?.outcome === \"same_person\""],
+    ["leave a doctor with a suspended license in the directory", "if (ended) return { status: \"on_hold\", since: ended.check!.checkedOn, listed: false,", "if (ended) return { status: \"on_hold\", since: ended.check!.checkedOn, listed: true,"],
+    ["hold a doctor everywhere because of a license in one state", "(line.target === null || line.target === placeId)", "true"],
+    ["hold nothing for a facility whose owner is excluded", "if (owner) return", "if (owner && Date.now() < 0) return"],
+    ["take a doctor out of the directory because of a name", "const listed = !(subject.kind", "const listed = !open.some((line) => matchesOn(line, (f) => !f.resolution).length > 0) && !(subject.kind"],
+    ["pay on while nobody has compared a name on the list", "if (name) return", "if (name && Date.now() < 0) return"],
+    ["put a medical group in the directory next to its doctors", "subject.facilityType === MEDICAL_GROUP", "subject.facilityType === \"\""],
+    ["let someone see members at a place that is not in the network", "return organization && OPEN.includes(standing(organization, placeId).status) && works?.not === null;", "return works?.not === null;"],
+    ["let someone start before the day they start", "&& works?.not === null;", ";"],
+    ["count the time at a hospital from before it was in the network", "open.map((l) => later(l.startedOn, memberOf.get(l.organizationId)!.since))", "open.map((l) => l.startedOn)"],
+    ["put someone in the directory whom the hospital keeps out of it", "listed: stands.listed && open.some((l) => l.listed)", "listed: stands.listed"],
+    ["leave the doctors of a place that lost its network in the directory", "return closed ? gone(", "return closed && Date.now() < 0 ? gone("],
+    ["keep a doctor at a place they have left", "left ? gone(stands, left.endedOn!", "left && Date.now() < 0 ? gone(stands, left.endedOn!"],
+    ["pay an excluded provider again once they leave a place", "(OPEN.includes(stands.status) ? { status: \"out\", since, listed: false, why } : stands)", "({ status: \"out\", since, listed: false, why })"],
+    ["tell both systems about someone who was never in", ": entry.status !== \"out\";", ": true;"],
+    ["say nothing when somebody works at a place no more", "return [...changed, ...vanished];", "return changed;"],
+    ["take a stranger out of claims again with every change", "entry.status === \"out\" || entry.providerId === null ? []", "entry.providerId === \"\" ? []"],
+    ["send claims every change about new patients", "!before || !sameForClaims(before, now)", "true"],
+    ["overlook a line that only claims has", "if (!told.has(key) && claims.status !== \"out\")", "if (Date.now() < 0)"],
+    ["overlook that claims has another first day", "claims.status !== status || claims.since !== since", "claims.status !== status"],
+  ]),
+  ...inFile("src/domain/directory.ts", [
+    ["publish providers whom members must not find", "published.filter(({ entry }) => entry.listed)", "published"],
+    ["say yes when nobody has said whether they take new patients", "...(listing.accepting !== null && {", "...({"],
+    ["overlook that a provider is missing whether they take new patients", "plan.accepting === undefined && remark", "Date.now() < 0 && remark"],
+  ]),
+  ...inFile("src/domain/taxonomy.ts", [["guess the kind of doctor", "return code ? [code] : [];", "return [code ?? \"207R00000X\"];"]]),
+  ...inFile("src/payer/claims.ts", [
+    ["take the same message twice", "if (before) return", "if (before && Date.now() < 0) return"],
+    ["let an old message that comes late undo a new one", "where r.version < excluded.version", ""],
+  ]),
+  ...inFile("src/server/feed.ts", [
+    ["forget what claims refused once something else changes", "|| before?.claims === \"waiting\" || before?.claims === \"refused\"", ""],
+    ["leave an old message waiting next to the new one", "set claims = 'replaced'", "set tries = c.tries"],
+    ["never send again what got no answer", "await note(db, ws, id, { claims: \"waiting\", answer: \"No answer.\" });", "await note(db, ws, id, { claims: \"refused\", answer: \"No answer.\" });"],
+    ["ask a system that is down again right away", "try_after = now() + make_interval(mins => ($3::int[])[least(c.tries + 1, cardinality($3::int[]))])", "try_after = now() + make_interval(mins => 0 * ($3::int[])[1])"],
+    ["send in any order", "due.sort((a, b) => a.seq - b.seq)", "due.sort((a, b) => b.seq - a.seq)"],
+    ["tell nobody that claims refused something", "if (!reply.taken) await", "if (Date.now() < 0) await"],
+    ["tell nobody that claims does not answer", "if (tries === FEED.tellAfter)", "if (tries < 0)"],
+    ["ask a system that is down once for every change", "if (down) throw new ClaimsDown();", ""],
+    ["leave out of the log what other systems were told", "action: \"told\",", "action: \"sent\","],
+  ]),
+  ...inFile("src/server/feed-commands.ts", [
+    ["take a mailbox for the place where members go", "must(!/^p\\.?\\s*o\\.?\\s*box/i.test(street)", "must(street.length >= 0"],
+    ["let anybody correct the claims system", "onDesk(ctx, \"correct the claims system\", COORDINATOR,", "onDesk(ctx, \"correct the claims system\", [ctx.person.role],"],
+    ["let anybody change the address of a place", "onDesk(ctx, \"change the address of a place\", COORDINATOR,", "onDesk(ctx, \"change the address of a place\", [ctx.person.role],"],
+    ["correct claims while the right line is on its way", "must(!wrong.onItsWay,", "must(wrong,"],
+    ["save an address and not tell the directory", "await log(\"place\", `Changed the address of", "if (place) return \"\";\n      await log(\"place\", `Changed the address of"],
+  ]),
+  ...inFile("src/server/directory.ts", [["publish the desk of a real person", "and w.account_id is null", ""]]),
+  ...inFile("src/app/directory/[id]/serve.ts", [
+    ["send the whole directory to a crawler that has it", "if (hasIt(request.headers, tag, found.changedAt))", "if (Date.now() < 0)"],
+    ["go by the date when the tag says that the file changed", "if (tags !== null) return", "if (tags?.includes(tag)) return"],
+  ]),
+  ...inFile("src/server/commands.ts", [
+    ["decide about someone in the network and tell nobody", "if (hold === \"all\" || (await isMember(tx, ws, file.record.subject.id))) await bringUpToDate(tx, ws, ctx.now, caseId);", ""],
+    ["count someone who comes back from the day they first came", "since = case when m.status = 'ended' then excluded.since else m.since end, ", ""],
+  ]),
+  ...inFile("src/server/rosters.ts", [["change a roster and not tell the directory", "      await bringUpToDate(tx, ws, ctx.now);\n", ""]]),
+  ...inFile("src/server/notices.ts", [["let the day go by on which somebody starts", "    await bringUpToDate(tx, ws, now);\n", ""]]),
+  ...inFile("src/app/actions.ts", [["save a change and leave claims for the hourly run", "    await tellClaims();\n", ""]]),
+  ...inFile("src/app/api/sweep/route.ts", [["never send again what claims did not answer", "sendEverywhere(db)", "Promise.resolve(0)"]]),
+  ...inFile("db/migrations/014_feed.sql", [
+    ["let someone go while claims still pays them", "last.status in ('in_network', 'on_hold')", "false"],
+    ["let what was sent be changed afterwards", "old.told_at)\n     or (old.claims", "old.told_at) and false\n     or (old.claims"],
+    ["let a receipt be changed", "or (old.receipt is not null and new.receipt is distinct from old.receipt)", ""],
+    ["let what was sent be deleted", "if exists (select 1 from workspace where id = old.workspace_id) then\n      raise exception 'what another system", "if false then\n      raise exception 'what another system"],
+    ["let someone whom nobody may pay stay in the directory", "check (coalesce(entry ->> 'status' in ('in_network', 'on_hold') or entry -> 'listed' = 'false', false)),", ""],
+  ]),
   ...inFile("db/migrations/013_roster.sql", [
     ["take a decision with no evidence in it", "if jsonb_typeof(new.evidence -> 'lines') is distinct from 'array' or", "if false and"],
     ["let the medical director sign a file that is not clean, in the database", "if new.route = 'medical_director' and", "if false and"],
@@ -747,7 +822,6 @@ const BREAKS: Break[] = [
     ["leave an answer from the applicant unnoticed", 'tell([assignedTo], "answered"', 'tell([], "answered"'],
   ]),
   ...inFile("src/server/notices.ts", [
-    ["send the made-up staff's email to the applicant", "case when p.role = 'applicant' then w.account_id end", "w.account_id"],
     ["open somebody else's notice", "where workspace_id = $1 and person_id = $2 and id::text = any($3::text[]) limit 1", "where workspace_id = $1 and $2::text is not null and id::text = any($3::text[]) limit 1"],
     ["mark notices as read that were not on the page", "and id::text = any($3::text[]) and read_at is null", "and $3::text[] is not null and read_at is null"],
     ["ask for a call about one file when the email was about two", "about: `${caseId} ${id}`", "about: id"],
@@ -924,6 +998,7 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
+const FEED = ["feed", "claims"];
 const ROSTERS = ["roster", "rosters"];
 const RULES = ["application", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
 const REMEDY = ["remedy", "problem-pages"];
@@ -935,8 +1010,8 @@ const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const SCANS = ["page", "scans", "lessons"];
-const PARTS = [SCANS, REMEDY, ROSTERS, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
-const first = (file: string) => (/roster/.test(file) ? ROSTERS : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
+const first = (file: string) => (/roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
