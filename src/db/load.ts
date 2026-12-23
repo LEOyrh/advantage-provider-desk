@@ -5,6 +5,7 @@ import type {
   CaseFile,
   CaseReason,
   Decision,
+  Escalation,
   LineReview,
   Location,
   Owner,
@@ -69,7 +70,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
 export async function loadFiles(db: Db, ws: string, caseId: string | null = null): Promise<CaseFile[]> {
   const only = [ws, caseId];
   const where = "where workspace_id = $1 and ($2::text is null or case_id = $2::text)";
-  const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, decisions] = await Promise.all([
+  const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, escalations, decisions] = await Promise.all([
     loadSubjects(db, ws),
     db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string }>(
       `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo"
@@ -102,6 +103,13 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       `select case_id as "caseId", id, requirement_id as "requirementId", target, message, sent_by as "sentBy", sent_on::text as "sentOn", due_on::text as "dueOn" from ${S}.applicant_request ${where} order by seq`,
       only,
     ),
+    db.query<Escalation & { caseId: string }>(
+      `select e.case_id as "caseId", e.id::text as id, e.line_id as "lineId", e.to_person as "to", e.question, e.asked_by as "askedBy", e.asked_on::text as "askedOn", e.due_on::text as "dueOn",
+              case when r.kind is not null then jsonb_build_object('kind', r.kind, 'says', r.says, 'by', r.replied_by, 'on', r.replied_on::text) end as reply
+       from ${S}.escalation e left join ${S}.escalation_reply r on r.workspace_id = e.workspace_id and r.escalation_id = e.id
+       where e.workspace_id = $1 and ($2::text is null or e.case_id = $2::text) order by e.seq`,
+      only,
+    ),
     db.query<Decision & { caseId: string }>(
       `select case_id as "caseId", outcome, route, decided_by as "decidedBy", decided_on::text as "decidedOn", reason, grounds, review_in_months as "reviewInMonths",
               votes_for as "votesFor", votes_against as "votesAgainst", fairness_reviewer as "fairnessReviewer", evidence, evidence_hash as "evidenceHash"
@@ -117,6 +125,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
     reviews: group<LineReview, "caseId">(reviews, "caseId"),
     resolutions: group<Resolution, "caseId">(resolutions, "caseId"),
     requests: group<ApplicantRequest, "caseId">(requests, "caseId"),
+    escalations: group<Escalation, "caseId">(escalations, "caseId"),
     decisions: group<Decision, "caseId">(decisions, "caseId"),
   };
   return cases.map((c) => {
@@ -131,6 +140,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       reviews: by.reviews.get(c.id) ?? [],
       resolutions: by.resolutions.get(c.id) ?? [],
       requests: by.requests.get(c.id) ?? [],
+      escalations: by.escalations.get(c.id) ?? [],
       decision,
     };
   });

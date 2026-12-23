@@ -27,6 +27,8 @@ export const evidenceRecord = (file: CaseFile, state: Evaluation) => ({
     documents: [...line.documents, ...line.letters].map((d) => d.id),
     readings: line.readings,
     check: sealed(line),
+    repeat: line.repeat,
+    asked: file.escalations.filter((e) => e.lineId === line.id),
     findings: line.findings.map(({ id, kind, title, detail, resolution }) => ({ id, kind, title, detail, resolution })),
     review: line.review,
   })),
@@ -49,8 +51,11 @@ export function stillMatches(file: CaseFile): boolean {
   return (
     documents.every(({ id, text }) => sha256(file.documents.find((d) => d.id === id)?.body) === text) &&
     lines.every(
-      ({ check, readings, findings, review }) =>
+      ({ check, readings, findings, review, ...later }) =>
         same(check, isSealed(check) ? file.checks.map(seal) : file.checks) &&
+        // Files signed before version 0.12 do not have these two.
+        same(later.repeat ?? null, file.checks) &&
+        (later.asked ?? []).every((asked) => same(asked, file.escalations)) &&
         same(review, file.reviews) &&
         readings.every((reading) => same(reading, file.readings)) &&
         findings.every(({ resolution }) => same(resolution, file.resolutions)),

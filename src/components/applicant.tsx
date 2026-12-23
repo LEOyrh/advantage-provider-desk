@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { sendDocument } from "@/app/actions";
+import { sendDocument, writeLetter } from "@/app/actions";
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES, REASON_NAMES, fullName } from "@/domain/describe";
 import type { Evaluation } from "@/domain/evaluate";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
+import { canExplain } from "@/domain/remedy";
 import type { CaseFile } from "@/domain/types";
+import { CASES } from "@/seed/world";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
 
@@ -61,6 +63,9 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
 
       {open.map((request) => {
         const requirement = REQUIREMENTS.find((r) => r.id === request.requirementId)!;
+        const line = state.lines.find((l) => l.requirement.id === request.requirementId && l.target === request.target);
+        const sample = !owned && CASES.find((c) => c.id === file.record.id)?.held.some((h) => h.requirementId === request.requirementId && h.target === request.target);
+        const fields = { caseId: file.record.id, requirementId: request.requirementId, target: request.target ?? "" };
         return (
           <section key={request.id} className="sheet mt-4 p-6">
             <h3>
@@ -69,15 +74,20 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
             </h3>
             <p className="mt-1">{request.message}</p>
             <p className="mb-4 mt-1 text-soft">Please send it by {longDate(request.dueOn)}.</p>
-            {owned ? (
+            {sample ? (
+              <ActionForm action={sendDocument} fields={fields} submit="Send the sample document" busy="Sending" />
+            ) : line && canExplain(line) ? (
+              <ActionForm action={writeLetter} fields={fields} submit="Send my letter" busy="Sending">
+                <label className="block">
+                  <span className="label">Your letter</span>
+                  <textarea name="letter" className="field" rows={5} required minLength={30} maxLength={2000} />
+                  <span className="text-sm text-soft">Say what happened and when. Leave out Social Security numbers.</span>
+                </label>
+              </ActionForm>
+            ) : owned ? (
               <p className="border-t border-line pt-3">You will be able to send it here. That part is being built next.</p>
             ) : (
-              <ActionForm
-                action={sendDocument}
-                fields={{ caseId: file.record.id, requirementId: request.requirementId, target: request.target ?? "" }}
-                submit="Send the sample document"
-                busy="Sending"
-              />
+              <p className="border-t border-line pt-3">The demo has no sample document for this one.</p>
             )}
           </section>
         );

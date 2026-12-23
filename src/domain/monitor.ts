@@ -45,7 +45,7 @@ export interface Hit {
 export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFile[], today: string): { fresh: Hit[]; cleared: Hit[] } {
   const month: CaseFile = {
     record: { id: "month", reason: "monitoring", receivedOn: today, assignedTo: "", subject },
-    documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], decision: null,
+    documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], decision: null,
   };
   const settled = new Set(
     files.flatMap((file) =>

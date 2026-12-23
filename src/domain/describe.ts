@@ -51,13 +51,16 @@ export function nextSteps(state: Evaluation): string[] {
   if (state.stage === "ready") return [state.route === "committee" ? "Committee decides" : "Medical director signs"];
   const count = (wanted: LineState) => state.lines.filter((line) => line.state === wanted).length;
   const down = state.lines.filter((line) => line.state === "check" && line.findings.some((f) => f.kind === "source_down")).length;
+  const asked = state.lines.filter((line) => line.escalation).length;
   const steps = [
     count("ask_applicant") && `Ask for ${plural(count("ask_applicant"), "document")}`,
     count("read") && `Read ${plural(count("read"), "value")} by hand`,
     down && `Try ${plural(down, "source")} again`,
     count("check") - down && `Ask ${plural(count("check") - down, "source")}`,
+    count("confirm") && `Repeat ${plural(count("confirm"), "check")} by hand`,
     count("settle") && `Settle ${plural(state.findings.filter((f) => !f.resolution && f.settledBy.length > 0).length, "problem")}`,
     count("review") && `Review ${plural(count("review"), "line")}`,
+    asked && `Waiting for ${plural(asked, "answer")} from a colleague`,
     count("with_applicant") && `Waiting for ${plural(count("with_applicant"), "document")}`,
   ];
   return steps.filter((step): step is string => Boolean(step));
@@ -68,7 +71,9 @@ export const LINE_STATES: Record<LineState, string> = {
   with_applicant: "With the applicant",
   read: "Read by hand",
   check: "Ask the source",
+  confirm: "Second person checks",
   settle: "Settle",
+  with_colleague: "With a colleague",
   review: "Review",
   done: "Done",
   barred: "Rules out approval",

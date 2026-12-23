@@ -51,7 +51,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
-export const RULES_VERSION = "2026-12-22";
+export const RULES_VERSION = "2026-12-23";
 
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
@@ -71,7 +71,12 @@ export const CLOCK = {
   whole: 180,
   denialNotice: 10,
   payableWithin: 31,
+  /** Our choice: how long a colleague has to answer a question about a line. */
+  colleague: 3,
 } as const;
+
+/** Our choice: after this many tries without an answer, the next step is a person on the phone. */
+export const TRIES = 2;
 
 /** A yes to one of these does not rule anyone out. It has to reach the committee, with what the person wrote about it. */
 export const DECLARED: Record<string, string> = {
