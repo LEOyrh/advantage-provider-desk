@@ -51,7 +51,7 @@ npm test
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
 
-GitHub runs types, lint, tests and a production build on every pull request. It also breaks every safeguard on the list below, shared out over sixteen machines.
+GitHub runs types, lint, tests and a production build on every pull request, and [walks through the site](#walking-through-it) in a browser. It also breaks every safeguard on the list below, shared out over sixteen machines.
 
 ## Breaking things on purpose
 
@@ -67,6 +67,22 @@ The first line breaks each safeguard on a list, one at a time, in a copy, and ru
 It runs several copies at once, and each stops at the first red test. There are more than 800 safeguards on the list, so it takes the better part of an hour on one computer. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
+
+## Walking through it
+
+```bash
+npm run build
+npm run walk
+```
+
+The other tests ask whether the rules are right. This one asks whether somebody can get there. It opens the finished site in Chrome, once as wide as a screen and once as narrow as a phone, and goes four ways:
+
+- every page, for staff and for visitors
+- a doctor who applies, sends one paper with a mistake and good copies of the rest, and then the plan, which asks every source
+- a hospital, the same way
+- a file that ends with a no, and the same person applying again
+
+A walk fails if it does not get to the end, if a page is wider than the screen, or if the browser reports an error. [The script](../../scripts/walk.ts) uses the Chrome that is installed and needs nothing else. There is no key for the AI in this run, so it also shows that papers still arrive when no AI answers.
 
 ## Scoring the AI
 
@@ -94,8 +110,7 @@ For the scans, `npm run record` asks both AIs again, live, and prints each answe
 
 ## Checked by hand
 
-- **Every role in a real browser**, at desktop and phone width, before each release.
+- **What it looks like**, for every role, at desktop and phone width, before each release.
 - **The application the way people use a browser:** two quick taps in the same place, the back button, no JavaScript, a job half typed when the other button is pressed, and a session that ends in the middle.
 - **Two people at once**, and two senders for one email, on the hosted database. The test database takes one connection at a time and cannot show it.
 
-Browser tests that run on every change are on the [roadmap](../roadmap.md).

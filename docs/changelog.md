@@ -19,7 +19,11 @@ December 23, 2026
 - A new copy of an accreditation certificate replaces the old one. Before, a clear copy did not help once a smudged one was on the file.
 - The first page asks who applies, a person or an organization.
 
+- [What it covers](coverage.md): each job of a credentialing platform, where you can watch it here, and what is missing.
+
 **How it was checked**
+
+New: every change now goes through the finished site [in a real browser](engineering/testing.md#walking-through-it), on a screen and on a phone, from the first question to a no and a second application.
 
 A made-up doctor and a made-up hospital go from the signature to the decision, once with good papers and once with a mistake in each paper. Every mistake is found, and a good copy puts it right. The model read 72 of 72 values right from the made-up papers, and left the smudged dates empty.
 

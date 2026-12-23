@@ -19,6 +19,7 @@
     "files": "tsx scripts/peek.ts",
     "count": "tsx scripts/count.ts",
     "break": "tsx scripts/break.ts",
+    "walk": "tsx scripts/walk.ts",
     "migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {

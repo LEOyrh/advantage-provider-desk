@@ -23,7 +23,6 @@ What comes next, in order. The order follows one question: what does the next st
 - An answer from the plan's privacy officer and counsel to [the open questions](version-2/design.md#questions-for-the-plan)
 - Signed agreements with every company that would hold the data
 - A second database login that cannot change tables or triggers
-- Browser tests on every change
 - A security test by someone who did not build it
 - An hour next to a coordinator, watching where this gets in their way
 

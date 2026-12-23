@@ -8,7 +8,7 @@ How a change gets to the live site, and how to take it back.
 %% A branch becomes a pull request, passes the checks and is merged. A person starts the release. The build runs first, then migrations, then the deployment is recorded, then it goes live.
 flowchart TD
   A[Branch] --> B[Pull request]
-  B --> C{Types, lint, tests,<br/>build}
+  B --> C{Types, lint, tests,<br/>build, a walk in<br/>a browser}
   C -- red --> A
   C -- green --> D[Merge]
   D --> R[A person starts<br/>the release]
@@ -16,7 +16,7 @@ flowchart TD
   E --> F[Update the database]
   F --> G[Record the deployment]
   G --> H[Goes live]
-  H --> I[Walk through it<br/>in a browser]
+  H --> I[Look at it, live]
 ```
 
 ## Before a release
