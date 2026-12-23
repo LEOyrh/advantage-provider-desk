@@ -45,6 +45,14 @@ describe("saving", () => {
     expect((await dana.draft()).jobs).toEqual([now]);
   });
 
+  it("takes no list of jobs from a field on a form, where nobody has looked at one", async () => {
+    const dana = await someone();
+    const job = { from: "2022-02", to: "present", place: "A clinic" };
+    await addJob(here.site.db, dana.id, job, NOW);
+    for (const jobs of ["none", [{ ...job, place: "Clinic 123-45-6789" }]]) expect(await dana.save("work", { jobs, gapNote: "" } as never)).toMatchObject({ ok: true });
+    expect((await dana.draft()).jobs).toEqual([job]);
+  });
+
   it("does not lose a change made at the same moment in another tab", async () => {
     const dana = await someone();
     await Promise.all([dana.save("discipline", { discipline: "no" }), dana.save("limits", { limits: "no" }), dana.save("felony", { felony: "no" })]);
