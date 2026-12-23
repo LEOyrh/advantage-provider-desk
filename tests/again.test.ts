@@ -10,14 +10,13 @@ import { reasonOf } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { CaseFile } from "@/domain/types";
-import type { TextReader } from "@/extraction/text";
-import { madeUpPaper } from "@/seed/made-up";
 import { againMark, applyAgain, confirmPassword, formOn, otherFiles, whyNotAgain, type OtherFile, type SigningAgain } from "@/server/again";
 import * as cmd from "@/server/commands";
 import { readPapers, sendAll } from "@/server/papers";
 import { createWorkspace } from "@/server/workspace";
 import { PASSWORD } from "./support/accounts";
 import { NOW, TODAY, applicant, here, openForApplicants, sql } from "./support/applicants";
+import { reader } from "./support/reader";
 
 vi.mock("server-only", () => ({}));
 
@@ -25,7 +24,7 @@ vi.mock("server-only", () => ({}));
 
 openForApplicants();
 
-const ok = (result: { ok: boolean }) => expect(result).toMatchObject({ ok: true });
+const ok = (result: { ok: boolean }) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
 const no = (result: { ok: boolean }, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
 const VOTE = { votesFor: 0, votesAgainst: 5, noConflicts: true };
 const DECLINE: DecisionInput = { outcome: "declined", reason: "The time without a job was not explained.", grounds: "standards", reviewInMonths: null, ...VOTE, fairnessReviewer: "lund" };
@@ -45,9 +44,13 @@ function desk(workspaceId: string) {
       const file = await load(id);
       return cmd.decide(await as(who), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, TODAY))) });
     },
-    settleAll: async (id: string, outcome: "explained" | "for_committee", who = "nora") => {
-      for (const f of (await lines(id)).flatMap((line) => line.findings).filter((one) => !one.resolution))
-        ok(await cmd.settleFinding(await as(who), id, { findingId: f.id, fingerprint: f.fingerprint, outcome, reason: "The application says what happened then.", identityCheck: "" }));
+    /** Each problem the way that fits it. What somebody has explained does not have to go to the committee. */
+    settleAll: async (id: string, who = "nora") => {
+      for (const f of (await lines(id)).flatMap((line) => line.findings).filter((one) => !one.resolution)) {
+        const outcome = (["explained", "accepted_alternative", "not_the_same_person", "for_committee"] as const).find((one) => f.settledBy.includes(one));
+        if (!outcome) throw new Error(`Nobody can settle this: ${f.title}. ${f.detail}`);
+        ok(await cmd.settleFinding(await as(who), id, { findingId: f.id, fingerprint: f.fingerprint, outcome, reason: "The application says what happened then.", identityCheck: "Compared the Social Security number online." }));
+      }
     },
     reviewAll: async (id: string, who = "nora") => {
       for (const line of (await lines(id)).filter((one) => one.state === "review")) ok(await cmd.reviewLine(await as(who), id, line.id, line.fingerprint));
@@ -62,33 +65,16 @@ function desk(workspaceId: string) {
   };
 }
 
-/** Reads the values off the paper it was made from, as a reader without mistakes would. */
-const perfect = (file: CaseFile): TextReader => ({
-  model: "a-stand-in",
-  ready: () => true,
-  read: async (kind, body) => {
-    const { lines } = evaluate(file, TODAY);
-    const paper = lines.map((line) => madeUpPaper(file.record.subject, line.requirement.id, line.target, "right")?.paper).find((one) => one?.kind === kind && one.body === body)!;
-    const quoteOf = (value: string) => {
-      const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value);
-      const ways = day ? [`${day[2]}/${day[3]}/${day[1]}`, new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })] : [value];
-      const at = body.split("\n").find((row) => ways.some((way) => row.toLowerCase().includes(way.toLowerCase())))!;
-      return at.trim();
-    };
-    return { readings: Object.entries(paper.truth).map(([field, value]) => ({ field, value: String(value), quote: quoteOf(String(value)) })) };
-  },
-});
-
 /** Somebody who applied here, sent every paper, and was declined by the committee. */
 async function declined(which: Applicant = "person") {
   const dana = await applicant(which);
   const { caseId, workspaceId } = dana;
   const at = desk(workspaceId);
   ok(await sendAll(await at.as(caseId), caseId));
-  ok(await readPapers(await at.as(caseId), caseId, { reader: perfect(await at.load(caseId)) }));
+  ok(await readPapers(await at.as(caseId), caseId, { reader: reader() }));
   const plan = which === "organization" ? "ike" : "nora";
   ok(await cmd.runChecks(await at.as(plan), caseId, null));
-  await at.settleAll(caseId, "for_committee", plan);
+  await at.settleAll(caseId, plan);
   await at.reviewAll(caseId, plan);
   ok(await at.decide(caseId, DECLINE));
   const signer = async () => {
@@ -130,7 +116,7 @@ describe.each(["person", "organization"] as const)("a %s who was declined", (whi
     expect(latest).toMatchObject({ intact: true, workspaceId, document: form.body, statement: expect.stringContaining("I read this application again.") });
 
     ok(await cmd.runChecks(await at.as(plan), id, null));
-    await at.settleAll(id, "explained", plan);
+    await at.settleAll(id, plan);
     await at.reviewAll(id, plan);
     ok(await at.decide(id, APPROVE));
     const [member] = await loadMemberships(here.site.db, workspaceId);
@@ -166,7 +152,7 @@ describe("the signature", () => {
       ok(next);
       caseId = (next as { caseId: string }).caseId;
       ok(await cmd.runChecks(await dana.at.as("nora"), caseId, null));
-      await dana.at.settleAll(caseId, "for_committee");
+      await dana.at.settleAll(caseId);
       await dana.at.reviewAll(caseId);
       ok(await dana.at.decide(caseId, DECLINE));
     }
@@ -190,9 +176,14 @@ describe("a sample file", () => {
   beforeEach(async () => {
     ws = await createWorkspace(here.site.db, null);
     at = desk(ws);
+    // Of the samples only three doctors have a page of their own. Here the officer of a facility has one too.
+    await sql("insert into credentialing.person (workspace_id, id, name, role, case_id) values ($1, 'redbud', 'Carol Winslow', 'applicant', 'redbud')", [ws]);
   });
   const redbud = async () => {
     ok(await cmd.settleFinding(await at.as("ike"), "redbud", await lapsed()));
+    // One of its owners shares a name with somebody on the exclusion list.
+    await at.settleAll("redbud", "ike");
+    await at.reviewAll("redbud", "ike");
     ok(await at.decide("redbud", { ...DECLINE, reason: "The accreditation has lapsed and nothing replaces it." }));
   };
   const lapsed = async () => {
@@ -261,23 +252,21 @@ describe("the applicant's page", () => {
   };
   it("offers it with the old application to read, and says where the new one is", async () => {
     const { at, caseId } = await declined();
-    const { decision, ...file } = await at.load(caseId);
-    expect(decision).not.toBeNull();
-    const form = formOn(evaluate({ ...file, decision }, TODAY))!;
+    const form = formOn(evaluate(await at.load(caseId), TODAY))!;
     const offered = await page(at, caseId, { again: { form, signer: "Robin Ashby", shown: "x", password: null } });
     expect(offered).toContain("Apply again");
     expect(offered).toContain("your right to appeal stays as it is");
     expect(offered).toContain("Your password, so nobody else can sign for you");
     expect(offered).toContain("Read the application you sent");
     const after = await page(at, caseId, { since: { endedOn: null, appliedAgainOn: "2026-12-28" } });
-    expect(after).toContain("You applied again on December 28, 2026.");
+    expect(after).toContain("You applied again on Dec 28, 2026.");
     expect(after).not.toContain("Sign and send");
   });
   it("does not say that somebody is in the network who is not any more", async () => {
-    const { at, caseId, again } = await declined();
+    const { at, again } = await declined();
     const id = ((await again()) as { caseId: string }).caseId;
     ok(await cmd.runChecks(await at.as("nora"), id, null));
-    await at.settleAll(id, "explained");
+    await at.settleAll(id);
     await at.reviewAll(id);
     ok(await at.decide(id, APPROVE));
     expect(await page(at, id, { since: { endedOn: null, appliedAgainOn: null } })).toContain("You are in the network");

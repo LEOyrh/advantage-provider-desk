@@ -9,9 +9,8 @@ import type { Applicant } from "@/domain/application";
 import { evaluate, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { FACILITY_TYPES, MEDICAL_GROUP } from "@/domain/policy";
-import type { DocumentKind, Organization, Practitioner, Subject } from "@/domain/types";
+import type { Organization, Practitioner, Subject } from "@/domain/types";
 import { fieldsFor } from "@/extraction/extract";
-import type { TextReader } from "@/extraction/text";
 import { appliedHere, madeUpPaper, type Copy } from "@/seed/made-up";
 import { waysToWrite } from "@/seed/papers";
 import { fillInSample } from "@/server/applications";
@@ -21,6 +20,7 @@ import { READ_LIMITS } from "@/server/scans";
 import { createWorkspace } from "@/server/workspace";
 import { ask } from "@/sources";
 import { NOW, REAL, TODAY, applicant, here, openForApplicants, someone, sql } from "./support/applicants";
+import { asked, reader } from "./support/reader";
 
 /** Papers for somebody who applied here: made up on the spot, read by the AI, and checked like any other. */
 
@@ -33,37 +33,6 @@ const PAPERS = {
   organization: ["facility_license", "medicare_agreement", "accreditation", "facility_cover"],
 } as const;
 
-/** Copies what the paper says, the way a good reader would. It finds each value by itself, so it cannot read what is smudged. */
-const LOOKS: Partial<Record<DocumentKind, Record<string, RegExp>>> = {
-  license: { license_number: /License No\.\s+(.+)/, license_state: /in the State of \w+ \((\w\w)\)/, license_expires: /Expires\s+(.+)/ },
-  training_letter: { program: /^(.+)\n/, completed_on: /completed all requirements of this program on (\w+ \d+, \d{4})/ },
-  board_certificate: { certified_specialty: /is certified in\s+(.+)/, certificate_expires: /valid through (\d\S+)/ },
-  dea_certificate: { dea_number: /REGISTRATION NUMBER\s+(.+)/, dea_expires: /EXPIRES (.+)/ },
-  state_drug_registration: { registration_number: /Registration: (.+)/, registration_expires: /Valid until: (.+)/ },
-  insurance: { insured_name: /Named insured:\s+(.+)/, per_claim: /Each claim:\s+(.+)/, aggregate: /Annual aggregate:\s+(.+)/, policy_expires: /Policy period:.* to (\S+)/ },
-  federal_tort_letter: { covered_employer: /is an employee of (.+?)\. The/, coverage_basis: /(Federal Tort Claims Act)/ },
-  facility_license: { license_number: /License number: (.+)/, license_expires: /ends on (.+?) unless/ },
-  medicare_agreement: { ccn: /\(CCN\): (.+)/ },
-  accreditation: { accreditor: /^(.+)\n/, accreditation_expires: /Accredited through (\w+ \d+, \d{4})/ },
-};
-const asDate = (text: string) => {
-  const spoken = new Date(`${text} UTC`);
-  return /^(\w+ \d+, \d{4}|\d\d\/\d\d\/\d{4})$/.test(text) ? spoken.toISOString().slice(0, 10) : text;
-};
-const asked: string[] = [];
-const reader = (change: Partial<TextReader> = {}): TextReader => ({
-  model: "a-stand-in",
-  ready: () => true,
-  async read(kind, body) {
-    asked.push(kind);
-    const found = Object.entries(LOOKS[kind] ?? {}).flatMap(([field, look]) => {
-      const found = look.exec(body);
-      return found ? [{ field, value: asDate(found[1].trim()), quote: found[0].replace(/\s+/g, " ").trim() }] : [];
-    });
-    return { readings: found };
-  },
-  ...change,
-});
 const ok = (result: cmd.Result) => expect(result).toMatchObject({ ok: true });
 const no = (result: cmd.Result, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
 
