@@ -17,11 +17,21 @@ export const OUTBOX = {
   longestWaitMinutes: 240,
   /** The email service forgets a key after 24 hours. Trying after that could send a second copy, so it stops before. */
   giveUpHours: 20,
+  /** For the one about a new password. A second copy does no harm, and nobody else would tell its owner. */
+  giveUpOnPasswordHours: 168,
   /** Notices for one person in a day. More wait until the next day, and go out as one. */
   perPersonADay: 10,
+  /** After this many days without a single try, because of the limits, a person has to call. */
+  heldDays: 2,
   /** What one run sends at most. */
   atOnce: 20,
 } as const;
+
+/**
+ * Takes the account before anything on its desk, because that is the order in which an account is deleted. The other way
+ * round, the two could wait for each other, and the database would stop one of them.
+ */
+export const holdOwner = (tx: Db, ws: string) => tx.query("select 1 from credentialing.account where id = (select account_id from credentialing.workspace where id = $1) for key share", [ws]);
 
 /**
  * Adds an email, or joins one for this person that has not been tried yet: it says there is something new, and that
@@ -60,17 +70,27 @@ export async function nextMail(db: Db, most: { aDay: number; noticesADay: number
      from credentialing.account a
      where a.id = o.account_id and o.id = (
        select w.id from credentialing.outbox w
-       cross join (select count(*) as sent from credentialing.account_event where what = 'mail_sent' and at > now() - interval '1 day') today
+       cross join (
+         select count(*) filter (where what = 'mail_sent') as links, count(*) filter (where what = 'notice_sent') as notices
+         from credentialing.account_event where what in ('mail_sent', 'notice_sent') and at > now() - interval '1 day'
+       ) today
        where w.sent_at is null and w.gave_up_at is null and w.try_after <= now()
-         and case when w.says = 'password' then today.sent < $4::int
-             else today.sent < $5::int and (select count(*) from credentialing.outbox s where s.account_id = w.account_id and s.sent_at > now() - interval '1 day') < $6::int end
+         and case when w.says = 'password' then today.links < $4::int
+             else today.notices < $5::int and (select count(*) from credentialing.outbox s where s.account_id = w.account_id and s.sent_at > now() - interval '1 day') < $6::int end
        order by w.says <> 'password', w.written_at limit 1 for update of w skip locked
      )
-     returning o.id, a.email as "to", o.says, o.first_tried_at < now() - make_interval(hours => $3::int) as "tooLate"`,
-    [OUTBOX.claimMinutes, OUTBOX.longestWaitMinutes, OUTBOX.giveUpHours, most.aDay, most.noticesADay, OUTBOX.perPersonADay],
+     returning o.id, a.email as "to", o.says, o.first_tried_at < now() - make_interval(hours => case when o.says = 'password' then $7::int else $3::int end) as "tooLate"`,
+    [OUTBOX.claimMinutes, OUTBOX.longestWaitMinutes, OUTBOX.giveUpHours, most.aDay, most.noticesADay, OUTBOX.perPersonADay, OUTBOX.giveUpOnPasswordHours],
   );
   return mail ?? null;
 }
+
+/** Notices that the limits have kept from going out for too long. */
+export const heldBack = (db: Db) =>
+  db.query<{ id: string }>("select id from credentialing.outbox where sent_at is null and gave_up_at is null and tries = 0 and says <> 'password' and written_at < now() - make_interval(days => $1::int) order by written_at limit $2::int", [
+    OUTBOX.heldDays,
+    OUTBOX.atOnce,
+  ]);
 
 export const noteMailSent = (db: Db, id: string) => db.query("update credentialing.outbox set sent_at = now(), failed_because = null where id = $1", [id]);
 

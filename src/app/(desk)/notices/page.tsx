@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
-import { openNotice, readAllNotices } from "@/app/actions";
-import { NoticeList } from "@/components/notices";
+import { openNotice, readNotices } from "@/app/actions";
+import { MarkAsRead, NoticeList } from "@/components/notices";
 import { currentAccount, siteAddress } from "@/server/desk";
 import { isTrial, letter } from "@/server/email";
 import { loadTray } from "@/server/notices";
@@ -20,11 +20,7 @@ export default async function Notices() {
       <section>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <h1>Notices</h1>
-          {notices.some((n) => !n.read) && (
-            <form action={readAllNotices}>
-              <button className="btn btn-quiet">Mark all as read</button>
-            </form>
-          )}
+          <MarkAsRead notices={notices} action={readNotices} look="btn btn-quiet" />
         </div>
         <p className="mt-2 text-soft">What {person.name} was told, newest first.</p>
         {notices.length > 0 ? (

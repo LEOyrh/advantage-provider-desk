@@ -207,18 +207,19 @@ export const noteProgress = (tx: Db, accountId: string, answers: Answers, today:
   );
 
 const TELL = 'returning workspace_id as ws, invitation_id as "id"';
+/** The inviter's desk before the invitation, which is the order in which a desk is deleted. See holdOwner. */
+const holdDesks = (tx: Db, where: string, values: string[]) => tx.query(`select 1 from credentialing.workspace where id in (select workspace_id from credentialing.invitation_progress where ${where}) order by id for key share`, values);
 
 export async function noteSent(tx: Db, accountId: string, npi: string, today: string): Promise<void> {
+  await holdDesks(tx, "account_id = $1 and npi = $2 and sent_on is null", [accountId, npi]);
   const sent = await tx.query<{ ws: string; id: string }>(`update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null ${TELL}`, [accountId, npi, today]);
   for (const invitation of sent) await tellInviter(tx, invitation, "sent");
 }
 
 /** That it was decided, and not how. The file may be on this desk, or on the desk of the account that was invited from another one. */
 export async function noteDecision(tx: Db, ws: string, npi: string): Promise<void> {
-  const decided = await tx.query<{ ws: string; id: string }>(
-    `update credentialing.invitation_progress set decided = true where npi = $2 and sent_on is not null
-       and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1)) ${TELL}`,
-    [ws, npi],
-  );
+  const theirs = "npi = $2 and sent_on is not null and not decided and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))";
+  await holdDesks(tx, theirs, [ws, npi]);
+  const decided = await tx.query<{ ws: string; id: string }>(`update credentialing.invitation_progress set decided = true where ${theirs} ${TELL}`, [ws, npi]);
   for (const invitation of decided) await tellInviter(tx, invitation, "decided");
 }

@@ -22,6 +22,7 @@ import { askRegistry, type RegistryReply } from "@/sources/registry";
 import { noteLook } from "./access";
 import { noteDecision } from "./invitations";
 import { tell, tellNews } from "./notices";
+import { holdOwner } from "./outbox";
 import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
@@ -73,6 +74,7 @@ function onFile(ctx: Context, caseId: string, roles: Role[], work: (desk: Desk) 
     if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotTheirs("You can only open your own file.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
+      await holdOwner(tx, ws);
       const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for update", [ws, caseId]);
       must(found.length === 1, "This file does not exist.");
       must(await mayChange(tx, ws), `This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
@@ -424,6 +426,7 @@ export const runMonthly = (ctx: Context) =>
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);
+      await holdOwner(tx, ws);
       await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ws]);
       await tx.query("select id from credentialing.credential_case where workspace_id = $1 order by id for update", [ws]);
       const [subjects, memberships, files, runs, people] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws), loadPeople(tx, ws)]);

@@ -8,7 +8,6 @@ import { hasSsn } from "@/domain/ssn";
 import { RULES, type Auth } from "./auth";
 import type { Result } from "./commands";
 import { TRIALS, isTrial, type Email } from "./email";
-import { queueMail } from "./outbox";
 
 /**
  * What an account may do, around the sign-in library: how many guesses someone gets, when they are signed out, and a
@@ -25,11 +24,14 @@ export const LIMITS = {
   /** Emails of one kind: to one person in an hour, and asked for from one address in a day. */
   mailPerPerson: 3,
   mailPerAddress: 10,
-  /** The email service stops at 100 a day. Sign-ups stop earlier, so people who have an account can still get in. */
-  mailADay: 90,
+  /**
+   * The email service stops at 100 a day. Links and new passwords have 75 of them, and sign-ups stop earlier, so people
+   * who have an account can still get in. Notices have their own 15. With one count for both, a single visitor could
+   * make enough news to keep everybody else from a new password.
+   */
+  mailADay: 75,
   signUpMailADay: 60,
-  /** Notices stop in between. Whoever cannot get in needs an email more than whoever has news. */
-  noticeMailADay: 75,
+  noticeMailADay: 15,
   leakCheckSeconds: 5,
   /** Someone who never confirms their email is forgotten after this. */
   unconfirmedDays: 7,
@@ -59,9 +61,9 @@ export interface Desk {
 }
 
 type Ask = "sign_up_asked" | "link_asked" | "reset_asked";
-type Event = Ask | "trial_opened" | "mail_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
+type Event = Ask | "trial_opened" | "mail_sent" | "notice_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
 /** What the account page can show. A try that nothing came of was a wrong password. */
-export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "trial_opened" | "deleted"> | "wrong_password";
+export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "notice_sent" | "trial_opened" | "deleted"> | "wrong_password";
 
 export const emailMark = (secret: string, email: string) => createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex");
 
@@ -196,11 +198,11 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
   return n;
 }
 
-/** Wraps the email service, so that the daily limit counts what really goes out. */
-export const countingMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => async (email: Email) => {
+/** Wraps the email service, so that the daily limits count what really went out. One that failed must not use up the day. */
+export const countingMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => async (email: Email, what: "mail_sent" | "notice_sent" = "mail_sent") => {
   if (isTrial({ email: email.to })) return;
-  await writeEvent(db, "mail_sent", { mark: emailMark(secret, email.to) });
   await send(email);
+  await writeEvent(db, what, { mark: emailMark(secret, email.to) });
 };
 
 /** Removes what is no longer of use. Sessions and links stop working by themselves. This takes the rows away too. */
@@ -401,13 +403,12 @@ export async function reset(desk: Desk, input: { token: string; password: string
 /**
  * After a new password. The line in the log comes first, because a sign-in that is under way looks for it. Then
  * everything the old password or an older link could still open is closed. The owner always gets an email about it
- * (NIST SP 800-63B-4, section 4.2).
+ * (NIST SP 800-63B-4, section 4.2). The database writes that one itself, together with the new password.
  */
 export async function passwordChanged(db: Db, secret: string, { id, email }: { id: string; email: string }): Promise<void> {
   await writeEvent(db, "password_changed", { account: id, mark: emailMark(secret, email) });
   await db.query("delete from credentialing.account_session where account_id = $1", [id]);
   await db.query("delete from credentialing.one_time_code where value = $1", [id]);
-  await queueMail(db, id, "password");
 }
 
 /**
@@ -443,7 +444,7 @@ export async function recentActivity(desk: Desk, account: Account): Promise<{ id
     `select id::int as id, at, case what when 'sign_in_tried' then 'wrong_password' else what end as what from (
        select id, at, what, row_number() over (partition by what in ('sign_in_tried', 'refused', 'sign_up_asked', 'reset_asked') order by id desc) as place
        from credentialing.account_event line
-       where email_mark = $1 and what not in ('mail_sent', 'deleted')
+       where email_mark = $1 and what not in ('mail_sent', 'notice_sent', 'deleted')
          and id > (select coalesce(max(id), 0) from credentialing.account_event where email_mark = $1 and what = 'deleted')
          and (what <> 'sign_in_tried' or not exists (select from credentialing.account_event came where came.about = line.id))
      ) shown

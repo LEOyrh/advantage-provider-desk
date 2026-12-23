@@ -36,7 +36,7 @@ export interface Notice {
   to: string;
   kind: NoticeKind;
   caseId: string | null;
-  /** Nobody is told the same thing about the same thing twice. */
+  /** Nobody is told the same thing about the same thing twice. It starts with the file, because two can have the same deadline. */
   about: string;
   says: string;
 }
@@ -55,7 +55,7 @@ const decidersOf = ({ file, state }: Moment, people: Person[]) =>
   people.filter((p) => p.role === (state.route === "committee" ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file)) === null).map((p) => p.id);
 
 const about = (caseId: string, news: Notice[]) => (to: string[], kind: NoticeKind, what: string, says: string) =>
-  void news.push(...to.map((one) => ({ to: one, kind, caseId, about: what, says })));
+  void news.push(...to.map((one) => ({ to: one, kind, caseId, about: `${caseId} ${what}`, says })));
 
 /** What changed on one file, and who has to know. `before` is null for a file that just came in. */
 export function newsOn(before: Moment | null, after: Moment, people: Person[]): Notice[] {
@@ -78,7 +78,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
 
   // New evidence can open a finished file again. Once it is finished for the second time, that is news again.
   if (state.stage === "ready" && before?.state.stage !== "ready")
-    tell(decidersOf(after, people), "ready", evidenceHash(evidenceRecord(file, state)), `${subject.name}: every line is done, and the file waits for ${state.route === "committee" ? "the committee" : "a medical director"}.`);
+    tell(decidersOf(after, people), "ready", evidenceHash(evidenceRecord(file, state)), `${subject.name}: the file is ready for ${state.route === "committee" ? "the committee" : "a medical director"}.`);
 
   const { decision } = file;
   if (decision && !before?.file.decision) {

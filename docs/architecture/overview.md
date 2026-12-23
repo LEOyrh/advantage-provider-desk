@@ -67,7 +67,7 @@ flowchart LR
   F --> N[(Neon Postgres<br/>same region)]
 ```
 
-Once an hour Vercel also calls the app by itself, for [deadlines and emails that wait](notifications.md#deadlines-and-silence).
+Vercel can also call the app once an hour, for [deadlines and emails that wait](notifications.md#deadlines-and-silence). On the demo that is off.
 
 These docs are built ahead of time, so they load even if the database is down. The one exception is [Deployments](/docs/deployments), which reads the database and says so if it cannot.
 

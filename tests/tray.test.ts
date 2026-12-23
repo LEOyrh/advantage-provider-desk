@@ -122,6 +122,13 @@ describe("opening a notice", () => {
     await expect(desk.openNotice(form({ notice: first.id }))).rejects.toThrow("went to /invitations");
   });
 
+  it("shows whoever recruits the day and not the time", async () => {
+    await open("tessa");
+    const html = await page("notices");
+    expect(html).toContain("the application you invited them to.");
+    expect(html).not.toMatch(/\d:\d\d (AM|PM)/);
+  });
+
   it.each(["", "nonsense", "00000000-0000-4000-8000-000000000000"])("does nothing with %j", async (id) => {
     await open();
     await expect(desk.openNotice(form({ notice: id }))).rejects.toThrow("went to /notices");
@@ -135,11 +142,26 @@ describe("opening a notice", () => {
     expect((await countUnread(site.db, ws())).nora).toBe(3);
   });
 
-  it("can mark all of them, for this person alone", async () => {
+  it("can mark the ones on the page, for this person alone", async () => {
     await open();
-    await desk.readAllNotices();
-    expect(await countUnread(site.db, ws())).toMatchObject({ marsh: 1, brandt: 1 });
-    expect((await countUnread(site.db, ws())).nora).toBeUndefined();
+    const ids = (await notices("nora")).map((n) => n.id);
+    expect(await bar()).toContain(`name="shown" value="${ids.join(",")}"`);
+    const [theirs] = await notices("marsh");
+    await desk.readNotices(form({ shown: [...ids.slice(0, 2), theirs.id].join(",") }));
+    expect(await countUnread(site.db, ws())).toMatchObject({ nora: 1, marsh: 1, brandt: 1 });
+    await desk.readNotices(form({}));
+    expect(await countUnread(site.db, ws())).toMatchObject({ nora: 1 });
+  });
+
+  it("offers to mark only what the bar shows", async () => {
+    await open();
+    await site.db.query(
+      `insert into credentialing.notice (workspace_id, id, person_id, kind, about, says, at) select $1::uuid, gen_random_uuid(), 'nora', 'answered', 'x' || n, 'Something came.', '2026-12-28T15:00:00Z' from generate_series(1, 5) n`,
+      [ws()],
+    );
+    const ids = (await notices("nora")).map((n) => n.id);
+    expect(ids).toHaveLength(8);
+    expect(await bar()).toContain(`name="shown" value="${ids.slice(0, 5).join(",")}"`);
   });
 });
 
@@ -150,9 +172,9 @@ describe("the page with all of them", () => {
     expect(html).toContain("We need something from you");
     expect(html).toContain("https://desk.example/sign-in");
     expect(html).toContain("Nora Pell is made up, so no email is sent to them.");
-    expect(html).toContain("Mark all as read");
-    await desk.readAllNotices();
-    expect(await page("notices")).not.toContain("Mark all as read");
+    expect(html).toContain("Mark these as read");
+    await desk.readNotices(form({ shown: (await notices("nora")).map((n) => n.id).join(",") }));
+    expect(await page("notices")).not.toContain("Mark these as read");
   });
 
   it("is open to every role", async () => {
@@ -166,7 +188,7 @@ describe("the page with all of them", () => {
 
 it("shows on the file who was told, and whether they opened it", async () => {
   await open("marsh");
-  await desk.readAllNotices();
+  await desk.readNotices(form({ shown: (await notices("marsh")).map((n) => n.id).join(",") }));
   browser.cookies.set("desk_person", "nora");
   const html = await page("case", { id: "marsh" });
   const part = html.slice(html.indexOf("Who was told"));
