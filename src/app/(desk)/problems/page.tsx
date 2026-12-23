@@ -31,7 +31,7 @@ export default async function ProblemsPage() {
       <h1>Problems</h1>
       <p className="mt-2 max-w-[62ch] text-soft">Everything that went wrong on a file, and the next step to put it right. Nothing gets approved while one of these is open.</p>
 
-      <section className="mt-8">
+      <section data-guide="problems" className="mt-8">
         <h2>Waiting for you</h2>
         {mine.length === 0 ? <p className="mt-2 text-soft">Nothing right now.</p> : <Open items={mine} name={name} you={person.id} />}
       </section>

@@ -36,6 +36,7 @@ export default async function Invitations() {
             </div>
           </section>
           <FromRosters people={uninvited} />
+          <div data-guide="invited" className="space-y-10">
           {GROUPS.map(([group, title, about]) => {
             const people = all.filter((one) => one.state.group === group);
             if (people.length === 0) return null;
@@ -51,6 +52,7 @@ export default async function Invitations() {
               </section>
             );
           })}
+          </div>
         </div>
         <aside className="space-y-6">
           <div>

@@ -24,6 +24,7 @@ import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
 import * as reviews from "@/server/sign-review";
 import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
+import { STOPS } from "@/guide/stops";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
 
@@ -80,7 +81,7 @@ export async function openDemo(form?: FormData): Promise<void> {
     }
     await rememberWorkspace(samples, recruits ? RECRUITER : undefined);
   } else if (recruits) await rememberPerson(RECRUITER);
-  redirect(recruits ? "/invitations" : "/queue");
+  redirect(recruits ? "/invitations" : "/overview");
 }
 
 /** Never for a desk that belongs to an account: what someone signed is not a sample to throw away. */
@@ -91,7 +92,16 @@ export async function startOver(): Promise<void> {
   if (!(await workspaces.mayStartOver(session.db, from))) redirect("/?busy=today");
   const fresh = await workspaces.startOver(session.db, session.workspaceId, from);
   if (fresh) await rememberWorkspace(fresh);
-  redirect("/queue");
+  redirect("/overview");
+}
+
+/** The next page of the tour, as the person it belongs to. The tour is about the sample files, so there is none on a desk of someone's own. */
+export async function showStop(index: number): Promise<void> {
+  const session = await getSession();
+  const stop = STOPS[index];
+  if (!stop || session.owned) return;
+  if (stop.as) await rememberPerson(stop.as);
+  redirect(stop.page);
 }
 
 export async function actAs(form: FormData): Promise<void> {
@@ -103,7 +113,7 @@ export async function actAs(form: FormData): Promise<void> {
   if (person.role === "recruiter") redirect("/invitations");
   const from = String(form.get("from") ?? "");
   if (from === "/invitations" && mayInvite(person.role)) redirect(from);
-  redirect(/^\/(cases|problems|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
+  redirect(/^\/(overview|cases|problems|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
 /** Opens what a notice is about, and marks it as read. */

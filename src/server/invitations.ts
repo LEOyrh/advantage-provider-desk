@@ -6,7 +6,7 @@ import { insert } from "@/db/rows";
 import { SAMPLE_DOCTORS, couldBeReal, problemsIn, sampleAnswers, tidy, EMPTY, type Answers } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
-import { PARTS, partOf, type Invitation } from "@/domain/invitation";
+import { PARTS, QUIET_DAYS, partOf, type Invitation } from "@/domain/invitation";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import { noteLook } from "./access";
@@ -155,6 +155,16 @@ const WITH_PROGRESS = "credentialing.invitation i left join credentialing.invita
 export async function loadInvitations({ db, workspaceId, person }: Context): Promise<Invitation[]> {
   if (!mayInvite(person.role)) return [];
   return db.query<Invitation>(`select ${COLUMNS} from ${WITH_PROGRESS} where i.workspace_id = $1 order by coalesce(p.moved_on, i.invited_on) desc, i.name`, [workspaceId]);
+}
+
+/** How many have not sent the form yet, and how many of them have been quiet. A number, for the roles that may not see who it is. */
+export async function countInvited(db: Db, ws: string): Promise<{ waiting: number; quiet: number }> {
+  const [counts] = await db.query<{ waiting: number; quiet: number }>(
+    `select count(*)::int as waiting, (count(*) filter (where coalesce(p.moved_on, i.invited_on) <= $2::date - $3::int))::int as quiet
+     from ${WITH_PROGRESS} where i.workspace_id = $1 and p.sent_on is null`,
+    [ws, dayIn(new Date()), QUIET_DAYS],
+  );
+  return counts;
 }
 
 export type Letter = Invitation & {

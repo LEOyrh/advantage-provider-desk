@@ -34,7 +34,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
   const { requirement } = line;
   const failed = open && waysOut(file, line, name).length > 0;
   return (
-    <section aria-labelledby="line-title" className="sheet">
+    <section aria-labelledby="line-title" data-guide="evidence" className="sheet">
       <header className="border-b border-line px-5 py-4">
         <h2 id="line-title">{lineName(line)}</h2>
         <p className="mt-1 max-w-[62ch] text-soft">{requirement.asks}</p>

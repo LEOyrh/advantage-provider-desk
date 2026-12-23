@@ -6,10 +6,12 @@ import { usePathname } from "next/navigation";
 import { actAs, openDemo, openNotice, readNotices, startOver } from "@/app/actions";
 import { ROLE_NAMES } from "@/domain/describe";
 import type { Person, Role } from "@/domain/types";
+import { StartGuide } from "@/guide/guide";
 import type { Told } from "@/server/notices";
 import { MarkAsRead, NoticeList } from "./notices";
 
 const PAGES = [
+  ["/overview", "Overview"],
   ["/queue", "Work queue"],
   ["/problems", "Problems"],
   ["/scans", "Read a scan"],
@@ -46,20 +48,9 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
         <Link href="/" className="text-lg font-bold text-ink no-underline">
           Advantage Provider Desk
         </Link>
-        {person.role !== "applicant" && (
-          <nav aria-label="Main" className="flex flex-wrap gap-x-5 gap-y-1">
-            {pagesFor(person.role).map(([href, name]) => {
-              const here = path.startsWith(href) || (href === "/queue" && path.startsWith("/cases"));
-              return (
-                <Link key={href} href={href} aria-current={here ? "page" : undefined} className={`py-1 text-ink ${here ? "font-bold underline decoration-2" : "no-underline hover:underline"}`}>
-                  {name}
-                </Link>
-              );
-            })}
-          </nav>
-        )}
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="hidden text-soft xl:inline">{today}</span>
+          <span className="hidden text-soft sm:inline">{today}</span>
+          {!owned && <StartGuide className="btn btn-quiet px-3 py-1.5 font-normal" />}
           {/* A new key closes it: after a notice is opened, on another page, or for another person. One of the two is open at a time. */}
           <details key={`${person.id} ${path} ${unread[person.id] ?? 0}`} name="bar">
             <summary className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
@@ -109,6 +100,18 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
             </div>
           </details>
         </div>
+        {person.role !== "applicant" && (
+          <nav aria-label="Main" className="flex w-full flex-wrap gap-x-5 gap-y-1">
+            {pagesFor(person.role).map(([href, name]) => {
+              const here = path.startsWith(href) || (href === "/queue" && path.startsWith("/cases"));
+              return (
+                <Link key={href} href={href} aria-current={here ? "page" : undefined} className={`py-1 text-ink ${here ? "font-bold underline decoration-2" : "no-underline hover:underline"}`}>
+                  {name}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </div>
     </header>
   );

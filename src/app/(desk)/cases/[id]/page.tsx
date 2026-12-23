@@ -125,7 +125,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} intact={stillMatches(file)} told={changes} />}
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-        <section aria-label="Lines in this file" className="sheet overflow-x-auto">
+        <section aria-label="Lines in this file" data-guide="lines" className="sheet overflow-x-auto">
           <table className="w-full text-left">
             <thead className="border-b border-line text-sm text-soft">
               <tr>
@@ -155,7 +155,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       </div>
 
       {!file.decision && (
-        <section id="decision" className="mt-12 scroll-mt-6">
+        <section id="decision" data-guide="decision" className="mt-12 scroll-mt-6">
           <h2>Decision</h2>
           {decides && refusal === null ? (
             <div className="sheet mt-3 p-6">

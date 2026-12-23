@@ -31,7 +31,7 @@ export default async function QueuePage() {
       <h1>{heading}</h1>
       {sections.map(([title, list, empty], i) =>
         list.length > 0 || i === 0 ? (
-          <section key={title} className="mt-8">
+          <section key={title} data-guide={i === 0 ? "queue" : undefined} className="mt-8">
             <h2>{title}</h2>
             {list.length === 0 ? <p className="mt-2 text-soft">{empty}</p> : <Files items={list} people={people} />}
           </section>

@@ -190,7 +190,7 @@ export function Scans({ samples, pages: before, lessons: known, mayRead, coordin
         </div>
       </fieldset>
 
-      <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <div data-guide="reader" className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
         <div
           ref={bed}
           {...(mayRead ? drop : {})}

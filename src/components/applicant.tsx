@@ -46,7 +46,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
   const left = decision?.outcome === "approved" && since.endedOn !== null;
   const wasIn = file.record.reason !== "initial";
   return (
-    <div className="max-w-3xl">
+    <div data-guide="applicant" className="max-w-3xl">
       <p className="text-soft">
         {reasonOf(file.record)}, {review ? "opened" : "received"} {longDate(file.record.receivedOn)}
       </p>

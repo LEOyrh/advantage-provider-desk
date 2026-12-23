@@ -45,7 +45,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
         )}
       </form>
 
-      <div className="mt-6">
+      <div data-guide="log" className="mt-6">
         {lines.length > 0 ? <History events={lines.map((line) => ({ ...line, seq: line.key }))} people={people} files={files} /> : <p>Nothing matches.</p>}
         {lines.length === SHOWN && <p className="mt-3 text-soft">These are the newest {SHOWN}. Choose a person or a file to see further back.</p>}
       </div>

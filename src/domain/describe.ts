@@ -15,6 +15,16 @@ export const ROLE_NAMES: Record<Role, string> = {
   applicant: "Applicant",
 };
 
+/** What each of them does here, in a sentence or two. */
+export const ROLE_DOES: Record<Role, string> = {
+  coordinator: "Builds the file. Reads, asks the sources, and settles what does not match. Cannot decide.",
+  medical_director: "Signs files with nothing wrong in them. Cannot sign one they worked on.",
+  committee_chair: "Decides everything else with the committee. Only the committee can say no.",
+  compliance: "Runs the monthly check and reads the log. Sees every file, and decides none.",
+  recruiter: "Finds providers and invites them. Sees how far they are, and never what is in a file.",
+  applicant: "Fills in the form, sends papers and answers questions. Sees only their own file.",
+};
+
 /** In the log. Applicants choose their own name, and it can be the name of someone at the plan. */
 export const nameInLog = ({ name, role }: Person): string => (role === "applicant" ? `${name}, applicant` : name);
 
@@ -49,7 +59,7 @@ export const what = (subject: Subject) =>
 
 export const fullName = (subject: Subject) => (subject.kind === "practitioner" ? `${subject.name}, ${subject.profession}` : subject.name);
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What to do next on a file, in the order it should happen. */
 export function nextSteps(state: Evaluation): string[] {

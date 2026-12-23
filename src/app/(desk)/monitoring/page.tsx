@@ -37,7 +37,7 @@ export default async function MonitoringPage() {
         everyone in the network. Anything new opens a file for a person to look at. It also opens the full review of everybody whose last one runs out within six months.
       </p>
 
-      <section className="sheet mt-6 max-w-3xl p-6">
+      <section data-guide="monthly" className="sheet mt-6 max-w-3xl p-6">
         <p className="mb-4">
           Last run {longDate(latest.ranOn)}. The next one is due by <strong className={left < 0 ? "text-flag" : left <= 3 ? "text-wait" : ""}>{longDate(dueOn)}</strong>.
         </p>

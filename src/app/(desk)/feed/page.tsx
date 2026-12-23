@@ -53,7 +53,7 @@ export default async function FeedPage() {
         types it in a second time.
       </p>
 
-      <div className="mt-6 grid max-w-5xl gap-6 md:grid-cols-2">
+      <div data-guide="systems" className="mt-6 grid max-w-5xl gap-6 md:grid-cols-2">
         <section className="sheet p-5">
           <h2>Member directory</h2>
           <p className="mt-2">
