@@ -3,9 +3,9 @@
 
 import { useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { FormState } from "@/app/actions";
-import { sameName, type StepId } from "@/domain/application";
+import { LISTS, OWNER_FROM, sameName, type ListStep, type StepId } from "@/domain/application";
+import type { Lists } from "@/domain/typed";
 import { Tick } from "./tick";
-import type { Job } from "@/domain/form";
 import { useChecked, type Save } from "./use-checked";
 
 /**
@@ -97,7 +97,7 @@ export interface Ask {
   hint?: string;
   value: string;
   /** Text on one line unless it says otherwise. */
-  kind?: "digits" | "birthday" | "note" | "choice";
+  kind?: "digits" | "number" | "birthday" | "note" | "choice";
   options?: Record<string, string>;
   /** What the browser may fill in by itself. */
   fill?: string;
@@ -153,6 +153,8 @@ function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off",
         <textarea {...input} rows={3} />
       ) : kind === "digits" ? (
         <input {...input} inputMode="numeric" className="field max-w-60 text-lg" onChange={(event) => setDigits(event.target.value.replace(/\D/g, "").length)} />
+      ) : kind === "number" ? (
+        <input {...input} inputMode="decimal" className="field max-w-40" />
       ) : (
         <input {...input} />
       )}
@@ -257,13 +259,15 @@ export function QuestionForm({ action, step, today, name, value, after }: Questi
   );
 }
 
+type See = (part: string) => Seen;
+
 /** One job at a time. They are put in order for you. */
-function JobFields({ see, pending }: { see: (part: string) => Seen; pending: boolean }) {
+function JobFields({ see }: { see: See }) {
   const [still, setStill] = useState(false);
   const id = useId();
   const [place, from, to] = ["place", "from", "to"].map(see);
   return (
-    <div className="space-y-4">
+    <>
       <div data-field="place">
         <Label id={id} right={place.right}>
           Where you worked, and the city
@@ -287,42 +291,76 @@ function JobFields({ see, pending }: { see: (part: string) => Seen; pending: boo
           <Wrong id={`${id}-to`}>{to.wrong}</Wrong>
         </fieldset>
       )}
-      <Wrong id={`${id}-wrong`}>{see("jobs").wrong}</Wrong>
-      <button type="submit" name="add" value="job" disabled={pending} className="btn btn-quiet">
-        {pending ? "Adding it" : "Add this job"}
-      </button>
-    </div>
+    </>
   );
 }
 
-/** Another job and the question about a gap are one form, so whatever was typed is sent with either button. */
-export function WorkForm({ action, today, jobs, gap }: { action: Save; today: string; jobs: Job[]; gap?: Ask }) {
-  const { props, pending, problem, isRight, heldBackFrom } = useChecked(action, "work", today, jobs);
-  const [open, setOpen] = useState(false);
-  const first = jobs.length === 0;
-  const see = (part: string): Seen => ({ wrong: problem(part), right: isRight(part) });
-  const wrong = ["place", "from", "to", "jobs"].some((part) => problem(part));
-  const job = <JobFields see={see} pending={pending} />;
+const SiteFields = ({ see }: { see: See }) => (
+  <>
+    <Field name="siteName" label="Name of the place" hint="As it is on its license" value="" {...see("siteName")} />
+    <Field name="siteCity" label="City in Oklahoma" value="" {...see("siteCity")} />
+  </>
+);
+
+const OwnerFields = ({ see }: { see: See }) => (
+  <>
+    <Field name="ownerName" label="Name of the person or company" value="" {...see("ownerName")} />
+    <Field name="ownerShare" label="How much of it they own, in percent" hint="For example 35 or 12.5" value="" kind="number" {...see("ownerShare")} />
+  </>
+);
+
+const ADDED = {
+  work: { one: "job", Fields: JobFields },
+  sites: { one: "place", Fields: SiteFields },
+  owners: { one: "owner", Fields: OwnerFields },
+} as const;
+
+/** Nobody owns a nonprofit or a county hospital. An empty list does not say that, so somebody has to. */
+function Nobody({ none, onChange }: { none: boolean; onChange: (none: boolean) => void }) {
   return (
-    <form {...props} className={first ? "" : "mt-4 space-y-7"}>
-      <input type="hidden" name="step" value="work" />
-      {first ? (
-        <div className="space-y-6">
-          {job}
-          <HeldBack to={heldBackFrom} />
-        </div>
-      ) : (
-        <>
-          <details open={open || wrong} onToggle={(event) => setOpen(event.currentTarget.open)}>
-            <summary className="font-semibold text-pen">Add another job</summary>
-            <div className="mt-4">{job}</div>
-          </details>
-          {gap && <Field {...gap} {...see(gap.name)} />}
-          <HeldBack to={heldBackFrom} />
-          <button type="submit" disabled={pending} className="btn px-6 py-2.5 text-lg">
-            {pending ? "Saving" : "Save and continue"}
-          </button>
-        </>
+    <label className="flex w-fit items-center gap-2" data-field="owners">
+      <input type="checkbox" name="noOwners" value="yes" checked={none} onChange={(event) => onChange(event.target.checked)} className="size-5" />
+      Nobody owns {OWNER_FROM} percent or more
+    </label>
+  );
+}
+
+/** What is added to a list and the question about a gap are one form, so whatever was typed is sent with either button. */
+export function ListForm({ action, step, today, lists, gap, nobody = false }: { action: Save; step: ListStep; today: string; lists: Lists; gap?: Ask; nobody?: boolean }) {
+  const { props, pending, problem, isRight, heldBackFrom } = useChecked(action, step, today, lists);
+  const [open, setOpen] = useState(false);
+  const [none, setNone] = useState(nobody);
+  const { field, boxes } = LISTS[step];
+  const { one, Fields } = ADDED[step];
+  const first = lists[field].length === 0;
+  const see = (part: string): Seen => ({ wrong: problem(part), right: isRight(part) });
+  const wrong = [field, ...boxes].some((part) => problem(part));
+  const adding = (
+    <div className="space-y-4">
+      <Fields see={see} />
+      <Wrong id={`${field}-wrong`}>{problem(field)}</Wrong>
+      <button type="submit" name="add" value={one} disabled={pending} className="btn btn-quiet">
+        {pending ? "Adding it" : `Add this ${one}`}
+      </button>
+    </div>
+  );
+  return (
+    <form {...props} className={first ? "space-y-6" : "mt-4 space-y-7"}>
+      <input type="hidden" name="step" value={step} />
+      {first && step === "owners" && <Nobody none={none} onChange={setNone} />}
+      {!first && (
+        <details open={open || wrong} onToggle={(event) => setOpen(event.currentTarget.open)}>
+          <summary className="font-semibold text-pen">Add another {one}</summary>
+          <div className="mt-4">{adding}</div>
+        </details>
+      )}
+      {first && !none && adding}
+      {gap && <Field {...gap} {...see(gap.name)} />}
+      <HeldBack to={heldBackFrom} />
+      {(!first || none) && (
+        <button type="submit" disabled={pending} className="btn px-6 py-2.5 text-lg">
+          {pending ? "Saving" : "Save and continue"}
+        </button>
       )}
     </form>
   );

@@ -18,7 +18,7 @@ import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Escalation, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
-import { askRegistry, type RegistryReply } from "@/sources/registry";
+import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
 import { noteLook } from "./access";
 import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
@@ -172,7 +172,7 @@ export const COORDINATOR: Role[] = ["coordinator"];
  * The other sources are simulated, and nothing may be made up about a real person. So a number that could belong to one
  * goes to the real registry and nowhere else. The registry is asked before the file is locked, because it can be slow.
  */
-async function askForReal(ctx: Context, caseId: string, lineId: string | null): Promise<RegistryReply | "too often" | null> {
+async function askForReal(ctx: Context, caseId: string, lineId: string | null): Promise<RegistryReply | OrganizationReply | "too often" | null> {
   if (!COORDINATOR.includes(ctx.person.role)) return null;
   const [row] = await ctx.db.query<{ npi: string }>(
     "select p.npi from credentialing.credential_case c join credentialing.provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id where c.workspace_id = $1 and c.id = $2",
@@ -183,7 +183,14 @@ async function askForReal(ctx: Context, caseId: string, lineId: string | null): 
   const line = evaluate(file, dayIn(ctx.now)).lines.find((l) => l.source === "nppes");
   const wanted = line && !file.decision && (lineId === null ? canAsk(line) : line.id === lineId && (canAsk(line) || canAskAgain(line)));
   if (!wanted) return null;
-  return (await mayAskRegistry(ctx.db, ctx.workspaceId)) ? askRegistry(row.npi) : "too often";
+  if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return "too often";
+  return file.record.subject.kind === "organization" ? askRegistryForOrganization(row.npi) : askRegistry(row.npi);
+}
+
+/** What the registry said, for the file. A number that belongs to the other kind of applicant is not a record of this one. */
+function answerOf(reply: RegistryReply | OrganizationReply): SourceAnswer | null {
+  if (reply.outcome === "answered") return reply.answer;
+  return reply.outcome === "down" ? null : { found: false, detail: `The registry has this number for ${reply.outcome === "person" ? "a person" : "an organization"}.` };
 }
 
 export const runChecks = async (ctx: Context, caseId: string, lineId: string | null) => {
@@ -199,7 +206,7 @@ export const runChecks = async (ctx: Context, caseId: string, lineId: string | n
     must(!real || registry, "The file changed just now, so nobody was asked. Try again.");
     const checks = lines.map((line): SourceCheck => {
       if (!real) return askSource(file, line, today, randomUUID(), ctx.person.id);
-      const answered = registry !== "too often" && registry?.outcome === "answered" ? registry.answer : null;
+      const answered = registry && registry !== "too often" ? answerOf(registry) : null;
       return { id: randomUUID(), requirementId: line.requirement.id, target: line.target, source: "nppes", outcome: answered ? "answered" : "down", answer: answered, checkedOn: today, method: "automatic", reference: null, checkedBy: ctx.person.id };
     });
     await insert(tx, "source_check", checks.map((check) => rows.checkRow(ws, caseId, check)));

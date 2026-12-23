@@ -12,7 +12,7 @@ import type { Reading } from "./types";
 const FREE = {
   text: { fits: (v: string) => v.trim() !== "", hint: "Copy it from the document." },
   job: { fits: (v: string) => /^\d{4}-(0[1-9]|1[0-2]) to (\d{4}-(0[1-9]|1[0-2])|present) at \S/i.test(v), hint: "" },
-  owner: { fits: (v: string) => readOwner(v) !== null, hint: "" },
+  owner: { fits: (v: string) => readOwner(v) !== null || v.toLowerCase() === NOBODY, hint: "" },
 };
 
 /**
@@ -43,6 +43,8 @@ const FIELDS: Record<string, Field> = {
   felony: { label: "answer about a felony", format: "yes_no", about: /convicted of a felony\?/i },
   work_limits: { label: "answer about doing the work safely", format: "yes_no", about: /without accommodation\?/i },
   illegal_drugs: { label: "answer about illegal drugs", format: "yes_no", about: /use illegal drugs now\?/i },
+  agency_action: { label: "answer about agencies", format: "yes_no", about: /end of an agreement\?/i },
+  barred_people: { label: "answer about convictions and bans", format: "yes_no", about: /barred from a federal health program\?/i },
   npi: { label: "NPI number", format: "text" },
   license_number: { label: "license number", format: "text", beside: /^license (no|number)$/i },
   license_state: { label: "state", format: "state", about: /state of/i },
@@ -128,6 +130,9 @@ export function valueIn(field: string, written: string): string | null {
 
 /** The one test every rule goes through: the words are on the page, and the value can be used. */
 export const usable = (reading: Reading) => reading.grounded && fits(reading.field, reading);
+
+/** What a form says that has no owner to name, such as that of a nonprofit. */
+export const NOBODY = "nobody";
 
 /** "Name, 35%" as a name and a share. */
 export function readOwner(value: string): { name: string; share: number } | null {

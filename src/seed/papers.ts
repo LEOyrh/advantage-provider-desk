@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { printForm, type Job } from "@/domain/form";
-import type { DocumentKind } from "@/domain/types";
+import { ownerLine, printFacilityForm, printForm, type Job } from "@/domain/form";
+import type { DocumentKind, Organization } from "@/domain/types";
 
 /**
  * Builds the made-up documents. Each one is written from known values, and those values are kept beside it as
@@ -190,24 +190,19 @@ export function explanation(common: Common, a: { text: string }): Paper {
   return paper(common, "explanation", "Letter from the applicant", a.text, {});
 }
 
-export function ownership(common: Common, a: { name: string; signedOn: string; owners: { name: string; share: number }[]; officer: string }): Paper {
-  const body = `
-FACILITY APPLICATION AND OWNERSHIP DISCLOSURE
-Made-up data for a prototype.
-
-Legal name of organization: ${a.name}
-
-List every person or company that owns 5 percent or more.
-${a.owners.map((owner, i) => `  ${i + 1}. ${owner.name}, ${owner.share}%`).join("\n")}
-
-I state that this application is correct and complete.
-Authorized officer: ${a.officer}
-Date signed: ${spelled(a.signedOn)}
-`;
+export function ownership(common: Common, of: Organization, a: { signedOn: string; officer: string }): Paper {
+  const owners = of.owners.map((owner) => ({ name: owner.name, share: String(owner.share) }));
+  const body = printFacilityForm({
+    ...a, name: of.name, npi: of.npi, type: of.facilityType, sites: of.locations, owners, yes: {},
+    statement: "I state that everything in this application is correct and complete.",
+  });
   return paper(common, "ownership", "Facility application and owners", body, {
-    legal_name: a.name,
+    legal_name: of.name,
+    npi: of.npi,
     attestation_date: a.signedOn,
-    owner: a.owners.map((owner) => `${owner.name}, ${owner.share}%`),
+    agency_action: "no",
+    barred_people: "no",
+    owner: owners.map(ownerLine),
   });
 }
 

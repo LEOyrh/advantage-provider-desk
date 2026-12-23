@@ -4,7 +4,7 @@ import { stateName } from "./describe";
 import { isList, label, money, readOwner, usable } from "./fields";
 import { findGaps } from "./gaps";
 import { fingerprintOf } from "./hash";
-import { CLOCK, DECLARED, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, isFor, type Requirement } from "./policy";
+import { CLOCK, DECLARED, DECLARED_BY_ORGANIZATION, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, isFor, type Requirement } from "./policy";
 import type {
   CaseDocument,
   CaseFile,
@@ -257,7 +257,7 @@ function onForm(file: CaseFile, field: string): Reading[] {
 export function ownersOf(file: CaseFile): Owner[] {
   const { subject } = file.record;
   if (subject.kind !== "organization") return [];
-  const listed = onForm(file, "owner").map((r) => readOwner(r.value)!);
+  const listed = onForm(file, "owner").flatMap((r) => readOwner(r.value) ?? []);
   const added = listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => ({ id: plain(o.name).replace(/ /g, "-"), ...o }));
   return [...subject.owners, ...new Map(added.map((o) => [o.id, o])).values()];
 }
@@ -475,13 +475,15 @@ function checkDocument({ file, requirement, documents, value, readings, location
         add("out_of_date", `${requirement.title} needs a new signature`, `Signed ${longDate(signed)}, more than ${requirement.maxAgeDays} days ago.`);
       }
       checkName(value(subject.kind === "practitioner" ? "full_name" : "legal_name")!, subject, "application", add);
-      for (const [field, what] of Object.entries(DECLARED)) {
+      for (const [field, what] of Object.entries({ ...DECLARED, ...DECLARED_BY_ORGANIZATION })) {
         const said = readings.find((r) => r.field === field && r.value.toLowerCase() === "yes");
         if (said) add("declared", `The applicant reports ${what}`, `The application says: "${said.quote}" What they wrote about it is on the form.`);
       }
       if (subject.kind === "organization") {
-        const listed = readings.filter((r) => r.field === "owner").map((r) => readOwner(r.value)!);
+        const named = readings.filter((r) => r.field === "owner");
+        const listed = named.flatMap((r) => readOwner(r.value) ?? []);
         const differences = [
+          ...(listed.length > 0 && listed.length < named.length ? ["The form names owners, and also says that nobody owns 5% or more."] : []),
           ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => `${o.name} is on the form and not in the profile.`),
           ...subject.owners.flatMap((known) => {
             const form = listed.find((o) => same(o.name, known.name));
@@ -592,7 +594,7 @@ function checkAnswer({ file, requirement, maxAgeDays, check, before, repeat, inD
     return;
   }
   if (!answer.found) {
-    add("not_found", `${source} has no record`, `Nothing found for ${who}. Check the name and number first. ${next}`);
+    add("not_found", `${source} has no record`, `Nothing found for ${who}.${answer.detail ? ` ${answer.detail}` : ""} Check the name and number first. ${next}`);
     return;
   }
 

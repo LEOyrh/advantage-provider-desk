@@ -3,7 +3,7 @@
 import { act, createElement, type ComponentProps, type FunctionComponent, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { QuestionForm, SignForm, StepForm, WorkForm } from "@/components/apply-form";
+import { ListForm, QuestionForm, SignForm, StepForm } from "@/components/apply-form";
 import type { StepState } from "@/components/use-checked";
 
 /** The forms of the application in a browser, or something close to one: typing, leaving a box, and pressing buttons. */
@@ -53,7 +53,9 @@ const YOU = [
   { name: "specialty", label: "Specialty", value: "" },
 ];
 const you = () => show(createElement(StepForm, { action, step: "you", today: TODAY, ask: YOU }));
-const work = (jobs = [{ from: "2019-01", to: "present", place: "A clinic" }]) => show(createElement(WorkForm, { action, today: TODAY, jobs }));
+const list = (step: "work" | "sites" | "owners", lists: Partial<ComponentProps<typeof ListForm>["lists"]> = {}, nobody = false) =>
+  show(createElement(ListForm, { action, step, today: TODAY, lists: { jobs: [], sites: [], owners: [], ...lists }, nobody }));
+const work = (jobs = [{ from: "2019-01", to: "present", place: "A clinic" }]) => list("work", { jobs });
 
 describe("a box", () => {
   beforeEach(you);
@@ -169,6 +171,34 @@ describe("a job", () => {
     await act(async () => box("still").click());
     await press("Add this job");
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("an owner", () => {
+  const add = async (name: string, share: string) => {
+    await type("ownerName", name);
+    await type("ownerShare", share);
+    await press("Add this owner");
+  };
+
+  it("is added with a name and a share", async () => {
+    await list("owners");
+    await add("Delia Farrow", "half");
+    expect(sent).toEqual([]);
+    expect(document.querySelector("[data-field=ownerShare] [role=alert]")!.textContent).toBe("Write the share as a number, such as 35.");
+    await add("Delia Farrow", "60%");
+    expect([sent[0].get("ownerName"), sent[0].get("ownerShare")]).toEqual(["Delia Farrow", "60%"]);
+  });
+
+  it("does not have to be there when somebody says that there is none", async () => {
+    await list("owners");
+    await press("Add this owner");
+    expect(sent).toEqual([]);
+    expect(button("Save and continue")).toBeUndefined(); // an empty list says nothing
+    await act(async () => box("noOwners").click());
+    expect(box("ownerName")).toBeNull(); // nothing to fill in once nobody owns it
+    await press("Save and continue");
+    expect(sent[0].get("noOwners")).toBe("yes");
   });
 });
 

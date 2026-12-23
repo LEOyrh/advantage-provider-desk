@@ -21,8 +21,15 @@ const NURSE_PRACTITIONER: Record<string, string> = {
 const FACILITY: Record<string, string> = {
   Hospital: "282N00000X",
   "Home health agency": "251E00000X",
+  "Skilled nursing facility": "314000000X",
+  "Surgery center": "261QA1903X",
+  Hospice: "251G00000X",
   "Dialysis facility": "261QE0700X",
 };
+
+/** What kind of organization a code stands for, or nothing. The first four characters are the kind, and the rest says which sort of it. */
+export const facilityTypeOf = (code: string): string =>
+  Object.keys(FACILITY).find((type) => (type === "Hospital" ? code.startsWith("282N") : FACILITY[type] === code)) ?? "";
 
 /** Empty for a specialty that has no code here yet. A guess would send members to the wrong doctor. */
 export function taxonomyOf(subject: Subject): string[] {

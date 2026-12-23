@@ -16,7 +16,7 @@ state.clock;        // the next deadline
 
 ## A requirement is data
 
-Each of the 24 requirements is one entry in [policy.ts](../../src/domain/policy.ts). The Rules page in the app prints the same list, so what Compliance reads is what the system does.
+Each of the 25 requirements is one entry in [policy.ts](../../src/domain/policy.ts). The Rules page in the app prints the same list, so what Compliance reads is what the system does.
 
 | Field | What it says | For a state license |
 |---|---|---|

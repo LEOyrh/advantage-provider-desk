@@ -114,7 +114,7 @@ function ordinaryAnswer(question: Question): SourceAnswer {
   if (requirementId === "performance") {
     return { found: true, name: subject.name, detail: "Two member complaints since the last review, both about waiting times and both closed. No appeals. Quality measures at or above the plan average." };
   }
-  if (requirementId === "identity") return { found: true, name: subject.name, number: subject.npi, status: "Active" };
+  if (requirementId === "identity" || requirementId === "facility_identity") return { found: true, name: subject.name, number: subject.npi, status: "Active" };
 
   const truth = paperFor(source, requirementId, subject.id, target)?.truth;
   const text = (field: string) => (typeof truth?.[field] === "string" ? (truth[field] as string) : undefined);

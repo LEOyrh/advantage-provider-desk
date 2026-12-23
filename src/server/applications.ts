@@ -3,14 +3,17 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { EMPTY, oneLine, SAMPLE_DOCTORS, STATEMENT, STEPS, couldBeReal, formOf, jobProblems, jobText, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, withJobs, type Answers, type Problem, type StepId } from "@/domain/application";
+import {
+  EMPTY, LISTS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, aboutWhom, couldBeReal, itemProblems, itemText, oneLine, openStep, printed, problemsIn, sameName, sampleAnswers, sampleOrganization,
+  statementFor, tidy, typedReadings, withItems,
+  type Answers, type Applicant, type Item, type ListStep, type Problem, type StepId,
+} from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
-import type { Job } from "@/domain/form";
-import { printForm } from "@/domain/form";
 import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
-import type { Practitioner, SourceAnswer } from "@/domain/types";
-import { askRegistry } from "@/sources/registry";
+import { tidyItem, type Typed } from "@/domain/typed";
+import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain/types";
+import { askRegistry, askRegistryForOrganization } from "@/sources/registry";
 import { checkPassword, emailMark, findAccount, stillSignedIn, writeEvent, type Account, type Desk } from "./accounts";
 import type { Result } from "./commands";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
@@ -64,29 +67,48 @@ async function change(db: Db, accountId: string, today: string, edit: (draft: Dr
       JSON.stringify(after.answers),
       after.registry && JSON.stringify(after.registry),
     ]);
-    await noteProgress(tx, accountId, after.answers, today);
+    // An invitation is always for a person.
+    if (after.answers.applicant === "person") await noteProgress(tx, accountId, after.answers, today);
     return after;
   });
 }
+
+/** Who applies. The answers of the other one are kept, in case somebody picked the wrong one. */
+export const chooseApplicant = (db: Db, accountId: string, applicant: Applicant, now = new Date()): Promise<Draft> =>
+  change(db, accountId, dayIn(now), ({ answers, registry }) => {
+    const next = { ...answers, applicant };
+    return { answers: next, registry: registry?.npi === aboutWhom(next).npi ? registry : null };
+  });
+
+/** The two steps that ask for a number, and whose it has to be. */
+const NUMBER = {
+  npi: { field: "npi", ask: askRegistry, notTheirs: "This number belongs to an organization. Use your own." },
+  number: { field: "orgNpi", ask: askRegistryForOrganization, notTheirs: "This number belongs to a person. An organization has one of its own." },
+} as const;
+const asksNumber = (step: StepId): step is keyof typeof NUMBER => Object.hasOwn(NUMBER, step);
+
+const stepOf = (field: keyof Answers): StepId => STEPS.find((step) => (step.fields as readonly string[]).includes(field))!.id;
 
 /**
  * Saves the answers of one step. An answer with a problem is not saved, so a Social Security number typed into the
  * wrong box never reaches the database.
  */
-export async function saveStep(db: Db, accountId: string, step: StepId, typed: Partial<Record<Exclude<keyof Answers, "jobs">, string>>, now = new Date()): Promise<Saved> {
+export async function saveStep(db: Db, accountId: string, step: StepId, typed: Typed, now = new Date()): Promise<Saved> {
   const today = dayIn(now);
   const { fields } = STEPS.find((s) => s.id === step)!;
-  const given = Object.fromEntries(fields.flatMap((field) => (field !== "jobs" && typeof typed[field] === "string" ? [[field, typed[field]]] : [])));
+  const lists: string[] = Object.values(LISTS).map((list) => list.field);
+  const given = Object.fromEntries(fields.flatMap((field) => (!lists.includes(field) && typeof typed[field as keyof Typed] === "string" ? [[field, typed[field as keyof Typed]]] : [])));
   let registry: RegistryNote | null = null;
   let known: Record<string, string> = {};
-  if (step === "npi" && problemsIn("npi", tidy({ ...EMPTY, ...given }, today), today).length === 0) {
-    const npi = tidy({ ...EMPTY, ...given }, today).npi;
-    if (await alreadySent(db, accountId, npi)) return { ok: false, problems: [{ field: "npi", text: ALREADY_SENT }] };
+  if (asksNumber(step) && problemsIn(step, tidy({ ...EMPTY, ...given }, today), today).length === 0) {
+    const { field, ask, notTheirs } = NUMBER[step];
+    const npi = tidy({ ...EMPTY, ...given }, today)[field];
+    if (await alreadySent(db, accountId, npi)) return { ok: false, problems: [{ field, text: ALREADY_SENT }] };
     // A made-up number is not looked up. A real one is, and only here and nowhere else in this prototype.
     const before = (await loadDraft(db, accountId)).registry;
     const alreadyKnown = before?.npi === npi && before.outcome === "answered";
-    const reply = !couldBeReal(npi) || alreadyKnown ? null : await lookUp(db, accountId, npi);
-    if (reply?.outcome === "organization") return { ok: false, problems: [{ field: "npi", text: "This number belongs to an organization. Use your own." }] };
+    const reply = !couldBeReal(npi) || alreadyKnown || !(await mayLookUp(db, accountId)) ? null : await ask(npi);
+    if (reply?.outcome === "organization" || reply?.outcome === "person") return { ok: false, problems: [{ field, text: notTheirs }] };
     if (alreadyKnown) registry = before;
     if (reply) registry = { npi, askedOn: today, outcome: reply.outcome, answer: reply.outcome === "answered" ? reply.answer : null };
     if (reply?.outcome === "answered" && reply.facts) known = { ...reply.facts };
@@ -97,11 +119,12 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: P
     const next = tidy({ ...draft.answers, ...given }, today);
     problems = problemsIn(step, next, today);
     for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });
-    if (step !== "npi") return { answers: next };
+    if (!asksNumber(step)) return { answers: next };
     // What someone typed or corrected themselves stays, unless it was about another number.
-    const another = draft.answers.npi !== "" && next.npi !== draft.answers.npi;
+    const number = NUMBER[step].field;
+    const another = draft.answers[number] !== "" && next[number] !== draft.answers[number];
     for (const [field, value] of Object.entries(known) as ["name", string][]) {
-      const good = [...problemsIn("you", { ...next, [field]: value }, today), ...problemsIn("place", { ...next, [field]: value }, today)].every((p) => p.field !== field);
+      const good = problemsIn(stepOf(field), { ...next, [field]: value }, today).every((p) => p.field !== field);
       if (value && good && (another || next[field] === "")) next[field] = value;
     }
     return { answers: next, registry: problems.length === 0 ? registry : draft.registry };
@@ -114,41 +137,46 @@ const ALREADY_SENT = "You already sent an application with this NPI number.";
 const alreadySent = async (db: Db, accountId: string, npi: string) =>
   (await db.query("select 1 from credentialing.provider p join credentialing.workspace w on w.id = p.workspace_id where w.account_id = $1 and p.npi = $2", [accountId, npi])).length > 0;
 
-/** Null when this draft has asked too often. Nobody was asked then, so nothing goes on record. */
-async function lookUp(db: Db, accountId: string, npi: string) {
+/** Not when this draft has asked too often. Nobody is asked then, so nothing goes on record. */
+async function mayLookUp(db: Db, accountId: string): Promise<boolean> {
   const [{ lookups }] = await db.query<{ lookups: number }>(
     "insert into credentialing.application_draft (account_id, lookups) values ($1, 1) on conflict (account_id) do update set lookups = application_draft.lookups + 1 returning lookups",
     [accountId],
   );
-  return lookups > MOST.lookups ? null : askRegistry(npi);
+  return lookups <= MOST.lookups;
 }
 
-/** Jobs are added one at a time, newest first, so nobody has to sort them. */
-export async function addJob(db: Db, accountId: string, job: Job, now = new Date()): Promise<Saved> {
+/** Jobs, places and owners are added one at a time. Jobs go newest first, so nobody has to sort them. */
+export async function addTo(db: Db, accountId: string, step: ListStep, item: Item, now = new Date()): Promise<Saved> {
   const today = dayIn(now);
-  const alone = jobProblems(tidy({ ...EMPTY, jobs: [job] }, today).jobs[0], today);
-  if (alone.length > 0) return { ok: false, problems: alone.map((p) => ({ field: "jobs", ...p })) };
+  const { field } = LISTS[step];
+  const alone = itemProblems(step, tidyItem(step, item, today), today);
+  if (alone.length > 0) return { ok: false, problems: alone.map((p) => ({ field, ...p })) };
   let problems: Problem[] = [];
   const after = await change(db, accountId, today, ({ answers }) => {
-    const next = withJobs(answers, [...answers.jobs, job], today);
-    problems = problemsIn("work", next, today).filter((p) => p.field === "jobs");
+    const next = withItems(answers, step, [...answers[field], item], today);
+    problems = problemsIn(step, next, today).filter((p) => p.field === field);
     return { answers: problems.length > 0 ? answers : next };
   });
   return problems.length > 0 ? { ok: false, problems } : { ok: true, next: openStep(after.answers, today) };
 }
 
 /** By what it says and not by its place in the list, which another tab may have changed. */
-export async function removeJob(db: Db, accountId: string, text: string, now = new Date()): Promise<void> {
+export async function removeFrom(db: Db, accountId: string, step: ListStep, text: string, now = new Date()): Promise<void> {
   const today = dayIn(now);
-  await change(db, accountId, today, ({ answers }) => ({ answers: withJobs(answers, answers.jobs.filter((job) => jobText(job) !== text), today) }));
+  await change(db, accountId, today, ({ answers }) => {
+    const items: Item[] = answers[LISTS[step].field];
+    return { answers: withItems(answers, step, items.filter((item) => itemText(step, item) !== text), today) };
+  });
 }
 
-/** Fills in everything for someone who does not exist, so a visitor can see the whole path without typing. */
-export async function fillInSample(db: Db, accountId: string, now = new Date()): Promise<void> {
-  let unused = SAMPLE_DOCTORS[0];
-  for (const doctor of [...SAMPLE_DOCTORS].reverse()) if (!(await alreadySent(db, accountId, doctor.npi))) unused = doctor;
+/** Fills in everything for a doctor or a hospital that does not exist, so a visitor can see the whole path without typing. */
+export async function fillInSample(db: Db, accountId: string, now = new Date(), applicant: Applicant = "person"): Promise<void> {
   const today = dayIn(now);
-  await change(db, accountId, today, () => ({ answers: sampleAnswers(today, unused), registry: null }));
+  const samples = applicant === "organization" ? SAMPLE_ORGANIZATIONS.map(sampleOrganization) : SAMPLE_DOCTORS.map((doctor) => sampleAnswers(today, doctor));
+  let unused = samples[0];
+  for (const sample of samples.toReversed()) if (!(await alreadySent(db, accountId, aboutWhom(sample).npi))) unused = sample;
+  await change(db, accountId, today, () => ({ answers: unused, registry: null }));
 }
 
 /**
@@ -164,6 +192,7 @@ export async function startInvited(db: Db, accountId: string, code: string | und
   const { npi } = (await loadDraft(db, accountId)).answers;
   if (npi !== "" && npi !== letter.npi) return no(`You have started an application with another NPI number, ${npi}. Send that one first, or change its number to the one on your invitation.`);
   if (!(await takeUp(db, code, accountId, today))) return no("Someone else has used this invitation. Ask the person who sent it for a new link.");
+  await chooseApplicant(db, accountId, "person", now);
   const saved = await saveStep(db, accountId, "npi", { npi: letter.npi }, now);
   if (!saved.ok) return no(saved.problems[0].text);
   const { answers } = await change(db, accountId, today, (draft) => {
@@ -175,7 +204,7 @@ export async function startInvited(db: Db, accountId: string, code: string | und
 }
 
 /** A mark of what the applicant has in front of them. If an answer or the wording changes in the meantime, it no longer fits. */
-export const shownMark = (answers: Answers) => sha256([STATEMENT, answers, printForm(formOf(answers, null))]);
+export const shownMark = (answers: Answers) => sha256([statementFor(answers), answers, printed(answers, null)]);
 
 export interface Signing {
   typedName: string;
@@ -198,7 +227,8 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
     if (open) return `One question is still open: ${STEPS.find((s) => s.id === open)!.title}.`;
     if (shownMark(draft.answers) !== input.shown) return "Your answers changed after this page was opened. Look them over again.";
     if (!input.agreed) return "Tick the box first. It says that you agree to sign here.";
-    if (!sameName(typedName, draft.answers.name)) return `Type your name as it is on the application: ${draft.answers.name}.`;
+    const { signer } = aboutWhom(draft.answers);
+    if (!sameName(typedName, signer)) return `Type your name as it is on the application: ${signer}.`;
     return null;
   };
   const before = refused(await loadDraft(desk.db, account.id));
@@ -217,19 +247,31 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
     const [{ sent }] = await tx.query<{ sent: number }>("select count(*)::int as sent from credentialing.signed_application where account_id = $1", [account.id]);
     if (sent >= MOST.applications) return { ok: false, error: `One account can send ${MOST.applications} applications here, and you have.` };
     const ws = await deskOf(tx, account.id);
-    if (await alreadySent(tx, account.id, draft.answers.npi)) return { ok: false, error: ALREADY_SENT };
+    const { npi } = aboutWhom(draft.answers);
+    if (await alreadySent(tx, account.id, npi)) return { ok: false, error: ALREADY_SENT };
     const caseId = await receive(tx, ws, account, draft, typedName, desk.addressMark, now);
     await tx.query("delete from credentialing.application_draft where account_id = $1", [account.id]);
-    await noteSent(tx, account.id, draft.answers.npi, today);
+    await noteSent(tx, account.id, npi, today);
     return { ok: true, caseId };
   });
 }
 
-/** Puts a signed application on the desk: who it is about, the form, what it says, and what the registry said. */
-async function receive(tx: Db, ws: string, account: Account, { answers, registry }: Draft, typedName: string, addressMark: string | null, now: Date): Promise<string> {
-  const today = dayIn(now);
-  const key = `application-${randomUUID().slice(0, 8)}`;
-  const subject: Practitioner = {
+/** Whom the file is about, from what they answered. */
+function subjectOf(key: string, answers: Answers): Subject {
+  if (answers.applicant === "organization") {
+    const organization: Organization = {
+      kind: "organization",
+      id: key,
+      name: answers.orgName,
+      npi: answers.orgNpi,
+      facilityType: answers.orgType,
+      locations: answers.sites.map((site, i) => ({ id: `${key}-place-${i + 1}`, name: site.name, city: site.city, state: "OK", tribalProgram: false, employed: false })),
+      owners: answers.owners.map((owner, i) => ({ id: `${key}-owner-${i + 1}`, name: owner.name, share: Number(owner.share) })),
+      staff: [], // the roster comes later, from the coordinator
+    };
+    return organization;
+  }
+  const practitioner: Practitioner = {
     kind: "practitioner",
     id: key,
     name: answers.name,
@@ -240,13 +282,25 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
     specialty: answers.specialty,
     locations: [{ id: `${key}-place`, name: answers.clinic, city: answers.city, state: "OK", tribalProgram: answers.tribal === "yes", employed: answers.employed === "yes" }],
   };
+  return practitioner;
+}
+
+/** Puts a signed application on the desk: who it is about, the form, what it says, and what the registry said. */
+async function receive(tx: Db, ws: string, account: Account, { answers, registry }: Draft, typedName: string, addressMark: string | null, now: Date): Promise<string> {
+  const today = dayIn(now);
+  const key = `application-${randomUUID().slice(0, 8)}`;
+  const subject = subjectOf(key, answers);
+  const organization = subject.kind === "organization";
+  const { npi, signer } = aboutWhom(answers);
   await insert(tx, "provider", [rows.providerRow(ws, subject)]);
   await insert(tx, "location", rows.locationRows(ws, subject));
   await insert(tx, "provider_location", rows.providerLocationRows(ws, subject));
-  await insert(tx, "credential_case", [rows.caseRow(ws, { id: key, reason: "initial", receivedOn: today, assignedTo: "nora", subject })]);
-  await insert(tx, "person", [rows.personRow(ws, { id: key, name: answers.name, role: "applicant", caseId: key })]);
+  await insert(tx, "owner", rows.ownerRows(ws, subject));
+  await insert(tx, "credential_case", [rows.caseRow(ws, { id: key, reason: "initial", receivedOn: today, assignedTo: organization ? "ike" : "nora", subject })]);
+  await insert(tx, "person", [rows.personRow(ws, { id: key, name: signer, role: "applicant", caseId: key })]);
 
-  const document = { id: `${key}-form`, kind: "application" as const, title: "Application", target: null, body: printForm(formOf(answers, today)), receivedOn: today, requestId: null };
+  const form = organization ? { kind: "ownership" as const, title: "Facility application and owners" } : { kind: "application" as const, title: "Application" };
+  const document = { id: `${key}-form`, ...form, target: null, body: printed(answers, today), receivedOn: today, requestId: null };
   await insert(tx, "document", [rows.documentRow(ws, key, document)]);
   // They typed it, so no AI has to read it. It still has to be on the page, like any other reading.
   const readings = typedReadings(answers, today).map((reading, i) => ({
@@ -260,16 +314,17 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, key, reading)));
 
   const at = now.toISOString();
-  const events: rows.AuditEntry[] = [{ at, actor: key, action: "received", caseId: key, summary: "Signed the application and sent it.", detail: { document: document.id, statement: STATEMENT.version } }];
-  if (registry?.npi === answers.npi) {
-    const check = { id: randomUUID(), requirementId: "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
+  const statement = statementFor(answers);
+  const events: rows.AuditEntry[] = [{ at, actor: key, action: "received", caseId: key, summary: "Signed the application and sent it.", detail: { document: document.id, statement: statement.version } }];
+  if (registry?.npi === npi) {
+    const check = { id: randomUUID(), requirementId: organization ? "facility_identity" : "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
     await insert(tx, "source_check", [rows.checkRow(ws, key, check)]);
     events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Asked the NPI registry about this number on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "No answer." : "It answered."}`, detail: { check: check.id } });
   }
   await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
   await tellNews(tx, ws, key, null, now);
 
-  const signed = { accountId: account.id, typedName, statementVersion: STATEMENT.version, statement: `${STATEMENT.says} ${STATEMENT.agrees}`, answers, document: document.body, signedAt: at, addressMark };
+  const signed = { accountId: account.id, typedName, statementVersion: statement.version, statement: `${statement.says} ${statement.agrees}`, answers, document: document.body, signedAt: at, addressMark };
   await insert(tx, "signed_application", [
     {
       workspace_id: ws,
@@ -291,6 +346,9 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
 export interface SignedApplication {
   workspaceId: string;
   caseId: string;
+  /** Whom it is about. For a clinician that is the person who signed. */
+  about: string;
+  organization: boolean;
   typedName: string;
   statement: string;
   document: string;
@@ -313,6 +371,8 @@ export async function loadSigned(db: Db, accountId: string): Promise<SignedAppli
     workspaceId,
     caseId,
     hash,
+    about: aboutWhom({ ...EMPTY, ...signed.answers }).name,
+    organization: signed.answers.applicant === "organization",
     typedName: signed.typedName,
     statement: signed.statement,
     document: signed.document,

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { beforeAll, beforeEach, expect, vi } from "vitest";
 import { loadFiles, loadPeople } from "@/db/load";
+import { aboutWhom, type Applicant } from "@/domain/application";
 import { fillInSample, loadDraft, loadSigned, saveStep, shownMark, sign } from "@/server/applications";
 import { PASSWORD, openSite } from "./accounts";
 
@@ -24,6 +25,14 @@ export const person = (change: Record<string, unknown> = {}) =>
         ...change,
       },
     ],
+  });
+
+export const organization = (change: Record<string, unknown> = {}) =>
+  person({
+    enumeration_type: "NPI-2",
+    basic: { organization_name: "RED BED PLAINS HOSPITAL LLC", status: "A" },
+    taxonomies: [{ code: "282N00000X", desc: "General Acute Care Hospital", primary: true }],
+    ...change,
   });
 
 export const here = {
@@ -70,15 +79,15 @@ export async function someone() {
     save: (step: Parameters<typeof saveStep>[2], typed: Parameters<typeof saveStep>[3]) => saveStep(here.site.db, id, step, typed, NOW),
     sign: async (change: Partial<Parameters<typeof sign>[1]> = {}) => {
       const answers = await draft();
-      return sign(visitor.desk(), { typedName: answers.name, password: PASSWORD, agreed: true, shown: shownMark(answers), ...change }, NOW);
+      return sign(visitor.desk(), { typedName: aboutWhom(answers).signer, password: PASSWORD, agreed: true, shown: shownMark(answers), ...change }, NOW);
     },
     signed: () => loadSigned(here.site.db, id),
   };
 }
-/** Someone who used the made-up doctor and signed. */
-export async function applicant() {
+/** Someone who used the made-up doctor, or the made-up hospital, and signed. */
+export async function applicant(which: Applicant = "person") {
   const dana = await someone();
-  await fillInSample(here.site.db, dana.id, NOW);
+  await fillInSample(here.site.db, dana.id, NOW, which);
   const result = await dana.sign();
   if (!result.ok) throw new Error(result.error);
   const [{ workspaceId }] = await dana.signed();

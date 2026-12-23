@@ -180,9 +180,12 @@ describe("an owner the profile did not have", () => {
     const body = (await load("redbud")).file.documents.find((d) => d.kind === "ownership")!.body.replace("2. Victor Stroud, 35%", "2. Victor Stroud, 5%\n  3. Harold Quill, 30%");
     await db.query("insert into credentialing.document (workspace_id, id, case_id, kind, title, body, received_on) values ($1, 'new-form', 'redbud', 'ownership', 'Facility application and owners', $2, $3::date)", [ws, body, DEMO_DATE]);
     const read = (field: string, value: string, quote: string) =>
-      db.query("insert into credentialing.reading (workspace_id, id, case_id, document_id, field, value, quote, read_by, reader, grounded) values ($1, $2, 'redbud', 'new-form', $3, $4, $5, 'ai', 'test', true)", [ws, value, field, value, quote]);
+      db.query("insert into credentialing.reading (workspace_id, id, case_id, document_id, field, value, quote, read_by, reader, grounded) values ($1, $2, 'redbud', 'new-form', $3, $4, $5, 'ai', 'test', true)", [ws, `${field} ${value}`, field, value, quote]);
     await read("legal_name", "Redbud Trail Home Health", "Redbud Trail Home Health");
+    await read("npi", "1990000086", "National Provider Identifier: 1990000086");
     await read("attestation_date", "2026-11-19", "Date signed: November 19, 2026");
+    await read("agency_action", "no", "or the end of an agreement?  No");
+    await read("barred_people", "no", "barred from a federal health program?  No");
     for (const owner of ["Carol Winslow, 65%", "Victor Stroud, 5%", "Harold Quill, 30%"]) await read("owner", owner, owner);
 
     ok(await cmd.runChecks(as("ike"), "redbud", null));

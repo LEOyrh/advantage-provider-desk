@@ -1,18 +1,27 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addMonths, isDate, monthName } from "./dates";
+import { NOBODY } from "./fields";
 import { findGaps, type Gap } from "./gaps";
-import { QUESTIONS, answerLine, dateLine, jobLine, nameLine, npiLine, type Form, type Job } from "./form";
-import { PLAN } from "./policy";
+import {
+  FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, answerLine, dateLine, facilityAnswerLine, jobLine, legalNameLine, nameLine, npiLine, ownerLine, printFacilityForm, printForm, siteLine,
+  type FacilityForm, type Form, type Job, type Owned, type Site,
+} from "./form";
+import { FACILITY_TYPES, PLAN } from "./policy";
 import { hasSsn } from "./ssn";
 
 /**
  * The application as a list of questions: what is asked, what a good answer looks like, and what is still open. The
  * page shows one step at a time, and signing asks the same rules again, so nothing depends on the page having asked.
+ *
+ * One clinician and one organization fill in different parts. Both sets of answers are kept, so somebody who picked the
+ * wrong one can go back without losing anything. Only the answers of the one who applies are checked and sent.
  */
 
 export type YesNo = "yes" | "no";
+export type Applicant = "person" | "organization";
 
 export interface Answers {
+  applicant: Applicant;
   npi: string;
   name: string;
   /** Another name they have worked under. Boards keep the old one. */
@@ -39,9 +48,23 @@ export interface Answers {
   limitsNote: string;
   drugs: string;
   drugsNote: string;
+  orgNpi: string;
+  orgName: string;
+  orgType: string;
+  sites: Site[];
+  owners: Owned[];
+  /** "yes" once somebody says so. Leaving the list empty says nothing. */
+  noOwners: string;
+  officer: string;
+  officerTitle: string;
+  agencyAction: string;
+  agencyActionNote: string;
+  barred: string;
+  barredNote: string;
 }
 
 export const EMPTY: Answers = {
+  applicant: "person",
   npi: "",
   name: "",
   otherName: "",
@@ -66,11 +89,29 @@ export const EMPTY: Answers = {
   limitsNote: "",
   drugs: "",
   drugsNote: "",
+  orgNpi: "",
+  orgName: "",
+  orgType: "",
+  sites: [],
+  owners: [],
+  noOwners: "",
+  officer: "",
+  officerTitle: "",
+  agencyAction: "",
+  agencyActionNote: "",
+  barred: "",
+  barredNote: "",
 };
 
 export const PROFESSIONS = { MD: "Doctor of medicine (MD)", DO: "Doctor of osteopathic medicine (DO)", NP: "Nurse practitioner (NP)" } as const;
 
-export const STEPS = [
+interface Step {
+  id: string;
+  title: string;
+  fields: readonly (keyof Answers)[];
+}
+
+export const PERSON_STEPS = [
   { id: "npi", title: "Your NPI number", fields: ["npi"] },
   { id: "you", title: "About you", fields: ["name", "otherName", "birthDate", "profession", "specialty"] },
   { id: "place", title: "Where you see patients", fields: ["clinic", "city", "employed", "tribal"] },
@@ -82,27 +123,67 @@ export const STEPS = [
   { id: "felony", title: "Felony convictions", fields: ["felony", "felonyNote"] },
   { id: "limits", title: "Doing the work safely", fields: ["limits", "limitsNote"] },
   { id: "drugs", title: "Illegal drugs", fields: ["drugs", "drugsNote"] },
-] as const satisfies readonly { id: string; title: string; fields: readonly (keyof Answers)[] }[];
+] as const satisfies readonly Step[];
+
+/**
+ * An organization is not asked what its papers show, such as the number of its license or who accredited it. It would
+ * be one more thing to type and one more thing that can differ. The papers are asked for once the form is in.
+ */
+export const ORGANIZATION_STEPS = [
+  { id: "number", title: "Its NPI number", fields: ["orgNpi"] },
+  { id: "organization", title: "What it is", fields: ["orgName", "orgType"] },
+  { id: "sites", title: "Where it sees members", fields: ["sites"] },
+  { id: "owners", title: "Owners", fields: ["owners", "noOwners"] },
+  { id: "officer", title: "Who signs", fields: ["officer", "officerTitle"] },
+  { id: "agencies", title: "Agencies and accreditors", fields: ["agencyAction", "agencyActionNote"] },
+  { id: "barred", title: "Convictions and bans", fields: ["barred", "barredNote"] },
+] as const satisfies readonly Step[];
+
+export const STEPS = [...PERSON_STEPS, ...ORGANIZATION_STEPS];
 
 /** The parts under the headings people think in. */
-export const CHAPTERS = [
-  { title: "You", steps: ["npi", "you", "place"] },
-  { title: "Your work", steps: ["work", "board", "controlled"] },
-  { title: "Your record", steps: ["discipline", "privileges", "felony", "limits", "drugs"] },
-] as const satisfies readonly { title: string; steps: readonly StepId[] }[];
+const CHAPTERS = {
+  person: [
+    { title: "You", steps: ["npi", "you", "place"] },
+    { title: "Your work", steps: ["work", "board", "controlled"] },
+    { title: "Your record", steps: ["discipline", "privileges", "felony", "limits", "drugs"] },
+  ],
+  organization: [
+    { title: "The organization", steps: ["number", "organization", "sites"] },
+    { title: "Who is behind it", steps: ["owners", "officer"] },
+    { title: "Its record", steps: ["agencies", "barred"] },
+  ],
+} as const satisfies Record<Applicant, readonly { title: string; steps: readonly StepId[] }[]>;
 
 export type StepId = (typeof STEPS)[number]["id"];
 export const isStep = (id: string): id is StepId => STEPS.some((step) => step.id === id);
 
+type Who = Pick<Answers, "applicant">;
+export const stepsFor = ({ applicant }: Who) => (applicant === "organization" ? ORGANIZATION_STEPS : PERSON_STEPS);
+export const chaptersFor = ({ applicant }: Who) => CHAPTERS[applicant];
+
+/** The answers that are a list. Something is added to one at a time, and these are the boxes for it. */
+export const LISTS = {
+  work: { field: "jobs", boxes: ["place", "from", "to"] },
+  sites: { field: "sites", boxes: ["siteName", "siteCity"] },
+  owners: { field: "owners", boxes: ["ownerName", "ownerShare"] },
+} as const;
+export type ListStep = keyof typeof LISTS;
+export type ListField = (typeof LISTS)[ListStep]["field"];
+export type Box = (typeof LISTS)[ListStep]["boxes"][number];
+export type Item = Job | Site | Owned;
+export const isListStep = (step: string): step is ListStep => Object.hasOwn(LISTS, step);
+
 export interface Problem {
   field: keyof Answers;
-  /** Which box of a job it is about. */
-  part?: JobPart;
+  /** Which box it is about, for something that is added to a list. */
+  part?: Box;
   text: string;
 }
-export type JobPart = keyof Job;
 
-export const MOST_JOBS = 20;
+/** Twenty owners of 5% are all there can be. */
+export const MOST = 20;
+export const OWNER_FROM = 5;
 const EARLIEST_JOB = "1950-01";
 const LONGEST = { line: 120, note: 1000 };
 
@@ -138,7 +219,7 @@ const isMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 export const jobText = (job: Job) => `${job.from} to ${job.to} at ${job.place.trim()}`;
 
 /** Everything that is wrong with one job, each with the box it is about. */
-export function jobProblems(job: Job, today: string): { part: JobPart; text: string }[] {
+export function jobProblems(job: Job, today: string): { part: Box; text: string }[] {
   const month = today.slice(0, 7);
   const ended = job.to !== "present";
   const place = line(job.place, "Write where you worked.");
@@ -158,8 +239,35 @@ export function jobProblems(job: Job, today: string): { part: JobPart; text: str
         : isMonth(job.from) && job.to < job.from
           ? "It ends before it starts."
           : null;
-  return ([["place", place], ["from", from], ["to", to]] as const).flatMap(([part, text]) => (text ? [{ part, text }] : []));
+  return wrongIn([["place", place], ["from", from], ["to", to]]);
 }
+
+const wrongIn = (boxes: [part: Box, text: string | null][]) => boxes.flatMap(([part, text]) => (text ? [{ part, text }] : []));
+
+const siteProblems = (site: Site) => wrongIn([["siteName", line(site.name, "Write what this place is called.")], ["siteCity", line(site.city, "Write the city.")]]);
+
+const shareProblem = (share: string) =>
+  !/^\d{1,3}(\.\d{1,2})?$/.test(share)
+    ? "Write the share as a number, such as 35."
+    : Number(share) > 100
+      ? "Nobody can own more than 100%."
+      : Number(share) < OWNER_FROM
+        ? `Leave out anyone with less than ${OWNER_FROM}%.`
+        : null;
+/** What the owners have together. Someone can own part of it through a company that is on the list too, so it can be more than 100. */
+export const sharesOf = (owners: Owned[]) => Math.round(owners.reduce((sum, owner) => sum + Number(owner.share), 0) * 100) / 100;
+const ownerProblems = (owner: Owned) => wrongIn([["ownerName", line(owner.name, "Write the name of the person or company.")], ["ownerShare", shareProblem(owner.share)]]);
+
+/** Everything that is wrong with one thing before it goes on its list. */
+export const itemProblems = (step: ListStep, item: Item, today: string) =>
+  step === "work" ? jobProblems(item as Job, today) : step === "sites" ? siteProblems(item as Site) : ownerProblems(item as Owned);
+
+/** One thing on a list in words. Taking it off again goes by these. */
+export const itemText = (step: ListStep, item: Item) => (step === "work" ? jobText(item as Job) : step === "sites" ? siteLine(item as Site) : ownerLine(item as Owned));
+
+/** The same answers with another list. */
+export const withItems = (answers: Answers, step: ListStep, items: Item[], today: string): Answers =>
+  step === "work" ? withJobs(answers, items as Job[], today) : tidy({ ...answers, [LISTS[step].field]: items }, today);
 
 /** The gaps an applicant is asked about. The same rule decides later whether the file has any. */
 export function gapsIn(jobs: Job[], today: string): Gap[] {
@@ -176,10 +284,43 @@ export function withJobs(answers: Answers, jobs: Job[], today: string): Answers 
   return gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today)) ? next : { ...next, gapNote: "" };
 }
 
+const npiProblem = (npi: string) => (/^\d{10}$/.test(npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(npi) ? ` This has ${npi.length}.` : ""}`);
+
+/** What is wrong with a whole list, one thing at a time. */
+function listProblem(step: ListStep, a: Answers, today: string, what: string, empty: string): string | null {
+  const items: Item[] = a[LISTS[step].field];
+  if (items.length === 0) return empty;
+  if (items.length > MOST) return `List at most ${MOST}.`;
+  const wrong = items.map((item, i) => [i + 1, itemProblems(step, item, today)[0]] as const).find(([, problem]) => problem);
+  return wrong ? `${what} ${wrong[0]}: ${wrong[1].text}` : null;
+}
+
 function check(field: keyof Answers, a: Answers, today: string): string | null {
   switch (field) {
+    case "applicant":
+      return null;
     case "npi":
-      return /^\d{10}$/.test(a.npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(a.npi) ? ` This has ${a.npi.length}.` : ""}`;
+    case "orgNpi":
+      return npiProblem(a[field]);
+    case "orgName":
+      return line(a.orgName, "Write the legal name, as it is on the license.");
+    case "orgType":
+      return Object.hasOwn(FACILITY_TYPES, a.orgType) ? null : "Choose what it is.";
+    case "sites":
+      return listProblem("sites", a, today, "Place", "Add at least one place where members are seen.") ?? twice(a.sites.map(siteLine));
+    case "owners":
+      if (a.owners.length === 0 && a.noOwners === "yes") return null;
+      return listProblem("owners", a, today, "Owner", `Add everyone who owns ${OWNER_FROM}% or more, or tick that nobody does.`) ?? twice(a.owners.map((owner) => owner.name));
+    case "noOwners":
+      return null; // asked together with the list
+    case "officer":
+      return line(a.officer, "Write the name of the person who signs.");
+    case "officerTitle":
+      return line(a.officerTitle, "Write what they do there, such as administrator.");
+    case "agencyActionNote":
+      return a.agencyAction === "yes" ? note(a.agencyActionNote, "Say in a sentence what happened, when, and which agency it was.") : null;
+    case "barredNote":
+      return a.barred === "yes" ? note(a.barredNote, "Say in a sentence who it was, for what, and when.") : null;
     case "name":
       return line(a.name, "Write your full legal name.");
     case "otherName":
@@ -196,12 +337,8 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
       return line(a.clinic, "Write the name of the clinic.");
     case "city":
       return line(a.city, "Write the city.");
-    case "jobs": {
-      if (a.jobs.length === 0) return `Add at least one job from the last ${PLAN.workHistoryYears} years.`;
-      if (a.jobs.length > MOST_JOBS) return `List at most ${MOST_JOBS} jobs.`;
-      const wrong = a.jobs.map((job, i) => [i + 1, jobProblems(job, today)[0]] as const).find(([, problem]) => problem);
-      return wrong ? `Job ${wrong[0]}: ${wrong[1].text}` : null;
-    }
+    case "jobs":
+      return listProblem("work", a, today, "Job", `Add at least one job from the last ${PLAN.workHistoryYears} years.`);
     case "gapNote": {
       if (a.jobs.length === 0 || check("jobs", a, today)) return null; // one thing at a time
       const gaps = gapsIn(a.jobs, today);
@@ -232,11 +369,23 @@ export const problemsIn = (step: StepId, answers: Answers, today: string): Probl
 export const isDone = (step: StepId, answers: Answers, today: string) => problemsIn(step, answers, today).length === 0;
 
 /** What someone agrees to when they sign. Changing a word makes a new version. The plan's counsel has the last say on it. */
-export const STATEMENT = {
+export interface Statement {
+  version: string;
+  says: string;
+  agrees: string;
+}
+export const STATEMENT: Statement = {
   version: "2026-12-22",
   says: "I state that everything in this application is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask licensing boards, schools, insurers and other sources about what I wrote.",
   agrees: "I agree to sign on this screen instead of on paper. My typed name counts as my signature.",
-} as const;
+};
+/** For someone who signs for an organization. */
+export const ORGANIZATION_STATEMENT: Statement = {
+  version: "organization-2026-12-23",
+  says: "I may sign for this organization. I state that everything in this application is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask licensing agencies, Medicare, accreditors, insurers and other sources about what I wrote, and look up everyone I named on the federal exclusion list.",
+  agrees: STATEMENT.agrees,
+};
+export const statementFor = ({ applicant }: Who): Statement => (applicant === "organization" ? ORGANIZATION_STATEMENT : STATEMENT);
 
 /** Without the characters that show nothing. Nobody can check or sign what they cannot see. */
 const visible = (text: string) => text.replace(/[\p{Cf}\p{DI}\u2800]/gu, "");
@@ -249,6 +398,11 @@ const TITLES = new RegExp(`,\\s*${TITLE}(?:[\\s,-]+${TITLE})*$`);
 /** A title after a comma, accents, case and punctuation do not make it another name. Anything else does. */
 const plainName = (name: string) =>
   visible(name).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(TITLES, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** The first name that is there twice, in any spelling. */
+function twice(names: string[]): string | null {
+  const again = names.find((name, i) => names.slice(0, i).some((before) => plainName(before) === plainName(name)));
+  return again ? `${again} is there twice.` : null;
+}
 /** What people write names with. A name on the form that has something else in it can be typed exactly as it is. */
 const NAME = /^[\p{L}\p{M}\p{Pd} .,'\u2018\u2019()]{1,120}$/u;
 export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && plainName(typed) !== "" && plainName(typed) === plainName(name);
@@ -259,9 +413,12 @@ export const sameName = (typed: string, name: string) => (typed === name || NAME
  */
 export function tidy(answers: Answers, today: string): Answers {
   const tidied = { ...answers, jobs: answers.jobs.map((job) => ({ ...job, place: spaced(job.place) })).sort((a, b) => `${b.to}${b.from}`.localeCompare(`${a.to}${a.from}`)) };
-  for (const field of ["npi", "name", "otherName", "specialty", "clinic", "city"] as const) tidied[field] = spaced(answers[field]);
-  tidied.npi = tidied.npi.replace(/[\s-]/g, "");
-  for (const field of ["discipline", "privileges", "felony", "limits", "drugs"] as const) {
+  for (const field of ["npi", "name", "otherName", "specialty", "clinic", "city", "orgNpi", "orgName", "officer", "officerTitle"] as const) tidied[field] = spaced(answers[field]);
+  for (const field of ["npi", "orgNpi"] as const) tidied[field] = tidied[field].replace(/[\s-]/g, "");
+  tidied.sites = answers.sites.map((site) => ({ name: spaced(site.name), city: spaced(site.city) }));
+  tidied.owners = answers.owners.map((owner) => ({ name: spaced(owner.name), share: spaced(owner.share).replace(/\s*%$/, "") }));
+  tidied.noOwners = tidied.owners.length === 0 && answers.noOwners === "yes" ? "yes" : "";
+  for (const field of ["discipline", "privileges", "felony", "limits", "drugs", "agencyAction", "barred"] as const) {
     tidied[`${field}Note`] = answers[field] === "yes" ? oneLine(answers[`${field}Note`]) : "";
   }
   tidied.gapNote = check("jobs", tidied, today) === null && gapsIn(tidied.jobs, today).length > 0 ? oneLine(answers.gapNote) : "";
@@ -294,8 +451,41 @@ export function formOf(a: Answers, signedOn: string | null): Form {
   };
 }
 
+export function facilityFormOf(a: Answers, signedOn: string | null): FacilityForm {
+  const yes: FacilityForm["yes"] = {};
+  for (const { answer } of FACILITY_QUESTIONS) if (a[answer] === "yes") yes[answer] = a[`${answer}Note`];
+  return {
+    name: a.orgName,
+    npi: a.orgNpi,
+    type: FACILITY_TYPES[a.orgType] ?? "",
+    sites: a.sites,
+    owners: a.owners,
+    yes,
+    officer: [a.officer, a.officerTitle].filter(Boolean).join(", "),
+    statement: `${ORGANIZATION_STATEMENT.says} ${ORGANIZATION_STATEMENT.agrees}`,
+    copy: "Filled in on screen. A prototype, not a real plan.",
+    signedOn,
+  };
+}
+
+/** The form of whoever applies, in the words that get signed. */
+export const printed = (a: Answers, signedOn: string | null): string => (a.applicant === "organization" ? printFacilityForm(facilityFormOf(a, signedOn)) : printForm(formOf(a, signedOn)));
+
+/** Who applies, under which number, and whose name has to be under it. For a clinician all of that is one person. */
+export const aboutWhom = (a: Answers) => (a.applicant === "organization" ? { name: a.orgName, npi: a.orgNpi, signer: a.officer } : { name: a.name, npi: a.npi, signer: a.name });
+
 /** Each typed answer, next to the words on the form that show it. The same shape as what AI copies from a paper. */
 export function typedReadings(a: Answers, signedOn: string): { field: string; value: string; quote: string }[] {
+  if (a.applicant === "organization") {
+    const { yes } = facilityFormOf(a, signedOn);
+    return [
+      { field: "legal_name", value: a.orgName, quote: legalNameLine(a.orgName) },
+      { field: "npi", value: a.orgNpi, quote: npiLine(a.orgNpi) },
+      { field: "attestation_date", value: signedOn, quote: dateLine(signedOn) },
+      ...FACILITY_QUESTIONS.map(({ answer, field }) => ({ field, value: a[answer], quote: facilityAnswerLine(answer, yes) })),
+      ...(a.owners.length > 0 ? a.owners.map((owner) => ({ field: "owner", value: ownerLine(owner), quote: ownerLine(owner) })) : [{ field: "owner", value: NOBODY, quote: NOBODY_OWNS }]),
+    ];
+  }
   const { yes } = formOf(a, signedOn);
   return [
     { field: "full_name", value: a.name, quote: nameLine(a.name) },
@@ -343,5 +533,33 @@ export function sampleAnswers(today: string, doctor = SAMPLE_DOCTORS[0]): Answer
   };
 }
 
+/** Two that do not exist. The first has something in its record for the plan to look at, and no single owner. */
+export const SAMPLE_ORGANIZATIONS: Partial<Answers>[] = [
+  {
+    orgNpi: "1990000359",
+    orgName: "Wren Hollow Community Hospital",
+    orgType: "Hospital",
+    sites: [{ name: "Wren Hollow main hospital", city: "Shawnee" }, { name: "Wren Hollow outpatient surgery", city: "Tecumseh" }],
+    noOwners: "yes",
+    officer: "Marian Oakes",
+    officerTitle: "Chief Executive Officer",
+    agencyAction: "yes",
+    agencyActionNote: "In March 2024 the State Department of Health fined us $1,500 for late fire drills. We passed the next inspection in June 2024.",
+    barred: "no",
+  },
+  {
+    orgNpi: "1990000367",
+    orgName: "Ashgrove Home Health",
+    orgType: "Home health agency",
+    sites: [{ name: "Ashgrove Home Health", city: "Ponca City" }],
+    owners: [{ name: "Delia Farrow", share: "60" }, { name: "Prairie Lantern Holdings LLC", share: "40" }],
+    officer: "Delia Farrow",
+    officerTitle: "Administrator",
+    agencyAction: "no",
+    barred: "no",
+  },
+];
+export const sampleOrganization = (which = SAMPLE_ORGANIZATIONS[0]): Answers => ({ ...EMPTY, ...which, applicant: "organization" });
+
 /** Where to go on, or null when every question that applies has a good answer and the application can be signed. */
-export const openStep = (answers: Answers, today: string): StepId | null => STEPS.find((step) => !isDone(step.id, answers, today))?.id ?? null;
+export const openStep = (answers: Answers, today: string): StepId | null => stepsFor(answers).find((step) => !isDone(step.id, answers, today))?.id ?? null;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { loadAudit, loadFiles } from "@/db/load";
 import { EMPTY, jobText } from "@/domain/application";
-import { MOST, addJob, fillInSample, loadDraft, removeJob, saveStep } from "@/server/applications";
+import { MOST, addTo, fillInSample, loadDraft, removeFrom, saveStep } from "@/server/applications";
 import { NOW, REAL, TODAY, here, openForApplicants, person, someone, sql } from "./support/applicants";
 
 /** The guided application against a real database, until it is signed: saving, and the NPI registry. */
@@ -36,19 +36,19 @@ describe("saving", () => {
     const dana = await someone();
     const old = { from: "2018-01", to: "2022-01", place: "An older clinic" };
     const now = { from: "2022-02", to: "present", place: "A clinic" };
-    await addJob(here.site.db, dana.id, old, NOW);
-    await addJob(here.site.db, dana.id, now, NOW);
+    await addTo(here.site.db, dana.id, "work", old, NOW);
+    await addTo(here.site.db, dana.id, "work", now, NOW);
     expect((await dana.draft()).jobs).toEqual([now, old]);
-    expect(await addJob(here.site.db, dana.id, { ...now, from: "" }, NOW)).toEqual({ ok: false, problems: [{ field: "jobs", part: "from", text: "Choose the month and write the year it started." }] });
-    expect(await addJob(here.site.db, dana.id, { ...now, place: "Clinic 123-45-6789" }, NOW)).toMatchObject({ ok: false });
-    await removeJob(here.site.db, dana.id, jobText(old), NOW);
+    expect(await addTo(here.site.db, dana.id, "work", { ...now, from: "" }, NOW)).toEqual({ ok: false, problems: [{ field: "jobs", part: "from", text: "Choose the month and write the year it started." }] });
+    expect(await addTo(here.site.db, dana.id, "work", { ...now, place: "Clinic 123-45-6789" }, NOW)).toMatchObject({ ok: false });
+    await removeFrom(here.site.db, dana.id, "work", jobText(old), NOW);
     expect((await dana.draft()).jobs).toEqual([now]);
   });
 
   it("takes no list of jobs from a field on a form, where nobody has looked at one", async () => {
     const dana = await someone();
     const job = { from: "2022-02", to: "present", place: "A clinic" };
-    await addJob(here.site.db, dana.id, job, NOW);
+    await addTo(here.site.db, dana.id, "work", job, NOW);
     for (const jobs of ["none", [{ ...job, place: "Clinic 123-45-6789" }]]) expect(await dana.save("work", { jobs, gapNote: "" } as never)).toMatchObject({ ok: true });
     expect((await dana.draft()).jobs).toEqual([job]);
   });

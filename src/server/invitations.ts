@@ -61,7 +61,7 @@ async function lookUp(ctx: Context, npi: string): Promise<No | { ok: true; npi: 
   if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;
   const reply = await askRegistry(npi);
   if (reply.outcome === "down") return NO_ANSWER;
-  if (reply.outcome === "organization") return no("This number belongs to an organization. The application for facilities is not built yet.");
+  if (reply.outcome === "organization") return no("This number belongs to an organization. Whoever signs for it can apply on this site. Invitations are for doctors and nurse practitioners.");
   if (!reply.facts) return no("The national registry has nobody with this number.");
   if (reply.answer.status !== "Active") return no("The national registry says this number is no longer active.");
   if (!reply.fits) return no(`${reply.facts.name} is registered as something else than a doctor or nurse practitioner. The form for other professions is not built yet.`);

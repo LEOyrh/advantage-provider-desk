@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { z } from "zod";
 import { oneLine } from "@/domain/application";
+import { facilityTypeOf } from "@/domain/taxonomy";
 import type { SourceAnswer } from "@/domain/types";
 
 /**
@@ -20,6 +21,13 @@ export type RegistryReply =
   | { outcome: "answered"; answer: SourceAnswer; facts: Facts | null; fits: boolean }
   | { outcome: "organization" }
   | { outcome: "down" };
+
+/** Who may sign for it is in the registry too, and often years out of date. So that stays a question. */
+export interface OrganizationFacts {
+  orgName: string;
+  orgType: string;
+}
+export type OrganizationReply = { outcome: "answered"; answer: SourceAnswer; facts: OrganizationFacts | null } | { outcome: "person" } | { outcome: "down" };
 
 /** Someone the registry found by name. */
 export interface Listed extends Facts {
@@ -42,7 +50,7 @@ const text = z.string().nullish().transform((value) => oneLine(value ?? "").slic
 const Entry = z.object({
   number: z.coerce.string(),
   enumeration_type: z.string(),
-  basic: z.object({ first_name: text, middle_name: text, last_name: text, credential: text, status: text }),
+  basic: z.object({ first_name: text, middle_name: text, last_name: text, credential: text, status: text, organization_name: text }),
   other_names: z.array(z.object({ last_name: text })).default([]),
   taxonomies: z.array(z.object({ code: text, desc: text, primary: z.boolean().nullish() })).default([]),
   addresses: z.array(z.object({ address_purpose: text, city: text, state: text })).default([]),
@@ -52,6 +60,9 @@ const Answer = z.object({ results: z.array(z.unknown()) });
 
 /** The registry writes in capitals. */
 const cased = (name: string) => name.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (start) => start.toUpperCase());
+
+const ABBREVIATED = /\b(llc|pllc|pc|lp|llp|dba)\b/gi;
+const casedOrganization = (name: string) => cased(name).replace(ABBREVIATED, (word) => word.toUpperCase());
 
 /** The main one of the codes that say what someone does (https://taxonomy.nucc.org). */
 const mainOf = ({ taxonomies }: Entry) => taxonomies.find((t) => t.primary) ?? taxonomies[0];
@@ -89,9 +100,26 @@ async function ask(question: Record<string, string>): Promise<unknown[]> {
   return Answer.parse(await response.json()).results;
 }
 
+/** Nothing at all when nobody has this number. */
+const findNumber = async (npi: string) => z.array(Entry).parse(await ask({ number: npi })).find((entry) => entry.number === npi);
+
+export async function askRegistryForOrganization(npi: string): Promise<OrganizationReply> {
+  try {
+    const found = await findNumber(npi);
+    if (!found) return { outcome: "answered", answer: { found: false }, facts: null };
+    if (found.enumeration_type !== "NPI-2") return { outcome: "person" };
+    const { status, organization_name } = found.basic;
+    const main = mainOf(found);
+    const facts = { orgName: casedOrganization(organization_name), orgType: main ? facilityTypeOf(main.code) : "" };
+    return { outcome: "answered", answer: { found: true, name: facts.orgName, number: npi, status: status === "A" ? "Active" : status || undefined, detail: main?.desc || undefined }, facts };
+  } catch {
+    return { outcome: "down" };
+  }
+}
+
 export async function askRegistry(npi: string): Promise<RegistryReply> {
   try {
-    const found = z.array(Entry).parse(await ask({ number: npi })).find((entry) => entry.number === npi);
+    const found = await findNumber(npi);
     if (!found) return { outcome: "answered", answer: { found: false }, facts: null, fits: false };
     if (found.enumeration_type !== "NPI-1") return { outcome: "organization" };
     const facts = factsOf(found);

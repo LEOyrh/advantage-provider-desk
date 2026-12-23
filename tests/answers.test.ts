@@ -180,7 +180,7 @@ describe("what the applicant wrote", () => {
       }
     }
     expect([...seen].sort()).toEqual(
-      ["accreditation_expires", "aggregate", "attestation_date", "board_certified", "certificate_expires", "completed_on", "dea_expires", "discipline_disclosed", "felony", "illegal_drugs", "license_expires", "per_claim", "policy_expires", "prescribes_controlled", "privileges_lost", "registration_expires", "survey_date", "work_limits"].sort(),
+      ["accreditation_expires", "agency_action", "aggregate", "attestation_date", "barred_people", "board_certified", "certificate_expires", "completed_on", "dea_expires", "discipline_disclosed", "felony", "illegal_drugs", "license_expires", "per_claim", "policy_expires", "prescribes_controlled", "privileges_lost", "registration_expires", "survey_date", "work_limits"].sort(),
     );
   });
 
@@ -252,10 +252,19 @@ describe("owners on the signed form", () => {
   it.each([
     ["one is missing", ["Carol Winslow, 65%"]],
     ["a share changed", ["Carol Winslow, 95%", "Victor Stroud, 5%"]],
+    ["the form says that nobody owns it", ["nobody"]],
+    ["it names them, and also says that nobody owns it", ["Carol Winslow, 65%", "Victor Stroud, 35%", "nobody"]],
   ])("have to match the profile: %s", (_, owners) => {
     const { redbud } = files();
     list(redbud, ...owners);
     expect(kinds(redbud, "facility_application")).toEqual(["mismatch"]);
     expect(at(redbud).lines.filter((l) => l.requirement.id === "owner_exclusion").length).toBe(2);
+  });
+  it("may be nobody, when the profile says the same", () => {
+    const { redbud } = files();
+    list(redbud, "nobody");
+    if (redbud.record.subject.kind === "organization") redbud.record.subject.owners = [];
+    expect(kinds(redbud, "facility_application")).toEqual([]);
+    expect(at(redbud).lines.filter((l) => l.requirement.id === "owner_exclusion")).toEqual([]);
   });
 });

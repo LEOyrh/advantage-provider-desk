@@ -37,13 +37,13 @@
     "calloway/dea": "2026-12-21.2",
     "calloway/state-drugs": "2026-12-21.2",
     "calloway/insurance": "2026-12-21.2",
-    "redbud/ownership": "2026-12-21.2",
+    "redbud/ownership": "2026-12-23.1",
     "redbud/license": "2026-12-21.2",
     "redbud/medicare": "2026-12-21.2",
     "redbud/accreditation": "2026-12-21.2",
     "redbud/survey": "2026-12-21.2",
     "redbud/insurance": "2026-12-21.2",
-    "persimmon/ownership": "2026-12-21.2",
+    "persimmon/ownership": "2026-12-23.1",
     "persimmon/license": "2026-12-21.2",
     "persimmon/surgery-license": "2026-12-21.2",
     "persimmon/medicare": "2026-12-21.2",
@@ -812,9 +812,24 @@
         "quote": "Legal name of organization: Redbud Trail Home Health"
       },
       {
+        "field": "npi",
+        "value": "1990000086",
+        "quote": "National Provider Identifier: 1990000086"
+      },
+      {
         "field": "attestation_date",
         "value": "2026-11-19",
         "quote": "Date signed: November 19, 2026"
+      },
+      {
+        "field": "agency_action",
+        "value": "no",
+        "quote": "3.1 Has a licensing agency, Medicare, Medicaid or an accreditor ever acted against this organization, for example with a fine, limits on a license, or the end of an agreement?  No"
+      },
+      {
+        "field": "barred_people",
+        "value": "no",
+        "quote": "3.2 Has this organization, an owner or someone who runs it ever been convicted of a crime linked to health care, or been barred from a federal health program?  No"
       },
       {
         "field": "owner",
@@ -899,14 +914,29 @@
         "quote": "Legal name of organization: Persimmon Creek Hospital"
       },
       {
+        "field": "npi",
+        "value": "1990000136",
+        "quote": "National Provider Identifier: 1990000136"
+      },
+      {
         "field": "attestation_date",
         "value": "2026-12-03",
         "quote": "Date signed: December 3, 2026"
       },
       {
+        "field": "agency_action",
+        "value": "no",
+        "quote": "3.1 Has a licensing agency, Medicare, Medicaid or an accreditor ever acted against this organization, for example with a fine, limits on a license, or the end of an agreement?  No"
+      },
+      {
+        "field": "barred_people",
+        "value": "no",
+        "quote": "3.2 Has this organization, an owner or someone who runs it ever been convicted of a crime linked to health care, or been barred from a federal health program?  No"
+      },
+      {
         "field": "owner",
         "value": "Persimmon Creek Hospital Authority, 100%",
-        "quote": "1. Persimmon Creek Hospital Authority, 100%"
+        "quote": "Persimmon Creek Hospital Authority, 100%"
       }
     ],
     "persimmon/license": [

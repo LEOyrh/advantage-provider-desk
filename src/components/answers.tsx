@@ -1,23 +1,32 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
-import { CHAPTERS, PROFESSIONS, STEPS, isDone, openStep, type Answers, type StepId } from "@/domain/application";
+import { LISTS, OWNER_FROM, PROFESSIONS, STEPS, chaptersFor, isDone, isListStep, openStep, stepsFor, type Answers, type ListStep, type StepId } from "@/domain/application";
 import { monthName } from "@/domain/dates";
-import { QUESTIONS, spelledOut, type Job } from "@/domain/form";
+import { FACILITY_QUESTIONS, QUESTIONS, spelledOut, type Job } from "@/domain/form";
+import { FACILITY_TYPES } from "@/domain/policy";
 import { PART } from "@/domain/typed";
 import { Tick } from "./tick";
 
+type Row = [asked: string, answer: string];
 const said = (value: string) => (value === "yes" ? "Yes" : value === "no" ? "No" : "");
-export const jobDates = (job: Job) => `${monthName(job.from)} to ${job.to === "present" ? "now" : monthName(job.to)}`;
+const jobDates = (job: Job) => `${monthName(job.from)} to ${job.to === "present" ? "now" : monthName(job.to)}`;
+
+/** Everything on a list: what it is, and next to it when, where or how much. */
+export function listed(step: ListStep, a: Answers): Row[] {
+  if (step === "work") return a.jobs.map((job) => [jobDates(job), job.place]);
+  if (step === "sites") return a.sites.map((site) => [`${site.city}, Oklahoma`, site.name]);
+  return a.owners.map((owner) => [`Owns ${owner.share}%`, owner.name]);
+}
 
 /** What was asked and what was answered, step by step. An empty answer is still open. */
-export function rowsOf(step: StepId, a: Answers): [asked: string, answer: string][] {
+export function rowsOf(step: StepId, a: Answers): Row[] {
   switch (step) {
     case "npi":
       return [["NPI number", a.npi]];
     case "you":
       return [
         ["Full legal name", a.name],
-        ...(a.otherName ? [["Another name you have used", a.otherName] as [string, string]] : []),
+        ...(a.otherName ? [["Another name you have used", a.otherName] as Row] : []),
         ["Date of birth", a.birthDate && spelledOut(a.birthDate)],
         ["Profession", (PROFESSIONS as Record<string, string>)[a.profession] ?? ""],
         ["Specialty", a.specialty],
@@ -30,11 +39,27 @@ export function rowsOf(step: StepId, a: Answers): [asked: string, answer: string
         ["Run by a tribal health program", said(a.tribal)],
       ];
     case "work":
-      return a.jobs.length === 0 ? [["Jobs", ""]] : [...a.jobs.map((job): [string, string] => [jobDates(job), job.place]), ...(a.gapNote ? [["Time with no job listed", a.gapNote] as [string, string]] : [])];
+      return a.jobs.length === 0 ? [["Jobs", ""]] : [...listed(step, a), ...(a.gapNote ? [["Time with no job listed", a.gapNote] as Row] : [])];
+    case "number":
+      return [["NPI number", a.orgNpi]];
+    case "organization":
+      return [
+        ["Legal name", a.orgName],
+        ["What it is", FACILITY_TYPES[a.orgType] ?? ""],
+      ];
+    case "sites":
+      return a.sites.length === 0 ? [["Places", ""]] : listed(step, a);
+    case "owners":
+      return a.owners.length === 0 ? [["Owners", a.noOwners === "yes" ? `Nobody owns ${OWNER_FROM}% or more` : ""]] : listed(step, a);
+    case "officer":
+      return [
+        ["Name", a.officer],
+        ["Title", a.officerTitle],
+      ];
     default: {
-      const question = QUESTIONS.find((q) => (STEPS.find((s) => s.id === step)!.fields as readonly string[]).includes(q.answer))!;
+      const question = [...QUESTIONS, ...FACILITY_QUESTIONS].find((q) => (STEPS.find((s) => s.id === step)!.fields as readonly string[]).includes(q.answer))!;
       const note = question.answer === "boardCertified" || question.answer === "controlledDrugs" ? "" : a[`${question.answer}Note`];
-      return [[question.text, said(a[question.answer])], ...(note ? [["What you wrote about it", note] as [string, string]] : [])];
+      return [[question.text, said(a[question.answer])], ...(note ? [["What you wrote about it", note] as Row] : [])];
     }
   }
 }
@@ -77,7 +102,7 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
               {answer ? (
                 <>
                   <span className="sr-only">{asked}: </span>
-                  {id === "work" && <span className="block text-soft">{asked}</span>}
+                  {isListStep(id) && answers[LISTS[id].field].length > 0 && <span className="block text-soft">{asked}</span>}
                   {answer === "Yes" || answer === "No" ? `${asked}: ${answer}` : answer}
                 </>
               ) : (
@@ -90,7 +115,7 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
   };
   return (
     <div className="text-sm">
-      {CHAPTERS.map(({ title, steps }) => (
+      {chaptersFor(answers).map(({ title, steps }: { title: string; steps: readonly StepId[] }) => (
         <section key={title} className="border-b-2 border-line">
           <h3 className="flex justify-between gap-4 px-4 pt-3 pb-1.5 text-base">
             {title}
@@ -114,7 +139,7 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
 export function AllAnswers({ answers, today }: { answers: Answers; today: string }) {
   return (
     <ol className="divide-y divide-line">
-      {STEPS.map((step) => {
+      {stepsFor(answers).map((step) => {
         const done = isDone(step.id, answers, today);
         return (
           <li key={step.id} className="py-5">
