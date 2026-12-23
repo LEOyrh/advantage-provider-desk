@@ -68,6 +68,8 @@ async function attempt(ctx: Context, tried: string, caseId: string | null, work:
   }
 }
 
+const FULL = `This desk has had ${LIMITS.changes} changes, and that is the most it can.`;
+
 type Change = Pick<Desk, "tx" | "log">;
 
 /**
@@ -77,11 +79,13 @@ type Change = Pick<Desk, "tx" | "log">;
 export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change: (write: (desk: Change) => Promise<string>) => Promise<string>) => Promise<string>): Promise<Result> {
   return attempt(ctx, tried, null, async () => {
     if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");
+    // Asked now as well, so nobody pays for an answer that could not be kept.
+    must(await mayChange(ctx.db, ctx.workspaceId), FULL);
     return work((write) =>
       ctx.db.transaction(async (tx) => {
         await holdOwner(tx, ctx.workspaceId);
         await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ctx.workspaceId]);
-        must(await mayChange(tx, ctx.workspaceId), `This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
+        must(await mayChange(tx, ctx.workspaceId), FULL);
         let logged = 0;
         const message = await write({
           tx,
@@ -106,7 +110,7 @@ export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[
       await holdOwner(tx, ws);
       const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for no key update", [ws, caseId]);
       must(found.length === 1, "This file does not exist.");
-      must(await mayChange(tx, ws), `This desk has had ${LIMITS.changes} changes, and that is the most it can.`);
+      must(await mayChange(tx, ws), FULL);
       const [file] = await loadFiles(tx, ws, caseId);
       const today = dayIn(ctx.now);
       const state = evaluate(file, today);

@@ -109,7 +109,7 @@ Has the first AI read a page.
 | | |
 |---|---|
 | Writes | A `page_answer` with every word it said, live or recorded |
-| Refused when | It is not one of the sample pages |
+| Refused when | It is not one of the sample pages. The page is in a file |
 
 ### readAgain
 
@@ -118,7 +118,7 @@ Has the second AI read what the text reader could not find.
 | | |
 |---|---|
 | Writes | Another `page_answer` |
-| Refused when | Nothing is open, or the second AI has answered already |
+| Refused when | Nothing is open, or the second AI has answered already. The page was read again since |
 
 ### sayWhatItSays
 
@@ -127,7 +127,7 @@ A person settles one value.
 | | |
 |---|---|
 | Writes | A `page_answer` with their name. A later one counts instead of an earlier one |
-| Refused when | The text reader found the value. The second AI has not been asked. What they typed is not one value of that kind. The page is in a file |
+| Refused when | The text reader found the value. The second AI has not been asked. What they typed is not one value of that kind, or a rule could not use it. The page was read again since, or is in a file |
 
 ### fileThePage
 
@@ -136,7 +136,7 @@ Puts the page into the file it belongs to.
 | | |
 |---|---|
 | Writes | A `document`, and a `reading` for each value with who read it. It answers the request for that paper, if there is one |
-| Refused when | A value is still open. The page is in the file already. The file is decided |
+| Refused when | A value is still open. The page has changed since the person saw it. It is in the file already. The file is decided |
 
 ## On everyone
 

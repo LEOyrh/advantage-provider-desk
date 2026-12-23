@@ -124,7 +124,8 @@ export async function recordReading(_: FormState, form: FormData): Promise<FormS
   return finish(commands.readByHand(await getSession(), input.caseId, input));
 }
 
-export type PageAnswer = { ok: true; page: scans.PageState } | { ok: false; error: string };
+/** A refusal brings the page along too, because someone else may have changed it. */
+export type PageAnswer = { ok: true; page: scans.PageState } | { ok: false; error: string; page?: scans.PageState };
 
 /** What the page looks like after one step, so the browser can go straight on to the next. */
 async function onPage(scan: unknown, step: (session: Awaited<ReturnType<typeof getSession>>, scan: string) => Promise<Result>): Promise<PageAnswer> {
@@ -132,8 +133,8 @@ async function onPage(scan: unknown, step: (session: Awaited<ReturnType<typeof g
   if (!wanted.success) return { ok: false, error: "Reload the page and try again." };
   const session = await getSession();
   const result = await step(session, wanted.data);
-  if (!result.ok) return result;
-  return { ok: true, page: (await scans.loadPages(session.db, session.workspaceId))[wanted.data] };
+  const page = (await scans.loadPages(session.db, session.workspaceId))[wanted.data];
+  return result.ok ? { ok: true, page } : { ...result, page };
 }
 
 /** On Vercel each request brings a short-lived sign-in for the second reader. Vercel sets this header itself. */
@@ -158,8 +159,8 @@ export async function sayWhatPageSays(form: { scan: string; readId: string; fiel
   });
 }
 
-export const putInFile = async (scan: string, read: string): Promise<PageAnswer> =>
-  onPage(scan, async (session) => (readId.safeParse(read).success ? finish(scans.fileThePage(session, read)) : UNREADABLE));
+export const putInFile = async (scan: string, read: string, upTo: number): Promise<PageAnswer> =>
+  onPage(scan, async (session, page) => (readId.safeParse(read).success && Number.isSafeInteger(upTo) ? finish(scans.fileThePage(session, page, read, upTo)) : UNREADABLE));
 
 export async function review(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id, lineId: id, fingerprint: id });

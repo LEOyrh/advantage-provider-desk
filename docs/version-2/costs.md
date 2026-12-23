@@ -189,12 +189,12 @@ It makes sense only if documents may not leave the plan's own systems.
 
 A page that spends money on every visit needs limits before it has a button.
 
-| Limit | AI calls | Costs at most, about |
+| Limit | AI calls | About |
 |---|---|---|
 | One desk, ever | 60 | $0.06 |
 | One address in a day | 150 | $0.14 |
 | Everyone in a day | 1,200 | $1.10 |
 
-A page takes one call or two. The cost assumes that half of them go to each AI.
+A page takes one call or two. The cost is what our seven pages cost on average, with half of the calls to each AI. If every answer were as long as we allow, the last row would be about $4.50.
 
-Each call is counted before it is made, and not made if the counter cannot be reached. Starting over does not reset the last two. Above a limit, the page shows a recorded answer and says so. Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second stop. The second AI runs on [a free monthly credit](https://vercel.com/docs/ai-gateway/pricing) of $5, and stops when that is used up. Visitors may only use the sample pages, so nobody uploads a real license to a demo.
+Each call is counted before it is made, and not made if the counter cannot be reached. A day for one address starts at midnight UTC. For everyone together it is the last 24 hours. Starting over does not reset these two. Above a limit, the page shows a recorded answer and says so. Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second stop. The second AI runs on [a free monthly credit](https://vercel.com/docs/ai-gateway/pricing) of $5, and stops when that is used up. Visitors may only use the sample pages, so nobody uploads a real license to a demo.
