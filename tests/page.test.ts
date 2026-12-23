@@ -2,9 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fits, valueIn } from "@/domain/fields";
 import { findOnPage, placeOf, sameValue, standing, type PageText, type Said } from "@/domain/page";
+import { isGrounded } from "@/domain/ground";
 import { pageText } from "@/extraction/page-text";
 import { readersFor } from "@/extraction/readers";
-import { answerSchema, askFor, gateway, tidy, type Answer } from "@/extraction/scan";
+import { SCAN_PROMPT_VERSION, answerSchema, askFor, gateway, tidy, type Answer } from "@/extraction/scan";
 import recorded from "@/extraction/scans.json";
 import { SCANS, scanOf } from "@/seed/scans";
 
@@ -42,8 +43,41 @@ describe("finding a value on the page", () => {
     expect(findOnPage(page, { ...until, value: "2028-10-31" })).toBeNull();
     expect(findOnPage(page, { ...until, label: "Expires:" })).toBeNull();
   });
+  it("takes a name or number only whole, and right next to the words for it", () => {
+    const cover = typed("Prairie States Mutual", "Named insured Joel Marsh, NP", "Policy number PL-00029");
+    const insured = (value: string, label = "Named insured", quote = value) => findOnPage(cover, said("insured_name", value, label, quote));
+    expect(insured("Joel Marsh, NP")).not.toBeNull();
+    // The insurer, whatever the AI says stands in front of it.
+    for (const before of ["", "Prairie", "Named insured", "Prairie States"]) expect(insured("Mutual", before)).toBeNull();
+    // Half of it, and something else that is said to be written like it.
+    for (const half of ["Joel", "Joel Marsh", "Marsh, NP"]) expect(insured(half)).toBeNull();
+    expect(insured("Joan Marsh, NP", undefined, "Joel Marsh, NP")).toBeNull();
+    expect(insured("Marsh Joel, NP", undefined, "Joel Marsh, NP")).toBeNull();
+    const license = (value: string) => findOnPage(typed("License No. APRN-DEMO-2207"), said("license_number", value, "License No."));
+    expect(license("APRN-DEMO-2207")).not.toBeNull();
+    for (const part of ["APRN-DEMO", "2207", "DEMO-2207"]) expect(license(part)).toBeNull();
+  });
+  it("takes a name under its words, but not half of one", () => {
+    const form = typed("Printed Name", "Carol Winslow");
+    const signer = (value: string) => findOnPage(form, said("signer", value, "Printed Name"));
+    expect(signer("Carol Winslow")).not.toBeNull();
+    expect(signer("Carol")).toBeNull();
+    expect(signer("Winslow")).toBeNull();
+  });
+  it("leaves a name to a person when we do not know the words for it", () => {
+    expect(findOnPage(typed("Issued to: Jean Goebel, MD"), said("holder", "Jean Goebel, MD", "Issued to:"))).toBeNull();
+  });
+  it("is not fooled by letters that only look alike, or by none at all", () => {
+    for (const value of ["J\u043eel Marsh, NP", "Joel \u0414\u0436\u043e\u043d Marsh, NP", "\u0414\u0436\u043e\u043d", "-", "\u2014"]) {
+      expect(isGrounded("Joel Marsh, NP", { value, quote: "Joel Marsh, NP" })).toBe(false);
+      expect(findOnPage(typed("Named insured Joel Marsh, NP"), said("insured_name", value, "Named insured", "Joel Marsh, NP"))).toBeNull();
+    }
+    expect(sameValue("\u0418\u0432\u0430\u043d", "\u0414\u0436\u043e\u043d")).toBe(false);
+    expect(isGrounded("Jos\u00e9 N\u00fa\u00f1ez", { value: "Jose Nunez", quote: "Jos\u00e9 N\u00fa\u00f1ez" })).toBe(true);
+  });
   it("refuses a date with nothing in front of it", () => {
     expect(findOnPage(page, { ...until, label: "" })).toBeNull();
+    expect(findOnPage(page, { ...until, label: "", quote: "Valid until: October 31, 2027" })).not.toBeNull();
   });
   it("leaves it to a person when the page answers twice", () => {
     expect(findOnPage([...page, ...typed("Valid until: October 31, 2029")], until)).toBeNull();
@@ -94,6 +128,10 @@ describe("the pages of the demo", () => {
       for (const { field } of [...both.first.said, ...both.second.said]) expect(Object.keys(scan.fields)).toContain(field);
       for (const [, , , right, bottom] of pageText(scan.id).flat()) expect(right <= scan.width * 1.05 && bottom <= scan.height * 1.05).toBe(true);
     }
+  });
+  it("were given to the question we ask now, and not to an older one", () => {
+    const prompts = Object.values(recorded).flatMap(({ first, second }) => [first.prompt, second.prompt]);
+    expect(new Set(prompts)).toEqual(new Set([SCAN_PROMPT_VERSION]));
   });
   it("never lets the text reader bear out a recorded answer that is wrong", () => {
     for (const scan of SCANS)

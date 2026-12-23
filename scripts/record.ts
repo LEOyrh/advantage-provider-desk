@@ -2,7 +2,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { sameValue, standing, type PageText, type Said } from "../src/domain/page";
 import { readersFor, type Step } from "../src/extraction/readers";
-import { costOf, type Answer } from "../src/extraction/scan";
+import { SCAN_PROMPT_VERSION, costOf, type Answer } from "../src/extraction/scan";
 import words from "../src/extraction/words.json";
 import { SCANS } from "../src/seed/scans";
 
@@ -18,9 +18,9 @@ async function main() {
   const pages = await Promise.all(
     SCANS.map(async (scan) => {
       const jpeg = (await readFile(`public/scans/${scan.id}.jpg`)).toString("base64");
-      const ask = async (step: Step): Promise<Answer & { model: string }> => {
+      const ask = async (step: Step): Promise<Answer & { model: string; prompt: string }> => {
         try {
-          return { model: readers[step].model, ...(await readers[step].read({ jpeg, ...scan })) };
+          return { model: readers[step].model, prompt: SCAN_PROMPT_VERSION, ...(await readers[step].read({ jpeg, ...scan })) };
         } catch (error) {
           if (!String(error).startsWith("Error: 429")) throw error;
           console.log(`${readers[step].name} takes only a few pages a minute. Waiting to ask about "${scan.title}".`);

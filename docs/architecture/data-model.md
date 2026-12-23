@@ -168,7 +168,7 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on eleven tables, signed applications and the list of who looked included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
+**Editing or deleting evidence.** A trigger on twelve tables, signed applications and the list of who looked included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
 
 **Changing what someone was told.** A notice can be opened once, and linked to its email. Nothing else about it can change, and it goes only with its desk.
 

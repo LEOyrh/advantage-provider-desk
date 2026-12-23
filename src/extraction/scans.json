@@ -2,6 +2,7 @@
  "fax": {
   "first": {
    "model": "claude-haiku-5-5",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "insured_name",
@@ -58,6 +59,7 @@
   },
   "second": {
    "model": "nvidia/nemotron-3.5-super-vl",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "insured_name",
@@ -96,6 +98,7 @@
  "photo": {
   "first": {
    "model": "claude-haiku-5-5",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "registration_number",
@@ -128,6 +131,7 @@
   },
   "second": {
    "model": "nvidia/nemotron-3.5-super-vl",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "registration_number",
@@ -152,6 +156,7 @@
  "orders": {
   "first": {
    "model": "claude-haiku-5-5",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "license_number",
@@ -196,6 +201,7 @@
   },
   "second": {
    "model": "nvidia/nemotron-3.5-super-vl",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "license_number",
@@ -227,6 +233,7 @@
  "form": {
   "first": {
    "model": "claude-haiku-5-5",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "legal_name",
@@ -283,6 +290,7 @@
   },
   "second": {
    "model": "nvidia/nemotron-3.5-super-vl",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "legal_name",
@@ -321,6 +329,7 @@
  "missouri": {
   "first": {
    "model": "claude-haiku-5-5",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "holder",
@@ -365,6 +374,7 @@
   },
   "second": {
    "model": "nvidia/nemotron-3.5-super-vl",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "holder",
@@ -403,6 +413,7 @@
  "copy": {
   "first": {
    "model": "claude-haiku-5-5",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "holder",
@@ -459,6 +470,7 @@
   },
   "second": {
    "model": "nvidia/nemotron-3.5-super-vl",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "holder",
@@ -497,6 +509,7 @@
  "ohio": {
   "first": {
    "model": "claude-haiku-5-5",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "holder",
@@ -553,6 +566,7 @@
   },
   "second": {
    "model": "nvidia/nemotron-3.5-super-vl",
+   "prompt": "2026-12-22.1",
    "said": [
     {
      "field": "holder",

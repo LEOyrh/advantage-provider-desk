@@ -56,7 +56,7 @@ On [seven scans and photos](../architecture/reading.md#what-two-readers-are-wort
 
 ## What the checks cannot catch
 
-A real quote from the wrong place on the page would pass. A renewed license might show the old number next to the new one, and the model might pick the wrong one. For names and numbers, two things stand behind it: the source's answer carries its own, which will not match, and a person compares the two before signing. A date or an amount has to stand behind its own words, such as "each claim". If a page has those words twice, only the person is left to notice.
+A real quote from the wrong place on the page would pass. A renewed license might show the old number next to the new one, and the model might pick the wrong one. For names and numbers, two things stand behind it: the source's answer carries its own, which will not match, and a person compares the two before signing. A date or an amount has to stand behind its own words, such as "each claim". If a page has those words twice, only the person is left to notice. On a scan the check is [stricter for names and numbers](../architecture/reading.md#scans-and-handwriting).
 
 ## Instructions hidden in a document
 

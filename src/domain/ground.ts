@@ -5,7 +5,8 @@
  */
 
 const squash = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim();
-const words = (text: string) => squash(text).replace(/(\d),(?=\d{3})/g, "$1").split(/[^a-z0-9]+/).filter(Boolean);
+/** Letters of every alphabet, or a name in look-alike letters would have no words that could be missing. */
+const words = (text: string) => squash(text).normalize("NFKD").replace(/\p{M}/gu, "").replace(/(\d),(?=\d{3})/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /** Words our own formats add between values. */
 const JOINERS = new Set(["at", "to"]);
@@ -37,6 +38,8 @@ export function datesIn(text: string): Set<string> {
 export function isGrounded(document: string, reading: { value: string; quote: string }): boolean {
   const quote = squash(reading.quote);
   if (quote.length < 2 || reading.value.trim() === "" || !squash(document).includes(quote)) return false;
+  // Without a letter or a digit there is no word that could be missing, so all of it has to be there.
+  if (words(reading.value).length === 0) return quote.includes(squash(reading.value));
   if (YES_NO.test(reading.value)) return words(quote).includes(reading.value.toLowerCase());
 
   const stated = datesIn(reading.quote);

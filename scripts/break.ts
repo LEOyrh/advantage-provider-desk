@@ -27,6 +27,8 @@ const NEVER = "Date.now() < 0";
 const BREAKS: Break[] = [
   ...inFile("src/domain/ground.ts", [
     ["take a range of years for a date", "const DATE = /(?<!\\d)\\d{4}-(?:0[1-9]|1[0-2])", "const DATE = /\\d{4}-\\d{2}"],
+    ["miss a word in another alphabet", "split(/[^\\p{L}\\p{N}]+/u)", "split(/[^a-z0-9]+/)"],
+    ["take a dash for a name", "return quote.includes(squash(reading.value));", "return true;"],
     ["accept a quote that is not in the document", "!squash(document).includes(quote)", "false"],
     ["ignore short numbers, the bug from the first AI run", "said.has(word) || JOINERS", "word.length < 3 || said.has(word) || JOINERS"],
     ["accept a date the quote does not show", "every((date) => stated.has(date))", "every(() => true)"],
@@ -36,27 +38,33 @@ const BREAKS: Break[] = [
     ["take a yes from the wrong question", "return words ? [...new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain))] : [];", "return [...new Set(INTRODUCED[known.format].all(words ? line.slice(words.index + words[0].length) : line).map(plain))];"],
     ["take a no that answers the next question", "found.length === 1 && found[0] === plain(value)", "found.includes(plain(value))"],
     ["take what a person typed when it holds two dates", "return found.length === 1 ? (known.format", "return found.length > 0 ? (known.format"],
-    ["take a date with nothing in front of it", "FIELDS[field]?.about !== undefined;", "false;"],
     ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],
   ]),
   ...inFile("src/domain/page.ts", [
-    ["believe an AI about words that are not on the scan", "if (!place) return null;", "if (!place) return [0, 0, 1, 1];"],
+    ["believe an AI about words that are not on the scan", "if (!place) return null;", "if (!place) return [0, 0, 1, 1] as Box;"],
     ["believe an AI whose value on a scan is not what it quotes", "if (!isGrounded(quote, { value, quote }) || ", "if ("],
-    ["take a value from anywhere on the scan", "labels.some((l) => belongTogether(l, v))", "true"],
-    ["take a value on a scan that no words introduce", "if (!label.trim() && needsLabel(field)) return null;", ""],
-    ["take one of two dates on a scan that both say expires", "return others.length === 0 ? place : null;", "return place;"],
+    ["call two names in another alphabet the same", "split(/[^\\p{L}\\p{N}]+/u)", "split(/[^a-z0-9]+/)"],
+    ["take a value from anywhere on the scan", "belongTogether(l.box, v.box) && ", ""],
+    ["take the insurer on a scan for the insured", 'beside.test(tokens(label).join(" ")) && ', ""],
+    ["take a number off a scan that is not the one it quotes", " && sameValue(value, quote)", ""],
+    ["take a name on a scan that no known label introduces", 'beside === "none" || ', 'beside !== "none" && '],
+    ["take half a name off a scan", "if (after && after[1] - right < near) return false;", ""],
+    ["take the end of a name off a scan", "return !before || left - before[3] >= near;", "return true;"],
+    ["take half a number off a scan", "if (!value.whole) return false;", ""],
+    ["take a name on a scan with another one in front of it", "return label.to === value.from - 1;", "return true;"],
+    ["take one of two dates on a scan that both say expires", "return others.length === 0 ? place.box : null;", "return place.box;"],
     ["take a value on a scan from far below its words", " && gap <= 2 * (value[3] - value[1])", ""],
     ["take two AIs that agree on a scan for proof", '? "agree" : "differ"', '? "seen" : "differ"'],
     ["overlook that two AIs differ on a scan", 'sameValue(first.value, second.value) ? "agree" : "differ"', '"agree"'],
   ]),
   ...inFile("src/extraction/scan.ts", [
+    ["call the second reader of a scan without a sign-in", "ready: () => Boolean(signIn)", "ready: () => true"],
     ["let a company that keeps the page read a scan", "providerOptions: { gateway: { zeroDataRetention: true } },", ""],
     ["take a value from a scan that nobody asked for", "field: z.enum(fields as [string, ...string[]])", "field: z.string()"],
     ["take the last of two answers about a scan", "said.has(reading.field) || ", ""],
     ["point at a place that is off the scan", " && right <= width * 1.05 && bottom <= height * 1.05", ""],
     ["take an error for an answer about a scan", "if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);", ""],
   ]),
-  ...inFile("src/extraction/readers.ts", [["call the second reader of a scan without a sign-in", 'from: "NVIDIA", price: { in: 0.2, out: 0.5 } }, signIn)', 'from: "NVIDIA", price: { in: 0.2, out: 0.5 } }, signIn ?? "none")']]),
   ...inFile("src/server/scans.ts", [
     ["let one desk read scans without end", "n.desk >= READ_LIMITS.perDesk || ", ""],
     ["let one address read scans without end", "n.address >= READ_LIMITS.perAddressADay || ", ""],
@@ -67,8 +75,12 @@ const BREAKS: Break[] = [
     ["ask the second reader of a scan about everything", 'state.values.filter((v) => v.standing !== "seen").map((v) => v.field);', "state.values.map((v) => v.field);"],
     ["file a scan that still has something open", 'must(now.next === "file", "Some values still need a person to look at them.");', ""],
     ["let two AIs that agree settle a value on a scan", 'values.filter((v) => v.standing !== "seen" && !v.person)', 'values.filter((v) => v.standing !== "seen" && v.standing !== "agree" && !v.person)'],
-    ["file one scan twice", 'must(!now.filed, "This page is already in the file.");', ""],
-    ["change an answer about a scan that is in the file", 'must(!state.filed, "This page is already in the file.");', ""],
+    ["work on a scan as it was before it was read again", "find((page) => page.readId === readId)", "find((page) => page.readId === readId) ?? Object.values(await loadPages(db, ws))[0]"],
+    ["file a scan that changed while someone was looking", "must(now.upTo === upTo, CHANGED);", ""],
+    ["read a scan again that is in the file", "must(!(await filedOn(ctx.db, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);", ""],
+    ["leave out of the log that nobody could read a value", " Nobody could read ${left}.", ""],
+    ["file one scan twice", 'must(!now.filed, IN_THE_FILE);', ""],
+    ["change an answer about a scan that is in the file", 'must(!state.filed, IN_THE_FILE);', ""],
     ["file a value from a scan that a person could not find", "if (v.person?.value === null) return [];", 'if (v.person?.value === null) return [{ id: `${document.id}/${v.field}`, documentId: document.id, field: v.field, grounded: true, value: v.first?.value ?? "", quote: "", readBy: "ai", reader }];'],
     ["say that the AI read what a person read off a scan", 'readBy: "person", reader: v.person!.id', 'readBy: "ai", reader: v.person!.id'],
     ["let a person overrule the text reader on a scan", 'must(value.standing !== "seen", "The text reader already found this one on the page.");', ""],
@@ -641,7 +653,10 @@ const BREAKS: Break[] = [
 const ROOT = path.resolve(import.meta.dirname, "..");
 const HOME = path.join(ROOT, ".break");
 const only = new RegExp(process.argv[2] ?? "", "i");
-const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`));
+/** "2/8" is the second of eight shares, so that eight machines can do it at the same time. */
+const [share, shares] = (process.argv[3] ?? "1/1").split("/").map(Number);
+const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`)).filter((_, i) => i % shares === share - 1);
+if (chosen.length === 0) throw new Error("There is nothing to break.");
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 const lost = chosen.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);

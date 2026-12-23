@@ -3,7 +3,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type Ref } from "react";
 import { askSecondReader, haveRead, putInFile, sayWhatPageSays, type PageAnswer } from "@/app/actions";
 import { longDate } from "@/domain/dates";
 import { sameValue, type Box } from "@/domain/page";
@@ -35,7 +35,7 @@ interface Props {
 }
 
 const DRAGGED = "text/x-page";
-const LOST = "The connection dropped. Check it and try again.";
+const LOST = "That did not work. Check your connection, reload the page and try again.";
 
 /** What it looks like the reader is doing. Shown only while it really is working. */
 const WORK: Record<Step, string[]> = {
@@ -51,19 +51,23 @@ export function Scans({ samples, pages: before, mayRead, coordinator }: Props) {
   const [over, setOver] = useState(false);
   const [looking, setLooking] = useState<string | null>(null);
   const bed = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
 
   const sample = samples.find((s) => s.id === chosen)!;
-  const page = pages[chosen];
   const busy = work?.id === chosen ? work.step : null;
+  /** While a page is read again, what was known about it is out of sight. If that fails, it is still there. */
+  const page = busy === "first" ? undefined : pages[chosen];
   const lies = Boolean(page || busy);
+  const open = page?.values.filter((v) => v.standing !== "seen" && !v.person).length ?? 0;
+  /** For someone who listens to the page. */
+  const news = busy === "first" ? "The first AI is reading the page." : busy === "second" ? "A second AI is reading what is still open." : !page ? "" : page.filed ? "This page is in the file." : open ? `${open} of ${page.values.length} values are still open.` : "Every value is settled.";
 
   const keep = (answer: PageAnswer): PageState | null => {
-    if (!answer.ok) {
-      setError(answer.error);
-      return null;
-    }
-    setPages((all) => ({ ...all, [answer.page.scan]: answer.page }));
-    return answer.page;
+    const { page } = answer;
+    if (page) setPages((all) => ({ ...all, [page.scan]: page }));
+    if (answer.ok) return answer.page;
+    setError(answer.error);
+    return null;
   };
 
   async function readBySecond(id: string, readId: string) {
@@ -77,8 +81,9 @@ export function Scans({ samples, pages: before, mayRead, coordinator }: Props) {
     setChosen(id);
     setError(null);
     setLooking(null);
-    setPages((all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)));
     setWork({ id, step: "first" });
+    // The button that was pressed goes away, so whoever uses the keyboard goes on from the heading.
+    title.current?.focus({ preventScroll: true });
     bed.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     try {
       const first = keep(await haveRead(id));
@@ -181,18 +186,24 @@ export function Scans({ samples, pages: before, mayRead, coordinator }: Props) {
         </div>
 
         <section aria-labelledby="page-title" className="sheet p-5 sm:p-6">
-          <h2 id="page-title">{sample.title}</h2>
+          <h2 id="page-title" ref={title} tabIndex={-1} className="outline-none">
+            {sample.title}
+          </h2>
+          <p role="status" className="sr-only">
+            {news}
+          </p>
           {lies ? (
             <Answers
               sample={sample}
+              key={chosen}
               page={page}
               busy={busy}
               mayRead={mayRead && !work}
               point={setLooking}
               onRead={() => read(chosen)}
-              onSecond={() => step(() => readBySecond(chosen, page.readId))}
-              onSay={(form) => step(async () => keep(await sayWhatPageSays({ scan: chosen, readId: page.readId, ...form })))}
-              onFile={() => step(async () => keep(await putInFile(chosen, page.readId)))}
+              onSecond={() => step(() => readBySecond(chosen, page!.readId))}
+              onSay={(form) => step(async () => keep(await sayWhatPageSays({ scan: chosen, readId: page!.readId, ...form })))}
+              onFile={() => step(async () => keep(await putInFile(chosen, page!.readId, page!.upTo)))}
             />
           ) : (
             <>
@@ -248,6 +259,12 @@ interface AnswersProps {
 function Answers({ sample, page, busy, mayRead, point, onRead, onSecond, onSay, onFile }: AnswersProps) {
   const [field, setField] = useState<string | null>(null);
   const [filing, setFiling] = useState(false);
+  /** Goes up whenever someone settles a value or picks one, and takes the keyboard to what comes next. */
+  const [moved, setMoved] = useState(0);
+  const next = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (moved) next.current?.focus();
+  }, [moved]);
   const values = page?.values ?? [];
   const found = values.filter((v) => v.standing === "seen").length;
   const open = values.filter((v) => v.standing !== "seen" && !v.person);
@@ -287,13 +304,26 @@ function Answers({ sample, page, busy, mayRead, point, onRead, onSecond, onSay, 
       {page && (
         <ul className="mt-5 border-t border-line">
           {values.map((v) => (
-            <li key={v.field} className="border-b border-line py-3" onMouseEnter={() => point(v.field)} onMouseLeave={() => point(null)}>
+            <li key={v.field} className="border-b border-line py-3" onMouseEnter={() => point(v.field)} onMouseLeave={() => point(null)} onFocus={() => point(v.field)} onBlur={() => point(null)}>
               <Value value={v} page={page} waits={busy === "second"} />
               {current?.field === v.field ? (
-                <Decide key={v.field} sample={sample} value={v} save={onSay} />
+                <Decide
+                  ref={next}
+                  sample={sample}
+                  value={v}
+                  save={async (form) => {
+                    await onSay(form);
+                    setField(null);
+                    setMoved((n) => n + 1);
+                  }}
+                />
               ) : (
                 asksPerson && !page.filed && v.standing !== "seen" && (
-                  <button type="button" className="mt-1 text-pen underline underline-offset-[0.18em]" onClick={() => setField(v.field)}>
+                  <button type="button" className="mt-1 text-pen underline underline-offset-[0.18em]" onClick={() => {
+                      setField(v.field);
+                      setMoved((n) => n + 1);
+                    }}
+                  >
                     {v.person ? "Look again" : "Look at this one"}
                   </button>
                 )
@@ -304,7 +334,7 @@ function Answers({ sample, page, busy, mayRead, point, onRead, onSecond, onSay, 
       )}
 
       {page && !busy && (
-        <>
+        <div ref={current ? undefined : next} tabIndex={-1} className="outline-none">
           {page.filed ? (
             <p className="mt-4 font-semibold text-stamp">
               This page is in the file of {sample.file?.name}. {sample.file && <Link href={sample.file.link}>Open the line it fills</Link>}
@@ -321,6 +351,7 @@ function Answers({ sample, page, busy, mayRead, point, onRead, onSecond, onSay, 
                   setFiling(true);
                   await onFile();
                   setFiling(false);
+                  setMoved((n) => n + 1);
                 }}
               >
                 {filing ? "Filing" : `Put it into the file of ${sample.file.name}`}
@@ -334,7 +365,7 @@ function Answers({ sample, page, busy, mayRead, point, onRead, onSecond, onSay, 
               Read it again
             </button>
           )}
-        </>
+        </div>
       )}
     </>
   );
@@ -360,9 +391,7 @@ function Working({ step }: { step: Step }) {
   const words = WORK[step];
   return (
     <>
-      <span role="status" className="sr-only">
-        {step === "first" ? "The first AI is reading the page." : "A second AI is reading what is still open."}
-      </span>
+      <span className="sr-only">{step === "first" ? "The first AI is reading the page." : "A second AI is reading what is still open."}</span>
       <span aria-hidden className="flex items-baseline justify-between gap-4">
         <span>
           <strong key={Math.floor(tenths / 14)} className="scan-word">
@@ -384,8 +413,8 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
     return (
       <>
         {name}
-        <strong>{person.value === null ? "Not on the page" : pretty(person.value)}</strong>
-        <span className="block text-pen">{person.by} looked at the page.</span>
+        <strong>{person.value === null ? "Not found" : pretty(person.value)}</strong>
+        <span className="block text-pen">{person.value === null ? `${person.by} could not find or read it.` : `${person.by} looked at the page.`}</span>
       </>
     );
   if (standing === "seen")
@@ -436,7 +465,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
 }
 
 /** One value for a person: the spot on the page, large, and the answers to choose from. */
-function Decide({ sample, value: v, save }: { sample: Sample; value: ValueState; save: (form: Say) => Promise<void> }) {
+function Decide({ ref, sample, value: v, save }: { ref: Ref<HTMLDivElement>; sample: Sample; value: ValueState; save: (form: Say) => Promise<void> }) {
   const [pending, setPending] = useState(false);
   const say = async (answer: Omit<Say, "field">) => {
     setPending(true);
@@ -447,7 +476,7 @@ function Decide({ sample, value: v, save }: { sample: Sample; value: ValueState;
   if (v.first) answers.push(["first", v.first.value]);
   if (v.second && !(v.first && sameValue(v.first.value, v.second.value))) answers.push(["second", v.second.value]);
   return (
-    <div className="mt-3 border-l-4 border-pen pl-4">
+    <div ref={ref} tabIndex={-1} role="group" aria-label={`What does the page say about the ${v.label}?`} className="mt-3 border-l-4 border-pen pl-4 outline-none">
       {v.place ? <CloseUp sample={sample} box={v.place} /> : <p className="text-soft">No reader could say where it is. Look at the whole page.</p>}
       <p className="mt-3 font-semibold">What does the page say?</p>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -468,8 +497,9 @@ function Decide({ sample, value: v, save }: { sample: Sample; value: ValueState;
         }}
       >
         <label className="min-w-48 flex-1">
-          <span className="block text-sm">Or type it as it is written</span>
-          <input name="written" className="field" required maxLength={200} autoComplete="off" />
+          <span className="block font-semibold">Or type it</span>
+          <span className="block text-sm text-soft">{v.ask}</span>
+          <input name="written" className="field mt-1" required maxLength={200} autoComplete="off" />
         </label>
         <button className="btn" disabled={pending}>
           Save

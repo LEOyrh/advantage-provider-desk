@@ -94,11 +94,16 @@ flowchart TD
 | First AI | Copies each value, the words in front of it, and where they are | What the right answer is, or whose file it is for |
 | Text reader | Lists every word it can make out and where. [Tesseract](https://github.com/tesseract-ocr/tesseract), an open program that knows nothing about credentials | What anybody is looking for |
 | Second AI | Gets the same picture and the same question, for the values that are still open | That it is the second one, and what the first one said |
-| A person | Sees that part of the page enlarged, with every answer so far. Picks one, types what is written, or says that it cannot be read | Nothing is held back |
+| A person | Sees that part of the page enlarged, with every answer so far. Picks one, types what is written, or says that they cannot find or read it | Nothing is held back |
 
-A value passes the text reader only if three things are true: its words are on the page, they stand next to their label, and nothing else on the page answers the same question differently. The code is in [page.ts](../../src/domain/page.ts).
+A value passes the text reader only if its words are on the page and stand next to their label. The rest depends on what it is:
 
-A page goes into a file when nothing on it is open. Each value keeps who read it. Then the board is asked, as for any other document.
+- **A date, an amount or a state** passes if no other line on the page answers the same question differently.
+- **A name or a number** passes only behind words we know, such as "License No.", and only whole: "Joel" is not enough next to "Joel Marsh, NP". If we do not know the words, a person looks.
+
+Two mistakes can still get through. The AI and the text reader could misread the same letter in the same way. And a second expiry date in another place on the page, with words of its own, would not be noticed. Behind both stand the board's own answer and the person who reviews the line. The code is in [page.ts](../../src/domain/page.ts).
+
+A page goes into a file when nothing on it is open. Each value keeps who read it. A value that nobody could read is left out, the log says so, and the line in the file asks for it. Then the board is asked, as for any other document.
 
 ### What two readers are worth
 

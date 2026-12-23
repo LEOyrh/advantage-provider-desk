@@ -11,6 +11,7 @@ December 22, 2026
 - **[Read a scan](architecture/reading.md#scans-and-handwriting).** Pick one of seven hard pages, drag it to the reader and watch: a fax, a crooked photo, a form filled in by hand, a license from 1945, a certificate from 1897. Claude Haiku 5.5 reads it live. A plain text reader looks for each value on the page. What it cannot find goes to a second AI from another company, and then to you.
 - A page that is settled goes into the file it belongs to. Each value says who read it, and the file shows the page with the words marked.
 - [Limits](version-2/costs.md#keeping-a-public-demo-from-running-up-a-bill) on what visitors can spend on AI. Above them, the page shows a recorded answer and says so.
+- A second AI agent tried to break this before release. It got the insurer's name past the check as the insured person's, and half a license number. Names and numbers now have to be whole and stand [behind words we know](architecture/reading.md#scans-and-handwriting).
 - [Who signs a health data agreement](version-2/costs.md#who-signs-a-health-data-agreement), for running two AIs on real papers.
 
 **Changed**

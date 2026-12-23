@@ -76,7 +76,7 @@ describe("who may", () => {
       readPage: () => scans.readPage(tessa, "fax"),
       readAgain: () => scans.readAgain(tessa, readId),
       sayWhatItSays: () => scans.sayWhatItSays(tessa, readId, "holder", { absent: true }),
-      fileThePage: () => scans.fileThePage(tessa, readId),
+      fileThePage: () => scans.fileThePage(tessa, "fax", readId, 1),
     };
     // A new command has to be added here, so nobody forgets to think about this role.
     expect(Object.keys(tries).sort()).toEqual(COMMANDS);
