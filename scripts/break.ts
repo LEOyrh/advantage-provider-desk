@@ -485,7 +485,7 @@ const BREAKS: Break[] = [
     ["ask a system that is down once for every change", "if (down) throw new ClaimsDown();", ""],
     ["leave out of the log what other systems were told", "action: \"told\",", "action: \"sent\","],
     ["put news about somebody on the file of somebody else", "about !== undefined && (providerId === about.id ||", "about !== undefined && (providerId !== \"\" ||"],
-    ["leave out of a hospital's file what it changes for its doctors", "about.staff.some((one) => one.id === npi)", "Date.now() < 0"],
+    ["leave out of a hospital's file what it changes for its doctors", "(about.staff ?? []).some((one) => one.id === npi)", "Date.now() < 0"],
   ]),
   ...inFile("src/seed/build.ts", [["leave nobody a way to ask the board again before the committee meets", "line.state === \"barred\" ? !line.confirmed :", "line.state === \"barred\" ? false :"]]),
   ...inFile("src/server/feed-commands.ts", [
@@ -799,7 +799,8 @@ const BREAKS: Break[] = [
     ["leave a clean answer about staff off a file that waits for it", "if (!line.check) return line.requirement.per === \"staff\";", "if (!line.check) return false;"],
     ["see that a license was renewed and tell nobody", "(!line.confirmed || line.requirement.per === \"staff\") && isAwaited;", "false;"],
     ["leave old proof on a file although the list was clean this month", " || line.findings.some((f) => f.kind === \"out_of_date\");", ";"],
-    ["put every clean answer of the month on an open file", "return line.findings.length > 0 && (!line.confirmed || line.requirement.per === \"staff\") && ", "return "],
+    ["put every clean answer of the month on an open file", "return line.findings.length > 0 && (", "return ("],
+    ["put a clean answer on the file of somebody who was confirmed there", "(!line.confirmed || line.requirement.per === \"staff\") && ", ""],
     ["leave the answer that clears a nurse off the file of the group", "(!line.confirmed || line.requirement.per === \"staff\")", "!line.confirmed"],
   ]),
   ...inFile("src/server/commands.ts", [

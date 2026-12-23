@@ -111,6 +111,33 @@ describe("something new about a provider whose file is already open", () => {
     await run("2026-12-30");
     expect((await load("calloway")).file.checks, "nothing waits for it now").toHaveLength(length);
   });
+  it("stays off it when it is good news that nobody waits for, so nobody has to review the line again", async () => {
+    const before = (await load("calloway")).file.checks;
+    answer("calloway", "ok_medical_board", { ...suspended, status: "Active", expires: "2029-09-30" });
+    await run();
+    const { file, state } = await load("calloway");
+    expect(file.checks).toEqual(before);
+    expect(state.lines.find((l) => l.id === "license:heartland")).toMatchObject({ state: "done", check: { answer: { expires: "2027-09-30" } } });
+  });
+  it("stays off it when a list has let somebody go who was confirmed here, because that ends nothing", async () => {
+    const { state } = await load("calloway");
+    const match = state.findings.find((f) => f.kind === "possible_match")!;
+    ok(await cmd.settleFinding(as("ike"), "calloway", { findingId: match.id, fingerprint: match.fingerprint, outcome: "same_person", reason: "Compared it with the source record.", identityCheck: "Compared on the OIG verify page." }));
+    const before = (await load("calloway")).file.checks;
+    answer("calloway", "oig_exclusions", { found: false });
+    // A look on the same day is not one from a later day, so it would not count anyway.
+    const day = "2026-12-29";
+    expect((await run(day))("calloway")).toMatchObject({ hits: [], caseId: null });
+    const after = await load("calloway", day);
+    expect(after.file.checks).toEqual(before);
+    expect(after.state.lines.find((l) => l.id === "exclusion")!.state).toBe("barred");
+  });
+  it("asks nobody again about a name that was ruled out, also when the proof on the file is too old to show it", async () => {
+    await work("calloway");
+    const { state } = await load("calloway", JANUARY);
+    expect(state.lines.find((l) => l.id === "exclusion")!.findings).toMatchObject([{ kind: "out_of_date" }]);
+    expect((await run(JANUARY))("calloway")).toMatchObject({ hits: [], caseId: null, knownHits: [expect.stringContaining("James Calloway")] });
+  });
   it("leaves the file alone when a source is only down", async () => {
     answer("calloway", "ok_medical_board", "down");
     expect((await run())("calloway").hits.join()).toMatch(/did not answer/);
