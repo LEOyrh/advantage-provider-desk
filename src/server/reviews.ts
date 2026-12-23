@@ -6,6 +6,7 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn, longDate } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
+import { isGroup } from "@/domain/policy";
 import { formLine, opensOn, signBy } from "@/domain/review";
 import type { CaseFile, CaseRecord } from "@/domain/types";
 import { takeAlong } from "./carry";
@@ -28,10 +29,11 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
   const opened = new Map<string, string>();
   for (const { providerId, status, nextReviewOn } of memberships) {
     if (status !== "active" || !nextReviewOn || opensOn(nextReviewOn) > today) continue;
-    const theirs = files.filter((file) => file.record.subject.id === providerId);
-    if (theirs.some((file) => !file.decision)) continue;
-
     const subject = subjects.get(providerId)!;
+    const theirs = files.filter((file) => file.record.subject.id === providerId);
+    // A medical group has a contract, and its people have the files.
+    if (isGroup(subject) || theirs.some((file) => !file.decision)) continue;
+
     const last = lastReview(theirs);
     const record: CaseRecord = {
       id: `${providerId}-review-${today}`,

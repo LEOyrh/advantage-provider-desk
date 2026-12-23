@@ -51,15 +51,16 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
       <section className="sheet mt-6 p-6">
         {decision ? (
           <>
-            <h2>{decision.outcome === "declined" ? (wasIn ? "The plan has ended your place in the network" : "Your application was declined") : left ? "Your place in the network has ended" : "You are in the network"}</h2>
+            <h2>{decision.outcome === "declined" ? (wasIn ? "The plan has ended your place in the network" : "Your application was declined") : left ? "Your place in the network has ended" : file.record.reason === "recredentialing" ? "Your full review is done" : "You are in the network"}</h2>
             {left ? (
               <p className="mt-2">
                 Approved on {longDate(decision.decidedOn)}, and ended on {longDate(since.endedOn!)}. You should have a letter with the reason and your right to a hearing.
               </p>
             ) : decision.outcome === "approved" ? (
               <p className="mt-2">
-                Approved on {longDate(decision.decidedOn)}. Your claims are paid as in-network from {longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the
-                latest.{file.record.reason !== "monitoring" && ` Your next full review is in ${decision.reviewInMonths} months.`}
+                Approved on {longDate(decision.decidedOn)}.{" "}
+                {wasIn ? "You stay in the network." : `Your claims are paid as in-network from ${longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the latest.`}
+                {file.record.reason !== "monitoring" && ` Your next full review is in ${decision.reviewInMonths} months.`}
               </p>
             ) : (
               <>

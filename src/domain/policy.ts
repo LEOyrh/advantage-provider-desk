@@ -529,6 +529,7 @@ export const REQUIREMENTS: Requirement[] = [
 export const HOSPITAL = "Hospital";
 /** Not a facility: federal rules ask the plan to review each of its people (42 CFR 422.204(b)(2)). */
 export const MEDICAL_GROUP = "Medical group";
+export const isGroup = (subject: Subject) => subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP;
 
 /** The kinds that can apply on this site, and what the choice is called. The state health department licenses the first five. */
 export const FACILITY_TYPES: Record<string, string> = {

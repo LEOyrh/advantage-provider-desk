@@ -253,6 +253,22 @@ describe("the button on the page", () => {
     expect(next).toMatchObject({ follows: caseId, receivedOn: TODAY });
     expect(browser.cookies.get("desk_person")).toBe(next.id);
   });
+
+  it("asks for it for a full review as well", async () => {
+    const { caseId, workspaceId, desk: from, who } = await declined();
+    Object.assign(browser, { db: here.site.db, who: { who, desk: from } });
+    browser.cookies.clear();
+    browser.cookies.set("desk_workspace", workspaceId);
+    browser.cookies.set("desk_person", caseId);
+    const { signReview } = await import("@/app/actions");
+    const signed = (password: string) => {
+      const data = new FormData();
+      for (const [name, value] of Object.entries({ caseId, typedName: "Robin Ashby", agreed: "yes", shown: "x", password })) data.set(name, value);
+      return signReview(null, data);
+    };
+    expect(await signed("a wrong one")).toMatchObject({ ok: false, error: expect.stringMatching(/not your password/) });
+    expect(await signed(PASSWORD)).toMatchObject({ ok: false, error: expect.not.stringMatching(/password/) });
+  });
 });
 
 describe("a sample file", () => {

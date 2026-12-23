@@ -126,6 +126,16 @@ Opens a new file after a no, or after their place in the network has ended. The 
 | Writes | A `credential_case` that follows the old one, a `person` for its applicant, the `document` rows and what was read from them, and a `signed_application` when they have an account |
 | Refused when | The file is open, or somebody has followed it already. They are in the network. Another file about them is open. The application changed after the page was opened. The box is not ticked, or the name is not theirs. They have sent five applications |
 
+### signReview
+
+Signs the [full review](../product/reviews.md) that the monthly check has opened.
+
+| | |
+|---|---|
+| Who | The provider on that file |
+| Writes | The signed form as a `document`, a `reading` for each answer, and a `signed_application` when they have an account |
+| Refused when | It is not a full review, or it is signed already. An answer is missing, or something has changed and they do not say what. What the plan has about them changed after the page was opened. The box is not ticked, or the name is not theirs |
+
 ### askColleague
 
 Sends a question about one line to one person.
@@ -245,12 +255,12 @@ Turns a note down, or stops one that is in use.
 
 ### runMonthly
 
-Asks the monthly lists and boards about every active provider.
+Asks the monthly lists and boards about every active provider, and opens the [full reviews](../product/reviews.md#when-it-opens) that are due.
 
 | | |
 |---|---|
 | Who | Coordinator, compliance |
-| Writes | A `monitoring_run`, new checks on open files, and new files where there is none |
+| Writes | A `monitoring_run`, new checks on open files, and new files where there is none. For a full review also a `person` for the provider, their papers from last time and a request to sign |
 | Refused when | It already ran today |
 
 It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.

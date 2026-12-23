@@ -154,6 +154,8 @@ After a no, the old file could have been opened again. Then a decision would no 
 | The contract with a medical group is looked at every three years | Our number. No rule read for this sets one | Contracting |
 | The day of the decision is the first day in the network | A contract with the provider can say another one | Contracting |
 | Bills are held while a license is suspended, or a name on a list is not compared | The rules say when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
+| A full review opens 180 days before the last one runs out | A signature counts for 180 days. Other plans write to their providers at about the same time | Compliance |
+| Only the committee ends a place for a review nobody finished | Some plans do it by themselves when the day comes. No rule read for this asks for that | Medical director, counsel |
 | Somebody who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
 | Federal tort cover and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
@@ -163,7 +165,7 @@ After a no, the old file could have been opened again. Then a decision would no 
 | Left out | Why | What it would take |
 |---|---|---|
 | Site visits by the plan | They can stand in for a lapsed accreditation, and need their own form and visitor | One more kind of evidence on the accreditation line |
-| Closing a file nobody finishes | An applicant who never answers, or withdraws, stays in the queue | An end state that is not a decision, with its own notice |
+| Closing a first application nobody finishes | An applicant who never answers, or withdraws, stays in the queue. A [full review](product/reviews.md#if-they-never-finish) can be ended, because there is a place to lose | An end state that is not a decision, with its own notice |
 | The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
 | Sign-in for staff | You can act as anyone, which shows the roles better. Real use needs it first | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
 | Live source checks, apart from the NPI registry | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |

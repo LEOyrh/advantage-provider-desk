@@ -2,6 +2,28 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.17.0
+
+December 23, 2026
+
+**Added**
+
+- **[The full review opens by itself](product/reviews.md).** Six months before the last one runs out, the monthly check opens the file and asks the provider to sign.
+- The provider reads what the plan has, says what has changed, answers the questions again and signs. Papers from last time come along if they applied here.
+- The committee can end the place of somebody who never finished. Nobody else can, nothing does it by itself, and not when the plan was the slow one.
+- The page of the monthly check says which reviews it opened, and what each one waits for.
+
+**Changed**
+
+- What a source says about somebody in the network counts at once. Before, a suspension stayed hidden on a full review until a copy of the license had come in.
+- When somebody applies again and writes what has changed, that shows up as something to settle. Before, it was only a line on the form.
+
+**How it was checked**
+
+The tests play whole reviews: opened, signed, papers sent, decided, and the next one three years later. Others go wrong on purpose. The provider never signs, signs late, or sends everything while the plan does nothing.
+
+The first of these tests found that the old application came along with the papers. Its old signature could have stood in for the new one. Writing the page about it found the next mistake: the app would have opened a review for a medical group, which has a contract and no file.
+
 ## 0.16.0
 
 December 23, 2026

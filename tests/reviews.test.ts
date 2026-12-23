@@ -99,6 +99,12 @@ describe("when it opens", () => {
     expect((await reviews()).filter((id) => id === GRACE)).toHaveLength(opened);
   });
 
+  it("is not for a medical group, which has a contract and no file", async () => {
+    await dueOn("cottonwood", "2027-03-01");
+    await monthly();
+    expect(await reviews()).toEqual([`amadi-review-${DEMO_DATE}`, "calloway", GRACE]);
+  });
+
   it("says what it is, whose it is and by when, and asks them to sign", async () => {
     await monthly();
     const { record, requests, documents, checks } = await load(GRACE);
@@ -108,6 +114,7 @@ describe("when it opens", () => {
     expect((await as(GRACE)).person).toMatchObject({ name: "Grace Lindqvist", role: "applicant", caseId: GRACE });
     expect((await news(GRACE)).map(({ to, kind }) => [to, kind]).sort()).toEqual([[GRACE, "asked"], ["nora", "review"]]);
     expect((await news(GRACE)).map((n) => n.says).join(" ")).toContain("sign by Jan 11, 2027");
+    expect(await state(GRACE)).toMatchObject({ unfinished: false, clock: { label: "Finish the review", dueOn: DUE } });
     expect((await loadAudit(here.site.db, ws, GRACE)).map((e) => [e.actor, e.action])).toContainEqual(["system", "review_opened"]);
     // They stay in the network, and claims hears nothing.
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", nextReviewOn: DUE });
@@ -193,6 +200,7 @@ describe("from the signature to the decision", () => {
     const now = await state(GRACE);
     expect(now).toMatchObject({ stage: "ready", clock: { label: expect.any(String) } });
     expect(now.lines.filter((line) => line.source).every((line) => line.check?.checkedOn === DEMO_DATE)).toBe(true);
+    no(await decide("osei", GRACE, END), /Nothing is missing here/);
     ok(await decide(now.route === "committee" ? "osei" : "brandt", GRACE, now.route === "committee" ? APPROVE : { ...APPROVE, votesFor: null, votesAgainst: null }));
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", since: "2024-03-05", nextReviewOn: "2029-12-28" });
     const [hers] = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");
@@ -245,6 +253,14 @@ describe("from the signature to the decision", () => {
   });
 });
 
+/** Straight into the database, past every rule of the app. */
+const write = (id: string, day: string) =>
+  here.site.db.query(
+    `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, grounds, votes_for, votes_against, no_conflicts, fairness_reviewer, evidence, evidence_hash)
+     values ($1, $2, 'declined', 'committee', 'osei', $3::date, 'It was not finished in time.', 'unfinished', 0, 5, true, 'lund', '{"route": "committee", "lines": [{"id": "application", "state": "with_applicant"}]}', 'x')`,
+    [ws, id, day],
+  );
+
 describe("one that nobody finishes", () => {
   const LATE = "2027-03-05";
   const BEFORE = "2027-03-04";
@@ -263,6 +279,10 @@ describe("one that nobody finishes", () => {
     const hers = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");
     expect(hers.map((c) => [c.entry.status, c.entry.since])).toEqual(hers.map(() => ["out", LATE]));
     expect((await news(GRACE)).filter((n) => n.to === GRACE).at(-1)!.says).toBe("There is a decision on your full review.");
+    // They have left, so nobody asks them for another one.
+    const before = await reviews();
+    await monthly("2027-03-06");
+    expect(await reviews()).toEqual(before);
   });
 
   it("tells the chair once, and never ends anything by itself", async () => {
@@ -294,15 +314,19 @@ describe("one that nobody finishes", () => {
     no(await decide("osei", GRACE, END, "2027-04-30"), /still open/);
   });
 
-  it("is not a reason on a first application, or on a review that has everything", async () => {
+  it("waits for the day they were given, when the review was opened too late", async () => {
+    await dueOn("rusk", "2026-12-20");
+    await monthly("2026-12-29");
+    const id = "rusk-review-2026-12-29";
+    expect((await load(id)).requests).toMatchObject([{ dueOn: "2027-01-12" }]);
+    expect((await state(id, "2027-01-12")).unfinished).toBe(false);
+    expect((await state(id, "2027-01-13")).unfinished).toBe(true);
+    await expect(write(id, "2027-01-12")).rejects.toThrow(/only a full review/);
+    await write(id, "2027-01-13");
+  });
+
+  it("is not a reason on a first application, whatever the app says", async () => {
     no(await decide("osei", "tillery", END), /./);
-    const write = (id: string, day: string) =>
-      here.site.db.query(
-        `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, grounds, votes_for, votes_against, no_conflicts, fairness_reviewer, evidence, evidence_hash)
-         values ($1, $2, 'declined', 'committee', 'osei', $3::date, 'It was not finished in time.', 'unfinished', 0, 5, true, 'lund', '{"route": "committee", "lines": [{"id": "application", "state": "with_applicant"}]}', 'x')`,
-        [ws, id, day],
-      );
-    // The database keeps to it as well, whatever the app says.
     await expect(write("tillery", LATE)).rejects.toThrow(/only a full review/);
     await expect(write(GRACE, BEFORE)).rejects.toThrow(/only a full review/);
     await write(GRACE, LATE);
@@ -324,8 +348,12 @@ describe("somebody who applied on this site", () => {
     const id = (await reviews()).find((one) => one !== robin.caseId)!;
     const [first, file] = [await load(robin.caseId), await load(id)];
     // The papers, and what was read from them. Not the application, and nothing that is asked once in a lifetime.
+    const once = ["application", "training_letter"];
+    const kinds = ({ documents }: typeof file) => documents.map((d) => d.kind).sort();
+    expect(kinds(first)).toEqual(expect.arrayContaining(once));
+    expect(kinds(file)).toEqual(kinds(first).filter((kind) => !once.includes(kind)));
     expect(file.documents.length).toBeGreaterThan(2);
-    expect(file.documents.map((d) => d.kind)).not.toEqual(expect.arrayContaining(["application"]));
+    expect(file.readings.length).toBeGreaterThan(5);
     for (const doc of file.documents) expect(first.documents.map((d) => d.body)).toContain(doc.body);
     expect(file.documents.map((d) => d.id).filter((one) => first.documents.some((d) => d.id === one))).toEqual([]);
     expect(file).toMatchObject({ checks: [], reviews: [], resolutions: [], decision: null });

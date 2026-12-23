@@ -4,7 +4,7 @@ import { longDate } from "./dates";
 import { evaluate, namedAtWork, stillRuledOut, type Line } from "./evaluate";
 import { sha256 } from "./hash";
 import type { Moment } from "./notices";
-import { MEDICAL_GROUP, SOURCE_NAMES, licensingBoard } from "./policy";
+import { SOURCE_NAMES, isGroup, licensingBoard } from "./policy";
 import { has, later, presenceAt, without, type Closed, type Host } from "./presence";
 import { reachedOn, type Known, type RosterLine } from "./roster";
 import { confirmedIn, lapseOf, namedSince, type Confirmed } from "./stops";
@@ -80,7 +80,6 @@ export const momentOf = (file: CaseFile, today: string): Moment => ({ file, stat
 
 /** The lists that say nobody may pay this provider. An excluded owner is another matter, see below. */
 const NO_PAY = ["exclusion", "preclusion", "opt_out", "facility_exclusion", "facility_preclusion"];
-const isGroup = (subject: Subject) => subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP;
 
 interface About {
   today: string;

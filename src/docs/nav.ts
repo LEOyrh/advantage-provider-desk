@@ -26,6 +26,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
       { path: "product/workflow", title: "How a file moves", about: "From application to decision to the next review, for people and for facilities" },
       { path: "product/applying", title: "Applying", about: "The application, one question at a time, and what signing it means" },
       { path: "product/recruiting", title: "Recruiting", about: "Find a provider, invite them, and see who could use a call" },
+      { path: "product/reviews", title: "The full review", about: "What happens every three years, and when somebody never finishes" },
       { path: "product/organizations", title: "Hospitals and medical groups", about: "Who works there, who may see members, and what a new list changes" },
       { path: "product/roles", title: "Roles and permissions", about: "Who can do what, and what nobody can do" },
       { path: "product/ai", title: "What AI may do", about: "Where AI helps, what a source must confirm, what a person decides" },

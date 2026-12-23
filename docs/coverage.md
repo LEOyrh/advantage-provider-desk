@@ -41,7 +41,7 @@ Every arrow into the file is a new row with a day, and with the person or the so
 | Profiles of people, organizations and places | **Network**, then a name | |
 | Applications and checks | From the first question to the decision, also on a desk of your own | Boards and federal lists are simulated. The NPI registry is real |
 | Reading, matching and flagging | Two AIs from two companies, handwriting included. A person's correction [teaches the first one](architecture/learning.md) | Your own uploads |
-| Approval, later reviews and status | The medical director or the committee, and the monthly check | The three-year review does not open by itself |
+| Approval, later reviews and status | The medical director or the committee, the monthly check, and a [full review](product/reviews.md) that opens by itself every three years | Letters to providers |
 | Proof, connections and the record | Each decision keeps its evidence, with a fingerprint. The log shows who did what and who looked | The claims system is a stand-in |
 
 ## Who may say what

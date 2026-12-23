@@ -100,7 +100,10 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | Discipline is found even when the applicant leaves it out | 42 CFR 422.204(b)(2) | The board's answer and the application are compared, both ways | `overlook discipline the application left out`, `overlook discipline only the applicant reports` |
 | Every problem is dealt with | Practice | Each one is settled on its own, by name, with a reason | `raise only the first problem on a line`, `finish a line when one of its problems is settled` |
 | Providers are watched between reviews | NCQA CR 5 | A monthly check opens a file when something changed | `flag nothing in the monthly check`, `keep a monthly finding from the committee` |
-| A full review happens at least every three years | 42 CFR 422.204(b)(2)(ii) | A monthly finding never moves that date later | `let a monthly finding push the full review back` |
+| A full review happens at least every three years | 42 CFR 422.204(b)(2)(ii) | The monthly check opens it six months before, and a monthly finding never moves that date later | `never open a full review`, `let a monthly finding push the full review back` |
+| It comes with updated information and a new signature | CMS manual §60.3 | The provider reads what the plan has, answers the questions again and signs | `take the last signature for the new review`, `take a full review with an answer missing` |
+| Bad news about somebody the plan pays does not wait for their papers | Practice | What a source says counts on a full review before anything has come in | `hide what a source says about somebody in the network behind a missing paper` |
+| Nobody loses their place because the plan was slow | Practice | Only something asked for in time, and not sent, can end a review. The database checks it too | `call a review unfinished before the day to send something has passed`, `let the database end a review before its day` |
 
 ## Telling people
 
@@ -188,7 +191,7 @@ Built to [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), wh
 | The hospital privileges someone has now | CMS manual §60.3 | Not asked for. A list from the applicant would do |
 | A letter with the reason after a decline, and an appeal | 42 CFR 422.202 and 422.205 | The file shows when the letter is due. Nothing writes or sends it |
 | Who sat on the committee, and its minutes | NCQA CR 2 | Its chair records the count of votes, without names |
-| The next full review starts by itself | 42 CFR 422.204(b)(2)(ii) | The date is shown. Nothing opens the file when it comes |
+| 60 days of written notice before a plan ends a contract without cause | CMS manual §60.4 | The app shows its own notice, and sends no letter |
 | No information is older than six months at the decision | CMS manual §60.3 | True for what a source confirms again. Insurance has an end date and no last day for the check |
 | Every profession a plan contracts with | 42 CFR 422.204 | Doctors and nurse practitioners only |
 | Applicants can see what was sent in and correct it | NCQA CR 1 | They see what they signed, their status and what is missing. There is no way to dispute a source's answer yet |

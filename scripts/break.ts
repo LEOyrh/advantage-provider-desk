@@ -241,6 +241,68 @@ const BREAKS: Break[] = [
     ["give every place of a facility the same license", "`FA-DEMO-${npi.slice(-4)}${nth}`", "`FA-DEMO-${npi.slice(-4)}1`"],
     ["send a good copy for one with a mistake", "String((Number(digit) + 1) % 10)", "digit"],
   ]),
+  ...inFile("src/domain/review.ts", [
+    ["open a full review before a signature would last", "export const OPENS = 180;", "export const OPENS = 181;"],
+    ["leave less than two weeks to sign a full review", "return early > soonest ? early : soonest;", "return early;"],
+    ["take a name or number that somebody sends along with a review", "...Object.fromEntries(boxes.map((box) => [box, typed[box] ?? \"\"]))", "...typed"],
+    ["let somebody say that something has changed, and not what", 'changed: answers.stillRight === "no" ? note(', `changed: ${NEVER} ? note(`],
+    ["let a question of the full review go without an answer", ", ...askedAgain(kind).flatMap((step) => problemsIn(step.id, answers, today))]", "]"],
+    ["leave out of the review what has changed", "...(a.changed ? [changedLine(a.changed)] : [", `...(${NEVER} ? [changedLine(a.changed)] : [`],
+    ["let nobody look at what has changed since the last review", 'a.changed ? [{ field: "changes"', `${NEVER} ? [{ field: "changes"`],
+  ]),
+  ...inFile("src/server/reviews.ts", [
+    ["open a full review for somebody who has left", 'status !== "active" || ', ""],
+    ["open a full review beside another open file", " || theirs.some((file) => !file.decision)", ""],
+    ["open a full review for a medical group, which has a contract", "isGroup(subject) || ", ""],
+    ["leave the papers from the last time out of the full review", "last ? takeAlong(last, papersOf(last), record.id) :", `last && ${NEVER} ? takeAlong(last, papersOf(last), record.id) :`],
+    ["take the last signature for the new review", ".filter((doc) => !form.includes(doc))", ""],
+    ["ask for a paper again that is asked once in a lifetime", '.filter((line) => line.requirement.only !== "initial")', ""],
+    ["start a review from the file of a monthly finding", ' && file.record.reason !== "monitoring")', ")"],
+    ["open a full review without asking for a signature", '    await insert(tx, "applicant_request",', `    if (${NEVER}) await insert(tx, "applicant_request",`],
+    ["open a full review without a line in the log", 'await insert(tx, "audit_event", [\n', `if (${NEVER}) await insert(tx, "audit_event", [\n`],
+    ["open a full review and tell nobody", "    await tellNews(tx, ws, record.id, null, ctx.now);\n", ""],
+    ["give the review of a hospital to the coordinator for doctors", 'subject.kind === "organization" ? "ike" : "nora"', '"nora"'],
+  ]),
+  ...inFile("src/server/sign-review.ts", [
+    ["sign a full review twice", 'must(waitsForSignature(file, state), "There is nothing to sign here.");', ""],
+    ["sign a full review that changed after it was shown", "must(input.shown === reviewMark(subject),", "must(input.shown !== null,"],
+    ["take a full review with an answer missing", 'must(!wrong, wrong?.text ?? "");', ""],
+    ["sign a full review without agreeing to it", "must(input.agreed,", "must(input !== null,"],
+    ["sign a full review with somebody else's name", "must(sameName(input.typedName, signer),", "must(input !== null,"],
+    ["let the name of the organization sign its review", "organization ? answers.officer : subject.name", "subject.name"],
+    ["keep asking for a signature that has come", "requestId: openRequest(file, line.requirement.id, null)?.id ?? null", "requestId: null"],
+    ["sign the full review of somebody else", "must(mine.length > 0,", "must(mine.length >= 0,"],
+    ["keep no copy of a signed review", "      await keepSignature(tx, ws, caseId,", `      if (${NEVER}) await keepSignature(tx, ws, caseId,`],
+  ]),
+  ...inFile("src/server/carry.ts", [
+    ["let the plan read again what somebody typed, once there is a new file", "reader: r.reader === file.record.id ? to : r.reader", "reader: r.reader"],
+    ["leave behind what was read from a paper that comes along", "return documentId ? [{", `return documentId && ${NEVER} ? [{`],
+  ]),
+  ...inFile("src/domain/evaluate.ts", [
+    ["wait for the papers of somebody in the network before looking at what a source says", "(documentIsGood || isPaid)", "documentIsGood"],
+    ["use a bad paper for the check of somebody in the network", "const copy = documentIsGood ? { value, documents } :", "const copy = documentIsGood || isPaid ? { value, documents } :"],
+    ["hide what a source says about somebody in the network behind a missing paper", '  if (line.check && open.some((f) => f.kind === "unreadable" || f.kind === "missing") && open.some((f) => f.settledBy.length > 0)) return "settle";\n', ""],
+    ["say that somebody left out what they have not been asked yet", '  if (file.record.reason === "recredentialing" && !file.documents.some((doc) => doc.kind === "application")) return;\n', ""],
+    ["overlook that something has changed", 'if (changes) add("changed"', `if (${NEVER}) add("changed"`],
+    ["call a review unfinished before its day", "  file.record.dueOn <= today &&\n", ""],
+    ["call a review unfinished before the day to send something has passed", "openRequest(file, line.requirement.id, line.target)!.dueOn < today", "openRequest(file, line.requirement.id, line.target)!.dueOn <= today"],
+    ["call a review unfinished that is ready for a decision", 'unfinished: stage !== "decided" && stage !== "ready" && isUnfinished', 'unfinished: stage !== "decided" && isUnfinished'],
+    ["give a full review the days of a first application", 'endsOn ? clock("Finish the review", endsOn) :', `endsOn && ${NEVER} ? clock("Finish the review", endsOn) :`],
+  ]),
+  ...inFile("src/domain/notices.ts", [
+    ["tell nobody that a review ran out unfinished", "  if (state.unfinished)\n", `  if (${NEVER})\n`],
+    ["ask for a full review with the words for a missing paper", 'if (opened) tell(applicant, "asked"', `if (${NEVER}) tell(applicant, "asked"`],
+    ["not tell the coordinator that a full review is open", 'if (opened) tell([assignedTo], "review"', `if (${NEVER}) tell([assignedTo], "review"`],
+  ]),
+  ...inFile("src/components/review-form.tsx", [
+    ["send a full review with an answer missing", "return problemsIn(values).length > 0;", "return false;"],
+    ["show a review in red before anybody has done anything", "wrong: tried || looked.has(field) ? wrong.get(field) : undefined", "wrong: wrong.get(field)"],
+  ]),
+  ...inFile("db/migrations/016_review.sql", [
+    ["let the database end a review before its day", " and c.due_on <= new.decided_on", ""],
+    ["let the database end a review before the day to sign has passed", " and r.due_on < new.decided_on", ""],
+    ["let the database end a first application as unfinished", "when (new.grounds = 'unfinished')", "when (false)"],
+  ]),
   ...inFile("src/server/again.ts", [
     ["let somebody in the network apply again", '  if (member?.status === "active") return "They are in the network.";\n', ""],
     ["apply again beside a file that is still open", '  if (others.some((one) => one.outcome === null)) return "Another file about them is still open.";\n', ""],
@@ -251,17 +313,20 @@ const BREAKS: Break[] = [
     ["apply again with somebody else's name", "must(sameName(input.typedName, name),", "must(input !== null,"],
     ["leave out of the form what has changed", "`What has changed since then: ${changed}`", '"What has changed since then: Nothing."'],
     ["take a Social Security number in what has changed", 'safeText(input.changed, 5, "What has changed")', "input.changed"],
-    ["keep the old day of the signature when somebody applies again", ' && !(from === form!.id && r.field === "attestation_date")', ""],
+    ["keep the old day of the signature when somebody applies again", '["attestation_date", "changes"].includes(r.field)', '["changes"].includes(r.field)'],
+    ["keep what had changed the last time when somebody applies again", '["attestation_date", "changes"].includes(r.field)', '["attestation_date"].includes(r.field)'],
+    ["let nobody look at what has changed when somebody applies again", "...(changed === NOTHING ? [] : [{", "...(changed !== \"\" ? [] : [{"],
+    ["take the form of a full review for an application", 'if (file.record.subject.kind === "practitioner" && !file.readings.some(', `if (${NEVER} && !file.readings.some(`],
     ["take a paper along that was replaced", "new Set(then!.lines.flatMap((line) => line.documents))", "new Set(file.documents)"],
     ["take the answers of the sources along when somebody applies again", "    const at = ctx.now.toISOString();\n", '    await insert(tx, "source_check", file.checks.map((one) => rows.checkRow(ws, id, { ...one, id: randomUUID() })));\n    const at = ctx.now.toISOString();\n'],
-    ["let the plan read again what somebody typed, once they apply again", "reader: r.reader === caseId ? id : r.reader", "reader: r.reader"],
     ["apply again for somebody else", "mine.find((one) => one.caseId === caseId)", "(mine[0] ?? { answers: {} })"],
     ["get around the limit by applying again", "must(mine.length < MOST.applications,", "must(mine.length >= 0,"],
     ["apply again after signing out", "must(await stillSignedIn(tx, account.account),", "must(account.account,"],
     ["apply again with any password", "if (entered.stop) return", "if (Date.now() < 0) return"],
   ]),
   ...inFile("src/app/actions.ts", [
-    ["apply again without being asked for the password", "const signer = session.owned ? await again.confirmPassword(await getDesk(), input.password) : null;", "const signer = null as Awaited<ReturnType<typeof again.confirmPassword>> | null;"],
+    ["apply again without being asked for the password", "if (signer && !signer.ok) return signer;\n  const result = await again.applyAgain(", "const result = await again.applyAgain("],
+    ["sign a full review without being asked for the password", "if (signer && !signer.ok) return signer;\n  return finish(reviews.signReview(", "return finish(reviews.signReview("],
     ["leave somebody on the old file after they applied again", "  await rememberPerson(result.caseId);\n  redirect(`/cases/${result.caseId}`);", "  redirect(`/cases/${result.caseId}`);"],
   ]),
   ...inFile("db/migrations/015_again.sql", [
@@ -709,7 +774,10 @@ const BREAKS: Break[] = [
   ...inFile("src/domain/decide.ts", [
     ["let people decide files they worked on", "if (workedOn.has(person.id))", `if (${NEVER})`],
     ["let the medical director sign a committee file", 'evaluation.route === "committee" && person.role !== "committee_chair"', NEVER],
-    ["decide while lines are open", 'if (evaluation.stage !== "ready")', `if (${NEVER})`],
+    ["decide while lines are open", 'if (evaluation.stage !== "ready" && !(evaluation.unfinished && person.role === "committee_chair"))', `if (${NEVER})`],
+    ["let the medical director end a place for a review nobody finished", '!(evaluation.unfinished && person.role === "committee_chair")', "!evaluation.unfinished"],
+    ["decide more about an unfinished review than that it is unfinished", "if (evaluation.unfinished && (", `if (${NEVER} && (`],
+    ["call a review unfinished that has everything", 'if (input.grounds === "unfinished" && !evaluation.unfinished)', `if (${NEVER})`],
     ["approve a file that is ruled out", "if (evaluation.barred.length > 0)", `if (${NEVER})`],
     ["decline without a written reason", "if (input.reason.trim().length < 15)", `if (${NEVER})`],
     ["decline on board certification alone", 'if (input.grounds === "board_certification_only")', `if (${NEVER})`],
@@ -752,7 +820,8 @@ const BREAKS: Break[] = [
     ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
     ["store a Social Security number", "must(!hasSsn(clean)", "must(true"],
     ["open a Data Bank result to compliance", "REVIEWERS, async ({ state, log })", "[...REVIEWERS, \"compliance\"], async ({ state, log })"],
-    ["ask the monthly questions from the wrong file", ' && f.record.reason !== "monitoring").at(-1)', ").at(-1)"],
+    ["never open a full review", "const reviews = await openReviews(tx, ctx);", "const reviews = new Map<string, string>();"],
+    ["leave out of the monthly check which reviews it opened", "if (reviews.has(result.providerId)) result.reviewId = reviews.get(result.providerId);", ""],
     ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
     ["keep new owners out of the profile", 'await insert(tx, "owner", added.map(', 'await insert(tx, "owner", added.slice(0, 0).map('],
   ]),
@@ -1258,7 +1327,7 @@ const RULES = ["application", "typed", "cost", "evaluate", "answers", "extractio
 const REMEDY = ["remedy", "problem-pages"];
 const DATABASE = ["actions", "commands", "monthly", "reviews"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
-const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks"];
+const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks", "review-form"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
@@ -1267,7 +1336,7 @@ const SCANS = ["page", "scans", "lessons"];
 const PARTS = [SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, HISTORIES];
 /** What probably notices when the most likely ones do not. The histories take over a minute, so nobody else waits for them. */
 const second = (file: string) => (/(evaluate|feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
-const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|papers|made-up|again|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /review/.test(file) && !file.startsWith("src/components") ? DATABASE : /appl|papers|made-up|again|registry|session|dates|use-checked|components\/answers|review-form/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

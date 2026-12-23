@@ -20,6 +20,8 @@ Everyone has a **Notices** button at the top of the page, with a number on it wh
 | The colleague answers | Whoever asked | |
 | The answer is late | The colleague, whoever asked, and compliance | Yes |
 | The monthly check or a new roster finds something | Compliance, the medical directors, and the coordinator responsible | Yes |
+| The monthly check opens a [full review](../product/reviews.md) | The provider, with the day to sign by, and the coordinator responsible | The provider |
+| A full review is due, and something they were asked for in time is missing | The committee chair, once | Yes |
 | Someone who was invited sends their application, or it is decided | Whoever invited them. [Never how it was decided](../product/recruiting.md#what-you-do-not-see) | |
 | A new roster has doctors who never applied | Everyone who recruits | |
 | Claims refuses a change, or has not answered three times | The coordinators | |

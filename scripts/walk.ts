@@ -170,6 +170,59 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
   },
 };
 
+/** Waits for the page after a click that opens another one. */
+const lands = ({ b }: Walk, file: string) => b.until(`location.pathname.startsWith(${JSON.stringify(file)})`, file);
+
+WALKS["a full review, from the monthly check to three more years"] = async (walk) => {
+  const { b, base } = walk;
+  await b.go(base);
+  await b.click("Open the demo");
+  await b.until("location.pathname === '/queue'", "the work queue", 60);
+  await b.go(`${base}/monitoring`);
+  await b.click("Run it now");
+  await b.sees("Opened the full reviews of", 60);
+  await fits(walk);
+  await actAs(walk, "Grace Lindqvist");
+  await lands(walk, "/cases/lindqvist-review-");
+  const file = await b.run<string>("location.pathname.split('/').at(-1)");
+  const choose = (name: string, value: string) => b.run(`document.querySelector('main [name="${name}"][value="${value}"]').click()`);
+  await choose("stillRight", "no");
+  await b.type("changed", "I see patients in Okmulgee on Fridays too since May 2026.");
+  for (const question of ["boardCertified", "controlledDrugs"]) await choose(question, "yes");
+  for (const question of ["discipline", "privileges", "felony", "limits"]) await choose(question, "no");
+  await b.type("typedName", "Grace Lindqvist");
+  await b.run(`document.querySelector("main [name=agreed]").click()`);
+  // One question is still open. The button takes them there and sends nothing.
+  await b.click("Sign and send");
+  await b.until("document.activeElement?.name === 'drugs'", "the question that is still open");
+  await fits(walk);
+  await choose("drugs", "no");
+  await b.sees("Everything is answered.");
+  await b.click("Sign and send");
+  await b.sees("papers to send");
+  await fits(walk);
+  await b.click("Send good copies of all");
+  await b.until(`!document.querySelector("#papers")`, "an empty list", 90);
+  await actAs(walk, "Nora Pell");
+  await b.go(`${base}/cases/${file}`);
+  await b.click("Ask all");
+  await b.until(`![...document.querySelectorAll("main button")].some((e) => /^(Ask all|Asking)/.test(e.innerText))`, "every answer", 60);
+  await finish(walk, file, 16);
+  await actAs(walk, "Dr. Marcus Osei");
+  await b.go(`${base}/cases/${file}`);
+  await b.run(`document.querySelector("#decision [name=outcome][value=approved]").click()`);
+  await b.type("votesFor", "5");
+  await b.type("votesAgainst", "0");
+  await b.type("reason", "The second place is noted, and everything on the file is in order again.");
+  await b.run(`document.querySelector("#decision [name=noConflicts]").click()`);
+  await b.click("Sign as", "#decision button");
+  await b.sees("Approved");
+  await fits(walk);
+  await actAs(walk, "Grace Lindqvist");
+  await b.sees("Your full review is done");
+  await fits(walk);
+};
+
 async function startSite(): Promise<{ base: string; stop: () => void }> {
   const base = `http://localhost:${PORT}`;
   const site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env: { ...process.env, SITE_URL: base }, stdio: ["ignore", "ignore", "inherit"] });

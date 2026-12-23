@@ -115,7 +115,7 @@ export function ReviewForm({ caseId, kind, profile, today, signer, says, agrees,
           </ol>
         </section>
       </div>
-      <section aria-labelledby="sign" className="space-y-4">
+      <section aria-labelledby="sign" className="space-y-4 pt-3">
         <h3 id="sign">3. Sign</h3>
         <p role="status" className={wrong.size > 0 ? "text-soft" : "font-semibold text-pen"}>
           {wrong.size > 0 ? `${wrong.size} ${wrong.size === 1 ? "answer" : "answers"} to go before you can send it.` : "Everything is answered."}

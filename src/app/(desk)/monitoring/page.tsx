@@ -8,6 +8,7 @@ import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
 import { addDays, dayIn, daysBetween, longDate } from "@/domain/dates";
 import { fullName, nextSteps } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
+import { isGroup } from "@/domain/policy";
 import { opensOn, waitsForSignature } from "@/domain/review";
 import { getStaffSession } from "@/server/session";
 
@@ -94,7 +95,7 @@ export default async function MonitoringPage() {
               <li key={m.providerId} className="grid gap-x-6 border-b border-line py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 <Link href={`/network/${m.providerId}`}>{name(m.providerId)}</Link>
                 {!now ? (
-                  <span className="text-soft">The next monthly check opens it</span>
+                  <span className="text-soft">{isGroup(subjects.get(m.providerId)!) ? "A contract to look at. A group has no file here" : "The next monthly check opens it"}</span>
                 ) : (
                   <Link href={`/cases/${now.file.record.id}`}>
                     {now.file.record.reason !== "recredentialing" ? "Waits until another file is closed" : waitsForSignature(now.file, now.state) ? "Waits for their signature" : nextSteps(now.state)[0]}
