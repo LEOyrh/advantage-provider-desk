@@ -13,7 +13,7 @@ December 23, 2026. It went live together with 0.16.0.
 - The committee can end the place of somebody who never finished. Nobody else can, nothing does it by itself, and not when the plan was the slow one.
 - The page of the monthly check says which reviews it opened, and what each one waits for.
 - An organization corrects its owners on the same form. Somebody who has sold is looked up on the exclusion list until a person has seen proof of the sale.
-- If the plan takes longer than a signature is good for, the provider can sign once more. Both signatures stay, and the new one has the old one printed under it.
+- If the plan takes longer than a signature is good for, the provider can sign once more. Both signatures stay, and the new one has the old one printed under it. The coordinator hears of each one.
 
 **Changed**
 
