@@ -60,6 +60,8 @@ export async function createWorkspace(db: Db, openedFrom: string | null, lookups
     const lastRun = "2026-11-30";
     const asked = MEMBERS.map((m) => ({ providerId: m.subject.id, asked: monthlyQuestions(m.subject, null).length, hits: [], knownHits: [], caseId: null }));
     const questions = asked.reduce((sum, r) => sum + r.asked, 0);
+    const lookedUp = MEMBERS.flatMap(({ subject }) => (subject.kind === "organization" ? subject.staff.filter((s) => !s.own) : []));
+    await insert(tx, "staff_answer", lookedUp.map(({ id, name }) => rows.staffAnswerRow(ws, { npi: id, name, on: lastRun, found: false })));
     await insert(tx, "monitoring_run", [
       {
         workspace_id: ws,

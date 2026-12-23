@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
-import { loadAudit, loadFiles, loadMemberships, loadRoster, loadSubjects } from "@/db/load";
+import { loadAudit, loadFiles, loadMemberships, loadRoster, loadStaffAnswers, loadSubjects } from "@/db/load";
 import type { DecisionInput } from "@/domain/decide";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
@@ -14,6 +14,19 @@ import { createWorkspace } from "@/server/workspace";
 /** Rosters against a real database, and on the pages. From the list a medical group sends to the file it opens and closes. */
 
 const browser = vi.hoisted(() => ({ db: null as unknown, cookies: new Map<string, string>() }));
+/** More people on the made-up exclusion list, and whether it answers at all. */
+const list = vi.hoisted(() => ({ names: new Set<string>(), down: false }));
+vi.mock("@/sources", async (load) => {
+  const real = await load<typeof import("@/sources")>();
+  const ask: typeof real.ask = (question) => {
+    const { subject, target, source, requirementId } = question;
+    if (source !== "oig_exclusions" || requirementId === "owner_exclusion") return real.ask(question);
+    if (list.down) return { outcome: "down" };
+    const name = requirementId === "staff_exclusion" && subject.kind === "organization" ? subject.staff.find((s) => s.id === target)!.name : subject.name;
+    return list.names.has(name) ? { outcome: "answered", answer: { found: true, matches: [{ name, text: "Listed in Oklahoma." }] } } : real.ask(question);
+  };
+  return { ...real, ask };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ refresh: () => {}, revalidatePath: () => {} }));
 vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
@@ -50,6 +63,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   ws = await createWorkspace(db, null);
+  Object.assign(list, { names: new Set(), down: false });
   browser.cookies.clear();
   browser.cookies.set("desk_workspace", ws);
 });
@@ -95,7 +109,7 @@ describe("taking a list over", () => {
     ok(await update(`${HEAD}\n1990000193,Marisol Vega-Ortiz,RN,Riverside Family Clinic,supervised,no`, { whole: false }));
     const lines = (await loadRoster(db, ws, GROUP)).filter((l) => l.npi === "1990000193");
     expect(lines).toMatchObject([{ name: "Marisol Vega", endedWhy: "changed" }, { name: "Marisol Vega-Ortiz", startedOn: "2022-05-16", endedOn: null }]);
-    expect(await staff()).toContainEqual({ id: "1990000193", name: "Marisol Vega-Ortiz", own: false, leftOn: null });
+    expect(await staff()).toContainEqual({ id: "1990000193", name: "Marisol Vega-Ortiz", own: false, excluded: false, leftOn: null });
   });
 
   it("refuses when the roster is another one than the one that was compared", async () => {
@@ -108,10 +122,35 @@ describe("taking a list over", () => {
     const other = SAMPLE_LIST.replace("Dunmore, Carla", "Dunmore, Clara");
     expect(await rosters.updateRoster(as("nora"), GROUP, { text: other, whole: true, looked: true, mark })).toMatchObject({ ok: false, error: expect.stringContaining("Compare again") });
   });
-  it("refuses without somebody having looked at the notes", async () => {
+  it("refuses without somebody having looked at the notes, and keeps what they looked at", async () => {
     const text = `${HEAD}\n1990000110,Colleen Hale,NP,Riverside Family Clinic,independent,yes`;
     expect(await update(text, { whole: false, looked: false })).toMatchObject({ ok: false, error: expect.stringContaining("Look at the notes first") });
     ok(await update(text, { whole: false }));
+    const [{ detail }] = await db.query<{ detail: unknown }>("select detail from credentialing.audit_event where workspace_id = $1 and action = 'roster'", [ws]);
+    expect(detail).toMatchObject({ lookedAt: ["NPI 1990000110 belongs to Colleen Rusk here, and the list says Colleen Hale."] });
+  });
+  it("compares the names with the rosters of everybody else as well", async () => {
+    const { comparison } = await compare(`${HEAD}\n1990000193,Pat Doe,RN,Persimmon Creek outpatient surgery,supervised,no\n1990000850,Marisol Vega,RN,Persimmon Creek outpatient surgery,supervised,no`, false, "persimmon");
+    expect(comparison.look).toEqual([
+      "NPI 1990000193 is Marisol Vega on the roster at Cottonwood Bend Medical Group, and the list says Pat Doe.",
+      "Marisol Vega is on the roster at Cottonwood Bend Medical Group with NPI 1990000193. This row says 1990000850. One of the two may be a typing mistake, or they are two people.",
+    ]);
+  });
+  it.each([
+    ["the number of an organization", "1990000144,Carla Dunmore,RN,Riverside Family Clinic,supervised,no", "is the number of Cottonwood Bend Medical Group"],
+    ["a physician with a file here, as a nurse", "1990000011,Alice Fenwick,RN,Riverside Family Clinic,supervised,no", "is a physician"],
+  ])("refuses %s", async (_, row, says) => {
+    const npi = row.startsWith("1990000011") ? (await loadSubjects(db, ws)).get("fenwick")!.npi : "1990000144";
+    expect(await rosters.compareList(as("nora"), GROUP, `${HEAD}\n${row.replace(/^\d+/, npi)}`, false)).toEqual({ ok: false, problems: [expect.stringContaining(says)] });
+  });
+  it("goes by the title on the roster when the list has none", async () => {
+    const text = "NPI,Name,Location,Role\n1990000342,Quinn Halloran,Riverside Family Clinic,supervised";
+    expect(await rosters.compareList(as("nora"), GROUP, text, false)).toEqual({ ok: false, problems: [expect.stringContaining("Quinn Halloran is a physician")] });
+  });
+  it("takes over a list as long as it promises", async () => {
+    const many = Array.from({ length: 500 }, (_, i) => `${1980000000 + i},Doctor Number${i},MD,Riverside Family Clinic,independent,yes`);
+    ok(await update([HEAD, ...many].join("\n"), { whole: false }));
+    expect((await loadTray(as("tessa"))).map((n) => n.says).join()).toContain("has 500 people new who have to apply");
   });
   it("refuses a list that changes nothing, or that cannot be read", async () => {
     ok(await update());
@@ -138,10 +177,19 @@ describe("somebody on the list is excluded from federal health programs", () => 
     return { file: found, state: evaluate(found, DEMO_DATE) };
   };
   const vote: DecisionInput = { outcome: "approved", reason: "The person has left, and the group sent us what it did about it.", grounds: null, reviewInMonths: 12, votesFor: 4, votesAgainst: 0, noConflicts: true, fairnessReviewer: null };
-  const approve = async () => {
-    const { file: f, state } = await file();
-    return cmd.decide(as("osei"), FILE, { ...vote, fingerprint: evidenceHash(evidenceRecord(f, state)) });
+  const signed = async (id: string, input: DecisionInput) => {
+    const [f] = await loadFiles(db, ws, id);
+    return cmd.decide(as("osei"), id, { ...input, fingerprint: evidenceHash(evidenceRecord(f, evaluate(f, DEMO_DATE))) });
   };
+  const approve = () => signed(FILE, vote);
+  const decline = (id: string) => signed(id, { ...vote, outcome: "declined", reviewInMonths: null, votesFor: 0, votesAgainst: 5, grounds: "excluded", fairnessReviewer: "lund" });
+  const state = async (id: string) => evaluate((await loadFiles(db, ws, id))[0], DEMO_DATE);
+  /** Somebody compares the number for the first open match on a file. */
+  const same = async (id: string, outcome = "same_person") => {
+    const finding = (await state(id)).findings.find((f) => f.kind === "possible_match" && !f.resolution)!;
+    return cmd.settleFinding(as("nora"), id, { findingId: finding.id, fingerprint: finding.fingerprint, outcome, reason: "Compared the number on the list.", identityCheck: "Compared the Social Security number online." } as never);
+  };
+  const at = async (id: string, name: string) => (await people(id)).find((p) => p.name === name)!;
 
   it("is found the moment the list is taken over, and bars the group until that person has left", async () => {
     const result = await update();
@@ -191,21 +239,116 @@ describe("somebody on the list is excluded from federal health programs", () => 
     expect((await loadFiles(db, ws)).map((f) => f.record.id).filter((id) => id.startsWith(GROUP))).toEqual([FILE, `${FILE}-2`]);
   });
 
-  it("asks about the others each month from then on", async () => {
+  it("asks about everybody each month whom the plan does not check itself", async () => {
     ok(await update(without("Dunmore")));
     ok(await cmd.runMonthly(as("ruth", "2027-01-27")));
     expect((await loadFiles(db, ws)).some((f) => f.record.subject.id === GROUP)).toBe(false);
     const [run] = (await db.query<{ results: { providerId: string; asked: number }[] }>("select results from credentialing.monitoring_run where workspace_id = $1 order by seq desc limit 1", [ws]))!;
-    // The group and its two owners, on two lists and one, and the three people without a file of their own.
-    expect(run.results.find((r) => r.providerId === GROUP)!.asked).toBe(2 + 2 + 3);
+    // The group on two lists, its two owners on one, and six people. Colleen Rusk is in the network, and asked about there.
+    expect(run.results.find((r) => r.providerId === GROUP)!.asked).toBe(2 + 2 + 6);
+    expect((await loadStaffAnswers(db, ws)).get("1990000193")).toEqual({ name: "Marisol Vega", on: "2027-01-27", found: false });
   });
 
-  it("adds a line to a hospital whose file is open, and asks nothing twice", async () => {
-    const before = evaluate((await loadFiles(db, ws, "persimmon"))[0], DEMO_DATE).lines.length;
-    ok(await update(`${HEAD}\n1990000219,Carla Dunmore,RN,Persimmon Creek outpatient surgery,supervised,no`, { whole: false, id: "persimmon" }));
-    const lines = evaluate((await loadFiles(db, ws, "persimmon"))[0], DEMO_DATE).lines;
-    expect(lines).toHaveLength(before + 1);
-    expect(lines.find((l) => l.targetName === "Carla Dunmore")!.state).toBe("check");
+  it("asks right away about someone whose own application is still open", async () => {
+    const { npi } = (await loadSubjects(db, ws)).get("arden")!;
+    list.names.add("Samuel Arden");
+    expect(await update(`${HEAD}\n${npi},Samuel Arden,MD,Riverside Family Clinic,independent,yes`, { whole: false })).toMatchObject({ ok: true, message: expect.stringContaining("The list has Samuel Arden") });
+    expect(await at(GROUP, "Samuel Arden")).toMatchObject({ standing: "held", may: false });
+  });
+  it("asks again when a number goes to another name", async () => {
+    const result = await update(`${HEAD}\n1990000193,Carla Dunmore,RN,Riverside Family Clinic,supervised,no`, { whole: false });
+    expect(result).toMatchObject({ ok: true, message: expect.stringContaining("The list has Carla Dunmore") });
+  });
+  it("finds an excluded person again who comes back with a new number", async () => {
+    ok(await update());
+    ok(await same(FILE));
+    const text = SAMPLE_LIST.replace("1990000219", "1990000850");
+    expect((await compare(text)).comparison.look).toEqual(["Carla Dunmore is on the roster here with NPI 1990000219. This row says 1990000850. One of the two may be a typing mistake, or they are two people."]);
+    expect(await update(text)).toMatchObject({ ok: true, message: expect.stringContaining("Look at this now") });
+    expect(await at(GROUP, "Carla Dunmore")).toMatchObject({ npi: "1990000850", standing: "held" });
+    expect(await approve()).toMatchObject({ ok: false });
+  });
+  it("lets go of a place the moment someone is taken off who never started", async () => {
+    ok(await update(SAMPLE_LIST.replace(/12\/14\/2026$/, "3/1/2027")));
+    ok(await same(FILE));
+    expect((await file()).state.barred).toHaveLength(1);
+    ok(await update(without("Dunmore")));
+    expect((await staff()).find((s) => s.name === "Carla Dunmore")!.leftOn).toBe(DEMO_DATE);
+    expect((await file()).state.barred).toEqual([]);
+  });
+  it("does not take the day a line was corrected for the day someone left", async () => {
+    ok(await update(`${HEAD}\n1990000193,Marisol Vega,LPN,Riverside Family Clinic,supervised,no`, { whole: false }));
+    await db.query("update credentialing.roster_line set ended_on = '2026-12-01', ended_why = 'left' where workspace_id = $1 and npi = '1990000193' and ended_on is null", [ws]);
+    expect((await staff()).find((s) => s.name === "Marisol Vega")!.leftOn).toBe("2026-12-01");
+  });
+
+  it("lets nobody new see members while the list does not answer, and says so on the file", async () => {
+    list.down = true;
+    expect(await update(`${HEAD}\n1990000805,Pat Doe,RN,Riverside Family Clinic,supervised,no`, { whole: false })).toMatchObject({ ok: true, message: expect.stringContaining("did not answer") });
+    // The second one finds a file open, and needs a line on it all the same.
+    ok(await update(`${HEAD}\n1990000813,Sam Roe,RN,Riverside Family Clinic,supervised,no`, { whole: false }));
+    for (const name of ["Pat Doe", "Sam Roe"]) expect(await at(GROUP, name)).toMatchObject({ standing: "no_answer", may: false });
+    expect((await state(FILE)).lines.map((l) => [l.targetName, l.state])).toEqual([["Pat Doe", "check"], ["Sam Roe", "check"]]);
+    expect(await at(GROUP, "Marisol Vega"), "nobody asked about her today").toMatchObject({ standing: "no_review", may: true });
+    list.down = false;
+    ok(await cmd.runChecks(as("nora"), FILE, "staff_exclusion:1990000805"));
+    expect(await at(GROUP, "Pat Doe")).toMatchObject({ standing: "no_review", may: true });
+    expect(await at(GROUP, "Sam Roe")).toMatchObject({ may: false });
+  });
+
+  describe("on the file of a doctor", () => {
+    /** The monthly check finds Peter Amadi, who is in the network and works at the group. */
+    const AMADI = `amadi-${DEMO_DATE}`;
+    beforeEach(async () => {
+      list.names.add("Peter Amadi").add("Grace Lindqvist");
+      ok(await cmd.runMonthly(as("ruth")));
+    });
+    it("keeps them away from members wherever they work, before anybody has compared the number", async () => {
+      expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "held", may: false, held: { caseId: AMADI, line: "exclusion", confirmed: false } });
+      expect((await loadFiles(db, ws)).some((f) => f.record.subject.id === GROUP), "a name is not proof").toBe(false);
+      ok(await same(AMADI, "not_the_same_person"));
+      expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "in_network", may: true });
+    });
+    it("goes to every place they work at the moment it is confirmed", async () => {
+      ok(await same(AMADI));
+      expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "held", held: { confirmed: true } });
+      expect(await state(FILE)).toMatchObject({ barred: ["Peter Amadi is on the OIG exclusion list, confirmed on their own file."], lines: [{ targetName: "Peter Amadi" }] });
+      expect((await loadTray(as("ruth"))).map((n) => n.says)).toContain("A look at someone who works there found something new about Cottonwood Bend Medical Group.");
+      // Nobody can talk it away on the file of the group.
+      ok(await same(FILE, "not_the_same_person"));
+      expect(await state(FILE)).toMatchObject({ barred: [expect.stringContaining("Peter Amadi")] });
+      expect(await approve()).toMatchObject({ ok: false, error: expect.stringContaining("cannot be approved") });
+      // It also stays once their own file is closed.
+      ok(await decline(AMADI));
+      expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "held", held: { caseId: AMADI, confirmed: true } });
+      expect((await state(FILE)).barred).toHaveLength(1);
+      ok(await update(`${without("Dunmore")}`));
+      expect((await state(FILE)).barred).toEqual([]);
+    });
+    it("rules out a hospital that is still applying", async () => {
+      const before = (await state("persimmon")).lines.length;
+      ok(await same(`lindqvist-${DEMO_DATE}`));
+      expect(await state("persimmon")).toMatchObject({ barred: ["Grace Lindqvist is on the OIG exclusion list, confirmed on their own file."] });
+      expect((await state("persimmon")).lines).toHaveLength(before + 1);
+    });
+  });
+
+  it("adds a line to a hospital whose file is open, with the answer on it", async () => {
+    const before = (await state("persimmon")).lines.length;
+    const said = await update(`${HEAD}\n1990000219,Carla Dunmore,RN,Persimmon Creek outpatient surgery,supervised,no\n1990000805,Pat Doe,RN,Persimmon Creek outpatient surgery,supervised,no`, { whole: false, id: "persimmon" });
+    expect(said).toMatchObject({ ok: true, message: expect.stringContaining("The list has Carla Dunmore") });
+    const { lines } = await state("persimmon");
+    expect(lines).toHaveLength(before + 2);
+    expect(lines.find((l) => l.targetName === "Carla Dunmore")).toMatchObject({ state: "settle", findings: [{ kind: "possible_match" }] });
+    expect(lines.find((l) => l.targetName === "Pat Doe")).toMatchObject({ state: "review", check: { answer: { found: false } } });
+  });
+
+  it("lets the committee approve the hospital once everything is in order, and then its staff may see members", async () => {
+    ok(await same("persimmon", "not_the_same_person"));
+    for (const line of (await state("persimmon")).lines.filter((l) => l.state === "review")) ok(await cmd.reviewLine(as("ike"), "persimmon", line.id, line.fingerprint));
+    expect(await state("persimmon")).toMatchObject({ stage: "ready", barred: [], route: "committee" });
+    ok(await signed("persimmon", { ...vote, reason: "Licenses, Medicare agreement and accreditation are in order." }));
+    expect((await people("persimmon")).map((p) => [p.name, p.may])).toEqual([["Avery Colbert", false], ["Renata Kessler-Boyd", false], ["Grace Lindqvist", true], ["Lena Hartwell", true], ["Leon Mabry", true], ["Theo Lindgren", true]]);
   });
 });
 
@@ -215,10 +358,26 @@ const people = async (id: string) => {
 };
 
 describe("a decision about one person reaches the places they work at", () => {
-  it("shows a doctor who lost their place as out, and checks them with the hospital's own file", async () => {
-    await db.query("update credentialing.membership set status = 'ended', ended_on = $2::date where workspace_id = $1 and provider_id = 'hartwell'", [ws, DEMO_DATE]);
-    expect((await people("persimmon")).find((p) => p.name === "Lena Hartwell")).toMatchObject({ standing: "out" });
-    expect((await staff("persimmon")).find((s) => s.name === "Lena Hartwell")).toMatchObject({ own: false });
+  it("shows a doctor who lost their place as out, and looks them up for the hospital from then on", async () => {
+    ok(await cmd.runMonthly(as("ruth")));
+    const id = `hartwell-${DEMO_DATE}`;
+    for (const finding of ["license:claremore/not_in_effect", "discipline/board_action"]) {
+      const { fingerprint } = evaluate((await loadFiles(db, ws, id))[0], DEMO_DATE).findings.find((f) => f.id === finding)!;
+      ok(await cmd.settleFinding(as("nora"), id, { findingId: finding, fingerprint, outcome: "for_committee", reason: "The board says so itself.", identityCheck: "" }));
+    }
+    const [file] = await loadFiles(db, ws, id);
+    const state = evaluate(file, DEMO_DATE);
+    expect(state.barred).toEqual([expect.stringContaining("suspended")]);
+    ok(
+      await cmd.decide(as("osei"), id, {
+        outcome: "declined", reason: "The license is suspended.", grounds: "license", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, fairnessReviewer: "lund",
+        fingerprint: evidenceHash(evidenceRecord(file, state)),
+      }),
+    );
+    expect((await people("persimmon")).find((p) => p.name === "Lena Hartwell")).toMatchObject({ standing: "out", may: false });
+    expect((await staff("persimmon")).find((s) => s.name === "Lena Hartwell")).toMatchObject({ own: false, excluded: false });
+    const hospital = evaluate((await loadFiles(db, ws, "persimmon"))[0], DEMO_DATE);
+    expect(hospital.lines.find((l) => l.targetName === "Lena Hartwell")).toMatchObject({ state: "review", check: { answer: { found: false } } });
   });
 });
 
@@ -234,6 +393,14 @@ describe("whoever recruits", () => {
     expect((await rosters.loadUninvited(as("tessa"))).map((p) => p.name)).toEqual(["Avery Colbert", "Jordan Teague", "Quinn Halloran"]);
     expect((await loadTray(as("tessa"))).map((n) => n.says)).toContain("Cottonwood Bend Medical Group has someone new who has to apply: Jordan Teague.");
   });
+  it("hears nothing when only a start date changes", async () => {
+    ok(await update(`${HEAD},Start\n1990000342,Quinn Halloran,MD,Riverside Family Clinic,independent,yes,10/6/2026`, { whole: false }));
+    expect((await loadTray(as("tessa"))).filter((n) => n.kind === "roster")).toEqual([]);
+  });
+  it("hears about someone who needs a review from now on", async () => {
+    ok(await update(`${HEAD}\n1990000193,Marisol Vega,NP,Riverside Family Clinic,independent,yes`, { whole: false }));
+    expect((await loadTray(as("tessa"))).map((n) => n.says)).toContain("Cottonwood Bend Medical Group has someone new who has to apply: Marisol Vega.");
+  });
   it("can invite them, and then they are off this list and the roster says so", async () => {
     expect(await invite(as("tessa"), "1990000342")).toMatchObject({ ok: true, name: "Quinn Halloran" });
     expect((await rosters.loadUninvited(as("tessa"))).map((p) => p.name)).toEqual(["Avery Colbert"]);
@@ -243,14 +410,20 @@ describe("whoever recruits", () => {
 
 describe("the database", () => {
   const add = (change: Record<string, unknown> = {}) => {
-    const row = { organization_id: GROUP, npi: "1990000805", name: "Pat Doe", profession: "NP", location_id: "riverside", works_as: "independent", ...change };
+    const row = { organization_id: GROUP, npi: "1990000805", name: "Pat Doe", profession: "NP", location_id: "riverside", works_as: "independent", listed: false, ...change };
     return db.query(
-      "insert into credentialing.roster_line (workspace_id, id, organization_id, npi, name, profession, location_id, works_as, listed, started_on, added_by) values ($1, gen_random_uuid(), $2, $3, $4, $5, $6, $7, true, '2026-01-01', 'nora')",
-      [ws, row.organization_id, row.npi, row.name, row.profession, row.location_id, row.works_as],
+      "insert into credentialing.roster_line (workspace_id, id, organization_id, npi, name, profession, location_id, works_as, listed, started_on, added_by) values ($1, gen_random_uuid(), $2, $3, $4, $5, $6, $7, $8, '2026-01-01', 'nora')",
+      [ws, row.organization_id, row.npi, row.name, row.profession, row.location_id, row.works_as, row.listed],
     );
   };
+  it.each(["MD", "md", "M.D.", "RN, MD", "Physician", "", "RN MD"])('refuses someone supervised whose title is "%s"', (profession) => expect(add({ profession, works_as: "supervised" })).rejects.toThrow("violates check constraint"));
+  it("takes supervised staff with a title it knows", async () => {
+    await add({ profession: "RN, BSN", works_as: "supervised" });
+  });
   it.each([
-    ["a physician who is only supervised", { profession: "md", works_as: "supervised" }, "violates check constraint"],
+    ["supervised staff in the directory", { works_as: "supervised", listed: true }, "violates check constraint"],
+    ["a resident in the directory", { works_as: "trainee", listed: true }, "violates check constraint"],
+    ["the number of an organization", { npi: "1990000136" }, "belongs to an organization"],
     ["hospital staff at a clinic", { works_as: "hospital" }, "only a hospital has hospital staff"],
     ["a roster for a doctor", { organization_id: "fenwick" }, "only an organization has a roster"],
     ["a place the organization does not have", { location_id: "bristow" }, "violates foreign key constraint"],
@@ -267,20 +440,53 @@ describe("the database", () => {
     await expect(run("update credentialing.roster_line set ended_on = '2026-06-06'")).rejects.toThrow("can only be ended");
     await expect(run("update credentialing.roster_line set ended_on = null, ended_why = null")).rejects.toThrow("can only be ended");
   });
-  it("approves a place with an excluded person on its file only once the roster says they left", async () => {
-    const settle = (id: string, finding: string) =>
-      db.query(
-        `insert into credentialing.resolution (workspace_id, id, case_id, finding_id, fingerprint, outcome, reason, identity_check, resolved_by, resolved_on)
-         values ($1, $2, 'persimmon', $3, 'f', 'same_person', 'It is the same person.', 'Compared on the OIG verify page.', 'ike', $4::date)`,
-        [ws, id, finding, DEMO_DATE],
-      );
-    const decide = () => {
-      const row = {
-        workspace_id: ws, case_id: "persimmon", outcome: "approved", route: "committee", decided_by: "osei", decided_on: DEMO_DATE, reason: "Everything is in order here.", grounds: null, review_in_months: 12,
-        votes_for: 4, votes_against: 0, no_conflicts: true, fairness_reviewer: null, evidence_hash: "x", evidence: { route: "committee", lines: [{ id: "license", state: "done" }] },
-      };
-      return db.query("insert into credentialing.decision select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [JSON.stringify([row])]);
+  const settle = (id: string, finding: string, on = "persimmon") =>
+    db.query(
+      `insert into credentialing.resolution (workspace_id, id, case_id, finding_id, fingerprint, outcome, reason, identity_check, resolved_by, resolved_on)
+       values ($1, $2, $5, $3, 'f', 'same_person', 'It is the same person.', 'Compared on the OIG verify page.', 'ike', $4::date)`,
+      [ws, id, finding, DEMO_DATE, on],
+    );
+  const decide = (change: Record<string, unknown> = {}) => {
+    const row = {
+      workspace_id: ws, case_id: "persimmon", outcome: "approved", route: "committee", decided_by: "osei", decided_on: DEMO_DATE, reason: "Everything is in order here.", grounds: null, review_in_months: 12,
+      votes_for: 4, votes_against: 0, no_conflicts: true, fairness_reviewer: null, evidence_hash: "x", evidence: { route: "committee", lines: [{ id: "license", state: "done" }] }, ...change,
     };
+    return db.query("insert into credentialing.decision select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [JSON.stringify([row])]);
+  };
+  it("does not approve a place while someone works there who is excluded on their own file", async () => {
+    const kessler = "1990000037";
+    const { npi } = (await loadSubjects(db, ws)).get("kessler")!;
+    expect(npi).toMatch(/^19900000/);
+    expect(kessler).toHaveLength(10);
+    const works = /person from an exclusion list works/;
+    await settle("r1", "exclusion/2/possible_match", "kessler");
+    await expect(decide()).rejects.toThrow(works);
+    const [{ excluded }] = await db.query<{ excluded: boolean }>("select credentialing.excluded_person($1, $2) as excluded", [ws, npi]);
+    expect(excluded).toBe(true);
+    // Only a later approval of that person ends it, and only their having left ends it for the place.
+    await db.query("begin");
+    await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'back', 'kessler', 'initial', '2027-06-01', 'ike')", [ws]);
+    await decide({ case_id: "back", decided_on: DEMO_DATE });
+    await expect(decide(), "approved the same day").rejects.toThrow(works);
+    await db.query("rollback");
+    await db.query("begin");
+    await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'back', 'kessler', 'initial', '2027-06-01', 'ike')", [ws]);
+    await decide({ case_id: "back", decided_on: "2027-07-01" });
+    await decide({ decided_on: "2027-07-02" });
+    await db.query("rollback");
+    await db.query("update credentialing.roster_line set ended_on = $2::date, ended_why = 'left' where workspace_id = $1 and npi = $3", [ws, DEMO_DATE, npi]);
+    await decide();
+  });
+  it("keeps every answer about the people on a roster, and writes down the ones on a file by itself", async () => {
+    const answers = () => db.query<{ name: string; on: string; found: boolean | null }>("select name, asked_on::text as on, found from credentialing.staff_answer where workspace_id = $1 and npi = '1990000177' order by seq", [ws]);
+    expect(await answers()).toEqual([{ name: "Leon Mabry", on: "2026-12-14", found: true }]);
+    await db.query("insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, target, source, outcome, answer, checked_on, method, checked_by) values ($1, 'later', 'persimmon', 'staff_exclusion', '1990000177', 'oig_exclusions', 'down', null, '2026-12-28', 'automatic', 'ike')", [ws]);
+    expect((await answers()).at(-1)).toEqual({ name: "Leon Mabry", on: "2026-12-28", found: null });
+    expect((await loadStaffAnswers(db, ws)).has("1990000177")).toBe(false);
+    for (const change of ["update credentialing.staff_answer set found = false", "delete from credentialing.staff_answer"]) await expect(db.query(`${change} where workspace_id = $1`, [ws])).rejects.toThrow();
+    await expect(db.query("truncate credentialing.staff_answer")).rejects.toThrow();
+  });
+  it("approves a place with an excluded person on its file only once the roster says they left", async () => {
     const end = (on: string, where: string) => db.query(`update credentialing.roster_line set ended_on = $2::date, ended_why = 'left' where workspace_id = $1 and npi = '1990000177' and location_id = '${where}'`, [ws, on]);
     const excluded = /exclusion list cannot be approved/;
     await add({ organization_id: "persimmon", npi: "1990000177", name: "Leon Mabry", profession: "RN", location_id: "coweta", works_as: "hospital" });

@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { longDate } from "@/domain/dates";
 import { HOSPITAL, MEDICAL_GROUP } from "@/domain/policy";
-import { maySeeMembers, type Colleague, type RosterLine, type Standing } from "@/domain/roster";
+import type { Colleague, RosterLine, Standing } from "@/domain/roster";
 import type { Organization } from "@/domain/types";
 
 /** Everybody who works at an organization, and whether they may see members. */
 
-const COLOR: Record<Standing, string> = { held: "text-flag", in_network: "text-stamp", no_review: "", applying: "", invited: "", nobody: "text-wait", out: "text-flag" };
+const COLOR: Record<Standing, string> = { held: "text-flag", in_network: "text-stamp", no_review: "", applying: "", invited: "", nobody: "text-wait", no_answer: "text-wait", out: "text-flag" };
 
 const about = ({ facilityType }: Organization) =>
   facilityType === MEDICAL_GROUP
@@ -23,11 +23,12 @@ interface Props {
   people: Colleague[];
   ended: RosterLine[];
   mayUpdate: boolean;
+  today: string;
 }
 
-export function RosterTable({ organization, open, people, ended, mayUpdate }: Props) {
+export function RosterTable({ organization, open, people, ended, mayUpdate, today }: Props) {
   const place = (id: string) => organization.locations.find((l) => l.id === id)?.name ?? id;
-  const may = people.filter((p) => maySeeMembers(p.standing)).length;
+  const may = people.filter((p) => p.may).length;
   return (
     <section className="mt-10">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -74,14 +75,15 @@ export function RosterTable({ organization, open, people, ended, mayUpdate }: Pr
                     <td className="px-4 py-3">
                       {p.lines.map((l) => (
                         <span key={l.id} className="block">
-                          {place(l.locationId)} <span className="text-soft">since {longDate(l.startedOn)}</span>
+                          {place(l.locationId)} <span className="text-soft">{l.startedOn > today ? "from" : "since"} {longDate(l.startedOn)}</span>
+                          {l.not && <span className="block text-wait">{l.not}</span>}
                         </span>
                       ))}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`font-semibold ${COLOR[p.standing]}`}>{p.says}</span>
                       {p.more && <span className="block text-soft">{p.more}</span>}
-                      {p.held && <Link href={`/cases/${p.held.caseId}?line=${encodeURIComponent(`staff_exclusion:${p.npi}`)}`}>Open the file</Link>}
+                      {p.held && <Link href={`/cases/${p.held.caseId}?line=${encodeURIComponent(p.held.line)}`}>Open the file</Link>}
                     </td>
                   </tr>
                 ))}
@@ -96,7 +98,7 @@ export function RosterTable({ organization, open, people, ended, mayUpdate }: Pr
           <ul className="mt-2 space-y-1">
             {ended.map((l) => (
               <li key={l.id}>
-                {l.name}, {place(l.locationId)}, {longDate(l.startedOn)} to {longDate(l.endedOn!)}. {l.endedWhy === "left" ? "Left." : "Replaced by a corrected line."}
+                {l.name}, {place(l.locationId)}, {l.endedOn! < l.startedOn ? `expected on ${longDate(l.startedOn)}, taken off on ${longDate(l.endedOn!)}` : `${longDate(l.startedOn)} to ${longDate(l.endedOn!)}`}. {l.endedWhy === "left" ? "Left." : "Replaced by a corrected line."}
               </li>
             ))}
           </ul>

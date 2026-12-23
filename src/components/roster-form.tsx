@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { compareList, takeList } from "@/app/actions";
 import { longDate } from "@/domain/dates";
-import { WORKS_AS, needsOwnReview, type Comparison, type Row } from "@/domain/roster";
+import { WORKS_AS, needsOwnReview } from "@/domain/roster";
+import type { Comparison, Row } from "@/domain/roster-list";
 
 interface Props {
   organizationId: string;
@@ -135,7 +136,7 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
 function Changes({ comparison: { added, left, changed, same }, places }: { comparison: Comparison; places: Props["places"] }) {
   const place = (id: string) => places.find((p) => p.id === id)?.name ?? id;
   const letters = ({ name, profession }: { name: string; profession: string }) => (profession ? `${name}, ${profession}` : name);
-  const needs = (row: Row) => (needsOwnReview(row) ? "Needs a review of their own." : `${WORKS_AS[row.worksAs]}. Checked against the exclusion list right away.`);
+  const needs = (row: Row) => (needsOwnReview(row) ? "Needs a review of their own." : `${WORKS_AS[row.worksAs]}. Looked up on the exclusion list right away.`);
   return (
     <section className="max-w-5xl">
       <h2>What this would change</h2>

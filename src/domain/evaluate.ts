@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, addMonths, daysBetween, isDate, longDate, monthName } from "./dates";
+import { stateName } from "./describe";
 import { isList, label, money, readOwner, usable } from "./fields";
 import { findGaps } from "./gaps";
 import { fingerprintOf } from "./hash";
@@ -106,7 +107,6 @@ const plain = (text: string) =>
     .trim();
 const same = (a: string, b: string) => plain(a) === plain(b) && plain(a) !== "";
 const last = <T>(items: T[]): T | null => items[items.length - 1] ?? null;
-const stateName = (code: string) => ({ OK: "Oklahoma", TX: "Texas" })[code] ?? code;
 /** Only "Active" passes on its own. Any other word needs a person, including one we have never seen. */
 const ACTIVE = /^active$/i;
 /** Still allowed to work, with strings attached. The committee can weigh these. Anything else rules out approval. */
@@ -127,6 +127,9 @@ export function evaluate(file: CaseFile, asOf: string): Evaluation {
         ? `${notInEffect.title}, according to the ${source}.`
         : `${line.requirement.per === "owner" || line.requirement.per === "staff" ? line.targetName : file.record.subject.name} is on the ${source}, confirmed by Social Security number.`;
     });
+  // Confirmed on their own file. It counts at every place where they work, whatever anybody settles on this file.
+  const alreadyHere = new Set(lines.filter((line) => line.state === "barred").map((line) => line.target));
+  barred.push(...staffOf(file).filter((s) => s.excluded && !hasLeft(s, today) && !alreadyHere.has(s.id)).map((s) => `${s.name} is on the ${SOURCE_NAMES.oig_exclusions}, confirmed on their own file.`));
 
   const routeReasons = [
     ...(file.record.subject.kind === "organization" ? ["Facilities always go to the committee."] : []),
@@ -177,10 +180,12 @@ interface Target {
 
 /** The roster goes on changing after a file is signed, so a signed file goes by the people who worked there that day. */
 function staffOf(file: CaseFile): Staff[] {
-  const { subject } = file.decision?.evidence.record ?? file.record;
+  const record = file.decision ? file.decision.evidence.record : file.record;
   // Files signed before version 0.14 have no staff.
-  return subject.kind === "organization" ? (subject.staff ?? []) : [];
+  return record?.subject.kind === "organization" ? (record.subject.staff ?? []) : [];
 }
+
+const hasLeft = (person: Staff, today: string) => person.leftOn !== null && person.leftOn <= today;
 
 /** Which requirements apply, once for the subject or once for each location, owner or person on the roster. */
 function targetsFor(file: CaseFile, today: string): Target[] {
@@ -216,7 +221,7 @@ function targetsFor(file: CaseFile, today: string): Target[] {
       return staffOf(file)
         .filter((s) => asked(s.id) || (reason !== "monitoring" && !s.own && s.leftOn === null))
         .map((s) => {
-          const gone = s.leftOn !== null && s.leftOn <= today;
+          const gone = hasLeft(s, today);
           return { requirement, target: s.id, targetName: gone ? `${s.name}, who left on ${longDate(s.leftOn!)}` : s.name, location: null, gone };
         });
     }

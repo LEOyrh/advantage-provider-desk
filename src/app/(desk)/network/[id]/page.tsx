@@ -65,7 +65,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
       </dl>
 
       {subject.kind === "organization" && (
-        <RosterTable organization={subject} open={membership?.status === "active"} people={people} ended={lines.filter((l) => l.organizationId === id && l.endedOn !== null)} mayUpdate={mayUpdateRoster(session.person.role)} />
+        <RosterTable organization={subject} open={membership?.status === "active"} people={people} ended={lines.filter((l) => l.organizationId === id && l.endedOn !== null)} mayUpdate={mayUpdateRoster(session.person.role)} today={dayIn(session.now)} />
       )}
 
       <div className="mt-10 grid max-w-5xl gap-10 md:grid-cols-2">

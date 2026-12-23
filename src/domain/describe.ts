@@ -4,6 +4,8 @@ import type { CaseReason, Grounds, Outcome, Person, Role, Subject } from "./type
 
 /** The words the screens use for things the rules work out. */
 
+export const stateName = (code: string) => ({ OK: "Oklahoma", TX: "Texas" })[code] ?? code;
+
 export const ROLE_NAMES: Record<Role, string> = {
   coordinator: "Credentialing coordinator",
   medical_director: "Medical director",

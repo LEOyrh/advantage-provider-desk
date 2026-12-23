@@ -575,8 +575,8 @@ Renata Kessler-Boyd, MD`,
 ];
 
 for (const organization of [PERSIMMON, COTTONWOOD]) {
-  const known = new Set([...CASES, ...MEMBERS].map((entry) => entry.subject.npi));
-  organization.staff = [...new Map(ROSTERS[organization.id].map(({ npi, name }) => [npi, { id: npi, name, own: known.has(npi), leftOn: null }])).values()].sort((a, b) => (a.name < b.name ? -1 : 1));
+  const members = new Set(MEMBERS.map((entry) => entry.subject.npi));
+  organization.staff = [...new Map(ROSTERS[organization.id].map(({ npi, name }) => [npi, { id: npi, name, own: members.has(npi), excluded: false, leftOn: null }])).values()].sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 export const ALL_PAPERS: Paper[] = CASES.flatMap((c) => [...c.papers, ...c.held.map((h) => h.paper)]);

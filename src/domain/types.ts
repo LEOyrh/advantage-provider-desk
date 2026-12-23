@@ -46,8 +46,10 @@ export interface Owner {
 export interface Staff {
   id: string;
   name: string;
-  /** In the network, or with a file open. Then they are checked there, and not once more here. */
+  /** In the network themselves. Then the plan checks them there, and not once more here. */
   own: boolean;
+  /** Confirmed on the exclusion list on a file of their own, and not approved since. */
+  excluded: boolean;
   leftOn: string | null;
 }
 

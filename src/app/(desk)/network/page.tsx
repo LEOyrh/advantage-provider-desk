@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { loadFiles, loadMemberships, loadSubjects } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { fullName, what } from "@/domain/describe";
-import { maySeeMembers, type Colleague } from "@/domain/roster";
+import type { Colleague } from "@/domain/roster";
 import type { Location, Subject } from "@/domain/types";
 import { loadColleagues } from "@/server/rosters";
 import { getStaffSession } from "@/server/session";
@@ -132,7 +132,7 @@ function Staffing({ people, open }: { people: Colleague[]; open: boolean }) {
   const held = count("held");
   return (
     <>
-      {open ? `${people.filter((p) => maySeeMembers(p.standing)).length} of ${people.length} may see members` : `${people.length} people. Nobody may see members there yet`}
+      {open ? `${people.filter((p) => p.may).length} of ${people.length} may see members` : `${people.length} people. Nobody may see members there yet`}
       {held > 0 && <span className="block text-flag">{held === 1 ? "One name is" : `${held} names are`} on the exclusion list</span>}
       {never > 0 && <span className="block text-wait">{never === 1 ? "One has" : `${never} have`} never applied</span>}
       {out > 0 && <span className="block text-flag">{out === 1 ? "One is" : `${out} are`} out of the network</span>}

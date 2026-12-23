@@ -36,7 +36,7 @@ export function monthlyQuestions(subject: Subject, fullReview: Evaluation | null
   return [...rest, ...staff];
 }
 
-/** What to ask about the people on a roster who have no file of their own. */
+/** What to ask about the people on a roster. Whoever is in the network is checked on their own, and everybody else here. */
 export const staffQuestions = (subject: Subject, wanted: (npi: string) => boolean): MonthlyQuestion[] =>
   subject.kind !== "organization"
     ? []
@@ -76,10 +76,16 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
 
 export const sayHit = ({ finding }: Hit) => `${finding.title}. ${finding.detail}`;
 
-/** The answers a file that is already open does not have yet. A source that was down adds nothing to it. */
-export function newToFile(checks: SourceCheck[], open: Evaluation): SourceCheck[] {
+/**
+ * What goes onto a file that is already open. `found` are the answers that need a person. One about something the file
+ * has no line for goes on it even if the source was down, or nobody would ever ask again. A clean answer about someone on
+ * a roster goes on the line that waits for it.
+ */
+export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: Evaluation): SourceCheck[] {
   return checks.filter((check) => {
     const line = open.lines.find((l) => l.requirement.id === check.requirementId && l.target === check.target);
-    return check.outcome === "answered" && fingerprintOf(line?.check?.answer) !== fingerprintOf(check.answer);
+    if (!line) return found.has(check);
+    if (check.outcome !== "answered") return false;
+    return found.has(check) ? fingerprintOf(line.check?.answer) !== fingerprintOf(check.answer) : line.requirement.per === "staff" && !line.check;
   });
 }

@@ -16,7 +16,7 @@ import type {
   Staff,
   Subject,
 } from "@/domain/types";
-import type { RosterLine } from "@/domain/roster";
+import type { RosterLine, StaffAnswer } from "@/domain/roster";
 import type { Db } from "./client";
 
 /** Reads whole files back out. Every query is limited to one workspace. */
@@ -55,11 +55,11 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
     ),
     db.query<Staff & { providerId: string }>(
       `select r.organization_id as "providerId", r.npi as id, (array_agg(r.name order by r.seq desc))[1] as name,
-              case when bool_or(r.ended_on is null) then null else max(r.ended_on)::text end as "leftOn",
-              exists (select from ${S}.provider p where p.workspace_id = $1 and p.npi = r.npi and (
-                exists (select from ${S}.membership m where m.workspace_id = $1 and m.provider_id = p.id and m.status = 'active')
-                or exists (select from ${S}.credential_case c where c.workspace_id = $1 and c.provider_id = p.id
-                  and not exists (select from ${S}.decision d where d.workspace_id = $1 and d.case_id = c.id)))) as own
+              case when bool_or(r.ended_on is null) then null else (max(r.ended_on) filter (where r.ended_why = 'left'))::text end as "leftOn",
+              ${S}.excluded_person($1, r.npi) as excluded,
+              not ${S}.excluded_person($1, r.npi) and exists (
+                select from ${S}.provider p join ${S}.membership m on m.workspace_id = p.workspace_id and m.provider_id = p.id
+                where p.workspace_id = $1 and p.npi = r.npi and p.kind = 'practitioner' and m.status = 'active') as own
        from ${S}.roster_line r where r.workspace_id = $1 group by r.organization_id, r.npi order by 3, r.npi`,
       [ws],
     ),
@@ -88,6 +88,15 @@ export const loadRoster = (db: Db, ws: string, organizationId: string | null = n
      from ${S}.roster_line where workspace_id = $1 and ($2::text is null or organization_id = $2::text) order by seq`,
     [ws, organizationId],
   );
+
+/** What the exclusion list said last about people on a roster, by their number. If it did not answer, there is nothing here. */
+export async function loadStaffAnswers(db: Db, ws: string): Promise<Map<string, StaffAnswer>> {
+  const last = await db.query<Omit<StaffAnswer, "found"> & { npi: string; found: boolean | null }>(
+    `select distinct on (npi) npi, name, asked_on::text as "on", found from ${S}.staff_answer where workspace_id = $1 order by npi, seq desc`,
+    [ws],
+  );
+  return new Map(last.flatMap(({ npi, found, ...rest }) => (found === null ? [] : [[npi, { ...rest, found }]])));
+}
 
 export async function loadFiles(db: Db, ws: string, caseId: string | null = null): Promise<CaseFile[]> {
   const only = [ws, caseId];

@@ -222,8 +222,8 @@ Takes over the list of people who work at a hospital or medical group. [How it w
 | | |
 |---|---|
 | Who | Coordinator |
-| Writes | A new `roster_line` for whoever is new or changed, and an end on the old ones. A `source_check` and a file if a name is on the exclusion list |
-| Refused when | One row cannot be read. The roster or the list is not the one they compared. There are notes, and they did not say that they looked. Nothing is different |
+| Writes | A new `roster_line` for whoever is new or changed, and an end on the old ones. A `staff_answer` for everybody it asked the exclusion list about. A `source_check` and a file if a name is on that list, or if it did not answer |
+| Refused when | One row cannot be read. The list calls a physician supervised, or has the number of an organization. The roster or the list is not the one they compared. There are notes, and they did not say that they looked. Nothing is different |
 
 Comparing comes first and changes nothing. It gives back a mark of the roster and the list, and the update has to bring the same one.
 

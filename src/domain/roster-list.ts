@@ -1,0 +1,364 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { addDays, isDate, longDate } from "./dates";
+import { sha256 } from "./hash";
+import { WORKS_AS, plain, type Known, type RosterLine, type WorksAs } from "./roster";
+import { hasSsn } from "./ssn";
+
+/** Reading a list that an organization sent, and comparing it with the roster the plan has. */
+
+// Titles -------------------------------------------------------------------------
+
+/**
+ * Who can work under someone's direct supervision, and so without a review. Anything that is not here stops the list: a
+ * physician can be written as "M.D.", "Surgeon" and in ten other ways. The database holds the same titles.
+ */
+export const CAN_BE_SUPERVISED = [
+  "RN", "LPN", "LVN", "CNA", "MA", "CMA", "RMA", "PA", "PA-C", "NP", "APRN", "CNP", "FNP", "CNS", "BSN", "MSN", "DNP",
+  "PT", "PTA", "OT", "OTA", "COTA", "SLP", "RT", "RRT", "RD", "RDN", "RPH", "PHARMD", "LCSW", "LMSW", "LPC", "LMFT",
+];
+const PHYSICIAN = ["MD", "DO", "MBBS", "DR"];
+const PHYSICIAN_IN_WORDS = ["physician", "surgeon", "doctor"];
+const IN_WORDS: Record<string, string> = {
+  "registered nurse": "RN",
+  "licensed practical nurse": "LPN",
+  "nursing assistant": "CNA",
+  "certified nursing assistant": "CNA",
+  "medical assistant": "MA",
+  "certified medical assistant": "CMA",
+  "physician assistant": "PA",
+  "physician associate": "PA",
+  "nurse practitioner": "NP",
+  "physical therapist": "PT",
+  "occupational therapist": "OT",
+  "respiratory therapist": "RT",
+  "registered dietitian": "RD",
+  pharmacist: "RPH",
+};
+/** Letters that can stand after a name. */
+const LETTERS = new Set([...CAN_BE_SUPERVISED, ...PHYSICIAN, "DDS", "DMD", "DPM", "OD", "DC", "PHD", "FACP", "FACS", "FAAFP"]);
+
+const withoutDots = (word: string) => word.toUpperCase().replace(/[.’']/g, "");
+/** "M.D., Ph.D." is MD and PHD. A word we do not know stays as it is, so that it cannot pass for a title we do. */
+function titlesIn(text: string): string[] {
+  const word = IN_WORDS[plain(text)];
+  if (word) return [word];
+  return text.split(/[\s,;/&+]+/).map(withoutDots).filter(Boolean).flatMap((title) => (LETTERS.has(title) ? [title] : title.split("-").filter(Boolean)));
+}
+const isPhysician = (titles: string[]) => titles.some((t) => PHYSICIAN.includes(t)) || (titles.length === 1 && PHYSICIAN_IN_WORDS.includes(titles[0].toLowerCase()));
+
+/** Written the way titles are, which "Md" in "Md Rahman" is not. */
+const looksLikeLetters = (word: string) => LETTERS.has(withoutDots(word)) && (/\./.test(word) || word === word.toUpperCase() || word === word.toLowerCase() || word === "PhD" || word === "PharmD");
+
+/**
+ * "Rusk, Colleen, NP", "Colleen Rusk NP" and "Dr. Colleen Rusk" hold more than a name. The rest is kept apart, because it
+ * can say that someone is a physician when the title says something else.
+ */
+function nameFrom(typed: string): { name: string; titles: string[] } {
+  const titles: string[] = [];
+  const parts = typed
+    .replace(/^(dr|doctor)\b\.?\s*/i, () => (titles.push("DR"), ""))
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  while (parts.length > 1 && parts.at(-1)!.split(" ").every(looksLikeLetters)) titles.unshift(...titlesIn(parts.pop()!));
+  if (parts.length === 0) return { name: "", titles };
+  // Where everything is in capitals, "LINH DO" and "ANNA MA" are names.
+  const oneCase = typed === typed.toUpperCase() || typed === typed.toLowerCase();
+  const words = parts.at(-1)!.split(" ");
+  while (words.length > 1 && looksLikeLetters(words.at(-1)!) && !(oneCase && /^(do|ma|pa|ot|od)$/i.test(words.at(-1)!))) titles.unshift(...titlesIn(words.pop()!));
+  parts[parts.length - 1] = words.join(" ");
+  return { name: parts.length === 2 ? `${parts[1]} ${parts[0]}` : parts.join(", "), titles };
+}
+
+// Reading ------------------------------------------------------------------------
+
+/** One row of the list, once every word of it is understood. */
+export interface Row {
+  npi: string;
+  name: string;
+  profession: string;
+  locationId: string;
+  worksAs: WorksAs;
+  listed: boolean;
+  startedOn: string | null;
+}
+
+export const MOST_ROWS = 500;
+/** Longer than any name, place or title. */
+const MOST_IN_A_CELL = 200;
+/** A later start is a year typed wrong, and it would keep the person at that place until then. */
+const MOST_DAYS_AHEAD = 180;
+
+const COLUMNS = {
+  npi: ["NPI", /^npi( number| no)?$/],
+  name: ["name", /^((provider|practitioner|full) )?name$|^(provider|practitioner)$/],
+  first: ["first name", /^first( name)?$/],
+  last: ["last name", /^last( name)?$/],
+  title: ["title", /^(profession|title|degree)$/],
+  letters: ["credentials", /^credentials?$/],
+  place: ["place", /^((practice )?location( name)?|place|site|clinic|office|campus)$/],
+  worksAs: ["role", /^(works as|role)$/],
+  listed: ["directory", /^(in (the )?)?directory$/],
+  startedOn: ["start date", /^(started( on)?|start( date)?|effective( date)?)$/],
+} as const;
+type Column = keyof typeof COLUMNS;
+
+/** A value in quotes can hold a comma or a line break. Null when a quote is opened and never closed. */
+function tableFrom(text: string, between: string): string[][] | null {
+  const table = [[""]];
+  let quoted = false;
+  /** Something other than a space stands in this cell already. A quote after that is only a quote. */
+  let begun = false;
+  const write = (more: string) => {
+    table.at(-1)![table.at(-1)!.length - 1] += more;
+    begun ||= more.trim() !== "";
+  };
+  const start = (row: boolean) => {
+    if (row) table.push([""]);
+    else table.at(-1)!.push("");
+    begun = false;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const at = text[i];
+    if (quoted && at === '"' && text[i + 1] === '"') write(text[++i]);
+    else if (at === '"' && (quoted || !begun)) quoted = !quoted;
+    else if (quoted) write(at);
+    else if (at === between) start(false);
+    else if (at === "\n" || at === "\r") start(true);
+    else write(at);
+  }
+  return quoted ? null : table.map((row) => row.map((cell) => cell.replace(/\s+/g, " ").trim())).filter((row) => row.some(Boolean));
+}
+
+function dateFrom(typed: string): string | null {
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(typed);
+  const date = us ? `${us[3]}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}` : typed;
+  return isDate(date) ? date : null;
+}
+
+/** The whole word or nothing. "Unsupervised" and "supervisor" have the same letters in them. */
+function worksAsFrom(typed: string): WorksAs | null {
+  const said = plain(typed);
+  if (said === "" || /^(independent|own|on their own)$/.test(said)) return "independent";
+  if (/^(supervised|(under )?(direct )?supervision)$/.test(said)) return "supervised";
+  if (/^(resident|fellow|student|trainee)$/.test(said)) return "trainee";
+  return /^hospital( based| staff)?$/.test(said) ? "hospital" : null;
+}
+
+export interface ListOf {
+  hospital: boolean;
+  places: { id: string; name: string }[];
+  /** The titles on the roster today, by number. For a list that has no column for them. */
+  titles: Map<string, string>;
+  today: string;
+}
+
+export interface List {
+  rows: Row[];
+  /** Columns we have no use for. They can say that somebody has left. */
+  unread: string[];
+  problems: string[];
+}
+
+/**
+ * Reads the whole list or none of it. A number with a typing mistake would otherwise take the right person off the
+ * roster, so one row that cannot be read stops the rest.
+ */
+export function readRoster(text: string, { hospital, places, titles, today }: ListOf): List {
+  const stop = (...problems: string[]): List => ({ rows: [], unread: [], problems });
+  const clean = text.normalize("NFKC").replace(/^\uFEFF/, "");
+  const top = clean.trimStart().split(/[\r\n]/, 1)[0];
+  const between = top.includes("\t") ? "\t" : top.includes(";") ? ";" : ",";
+  const table = tableFrom(clean, between);
+  if (!table) return stop("A quotation mark is opened and never closed.");
+  if (table.length < 2) return stop("Paste the list with its first row, the one that names the columns.");
+  const [heads, ...body] = table;
+  if (body.length > MOST_ROWS) return stop(`That is more than ${MOST_ROWS} rows. Send it in parts, as changes.`);
+
+  const at = {} as Record<Column, number>;
+  const twice: string[] = [];
+  for (const [column, [word, fits]] of Object.entries(COLUMNS)) {
+    const found = heads.flatMap((head, i) => (fits.test(plain(head)) ? [i] : []));
+    at[column as Column] = found[0] ?? -1;
+    if (found.length > 1) twice.push(`${found.map((i) => `"${heads[i]}"`).join(" and ")} could both be the ${word}. Take out the one that is not.`);
+  }
+  if (at.name >= 0 && (at.first >= 0 || at.last >= 0)) twice.push("There is a column for the whole name, and one for a part of it. Take one of them out.");
+  if (twice.length > 0) return stop(...twice);
+  const lacking = [at.npi < 0 && "NPI", at.name < 0 && (at.first < 0 || at.last < 0) && "name"].filter(Boolean);
+  if (lacking.length > 0) return stop(`The first row has no column for the ${lacking.join(" or the ")}.`);
+  const used = new Set(Object.values(at));
+  const unread = heads.flatMap((head, i) => (!used.has(i) && body.some((row) => row[i]) ? [head ? `"${head}"` : "one without a name"] : []));
+
+  const rows: Row[] = [];
+  const problems: string[] = [];
+  const lineOf = new Map<string, number>();
+  const nameOf = new Map<string, { name: string; number: number }>();
+  body.forEach((row, i) => {
+    const number = i + 2;
+    const cell = (column: Column) => row[at[column]] ?? "";
+    const wrong = (says: string) => void problems.push(`Row ${number}: ${says}`);
+    if (row.some((one) => one.length > MOST_IN_A_CELL)) return wrong(`one of the cells has more than ${MOST_IN_A_CELL} characters.`);
+    if (row.slice(heads.length).some(Boolean)) return wrong("it has more columns than the first row.");
+    // Nine digits can be a slip or a Social Security number, so what stands there is never repeated.
+    const npi = cell("npi").replace(/[\s-]/g, "");
+    if (!/^\d{10}$/.test(npi)) return wrong(npi === "" ? "there is no NPI number." : `an NPI number has 10 digits, and this one has ${npi.replace(/\D/g, "").length}.`);
+    if (hasSsn(row.join(","))) return wrong("this looks like a Social Security number. Take that column out, we do not need it.");
+
+    const [whole, first, last] = [nameFrom(cell("name")), nameFrom(cell("first")), nameFrom(cell("last"))];
+    const name = at.name >= 0 ? whole.name : `${first.name} ${last.name}`.trim();
+    if (name.length < 2 || name.length > 120 || !/\p{L}/u.test(name)) return wrong("there is no name.");
+    const before = nameOf.get(npi);
+    if (before && plain(before.name) !== plain(name)) return wrong(`NPI ${npi} is ${name} here and ${before.name} in row ${before.number}. A number belongs to one person.`);
+    nameOf.set(npi, before ?? { name, number });
+
+    const beside = [...whole.titles, ...first.titles, ...last.titles];
+    const said = [cell("title"), cell("letters")].filter(Boolean);
+    const theirs = [...said.flatMap(titlesIn), ...beside];
+    const written = theirs.filter((t) => t !== "DR");
+    const profession = written.length === 0 ? (titles.get(npi) ?? "") : written.every((t) => LETTERS.has(t)) ? [...new Set(written)].join(", ") : said.join(", ");
+    if (profession.length > 40) return wrong(`the title of ${name} is longer than 40 characters.`);
+
+    const typed = cell("place");
+    const place = places.find((p) => plain(p.name) === plain(typed)) ?? (typed === "" && places.length === 1 ? places[0] : null);
+    if (!place) return wrong(typed === "" ? `it does not say where ${name} works.` : `"${typed}" is not one of its places.`);
+
+    const worksAs = worksAsFrom(cell("worksAs"));
+    if (!worksAs) return wrong(`we do not know "${cell("worksAs")}". Use independent, supervised, hospital or resident.`);
+    if (worksAs === "hospital" && !hospital) return wrong(`${name} cannot work as hospital staff here. This is not a hospital.`);
+    if (worksAs === "supervised") {
+      const all = [...titlesIn(profession), ...theirs];
+      if (isPhysician(all)) return wrong(`${name} is a physician. Every physician needs a review, so "supervised" cannot be right.`);
+      if (all.length === 0) return wrong(`it does not say what ${name} is. Someone who is supervised needs a title, such as RN or PA.`);
+      const unknown = all.find((t) => !CAN_BE_SUPERVISED.includes(t));
+      if (unknown) return wrong(`we do not know "${profession}" as the title of someone who is supervised. Use the short one, such as RN or PA.`);
+    }
+
+    const answer = plain(cell("listed"));
+    const listed = /^(yes|y|x|true)$/.test(answer) ? true : /^(no|n|false)$/.test(answer) ? false : null;
+    if (listed === null && answer !== "") return wrong(`the directory column says "${cell("listed")}". Use yes or no.`);
+    if (listed === null && worksAs === "hospital") return wrong(`say whether ${name} is in the directory. Hospital staff who are need a review of their own.`);
+    if (listed && (worksAs === "supervised" || worksAs === "trainee")) return wrong(`members can find ${name} in the directory, so "${cell("worksAs")}" cannot be right.`);
+
+    const start = cell("startedOn");
+    const startedOn = start === "" ? null : dateFrom(start);
+    if (start !== "" && !startedOn) return wrong(`"${start}" is not a date we can read. Use 12/28/2026.`);
+    if (startedOn && (startedOn > addDays(today, MOST_DAYS_AHEAD) || startedOn < "1950-01-01")) return wrong(`${name} cannot have started on ${longDate(startedOn)}. Check the year.`);
+
+    const key = `${npi} ${place.id}`;
+    if (lineOf.has(key)) return wrong(`the same number and place as in row ${lineOf.get(key)}.`);
+    lineOf.set(key, number);
+    rows.push({ npi, name, profession, locationId: place.id, worksAs, listed: listed ?? worksAs === "independent", startedOn });
+  });
+  return problems.length > 0 ? stop(...problems) : { rows, unread, problems };
+}
+
+/** What the plan knows and the list gets wrong. Nobody can say yes to these. */
+export function contradictions(rows: Row[], known: Map<string, Known>, organizations: Map<string, string>): string[] {
+  return rows.flatMap((row) => {
+    const of = organizations.get(row.npi);
+    if (of) return [`NPI ${row.npi} is the number of ${of}. ${row.name} has one of their own.`];
+    const theirs = known.get(row.npi);
+    return theirs && row.worksAs === "supervised" && isPhysician(titlesIn(theirs.profession)) ? [`${row.name} is a physician. Every physician needs a review, so "supervised" cannot be right.`] : [];
+  });
+}
+
+// Comparing it with what the plan has ---------------------------------------------
+
+export interface Comparison {
+  added: Row[];
+  /** `stillAt` has the other places where the list still has them. */
+  left: (RosterLine & { stillAt: string[] })[];
+  changed: { was: RosterLine; now: Row; what: string[] }[];
+  same: number;
+  /** Not wrong for certain, and somebody has to look before the list is taken over. */
+  look: string[];
+}
+
+const keyOf = ({ npi, locationId }: { npi: string; locationId: string }) => `${npi} ${locationId}`;
+const alike = (a: string, b: string) => plain(a) === plain(b);
+
+/** One digit is another one, or two next to each other have changed places. */
+function nearly(a: string, b: string): boolean {
+  const at = [...a].flatMap((digit, i) => (digit === b[i] ? [] : [i]));
+  return at.length === 1 || (at.length === 2 && at[1] === at[0] + 1 && a[at[0]] === b[at[1]] && a[at[1]] === b[at[0]]);
+}
+
+export interface Elsewhere {
+  /** Every line on the rosters of other organizations, and whose roster it is. */
+  others?: (RosterLine & { of: string })[];
+  unread?: string[];
+}
+
+/** `whole` says that anyone missing from the list has left. Without it, nobody does. */
+export function compareRoster(roster: RosterLine[], rows: Row[], whole: boolean, knownBy: Map<string, Known>, { others = [], unread = [] }: Elsewhere = {}): Comparison {
+  const current = new Map(roster.filter((l) => l.endedOn === null).map((l) => [keyOf(l), l]));
+  const listed = new Set(rows.map(keyOf));
+  const added = rows.filter((row) => !current.has(keyOf(row)));
+  const left = whole ? [...current.values()].filter((l) => !listed.has(keyOf(l))).map((l) => ({ ...l, stillAt: rows.filter((row) => row.npi === l.npi).map((row) => row.locationId) })) : [];
+  const changed = rows.flatMap((now) => {
+    const was = current.get(keyOf(now));
+    if (!was) return [];
+    const what = [
+      !alike(was.name, now.name) && `name was ${was.name}`,
+      now.profession !== "" && !alike(was.profession, now.profession) && `was ${was.profession || "without a profession"}`,
+      was.worksAs !== now.worksAs && `${WORKS_AS[now.worksAs]}. Before: ${WORKS_AS[was.worksAs]}`,
+      was.listed !== now.listed && (now.listed ? "now in the directory" : "no longer in the directory"),
+      now.startedOn !== null && now.startedOn !== was.startedOn && `start date was ${longDate(was.startedOn)}`,
+    ].filter((one): one is string => one !== false);
+    return what.length > 0 ? [{ was, now, what }] : [];
+  });
+  const look = [...new Set([...oddThings({ roster, rows, added, changed, left, knownBy, others }), ...(unread.length > 0 ? [`Nobody reads ${unread.join(" and ")}. Look whether it says that someone has left.`] : [])])];
+  if (left.length * 2 > current.size) look.push(`${left.length} of ${current.size} lines would end. Make sure this is the whole list.`);
+  return { added, left, changed, same: rows.length - added.length - changed.length, look };
+}
+
+type Found = Pick<Comparison, "added" | "left" | "changed"> & { roster: RosterLine[]; rows: Row[]; knownBy: Map<string, Known>; others: (RosterLine & { of: string })[] };
+
+/** A number belongs to one person for life, and a person has one number. Whatever does not fit that is worth a question. */
+function oddThings({ roster, rows, added, left, changed, knownBy, others }: Found): string[] {
+  const odd: string[] = [];
+  // Another name on a line that was corrected since is no news.
+  const lines = [...roster.map((l) => ({ ...l, where: "here" })), ...others.map((l) => ({ ...l, where: `at ${l.of}` }))].filter((l) => l.endedWhy !== "changed");
+  const byNumber = Map.groupBy(lines, (l) => l.npi);
+  const byName = Map.groupBy(lines, (l) => plain(l.name));
+  const knownByName = new Map([...knownBy].map(([npi, k]) => [plain(k.name), npi]));
+
+  for (const row of [...added, ...changed.map((c) => c.now)]) {
+    const known = knownBy.get(row.npi);
+    const other = byNumber.get(row.npi)?.find((l) => !alike(l.name, row.name));
+    if (known) {
+      if (![known.name, ...known.formerNames].some((name) => alike(name, row.name))) odd.push(`NPI ${row.npi} belongs to ${known.name} here, and the list says ${row.name}.`);
+    } else if (other) odd.push(`NPI ${row.npi} is ${other.name} on the roster ${other.where}, and the list says ${row.name}.`);
+    if (known?.outSince && !known.since && !known.openCase) odd.push(`${row.name} is not in the network since ${longDate(known.outSince)}. They cannot see members.`);
+    const before = row.worksAs === "supervised" && byNumber.get(row.npi)?.find((l) => isPhysician(titlesIn(l.profession)));
+    if (before) odd.push(`${row.name} was ${before.profession} on the roster ${before.where}. A physician needs a review, and "supervised" takes it away.`);
+  }
+
+  const inList = new Set(rows.map((row) => row.npi));
+  const missing = roster.filter((l) => l.endedOn === null && !inList.has(l.npi));
+  for (const row of added) {
+    const twin = byName.get(plain(row.name))?.find((l) => l.npi !== row.npi);
+    const inFile = knownByName.get(plain(row.name));
+    const twice = rows.find((one) => one.npi !== row.npi && alike(one.name, row.name));
+    const has = twin ? `${twin.endedOn ? "was" : "is"} on the roster ${twin.where} with NPI ${twin.npi}` : inFile && inFile !== row.npi ? `has a file here with NPI ${inFile}` : twice ? `is on this list with NPI ${twice.npi} as well` : null;
+    if (has) {
+      odd.push(`${row.name} ${has}. This row says ${row.npi}. One of the two may be a typing mistake, or they are two people.`);
+      continue;
+    }
+    const near = missing.find((l) => nearly(l.npi, row.npi));
+    if (near) odd.push(`NPI ${row.npi} of ${row.name} is almost the number of ${near.name}, ${near.npi}. One of the two may be a typing mistake.`);
+    const words = new Set(plain(row.name).split(" "));
+    const similar = left.find((l) => !inList.has(l.npi) && l !== near && plain(l.name).split(" ").filter((word) => words.has(word)).length > 1);
+    if (similar) odd.push(`${similar.name} leaves and ${row.name} is new. Make sure they are two people.`);
+  }
+  return odd;
+}
+
+/** What somebody looked at before saying yes. If the roster or the list is another one by then, the mark is too. */
+export const markOf = (organizationId: string, roster: RosterLine[], comparison: Comparison) =>
+  sha256([organizationId, roster.filter((l) => l.endedOn === null).map((l) => l.id).sort(), comparison]);
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+
+export const sumUp = ({ added, left, changed }: Comparison) =>
+  [added.length > 0 && `${added.length} new`, left.length > 0 && `${left.length} left`, changed.length > 0 && plural(changed.length, "change", "changes")].filter(Boolean).join(", ") || "nothing new";

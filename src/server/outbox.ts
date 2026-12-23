@@ -40,6 +40,12 @@ export async function holdOwner(tx: Db, ws: string): Promise<void> {
   await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ws]);
 }
 
+/** For a change that can reach any file of a desk. The desk first, then its files, always in this order. */
+export async function holdFiles(tx: Db, ws: string): Promise<void> {
+  await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ws]);
+  await tx.query("select id from credentialing.credential_case where workspace_id = $1 order by id for no key update", [ws]);
+}
+
 /**
  * Adds an email, or joins one for this person that has not been tried yet and still will be: it says there is something
  * new, and that covers both. Returns its id, or null for someone who only looks around and has no address.
