@@ -416,7 +416,7 @@ describe("an owner who has sold", () => {
   const excluded = async () => {
     const dana = await someone();
     await fillInSample(here.site.db, dana.id, NOW, "organization");
-    await addTo(here.site.db, dana.id, "owners", { name: "Victor Stroud", share: "40" }, NOW);
+    for (const owner of [{ name: "Victor Stroud", share: "40" }, { name: "Delia Farrow", share: "35" }]) await addTo(here.site.db, dana.id, "owners", owner, NOW);
     const caseId = idOf(await dana.sign());
     const [{ workspaceId }] = await dana.signed();
     const at = desk(workspaceId);
@@ -487,17 +487,19 @@ describe("an owner who has sold", () => {
 
   it("makes room for whoever bought it, and an approval takes over the new shares", async () => {
     const { at, again, caseId, boxOf, settle, owners } = await excluded();
-    const [first] = knownOn(await at.load(caseId)).owners.filter((o) => o.name !== "Victor Stroud");
-    const change: Record<string, string> = { ...SOLD, [await boxOf(caseId, "Victor Stroud")]: "0", newOwner1: "Anders Quist", newShare1: "30%" };
-    if (first) change[await boxOf(caseId, first.name)] = "10";
-    const id = idOf(await again(caseId, change));
+    const id = idOf(await again(caseId, { ...SOLD, [await boxOf(caseId, "Victor Stroud")]: "0", [await boxOf(caseId, "Delia Farrow")]: "10", newOwner1: "Anders Quist", newShare1: "30%" }));
     ok(await settle(id, "owner_gone", "explained"));
     ok(await cmd.runChecks(await at.as("ike"), id, null));
-    expect(about(await at.lines(id)).sort()).toEqual(["Anders Quist", ...(first ? [first.name] : [])].sort());
+    expect(about(await at.lines(id)).sort()).toEqual(["Anders Quist", "Delia Farrow"]);
+    // Nobody is asked about a sale twice because something else on that line has changed.
+    const file = await at.load(id);
+    const later = file.readings.map((r) => (r.field === "attestation_date" ? { ...r, id: "read-again" } : r));
+    const gone = evaluate({ ...file, readings: later }, TODAY).lines.flatMap((line) => line.findings).filter((one) => one.kind === "owner_gone");
+    expect(gone).toMatchObject([{ resolution: { outcome: "explained" } }]);
     await at.settleAll(id, "ike");
     await at.reviewAll(id, "ike");
     ok(await at.decide(id, APPROVE));
-    expect(await owners()).toEqual([{ name: "Anders Quist", share: 30 }, ...(first ? [{ name: first.name, share: 10 }] : [])].sort((a, b) => (a.name < b.name ? -1 : 1)));
+    expect(await owners()).toEqual([{ name: "Anders Quist", share: 30 }, { name: "Delia Farrow", share: 10 }]);
   });
 
   it("is not taken off by the database either, as long as the decision rests on a line about them or nobody saw proof", async () => {

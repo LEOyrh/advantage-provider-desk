@@ -189,6 +189,21 @@ The test had the same condition as the code, because we had written both on the 
 
 **What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. What a test expects has to come from the rule, never from what the app says. And a rule about people has to be asked of every page that shows them: two pages had an answer about the same doctor, and they were not the same. When two tests know half a story each, nobody knows the whole one.
 
+## An eighth one: the form that asked too little
+
+Whoever got a no can apply again. The first version of that was short: say whether anything has changed, sign, done. The old application and its papers came along. Every test passed. A new reader got the change with its eight written claims, and said no. It had ten findings, and four of them were serious.
+
+- A doctor was declined because the board had suspended the license. The second file knew nothing of it. If the board's site was down that day, nobody deciding would have read about the suspension.
+- Somebody on the exclusion list had the same name, and nobody had compared the numbers yet. The second file did not ask about it either.
+- Somebody wrote "I was convicted of a felony in March" under "What has changed". Every question on the file still said no.
+- A hospital was declined because an owner was excluded. The owner sold. The hospital could apply as often as it liked, and the old owner was on every file.
+
+Each of these could have had its own repair. They had one cause, though: the short form took old answers for new ones. So the short form is gone. Applying again now uses the form of the full review, which was being built at the time. It asks every question again, prints the old application under the new answers, and lets an organization change its owners. What a source said that was wrong comes along as a copy, marked as one, and it never counts as an answer for today. An owner who has sold stays checked until somebody at the plan has seen proof of the sale.
+
+Then the breaks had their turn. Ninety-two of them were new or had changed. Some went unnoticed, and most of those only needed a test. Two showed code that nothing depended on, and that code is gone.
+
+The walk in a real browser found what no test could. A long name was cut off in the signature line on a phone. And a doctor could not sign her own name, because the app wanted "Dr." in front of it.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

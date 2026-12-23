@@ -43,13 +43,12 @@ December 23, 2026. It went live together with 0.17.0.
 - An AI reads each paper when it arrives, live. If it does not answer, a person at the plan reads it.
 - **[Applying again](product/applying.md#applying-again)** after a no, or after a place in the network has ended. The papers come along, and every check starts over. You sign again for the new day.
 - With that, an application can go all the way on your own desk: from the first question to the network, or to a no and back.
+- [What it covers](coverage.md): each job of a credentialing platform, where you can watch it here, and what is missing.
 
 **Changed**
 
 - A new copy of an accreditation certificate replaces the old one. Before, a clear copy did not help once a smudged one was on the file.
 - The first page asks who applies, a person or an organization.
-
-- [What it covers](coverage.md): each job of a credentialing platform, where you can watch it here, and what is missing.
 
 **How it was checked**
 

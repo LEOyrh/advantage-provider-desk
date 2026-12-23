@@ -35,9 +35,7 @@ export function ReviewForm({ caseId, known, before, today, signer, says, agrees,
   const [tried, setTried] = useState(false);
   const { kind } = known.subject;
   const organization = kind === "organization";
-  // Nobody has touched the shares before the first answer, so the boxes have what the plan has.
-  const untouched = Object.fromEntries(known.owners.map((owner, i) => [shareBox(i), owner.share]));
-  const problemsIn = (values: Record<string, string>) => reviewProblems(known, { ...untouched, ...values }, today);
+  const problemsIn = (values: Record<string, string>) => reviewProblems(known, values, today);
   const wrong = new Map(problemsIn(typed).map(({ field, text }) => [field, text]));
   const see = (field: string) => ({ wrong: tried || looked.has(field) ? wrong.get(field) : undefined, right: looked.has(field) && !wrong.has(field) });
 

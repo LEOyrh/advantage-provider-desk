@@ -337,7 +337,6 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/components/review-form.tsx", [
     ["send a second application to the full review", "action={before ? applyAgain : signReview}", "action={signReview}"],
-    ["count the shares nobody has touched as missing", "{ ...untouched, ...values }", "values"],
     ["send a full review with an answer missing", "return problemsIn(values).length > 0;", "return false;"],
     ["show a review in red before anybody has done anything", "wrong: tried || looked.has(field) ? wrong.get(field) : undefined", "wrong: wrong.get(field)"],
   ]),

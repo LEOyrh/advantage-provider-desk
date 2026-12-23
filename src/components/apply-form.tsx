@@ -435,9 +435,11 @@ export function SignForm({ action, shown, agrees, signer, password, stopsAt, chi
           className="field"
         />
         <Wrong id={`${id}name-wrong`}>{nameWrong}</Wrong>
-        <p aria-hidden className="mt-3 h-14 overflow-hidden border-b border-ink pl-2 font-signature text-5xl leading-[3.6rem] whitespace-nowrap text-pen">
-          {name}
-        </p>
+        <div aria-hidden className="@container mt-3 h-14 overflow-hidden border-b border-ink">
+          <p className="pl-2 font-signature leading-[3.6rem] whitespace-nowrap text-pen" style={{ fontSize: `min(3rem, ${Math.round(230 / Math.max(name.length, 1))}cqi)` }}>
+            {name}
+          </p>
+        </div>
       </div>
       <div hidden={password === "not asked"}>
         <label className="label" htmlFor={`${id}password`}>
