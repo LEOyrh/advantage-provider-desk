@@ -1,6 +1,6 @@
 # Data model
 
-Twenty tables hold what is on a desk, six hold accounts, and one lists [deployments](../engineering/deploying.md). They live in a private `credentialing` schema that no public API exposes.
+Most of these tables hold what is on a desk. Six hold accounts, and one lists [deployments](../engineering/deploying.md). They live in a private `credentialing` schema that no public API exposes.
 
 ## Profiles
 
