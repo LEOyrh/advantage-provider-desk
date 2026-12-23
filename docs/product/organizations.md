@@ -87,6 +87,10 @@ A plan can be penalized for a contract with a place that employs a person exclud
 
 In the demo the nurse is Carla Dunmore. At the hospital, Leon Mabry only shares a name with someone on the list.
 
+## What members and claims hear of it
+
+Both hear of a new list in the same step. Someone who left is out of the directory at that place, and stays at their others. Someone who starts later appears on the day they start. When the hospital itself gets its place in the network, its doctors appear there with it. [Directory and claims](../architecture/feed.md).
+
 ## What is kept
 
 One line for each person at each place, with the day it began and the day it ended. A change ends the line and starts a new one, and the database refuses anything else. So every version stays, with the day it was replaced. A corrected start date counts from the day of the correction, because nobody knew it before. Each update is one line in the [log](../reference/commands.md#what-is-logged).
@@ -101,4 +105,3 @@ A signed file keeps the staff as they were that day.
 - Excel files, and layouts with one column for each location.
 - A look at the national registry for each title. Today the app goes by what the group writes, and by the file of whoever has one.
 - [Delegated credentialing](../decisions.md#left-out-and-why), where a large group does the reviews and the plan audits them.
-- Passing changes on to the [provider directory](../reference/proof.md#not-done-yet).

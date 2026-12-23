@@ -35,6 +35,23 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | A typing mistake takes nobody off a list | Practice | One row that cannot be read stops the whole list, and what looks odd needs a yes | `take over the rows that can be read and forget the others`, `say nothing when most of a roster would be gone`, `say nothing when a number had another name on any roster`, `say nothing when someone has two numbers`, `update a roster without anyone looking at the notes` |
 | You can see what each roster said, and until when | 42 CFR 422.504(d) | A line is ended, never edited or removed | `rewrite a line of a roster`, `remove a line of a roster` |
 
+## The directory and claims
+
+[How it works](../architecture/feed.md).
+
+| Rule | Source | What the app does | Broken to prove it |
+|---|---|---|---|
+| The directory is updated within 30 days | 42 CFR 422.111(m)(3) | It changes in the same step as the decision, the roster or the finding | `decide about someone in the network and tell nobody`, `change a roster and not tell the directory`, `say nothing when somebody works at a place no more` |
+| Nobody on the exclusion list or the preclusion list is paid | 42 CFR 422.224 | Claims hears "do not pay" the moment a person confirms the match | `go on paying someone confirmed on the exclusion list`, `pay an excluded provider again once they leave a place` |
+| An exclusion counts from its own date | 42 CFR 1001.1901(b) | The first day comes from the list, and not from the day we noticed | `pay an excluded provider up to the day somebody noticed` |
+| Members find only who can see them | 42 CFR 422.111(b)(3), 422.120 | A suspended license takes a doctor out before anybody has decided. Nobody is listed at a place that is not in the network, or before they start | `leave a doctor with a suspended license in the directory`, `let someone see members at a place that is not in the network`, `let someone start before the day they start` |
+| Anyone can read the directory, and nothing in it is private | 42 CFR 422.120 | No sign-in. It has no reason for a hold and no date of birth. The desk of a real person has none | `publish providers whom members must not find`, `publish the desk of a real person` |
+| Medicare's checks find nothing | [CMS testing memo](https://www.cms.gov/files/document/ma-provider-directory-testing-memo-05082026-final-pdf.pdf) | The page makes the same checks first, with the same codes | `overlook that a provider is missing whether they take new patients`, `say yes when nobody has said whether they take new patients` |
+| A change that claims did not get is not lost | Practice | It is sent until there is a receipt. After three tries a person hears of it | `never send again what got no answer`, `tell nobody that claims does not answer`, `tell nobody that claims refused something` |
+| Two messages in the wrong order do no harm | Practice | Each has a number, and the higher one counts | `let an old message that comes late undo a new one`, `take the same message twice` |
+| Nobody goes on being paid by mistake | Practice | Everything claims has is compared with what it should have | `overlook a line that only claims has`, `overlook that claims has another first day` |
+| Nobody leaves the network in silence | Practice | The database refuses it while claims still has them | `let someone go while claims still pays them` |
+
 ## The application
 
 [How it works](../product/applying.md).
@@ -166,7 +183,10 @@ Built to [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), wh
 | Applicants can see what was sent in and correct it | NCQA CR 1 | They see what they signed, their status and what is missing. There is no way to dispute a source's answer yet |
 | Records are kept 10 years, counted from the end of the contract | 42 CFR 422.504(d) and (e) | Nothing is deleted from a file, but there is no schedule, legal hold or export |
 | A yearly audit of changes, from a random sample | NCQA CR 8 | The log has what it needs. Nothing draws the sample |
-| The provider directory is updated within 30 days | 42 CFR 422.111(m) | An approval does not leave this system |
+| Members hear when their doctor leaves | 42 CFR 422.111(e) | The app knows no members. It shows who left, and when |
+| Someone signs once a year that the directory is right | 42 CFR 422.111(m)(4) | Nothing asks for it |
+| Each entry in the directory is verified every 90 days, from plan year 2028 | 42 U.S.C. 1395w-22(c)(3) | Nobody asks the provider yet. The address and the answers have no date of their own |
+| The directory in FHIR | CMS guide | Plain JSON, which Medicare takes for plan year 2027 |
 | Emails about an account say how to reach a person | NIST SP 800-63B-4, section 4.6 | They come from an address nobody reads |
 | Whoever runs this is told when something looks wrong | Good practice | [Designed](../version-2/design.md#logging-and-alerts) |
 | Real answers from boards and federal lists | 42 CFR 422.204 | [Simulated](../../src/sources/index.ts), behind one function |

@@ -22,6 +22,8 @@ Six roles. Each sees something else, [hears about something else](../architectur
 | Approve anything else | | | Yes, with a vote | | | |
 | Decline | | | Yes, with a vote | | | |
 | Update who works at a hospital or medical group | Yes | | | | | |
+| See what the directory and claims go by | Yes | Yes | Yes | Yes | | |
+| Put an address right, send again, correct claims | Yes | | | | | |
 | Run the monthly check | Yes | | | Yes | | |
 | Look up and invite providers, and see how far they are | | | | Yes | Yes | |
 

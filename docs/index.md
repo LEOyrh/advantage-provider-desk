@@ -34,6 +34,7 @@ A missing mark is work left to do. A file with one missing cannot be approved.
 | Question the choices | [Decisions](decisions.md) |
 | Check the regulations | [Credentialing rules](reference/rules.md) |
 | See each rule proven | [Proof for each rule](reference/proof.md) |
+| See what follows from a decision | [Directory and claims](architecture/feed.md) |
 | Know what it would cost | [What it costs to run](version-2/costs.md) |
 | See what would go to production | [Version 2 design](version-2/design.md) |
 
@@ -41,6 +42,6 @@ A missing mark is work left to do. A file with one missing cannot be approved.
 
 - **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, mistakes included: recorded from Claude Haiku 5.5 for the sample files, and live from two AIs under **Read a scan**. The database guards on who may decide and what may change.
 - **Made up:** every person, clinic and document, apart from [two old papers](architecture/reading.md#the-pages) from public collections. The NPI numbers fail the official check digit, so they cannot belong to anyone.
-- **Simulated:** the answers from boards and federal lists. They sit behind [one function](../src/sources/index.ts) that a real connection would replace. The NPI registry is the exception: when an applicant enters a number that can belong to a real person, [the real one is asked](product/applying.md#the-npi-registry-is-real).
+- **Simulated:** the claims system, and the answers from boards and federal lists. Each sits behind one function that a real connection would replace. The NPI registry is the exception: when an applicant enters a number that can belong to a real person, [the real one is asked](product/applying.md#the-npi-registry-is-real).
 
 > This is a prototype. Applicants can make an account and sign an application. Staff cannot sign in yet, and it must not hold real provider data.

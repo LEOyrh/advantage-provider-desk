@@ -141,6 +141,10 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `membership` | A provider's place in the network, and when their next review is due |
 | `roster_line` | One person at one place of a hospital or medical group, from one day to another. A line can be ended once, and nothing else about it changes |
 | `staff_answer` | What the exclusion list said about one person on a roster, on one day and under one name. Also when it did not answer. Never edited |
+| `place_contact` | The street, ZIP code and phone number of one place, for everybody who works there |
+| `listing` | What members ask about a provider: new patients, languages, sex |
+| `network_change` | One thing the [directory and claims](feed.md) were told about one provider at one place, all of it, with how far claims is and its receipt. The last one is what both go by |
+| `feed` | The address of a desk's public directory. Whoever works out what is new holds this row, so two at once take turns |
 | `monitoring_run` | One monthly check, with what was asked and what came back |
 | `invitation` | Someone the plan invited, and a hash of their link |
 | `invitation_progress` | Which part of the application comes next for them, and on which day they moved on. [Never an answer](../product/recruiting.md#what-you-do-not-see). It belongs to their account and goes with it |
@@ -152,6 +156,16 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `lesson_step` | Someone approved a note, or stopped it |
 | `model_call` | One call to an AI, counted before it is made. It stays when the desk goes, without its number |
 | `deployment` | One production release. Belongs to the site, not to a visitor |
+
+## The stand-in for claims
+
+These three belong to the other system. The app reaches them only through [claims.ts](../../src/payer/claims.ts), as it would reach a real one through its interface.
+
+| Table | One row is |
+|---|---|
+| `claims_system` | Whether it answers, and how many receipts it gave |
+| `claims_record` | What it pays by: one provider at one place |
+| `claims_message` | A message it took, so that the same one a second time brings the same receipt |
 
 ## Accounts
 
@@ -177,6 +191,10 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 **Editing or deleting evidence.** A trigger on sixteen tables, signed applications and the list of who looked included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
 
 **Changing what someone was told.** A notice can be opened once, and linked to its email. Nothing else about it can change, and it goes only with its desk.
+
+**Changing what the directory and claims were told.** What was sent stays, and so does its receipt. Nobody whom the plan may not pay can be in the directory.
+
+**Ending a place in the network in silence.** When everything of one change is in, a trigger looks at the last thing both systems were told about this provider. If it still says that they are in the network, nothing is saved.
 
 **Approving your own note to the AI.** A trigger compares the two names.
 

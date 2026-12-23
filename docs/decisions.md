@@ -122,6 +122,18 @@ A hospital has a license, a Medicare agreement and inspections of its own, so th
 
 **Cost:** a group with 40 doctors is 40 files. Plans often hand that work to the group and audit it, which is [left out](#left-out-and-why).
 
+### 20. Nobody types a decision in twice
+
+In many plans someone reads the decision and types it into claims and the directory. That is where a removed doctor stays in the directory, and an excluded one goes on being paid. Here [the news](architecture/feed.md) is worked out from the files and saved in the same transaction as the change. Then it is sent until there is a receipt. The other way is to send it when the button is pressed. Then a claims system that is down either holds up the decision or never hears of it.
+
+**Cost:** after each change the app works out where everybody on the desk stands. With ten providers that takes a twentieth of a second. With thousands it would have to look only at those the change can reach.
+
+### 21. A name on a list holds the money and not the doctor
+
+Most matches with the exclusion list are somebody else with the same name. While nobody has compared the numbers, claims holds the bills and members still find the doctor. A suspended license is another matter: the board has said so, and it is about care. That takes the doctor out of the directory at once.
+
+**Cost:** for some days, members can make an appointment with someone who turns out to be excluded. A plan can choose the other way in one line of [feed.ts](../src/domain/feed.ts).
+
 ## Assumptions
 
 | Assumption | Why it matters | Who can confirm it |
@@ -134,6 +146,8 @@ A hospital has a license, a Medicare agreement and inspections of its own, so th
 | Every facility goes to the committee | Common practice, not a rule | Medical director |
 | Staff who need no review are checked against the exclusion list too | The rule is about places that employ an excluded person. It does not say how a plan finds out | Compliance |
 | The contract with a medical group is looked at every three years | Our number. No rule read for this sets one | Contracting |
+| The day of the decision is the first day in the network | A contract with the provider can say another one | Contracting |
+| Bills are held while a license is suspended, or a name on a list is not compared | The rules say when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
 | Federal tort cover and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
 
@@ -150,5 +164,6 @@ A hospital has a license, a Medicare agreement and inspections of its own, so th
 | Sending letters | The deadlines are tracked, the letters are not sent | Templates approved by Compliance, and certified mail for some of them |
 | Appeals and hearings | They start after a decision and have their own rules | A second kind of file |
 | Delegated credentialing | It is an oversight job more than a file job | Audits of the delegate, in its own section |
-| Provider directory | Approval should update it within 30 days | A feed out of the membership table |
+| A real claims system | Each has its own format, and the plan's is not known here | One file, [claims.ts](../src/payer/claims.ts), and a week with whoever runs it |
+| Letters to members whose doctor leaves | They start from a list of members and their visits | The claims system knows who saw whom |
 | Ten-year retention | The evidence is add-only, but demo copies are deleted after 14 days | Backups, legal holds and a retention schedule |

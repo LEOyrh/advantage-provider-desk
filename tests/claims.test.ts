@@ -37,12 +37,13 @@ vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: asyn
 const cmd = await import("@/server/commands");
 const rosters = await import("@/server/rosters");
 const feed = await import("@/server/feed-commands");
-const { bringUpToDate, FEED, sendChanges, sendEverywhere } = await import("@/server/feed");
+const { bringUpToDate, FEED, sendChanges } = await import("@/server/feed");
 const { directoryId } = await import("@/server/directory");
 const { loadTray, remind } = await import("@/server/notices");
 const actions = await import("@/app/actions");
 const index = await import("@/app/directory/[id]/index.json/route");
 const providers = await import("@/app/directory/[id]/providers.json/route");
+const { GET: hourly } = await import("@/app/api/sweep/route");
 const { default: FeedPage } = await import("@/app/(desk)/feed/page");
 const { default: ProfilePage } = await import("@/app/(desk)/network/[id]/page");
 const { default: CasePage } = await import("@/app/(desk)/cases/[id]/page");
@@ -243,7 +244,10 @@ describe("a claims system that does not answer", () => {
     asked.mockRestore();
     await setAnswers(db, ws, true);
     ok(await feed.sendAgain(as("nora")));
-    expect((await loadLastChanges(db, ws)).filter((c) => c.claims === "waiting")).toEqual([]);
+    const all = (await loadChanges(db, ws, 1000)).filter((c) => c.caseId === "persimmon").toReversed();
+    expect(all.map((c) => c.claims)).toEqual(all.map(() => "taken"));
+    // The oldest one goes first.
+    expect(all.map((c) => c.receipt)).toEqual(all.map((c) => c.receipt).sort());
   });
   it("gets only the last word on a provider when two decisions waited for it", async () => {
     await db.transaction(async (tx) => {
@@ -274,7 +278,9 @@ describe("a claims system that does not answer", () => {
     const mine = ws;
     ws = other;
     ok(await sign("brandt", "fenwick", {}));
-    await sendEverywhere(db);
+    vi.stubEnv("CRON_SECRET", "a-secret-between-two");
+    expect((await hourly(new Request("https://desk.test/api/sweep", { headers: { authorization: "Bearer a-secret-between-two" } }))).status).toBe(200);
+    vi.unstubAllEnvs();
     expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE] });
     ws = mine;
     expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE] });

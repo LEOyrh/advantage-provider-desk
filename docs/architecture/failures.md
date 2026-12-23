@@ -73,6 +73,9 @@ A coordinator who is stuck sends a question about one line to one person: someon
 | The monthly check runs twice in a day | The second run is refused | Nothing |
 | The monthly check finds something while someone signs | The check waits for the signature or the signature waits for the check. Neither misses the other | Nothing |
 | Nobody does anything until a deadline is close | Whoever has the next step gets a notice five days before | The next step |
+| Claims does not answer | The decision stands and the directory has it. The message goes out again after 1, 5, 15 and then every 60 minutes, and a coordinator hears of it after the third time | Nothing, or **Send again** |
+| Claims refuses a change | It says why, and a coordinator gets a notice at once | [Puts it right](feed.md#how-the-news-gets-there). The change goes out again by itself |
+| Claims has something wrong that nobody sent | The comparison shows it | **Correct claims** |
 | An email about a file does not go out | It is tried again for 20 hours, under a key that stops a second copy. Then the coordinator gets a notice | Calls the applicant |
 | The email about a new password does not go out | It is tried 45 times. Then there is a line in the system log | Whoever runs the site looks into it |
 | Evidence changes while someone reads it, or is about to sign | "The evidence changed while you were looking." | Reloads and reads it again |
@@ -86,7 +89,7 @@ The two-people cases were tried on the hosted database with two real connections
 | The database is unreachable | The docs still work. The demo shows an error | Check Neon's status. Nothing is half saved |
 | A database that has been idle | The first page takes a moment longer | Nothing. Neon wakes it up |
 | The email service is down | Everything works. Notices are on the page, and their emails wait. A link for signing up or a new password does not arrive | Check Resend's status. Notices go out with a later change, or become a call after 20 hours. People ask for a new link. Someone who asked three times waits an hour first |
-| The hourly run does not come, or [is off](../engineering/deploying.md#the-hourly-run) as on the demo | Reminders come when someone opens the desk, and emails that wait go out with a later change, or become a call after 20 hours | If it should be on, look at the cron job in Vercel. The next run does what this one missed |
+| The hourly run does not come, or [is off](../engineering/deploying.md#the-hourly-run) as on the demo | Reminders come when someone opens the desk. Emails and messages to claims that wait go out with a later change, and an email becomes a call after 20 hours | If it should be on, look at the cron job in Vercel. The next run does what this one missed |
 | A build fails | Nothing. The last version keeps running | Fix it and deploy again |
 | A migration fails | Nothing. It runs in one transaction and the deployment stops | Fix the file. It never ran, so it can be edited |
 | A bad version goes live | The bug | [Go back to the one before](../engineering/deploying.md#going-back) |

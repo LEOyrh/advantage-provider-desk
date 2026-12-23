@@ -37,6 +37,8 @@ npm test
 | [access.test.ts](../../tests/access.test.ts) | The log of who looked and who was refused, and who may read it |
 | [log-pages.test.ts](../../tests/log-pages.test.ts) | The log page, its download, and that the alerts say they are a mock-up |
 | [remedy.test.ts](../../tests/remedy.test.ts) | From failed to passed: every way out, the second person, questions to colleagues, and the guards in the database |
+| [feed.test.ts](../../tests/feed.test.ts) | Who can be found and paid, where and since when, and the file for Medicare |
+| [claims.test.ts](../../tests/claims.test.ts) | From a signature to the directory and claims: claims is down, refuses, hears things twice or late, or has something wrong. The public address, too |
 | [problem-pages.test.ts](../../tests/problem-pages.test.ts) | What the Problems page and a failed line show, and to whom |
 | [lessons.test.ts](../../tests/lessons.test.ts) | Teaching the AI: what a note may say, who approves it, and which pages it goes along with |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |

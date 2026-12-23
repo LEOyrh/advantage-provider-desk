@@ -54,6 +54,16 @@ The first AI also learns. [Correct it once](architecture/learning.md#try-it), ha
 
 Write another date than Ike did, and see what happens instead.
 
+## 11. See what a decision changes
+
+**As Nora Pell.** Choose **Directory and claims** in the bar on top. Under the claims system, open **See what happens when it is down** and turn it off.
+
+**As Dr. Helen Brandt, medical director.** Open Alice Fenwick and approve her. She is in the directory at once, and the page says that claims has not answered.
+
+**As Nora Pell.** Go back to **Directory and claims**. Turn claims on and send again: there is the receipt. Then put the rest right. A clinic has no street, somebody has to say whether a nurse practitioner takes new patients, and claims still pays a doctor nobody here knows.
+
+Open **The file with the providers**. That is what Medicare would fetch every night.
+
 ## The files
 
 | File | What it tests |

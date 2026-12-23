@@ -1,0 +1,98 @@
+# Directory and claims
+
+A decision matters once two other systems know of it. Members pick a doctor from the **directory**. The **claims system** pays the bills. Both hear of a change in the moment it is saved, and nobody types it in twice.
+
+To try it, open the demo and choose **Directory and claims** in the bar on top.
+
+## What follows from what
+
+| What happened | Claims | Directory |
+|---|---|---|
+| The provider was approved | Pays from the day of the decision | Listed, at every place they work |
+| They apply, or were turned down | Hears nothing | Not listed |
+| The monthly check found a license that is suspended or has ended | Holds bills from the day of the check, at places in that state | Taken out at once |
+| Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day of the check | Stays. Most of these matches are someone else |
+| It was compared, and it is them | Pays nothing from the first day on the list, which can be years ago | Taken out |
+| It was compared, and it is someone else | Pays again, from the first day as before | Stays |
+| An owner of a facility is confirmed as excluded | Holds the facility's bills | Taken out |
+| The committee ended their place in the network | Out of network from that day | Taken out |
+| A group's new list no longer has them | Out of network at that place. Their other places go on | Taken out there |
+| A hospital was approved | Pays the hospital, and its doctors who are in the network themselves | All of them are listed there |
+| A hospital lost its place | Out of network, and so are its doctors there | Taken out |
+| Somebody starts next month | Hears of it on the day | Listed on the day |
+
+A stop that protects members is immediate, and no one has to sign for it. Ending a provider's place in the network for good takes a decision.
+
+A medical group is paid, and is not listed. Members look for a doctor, and [Medicare asks plans to leave groups out](https://www.cms.gov/files/document/mpf-provider-directory-implementation-office-hours-qa-09162026-final-pdf.pdf).
+
+Two federal rules leave no choice. Nobody on the exclusion list or the preclusion list is paid ([42 CFR 422.224](https://www.ecfr.gov/current/title-42/section-422.224)), and an exclusion counts from its own date, whenever the plan finds out ([42 CFR 1001.1901(b)](https://www.ecfr.gov/current/title-42/section-1001.1901)). **The holds are our own choice.** A plan pays under its contract with the provider, which has to say how fast ([42 CFR 422.520(b)](https://www.ecfr.gov/current/title-42/section-422.520)). So a hold cannot last, and a name has to be compared within days.
+
+## How the news gets there
+
+```mermaid
+%% A change on the desk and the news about it are saved in one transaction. The directory reads the news right there. Claims is sent each one until there is a receipt. No answer means another try later, and a refusal goes to a person.
+flowchart TD
+  D[Decision, roster,<br/>monthly check or address] --> W[What does each provider's<br/>status say now?]
+  W --> N{Anything<br/>different?}
+  N -- no --> Z[Nothing to tell]
+  N -- yes --> S[(Saved together<br/>with the change)]
+  S --> P[Directory<br/>has it at once]
+  S --> C{Claims?}
+  C -- takes it --> R[Receipt]
+  C -- no answer --> T[Again after 1, 5, 15<br/>and every 60 minutes]
+  T --> C
+  T -. third time .-> H[A coordinator hears of it]
+  C -- refuses --> H
+  H --> F[Puts it right]
+  F --> D
+```
+
+**Nobody can forget.** The news is worked out from the files, the rosters and the date, and not from the button somebody pressed. It is saved in the same transaction as the change. If one fails, so does the other. The database refuses to end someone's place in the network while the last thing both systems heard says that they are in it.
+
+**Nothing is lost, and nothing counts twice.** Each message has an id and a number. If the answer gets lost on the way, the same message goes out again and brings the same receipt. If an old message arrives after a newer one, the higher number wins.
+
+**Claims never holds up a decision.** It can be down all day. The medical director signs, members see the change in the directory, and claims gets the latest news when it is back. If two changes waited, it gets only the second.
+
+**Claims never hears why.** It gets the number, the name, the place, the status and the date. A coordinator sees the reason for a hold. A biller does not need it.
+
+On the demo, claims tries again when somebody saves a change or presses **Send again**, because [the hourly run is off](../engineering/deploying.md#the-hourly-run). With it on, tries come once an hour at the latest.
+
+## When the two do not agree
+
+Messages can be right and the other system still wrong. Somebody corrects a line there by hand, or it was wrong before this app came. So the page asks claims for everything it has and compares, line by line. **Correct claims** sends what is right.
+
+In the demo, claims still pays Warren Tibbs, a doctor nobody here has a file for. Nobody would find that by sending changes only.
+
+## The public directory
+
+A Medicare Advantage plan has to publish its directory for programs to read, without a sign-in ([42 CFR 422.120](https://www.ecfr.gov/current/title-42/section-422.120)). Since plan year 2026 it also has to give it to Medicare for [Medicare's own site](https://www.medicare.gov/plan-compare/), and to update it within 30 days of learning about a change ([42 CFR 422.111(m)](https://www.ecfr.gov/current/title-42/section-422.111)).
+
+The demo publishes both files. You find the links on the page:
+
+- `index.json` lists the files.
+- `providers.json` has every provider members can find, with their places, languages and [specialty codes](https://taxonomy.nucc.org/), and whether they take new patients.
+
+They have the layout that plans use for plan year 2027. Medicare's program comes every night and asks whether anything has changed. If nothing has, the answer is short: 304, and no file.
+
+**Medicare's checks, before Medicare makes them.** It [publishes what it looks for](https://www.cms.gov/files/document/ma-provider-directory-testing-memo-05082026-final-pdf.pdf), with a code for each. The page runs those checks on your file and shows what is missing, with a form to put it right. The demo starts with one: P1012, nobody has said whether Colleen Rusk takes new patients.
+
+## What is made up, and what is missing
+
+- **The claims system is a stand-in.** It keeps its own tables, can be turned off, and refuses an address without a street. A real one has its own format, such as a file or the X12 274 transaction. Only [claims.ts](../../src/payer/claims.ts) would change.
+- **The plan's number is made up** (H9999-001-000), and so is every provider in the file.
+- **The contract is taken as signed.** Approval means that someone is qualified. A plan also needs a contract with them before it pays in-network rates. Here the day of the decision is the first day.
+- **The layout is from a draft.** We read [Medicare's guide of November 2025](https://www.cms.gov/files/document/mpf-ma-provider-directory-technical-guide-11072025-final-draft-pdf.pdf), its test codes of May 2026 and its answers of September 2026. The guide was updated in September 2026, and we have not read that one. Compare them before using this for real.
+- **Two formats.** Medicare takes plain JSON for 2027, and expects FHIR in a later year. FHIR is not built.
+- **One header is missing.** Medicare would like to know the length of the file in advance, and Next.js takes that header away. It counts as a remark (C4007). A real version would write the file to storage and serve it from there, which also suits a bigger file.
+- **Members are not told.** When their doctor leaves, a plan writes to them ([42 CFR 422.111(e)](https://www.ecfr.gov/current/title-42/section-422.111)). That takes a list of members, which this app does not have.
+- **Nobody signs the yearly statement** that the directory is right, and nobody asks each provider every 90 days whether it still is. The second one [starts with plan year 2028](../reference/rules.md#records-privacy-and-vendors).
+
+## The code
+
+| Part | Code |
+|---|---|
+| Who stands where, and what is new | [domain/feed.ts](../../src/domain/feed.ts) |
+| The file for Medicare, and its checks | [domain/directory.ts](../../src/domain/directory.ts) |
+| Saving the news, sending it, trying again | [server/feed.ts](../../src/server/feed.ts) |
+| What a person can put right | [server/feed-commands.ts](../../src/server/feed-commands.ts), [explained](../reference/commands.md#on-the-directory-and-claims) |
+| The stand-in for claims | [payer/claims.ts](../../src/payer/claims.ts) |

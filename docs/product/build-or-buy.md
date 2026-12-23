@@ -31,6 +31,8 @@ What is particular to a plan is what happens after the facts arrive:
 
 That is the part this prototype builds.
 
+The claims system and the plan's website are bought or belong to somebody else already. What has to be built is small and easy to forget: [telling them](../architecture/feed.md) what was decided, and noticing when they did not hear.
+
 ## What keeps the choice open
 
 Every answer has the same shape, whether it came from a vendor, an API or a person on the phone: who was asked, what they said, when, and how ([SourceCheck](../../src/domain/types.ts)). A plan could start with a vendor for everything, then move the free sources in-house, or change vendors, without touching the rules or the screens.

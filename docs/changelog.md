@@ -2,6 +2,22 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.15.0
+
+December 23, 2026
+
+**Added**
+
+- **[Directory and claims](architecture/feed.md).** A decision, a new roster or a finding changes the member directory in the same step, and claims hears of it until there is a receipt. Nobody types it in a second time.
+- The directory is a public file in the layout Medicare asks plans for. The page makes Medicare's checks first and shows what to put right.
+- Claims can be down, refuse a change, or have something wrong. The page shows each case and what to do. You can turn the sample claims system off and watch.
+- Every decision shows what followed from it, and every profile shows what both systems go by.
+
+**Changed**
+
+- A doctor whose license was suspended is out of the directory as soon as the monthly check finds it. Before, nothing changed until the committee met.
+- Someone who comes back to the network counts from the day they came back, and not from their first time.
+
 ## 0.14.0
 
 December 23, 2026

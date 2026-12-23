@@ -94,6 +94,8 @@ describe("a finding", () => {
   it("goes on stopping it after the committee has ended their place", () => {
     const moments = [file(doctor, [confirmed("2025-03-20")], { outcome: "declined", decidedOn: "2026-12-22" })];
     expect(says(world({ moments, memberships: [member("dana", "2024-01-01", "2026-12-22")] })).a[0]).toBe("do_not_pay");
+    const left = line("group", "a", { endedOn: "2026-12-01", endedWhy: "left" });
+    expect(says(world({ moments, memberships: [member("dana"), member("group")], roster: [left] })).a, "nobody pays them again because they left").toEqual(["do_not_pay", "2025-03-20", false]);
   });
   it("lets go only when they are approved on a later day", () => {
     const old = file(doctor, [confirmed("2025-03-20", "2026-12-20")], { outcome: "declined", decidedOn: "2026-12-20" });
