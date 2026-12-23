@@ -260,7 +260,7 @@ Sends what claims has not taken, without waiting for the next try.
 
 ### correctClaims
 
-Sends one line again that claims has wrong, or takes out someone nobody here knows.
+Sends one line again that claims has wrong, or takes out someone nobody here knows. Then it asks claims what it has now, and says so if that is still wrong. Someone whom claims already refuses to pay is left alone.
 
 | | |
 |---|---|

@@ -10,18 +10,25 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 |---|---|---|
 | The provider was approved | Pays from the day of the decision | Listed, at every place they work |
 | They apply, or were turned down | Hears nothing | Not listed |
-| The monthly check found a license that is suspended or has ended | Holds bills from the day of the check, at places in that state | Taken out at once |
-| Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day of the check | Stays. Most of these matches are someone else |
-| It was compared, and it is them | Pays nothing from the first day on the list, which can be years ago | Taken out |
+| A board suspended or revoked their license | Holds bills from the day we heard of it, at every place that needs a license from that board | Taken out there at once |
+| The board gave it back | Goes on holding them until the file is decided. Then it pays, from the day of the decision | Listed again from that day |
+| Their license ran out | Holds bills from the day after its last day | Taken out |
+| The board shows that it was renewed after all | Pays from the day we saw that. Care in between stays on hold | Listed again |
+| Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day the name was first seen | Stays. Most of these matches are someone else |
+| It was compared, and it is them | Pays nothing from the first day on the list, which can be years ago | Taken out everywhere |
+| It was compared on the file of a group they work for | The same as on their own file | The same |
 | It was compared, and it is someone else | Pays again, from the first day as before | Stays |
 | An owner of a facility is confirmed as excluded | Holds the facility's bills | Taken out |
+| A hospital's license was suspended | Holds the hospital's bills, and pays its doctors | Nobody is listed there |
 | The committee ended their place in the network | Out of network from that day | Taken out |
-| A group's new list no longer has them | Out of network at that place. Their other places go on | Taken out there |
+| A group's new list no longer has them | Out of network at that place. Their other places go on. Whom nobody may pay stays unpaid | Taken out there |
 | A hospital was approved | Pays the hospital, and its doctors who are in the network themselves | All of them are listed there |
 | A hospital lost its place | Out of network, and so are its doctors there | Taken out |
-| Somebody starts next month | Hears of it on the day | Listed on the day |
+| Somebody starts next month | Hears of it that day, as soon as somebody opens the desk | Listed at the same moment |
 
 A stop that protects members is immediate, and no one has to sign for it. Ending a provider's place in the network for good takes a decision.
+
+**Proof gets old, and a stop does not.** A look at an exclusion list is good for 30 days, and most others for 120. After that nobody may decide on it, and the app asks again. What it found still stands. A confirmed match ends when a later review approves the provider, and that takes a new look at the list. A suspension ends with a decision. Nothing ends because a month went by.
 
 A medical group is paid, and is not listed. Members look for a doctor, and [Medicare asks plans to leave groups out](https://www.cms.gov/files/document/mpf-provider-directory-implementation-office-hours-qa-09162026-final-pdf.pdf).
 
@@ -47,7 +54,7 @@ flowchart TD
   F --> D
 ```
 
-**Nobody can forget.** The news is worked out from the files, the rosters and the date, and not from the button somebody pressed. It is saved in the same transaction as the change. If one fails, so does the other. The database refuses to end someone's place in the network while the last thing both systems heard says that they are in it.
+**Nobody can forget.** The news is worked out from the files, the rosters and the date, and not from the button somebody pressed. It is saved in the same transaction as the change. If one fails, so does the other. The database refuses to end someone's place in the network while the last thing both systems heard says that they are in it. It also refuses to tell them that someone is in the network who has no place there.
 
 **Nothing is lost, and nothing counts twice.** Each message has an id and a number. If the answer gets lost on the way, the same message goes out again and brings the same receipt. If an old message arrives after a newer one, the higher number wins.
 
@@ -59,7 +66,7 @@ On the demo, claims tries again when somebody saves a change or presses **Send a
 
 ## When the two do not agree
 
-Messages can be right and the other system still wrong. Somebody corrects a line there by hand, or it was wrong before this app came. So the page asks claims for everything it has and compares, line by line. **Correct claims** sends what is right.
+Messages can be right and the other system still wrong. Somebody corrects a line there by hand, or it was wrong before this app came. So the page asks claims for everything it has and compares, line by line. **Correct claims** sends what is right. Then it asks claims again, and says what claims has now. A receipt only shows that the message arrived.
 
 In the demo, claims still pays Warren Tibbs, a doctor nobody here has a file for. Nobody would find that by sending changes only.
 
@@ -92,6 +99,7 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 | Part | Code |
 |---|---|
 | Who stands where, and what is new | [domain/feed.ts](../../src/domain/feed.ts) |
+| What stops the money, however old the proof is | [domain/stops.ts](../../src/domain/stops.ts) |
 | The file for Medicare, and its checks | [domain/directory.ts](../../src/domain/directory.ts) |
 | Saving the news, sending it, trying again | [server/feed.ts](../../src/server/feed.ts) |
 | What a person can put right | [server/feed-commands.ts](../../src/server/feed-commands.ts), [explained](../reference/commands.md#on-the-directory-and-claims) |

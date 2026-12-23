@@ -81,7 +81,9 @@ A plan can be penalized for a contract with a place that employs a person exclud
 4. **They leave.** The group sends a new list without them. The file goes to the committee, which decides whether the place stays.
 5. **They come back.** That opens a new file, even if somebody settled the last one. A new number does not help them, because the list is asked by name.
 
-**A doctor with a file of their own** can turn out to be excluded there. The day somebody confirms it, every place that lists them gets a file too, and none of them can be approved. It ends when they leave that place, or when a later review approves them.
+**A doctor with a file of their own** can turn out to be excluded there. The day somebody confirms it, every place that lists them gets a file too, and none of them can be approved. For the place it ends when they leave. For the doctor it ends when a later review approves them.
+
+**It also goes the other way.** If somebody confirms it on the file of one place, it counts for the doctor everywhere. Their own file cannot be approved until the list has been asked again on a later day and has nothing on them.
 
 **A doctor who loses their place in the network** is not asked about on their own any more. From that day on, the places that list them are asked instead.
 
@@ -89,7 +91,7 @@ In the demo the nurse is Carla Dunmore. At the hospital, Leon Mabry only shares 
 
 ## What members and claims hear of it
 
-Both hear of a new list in the same step. Someone who left is out of the directory at that place, and stays at their others. Someone who starts later appears on the day they start. When the hospital itself gets its place in the network, its doctors appear there with it. [Directory and claims](../architecture/feed.md).
+Both hear of a new list in the same step. Someone who left is out of the directory at that place, and stays at their others. Someone who starts later appears that day, as soon as somebody opens the desk. When the hospital itself gets its place in the network, its doctors appear there with it. [Directory and claims](../architecture/feed.md).
 
 ## What is kept
 

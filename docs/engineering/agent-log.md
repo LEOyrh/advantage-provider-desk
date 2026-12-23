@@ -108,6 +108,24 @@ Then an agent that had not written the code was given nine claims from the page 
 
 **What it says about the tests.** They were written by the one who wrote the rule, and that one thinks of a physician as "MD".
 
+## A seventh one: a stop that got old
+
+**What happened.** Version 0.15 tells the claims system whom to pay. When somebody confirms that a doctor is on the federal exclusion list, claims hears "do not pay". All 1,424 tests passed.
+
+An agent that had not written the code was asked to break it. It confirmed a match and moved the clock 31 days ahead. A look at the list is good for 30 days, so the app put the old answer aside and asked for a new one. The confirmed match went with it. The next change on that desk would have told claims to pay the doctor again.
+
+**The cause.** Claims was told what the file says today. For a decision that is right: nobody may approve a doctor on old proof. For a stop it is wrong. Old proof is a reason to look again, and no reason to pay.
+
+**What else it found.** Twenty problems, and most came from the same thought. A suspension was over as soon as the board said "active" again, and claims would have paid for the months in between. A suspended license counted at the doctor's clinic, and not at the hospital that relies on the same one. A match that was confirmed on the file of a medical group did not count on the doctor's own file, so the medical director could approve them.
+
+**The change.** What stops the money has [a module of its own](../../src/domain/stops.ts). It reads what people and sources have said, and it never asks how old that is. The rest reads from there. The database got the rule about the doctor's own file as well.
+
+**How it was checked.** Each finding became a test. For every kind of stop there is one that moves the clock a month, four months and a year. Then more than fifty safeguards joined the list of things to break.
+
+One of the fixes was wrong at first. The page said to ask the list again, and there was no button for it, because the line counted as done. The test that plays the story to its end, until the doctor is off the list and paid again, found that.
+
+**What it says about the tests.** Some of them moved the clock, and some of them confirmed a match. None did one after the other and then looked at what claims hears.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

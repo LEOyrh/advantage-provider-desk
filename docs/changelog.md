@@ -17,6 +17,16 @@ December 23, 2026
 
 - A doctor whose license was suspended is out of the directory as soon as the monthly check finds it. Before, nothing changed until the committee met.
 - Someone who comes back to the network counts from the day they came back, and not from their first time.
+- A doctor confirmed as excluded on the file of a group cannot be approved on their own file either, until the list has nothing on them any more.
+
+**Fixed**
+
+- Somebody confirmed as excluded showed as "Excluded" on a roster for 31 days, and then no more. No place could be approved because of it, but the page was wrong.
+- When the list says the same about someone a month later, the new answer goes on the open file, so the proof there is not too old. Nobody gets a second message about it.
+
+**How it was checked**
+
+Another agent was told to break this version before it was released, and found twenty problems. The worst: a doctor on the exclusion list would have been paid again after 31 days, because the check behind the match was too old. All 1,424 tests had passed. [The story](engineering/agent-log.md#a-seventh-one-a-stop-that-got-old) has the cause and what changed.
 
 ## 0.14.0
 
