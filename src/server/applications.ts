@@ -249,8 +249,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
     const draft = draftOf(row);
     const problem = refused(draft);
     if (problem) return { ok: false, error: problem };
-    const [{ sent }] = await tx.query<{ sent: number }>("select count(*)::int as sent from credentialing.signed_application where account_id = $1", [account.id]);
-    if (sent >= MOST.applications) return { ok: false, error: `One account can send ${MOST.applications} applications here, and you have.` };
+    if ((await countSent(tx, account.id)) >= MOST.applications) return { ok: false, error: `One account can send ${MOST.applications} applications here, and you have.` };
     const ws = await deskOf(tx, account.id);
     const { npi } = aboutWhom(draft.answers);
     if (await alreadySent(tx, account.id, npi)) return { ok: false, error: ALREADY_SENT };
@@ -341,6 +340,16 @@ interface Signed {
   document: string;
   signedAt: string;
   addressMark: string | null;
+}
+
+/** The applications this account has sent. The plan asks for a full review, so signing one uses up none of them. */
+export async function countSent(tx: Db, accountId: string): Promise<number> {
+  const [{ sent }] = await tx.query<{ sent: number }>(
+    `select count(*)::int as sent from credentialing.signed_application s join credentialing.credential_case c on c.workspace_id = s.workspace_id and c.id = s.case_id
+     where s.account_id = $1 and c.reason = 'initial'`,
+    [accountId],
+  );
+  return sent;
 }
 
 /** What was signed, by whom, when and how, with a fingerprint of all of it. */

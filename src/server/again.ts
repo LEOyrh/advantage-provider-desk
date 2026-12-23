@@ -1,20 +1,19 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
-import { loadFiles, loadMemberships, type Membership } from "@/db/load";
+import { loadMemberships, type Membership } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import type { Answers } from "@/domain/application";
-import { evaluate, type Evaluation } from "@/domain/evaluate";
-import { sha256 } from "@/domain/hash";
-import { SAID_ANEW, againStatement, askedNow, printReview, profileOf, reviewReadings, type Known } from "@/domain/review";
-import type { CaseDocument, CaseFile, CaseReason } from "@/domain/types";
+import { evaluate } from "@/domain/evaluate";
+import { SAID_ANEW, againStatement, askedNow, printReview, reviewReadings } from "@/domain/review";
+import type { CaseFile, CaseReason } from "@/domain/types";
 import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk as AccountDesk } from "./accounts";
-import { MOST, keepSignature } from "./applications";
-import { stillWrong, takeAlong } from "./carry";
+import { MOST, countSent, keepSignature } from "./applications";
+import { formOn, isNewer, startOf, stillWrong, takeAlong } from "./carry";
 import { must, onFile, type Context, type Result } from "./commands";
 import { tellNews } from "./notices";
-import { knownOn, signedAnswers, typedOn, type SigningReview } from "./sign-review";
+import { reviewMark, signedAnswers, typedOn, type SigningReview } from "./sign-review";
 
 /**
  * Applying again, after a no or after a place in the network has ended. The papers come along, and so does what was
@@ -42,22 +41,23 @@ export const otherFiles = (db: Db, ws: string, { id, subject }: CaseFile["record
 
 export const membershipOf = async (db: Db, ws: string, providerId: string) => (await loadMemberships(db, ws)).find((m) => m.providerId === providerId) ?? null;
 
-/** The signed form on a file. */
-export const formOn = (state: Evaluation): CaseDocument | null => state.lines.find(({ requirement: { id } }) => id === "application" || id === "facility_application")?.documents.at(-1) ?? null;
+/** The form on it says everything that nobody asks for twice. The full review of a person leaves out their jobs. */
+const isWhole = (file: CaseFile): boolean => {
+  const form = formOn(file);
+  return form !== null && (file.record.subject.kind === "organization" || file.readings.some((r) => r.documentId === form.id && r.field === "job"));
+};
 
-/** Why they cannot apply again with this file, or null when they can. */
-export function whyNotAgain(file: CaseFile, form: CaseDocument | null, others: OtherFile[], member: Pick<Membership, "status"> | null): string | null {
+/** Why they cannot apply again with this file, or null when they can. `files` is every file about them. */
+export function whyNotAgain(file: CaseFile, files: CaseFile[], member: Pick<Membership, "status"> | null): string | null {
   if (!file.decision) return "This file is still open.";
-  if (!form) return "There is no application on this file.";
-  if (file.record.subject.kind === "practitioner" && !file.readings.some((r) => r.documentId === form.id && r.field === "job")) return "A full review does not ask about earlier jobs, so it cannot stand in for an application.";
-  if (others.some((one) => one.follows === file.record.id)) return "There is a newer application already.";
+  if (!formOn(file)) return "There is no application on this file.";
+  if (!isWhole(file)) return "A full review does not ask about earlier jobs, so it cannot stand in for an application.";
+  // An older form does not know who has bought a part of a hospital since, and what was wrong with them would be lost.
+  if (files.some((one) => isNewer(one, file) && isWhole(one))) return "There is a newer application already.";
   if (member?.status === "active") return "They are in the network.";
-  if (others.some((one) => one.outcome === null)) return "Another file about them is still open.";
+  if (files.some((one) => !one.decision)) return "Another file about them is still open.";
   return null;
 }
-
-/** What they saw when they signed. If it changes in the meantime, the mark no longer fits. */
-export const againMark = (known: Known, form: CaseDocument) => sha256([profileOf(known), form.id, form.body, againStatement(known.subject.kind === "organization")]);
 
 type Opened = { ok: true; caseId: string } | Extract<Result, { ok: false }>;
 
@@ -66,25 +66,24 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
   const id = `file-${randomUUID().slice(0, 8)}`;
   const result = await onFile(ctx, "apply again", caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
     // The way it was decided. A paper that was good that day is the one to take along.
-    const then = file.decision ? evaluate(file, file.decision.decidedOn) : null;
-    const form = then && formOn(then);
-    const others = await otherFiles(tx, ws, file.record);
-    const refusal = whyNotAgain(file, form, others, await membershipOf(tx, ws, file.record.subject.id));
+    const { files, known, before: signedBefore } = await startOf(tx, ws, file);
+    const refusal = whyNotAgain(file, files, await membershipOf(tx, ws, file.record.subject.id));
     must(!refusal, refusal ?? "");
-    const known = knownOn(file);
-    must(input.shown === againMark(known, form!), "The application changed after this page was opened. Read it again.");
-    const { answers, signer: name } = signedAnswers(known, input, today);
+    const then = evaluate(file, file.decision!.decidedOn);
+    const form = formOn(file)!;
+    must(input.shown === reviewMark(known, signedBefore), "The application changed after this page was opened. Read it again.");
+    const { answers, signer: name, typedName } = signedAnswers(known, input, today);
 
     const { subject, assignedTo } = file.record;
     const statement = againStatement(subject.kind === "organization");
-    const body = printReview(known, answers, today, form!.body);
+    const body = printReview(known, answers, today, signedBefore.map((one) => one.body));
     await insert(tx, "credential_case", [rows.caseRow(ws, { id, reason: "initial", receivedOn: today, assignedTo, subject, follows: caseId })]);
     await insert(tx, "person", [rows.personRow(ws, { id, name, role: "applicant", caseId: id })]);
 
     // A letter that the plan has asked for is a paper as well.
-    const papers = [...new Set(then!.lines.flatMap((line) => [...line.documents, ...line.letters]))];
+    const papers = [...new Set(then.lines.flatMap((line) => [...line.documents, ...line.letters]))];
     const along = takeAlong(file, papers, id);
-    const signed = along.copyOf.get(form!.id)!;
+    const signed = along.copyOf.get(form.id)!;
     await insert(tx, "document", along.documents.map((document) => rows.documentRow(ws, id, document.id === signed ? { ...document, body, receivedOn: today } : document)));
     // What they say today takes the place of what they said then. Only the jobs and the like are not asked again.
     const said = typedOn(body, signed, id, reviewReadings(answers, today));
@@ -92,8 +91,6 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
     const readings = [...along.readings.filter((r) => r.documentId !== signed || !anew.has(r.field)), ...said];
     await insert(tx, "reading", readings.map((r) => rows.readingRow(ws, id, r)));
 
-    const files = [file];
-    for (const one of others) files.push(...(await loadFiles(tx, ws, one.id)));
     const wrong = stillWrong(files, id);
     await insert(tx, "source_check", wrong.map((check) => rows.checkRow(ws, id, check)));
 
@@ -104,11 +101,10 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
     await log("applied_again", "Applied again. It is a new file.", { file: id });
     if (account) {
       must(await stillSignedIn(tx, account.account), "You were signed out. Sign in again.");
-      const mine = await tx.query<{ caseId: string; answers: Answers }>(`select case_id as "caseId", answers from credentialing.signed_application where account_id = $1`, [account.account.id]);
-      const before = mine.find((one) => one.caseId === caseId);
+      const [before] = await tx.query<{ answers: Answers }>("select answers from credentialing.signed_application where account_id = $1 and workspace_id = $2 and case_id = $3 order by signed_at desc limit 1", [account.account.id, ws, caseId]);
       must(before, "This is not your application.");
-      must(mine.length < MOST.applications, `One account can send ${MOST.applications} applications here, and you have.`);
-      await keepSignature(tx, ws, id, { accountId: account.account.id, typedName: name, statement, answers: { ...before.answers, ...askedNow(subject.kind, answers) }, document: body, signedAt: at, addressMark: account.addressMark });
+      must((await countSent(tx, account.account.id)) < MOST.applications, `One account can send ${MOST.applications} applications here, and you have.`);
+      await keepSignature(tx, ws, id, { accountId: account.account.id, typedName, statement, answers: { ...before.answers, ...askedNow(subject.kind, answers) }, document: body, signedAt: at, addressMark: account.addressMark });
     }
     await tellNews(tx, ws, id, null, ctx.now);
     return "Signed and sent.";

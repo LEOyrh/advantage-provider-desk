@@ -152,7 +152,7 @@ export const loadToldAbout = (db: Db, ws: string, caseId: string) =>
 /** What is new for the owner of an account, on every application they signed. For the pages before they open a file. */
 export const loadNews = (db: Db, accountId: string) =>
   db.query<Told & { workspaceId: string; to: string }>(
-    `select ${COLUMNS}, n.workspace_id as "workspaceId", n.person_id as "to" from ${NOTICES} join credentialing.signed_application s on s.workspace_id = n.workspace_id and s.case_id = n.person_id
-     where s.account_id = $1 and n.read_at is null order by n.at desc, n.seq desc limit 20`,
+    `select ${COLUMNS}, n.workspace_id as "workspaceId", n.person_id as "to" from ${NOTICES}
+     where n.read_at is null and exists (select from credentialing.signed_application s where s.account_id = $1 and s.workspace_id = n.workspace_id and s.case_id = n.person_id) order by n.at desc, n.seq desc limit 20`,
     [accountId],
   );

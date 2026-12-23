@@ -51,7 +51,7 @@ export default async function Apply() {
             <h2>What you sent</h2>
             <ul className="mt-3 divide-y divide-line">
               {sent.map((s) => (
-                <li key={s.caseId} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
+                <li key={`${s.caseId} ${s.signedAt}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
                   <span>
                     <strong>{s.about}</strong>, signed {s.organization && `by ${s.typedName} `}
                     {longDate(dayIn(new Date(s.signedAt)))}

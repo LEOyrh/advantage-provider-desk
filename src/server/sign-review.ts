@@ -2,27 +2,27 @@
 import { randomUUID } from "node:crypto";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { sameName } from "@/domain/application";
-import { openRequest, ownership, saidYes } from "@/domain/evaluate";
+import { oneLine, sameName } from "@/domain/application";
+import { openRequest } from "@/domain/evaluate";
 import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
-import { answersOf, formLine, printReview, profileOf, reviewProblems, reviewReadings, reviewStatement, waitsForSignature, type Known } from "@/domain/review";
-import type { CaseFile, Reading } from "@/domain/types";
+import { answersOf, formLine, printReview, reviewProblems, reviewReadings, reviewStatement, waitsForSignature, type Known } from "@/domain/review";
+import type { CaseDocument, Reading } from "@/domain/types";
 import { stillSignedIn, type Account } from "./accounts";
 import { keepSignature } from "./applications";
+import { startOf } from "./carry";
 import { must, onFile, openFile, type Context, type Result } from "./commands";
 
 /** The provider signs the full review that the monthly check has opened. */
 
-/** What the plan knows about them, from the profile and from the form on this file, if there is one. */
-export const knownOn = (file: CaseFile): Known => ({
-  subject: file.record.subject,
-  owners: ownership(file).map(({ name, share }) => ({ name, share: String(share) })),
-  saidYes: saidYes(file),
-});
-
-/** What they saw when they signed. If it changes in the meantime, the mark no longer fits. */
-export const reviewMark = (known: Known) => sha256([profileOf(known), reviewStatement(known.subject.kind === "organization")]);
+/** The mark is about everything but the answers, so the day in it is no real one. */
+const NO_DAY = "2000-01-01";
+/**
+ * What they saw when they signed: every word of the form without their answers, and what a new no would take back. If any
+ * of it changes in the meantime, the mark no longer fits. `before` is what whoever applies again has signed so far.
+ */
+export const reviewMark = (known: Known, before: CaseDocument[] | null = null) =>
+  sha256([printReview(known, answersOf(known, {}, NO_DAY), NO_DAY, before && before.map((form) => form.body)), known.saidYes]);
 
 export interface SigningReview {
   /** Every box of the form, by name. */
@@ -40,7 +40,7 @@ export function signedAnswers(known: Known, input: Omit<SigningReview, "shown">,
   must(input.agreed, "Tick the box first. It says that you agree to sign here.");
   const signer = known.subject.kind === "organization" ? answers.officer : known.subject.name;
   must(sameName(input.typedName, signer), `Type your name as it is on the form: ${signer}.`);
-  return { answers, signer };
+  return { answers, signer, typedName: oneLine(input.typedName) };
 }
 
 /** They typed it, so no AI has to read it. It still has to be on the page, like any other reading. */
@@ -54,14 +54,16 @@ export const signReview = (ctx: Context, caseId: string, input: SigningReview, a
     must(waitsForSignature(file, state), "There is nothing to sign here.");
     const { subject } = file.record;
     const organization = subject.kind === "organization";
-    const known = knownOn(file);
+    const { known } = await startOf(tx, ws, file);
     must(input.shown === reviewMark(known), "What we have about you changed after this page was opened. Read it again.");
-    const { answers } = signedAnswers(known, input, today);
+    const { answers, typedName } = signedAnswers(known, input, today);
 
     const line = formLine(state)!;
     const body = printReview(known, answers, today);
+    // A plan that takes too long needs a second signature.
+    const signedBefore = file.documents.filter((doc) => doc.id.startsWith(`${caseId}-form`)).length;
     const document = {
-      id: `${caseId}-form`,
+      id: signedBefore === 0 ? `${caseId}-form` : `${caseId}-form-${signedBefore + 1}`,
       kind: organization ? ("ownership" as const) : ("application" as const),
       title: "Full review",
       target: null,
@@ -82,7 +84,7 @@ export const signReview = (ctx: Context, caseId: string, input: SigningReview, a
         [ws, account.account.id, subject.id],
       );
       must(mine.length > 0, "This is not yours to sign.");
-      await keepSignature(tx, ws, caseId, { accountId: account.account.id, typedName: input.typedName, statement, answers, document: body, signedAt: ctx.now.toISOString(), addressMark: account.addressMark });
+      await keepSignature(tx, ws, caseId, { accountId: account.account.id, typedName, statement, answers, document: body, signedAt: ctx.now.toISOString(), addressMark: account.addressMark });
     }
     return "Signed and sent. We ask every source again now.";
   });

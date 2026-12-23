@@ -25,7 +25,7 @@ import { stateName } from "./describe";
 import type { Evaluation } from "./evaluate";
 import { FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, dateLine, facilityQuestionLines, ownerLine, questionLines, type Owned } from "./form";
 import { plain } from "./names";
-import type { CaseFile, Subject } from "./types";
+import type { CaseFile, Location, Organization, Practitioner, Subject } from "./types";
 
 /**
  * The form for somebody the plan knows already. It is for the full review of a member and for whoever applies again.
@@ -34,7 +34,7 @@ import type { CaseFile, Subject } from "./types";
  * answer the questions again. Training and earlier jobs do not change, so nobody asks for them twice.
  */
 
-/** Days before the last review runs out. A signature counts for 180 days, so an earlier one would have to be given twice. */
+/** Days before the last review runs out. The signature of an organization counts for 180 days, and one of a doctor for 120. */
 export const OPENS = 180;
 export const opensOn = (dueOn: string) => addDays(dueOn, -OPENS);
 
@@ -47,9 +47,11 @@ export function signBy(today: string, dueOn: string): string {
 
 const FORMS = ["application", "facility_application"];
 export const formLine = (state: Evaluation) => state.lines.find((line) => FORMS.includes(line.requirement.id)) ?? null;
-/** A review that is open, and that the provider has not signed yet. */
+/** The form is on the file, and a decision cannot rest on it any more. A slow plan is no reason to lose anything, so they can sign once more. */
+const hasRunOut = (state: Evaluation) => ["ask_applicant", "with_applicant"].includes(formLine(state)!.state);
+/** A review that is open, and that the provider has not signed yet, or has to sign again. */
 export const waitsForSignature = ({ record, decision }: Pick<CaseFile, "record" | "decision">, state: Evaluation) =>
-  record.reason === "recredentialing" && !decision && formLine(state)?.documents.length === 0;
+  record.reason === "recredentialing" && !decision && (formLine(state)?.documents.length === 0 || (record.dueOn !== undefined && hasRunOut(state)));
 
 /** What is asked again. The rest they only have to read. */
 const AGAIN = {
@@ -58,22 +60,27 @@ const AGAIN = {
 } as const satisfies Record<Subject["kind"], readonly StepId[]>;
 export const askedAgain = (kind: Subject["kind"]) => AGAIN[kind].map((id) => STEPS.find((step) => step.id === id)!);
 
-/** What the plan knows about somebody before they sign again. */
+type Shown = { locations: Pick<Location, "name" | "city" | "state">[] };
+/** What the plan knows about somebody before they sign again. All of it goes to their browser. */
 export interface Known {
-  subject: Subject;
+  subject: (Pick<Practitioner, "kind" | "npi" | "name" | "formerNames" | "birthDate" | "profession" | "specialty"> & Shown) | (Pick<Organization, "kind" | "npi" | "name" | "facilityType"> & Shown);
   /** By the last form and the profile. A share of 0 is somebody who has sold theirs, and nobody has seen proof of it yet. */
   owners: Owned[];
-  /** The questions that were answered with yes on the application before this one, by the field they are kept in. */
+  /** The questions that were answered with yes on any form since the last approval, by the field they are kept in. */
   saidYes: string[];
+  /** What they wrote about changes on a form that did not end with a yes. Somebody still has to do something about it. */
+  changes: string[];
 }
 
 export type ReviewAnswers = Answers & {
   /** "yes" or "no": is what the plan has still right? */
   stillRight: string;
   changed: string;
+  /** What they wrote on a form before this one, see `Known.changes`. */
+  changedBefore: string[];
   /** Who does not own a part of the organization any more. */
   gone: string[];
-  /** The questions with a yes the last time and a no today. */
+  /** The questions with a yes before and a no today. */
   takenBack: string[];
 };
 
@@ -115,12 +122,12 @@ export function answersOf(known: Known, typed: Typed, today: string): ReviewAnsw
   const { stillRight = "", changed = "" } = typed;
   const answers = tidy({ ...EMPTY, ...same, ...Object.fromEntries(boxes.map((box) => [box, typed[box] ?? ""])) }, today);
   const takenBack = EVERY_QUESTION.filter(({ answer, field }) => known.saidYes.includes(field) && answers[answer] === "no").map(({ text }) => text);
-  return { ...answers, stillRight, changed: stillRight === "no" ? oneLine(changed) : "", gone, takenBack };
+  return { ...answers, stillRight, changed: stillRight === "no" ? oneLine(changed) : "", changedBefore: known.changes, gone, takenBack };
 }
 
 /** What this form asks, without what it takes from the profile. Whoever applies again keeps the rest of their answers. */
 export function askedNow(kind: Subject["kind"], a: ReviewAnswers): Partial<ReviewAnswers> {
-  const fields = ["owners", "noOwners", "stillRight", "changed", "gone", "takenBack", ...askedAgain(kind).flatMap((step) => [...step.fields])];
+  const fields = ["owners", "noOwners", "stillRight", "changed", "changedBefore", "gone", "takenBack", ...askedAgain(kind).flatMap((step) => [...step.fields])];
   return Object.fromEntries(Object.entries(a).filter(([field]) => fields.includes(field)));
 }
 
@@ -153,9 +160,12 @@ export function reviewProblems(known: Known, typed: Typed, today: string): { fie
   ];
 }
 
+const WROTE = "What you wrote had changed";
+
 /** What the plan has about them. They see these lines on the screen, and the same lines are on what they sign. */
-export function profileOf({ subject, owners }: Known): [label: string, value: string][] {
+export function profileOf({ subject, owners, changes }: Known): [label: string, value: string][] {
   const places = (label: string) => subject.locations.map((l): [string, string] => [label, `${l.name}, ${l.city}, ${stateName(l.state)}`]);
+  const wrote = changes.map((text): [string, string] => [WROTE, text]);
   if (subject.kind === "organization") {
     return [
       ["Legal name of organization", subject.name],
@@ -163,6 +173,7 @@ export function profileOf({ subject, owners }: Known): [label: string, value: st
       ["What it is", subject.facilityType],
       ...places("Where it sees members"),
       ...(owners.length > 0 ? owners.map((one): [string, string] => (Number(one.share) > 0 ? ["Owner", ownerLine(one)] : ["Not an owner any more", one.name])) : [["Owners", NOBODY_OWNS] as [string, string]]),
+      ...wrote,
     ];
   }
   return [
@@ -173,6 +184,7 @@ export function profileOf({ subject, owners }: Known): [label: string, value: st
     ["Profession", PROFESSIONS[subject.profession]],
     ["Specialty", subject.specialty],
     ...places("Where you see patients"),
+    ...wrote,
   ];
 }
 
@@ -182,20 +194,20 @@ export const reviewStatement = (organization: boolean): Statement => ({
   agrees: STATEMENT.agrees,
 });
 
-/** For somebody who applies again. The application before this one is under it, so nothing they said then is lost. */
+/** For somebody who applies again. What they signed before is under it, so nothing they said then is lost. */
 export const againStatement = (organization: boolean): Statement => ({
-  version: `${organization ? "organization-" : ""}again-2026-12-23.2`,
-  says: `${organization ? "I may sign for this organization. " : ""}I read what the plan has about ${organization ? "it" : "me"} and the application I sent before, and I answered every question again today. With the changes I wrote down, everything is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask every source about it again.`,
+  version: `${organization ? "organization-" : ""}again-2026-12-23.3`,
+  says: `${organization ? "I may sign for this organization. " : ""}I read what the plan has about ${organization ? "it" : "me"} and what I signed before, and I answered every question again today. With the changes I wrote down, everything is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask every source about it again.`,
   agrees: STATEMENT.agrees,
 });
 
 const changedLine = (changed: string) => `What has changed: ${changed}`;
 const goneLine = (name: string) => `Does not own ${OWNER_FROM} percent or more any more: ${name}`;
-const takenBackLine = (question: string) => `The last time the answer was yes: ${question}`;
-export const BEFORE = "THE APPLICATION BEFORE THIS ONE";
+const takenBackLine = (question: string) => `The answer was yes before: ${question}`;
+export const BEFORE = "WHAT YOU SIGNED BEFORE THIS";
 
-/** The form as it is printed, in the words that get signed. `before` is the last application of somebody who applies again. */
-export function printReview(known: Known, a: ReviewAnswers, signedOn: string, before: string | null = null): string {
+/** The form as it is printed, in the words that get signed. `before` is what somebody who applies again has signed so far, newest first. */
+export function printReview(known: Known, a: ReviewAnswers, signedOn: string, before: string[] | null = null): string {
   const { subject } = known;
   const organization = subject.kind === "organization";
   const { says, agrees } = (before === null ? reviewStatement : againStatement)(organization);
@@ -219,13 +231,14 @@ export function printReview(known: Known, a: ReviewAnswers, signedOn: string, be
     `${says} ${agrees}`,
     organization ? `Authorized officer: ${a.officer}, ${a.officerTitle}` : `Signed: ${subject.name}`,
     dateLine(signedOn),
-    ...(before === null ? [] : ["", BEFORE, "", before.trim()]),
+    ...(before === null ? [] : ["", BEFORE, "", before.map((form) => form.trim()).join("\n\n")]),
   ].join("\n");
 }
 
 /** Each answer, next to the words on the form that show it. */
 export const reviewReadings = (a: ReviewAnswers, signedOn: string) => [
   ...typedReadings(a, signedOn),
+  ...a.changedBefore.map((text) => ({ field: "changes", value: text, quote: `${WROTE}: ${text}` })),
   ...(a.changed ? [{ field: "changes", value: a.changed, quote: changedLine(a.changed) }] : []),
   ...a.gone.map((name) => ({ field: "owner_gone", value: name, quote: goneLine(name) })),
   ...a.takenBack.map((question) => ({ field: "taken_back", value: question, quote: takenBackLine(question) })),

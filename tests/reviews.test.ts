@@ -12,7 +12,8 @@ import { confirmPassword } from "@/server/again";
 import * as cmd from "@/server/commands";
 import { remind } from "@/server/notices";
 import { readPapers, sendAll } from "@/server/papers";
-import { knownOn, signReview } from "@/server/sign-review";
+import { startOf } from "@/server/carry";
+import { signReview } from "@/server/sign-review";
 import { createWorkspace } from "@/server/workspace";
 import type { Question, Reply } from "@/sources";
 import { PASSWORD } from "./support/accounts";
@@ -50,8 +51,8 @@ const reviews = async () => (await loadFiles(here.site.db, ws)).filter((f) => f.
 const dueOn = (who: string, day: string) => here.site.db.query("update credentialing.membership set next_review_on = $3::date where workspace_id = $1 and provider_id = $2", [ws, who, day]);
 const news = (caseId: string) => here.site.db.query<{ to: string; kind: string; says: string }>("select person_id as \"to\", kind, says from credentialing.notice where workspace_id = $1 and case_id = $2 order by seq", [ws, caseId]);
 
-type Change = Parameters<typeof signingReview>[1];
-const signing = async (id: string, change: Change = {}) => signingReview(await load(id), change);
+type Change = Parameters<typeof signingReview>[3];
+const signing = async (id: string, change: Change = {}) => signingReview(here.site.db, ws, await load(id), change);
 const signed = async (id: string, change: Change = {}, day = DEMO_DATE) => signReview(await as(id, day), id, await signing(id, change));
 
 const vote = { votesFor: 5, votesAgainst: 0, noConflicts: true };
@@ -130,7 +131,7 @@ describe("when it opens", () => {
 });
 
 describe("the form", () => {
-  const known = async () => knownOn(await load(GRACE));
+  const known = async () => (await startOf(here.site.db, ws, await load(GRACE))).known;
   const problems = async (change: Record<string, string>) => reviewProblems(await known(), typedFor(await known(), change), DEMO_DATE).map((p) => p.field);
   beforeEach(() => monthly());
 
@@ -185,9 +186,10 @@ describe("the form", () => {
 
 describe("who owns the organization, on the form", () => {
   const known = (shares: string[]): Known => ({
-    subject: { kind: "organization", id: "ash", name: "Ashgrove Home Health", npi: "1990000367", facilityType: "Home health agency", locations: [], owners: [], staff: [] },
+    subject: { kind: "organization", name: "Ashgrove Home Health", npi: "1990000367", facilityType: "Home health agency", locations: [] },
     owners: shares.map((share, i) => ({ name: `Owner ${String.fromCharCode(65 + i)}`, share })),
     saidYes: [],
+    changes: [],
   });
   const SOLD = { stillRight: "no", changed: "Owner A sold their share in May." };
 

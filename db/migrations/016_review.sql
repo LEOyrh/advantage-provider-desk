@@ -43,6 +43,8 @@ begin
       join credential_case b on b.workspace_id = o.workspace_id and b.id = new.case_id
       join decision d on d.workspace_id = a.workspace_id and d.case_id = a.id
     where o.workspace_id = new.workspace_id and o.id = new.copy_of and o.copy_of is null and a.id <> b.id and a.provider_id = b.provider_id and d.outcome = 'declined'
+      -- Nobody may use a report of the Data Bank for another review. It keeps its reports, so it is asked again.
+      and o.source <> 'npdb'
       and (o.requirement_id, o.target, o.source, o.outcome, o.answer, o.checked_on, o.method, o.reference, o.checked_by)
         is not distinct from (new.requirement_id, new.target, new.source, new.outcome, new.answer, new.checked_on, new.method, new.reference, new.checked_by)
   ) then
@@ -56,14 +58,77 @@ create trigger guard_copy before insert on source_check for each row when (new.c
 drop trigger note_staff_answer on source_check;
 create trigger note_staff_answer after insert on source_check for each row when (new.requirement_id = 'staff_exclusion' and new.copy_of is null) execute function note_staff_answer();
 
--- An owner who was confirmed on the list and has sold their part. The form says so, a person has seen proof of it, they
--- are not in the profile, and the decision does not rest on a line about them.
+-- Whoever says that they have sold their part stays in the profile with nothing, until a person has seen proof.
+alter table owner drop constraint owner_share_check;
+alter table owner add constraint owner_share_check check (share >= 0 and share <= 100);
+
+-- A person has seen proof on this file that the owner on this line has sold their part. Each sale is a problem of its own
+-- on the form, with the owner in its id.
+create function saw_sale(ws uuid, on_case text, line text) returns boolean language sql stable set search_path = credentialing as $$
+  select exists (
+    select from resolution r where r.workspace_id = ws and r.case_id = on_case and r.outcome = 'explained'
+      and r.finding_id = replace(line, 'owner_exclusion:', 'facility_application/') || '/owner_gone'
+  )
+$$;
+
+-- An owner who was confirmed on the list and has sold their part. A person has seen proof of it, they are not in the
+-- profile, and the decision does not rest on a line about them.
 create function has_sold(ws uuid, provider text, on_case text, line text, evidence jsonb) returns boolean language sql stable set search_path = credentialing as $$
-  select starts_with(line, 'owner_exclusion:')
+  select saw_sale(ws, on_case, line)
     and not exists (select from owner o where o.workspace_id = ws and o.provider_id = provider and 'owner_exclusion:' || o.id = line)
     and not exists (select from jsonb_array_elements(evidence -> 'lines') l where l ->> 'id' = line)
-    and exists (select from resolution r where r.workspace_id = ws and r.case_id = on_case and r.outcome = 'explained' and r.finding_id like 'facility\_application/%owner\_gone')
 $$;
+
+-- As in 014. An approval from a later day ends what was confirmed. For an owner who has sold, so does one from the same
+-- day: whoever signed it knew who they are, and that they own nothing any more.
+create or replace function confirmed_about(ws uuid, number text) returns table (line text, place text, confirmed_on date, on_file text, over_on date)
+language sql stable set search_path = credentialing as $$
+  select distinct on (found.line) found.line, found.place, found.confirmed_on, found.on_file, found.over_on from (
+    select one.*, case
+      when one.place is null or exists (select 1 from provider p where p.workspace_id = ws and p.npi = number and p.kind = 'practitioner') then (
+        select min(d.decided_on) from credential_case later
+          join provider p on p.workspace_id = later.workspace_id and p.id = later.provider_id
+          join decision d on d.workspace_id = later.workspace_id and d.case_id = later.id
+        where later.workspace_id = ws and p.npi = number and d.outcome = 'approved'
+          and (d.decided_on > one.confirmed_on or (d.decided_on = one.confirmed_on and saw_sale(ws, later.id, one.line)))
+      )
+      else (
+        select min(later.asked_on) from staff_answer later
+        where later.workspace_id = ws and later.npi = number and later.found = false and later.asked_on > one.confirmed_on
+          and lower(later.name) = (
+            select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= one.confirmed_on
+            -- Two places can have her under two names. It is about the one where somebody confirmed it.
+            order by exists (select 1 from roster_line l where l.workspace_id = ws and l.npi = number and l.organization_id = one.at and lower(l.name) = lower(s.name)) desc, s.seq desc limit 1
+          )
+      ) end as over_on
+    from (
+      select split_part(r.finding_id, '/', 1) as line, null::text as place, null::text as at, r.resolved_on as confirmed_on, r.case_id as on_file from resolution r
+        join credential_case c on c.workspace_id = r.workspace_id and c.id = r.case_id
+        join provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id
+      where r.workspace_id = ws and p.npi = number and r.outcome = 'same_person' and r.finding_id not like 'staff_exclusion:%'
+      union all
+      select 'exclusion', o.name, o.id, r.resolved_on, r.case_id from resolution r
+        join credential_case c on c.workspace_id = r.workspace_id and c.id = r.case_id
+        join provider o on o.workspace_id = c.workspace_id and o.id = c.provider_id
+      where r.workspace_id = ws and r.outcome = 'same_person' and starts_with(r.finding_id, 'staff_exclusion:' || number || '/')
+    ) one
+  ) found
+  order by found.line, (found.over_on is null) desc, found.confirmed_on desc
+$$;
+
+-- What a file is about, why it was opened and when it is due are true from the start. Only the coordinator can change.
+create function guard_case() returns trigger language plpgsql as $$
+begin
+  if to_jsonb(new) - 'assigned_to' is distinct from to_jsonb(old) - 'assigned_to' then
+    raise exception 'what a file is about cannot be changed' using errcode = 'restrict_violation';
+  end if;
+  return new;
+end $$;
+create trigger guard_case before update on credential_case for each row execute function guard_case();
+
+-- A plan that takes too long needs a second signature on the same review.
+alter table signed_application drop constraint signed_application_pkey;
+alter table signed_application add primary key (workspace_id, case_id, signed_at);
 
 -- As in 014. An owner who was confirmed is not let off any more because the file says nothing about them. They have sold,
 -- or the list has let them go.

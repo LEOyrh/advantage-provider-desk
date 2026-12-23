@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { longDate } from "@/domain/dates";
 import { againStatement, type Known } from "@/domain/review";
 import type { CaseDocument } from "@/domain/types";
 import { Paper } from "./paper";
@@ -7,8 +8,8 @@ import { ReviewForm } from "./review-form";
 export interface AgainProps {
   caseId: string;
   known: Known;
-  /** The application they sent, as they signed it. */
-  form: CaseDocument;
+  /** What they signed so far, newest first. */
+  before: CaseDocument[];
   today: string;
   signer: string;
   shown: string;
@@ -16,7 +17,7 @@ export interface AgainProps {
 }
 
 /** After a no, or after the end of their place in the network. They read what they sent, answer the questions again and sign. */
-export function ApplyAgain({ known, form, ...rest }: AgainProps) {
+export function ApplyAgain({ known, before, ...rest }: AgainProps) {
   const { says, agrees } = againStatement(known.subject.kind === "organization");
   return (
     <section aria-labelledby="again" className="sheet mt-6 p-6">
@@ -31,14 +32,14 @@ export function ApplyAgain({ known, form, ...rest }: AgainProps) {
           known={known}
           says={says}
           agrees={agrees}
-          before={
-            <details className="mt-4">
-              <summary className="text-pen">Read the application you sent</summary>
+          before={before.map((form) => (
+            <details key={form.id} className="mt-4">
+              <summary className="text-pen">Read what you signed on {longDate(form.receivedOn)}</summary>
               <div className="mt-3">
                 <Paper document={form} readings={[]} typed={false} />
               </div>
             </details>
-          }
+          ))}
         />
       </div>
     </section>

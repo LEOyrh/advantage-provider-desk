@@ -156,7 +156,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
               {subject.owners.map((o) => (
                 <li key={o.id} className="border-t-2 border-ink pt-2">
                   <h3>{o.name}</h3>
-                  <p className="text-soft">Owns {o.share}%</p>
+                  <p className="text-soft">{o.share > 0 ? `Owns ${o.share}%` : "Says they have sold. Checked every month until somebody has seen proof."}</p>
                 </li>
               ))}
             </ul>

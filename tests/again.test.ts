@@ -14,12 +14,12 @@ import { storyOf } from "@/domain/remedy";
 import { BEFORE, profileOf } from "@/domain/review";
 import type { CaseFile, Organization, Practitioner, SourceCheck } from "@/domain/types";
 import { LIMITS, writeEvent } from "@/server/accounts";
-import { applyAgain, confirmPassword, formOn, otherFiles, whyNotAgain, type OtherFile } from "@/server/again";
+import { applyAgain, confirmPassword, otherFiles, whyNotAgain } from "@/server/again";
 import { addTo, fillInSample } from "@/server/applications";
-import { stillWrong } from "@/server/carry";
+import { startOf, stillWrong } from "@/server/carry";
 import * as cmd from "@/server/commands";
 import { readPapers, sendAll, sendPaper } from "@/server/papers";
-import { knownOn, type SigningReview } from "@/server/sign-review";
+import type { SigningReview } from "@/server/sign-review";
 import { createWorkspace } from "@/server/workspace";
 import { PASSWORD } from "./support/accounts";
 import { NOW, TODAY, applicant, here, openForApplicants, someone, sql } from "./support/applicants";
@@ -56,7 +56,7 @@ const VOTE = { votesFor: 0, votesAgainst: 5, noConflicts: true };
 const DECLINE: DecisionInput = { outcome: "declined", reason: "The time without a job was not explained.", grounds: "standards", reviewInMonths: null, ...VOTE, fairnessReviewer: "lund" };
 const APPROVE: DecisionInput = { outcome: "approved", reason: "Everything on the file is in order.", grounds: null, reviewInMonths: 36, votesFor: 5, votesAgainst: 0, noConflicts: true, fairnessReviewer: null };
 
-type Change = Parameters<typeof signingAgain>[1];
+type Change = Parameters<typeof signingAgain>[3];
 const CHANGED = (changed: string) => ({ typed: { stillRight: "no", changed } });
 
 /** A desk, with the same few steps for each kind of person on it. */
@@ -84,7 +84,8 @@ function desk(workspaceId: string) {
     reviewAll: async (id: string, who = "nora") => {
       for (const line of (await lines(id)).filter((one) => one.state === "review")) ok(await cmd.reviewLine(await as(who), id, line.id, line.fingerprint));
     },
-    input: async (id: string, change: Change = {}): Promise<SigningReview> => signingAgain(await load(id), change),
+    input: async (id: string, change: Change = {}): Promise<SigningReview> => signingAgain(db, workspaceId, await load(id), change),
+    start: async (id: string) => startOf(db, workspaceId, await load(id)),
     others: async (id: string) => otherFiles(db, workspaceId, (await load(id)).record),
     log: (id: string) => loadAudit(db, workspaceId, id),
   };
@@ -157,7 +158,7 @@ describe.each(["person", "organization"] as const)("a %s who was declined", (whi
 
     // Signed like the first one, with the new words in it.
     const [latest] = (await signed()).filter((one) => one.caseId === id);
-    expect(latest).toMatchObject({ intact: true, workspaceId, document: form.body, statement: expect.stringContaining("the application I sent before, and I answered every question again today.") });
+    expect(latest).toMatchObject({ intact: true, workspaceId, document: form.body, statement: expect.stringContaining("what I signed before, and I answered every question again today.") });
 
     ok(await cmd.runChecks(await at.as(plan), id, null));
     await at.settleAll(id, plan);
@@ -168,13 +169,13 @@ describe.each(["person", "organization"] as const)("a %s who was declined", (whi
   });
 });
 
-it("does not bring up again what had changed the time before", async () => {
+it("brings up what had changed until a file ends with a yes", async () => {
   const { at, caseId, workspaceId, again, signer } = await declined();
   const second = idOf(await again({ typed: { stillRight: "no", changed: "I see patients in Tulsa on Fridays now." } }));
   await close(workspaceId, second, "declined");
   const third = idOf(await applyAgain(await at.as(second), second, await at.input(second), await signer()));
   const changed = async (id: string) => (await at.lines(id)).flatMap((line) => line.findings).filter((f) => f.kind === "changed").length;
-  expect([await changed(caseId), await changed(second), await changed(third)]).toEqual([0, 1, 0]);
+  expect([await changed(caseId), await changed(second), await changed(third)]).toEqual([0, 1, 1]);
 });
 
 describe("the signature", () => {
@@ -292,11 +293,11 @@ describe("what they say anew", () => {
     const entered = await confirmPassword(dana.desk(), PASSWORD);
     if (!entered.ok) throw new Error(entered.error);
     const id = idOf(await applyAgain(await at.as(caseId), caseId, await at.input(caseId), entered));
-    const found = evaluate(await at.load(id), TODAY).findings.filter((f) => f.kind === "changed");
-    expect(found).toMatchObject([{ title: "An answer was yes the last time", detail: expect.stringContaining("Has any licensing board") }]);
+    const found = evaluate(await at.load(id), TODAY).findings.filter((f) => f.kind === "taken_back");
+    expect(found).toMatchObject([{ title: "An answer was yes before", detail: expect.stringContaining("Has any licensing board"), settledBy: ["for_committee"] }]);
     // With the same yes there is nothing to ask about, and the committee reads it like the first time.
     const same = evaluate({ ...(await at.load(id)), readings: (await at.load(id)).readings.filter((r) => r.field !== "taken_back") }, TODAY);
-    expect(same.findings.filter((f) => f.kind === "changed")).toEqual([]);
+    expect(same.findings.filter((f) => f.kind === "taken_back")).toEqual([]);
   });
 
   it("is kept with the signature, next to the answers nobody asked for again", async () => {
@@ -540,7 +541,7 @@ describe("an owner who has sold", () => {
       if (!entered.ok) throw new Error(entered.error);
       return applyAgain(await at.as(from), from, await at.input(from, { typed }), entered);
     };
-    const boxOf = async (id: string, name: string) => `owns${knownOn(await at.load(id)).owners.findIndex((o) => o.name === name) + 1}`;
+    const boxOf = async (id: string, name: string) => `owns${(await at.start(id)).known.owners.findIndex((o) => o.name === name) + 1}`;
     const owners = () => sql("select name, share::float8 as share from credentialing.owner where workspace_id = $1 and provider_id = $2 order by name", [workspaceId, caseId]);
     return { ...dana, caseId, workspaceId, at, settle, again, boxOf, owners };
   };
@@ -550,7 +551,7 @@ describe("an owner who has sold", () => {
   it("does not leave the file because the form leaves them out", async () => {
     const { at, again, caseId } = await excluded();
     const id = idOf(await again(caseId, {}));
-    expect(knownOn(await at.load(id)).owners.map((o) => o.name)).toContain("Victor Stroud");
+    expect((await at.start(id)).known.owners.map((o) => o.name)).toContain("Victor Stroud");
     expect(about(await at.lines(id))).toContain("Victor Stroud");
     expect(evaluate(await at.load(id), TODAY).barred.join(" ")).toContain("Victor Stroud");
   });
@@ -583,7 +584,7 @@ describe("an owner who has sold", () => {
     expect(evaluate(await at.load(id), TODAY).barred.join(" ")).toContain("Victor Stroud");
     // And a form after that one still has them, with nothing.
     ok(await at.decide(id, { ...DECLINE, grounds: "excluded", reason: "An owner is on the federal exclusion list." }));
-    const next = knownOn(await at.load(id));
+    const next = (await at.start(id)).known;
     expect(next.owners.find((o) => o.name === "Victor Stroud")).toEqual({ name: "Victor Stroud", share: "0" });
     expect(profileOf(next)).toContainEqual(["Not an owner any more", "Victor Stroud"]);
     const third = idOf(await again(id, {}));
@@ -786,21 +787,32 @@ describe("a sample file", () => {
 });
 
 describe("who can apply again", () => {
-  const file = (decision: object | null, field = "job") => ({ record: { id: "a", subject: { kind: "practitioner" } }, readings: [{ documentId: "form", field }], decision }) as unknown as CaseFile;
-  const form = { id: "form" } as never;
-  const other = (change: Partial<OtherFile>): OtherFile => ({ id: "b", reason: "monitoring", receivedOn: TODAY, follows: null, outcome: "declined", decidedOn: TODAY, ...change });
-  const no1 = { outcome: "declined" };
+  /** A file with a form on it, and one thing that was read from the form. */
+  const file = (id: string, outcome: "approved" | "declined" | null, { form = "application", field = "job", kind = "practitioner", ...record }: { form?: string | null; field?: string; kind?: string; follows?: string; receivedOn?: string } = {}) => {
+    const subject = { kind, id: "them", name: "Robin Ashby", npi: "1990000300", formerNames: [], locations: [], owners: [], staff: [] };
+    const all = { id, reason: "initial", receivedOn: TODAY, subject, ...record };
+    return {
+      record: all,
+      documents: form ? [{ id: `${id}-form`, kind: form, target: null, receivedOn: TODAY, requestId: null }] : [],
+      readings: [{ id: `${id}-read`, documentId: `${id}-form`, field, value: "A clinic", grounded: true }],
+      ...{ checks: [], reviews: [], resolutions: [], requests: [], escalations: [] },
+      decision: outcome && { outcome, decidedOn: TODAY, evidence: { record: all } },
+    } as unknown as CaseFile;
+  };
+  const EARLIER = "2026-11-02";
   it.each([
-    ["after a no", file(no1), form, [], null, null],
-    ["after their place has ended", file({ outcome: "approved" }), form, [other({})], { status: "ended" as const }, null],
-    ["not while the file is open", file(null), form, [], null, /still open/],
-    ["not without an application on it", file(no1), null, [], null, /no application/],
-    ["not from the older of two", file(no1), form, [other({ follows: "a", reason: "initial" })], null, /newer application/],
-    ["not with the form of a full review", file(no1, "discipline"), form, [], { status: "ended" as const }, /does not ask about earlier jobs/],
-    ["not as a member", file({ outcome: "approved" }), form, [], { status: "active" as const }, /in the network/],
-    ["not while somebody looks at another file", file(no1), form, [other({ outcome: null, decidedOn: null })], null, /still open/],
-  ])("%s", (_, one, paper, others, member, why) => {
-    const said = whyNotAgain(one, paper, others, member);
+    ["after a no", file("a", "declined"), [], null, null],
+    ["after their place has ended", file("a", "approved"), [file("b", "declined", { form: null })], { status: "ended" as const }, null],
+    ["not while the file is open", file("a", null), [], null, /still open/],
+    ["not without an application on it", file("a", "declined", { form: null }), [], null, /no application/],
+    ["not from the older of two", file("a", "declined"), [file("b", "declined", { follows: "a" })], null, /newer application/],
+    ["not with the form of a full review", file("a", "declined", { field: "discipline" }), [], { status: "ended" as const }, /does not ask about earlier jobs/],
+    ["with the application, when the full review after it was declined", file("a", "approved", { receivedOn: EARLIER }), [file("b", "declined", { field: "discipline" })], { status: "ended" as const }, null],
+    ["not with the application of an organization, when its full review was declined", file("a", "approved", { receivedOn: EARLIER, form: "ownership", kind: "organization" }), [file("b", "declined", { field: "owner", form: "ownership", kind: "organization" })], { status: "ended" as const }, /newer application/],
+    ["not as a member", file("a", "approved"), [], { status: "active" as const }, /in the network/],
+    ["not while somebody looks at another file", file("a", "declined"), [file("b", null, { form: null })], null, /still open/],
+  ])("%s", (_, one, others, member, why) => {
+    const said = whyNotAgain(one, [one, ...others], member);
     if (why) expect(said).toMatch(why);
     else expect(said).toBeNull();
   });
@@ -813,13 +825,12 @@ describe("the applicant's page", () => {
   };
   it("offers it with the old application to read, and says where the new one is", async () => {
     const { at, caseId } = await declined();
-    const file = await at.load(caseId);
-    const form = formOn(evaluate(file, TODAY))!;
-    const offered = await page(at, caseId, { again: { known: knownOn(file), form, today: TODAY, signer: "Robin Ashby", shown: "x", password: null } });
+    const { known, before } = await at.start(caseId);
+    const offered = await page(at, caseId, { again: { known, before, today: TODAY, signer: "Robin Ashby", shown: "x", password: null } });
     expect(offered).toContain("Apply again");
     expect(offered).toContain("your right to appeal stays as it is");
     expect(offered).toContain("Your password, so nobody else can sign for you");
-    expect(offered).toContain("Read the application you sent");
+    expect(offered).toContain("Read what you signed on Dec 28, 2026");
     const after = await page(at, caseId, { since: { endedOn: null, appliedAgainOn: "2026-12-28" } });
     expect(after).toContain("You applied again on Dec 28, 2026.");
     expect(after).not.toContain("Sign and send");

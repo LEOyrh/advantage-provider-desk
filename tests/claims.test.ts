@@ -441,7 +441,7 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     const again = async (from: string, day: string) => {
       const [file] = await loadFiles(db, ws, from);
       const me = { ...as("nora", day), person: { id: from, name: "Alice Fenwick", role: "applicant" as const, caseId: from } };
-      return applyAgain(me, from, signingAgain(file, { typed: { stillRight: "no", changed: "The list has let me go." } }));
+      return applyAgain(me, from, await signingAgain(db, ws, file, { typed: { stillRight: "no", changed: "The list has let me go." } }));
     };
     expect(await again("fenwick", NOTICED)).toMatchObject({ ok: false, error: "They are in the network." });
     ok(await sign("osei", "fenwick-look", { ...no, grounds: "excluded" as const, reason: "She is on the federal exclusion list." }, NOTICED));

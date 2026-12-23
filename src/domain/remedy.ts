@@ -23,7 +23,7 @@ export interface Step {
 
 export const isWaiting = (file: CaseFile, line: Line) => openRequest(file, line.requirement.id, line.target) !== null;
 
-const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "changed", "owner_gone", "mismatch", "low_cover"];
+const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "changed", "taken_back", "owner_gone", "mismatch", "low_cover"];
 
 /** A letter helps where the rules let a person weigh what it says. It never takes the place of a document. */
 export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && line.findings.some((f) => !f.resolution && EXPLAINABLE.includes(f.kind));

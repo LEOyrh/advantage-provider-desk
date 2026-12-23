@@ -236,6 +236,7 @@ export type FindingKind =
   | "disclosed"
   | "declared"
   | "changed"
+  | "taken_back"
   | "owner_gone"
   | "claims_history"
   | "possible_match"

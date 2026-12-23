@@ -32,10 +32,10 @@ afterEach(async () => act(async () => root.unmount()));
 const place = { id: "heartland", name: "Heartland Clinic", city: "Tulsa", state: "OK", tribalProgram: false, employed: true };
 const grace: Practitioner = { kind: "practitioner", id: "lindqvist", name: "Grace Lindqvist", npi: "1990000094", formerNames: [], birthDate: "1979-04-02", profession: "MD", specialty: "Cardiology", locations: [place] };
 const agency: Organization = { kind: "organization", id: "ashgrove", name: "Ashgrove Home Health", npi: "1990000367", facilityType: "Home health agency", locations: [place], owners: [], staff: [] };
-const ASHGROVE: Known = { subject: agency, owners: [{ name: "Delia Farrow", share: "60" }, { name: "Prairie Lantern Holdings LLC", share: "40" }], saidYes: [] };
+const ASHGROVE: Known = { subject: agency, owners: [{ name: "Delia Farrow", share: "60" }, { name: "Prairie Lantern Holdings LLC", share: "40" }], saidYes: [], changes: [] };
 const GRACE: ReviewFormProps = {
   caseId: "lindqvist-review",
-  known: { subject: grace, owners: [], saidYes: [] },
+  known: { subject: grace, owners: [], saidYes: [], changes: [] },
   today: "2026-12-28",
   signer: "Grace Lindqvist",
   says: "I read it.",
@@ -169,10 +169,10 @@ describe("the form of the full review", () => {
     expect(toGo()).toBe("Everything is answered.");
   });
 
-  it("goes to the other button for somebody who applies again, with the old application to read", async () => {
-    await show({ before: "The application you sent" });
-    expect(document.body.textContent).toContain("The application you sent");
-    expect(document.body.textContent).toContain("and everything in the application you sent?");
+  it("goes to the other button for somebody who applies again, with what they signed before to read", async () => {
+    await show({ before: "Read what you signed on Dec 28, 2026" });
+    expect(document.body.textContent).toContain("Read what you signed on Dec 28, 2026");
+    expect(document.body.textContent).toContain("and everything you signed before?");
     await choose({ stillRight: "yes", ...ALL_NO });
     await sign("Grace Lindqvist");
     await send();

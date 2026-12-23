@@ -12,7 +12,7 @@ export interface ReviewFormProps {
   caseId: string;
   /** What the plan has about them. It is on the screen line by line, as it will be on the form. */
   known: Known;
-  /** The application before this one, to read, for somebody who applies again. */
+  /** What they signed before this, to read, for somebody who applies again. */
   before?: ReactNode;
   today: string;
   signer: string;
@@ -81,7 +81,7 @@ export function ReviewForm({ caseId, known, before, today, signer, says, agrees,
           </dl>
           {before}
           <div className="group mt-5 space-y-5">
-            <Field name="stillRight" label={before ? "Is all of this still right, and everything in the application you sent?" : "Is all of this still right?"} value="" kind="choice" options={{ yes: "Yes, all of it", no: "No, something has changed" }} {...see("stillRight")} />
+            <Field name="stillRight" label={before ? "Is all of this still right, and everything you signed before?" : "Is all of this still right?"} value="" kind="choice" options={{ yes: "Yes, all of it", no: "No, something has changed" }} {...see("stillRight")} />
             <div className="hidden space-y-6 group-has-[input[value=no]:checked]:block">
               <Field name="changed" label="What has changed?" hint="One or two sentences. What it is now, and since when. Leave out Social Security numbers." value="" kind="note" {...see("changed")} />
               {organization && (

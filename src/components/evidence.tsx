@@ -57,6 +57,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         {line.findings.map((finding) => (
           <Problem key={finding.fingerprint} finding={finding} name={name} reads={!requirement.restricted || REVIEWERS.includes(person.role)} />
         ))}
+        {!line.needed && <p className="max-w-[62ch] text-soft">They say that they do without this now. The line is here because of what the source said about it.</p>}
         <Questions file={file} line={line} person={person} open={open} name={name} />
         {failed && <Remedy file={file} line={line} people={people} person={person} works={works} name={name} />}
         {(failed || putRight(file, line, name).length > 0) && <Story line={line} events={events} name={name} />}

@@ -481,7 +481,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     must(input.fingerprint === hash, "The evidence changed while you were looking. Reload the page and read it again.");
     // From now on the profile has the owners and the shares of the signed form, and the monthly check asks about them.
     // Everybody who comes in was checked with the rest. This comes first, because the database looks at it when it takes the decision.
-    if (approved && file.record.subject.kind === "organization") await keepOwners(tx, ws, file.record.subject, ownership(file).filter((o) => o.share > 0));
+    if (approved && file.record.subject.kind === "organization") await keepOwners(tx, ws, file.record.subject, ownership(file));
     await insert(tx, "decision", [
       {
         workspace_id: ws,
