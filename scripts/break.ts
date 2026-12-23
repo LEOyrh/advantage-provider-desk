@@ -615,7 +615,8 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/server/commands.ts", [
     ["let the plan change an answer the applicant typed", "file.readings.some((r) => r.documentId === document.id && r.reader === caseId)", "false"],
-    ["ask the registry without end", '(await mayAskRegistry(ctx.db, ctx.workspaceId)) ? askRegistry(row.npi) : "too often"', "askRegistry(row.npi)"],
+    ["ask the registry without end", '  if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return "too often";\n', ""],
+    ["say that nobody answered when the number is that of a person", 'return reply.outcome === "down" ? null : {', 'return reply.outcome !== null ? null : {'],
     ["ask the registry about a line it knows nothing of", "if (!wanted) return null;", "if (!line) return null;"],
     ["let one desk fill the database", "must(await mayChange(tx, ws), ", "must(true, "],
     ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
@@ -654,26 +655,29 @@ const BREAKS: Break[] = [
   ...inFile("src/server/applications.ts", [
     ["store an answer that has a problem", "for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });", ""],
     ["undo what someone corrected about themselves", "(another || next[field] === \"\")", "true"],
-    ["ask the registry about a made-up number", "!couldBeReal(npi) || alreadyKnown ? null", "alreadyKnown ? null"],
-    ["let one account keep the registry busy", "lookups > MOST.lookups ?", "false ?"],
-    ["take the number of an organization", "if (reply?.outcome === \"organization\") return", `if (${NEVER}) return`],
-    ["say that the registry did not answer when nobody asked it", "lookups > MOST.lookups ? null :", "lookups > MOST.lookups ? ({ outcome: \"down\" } as const) :"],
+    ["ask the registry about a made-up number", "!couldBeReal(npi) || alreadyKnown || ", "alreadyKnown || "],
+    ["let one account keep the registry busy", "|| !(await mayLookUp(db, accountId)) ? null", "|| ((await mayLookUp(db, accountId)) && false) ? null"],
+    ["take the number of an organization", 'if (reply?.outcome === "organization" || ', "if ("],
+    ["take the number of a person for an organization", ' || reply?.outcome === "person") return', ") return"],
+    ["say that the registry did not answer when nobody asked it", "!(await mayLookUp(db, accountId)) ? null : await ask(npi)", "false ? null : (await mayLookUp(db, accountId)) ? await ask(npi) : ({ outcome: \"down\" } as const)"],
+    ["show one applicant what the registry said about the other", "registry?.npi === aboutWhom(next).npi ? registry : null", "registry"],
+    ["follow the application of an organization as if it were that of the doctor who was invited", 'if (after.answers.applicant === "person") await', "await"],
     ["date the registry's answer on the day of the signature", "checkedOn: registry.askedOn", "checkedOn: today"],
     ["sign with a question still open", "if (open) return `One", "if (Date.now() < 0) return `One"],
     ["sign answers that changed after they were shown", "if (shownMark(draft.answers) !== input.shown)", `if (${NEVER})`],
     ["sign without agreeing to sign on screen", "if (!input.agreed)", `if (${NEVER})`],
-    ["sign with somebody else's name", "if (!sameName(typedName, draft.answers.name))", `if (${NEVER})`],
+    ["sign with somebody else's name", "if (!sameName(typedName, signer))", `if (${NEVER})`],
     ["sign after being signed out", "if (!(await stillSignedIn(tx, account)))", `if (${NEVER})`],
-    ["sign questions that changed after they were shown", ", printForm(formOf(answers, null))]", "]"],
-    ["take a list of jobs from a field on a form", 'field !== "jobs" && ', ""],
+    ["sign questions that changed after they were shown", ", printed(answers, null)]", "]"],
+    ["take a list of jobs from a field on a form", "!lists.includes(field) && ", ""],
     ["sign without the password", "if (entered.stop) return entered.stop as { ok: false; error: string };", ""],
     ["sign twice with two taps", "if (problem) return { ok: false, error: problem };", ""],
     ["let one account send applications without end", "if (sent >= MOST.applications)", `if (${NEVER})`],
-    ["send two applications for one NPI number", "if (await alreadySent(tx, account.id, draft.answers.npi))", `if (${NEVER})`],
+    ["send two applications for one NPI number", "if (await alreadySent(tx, account.id, npi))", `if (${NEVER})`],
     ["call a changed application intact", "intact: sha256(signed) === hash", "intact: true"],
     ["show one account what another has signed", "where account_id = $1 order by signed_at desc", "where $1::text is not null order by signed_at desc"],
     ["show a signature as a wrong password", "  await writeEvent(desk.db, \"password_confirmed\"", "  if (Date.now() < 0) await writeEvent(desk.db, \"password_confirmed\""],
-    ["leave the registry's answer off the file", "if (registry?.npi === answers.npi) {", `if (${NEVER}) {`],
+    ["leave the registry's answer off the file", "if (registry?.npi === npi) {", `if (${NEVER}) {`],
   ]),
   ...inFile("src/sources/registry.ts", [
     ["take an error from the registry for an answer", "if (!response.ok) throw new Error(\"The registry did not answer.\");", "if (!response.ok) return [];"],
@@ -681,13 +685,24 @@ const BREAKS: Break[] = [
   ...inFile("src/server/session.ts", [
     ["open somebody's own desk to anyone with its number", "if (workspace.accountId !== null && workspace.accountId !== (await currentAccount())?.id) return null;", ""],
   ]),
+  ...inFile("src/domain/application.ts", [
+    ["ask an organization what is for a clinician", '(applicant === "organization" ? ORGANIZATION_STEPS : PERSON_STEPS)', "PERSON_STEPS"],
+    ["sign for a hospital with the name of the hospital", "signer: a.officer", "signer: a.orgName"],
+    ["let whoever signs for an organization agree to the words for a clinician", '(applicant === "organization" ? ORGANIZATION_STATEMENT : STATEMENT)', "STATEMENT"],
+    ["take an empty list of owners for nobody", 'if (a.owners.length === 0 && a.noOwners === "yes") return null;', "if (a.owners.length === 0) return null;"],
+    ["say on one form that somebody owns it and that nobody does", 'tidied.noOwners = tidied.owners.length === 0 && answers.noOwners === "yes"', 'tidied.noOwners = answers.noOwners === "yes"'],
+    ["list one owner twice", " ?? twice(a.owners.map((owner) => owner.name))", ""],
+    ["take an owner with less than anybody asks about", "Number(share) < OWNER_FROM", "Number(share) < 0"],
+    ["leave out of the form that nobody owns it", '[{ field: "owner", value: NOBODY, quote: NOBODY_OWNS }]', "[]"],
+  ]),
   ...inFile("src/domain/typed.ts", [
-    ["lose a job that was typed beside the other button", 'return typed || form.has("add") ? job : null;', 'return form.has("add") ? job : null;'],
+    ["lose a job that was typed beside the other button", 'return adding || job.place !== "" || job.from !== "" || (job.to !== "" && job.to !== "present") ? job : null;', "return adding ? job : null;"],
+    ["lose an owner who was typed beside the other button", 'return adding || Object.values(item).some((value) => value !== "") ? item : null;', "return adding ? item : null;"],
     ["take text of any length from a form", "value.length <= 5000 && ", ""],
-    ["let a browser hand in a list of jobs", "  delete typed.jobs;\n", ""],
+    ["let a browser hand in a list of jobs", "  for (const { field } of Object.values(LISTS)) delete typed[field];\n", ""],
     ["call half a date a day that does not exist", '[day && day.padStart(2, "0")]', '[day.padStart(2, "0")]'],
     ["say nothing about a number that nobody has", " && !couldBeReal(digits)", " && false"],
-    ["check a job in the browser by other rules", "if (job) return jobProblems(", "if (job) return [];\n  if (job) return jobProblems("],
+    ["check a job in the browser by other rules", "    if (item) return itemProblems(", "    if (item) return [];\n    if (item) return itemProblems("],
   ]),
   ...inFile("src/components/use-checked.ts", [
     ["say nothing about a wrong box until someone goes on", "    if (!isEmpty(box) || problem(key)) lookAt(key);\n", ""],
@@ -699,9 +714,9 @@ const BREAKS: Break[] = [
     ["leave someone to look for the problem", '?.focus();\n  }, [state, stops]);', ';\n  }, [state, stops]);'],
     ["ask for everything before someone may go back", 'if (!typed.has(key) || "anyway" in by.dataset)', 'if ("anyway" in by.dataset)'],
     ["lose something typed wrong without a word", 'if (!typed.has(key) || "anyway" in by.dataset) delete', "delete"],
-    ["lose half a job without a word", "      if (JOB.some((key) => typed.has(key))) JOB.forEach((key) => typed.add(key));\n", ""],
+    ["lose half a job without a word", "      if (together.some((key) => typed.has(key))) together.forEach((key) => typed.add(key));\n", ""],
     ["hold back someone who wants to leave it out", ' || "anyway" in by.dataset', ""],
-    ["comment on a name that is half typed", 'if (key === "npi" || cautions[key]) ', ""],
+    ["comment on a name that is half typed", 'if (key === "npi" || key === "orgNpi" || cautions[key]) ', ""],
   ]),
   ...inFile("src/components/answers.tsx", [["leave what was typed behind when someone jumps to another part", 'form={PART} name="to" value={id}', 'name="to" value={id}']]),
   ...inFile("src/components/apply-form.tsx", [
@@ -909,10 +924,10 @@ const BREAKS: Break[] = [
   ...inFile("src/app/actions.ts", [["put the code of an invitation in the request log", "/invite#${made.code}", "/invite?code=${made.code}"]]),
   ...inFile("src/server/applications.ts", [
     ["replace what someone typed with the invitation", `if (next[field] === "") next[field] = letter[field];`, "next[field] = letter[field];"],
-    ["let the registry replace what someone typed", `const another = draft.answers.npi !== "" && next.npi`, "const another = next.npi"],
+    ["let the registry replace what someone typed", `const another = draft.answers[number] !== "" && next[number]`, "const another = next[number]"],
     ["mix an invitation into another application", `if (npi !== "" && npi !== letter.npi)`, "if (false)"],
-    ["leave the list standing still", "    await noteProgress(tx, accountId, after.answers, today);\n", ""],
-    ["forget to say that an application was sent", "    await noteSent(tx, account.id, draft.answers.npi, today);\n", ""],
+    ["leave the list standing still", " await noteProgress(tx, accountId, after.answers, today);", " void today;"],
+    ["forget to say that an application was sent", "    await noteSent(tx, account.id, npi, today);\n", ""],
   ]),
   ...inFile("src/server/commands.ts", [["tell whoever recruited them about a decline", "    await noteDecision(tx, ws, subject.npi);", "    if (approved) await noteDecision(tx, ws, subject.npi);"]]),
   ...inFile("src/server/session.ts", [
@@ -1123,7 +1138,7 @@ const RULES = ["application", "typed", "cost", "evaluate", "answers", "extractio
 const REMEDY = ["remedy", "problem-pages"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
-const APPLYING = ["applications", "signing", "apply", "form-checks"];
+const APPLYING = ["applications", "signing", "facility-apply", "apply", "form-checks"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];

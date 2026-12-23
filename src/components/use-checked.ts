@@ -64,7 +64,7 @@ export function useChecked(action: Save, step: StepId, today: string, lists: Lis
     if (!key) return;
     const target = event.target as unknown as HTMLInputElement;
     // Nobody has to read about a name that is only half typed. A number says by itself when it is complete.
-    if (key === "npi" || cautions[key]) setCautions((before) => ({ ...before, [key]: caution(key, target.value) }));
+    if (key === "npi" || key === "orgNpi" || cautions[key]) setCautions((before) => ({ ...before, [key]: caution(key, target.value) }));
     if (problem(key) || target.type === "radio") lookAt(key);
   };
 
