@@ -2,7 +2,7 @@
 import type { Membership } from "@/db/load";
 import { evaluate } from "@/domain/evaluate";
 import { entriesOf, momentOf, type Place, type World } from "@/domain/feed";
-import type { Colleague, RosterLine } from "@/domain/roster";
+import type { RosterLine } from "@/domain/roster";
 import type { CaseFile, Organization, Outcome, Practitioner, SourceAnswer, SourceCheck, SourceId, Subject } from "@/domain/types";
 
 /** One doctor in the network with a file or two, a hospital and a group. No database. */
@@ -56,14 +56,14 @@ export function file(subject: Subject, checks: SourceCheck[], { reason = "monito
 }
 export const SAME = { "exclusion/possible_match": "same_person" } as const;
 
-/** One doctor in the network. Everything else is said by the test. */
-export function world({ memberships = [member("dana")], roster = [], files = [], today = TODAY, not = null, ...more }: Partial<Omit<World, "moments">> & { files?: CaseFile[]; not?: string | null } = {}): World {
-  const works = roster.filter((l) => l.endedOn === null);
+/** One doctor in the network, with a license from both states unless the test says otherwise. Everything else is said by the test. */
+export function world({ memberships = [member("dana")], roster = [], files = [], today = TODAY, licensedIn = { OK: "", TX: "" }, ...more }: Partial<Omit<World, "moments" | "known">> & { files?: CaseFile[]; licensedIn?: Record<string, string> } = {}): World {
+  const subjects = more.subjects ?? new Map<string, Subject>([doctor, hospital, group].map((s) => [s.id, s]));
   return {
-    subjects: new Map<string, Subject>([doctor, hospital, group].map((s) => [s.id, s])),
+    subjects,
     today, memberships, roster,
     moments: files.map((one) => momentOf(one, today)),
-    colleagues: new Map([...Map.groupBy(works, (l) => l.organizationId)].map(([id, lines]) => [id, [{ npi: doctor.npi, lines: lines.map((l) => ({ ...l, not: l.startedOn > today ? "Starts later." : not })) } as Colleague]])),
+    known: new Map([...subjects.values()].map((s) => [s.npi, { places: s.locations.map((l) => l.id), licensedIn }])),
     places: new Map(["a", "b", "h", "g", "tx"].map((id) => [id, place(id)])),
     listings: new Map(),
     ...more,

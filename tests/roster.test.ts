@@ -7,9 +7,11 @@ import { monthlyQuestions } from "@/domain/monitor";
 import { MEDICAL_GROUP, REQUIREMENTS, isFor } from "@/domain/policy";
 import { colleagues, needsOwnReview, type Around, type Held, type Known, type RosterLine } from "@/domain/roster";
 import { CAN_BE_SUPERVISED, MOST_ROWS, compareRoster, contradictions, markOf, readRoster, sumUp, type ListOf, type Row } from "@/domain/roster-list";
-import type { Organization, Outcome, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
+import type { CaseFile, Organization, Outcome, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { COTTONWOOD, DEMO_DATE, PERSIMMON, ROSTERS, SAMPLE_LIST } from "@/seed/world";
+import { knownBy } from "@/server/colleagues";
+import { doctor, file as fileOf, member } from "./support/world";
 
 /** Reading a list, comparing it, and what the rules make of the people on it. No database. */
 
@@ -165,7 +167,23 @@ const line = (change: Partial<RosterLine> = {}): RosterLine => ({
 });
 const row = (change: Partial<Row> = {}): Row => ({ npi: "1990000805", name: "Pat Doe", profession: "NP", locationId: "riverside", worksAs: "independent", listed: true, startedOn: null, ...change });
 const nobody = new Map<string, Known>();
-const known = (change: Partial<Known> = {}): Known => ({ providerId: "doe", name: "Pat Doe", formerNames: [], profession: "NP", since: null, openCase: null, outSince: null, places: ["riverside"], licensedIn: ["OK"], ...change });
+describe("the states somebody has a license for", () => {
+  /** A full review with a copy of a license from each of these states. */
+  const review = (decidedOn: string, ...states: string[]) => ({
+    ...fileOf(doctor, [], { reason: "initial", decision: { outcome: "approved", decidedOn } }),
+    documents: states.map((state, i) => ({ id: `d${state}`, kind: "license" as const, title: "License", target: doctor.locations[i].id, body: "", receivedOn: "2026-01-01", requestId: null })),
+    readings: states.map((state) => ({ id: `r${state}`, documentId: `d${state}`, field: "license_state", value: state, quote: state, readBy: "ai" as const, reader: "sample", grounded: true })),
+  });
+  const since = (...files: CaseFile[]) => knownBy([doctor], [member(doctor.id)], files, DEMO_DATE).get(doctor.npi)!.licensedIn;
+  it("are the ones where they work, for someone from the old records", () => expect(since()).toEqual({ OK: "2024-01-01" }));
+  it("count from the first review that had them, for as long as every later one has them too", () => {
+    expect(since(review("2024-01-01", "TX"))).toEqual({ TX: "2024-01-01" });
+    expect(since(review("2024-01-01", "TX"), review("2026-08-08", "TX", "OK"))).toEqual({ TX: "2024-01-01", OK: "2026-08-08" });
+    expect(since(review("2024-01-01", "TX"), review("2025-05-05", "OK"), review("2026-08-08", "TX"))).toEqual({ TX: "2026-08-08" });
+  });
+});
+
+const known = (change: Partial<Known> = {}): Known => ({ providerId: "doe", name: "Pat Doe", formerNames: [], profession: "NP", since: null, openCase: null, outSince: null, places: ["riverside"], licensedIn: { OK: "2020-01-01" }, ...change });
 
 describe("what nobody can say yes to", () => {
   it("does not take the number of an organization for a person", () => {
@@ -307,13 +325,13 @@ describe("where somebody stands", () => {
     expect(asked({ name: "Pat Doe", found: true })).toMatchObject({ standing: "no_review", may: true, more: expect.stringContaining("it is someone else") });
   });
   it("lets a license reach only the places in its own state", () => {
-    const texas = inNetwork({ places: ["elsewhere"], licensedIn: ["TX"] });
+    const texas = inNetwork({ places: ["elsewhere"], licensedIn: { TX: "2020-01-01" } });
     const [person] = colleagues([line()], around({ known: texas }));
     expect(person).toMatchObject({ standing: "in_network", may: false, lines: [{ not: "Cannot see members here. Their license is from Texas, and this is Oklahoma." }] });
     // The clinic from their own review stays, even with a license from another state. That review weighed it.
-    expect(colleagues([line(), line({ id: "2", locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: ["TX"] }) }))[0]).toMatchObject({ may: true, lines: [{ not: null }, { not: expect.stringContaining("Texas") }] });
+    expect(colleagues([line(), line({ id: "2", locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: { TX: "2020-01-01" } }) }))[0]).toMatchObject({ may: true, lines: [{ not: null }, { not: expect.stringContaining("Texas") }] });
     expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork() }))[0]).toMatchObject({ may: true, lines: [{ not: null }] });
-    expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: [] }) }))[0].lines[0].not).toContain("We have no license from them");
+    expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: {} }) }))[0].lines[0].not).toContain("We have no license from them");
   });
   it("lets nobody see members before their first day", () => {
     expect(colleagues([line({ startedOn: "2026-12-29" })], around({ known: inNetwork() }))[0]).toMatchObject({ may: false, lines: [{ not: "Starts on Dec 29, 2026." }] });
@@ -330,7 +348,7 @@ describe("where somebody stands", () => {
 
 describe("what the rules make of it", () => {
   const { file } = buildCases().find(({ file }) => file.record.id === "persimmon")!;
-  const one = (id: string, name: string, change: Partial<Staff> = {}): Staff => ({ id, name, own: false, excluded: false, leftOn: null, ...change });
+  const one = (id: string, name: string, change: Partial<Staff> = {}): Staff => ({ id, name, own: false, excluded: false, clearedOn: null, leftOn: null, ...change });
   const staffLines = (change: Partial<typeof file>, staff = PERSIMMON.staff) =>
     evaluate({ ...file, ...change, record: { ...file.record, ...change.record, subject: { ...PERSIMMON, staff } } }, DEMO_DATE).lines.filter((l) => l.requirement.id === "staff_exclusion");
 

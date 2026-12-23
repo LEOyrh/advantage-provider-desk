@@ -5,7 +5,8 @@ import { evaluate, type Line } from "./evaluate";
 import { sha256 } from "./hash";
 import type { Moment } from "./notices";
 import { MEDICAL_GROUP, SOURCE_NAMES, licensingBoard } from "./policy";
-import type { Colleague, RosterLine } from "./roster";
+import { has, later, presenceAt, without, type Closed, type Host } from "./presence";
+import { reachedOn, type Known, type RosterLine } from "./roster";
 import { confirmedIn, lapseOf, namedSince, type Confirmed } from "./stops";
 import { taxonomyOf } from "./taxonomy";
 import type { CaseFile, Subject } from "./types";
@@ -66,8 +67,9 @@ export interface World {
   memberships: Membership[];
   /** Every file, from `momentOf`. */
   moments: Moment[];
-  /** Whoever works at an organization today, by the organization. */
-  colleagues: Map<string, Colleague[]>;
+  /** What the plan knows about people, by their number. */
+  known: Map<string, Pick<Known, "places" | "licensedIn">>;
+  /** Every line there ever was. */
   roster: RosterLine[];
   places: Map<string, Place>;
   listings: Map<string, Listing>;
@@ -78,7 +80,6 @@ export const momentOf = (file: CaseFile, today: string): Moment => ({ file, stat
 
 /** The lists that say nobody may pay this provider. An excluded owner is another matter, see below. */
 const NO_PAY = ["exclusion", "preclusion", "opt_out", "facility_exclusion", "facility_preclusion"];
-const later = (a: string, b: string) => (a > b ? a : b);
 const isGroup = (subject: Subject) => subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP;
 
 interface About {
@@ -92,7 +93,7 @@ interface About {
   atWork: Confirmed[];
 }
 
-/** What was confirmed about a provider and still counts, and the days on which the rest of it ended. */
+/** What was confirmed about a provider and still counts, the days on which the rest of it ended, and all the days on a list. */
 function confirmedAbout(files: CaseFile[], atWork: Confirmed[]) {
   const approvals = files.flatMap(({ decision }) => (decision?.outcome === "approved" ? [decision.decidedOn] : [])).sort();
   /** Only an approval from a later day ends it. */
@@ -101,7 +102,14 @@ function confirmedAbout(files: CaseFile[], atWork: Confirmed[]) {
   const lists = [...onFile.filter((one) => NO_PAY.includes(one.requirementId)), ...atWork];
   const owners = onFile.filter((one) => one.requirementId === "owner_exclusion");
   const [never = null] = lists.filter((one) => !endOf(one)).sort((a, b) => a.since.localeCompare(b.since));
-  return { never, owner: owners.find((one) => !endOf(one)), ended: [...lists, ...owners].flatMap((one) => endOf(one) ?? []) };
+  return {
+    never,
+    owner: owners.find((one) => !endOf(one)),
+    ended: [...lists, ...owners].flatMap((one) => endOf(one) ?? []),
+    /** The last day on which somebody confirmed it. What was compared until then does not count. */
+    lastOn: lists.map((one) => one.on).reduce(later, ""),
+    onLists: lists.map((one): Closed => ({ from: one.since, to: endOf(one) ?? null, heardOn: one.on })),
+  };
 }
 
 /** What was confirmed on the files of the places where somebody works. */
@@ -114,13 +122,13 @@ export function neverPaid(npi: string, { subjects, files }: Pick<World, "subject
   const atWork = atWorkIn(files, npi);
   if (self) return confirmedAbout(files.filter((file) => file.record.subject.id === self.id), atWork).never;
   // Without a file of their own, the list itself says when it is over. The database keeps those answers.
-  const still = all.some((s) => s.kind === "organization" && s.staff.some((one) => one.id === npi && one.excluded));
-  return still ? confirmedAbout([], atWork).never : null;
+  const works = all.flatMap((s) => (s.kind === "organization" ? s.staff.filter((one) => one.id === npi && one.excluded) : []));
+  return works.length > 0 ? confirmedAbout([], atWork).never : null;
 }
 
 /** Where a provider stands with the plan. At one place it can be different from another, because a license is for one state. */
 function standingAt({ today, place, subject, member, files, atWork }: About): Standing {
-  const { never, owner, ended } = confirmedAbout(files.map(({ file }) => file), atWork);
+  const { never, owner, ended, lastOn } = confirmedAbout(files.map(({ file }) => file), atWork);
 
   // Payment ends on the first day on the list, which can be long before anybody here noticed (42 CFR 1001.1901(b)).
   if (never) return { status: "do_not_pay", since: never.since, listed: false, why: `Confirmed on the ${SOURCE_NAMES[never.source]}.` };
@@ -147,21 +155,41 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
 
   // Members can still find them. A name alone has nothing to do with their care, and most such matches are someone else.
   const listed = !isGroup(subject);
+  // One that was ruled out on an earlier file is someone else on this one too, also before anybody has said so again.
+  const ruledOut = new Set(files.flatMap(({ file }) => file.resolutions.filter((r) => r.outcome === "not_the_same_person" && r.resolvedOn > lastOn).map((r) => r.sameAs)));
   const [named] = files
     .filter(({ file }) => !file.decision)
-    .flatMap(({ file, state }) => state.lines.map((line) => ({ file, line })))
-    .filter(({ line }) => NO_PAY.includes(line.requirement.id) && line.findings.some((f) => f.kind === "possible_match" && !f.resolution));
-  if (named) return { status: "on_hold", since: later(member.since, namedSince(named.line, named.file.record.subject.name)), listed, why: `Their name is on the ${SOURCE_NAMES[named.line.check!.source]}. Nobody has compared the number yet.` };
+    .flatMap(({ state }) => state.lines)
+    .filter((line) => NO_PAY.includes(line.requirement.id))
+    .map((line) => ({ ...line, findings: line.findings.filter((f) => f.kind === "possible_match" && !f.resolution && !ruledOut.has(f.sameAs)) }))
+    .filter((line) => line.findings.length > 0);
+  if (named) return { status: "on_hold", since: later(member.since, namedSince(named, subject.name)), listed, why: `Their name is on the ${SOURCE_NAMES[named.check!.source]}. Nobody has compared the number yet.` };
 
   // Nobody pays for the days of a stop once it is over. They are back from the day the board or a decision says so.
   const back = lapses.flatMap((one) => (one.since === null ? [one.back!] : one.decision?.outcome === "approved" ? [one.decision.decidedOn] : []));
   return { status: "in_network", since: [member.since, ...ended, ...back].reduce(later), listed, why: listed ? "In the network." : "In the network. Members look for its doctors, not for the group." };
 }
 
+/** The days on which people could work for the plan at this organization. The table only has its last place in the network. The decisions have the ones before. */
+function hostOf(subject: Subject, member: Membership | undefined, files: CaseFile[]): Host {
+  if (!member) return { name: subject.name, open: [], closed: [] };
+  const decided = (outcome: "approved" | "declined") => files.flatMap(({ record, decision }) => (decision?.outcome === outcome && (outcome === "approved" || record.reason !== "initial") ? [decision.decidedOn] : [])).sort();
+  const approved = decided("approved");
+  const ends = [...new Set([...decided("declined"), ...(member.endedOn ? [member.endedOn] : [])])];
+  const out = ends.map((from): Closed => ({ from, to: approved.find((day) => day > from) ?? (member.status === "active" ? member.since : null), heardOn: from }));
+  const closed = [...out, ...confirmedAbout(files, []).onLists];
+  // If it was in the network before, nobody has to know exactly since when.
+  const [first] = ends.filter((day) => day < member.since).sort();
+  const from = first === undefined ? member.since : (approved.find((day) => day <= first) ?? "");
+  return { name: subject.name, open: closed.reduce(without, [{ from, to: null }]), closed };
+}
+
 /** Everybody who has, or had, a place in the network, at each place they work. */
 export function entriesOf(world: World): Entry[] {
-  const { today, subjects, memberships, moments, colleagues, roster, places, listings } = world;
+  const { today, subjects, memberships, moments, known, roster, places, listings } = world;
   const memberOf = new Map(memberships.map((m) => [m.providerId, m]));
+  const filesOf = (id: string) => moments.map(({ file }) => file).filter((file) => file.record.subject.id === id);
+  const hosts = new Map([...subjects.values()].filter((s) => s.kind === "organization").map((s) => [s.id, hostOf(s, memberOf.get(s.id), filesOf(s.id))]));
   const standing = (member: Membership, placeId: string) => {
     const subject = subjects.get(member.providerId)!;
     return standingAt({
@@ -190,47 +218,20 @@ export function entriesOf(world: World): Entry[] {
   const personAt = (member: Membership, subject: Subject, placeId: string): Standing | null => {
     const stands = standing(member, placeId);
     const own = subject.locations.some((l) => l.id === placeId);
-    // The last time that somebody here looked at all of it, with the places where they work. A finding of the monthly check is no such look.
-    const reviewed = moments.flatMap(({ file }) => (file.record.subject.id === subject.id && file.record.reason !== "monitoring" && file.decision?.outcome === "approved" ? [file.decision.decidedOn] : [])).reduce(later, member.since);
-    const from = (day: string) => (OPEN.includes(stands.status) ? { since: later(stands.since, day) } : {});
+    const reach = reachedOn(known.get(subject.npi)!, places.get(placeId)!);
+    if (reach === null) return null;
     const lines = roster.filter((l) => l.npi === subject.npi && l.locationId === placeId);
-    const leaving = lines.filter((l) => l.endedWhy === "left").map((l) => l.endedOn!).sort();
-    // Somebody had said that they left, and a later list says that they were there all along. They are back from the day we
-    // heard it. Nobody knows what was true in between, and the first list may have been the right one.
-    const startOf = ({ startedOn, addedOn }: RosterLine) => {
-      const left = addedOn && leaving.findLast((day) => day < addedOn);
-      return left && startedOn <= left ? addedOn : startedOn;
-    };
-    // Whoever starts next month changes nothing today.
-    const now = lines.filter((l) => l.endedOn === null && l.startedOn <= today).map((line) => {
-      const organization = memberOf.get(line.organizationId);
-      return { ...line, organization, there: organization && { ...standing(organization, placeId), group: isGroup(subjects.get(organization.providerId)!) } };
-    });
-    const open = now.filter((line) => {
-      const works = colleagues.get(line.organizationId)?.find((c) => c.npi === subject.npi)?.lines.find((l) => l.id === line.id);
-      return line.there && OPEN.includes(line.there.status) && works?.not === null;
-    });
-    if (open.length > 0) {
-      // Two organizations can have them there. The first one is enough.
-      const [first] = open.map((l) => later(startOf(l), l.organization!.since)).sort();
-      // At a place of their own the list does not say since when, unless they had left it in between.
-      const away = leaving.at(-1);
-      const back = away && first > away ? [first, ...(reviewed > away ? [reviewed] : [])].sort()[0] : member.since;
-      // The organization says itself whether members can make an appointment with them there. In a building that members cannot find, they cannot.
-      return { ...stands, listed: stands.listed && open.some((l) => l.listed && (l.there!.listed || l.there!.group)), ...from(own ? back : first) };
-    }
-    // An organization takes its people along when it goes.
-    const closed = now.find((l) => l.there && !OPEN.includes(l.there.status));
-    // For a place of their own only a list that says they left counts. A corrected line says nothing about them.
-    const left = now.length === 0 ? lines.filter((l) => l.endedOn !== null && (!own || l.endedWhy === "left")).at(-1) : undefined;
-    const end = closed
-      ? { on: closed.there!.since, why: `${subjects.get(closed.organizationId)!.name} has no place in the network any more.` }
-      : left && { on: left.endedOn!, why: `${subjects.get(left.organizationId)!.name} says they left on ${longDate(left.endedOn!)}.` };
-    // Their own review was about this place. If it came later, it is the last word.
-    if (end && own && end.on < reviewed) return { ...stands, ...from(reviewed) };
-    if (end) return gone(stands, end.on, end.why);
-    // Without a line, nobody but they themselves ever said that they work there.
-    return own ? stands : null;
+    // The days on which somebody here looked at all of it, with the places where they work. A finding of the monthly check is no such look.
+    const reviews = filesOf(subject.id).flatMap(({ record, decision }) => (record.reason !== "monitoring" && decision?.outcome === "approved" ? [decision.decidedOn] : []));
+    const presence = presenceAt({ today, own, reviews: [member.since, ...reviews], reach, lines, hosts });
+    if (!presence) return null;
+    if ("goneOn" in presence) return gone(stands, presence.goneOn, presence.why);
+
+    const now = lines.filter((l) => l.endedOn === null && l.startedOn <= today && hosts.get(l.organizationId)!.open.some((days) => has(days, today)));
+    // The organization says itself whether members can make an appointment with them there. In a building that members cannot find, they cannot.
+    const isFound = ({ organizationId, listed }: RosterLine) => listed && (isGroup(subjects.get(organizationId)!) || standing(memberOf.get(organizationId)!, placeId).listed);
+    const listed = stands.listed && (now.length === 0 || now.some(isFound));
+    return { ...stands, listed, ...(OPEN.includes(stands.status) && { since: later(stands.since, presence.since) }) };
   };
 
   return memberships.flatMap((member) => {

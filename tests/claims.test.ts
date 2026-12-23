@@ -310,6 +310,48 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     ok(await sign("osei", AMADI, vote, LATER));
     expect(await about("Peter Amadi")).toEqual(back);
   });
+  it("for a hospital, when the chair has just taken out one of its doctors: the same chair can decide about it", async () => {
+    ok(await cmd.runMonthly(as("ruth")));
+    await declineHartwell();
+    // The app asked about them again for the hospital, and nobody at the desk did.
+    expect((await loadFiles(db, ws, "persimmon"))[0].checks.filter((c) => c.target === "1990000078")).toMatchObject([{ checkedBy: null }]);
+    await approveHospital();
+  });
+  it("for good: what the file of a hospital has from before undoes nothing", async () => {
+    const [HER, OWN] = ["1990000094", `lindqvist-${DEMO_DATE}`];
+    const hospital = async (day: string) => evaluate((await loadFiles(db, ws, "persimmon"))[0], day);
+    const line = async (day: string) => (await hospital(day)).lines.find((l) => l.target === HER);
+    // Two people on the list have the name. Somebody has compared one of them, and it is her.
+    const both = { found: true, matches: [...onTheList("Grace Lindqvist").matches, { name: "Grace Lindqvist", text: "Reno.", since: "2009-01-01" }] };
+    await listed("persimmon", HER, DEMO_DATE, both);
+    ok(await settle("persimmon", `staff_exclusion:${HER}/possible_match`, "same_person", compared));
+    await listed("persimmon", HER, DEMO_DATE, both);
+    const SOON = "2027-01-12";
+    ok(await cmd.runMonthly(as("ruth", SOON)));
+    await review(OWN, SOON);
+    ok(await sign("osei", OWN, vote, SOON));
+    const paid = { heartland: ["in_network", SOON, true, "waiting"] };
+    expect(await about("Grace Lindqvist")).toMatchObject(paid);
+    expect(await line(SOON), "nobody can still say that the other one is her").toMatchObject({ state: "check", findings: [{ kind: "out_of_date", detail: expect.stringContaining("since Jan 12, 2027 that is over") }] });
+    expect((await hospital(SOON)).barred).toEqual([]);
+    ok(await cmd.runChecks(as("nora", SOON), "persimmon", `staff_exclusion:${HER}`));
+    expect(await line(SOON)).toMatchObject({ state: "review", findings: [] });
+    expect(await about("Grace Lindqvist")).toMatchObject(paid);
+  });
+  it("and a file about something else can be approved after that", async () => {
+    await confirmAmadi();
+    ok(await cmd.runMonthly(as("ruth", LATER)));
+    await review(AMADI, LATER);
+    ok(await sign("osei", AMADI, vote, LATER));
+    await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'other', 'amadi', 'monitoring', '2027-03-01', 'nora')", [ws]);
+    await db.query(
+      `insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, target, source, outcome, answer, checked_on, method, checked_by)
+       values ($1, 'other', 'other', 'opt_out', null, 'cms_opt_out', 'answered', '{"found": false}', '2027-03-01', 'automatic', 'nora')`,
+      [ws],
+    );
+    await review("other", "2027-03-01");
+    ok(await sign("osei", "other", vote, "2027-03-01"));
+  });
   it("and nobody compares for nothing on the day it was confirmed somewhere else", async () => {
     await confirmAmadi();
     await listed(AMADI, null, DEMO_DATE, onTheList("Peter Amadi", "2009-01-01"));

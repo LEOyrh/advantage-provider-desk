@@ -6,7 +6,7 @@ import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
 import { concernsClaims, concernsMembers, entriesOf, keyOf, momentOf, neverPaid, newsFor, type Entry } from "@/domain/feed";
 import { ClaimsDown, receive } from "@/payer/claims";
-import { loadColleagues } from "./colleagues";
+import { knownBy } from "./colleagues";
 import { tell } from "./tell";
 import { deskClock } from "./workspace";
 
@@ -39,9 +39,9 @@ export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: strin
   const [subjects, memberships, files, roster, places, listings, changes] = await Promise.all([
     loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRoster(tx, ws), loadPlaces(tx, ws), loadListings(tx, ws), loadLastChanges(tx, ws),
   ]);
-  const colleagues = await loadColleagues(tx, ws, today, { subjects, memberships, files });
+  const known = knownBy([...subjects.values()], memberships, files, today);
   const told = lastOf(changes);
-  const news = newsFor(entriesIn(told), entriesOf({ today, subjects, memberships, moments: files.map((file) => momentOf(file, today)), colleagues, roster, places, listings }), today, (npi) => neverPaid(npi, { subjects, files }));
+  const news = newsFor(entriesIn(told), entriesOf({ today, subjects, memberships, moments: files.map((file) => momentOf(file, today)), known, roster, places, listings }), today, (npi) => neverPaid(npi, { subjects, files }));
   if (news.length === 0) return;
   const forClaims = (entry: Entry) => {
     const before = told.get(keyOf(entry));

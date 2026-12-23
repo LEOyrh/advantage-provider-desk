@@ -58,8 +58,10 @@ export interface Staff {
   name: string;
   /** In the network themselves. Then the plan checks them there, and not once more here. */
   own: boolean;
-  /** Confirmed on the exclusion list on any file, and not approved on their own since. */
+  /** Confirmed on the exclusion list on any file, and that is not over. */
   excluded: boolean;
+  /** They were confirmed once, and since this day that is over. */
+  clearedOn: string | null;
   leftOn: string | null;
 }
 

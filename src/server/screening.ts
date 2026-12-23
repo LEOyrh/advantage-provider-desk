@@ -30,6 +30,9 @@ interface Look {
 export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, people, because }: Look): Promise<MonitoringResult> {
   const ws = ctx.workspaceId;
   const today = dayIn(ctx.now);
+  // Somebody confirmed or decided something, and the app asked further on its own. Whoever that was has not worked on the file
+  // where the answer goes. The chair who takes out a doctor can still decide about the hospital.
+  const askedBy = because === "a look at someone who works there" ? null : ctx.person.id;
   const checks = questions.map((q): SourceCheck => {
     const reply = ask({ ...q, subject, attempt: 0, on: today });
     return {
@@ -42,7 +45,7 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
       checkedOn: today,
       method: "automatic",
       reference: null,
-      checkedBy: ctx.person.id,
+      checkedBy: askedBy,
     };
   });
   const { fresh, cleared, open, says, owedFor, needsPerson, add } = sortAnswers(subject, checks, files, today);

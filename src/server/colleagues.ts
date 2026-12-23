@@ -18,7 +18,6 @@ export function knownBy(subjects: Subject[], memberships: Membership[], files: C
       const member = memberships.find((m) => m.providerId === subject.id);
       const theirs = files.filter((f) => f.record.subject.id === subject.id);
       const declined = theirs.filter((f) => f.decision?.outcome === "declined").map((f) => f.decision!.decidedOn);
-      const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1);
       return [
         subject.npi,
         {
@@ -30,14 +29,20 @@ export function knownBy(subjects: Subject[], memberships: Membership[], files: C
           openCase: theirs.find((f) => !f.decision)?.record.id ?? null,
           outSince: member?.status === "ended" ? member.endedOn : (declined.sort().at(-1) ?? null),
           places: subject.locations.map((l) => l.id),
-          licensedIn: review ? licensesOn(review, today) : [...new Set(subject.locations.map((l) => l.state))],
+          licensedIn: licensesOf(subject, member, theirs, today),
         },
       ];
     }),
   );
 }
 
-/** The states on the licenses that were checked in a review. Someone from the old records has a license where they work. */
+/** The states on the licenses of the last review, and since when. Someone from the old records has a license where they work. */
+function licensesOf(subject: Practitioner, member: Membership | undefined, theirs: CaseFile[], today: string): Record<string, string> {
+  const old = Object.fromEntries(subject.locations.map((l) => [l.state, member?.since ?? ""]));
+  const reviews = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring");
+  return reviews.reduce((before, review) => Object.fromEntries(licensesOn(review, today).map((state) => [state, before[state] ?? review.decision!.decidedOn])), old);
+}
+
 const licensesOn = (review: CaseFile, today: string) => [
   ...new Set(
     evaluate(review, today)
