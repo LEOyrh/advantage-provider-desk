@@ -226,9 +226,12 @@ describe("what a source said that was wrong", () => {
     asUsual();
     const next = await at.again(at.id, {}, "2027-12-30");
     await at.papers(next, "2027-12-30");
+    expect(routeWords(await at.state(next, "2027-12-30"))).toContain("something was wrong on an earlier one");
     await at.check(next, "2027-12-30");
     // Nobody has compared it yet, so the text ends there.
     expect(problems(await at.state(next, "2027-12-30"))).toMatch(/Possible match on the OIG exclusion list$/m);
+    // Whether it is them is for a coordinator to say, so the committee has nothing to do with it yet.
+    expect(routeWords(await at.state(next, "2027-12-30"))).toBe("Nothing on this file calls for the committee so far.");
   });
 
   const LOST = [
