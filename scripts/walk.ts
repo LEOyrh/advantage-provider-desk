@@ -164,6 +164,7 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
     await b.sees("received");
     await fits(walk);
     await actAs(walk, "Nora Pell");
+    await b.click("Renata Kessler-Boyd", "main a");
     await b.sees("Also about them");
     await fits(walk);
   },
