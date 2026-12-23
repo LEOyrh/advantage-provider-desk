@@ -283,6 +283,17 @@ describe("what they say anew", () => {
   });
 });
 
+/** A row that goes straight into the database, past the app. */
+const put = (table: string, row: Record<string, unknown>) => {
+  const names = Object.keys(row).join(", ");
+  return sql(`insert into credentialing.${table} (${names}) select ${names} from jsonb_populate_record(null::credentialing.${table}, $1::text::jsonb)`, [JSON.stringify(row)]);
+};
+/** A row that is there already, once more with something else in it. */
+const twin = async (table: string, workspaceId: string, id: string, change: Record<string, unknown>) => {
+  const [found] = (await sql(`select to_jsonb(t) - 'seq' as row from credentialing.${table} t where workspace_id = $1 and id = $2`, [workspaceId, id])) as { row: Record<string, unknown> }[];
+  await put(table, { ...found.row, ...change });
+};
+
 describe("what was wrong on the file before", () => {
   const place = (caseId: string) => `${caseId}-place`;
   const suspended = { found: true, name: "Robin Ashby", number: "OK-DEMO-00300", status: "Suspended", detail: "Emergency suspension while the board looks into prescribing." };
@@ -400,14 +411,41 @@ describe("what was wrong on the file before", () => {
     const { at, again, caseId, workspaceId } = await refused();
     const id = await again(caseId);
     const [original] = (await at.load(caseId)).checks.filter((c) => c.requirementId === "exclusion");
-    const copy = (change: Record<string, unknown>) => {
-      const row = { workspace_id: workspaceId, id: "made-up", case_id: id, requirement_id: original.requirementId, target: original.target, source: original.source, outcome: original.outcome, answer: JSON.stringify(original.answer), checked_on: original.checkedOn, method: original.method, checked_by: original.checkedBy, copy_of: original.id, ...change };
-      const names = Object.keys(row);
-      return sql(`insert into credentialing.source_check (${names.join(", ")}) values (${names.map((name, i) => `$${i + 1}${name === "answer" ? "::text::jsonb" : name === "checked_on" ? "::date" : ""}`).join(", ")})`, Object.values(row));
-    };
-    for (const change of [{ answer: '{"found": false}' }, { checked_on: "2026-12-01" }, { checked_by: "ike" }, { target: "somewhere" }, { copy_of: "nothing" }]) await expect(copy(change), JSON.stringify(change)).rejects.toThrow(/a copy has to say/);
-    await expect(copy({ case_id: "marsh" })).rejects.toThrow(/a copy has to say/);
+    const copy = (change: Record<string, unknown>) => twin("source_check", workspaceId, original.id, { id: "made-up", case_id: id, copy_of: original.id, ...change });
+    await twin("provider", workspaceId, caseId, { id: "somebody-else", npi: "1990000326" });
+    await twin("credential_case", workspaceId, caseId, { id: "their-file", provider_id: "somebody-else" });
+    for (const change of [{ answer: { found: false } }, { checked_on: "2026-12-01" }, { checked_by: "ike" }, { target: "somewhere" }, { copy_of: "nothing" }, { case_id: "their-file" }]) await expect(copy(change), JSON.stringify(change)).rejects.toThrow(/a copy has to say/);
     await copy({});
+  });
+
+  /** A file of the sample desk ends with a no, and the next one gets a copy of that answer. All of it past the app. */
+  const next = async (workspaceId: string, caseId: string, check: string) => {
+    await put("decision", { workspace_id: workspaceId, case_id: caseId, outcome: "declined", route: "committee", decided_by: "osei", decided_on: TODAY, reason: "Not up to the standards.", grounds: "standards", votes_for: 0, votes_against: 5, no_conflicts: true, fairness_reviewer: "lund", evidence: { route: "committee", lines: [{ id: "license", state: "to_settle" }] }, evidence_hash: "x" });
+    await twin("credential_case", workspaceId, caseId, { id: "next", follows: caseId });
+    await twin("source_check", workspaceId, check, { id: "copy", case_id: "next", copy_of: check });
+  };
+
+  it("is nobody who has looked again, in the database either", async () => {
+    const ws = await createWorkspace(here.site.db, null);
+    const byHand = (id: string, caseId: string, who: string) =>
+      put("source_check", { workspace_id: ws, id, case_id: caseId, requirement_id: "license", target: "heartland", source: "ok_osteopathic_board", outcome: "answered", answer: { found: true }, checked_on: TODAY, method: "by_hand", reference: "Phoned the board at 9:15 AM", checked_by: who });
+    await byHand("before", "tillery", "ike");
+    await next(ws, "tillery", "before");
+    await byHand("hers", "next", "nora");
+    const approve = () =>
+      put("decision", { workspace_id: ws, case_id: "next", outcome: "approved", route: "medical_director", decided_by: "brandt", decided_on: TODAY, reason: "Everything is in order.", no_conflicts: false, review_in_months: 36, evidence: { route: "medical_director", lines: [{ id: "license:heartland", state: "done", check: { id: "hers" } }] }, evidence_hash: "x" });
+    await expect(approve()).rejects.toThrow(/repeated by a second person/);
+    await byHand("his", "next", "ike");
+    await approve();
+  });
+
+  it("is no new answer about somebody on a roster", async () => {
+    const ws = await createWorkspace(here.site.db, null);
+    const answers = () => sql("select asked_on::text as on from credentialing.staff_answer where workspace_id = $1 and npi = '1990000177'", [ws]);
+    const [{ id }] = (await sql("select id from credentialing.source_check where workspace_id = $1 and case_id = 'persimmon' and target = '1990000177'", [ws])) as { id: string }[];
+    expect(await answers()).toHaveLength(1);
+    await next(ws, "persimmon", id);
+    expect(await answers()).toHaveLength(1);
   });
 });
 
@@ -502,16 +540,14 @@ describe("an owner who has sold", () => {
     expect(await owners()).toEqual([{ name: "Anders Quist", share: 30 }, { name: "Delia Farrow", share: 10 }]);
   });
 
+  const approval = (workspaceId: string, id: string) => (lines: object[]) =>
+    put("decision", { workspace_id: workspaceId, case_id: id, outcome: "approved", route: "committee", decided_by: "osei", decided_on: "2026-12-29", reason: "Everything is in order.", review_in_months: 36, votes_for: 5, votes_against: 0, no_conflicts: true, evidence: { route: "committee", lines }, evidence_hash: "x" });
+  const clean = [{ id: "facility_application", state: "done" }];
+
   it("is not taken off by the database either, as long as the decision rests on a line about them or nobody saw proof", async () => {
     const { at, again, caseId, boxOf, settle, workspaceId } = await excluded();
     const id = idOf(await again(caseId, { ...SOLD, [await boxOf(caseId, "Victor Stroud")]: "0" }));
-    const write = (lines: object[]) =>
-      sql(
-        `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, review_in_months, votes_for, votes_against, no_conflicts, evidence, evidence_hash)
-         values ($1, $2, 'approved', 'committee', 'osei', $3::date, 'Everything is in order.', 36, 5, 0, true, $4::text::jsonb, 'x')`,
-        [workspaceId, id, "2026-12-29", JSON.stringify({ route: "committee", lines })],
-      );
-    const clean = [{ id: "facility_application", state: "done" }];
+    const write = approval(workspaceId, id);
     const his = (await at.lines(id)).find((line) => line.targetName === "Victor Stroud")!;
     // Nobody has asked the list about him on this file. Then somebody has, and it is him.
     await expect(write(clean)).rejects.toThrow(/exclusion list/);
@@ -524,7 +560,21 @@ describe("an owner who has sold", () => {
     await expect(write(clean)).rejects.toThrow(/exclusion list/);
     await sql("delete from credentialing.owner where workspace_id = $1 and name = 'Victor Stroud'", [workspaceId]);
     await expect(write([...clean, { id: his.id, state: "done" }])).rejects.toThrow(/exclusion list/);
+    // The sale says nothing about the agency itself.
+    await sql("begin");
+    await put("resolution", { workspace_id: workspaceId, id: "itself", case_id: id, finding_id: "exclusion/possible_match", fingerprint: "f", outcome: "same_person", reason: "It is the same agency.", identity_check: "Compared the numbers online.", resolved_by: "ike", resolved_on: TODAY });
+    await expect(write(clean)).rejects.toThrow(/exclusion list/);
+    await sql("rollback");
     await write(clean);
+  });
+
+  it("is not taken off by the database for less than proof of the sale", async () => {
+    const { again, caseId, boxOf, settle, workspaceId } = await excluded();
+    const id = idOf(await again(caseId, { ...SOLD, [await boxOf(caseId, "Victor Stroud")]: "0" }));
+    ok(await settle(id, "changed", "explained"));
+    ok(await settle(id, "owner_gone", "for_committee"));
+    await sql("delete from credentialing.owner where workspace_id = $1 and name = 'Victor Stroud'", [workspaceId]);
+    await expect(approval(workspaceId, id)(clean)).rejects.toThrow(/exclusion list/);
   });
 });
 
