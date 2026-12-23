@@ -10,7 +10,7 @@ import { monthlyQuestions } from "@/domain/monitor";
 import { newsOn, remindersOn } from "@/domain/notices";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
-import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE } from "@/seed/world";
+import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE, ROSTERS } from "@/seed/world";
 
 /** Each visitor gets a private copy of the sample files, so nobody sees or changes anyone else's. */
 
@@ -43,6 +43,7 @@ export async function createWorkspace(db: Db, openedFrom: string | null, lookups
     await insert(tx, "location", [...places.values()]);
     await insert(tx, "provider_location", subjects.flatMap((s) => rows.providerLocationRows(ws, s)));
     await insert(tx, "owner", subjects.flatMap((s) => rows.ownerRows(ws, s)));
+    await insert(tx, "roster_line", Object.entries(ROSTERS).flatMap(([id, list]) => list.map((one) => rows.rosterRow(ws, id, "nora", { ...one, locationId: one.place }))));
 
     const built = buildCases();
     await insert(tx, "credential_case", built.map(({ file }) => rows.caseRow(ws, file.record)));
@@ -59,6 +60,8 @@ export async function createWorkspace(db: Db, openedFrom: string | null, lookups
     const lastRun = "2026-11-30";
     const asked = MEMBERS.map((m) => ({ providerId: m.subject.id, asked: monthlyQuestions(m.subject, null).length, hits: [], knownHits: [], caseId: null }));
     const questions = asked.reduce((sum, r) => sum + r.asked, 0);
+    const lookedUp = MEMBERS.flatMap(({ subject }) => (subject.kind === "organization" ? subject.staff.filter((s) => !s.own) : []));
+    await insert(tx, "staff_answer", lookedUp.map(({ id, name }) => rows.staffAnswerRow(ws, { npi: id, name, on: lastRun, found: false })));
     await insert(tx, "monitoring_run", [
       {
         workspace_id: ws,

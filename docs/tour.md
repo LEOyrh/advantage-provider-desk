@@ -64,5 +64,7 @@ Write another date than Ike did, and see what happens instead.
 | Owen Tillery, osteopath | His state board is down. [Two people check by hand](architecture/failures.md#from-failed-to-passed) |
 | James Calloway, cardiologist | Due for his three-year review, and shares a name with an excluded person |
 | Redbud Trail Home Health | A facility with a lapsed accreditation and an owner who may be excluded |
+| Persimmon Creek Hospital | Two buildings with a license each, and someone on its staff who shares a name with an excluded person |
+| Cottonwood Bend Medical Group | No file. [Take over its new list](product/organizations.md), and see what it brings |
 | Samuel Arden, Texas license | Fine at a tribal clinic, not enough at a private one |
 | Lena Hartwell, already in the network | The monthly check finds her suspension |

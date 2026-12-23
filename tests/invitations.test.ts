@@ -11,6 +11,7 @@ import * as commands from "@/server/commands";
 import * as invitations from "@/server/invitations";
 import { MOST_INVITATIONS } from "@/server/invitations";
 import * as lessons from "@/server/lessons";
+import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
 import { LIMITS, createWorkspace } from "@/server/workspace";
 import { COMMANDS } from "./support/commands";
@@ -85,6 +86,7 @@ describe("who may", () => {
       teachAI: () => lessons.teachAI(tessa, readId, "holder", "Look at the top line."),
       approveNote: () => lessons.approveNote(tessa, readId),
       stopNote: () => lessons.stopNote(tessa, readId),
+      updateRoster: () => rosters.updateRoster(tessa, "cottonwood", nothing),
     };
     // A new command has to be added here, so nobody forgets to think about this role.
     expect(Object.keys(tries).sort()).toEqual(COMMANDS);

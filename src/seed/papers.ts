@@ -235,13 +235,13 @@ Effective: ${spelled(a.from)}
   return paper(common, "medicare_agreement", "Medicare provider agreement", body, { ccn: a.ccn });
 }
 
-export function accreditation(common: Common, a: { name: string; body: string; ends: string }): Paper {
+export function accreditation(common: Common, a: { name: string; body: string; ends: string; program?: string }): Paper {
   const body = `
 ${a.body}
 CERTIFICATE OF ACCREDITATION
 
 ${a.name}
-Home Health
+${a.program ?? "Home Health"}
 
 Accredited through ${spelled(a.ends)}
 `;

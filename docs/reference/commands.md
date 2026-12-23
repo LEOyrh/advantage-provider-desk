@@ -215,6 +215,18 @@ Asks the monthly lists and boards about every active provider.
 
 It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
 
+### updateRoster
+
+Takes over the list of people who work at a hospital or medical group. [How it works](../product/organizations.md).
+
+| | |
+|---|---|
+| Who | Coordinator |
+| Writes | A new `roster_line` for whoever is new or changed, and an end on the old ones. A `staff_answer` for everybody it asked the exclusion list about. A `source_check` and a file if a name is on that list, or if it did not answer |
+| Refused when | One row cannot be read. The list calls a physician supervised, or has the number of an organization. The roster or the list is not the one they compared. There are notes, and they did not say that they looked. Nothing is different |
+
+Comparing comes first and changes nothing. It gives back a mark of the roster and the list, and the update has to bring the same one.
+
 ## What is logged
 
 | Action | Written by |
@@ -228,6 +240,7 @@ It holds every open file until it is done, so nobody can sign a file while a sus
 | `decided` | A decision |
 | `page_read`, `page_answered`, `filed` | Reading a scan, settling a value on it, and putting it into a file |
 | `note_written`, `note_approved`, `note_stopped` | Teaching the AI |
-| `monitored`, `found` | The monthly check, and what it found |
+| `roster` | A new list, with who is new, who left and who changed |
+| `monitored`, `found` | The monthly check, and what it or a new roster found |
 | `invited` | Inviting a provider, and making a new link |
 | `opened`, `refused`, `acted_as`, `downloaded` | Looking, and not a change. [Only compliance sees these](../architecture/security.md#the-log) |

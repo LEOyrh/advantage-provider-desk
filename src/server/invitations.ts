@@ -85,8 +85,9 @@ export type Invited = No | { ok: true; name: string; code: string };
 export async function invite(ctx: Context, npi: string | null): Promise<Invited> {
   if (!mayInvite(ctx.person.role)) return notYours(ctx, "invite a provider");
   const { db, workspaceId: ws, person } = ctx;
-  if (npi !== null && !couldBeReal(npi)) return no("That is not an NPI number.");
-  const who = npi === null ? await madeUp(ctx) : await lookUp(ctx, npi);
+  const sample = SAMPLE_DOCTORS.find((d) => d.npi === npi);
+  if (npi !== null && !sample && !couldBeReal(npi)) return no("That is not an NPI number.");
+  const who = sample ? madeUpAs(ctx, sample) : npi === null ? await madeUp(ctx) : await lookUp(ctx, npi);
   if (!who.ok) return who;
   const { facts, npi: number } = who;
   // The same rules as for something the applicant types. A field that breaks one is left for them to fill in.
@@ -121,7 +122,10 @@ const writeDown = (tx: Db, { workspaceId, person, now }: Context, summary: strin
 async function madeUp({ db, workspaceId, now }: Context): Promise<No | { ok: true; facts: Facts; npi: string }> {
   const used = await db.query<{ npi: string }>("select npi from credentialing.invitation where workspace_id = $1", [workspaceId]);
   const doctor = SAMPLE_DOCTORS.find((d) => !used.some((u) => u.npi === d.npi));
-  if (!doctor) return no("You have invited all of our made-up doctors.");
+  return doctor ? madeUpAs({ now }, doctor) : no("You have invited all of our made-up doctors.");
+}
+
+function madeUpAs({ now }: Pick<Context, "now">, doctor: (typeof SAMPLE_DOCTORS)[number]): { ok: true; facts: Facts; npi: string } {
   const { name, npi, profession, specialty, city } = sampleAnswers(dayIn(now), doctor);
   return { ok: true, npi, facts: { name, profession, specialty, city } };
 }

@@ -2,11 +2,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
+import { RosterTable } from "@/components/roster";
+import { loadFiles, loadMemberships, loadRoster, loadRuns, loadSubjects } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { REASON_NAMES, fullName, nextSteps, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
+import { MEDICAL_GROUP } from "@/domain/policy";
 import { noteLook } from "@/server/access";
+import { loadColleagues, mayUpdateRoster } from "@/server/rosters";
 import { getSession, getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -18,16 +21,21 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   // With the name, or somebody who tries one after the other leaves one line that does not say so.
   const session = await getStaffSession(subject ? `open the profile of ${subject.name}, NPI ${subject.npi}` : "open a profile that is not here", id);
   if (!subject) notFound();
-  const [memberships, allFiles, runs] = await Promise.all([
+  const [subjects, memberships, allFiles, runs, lines] = await Promise.all([
+    loadSubjects(db, workspaceId),
     loadMemberships(db, workspaceId),
     loadFiles(db, workspaceId),
     loadRuns(db, workspaceId),
+    loadRoster(db, workspaceId),
   ]);
+  const people = subject.kind === "organization" ? ((await loadColleagues(db, workspaceId, dayIn(session.now), { subjects, memberships, files: allFiles })).get(id) ?? []) : [];
+  const listedBy = subject.kind === "practitioner" ? lines.filter((l) => l.npi === subject.npi && l.endedWhy !== "changed") : [];
   const membership = memberships.find((m) => m.providerId === id);
   const files = allFiles.filter((f) => f.record.subject.id === id);
   await noteLook(session, "opened", files.at(-1)?.record.id ?? null, `Opened the profile of ${subject.name}, NPI ${subject.npi}.`);
   const watched = runs.flatMap((run) => run.results.filter((r) => r.providerId === id).map((r) => ({ ...r, ranOn: run.ranOn })));
 
+  const isGroup = subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP;
   const facts: [string, string][] = [
     ["NPI", subject.npi],
     ...(subject.kind === "practitioner"
@@ -38,7 +46,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
         ] as [string, string][])
       : ([["Type", subject.facilityType]] as [string, string][])),
     ["Status", membership?.status === "active" ? `In network since ${longDate(membership.since)}` : membership ? `Left on ${longDate(membership.endedOn!)}` : "Not in the network"],
-    ...(membership?.status === "active" && membership.nextReviewOn ? ([["Next full review", longDate(membership.nextReviewOn)]] as [string, string][]) : []),
+    ...(membership?.status === "active" && membership.nextReviewOn ? ([[isGroup ? "Next contract review" : "Next full review", longDate(membership.nextReviewOn)]] as [string, string][]) : []),
   ];
 
   return (
@@ -56,6 +64,10 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
         ))}
       </dl>
 
+      {subject.kind === "organization" && (
+        <RosterTable organization={subject} open={membership?.status === "active"} people={people} ended={lines.filter((l) => l.organizationId === id && l.endedOn !== null)} mayUpdate={mayUpdateRoster(session.person.role)} today={dayIn(session.now)} />
+      )}
+
       <div className="mt-10 grid max-w-5xl gap-10 md:grid-cols-2">
         <section>
           <h2>{subject.locations.length === 1 ? "Location" : "Locations"}</h2>
@@ -72,6 +84,26 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
             ))}
           </ul>
         </section>
+        {listedBy.length > 0 && (
+          <section>
+            <h2>On the roster of</h2>
+            <ul className="mt-3 space-y-3">
+              {listedBy.map((l) => {
+                const organization = subjects.get(l.organizationId)!;
+                return (
+                  <li key={l.id}>
+                    <Link href={`/network/${l.organizationId}`} className="font-bold">
+                      {organization.name}
+                    </Link>
+                    <span className="block text-soft">
+                      {organization.locations.find((place) => place.id === l.locationId)?.name}, {l.endedOn ? `until ${longDate(l.endedOn)}` : `since ${longDate(l.startedOn)}`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {subject.kind === "organization" && (
           <section>
             <h2>Owners</h2>
@@ -87,7 +119,11 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
         )}
         <section>
           <h2>Files</h2>
-          {files.length === 0 && <p className="mt-2 text-soft">Approved before this system. The old file is on paper.</p>}
+          {files.length === 0 && (
+            <p className="mt-2 text-soft">
+              {isGroup ? "None. A medical group has a contract, and its people have the files." : "Approved before this system. The old file is on paper."}
+            </p>
+          )}
           <ul className="mt-3 space-y-3">
             {files.map((file) => (
               <li key={file.record.id}>

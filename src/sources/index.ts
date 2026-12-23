@@ -13,7 +13,7 @@ export interface Question {
   source: SourceId;
   requirementId: string;
   subject: Subject;
-  /** A location or owner, when the question is about one. */
+  /** A location, an owner or someone on the roster, when the question is about one. */
   target: string | null;
   /** How many times this has been asked before. */
   attempt: number;
@@ -23,8 +23,7 @@ export interface Question {
 export type Reply = { outcome: "answered"; answer: SourceAnswer } | { outcome: "down" };
 
 export function ask(question: Question): Reply {
-  const about = question.requirementId === "owner_exclusion" ? question.target! : question.subject.id;
-  const special = SPECIAL[`${about}/${question.source}`]?.(question);
+  const special = SPECIAL[`${question.subject.id}/${question.source}`]?.(question);
   return special ?? { outcome: "answered", answer: ordinaryAnswer(question) };
 }
 
@@ -55,22 +54,6 @@ const SPECIAL: Record<string, (question: Question) => Reply | null> = {
 
   // Down for the first two tries, then back. A person can also check by hand at any point.
   "tillery/ok_osteopathic_board": ({ attempt }) => (attempt < 2 ? { outcome: "down" } : null),
-
-  "calloway/oig_exclusions": () => ({
-    outcome: "answered",
-    answer: {
-      found: true,
-      matches: [{ name: "James Calloway", birthDate: "1961-02-17", text: "Listed in Florida, born 1961, excluded in 2014 for health care fraud. This applicant was born in 1978." }],
-    },
-  }),
-
-  "stroud/oig_exclusions": () => ({
-    outcome: "answered",
-    answer: {
-      found: true,
-      matches: [{ name: "Victor Stroud", text: "Listed in Oklahoma, excluded in 2021 for false billing at a home health agency." }],
-    },
-  }),
 
   "redbud/accreditor": () => ({
     outcome: "answered",
@@ -103,9 +86,29 @@ const SPECIAL: Record<string, (question: Question) => Reply | null> = {
         },
 };
 
-const LISTS: SourceId[] = ["oig_exclusions", "cms_preclusion", "cms_opt_out", "sam"];
+/** The people on the made-up exclusion list. Most entries in the real one have no NPI, so both are searched by name. */
+const EXCLUDED: NonNullable<SourceAnswer["matches"]> = [
+  { name: "James Calloway", birthDate: "1961-02-17", text: "Listed in Florida, born 1961, excluded in 2014 for health care fraud. This applicant was born in 1978." },
+  { name: "Victor Stroud", text: "Listed in Oklahoma, excluded in 2021 for false billing at a home health agency." },
+  // On the staff of the hospital. The list means someone else.
+  { name: "Leon Mabry", text: "Listed in Arkansas, a nurse aide born in 1991, excluded in 2019 after a conviction for patient abuse." },
+  // On the list the medical group sends in the demo. Here the list means the same person.
+  { name: "Carla Dunmore", text: "Listed in Oklahoma, a nurse, excluded in 2024 when her license was revoked." },
+];
 
-function ordinaryAnswer({ source, requirementId, subject, target }: Question): SourceAnswer {
+function onExclusionList({ requirementId, subject, target }: Question): SourceAnswer {
+  const people = subject.kind === "organization" ? [...subject.owners, ...subject.staff] : [];
+  // An owner that only the form names is not in the profile yet, and has the name as an id.
+  const name = ["owner_exclusion", "staff_exclusion"].includes(requirementId) ? (people.find((one) => one.id === target)?.name ?? target!.replaceAll("-", " ")) : subject.name;
+  const matches = EXCLUDED.filter((one) => one.name.toLowerCase() === name.toLowerCase());
+  return matches.length > 0 ? { found: true, matches } : { found: false };
+}
+
+const LISTS: SourceId[] = ["cms_preclusion", "cms_opt_out", "sam"];
+
+function ordinaryAnswer(question: Question): SourceAnswer {
+  const { source, requirementId, subject, target } = question;
+  if (source === "oig_exclusions") return onExclusionList(question);
   if (LISTS.includes(source)) return { found: false };
   if (requirementId === "discipline" || requirementId === "claims_history") return { found: true, name: subject.name, actions: [] };
   if (requirementId === "performance") {
@@ -120,7 +123,7 @@ function ordinaryAnswer({ source, requirementId, subject, target }: Question): S
     name: subject.name,
     status: "Active",
     number: text("license_number") ?? text("dea_number") ?? text("registration_number") ?? text("ccn"),
-    expires: text("license_expires") ?? text("dea_expires") ?? text("registration_expires") ?? text("certificate_expires"),
+    expires: text("license_expires") ?? text("dea_expires") ?? text("registration_expires") ?? text("certificate_expires") ?? text("accreditation_expires"),
   };
 }
 
@@ -132,13 +135,14 @@ const PAPER_KINDS: Record<string, string> = {
   state_drug_registration: "state_drug_registration",
   facility_license: "facility_license",
   medicare_agreement: "medicare_agreement",
+  accreditation: "accreditation",
 };
 
 /** A clean source record says the same thing as the matching document, so it is built from that document. */
 function paperFor(source: SourceId, requirementId: string, subjectId: string, target: string | null) {
   if (!CASES.some((c) => c.id === subjectId)) return undefined;
   const papers = ALL_PAPERS.filter((paper) => paper.key.startsWith(`${subjectId}/`) && paper.kind === PAPER_KINDS[requirementId]);
-  if (requirementId !== "license") return papers[0];
+  if (requirementId !== "license") return papers.find((paper) => paper.target === target) ?? papers[0];
   const state = source === "tx_medical_board" ? "TX" : "OK";
   return papers.find((paper) => paper.truth.license_state === state && (paper.target === null || paper.target === target));
 }

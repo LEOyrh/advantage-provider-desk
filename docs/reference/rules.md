@@ -54,6 +54,18 @@ Oklahoma requires its own registration to prescribe controlled drugs, from the s
 | Current documentation at least every 3 years | Federal (CMS manual) | Medicare Managed Care Manual, ch. 6, §70 |
 | On-site assessment when the facility is not accredited. Plans commonly accept a recent CMS or state survey instead | NCQA, Practice | CR 7, Element A; Network Health policy n00265 |
 
+## People who work for an organization
+
+| Rule | Strength | Source |
+|---|---|---|
+| Every physician who provides services to members gets a review of their own, "including members of physician groups" | Federal (CMS manual) | Medicare Managed Care Manual, ch. 6, §60.3 |
+| So does every other health professional who may practice independently, by state law, and is listed to members | Federal (CMS manual) | Same section |
+| No review of their own for people who work only under someone's direct supervision, hospital staff unless members are offered them by name, students, residents and fellows | Federal (CMS manual) | Same section |
+| CMS can penalize a plan that contracts with an entity that employs or contracts with an excluded person | Federal | 42 CFR 422.752(a)(8) |
+| A contracted group tells the plan about new and departed practitioners, and nobody sees members before their own approval | Practice | [Kaiser Permanente letter to groups, 2024](https://healthy.kaiserpermanente.org/content/dam/kporg/final/documents/community-providers/ncal/2024/practitioner-roster-maintenance-by-professional-group-contractors-en.pdf) |
+
+The manual says who needs a review. It does not say how to keep the list, so the steps in [Hospitals and medical groups](../product/organizations.md) are ours. Some plans also review large group practices as organizations. That is their choice, and this prototype does not.
+
 ## Signing on a screen
 
 | Rule | Strength | Source |
@@ -149,7 +161,7 @@ CMS proposed in November 2026 (CMS-6098-P) that all eligible providers billing M
 
 ## Sources
 
-- Federal rules, as of December 1 2026: [42 CFR 422.202](https://www.ecfr.gov/current/title-42/section-422.202), [422.204](https://www.ecfr.gov/current/title-42/section-422.204), [422.205](https://www.ecfr.gov/current/title-42/section-422.205), [422.220](https://www.ecfr.gov/current/title-42/section-422.220), [422.222](https://www.ecfr.gov/current/title-42/section-422.222), [422.224](https://www.ecfr.gov/current/title-42/section-422.224), [422.402](https://www.ecfr.gov/current/title-42/section-422.402), [422.504](https://www.ecfr.gov/current/title-42/section-422.504), [45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)
+- Federal rules, as of December 1 2026: [42 CFR 422.202](https://www.ecfr.gov/current/title-42/section-422.202), [422.204](https://www.ecfr.gov/current/title-42/section-422.204), [422.205](https://www.ecfr.gov/current/title-42/section-422.205), [422.220](https://www.ecfr.gov/current/title-42/section-422.220), [422.222](https://www.ecfr.gov/current/title-42/section-422.222), [422.752](https://www.ecfr.gov/current/title-42/section-422.752), [422.224](https://www.ecfr.gov/current/title-42/section-422.224), [422.402](https://www.ecfr.gov/current/title-42/section-422.402), [422.504](https://www.ecfr.gov/current/title-42/section-422.504), [45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)
 - [Medicare Managed Care Manual, chapter 6](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf)
 - [42 U.S.C. 1395w-22](https://www.law.cornell.edu/uscode/text/42/1395w-22), [25 U.S.C. 1621t](https://www.law.cornell.edu/uscode/text/25/1621t), [25 U.S.C. 5321](https://www.law.cornell.edu/uscode/text/25/5321)
 - Oklahoma Statutes, compiled November 2026: [Title 36](https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os36.pdf), [Title 63](https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os63.pdf)

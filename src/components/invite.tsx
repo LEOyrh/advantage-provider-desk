@@ -4,6 +4,7 @@
 import { useActionState, useId, useRef, useState } from "react";
 import { findProvider, inviteProvider, newLink, type LinkState } from "@/app/actions";
 import { messageFor, withLetters } from "@/domain/invitation";
+import type { Uninvited } from "@/server/rosters";
 
 /** Finding someone, inviting them, and the message to send. The answers come back in place, so the list never jumps away. */
 
@@ -68,6 +69,32 @@ function howMany(found: number, more: boolean): string {
   if (found === 0) return "Nobody in Oklahoma has this name in the registry. Check the spelling, or leave out the first name and the city.";
   if (more) return `More than ${found}. These are the first. Add a first name or a city to find the right one.`;
   return found === 1 ? "One person." : `${found} people.`;
+}
+
+/** They work at a hospital or group we have a contract with, and they never applied. */
+export function FromRosters({ people }: { people: Uninvited[] }) {
+  // Somebody just invited is not in the list any more, and their link is shown only once. So they stay until the page is opened again.
+  const [seen, setSeen] = useState(people);
+  const fresh = people.filter((p) => !seen.some((s) => s.npi === p.npi));
+  if (fresh.length > 0) setSeen([...seen, ...fresh]);
+  if (seen.length === 0) return null;
+  return (
+    <section>
+      <h2>On a roster, never invited</h2>
+      <p className="text-soft">They work at one of our organizations and cannot see members before they have applied and been approved.</p>
+      <ul className="sheet mt-3 divide-y divide-line">
+        {seen.map((p) => (
+          <li key={p.npi} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 sm:px-6">
+            <span>
+              <strong>{withLetters(p)}</strong>
+              <span className="block text-soft">{p.at.join(", ")}</span>
+            </span>
+            <InviteButton npi={p.npi} label="Invite" name={p.name} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /** Without a number it invites a made-up doctor. */

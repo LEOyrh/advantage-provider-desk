@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { evaluate, type Evaluation, type Finding } from "./evaluate";
 import { fingerprintOf } from "./hash";
-import { REQUIREMENTS } from "./policy";
+import { REQUIREMENTS, isFor } from "./policy";
 import type { CaseFile, SourceCheck, SourceId, Subject } from "./types";
 
 /** The monthly look at everyone already in the network. */
@@ -18,19 +18,31 @@ export interface MonthlyQuestion {
  * itself holds only what it found, so it is never the list to go by.
  */
 export function monthlyQuestions(subject: Subject, fullReview: Evaluation | null): MonthlyQuestion[] {
+  // People come and go between two full reviews, so the roster of today is what counts.
+  const staff = staffQuestions(subject, () => true);
   if (fullReview) {
-    return fullReview.lines
-      .filter((line) => line.requirement.monthly && line.source)
+    const asked = fullReview.lines
+      .filter((line) => line.requirement.monthly && line.source && line.requirement.per !== "staff")
       .map((line) => ({ requirementId: line.requirement.id, target: line.target, source: line.source! }));
+    return [...asked, ...staff];
   }
-  return REQUIREMENTS.filter((r) => r.monthly && r.source && r.track === subject.kind).flatMap((r) => {
+  const rest = REQUIREMENTS.filter((r) => r.monthly && r.source && r.per !== "staff" && isFor(r, subject)).flatMap((r) => {
     const targets =
       r.per === "location" ? subject.locations.map((l) => ({ id: l.id, state: l.state }))
       : r.per === "owner" && subject.kind === "organization" ? subject.owners.map((o) => ({ id: o.id, state: "OK" }))
       : [{ id: null, state: "OK" }];
     return targets.map((t) => ({ requirementId: r.id, target: t.id, source: r.source!(subject, t.state) }));
   });
+  return [...rest, ...staff];
 }
+
+/** What to ask about the people on a roster. Whoever is in the network is checked on their own, and everybody else here. */
+export const staffQuestions = (subject: Subject, wanted: (npi: string) => boolean): MonthlyQuestion[] =>
+  subject.kind !== "organization"
+    ? []
+    : REQUIREMENTS.filter((r) => r.per === "staff").flatMap((r) =>
+        subject.staff.filter((s) => !s.own && s.leftOn === null && wanted(s.id)).map((s) => ({ requirementId: r.id, target: s.id, source: r.source!(subject, "OK") })),
+      );
 
 export interface Hit {
   check: SourceCheck;
@@ -40,7 +52,8 @@ export interface Hit {
 /**
  * What in this month's answers needs a person. The answers go through the same rules as a file, so whatever would stop
  * an approval is noticed here too. What people already settled does not come back: a problem that was weighed in an
- * approval, or a name that turned out to be someone else. The date on an action plays no part, because boards report late.
+ * approval, or a name that turned out to be someone else. Someone confirmed as excluded always comes back, because a
+ * hospital can hire them again. The date on an action plays no part, because boards report late.
  */
 export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFile[], today: string): { fresh: Hit[]; cleared: Hit[] } {
   const month: CaseFile = {
@@ -50,7 +63,7 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
   const settled = new Set(
     files.flatMap((file) =>
       evaluate(file, today)
-        .findings.filter((f) => f.resolution && (file.decision?.outcome === "approved" || f.resolution.outcome === "not_the_same_person"))
+        .findings.filter((f) => f.resolution && f.resolution.outcome !== "same_person" && (file.decision?.outcome === "approved" || f.resolution.outcome === "not_the_same_person"))
         .map((f) => f.sameAs),
     ),
   );
@@ -63,10 +76,16 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
 
 export const sayHit = ({ finding }: Hit) => `${finding.title}. ${finding.detail}`;
 
-/** The answers a file that is already open does not have yet. A source that was down adds nothing to it. */
-export function newToFile(checks: SourceCheck[], open: Evaluation): SourceCheck[] {
+/**
+ * What goes onto a file that is already open. `found` are the answers that need a person. One about something the file
+ * has no line for goes on it even if the source was down, or nobody would ever ask again. A clean answer about someone on
+ * a roster goes on the line that waits for it.
+ */
+export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: Evaluation): SourceCheck[] {
   return checks.filter((check) => {
     const line = open.lines.find((l) => l.requirement.id === check.requirementId && l.target === check.target);
-    return check.outcome === "answered" && fingerprintOf(line?.check?.answer) !== fingerprintOf(check.answer);
+    if (!line) return found.has(check);
+    if (check.outcome !== "answered") return false;
+    return found.has(check) ? fingerprintOf(line.check?.answer) !== fingerprintOf(check.answer) : line.requirement.per === "staff" && !line.check;
   });
 }

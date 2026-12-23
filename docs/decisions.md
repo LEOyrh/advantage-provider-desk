@@ -116,6 +116,12 @@ The rules for a good answer are plain functions. The browser runs them while som
 
 **Cost:** the browser downloads the rules, so nothing in them can be secret. Whatever only the server knows, such as an NPI number that was already used, shows up after sending.
 
+### 19. A medical group is its people
+
+A hospital has a license, a Medicare agreement and inspections of its own, so the plan reviews the hospital. A medical group has none of these. What members need to know is whether each of its doctors is qualified, so each doctor has a file and the group has none. The group, its owners and its other staff are checked against the exclusion lists each month.
+
+**Cost:** a group with 40 doctors is 40 files. Plans often hand that work to the group and audit it, which is [left out](#left-out-and-why).
+
 ## Assumptions
 
 | Assumption | Why it matters | Who can confirm it |
@@ -126,6 +132,8 @@ The rules for a good answer are plain functions. The browser runs them while som
 | The malpractice minimum is $1 million per claim and $3 million a year | CMS leaves the amount to the plan | Medical director, risk |
 | Owners of 5% or more get checked against the exclusion list | OIG found plans paying providers whose excluded owners were missed | Compliance |
 | Every facility goes to the committee | Common practice, not a rule | Medical director |
+| Staff who need no review are checked against the exclusion list too | The rule is about places that employ an excluded person. It does not say how a plan finds out | Compliance |
+| The contract with a medical group is looked at every three years | Our number. No rule read for this sets one | Contracting |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
 | Federal tort cover and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
 

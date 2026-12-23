@@ -90,6 +90,24 @@ The fix had a hole. A new notice joins an email that is still waiting, so that t
 
 **How it was checked.** The test now goes on for one more day and wants the new email. Then the safeguards were broken again, 130 of them, and one was missed. The app must not give up on an email that someone else is sending at that moment, and the test only had one that was already sent. Now it has both. The second agent looked at the new version too, and only then was it released.
 
+## A sixth one: "M.D." is not "MD"
+
+**What happened.** Version 0.14 lets a group send its list of staff. A nurse who works under supervision needs no review. A physician always does, so the app refused a list that called an "MD" or "DO" supervised. The database refused it too. All 1,190 tests passed, and 42 of 42 broken safeguards were caught.
+
+Then an agent that had not written the code was given nine claims from the page about it, and told to prove them wrong. Six were. The first list it tried said "M.D.", with dots, and a physician went through without a review. So did "Physician", "Surgeon" and "MD, FACP". The word "unsupervised" was read as supervised, because it contains it.
+
+**What else it found.** Seventeen findings in all, and most had one of three causes:
+
+- **Nobody was asked about some people.** The app took it that whoever has a file is checked there. Someone who is still applying is not, and neither is someone who lost their place. A doctor confirmed as excluded on their own file did not stop the hospital they work at.
+- **Numbers were only compared with one list.** A number that belongs to somebody at another group came in without a word.
+- **Columns the app did not know were dropped in silence.** One of them can be called "Termination date".
+
+**The change.** One rule for each cause, instead of seventeen patches. Titles are a list of what is allowed, and everything else stops. A person on a roster is asked about by the plan or for the place, never by nobody. Numbers and names are compared with every roster, past and present. What the app does not read, it says.
+
+**How it was checked.** Each finding became a test. The reviewer's own spellings are in it, and a dozen more. The titles are in the code and in the database, so another test compares the two lists. Then 48 more safeguards joined the list of things to break.
+
+**What it says about the tests.** They were written by the one who wrote the rule, and that one thinks of a physician as "MD".
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |
@@ -101,6 +119,10 @@ The fix had a hole. A new notice joins an email that is still waiting, so that t
 | The notice after a denial promised a hearing. The rule gives a hearing when a physician is suspended or removed, not when a first application is denied | Checking the notice against 42 CFR 422.202 |
 | These pages claimed more than the code did. A signer with an old page open could sign newer evidence, starting over got around the visitor limit, and the database took the app's word that a file was clean | A second reader, told to find the code behind every sentence. It listed 39 corrections. Seven came from holes in the app, fixed in [0.3.0](../changelog.md#030) |
 | A board says "Suspended" and is down the next day. The answer was gone, and two people could write "Active" by hand. The first of them could be followed in the log as well, where the second one is not supposed to look | An agent that did not write the code, asked to prove eight claims about version 0.12 wrong. Three were. It ran each case against the code before it reported it. Every fix came with a test, and with a break that the test has to catch |
+| The page counted a nurse among the staff who may see members, while her name was on the exclusion list. Every test was green | Looking at the finished screen. Nobody had written a test for it, because nobody had thought of it |
+| An excluded nurse leaves, the file is closed, and the group hires her again. The app took her for an old case and said nothing | A test that went one step past the end of the story |
+| The database lets a place through once an excluded person has left. It also let one through while that person still worked at its other clinic, because SQL leaves empty dates out when it compares a list | A test with two jobs, of which only one had ended |
+| A nurse practitioner with an Oklahoma license showed as able to see members at a clinic in Texas, because the network is one answer for each person and a license is not | Asking of each finding of the reviewer: where else is this true? Nobody had reported this one |
 | Two database rules let empty values through, because an SQL check passes when its answer is "unknown" | Reading the constraints again. Tests now write empty values straight to the database |
 
 ## The hidden instruction

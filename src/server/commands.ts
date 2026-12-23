@@ -11,19 +11,19 @@ import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest, hasToStayOut } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
-import { monthlyQuestions, newToFile, readMonth, sayHit } from "@/domain/monitor";
+import { monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Escalation, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
-import { ask } from "@/sources";
 import { askRegistry, type RegistryReply } from "@/sources/registry";
 import { noteLook } from "./access";
 import { noteDecision } from "./invitations";
-import { tell, tellNews } from "./notices";
-import { holdOwner } from "./outbox";
+import { tellNews } from "./notices";
+import { holdFiles, holdOwner } from "./outbox";
+import { screenWhereTheyWork, takeIn } from "./screening";
 import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
@@ -102,13 +102,15 @@ export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change
   });
 }
 
-export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>): Promise<Result> {
+/** `all` is for a change that can reach other files. It takes them in the same order as the monthly check, so that the two never wait for each other. */
+export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>, hold: "this file" | "all" = "this file"): Promise<Result> {
   return attempt(ctx, tried, caseId, async () => {
     if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role cannot do this.");
     if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotTheirs("You can only open your own file.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       await holdOwner(tx, ws);
+      if (hold === "all") await holdFiles(tx, ws);
       const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for no key update", [ws, caseId]);
       must(found.length === 1, "This file does not exist.");
       must(await mayChange(tx, ws), FULL);
@@ -329,8 +331,9 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
       }),
     ]);
     await log("settled", `"${finding.title}": ${SETTLED_AS[input.outcome]}.${line.requirement.restricted ? "" : ` ${reason}`}`, { finding: finding.id, outcome: input.outcome, evidence: finding.detail, identityCheck });
+    if (input.outcome === "same_person" && file.record.subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, file.record.subject.npi);
     return "Settled, with your name and reason on it.";
-  });
+  }, "all");
 
 export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], message: string) =>
   onFile(ctx, "ask the applicant for something", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
@@ -491,6 +494,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
         [ws, providerId, today],
       );
     }
+    if (!approved && subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, subject.npi);
     await noteDecision(tx, ws, subject.npi);
     await log("decided", `${approved ? "Approved" : "Declined"} ${subject.name}. ${reason}`, {
       evidenceHash: hash,
@@ -498,7 +502,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
       noticeDueOn: approved ? null : addDays(today, CLOCK.denialNotice),
     });
     return approved ? "Approved and signed." : `Declined and signed. The written notice is due by ${addDays(today, CLOCK.denialNotice)}.`;
-  });
+  }, "all");
 
 /** Data Bank results are hidden until someone with a reason to see them opens one, and each opening is logged. */
 export const openRestricted = async (ctx: Context, caseId: string, lineId: string): Promise<{ result: Result; answer: SourceAnswer | null }> => {
@@ -526,8 +530,7 @@ export const runMonthly = (ctx: Context) =>
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);
       await holdOwner(tx, ws);
-      await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ws]);
-      await tx.query("select id from credentialing.credential_case where workspace_id = $1 order by id for no key update", [ws]);
+      await holdFiles(tx, ws);
       const [subjects, memberships, files, runs, people] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws), loadPeople(tx, ws)]);
       must(!runs.some((run) => run.ranOn === today), "This already ran today.");
 
@@ -536,44 +539,7 @@ export const runMonthly = (ctx: Context) =>
         const subject = subjects.get(member.providerId)!;
         const theirs = files.filter((f) => f.record.subject.id === subject.id);
         const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1) ?? null;
-        const checks = monthlyQuestions(subject, review && evaluate(review, today)).map((q): SourceCheck => {
-          const reply = ask({ ...q, subject, attempt: 0, on: today });
-          return {
-            id: randomUUID(),
-            requirementId: q.requirementId,
-            target: q.target,
-            source: q.source,
-            outcome: reply.outcome,
-            answer: reply.outcome === "answered" ? reply.answer : null,
-            checkedOn: today,
-            method: "automatic",
-            reference: null,
-            checkedBy: ctx.person.id,
-          };
-        });
-        const { fresh, cleared } = readMonth(subject, checks, theirs, today);
-        const found = [...new Set(fresh.map((hit) => hit.check))];
-        const open = theirs.find((f) => !f.decision);
-
-        const caseId = open?.record.id ?? `${subject.id}-${today}`;
-        const add = open ? newToFile(found, evaluate(open, today)) : found;
-        if (add.length > 0) {
-          if (!open) await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
-          await insert(tx, "source_check", add.map((check) => rows.checkRow(ws, caseId, check)));
-          const what = fresh.filter((hit) => add.includes(hit.check)).map(sayHit).join(" ");
-          await insert(tx, "audit_event", [
-            rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? "The monthly check added to this file" : "Opened a file because of the monthly check"}: ${what}` }),
-          ]);
-          const told = new Set([open?.record.assignedTo ?? "nora", ...people.filter((p) => ["compliance", "medical_director"].includes(p.role)).map((p) => p.id)]);
-          await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `The monthly check found something new about ${subject.name}.` })), ctx.now);
-        }
-        results.push({
-          providerId: subject.id,
-          asked: checks.length,
-          hits: fresh.map(sayHit),
-          knownHits: cleared.map(sayHit),
-          caseId: fresh.length > 0 ? caseId : null,
-        });
+        results.push(await takeIn(tx, ctx, { subject, theirs, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "the monthly check" }));
       }
 
       const questions = results.reduce((sum, r) => sum + r.asked, 0);

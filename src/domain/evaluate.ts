@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, addMonths, daysBetween, isDate, longDate, monthName } from "./dates";
+import { stateName } from "./describe";
 import { isList, label, money, readOwner, usable } from "./fields";
 import { findGaps } from "./gaps";
 import { fingerprintOf } from "./hash";
-import { CLOCK, DECLARED, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, type Requirement } from "./policy";
+import { CLOCK, DECLARED, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, isFor, type Requirement } from "./policy";
 import type {
   CaseDocument,
   CaseFile,
@@ -18,6 +19,7 @@ import type {
   Resolution,
   SourceAnswer,
   SourceCheck,
+  Staff,
   SourceId,
 } from "./types";
 
@@ -47,6 +49,8 @@ export interface Line {
   requirement: Requirement;
   target: string | null;
   targetName: string | null;
+  /** About someone who does not work there any more. */
+  gone: boolean;
   documents: CaseDocument[];
   /** Letters in which the applicant explains something on this line. */
   letters: CaseDocument[];
@@ -103,7 +107,6 @@ const plain = (text: string) =>
     .trim();
 const same = (a: string, b: string) => plain(a) === plain(b) && plain(a) !== "";
 const last = <T>(items: T[]): T | null => items[items.length - 1] ?? null;
-const stateName = (code: string) => ({ OK: "Oklahoma", TX: "Texas" })[code] ?? code;
 /** Only "Active" passes on its own. Any other word needs a person, including one we have never seen. */
 const ACTIVE = /^active$/i;
 /** Still allowed to work, with strings attached. The committee can weigh these. Anything else rules out approval. */
@@ -112,9 +115,7 @@ const LIMITED = /^(on probation|probation|restricted|conditional)$/i;
 export function evaluate(file: CaseFile, asOf: string): Evaluation {
   // A signed file always reads the way it did on the day it was signed.
   const today = file.decision?.decidedOn ?? asOf;
-  const lines = targetsFor(file).map(({ requirement, target, targetName, location }) =>
-    evaluateLine(file, requirement, target, targetName, location, today),
-  );
+  const lines = targetsFor(file, today).map((target) => evaluateLine(file, target, today));
   const findings = lines.flatMap((line) => line.findings);
 
   const barred = lines
@@ -124,8 +125,11 @@ export function evaluate(file: CaseFile, asOf: string): Evaluation {
       const notInEffect = line.findings.find((f) => f.kind === "not_in_effect");
       return notInEffect
         ? `${notInEffect.title}, according to the ${source}.`
-        : `${line.requirement.per === "owner" ? line.targetName : file.record.subject.name} is on the ${source}, confirmed by Social Security number.`;
+        : `${line.requirement.per === "owner" || line.requirement.per === "staff" ? line.targetName : file.record.subject.name} is on the ${source}, confirmed by Social Security number.`;
     });
+  // Confirmed on their own file. It counts at every place where they work, whatever anybody settles on this file.
+  const alreadyHere = new Set(lines.filter((line) => line.state === "barred").map((line) => line.target));
+  barred.push(...staffOf(file).filter((s) => s.excluded && !hasLeft(s, today) && !alreadyHere.has(s.id)).map((s) => `${s.name} is on the ${SOURCE_NAMES.oig_exclusions}, confirmed on their own file.`));
 
   const routeReasons = [
     ...(file.record.subject.kind === "organization" ? ["Facilities always go to the committee."] : []),
@@ -170,16 +174,27 @@ interface Target {
   target: string | null;
   targetName: string | null;
   location: Location | null;
+  /** They do not work there any more. */
+  gone?: boolean;
 }
 
-/** Which requirements apply, once for the subject or once for each location or owner. */
-function targetsFor(file: CaseFile): Target[] {
+/** The roster goes on changing after a file is signed, so a signed file goes by the people who worked there that day. */
+function staffOf(file: CaseFile): Staff[] {
+  const record = file.decision ? file.decision.evidence.record : file.record;
+  // Files signed before version 0.14 have no staff.
+  return record?.subject.kind === "organization" ? (record.subject.staff ?? []) : [];
+}
+
+const hasLeft = (person: Staff, today: string) => person.leftOn !== null && person.leftOn <= today;
+
+/** Which requirements apply, once for the subject or once for each location, owner or person on the roster. */
+function targetsFor(file: CaseFile, today: string): Target[] {
   const { subject, reason } = file.record;
   // Only a clear "no" on the form takes a requirement away. An answer nobody could read does not.
   const saysNo = (field: string) => onForm(file, field).some((r) => r.value.toLowerCase() === "no");
 
   const applies = (requirement: Requirement) => {
-    if (requirement.track !== subject.kind) return false;
+    if (!isFor(requirement, subject)) return false;
     if (requirement.only && requirement.only !== reason) return false;
     if (reason === "monitoring") return file.checks.some((check) => check.requirementId === requirement.id);
     if (requirement.id === "board_certification") return !saysNo("board_certified");
@@ -199,6 +214,16 @@ function targetsFor(file: CaseFile): Target[] {
       return ownersOf(file)
         .filter((o) => inScope(requirement, o.id))
         .map((owner) => ({ requirement, target: owner.id, targetName: owner.name, location: null }));
+    }
+    if (requirement.per === "staff" && subject.kind === "organization") {
+      // What was asked stays on the file after someone has left.
+      const asked = (id: string) => file.checks.some((c) => c.requirementId === requirement.id && c.target === id);
+      return staffOf(file)
+        .filter((s) => asked(s.id) || (reason !== "monitoring" && !s.own && s.leftOn === null))
+        .map((s) => {
+          const gone = hasLeft(s, today);
+          return { requirement, target: s.id, targetName: gone ? `${s.name}, who left on ${longDate(s.leftOn!)}` : s.name, location: null, gone };
+        });
     }
     return [{ requirement, target: null, targetName: null, location: null }];
   });
@@ -221,14 +246,7 @@ export function ownersOf(file: CaseFile): Owner[] {
   return [...subject.owners, ...new Map(added.map((o) => [o.id, o])).values()];
 }
 
-function evaluateLine(
-  file: CaseFile,
-  requirement: Requirement,
-  target: string | null,
-  targetName: string | null,
-  location: Location | null,
-  today: string,
-): Line {
+function evaluateLine(file: CaseFile, { requirement, target, targetName, location, gone = false }: Target, today: string): Line {
   const id = target ? `${requirement.id}:${target}` : requirement.id;
   const documents = documentsFor(file, requirement, target, location);
   const readings = documents.flatMap((doc) => latestReadings(file, doc, requirement));
@@ -292,6 +310,7 @@ function evaluateLine(
     requirement,
     target,
     targetName,
+    gone,
     documents,
     letters,
     readings,
@@ -346,7 +365,8 @@ function stateOf(line: Line, asked: boolean): LineState {
 
 function stateWithoutColleague(line: Line, asked: boolean): LineState {
   const open = line.findings.filter((f) => !f.resolution);
-  if (line.findings.some((f) => f.resolution?.outcome === "same_person")) return "barred";
+  // An excluded person rules out the place they work at for as long as they work there.
+  if (!line.gone && line.findings.some((f) => f.resolution?.outcome === "same_person")) return "barred";
   // A license that is not in effect rules out approval once a person has looked at it, whoever is deciding. If the
   // record may belong to someone else, that has to be answered first.
   if (line.findings.some((f) => f.kind === "not_in_effect" && f.resolution) && !open.some((f) => f.kind === "mismatch")) return "barred";
@@ -529,7 +549,7 @@ function checkAnswer({ file, requirement, check, before, repeat, inDoubt, value,
     add("board_action", `${requirement.title}: ${saidBefore.toLowerCase()} before`, `The ${source} said "${saidBefore}" on ${longDate(before.checkedOn)}. It has not answered since, and the checks by hand say "${answer.status}".`);
   }
   const { subject } = file.record;
-  const who = targetName && requirement.per === "owner" ? targetName : subject.name;
+  const who = targetName && (requirement.per === "owner" || requirement.per === "staff") ? targetName : subject.name;
   const unclear = (what: string) => add("unclear", `${source}: the answer is not complete`, `${what} ${next}`);
 
   if (typeof answer.found !== "boolean") {
