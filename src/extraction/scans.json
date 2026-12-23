@@ -1,0 +1,591 @@
+{
+ "fax": {
+  "first": {
+   "model": "claude-haiku-5-5",
+   "said": [
+    {
+     "field": "insured_name",
+     "label": "Named insured",
+     "quote": "Joel Marsh, NP",
+     "value": "Joel Marsh, NP",
+     "box": [
+      565,
+      438,
+      788,
+      472
+     ]
+    },
+    {
+     "field": "per_claim",
+     "label": "Each claim",
+     "quote": "$1,000,000",
+     "value": "$1,000,000",
+     "box": [
+      561,
+      736,
+      712,
+      768
+     ]
+    },
+    {
+     "field": "aggregate",
+     "label": "Annual aggregate",
+     "quote": "$3,000,000",
+     "value": "$3,000,000",
+     "box": [
+      560,
+      834,
+      711,
+      868
+     ]
+    },
+    {
+     "field": "policy_expires",
+     "label": "Policy period",
+     "quote": "07/01/2026 to 07/01/2027",
+     "value": "2027-07-01",
+     "box": [
+      562,
+      638,
+      914,
+      672
+     ]
+    }
+   ],
+   "ms": 1640,
+   "tokensIn": 3203,
+   "tokensOut": 235
+  },
+  "second": {
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "said": [
+    {
+     "field": "insured_name",
+     "label": "Named insured",
+     "quote": "Joel Marsh, NP",
+     "value": "Joel Marsh, NP",
+     "box": null
+    },
+    {
+     "field": "per_claim",
+     "label": "Each claim",
+     "quote": "$1,000,000",
+     "value": "$1,000,000",
+     "box": null
+    },
+    {
+     "field": "aggregate",
+     "label": "Annual aggregate",
+     "quote": "$3,000,000",
+     "value": "$3,000,000",
+     "box": null
+    },
+    {
+     "field": "policy_expires",
+     "label": "Policy period",
+     "quote": "07/01/2026 to 07/01/2027",
+     "value": "2027-07-01",
+     "box": null
+    }
+   ],
+   "ms": 3035,
+   "tokensIn": 2135,
+   "tokensOut": 1503
+  }
+ },
+ "photo": {
+  "first": {
+   "model": "claude-haiku-5-5",
+   "said": [
+    {
+     "field": "registration_number",
+     "label": "Registration:",
+     "quote": "OBN-DEMO-0029",
+     "value": "OBN-DEMO-0029",
+     "box": [
+      650,
+      518,
+      978,
+      558
+     ]
+    },
+    {
+     "field": "registration_expires",
+     "label": "Valid until:",
+     "quote": "October 31, 2027",
+     "value": "2027-10-31",
+     "box": [
+      657,
+      612,
+      955,
+      650
+     ]
+    }
+   ],
+   "ms": 1195,
+   "tokensIn": 3096,
+   "tokensOut": 125
+  },
+  "second": {
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "said": [
+    {
+     "field": "registration_number",
+     "label": "Registration:",
+     "quote": "OBN-DEMO-0029",
+     "value": "OBN-DEMO-0029",
+     "box": null
+    },
+    {
+     "field": "registration_expires",
+     "label": "Valid until:",
+     "quote": "October 31, 2027",
+     "value": "2027-10-31",
+     "box": null
+    }
+   ],
+   "ms": 1352,
+   "tokensIn": 2066,
+   "tokensOut": 342
+  }
+ },
+ "orders": {
+  "first": {
+   "model": "claude-haiku-5-5",
+   "said": [
+    {
+     "field": "license_number",
+     "label": "License No.",
+     "quote": "APRN-DEMO-2207",
+     "value": "APRN-DEMO-2207",
+     "box": [
+      647,
+      539,
+      953,
+      570
+     ]
+    },
+    {
+     "field": "license_state",
+     "label": "in the State of Oklahoma",
+     "quote": "(OK)",
+     "value": "OK",
+     "box": [
+      1020,
+      432,
+      1082,
+      462
+     ]
+    },
+    {
+     "field": "license_expires",
+     "label": "Expires",
+     "quote": "November 30, 2027",
+     "value": "2027-11-30",
+     "box": [
+      648,
+      674,
+      941,
+      708
+     ]
+    }
+   ],
+   "ms": 2336,
+   "tokensIn": 2446,
+   "tokensOut": 399
+  },
+  "second": {
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "said": [
+    {
+     "field": "license_number",
+     "label": "License No.",
+     "quote": "APRN-DEMO-2207",
+     "value": "APRN-DEMO-2207",
+     "box": null
+    },
+    {
+     "field": "license_state",
+     "label": "State of Oklahoma",
+     "quote": "(OK)",
+     "value": "OK",
+     "box": null
+    },
+    {
+     "field": "license_expires",
+     "label": "Expires",
+     "quote": "November 30, 2027",
+     "value": "2027-11-30",
+     "box": null
+    }
+   ],
+   "ms": 6112,
+   "tokensIn": 1578,
+   "tokensOut": 3347
+  }
+ },
+ "form": {
+  "first": {
+   "model": "claude-haiku-5-5",
+   "said": [
+    {
+     "field": "legal_name",
+     "label": "(Insert name of provider)",
+     "quote": "Redbud Trail Home Health LLC",
+     "value": "Redbud Trail Home Health LLC",
+     "box": [
+      303,
+      470,
+      842,
+      512
+     ]
+    },
+    {
+     "field": "signer",
+     "label": "Printed Name",
+     "quote": "Carol Winslow",
+     "value": "Carol Winslow",
+     "box": [
+      153,
+      1668,
+      387,
+      1712
+     ]
+    },
+    {
+     "field": "signer_title",
+     "label": "Title",
+     "quote": "Administrator",
+     "value": "Administrator",
+     "box": [
+      893,
+      1569,
+      1133,
+      1612
+     ]
+    },
+    {
+     "field": "signed_on",
+     "label": "Date",
+     "quote": "11/19/2026",
+     "value": "2026-11-19",
+     "box": [
+      890,
+      1682,
+      1111,
+      1726
+     ]
+    }
+   ],
+   "ms": 1942,
+   "tokensIn": 4362,
+   "tokensOut": 236
+  },
+  "second": {
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "said": [
+    {
+     "field": "legal_name",
+     "label": "(Insert name of provider)",
+     "quote": "Redbud Trail Home Health LLC",
+     "value": "Redbud Trail Home Health LLC",
+     "box": null
+    },
+    {
+     "field": "signer",
+     "label": "Printed Name",
+     "quote": "Carol Winslow",
+     "value": "Carol Winslow",
+     "box": null
+    },
+    {
+     "field": "signer_title",
+     "label": "Title",
+     "quote": "Administrator",
+     "value": "Administrator",
+     "box": null
+    },
+    {
+     "field": "signed_on",
+     "label": "Date",
+     "quote": "11/19/2026",
+     "value": "2026-11-19",
+     "box": null
+    }
+   ],
+   "ms": 4126,
+   "tokensIn": 3116,
+   "tokensOut": 2010
+  }
+ },
+ "missouri": {
+  "first": {
+   "model": "claude-haiku-5-5",
+   "said": [
+    {
+     "field": "holder",
+     "label": "to Dr.",
+     "quote": "Joan Mary Goebel",
+     "value": "Joan Mary Goebel",
+     "box": [
+      628,
+      655,
+      1058,
+      730
+     ]
+    },
+    {
+     "field": "license_number",
+     "label": "No.",
+     "quote": "23041",
+     "value": "23041",
+     "box": [
+      293,
+      86,
+      398,
+      116
+     ]
+    },
+    {
+     "field": "issued_on",
+     "label": "Given under the hands and Seal of The State Board of Health of Missouri, this",
+     "quote": "thirtieth day of April in the year A.D. 1945",
+     "value": "1945-04-30",
+     "box": [
+      395,
+      1155,
+      1490,
+      1195
+     ]
+    }
+   ],
+   "ms": 1947,
+   "tokensIn": 3992,
+   "tokensOut": 196
+  },
+  "second": {
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "said": [
+    {
+     "field": "holder",
+     "label": "to Dr.",
+     "quote": "Joan Mary Goebel",
+     "value": "Joan Mary Goebel",
+     "box": null
+    },
+    {
+     "field": "license_number",
+     "label": "No.",
+     "quote": "23041",
+     "value": "23041",
+     "box": null
+    },
+    {
+     "field": "license_state",
+     "label": "The State Board of Health of Missouri",
+     "quote": "Missouri",
+     "value": "MO",
+     "box": null
+    },
+    {
+     "field": "issued_on",
+     "label": "this day of in the year A.D.",
+     "quote": "thirtieth April 1945",
+     "value": "1945-04-30",
+     "box": null
+    }
+   ],
+   "ms": 4052,
+   "tokensIn": 2776,
+   "tokensOut": 2022
+  }
+ },
+ "copy": {
+  "first": {
+   "model": "claude-haiku-5-5",
+   "said": [
+    {
+     "field": "holder",
+     "label": "to Dr.",
+     "quote": "Jean Mary Goebel",
+     "value": "Jean Mary Goebel",
+     "box": [
+      615,
+      650,
+      1065,
+      705
+     ]
+    },
+    {
+     "field": "license_number",
+     "label": "No.",
+     "quote": "23691",
+     "value": "23691",
+     "box": [
+      205,
+      82,
+      400,
+      118
+     ]
+    },
+    {
+     "field": "license_state",
+     "label": "also license issued by State Board of Medical Examiners of the State of",
+     "quote": "Pennsylvania",
+     "value": "PA",
+     "box": [
+      178,
+      655,
+      465,
+      700
+     ]
+    },
+    {
+     "field": "issued_on",
+     "label": "this",
+     "quote": "thirtieth day of April in the year D. 1905",
+     "value": "1905-04-30",
+     "box": [
+      395,
+      1155,
+      1490,
+      1195
+     ]
+    }
+   ],
+   "ms": 1719,
+   "tokensIn": 3959,
+   "tokensOut": 233
+  },
+  "second": {
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "said": [
+    {
+     "field": "holder",
+     "label": "",
+     "quote": "Dr. Jean Mary Goebel",
+     "value": "Dr. Jean Mary Goebel",
+     "box": null
+    },
+    {
+     "field": "license_number",
+     "label": "No.",
+     "quote": "23691",
+     "value": "23691",
+     "box": null
+    },
+    {
+     "field": "license_state",
+     "label": "OF MISSOURI",
+     "quote": "Missouri",
+     "value": "MO",
+     "box": null
+    },
+    {
+     "field": "issued_on",
+     "label": "This",
+     "quote": "14th day of April ... 1905",
+     "value": "1905-04-14",
+     "box": null
+    }
+   ],
+   "ms": 3434,
+   "tokensIn": 2760,
+   "tokensOut": 1850
+  }
+ },
+ "ohio": {
+  "first": {
+   "model": "claude-haiku-5-5",
+   "said": [
+    {
+     "field": "holder",
+     "label": "",
+     "quote": "Arthur Kelton Lawrence",
+     "value": "Arthur Kelton Lawrence",
+     "box": [
+      527,
+      807,
+      915,
+      842
+     ]
+    },
+    {
+     "field": "school",
+     "label": "",
+     "quote": "Ohio State University",
+     "value": "Ohio State University",
+     "box": [
+      218,
+      398,
+      1210,
+      505
+     ]
+    },
+    {
+     "field": "degree",
+     "label": "the degree of",
+     "quote": "Graduate in Pharmacy",
+     "value": "Graduate in Pharmacy",
+     "box": [
+      500,
+      1005,
+      948,
+      1050
+     ]
+    },
+    {
+     "field": "issued_on",
+     "label": "Given at Columbus on the",
+     "quote": "16th day of June 1897",
+     "value": "1897-06-16",
+     "box": [
+      245,
+      1282,
+      1148,
+      1336
+     ]
+    }
+   ],
+   "ms": 2090,
+   "tokensIn": 4186,
+   "tokensOut": 236
+  },
+  "second": {
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "said": [
+    {
+     "field": "holder",
+     "label": "",
+     "quote": "Arthur Kelton Lawrence",
+     "value": "Arthur Kelton Lawrence",
+     "box": null
+    },
+    {
+     "field": "school",
+     "label": "",
+     "quote": "Ohio State University",
+     "value": "Ohio State University",
+     "box": null
+    },
+    {
+     "field": "degree",
+     "label": "the degree of",
+     "quote": "Graduate in Pharmacy",
+     "value": "Graduate in Pharmacy",
+     "box": null
+    },
+    {
+     "field": "issued_on",
+     "label": "Given at Columbus on the",
+     "quote": "16th day of June 1897",
+     "value": "1897-06-16",
+     "box": null
+    }
+   ],
+   "ms": 4197,
+   "tokensIn": 2970,
+   "tokensOut": 897
+  }
+ }
+}

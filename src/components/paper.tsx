@@ -1,8 +1,23 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { placeOf } from "@/domain/page";
 import type { CaseDocument, Reading } from "@/domain/types";
+import { pageText } from "@/extraction/page-text";
+import { scanIn } from "@/seed/scans";
+import { ScanPicture } from "./scan-picture";
 
 /** A document as it arrived, with the words behind each reading highlighted. `typed` is for one someone filled in here. */
 export function Paper({ document, readings, typed }: { document: CaseDocument; readings: Reading[]; typed: boolean }) {
+  const scan = scanIn(document.id);
+  if (scan)
+    return (
+      <ScanPicture
+        scan={scan}
+        spots={readings.flatMap(({ field, quote }) => {
+          const box = placeOf(pageText(scan.id), quote);
+          return box ? [{ field, box, look: "found" as const }] : [];
+        })}
+      />
+    );
   return (
     <div className="overflow-x-auto rounded-[3px] border border-line bg-[#fbfcfd] p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap">
       <p className="mb-3 border-b border-line pb-2 font-sans text-soft">{typed ? "Filled in and signed on this site." : "Sample. Made up for this demo."}</p>

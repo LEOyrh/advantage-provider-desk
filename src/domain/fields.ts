@@ -67,6 +67,13 @@ const FIELDS: Record<string, Field> = {
   accreditation_expires: { label: "expiry date", format: "date", about: ENDS },
   survey_date: { label: "survey date", format: "date", about: /survey completed/i },
   survey_result: { label: "survey result", format: "text" },
+  holder: { label: "name", format: "text" },
+  school: { label: "school", format: "text" },
+  degree: { label: "degree", format: "text" },
+  issued_on: { label: "day it was given", format: "date", about: /given|issued|dated|this/i },
+  signer: { label: "name of the person who signed", format: "text" },
+  signer_title: { label: "title of the person who signed", format: "text" },
+  signed_on: { label: "date next to the signature", format: "date", about: /date/i },
 };
 
 export const label = (field: string) => FIELDS[field]?.label ?? field;
@@ -81,12 +88,31 @@ export function fits(field: string, { value, quote }: Pick<Reading, "value" | "q
   const known = FIELDS[field];
   if (known === undefined) return false;
   if (!known.about) return FREE[known.format].fits(value);
-  const line = quote.replace(/\s+/g, " ");
+  const found = answersOn(field, quote);
+  return found.length === 1 && found[0] === plain(value);
+}
+
+const plain = (text: string) => text.replace(/[$,]/g, "").replace(/^(yes|no)$/i, (answer) => answer.toLowerCase());
+
+/** Every value on this line that follows the words for this field. Nothing for a field that has no such words. */
+export function answersOn(field: string, text: string): string[] {
+  const known = FIELDS[field];
+  if (!known?.about) return [];
+  const line = text.replace(/\s+/g, " ");
   const words = known.about.exec(line);
-  if (!words) return false;
-  const plain = (text: string) => text.replace(/[$,]/g, "").replace(/^(yes|no)$/i, (answer) => answer.toLowerCase());
-  const found = new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain));
-  return found.size === 1 && found.has(plain(value));
+  return words ? [...new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain))] : [];
+}
+
+/** A date or an amount says nothing without the words in front of it. A name does. */
+export const needsLabel = (field: string) => FIELDS[field]?.about !== undefined;
+
+/** The value in what someone copied from a page, in the form the rules use: "October 31, 2027" is 2027-10-31. */
+export function valueIn(field: string, written: string): string | null {
+  const known = FIELDS[field];
+  if (!known) return null;
+  if (!known.about) return FREE[known.format].fits(written) ? written.trim() : null;
+  const found = [...new Set(INTRODUCED[known.format].all(written))];
+  return found.length === 1 ? (known.format === "money" ? `$${found[0]}` : found[0]) : null;
 }
 
 /** The one test every rule goes through: the words are on the page, and the value can be used. */
