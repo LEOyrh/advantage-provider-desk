@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
-import { askSources, review } from "@/app/actions";
+import { askSources, readPapers, review } from "@/app/actions";
 import type { AuditEvent } from "@/db/load";
 import { longDate, monthName } from "@/domain/dates";
 import { LINE_STATES, OUTCOME_NAMES, lineName } from "@/domain/describe";
@@ -9,6 +9,7 @@ import { label, usable } from "@/domain/fields";
 import { SOURCE_NAMES } from "@/domain/policy";
 import type { CaseFile, Person, SourceAnswer } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
+import { unreadPapers } from "@/server/papers";
 import { REVIEWERS, putRight, waysOut } from "@/domain/remedy";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
@@ -77,6 +78,12 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
               <p className="text-soft">
                 {document.title}, received {longDate(document.receivedOn)}
               </p>
+              {works && unreadPapers(file).includes(document) && (
+                <div className="mt-3">
+                  <p className="mb-2 max-w-[62ch]">Nobody has read this yet. The AI did not answer when it arrived.</p>
+                  <ActionForm action={readPapers} fields={{ caseId }} submit="Have the AI read it" busy="Reading" />
+                </div>
+              )}
               <table className="mt-3 w-full text-left">
                 <thead className="sr-only">
                   <tr>

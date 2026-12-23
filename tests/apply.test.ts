@@ -404,7 +404,7 @@ describe("signing and after", () => {
       expect(await frame()).not.toContain("Back to your application");
     });
 
-    it("shows the applicant their own words, and no sample to send", async () => {
+    it("shows the applicant their own words, and what the plan asked for", async () => {
       await expect(actions.openFile(form({ application: caseId, as: "plan" }))).rejects.toThrow();
       const asked = form({ caseId, message: "Please send a copy of your license." });
       asked.append("line", `license:${caseId}-place`);
@@ -413,7 +413,7 @@ describe("signing and after", () => {
       const { default: Case } = await import("@/app/(desk)/cases/[id]/page");
       const html = renderToStaticMarkup(await Case({ params: Promise.resolve({ id: caseId }), searchParams: Promise.resolve({}) }));
       expect(html).toContain("Please send a copy of your license.");
-      expect(html).toContain("You will be able to send it here.");
+      expect(html).toContain("Send a good copy");
       expect(html).toContain("Filled in and signed on this site.");
       expect(html).not.toMatch(/Send the sample document|Sample\. Made up/);
     });

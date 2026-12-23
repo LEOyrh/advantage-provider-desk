@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { SourceAnswer, SourceId, Subject } from "@/domain/types";
+import { appliedHere, madeUpPaper } from "@/seed/made-up";
 import { ALL_PAPERS, CASES } from "@/seed/world";
 
 /**
@@ -116,7 +117,7 @@ function ordinaryAnswer(question: Question): SourceAnswer {
   }
   if (requirementId === "identity" || requirementId === "facility_identity") return { found: true, name: subject.name, number: subject.npi, status: "Active" };
 
-  const truth = paperFor(source, requirementId, subject.id, target)?.truth;
+  const truth = (appliedHere(subject) ? madeUpPaper(subject, requirementId, target, "right")?.paper : paperFor(source, requirementId, subject.id, target))?.truth;
   const text = (field: string) => (typeof truth?.[field] === "string" ? (truth[field] as string) : undefined);
   return {
     found: true,

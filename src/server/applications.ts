@@ -13,6 +13,7 @@ import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
 import { tidyItem, type Typed } from "@/domain/typed";
 import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain/types";
+import { newKey } from "@/seed/made-up";
 import { askRegistry, askRegistryForOrganization } from "@/sources/registry";
 import { checkPassword, emailMark, findAccount, stillSignedIn, writeEvent, type Account, type Desk } from "./accounts";
 import type { Result } from "./commands";
@@ -288,7 +289,7 @@ function subjectOf(key: string, answers: Answers): Subject {
 /** Puts a signed application on the desk: who it is about, the form, what it says, and what the registry said. */
 async function receive(tx: Db, ws: string, account: Account, { answers, registry }: Draft, typedName: string, addressMark: string | null, now: Date): Promise<string> {
   const today = dayIn(now);
-  const key = `application-${randomUUID().slice(0, 8)}`;
+  const key = newKey(randomUUID().slice(0, 8));
   const subject = subjectOf(key, answers);
   const organization = subject.kind === "organization";
   const { npi, signer } = aboutWhom(answers);
@@ -349,6 +350,8 @@ export interface SignedApplication {
   /** Whom it is about. For a clinician that is the person who signed. */
   about: string;
   organization: boolean;
+  /** Can its NPI number belong to somebody real? Then no paper is ever made up for it. */
+  real: boolean;
   typedName: string;
   statement: string;
   document: string;
@@ -373,6 +376,7 @@ export async function loadSigned(db: Db, accountId: string): Promise<SignedAppli
     hash,
     about: aboutWhom({ ...EMPTY, ...signed.answers }).name,
     organization: signed.answers.applicant === "organization",
+    real: couldBeReal(aboutWhom({ ...EMPTY, ...signed.answers }).npi),
     typedName: signed.typedName,
     statement: signed.statement,
     document: signed.document,

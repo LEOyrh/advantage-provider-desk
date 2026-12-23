@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { sendDocument, writeLetter } from "@/app/actions";
+import { couldBeReal } from "@/domain/application";
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES, REASON_NAMES, fullName } from "@/domain/describe";
 import type { Evaluation } from "@/domain/evaluate";
@@ -7,8 +8,10 @@ import { CLOCK, REQUIREMENTS } from "@/domain/policy";
 import { canExplain } from "@/domain/remedy";
 import type { CaseFile } from "@/domain/types";
 import { CASES } from "@/seed/world";
+import { papersToSend } from "@/server/papers";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
+import { PapersToSend } from "./papers";
 
 /**
  * What the applicant sees about their own file: what we need, what we have, and the decision. Reviewers' notes,
@@ -19,6 +22,9 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
   const place = (target: string | null) => subject.locations.find((l) => l.id === target)?.name;
   const open = file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id));
   const decision = file.decision;
+  const papers = owned && !decision ? papersToSend(file, state) : [];
+  const real = owned && !decision && couldBeReal(subject.npi);
+  const needed = open.length > 0 || papers.length > 0;
   return (
     <div className="max-w-3xl">
       <p className="text-soft">
@@ -49,23 +55,33 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
           </>
         ) : (
           <>
-            <h2>{open.length > 0 ? "We need something from you" : "Nothing to do right now"}</h2>
+            <h2>{needed ? "We need something from you" : "Nothing to do right now"}</h2>
             <p className="mt-2">
-              {open.length > 0
+              {needed
                 ? "Your file keeps moving while you gather these."
                 : state.stage === "ready"
                   ? "Your file is complete and waiting for a decision."
                   : "We are checking your file with licensing boards and other sources. We will write here if we need anything."}
             </p>
+            {real && (
+              <p className="mt-3 max-w-[62ch]">
+                <strong>This is as far as it goes.</strong> The NPI number on your application can belong to somebody real. This prototype takes no real papers, and makes nothing up
+                about anybody real. To see the rest, apply again with the button that fills everything in.
+              </p>
+            )}
           </>
         )}
       </section>
+
+      <PapersToSend file={file} wanted={papers} />
 
       {open.map((request) => {
         const requirement = REQUIREMENTS.find((r) => r.id === request.requirementId)!;
         const line = state.lines.find((l) => l.requirement.id === request.requirementId && l.target === request.target);
         const sample = !owned && CASES.find((c) => c.id === file.record.id)?.held.some((h) => h.requirementId === request.requirementId && h.target === request.target);
         const fields = { caseId: file.record.id, requirementId: request.requirementId, target: request.target ?? "" };
+        const explains = line !== undefined && canExplain(line);
+        if (owned && !explains && papers.some((one) => one.line === line)) return null; // it is on the list above
         return (
           <section key={request.id} className="sheet mt-4 p-6">
             <h3>
@@ -76,7 +92,7 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
             <p className="mb-4 mt-1 text-soft">Please send it by {longDate(request.dueOn)}.</p>
             {sample ? (
               <ActionForm action={sendDocument} fields={fields} submit="Send the sample document" busy="Sending" />
-            ) : line && canExplain(line) ? (
+            ) : explains ? (
               <ActionForm action={writeLetter} fields={fields} submit="Send my letter" busy="Sending">
                 <label className="block">
                   <span className="label">Your letter</span>
@@ -84,10 +100,8 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
                   <span className="text-sm text-soft">Say what happened and when. Leave out Social Security numbers.</span>
                 </label>
               </ActionForm>
-            ) : owned ? (
-              <p className="border-t border-line pt-3">You will be able to send it here. That part is being built next.</p>
             ) : (
-              <p className="border-t border-line pt-3">The demo has no sample document for this one.</p>
+              <p className="border-t border-line pt-3">{owned ? "This one cannot be sent here." : "The demo has no sample document for this one."}</p>
             )}
           </section>
         );
@@ -106,7 +120,7 @@ export function ApplicantView({ file, state, owned }: { file: CaseFile; state: E
                   <span className="text-soft"> received {longDate(document.receivedOn)}</span>
                 </summary>
                 <div className="mt-3">
-                  <Paper document={document} readings={[]} typed={owned} />
+                  <Paper document={document} readings={[]} typed={file.readings.some((r) => r.documentId === document.id && r.reader === file.record.id)} />
                 </div>
               </details>
             </li>

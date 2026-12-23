@@ -50,13 +50,14 @@ export function must<T>(value: T | null | undefined | false, message: string): a
   if (value === null || value === undefined || value === false) throw new Refused(message);
 }
 
-interface Desk {
+export interface Desk {
   tx: Db;
   ws: string;
   today: string;
   file: CaseFile;
   state: Evaluation;
-  log(action: string, summary: string, detail?: Row): Promise<void>;
+  /** `actor` is only for what the app did by itself. */
+  log(action: string, summary: string, detail?: Row, actor?: "system"): Promise<void>;
 }
 
 /** By now the change is undone, so the line about a refusal is written on its own. */
@@ -125,9 +126,9 @@ export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[
         today,
         file,
         state,
-        log: async (action, summary, detail) => {
+        log: async (action, summary, detail, actor) => {
           logged += 1;
-          await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId, summary, detail })]);
+          await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: actor ?? ctx.person.id, action, caseId, summary, detail })]);
         },
       });
       if (logged === 0) throw new Error("A change was made without a log line.");

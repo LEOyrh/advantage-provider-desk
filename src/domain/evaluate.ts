@@ -512,12 +512,13 @@ function documentsFor(file: CaseFile, requirement: Requirement, target: string |
   const candidates = file.documents.filter(
     (doc) => requirement.documents.includes(doc.kind) && (doc.target === null || doc.target === target),
   );
-  if (requirement.shape === "accreditation") return candidates;
+  const byDay = [...candidates].sort((a, b) => a.receivedOn.localeCompare(b.receivedOn));
+  // A certificate and a survey stand side by side. A newer copy replaces only its own kind.
+  if (requirement.shape === "accreditation") return requirement.documents.flatMap((kind) => byDay.filter((doc) => doc.kind === kind).slice(-1));
   const stateOf = (doc: CaseDocument) => last(file.readings.filter((r) => r.documentId === doc.id && r.field === "license_state"))?.value;
   const rank = (doc: CaseDocument) =>
     (location && requirement.id === "license" && stateOf(doc) === location.state ? 4 : 0) + (doc.target !== null ? 2 : 0);
-  const best = [...candidates].sort((a, b) => rank(a) - rank(b) || a.receivedOn.localeCompare(b.receivedOn));
-  return best.slice(-1);
+  return byDay.sort((a, b) => rank(a) - rank(b)).slice(-1);
 }
 
 /** A correction is a new row, so the last reading of a field wins. Jobs and owners repeat, so all of them count. */

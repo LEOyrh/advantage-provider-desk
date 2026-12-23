@@ -141,6 +141,6 @@ export async function openFile(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const sent = (await applications.loadSigned(db, id)).find((s) => s.caseId === form.get("application"));
   if (!sent) redirect("/apply");
-  await rememberWorkspace(sent.workspaceId, form.get("as") === "plan" ? "nora" : sent.caseId);
+  await rememberWorkspace(sent.workspaceId, form.get("as") !== "plan" ? sent.caseId : sent.organization ? "ike" : "nora");
   redirect(`/cases/${sent.caseId}`);
 }

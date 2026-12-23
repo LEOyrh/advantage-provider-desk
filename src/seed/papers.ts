@@ -29,6 +29,8 @@ const slashed = (date: string) => {
   const [y, m, d] = date.split("-");
   return d ? `${m}/${d}/${y}` : `${m}/${y}`;
 };
+/** A date in every way these papers write it. */
+export const waysToWrite = (date: string) => [spelled(date), slashed(date)];
 const dollars = (amount: number) => `$${amount.toLocaleString("en-US")}`;
 
 function paper(common: Common, kind: DocumentKind, title: string, body: string, truth: Paper["truth"]): Paper {

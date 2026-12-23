@@ -17,6 +17,7 @@ import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
 import { markRead } from "@/server/notices";
 import * as lessons from "@/server/lessons";
+import * as papers from "@/server/papers";
 import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
 import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
@@ -220,6 +221,34 @@ export async function sendDocument(_: FormState, form: FormData): Promise<FormSt
   const input = read(form, { caseId: id, requirementId: id, target: short });
   if (!input) return UNREADABLE;
   return finish(commands.sendDocument(await getSession(), input.caseId, input.requirementId, input.target || null));
+}
+
+const havePapersRead = async (session: Awaited<ReturnType<typeof getSession>>, caseId: string) => papers.readPapers(session, caseId, { openedFrom: await visitorMark() });
+
+/** For someone who applied here. The paper counts as sent whether or not the AI answers. */
+export async function sendPaper(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, requirementId: id, target: short, copy: z.enum(["right", "wrong"]) });
+  if (!input) return UNREADABLE;
+  const session = await getSession();
+  const sent = await papers.sendPaper(session, input.caseId, input.requirementId, input.target || null, input.copy);
+  if (sent.ok) await havePapersRead(session, input.caseId);
+  return finish(Promise.resolve(sent));
+}
+
+/** Everything that is still missing, in one go. */
+export async function sendAllPapers(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id });
+  if (!input) return UNREADABLE;
+  const session = await getSession();
+  const sent = await papers.sendAll(session, input.caseId);
+  if (sent.ok) await havePapersRead(session, input.caseId);
+  return finish(Promise.resolve(sent));
+}
+
+export async function readPapers(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id });
+  if (!input) return UNREADABLE;
+  return finish(havePapersRead(await getSession(), input.caseId));
 }
 
 export async function askColleague(_: FormState, form: FormData): Promise<FormState> {
