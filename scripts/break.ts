@@ -679,8 +679,8 @@ const BREAKS: Break[] = [
   ...inFile("src/domain/monitor.ts", [
     ["flag old discipline again every month", "settled.some((r) => r.approved && r.sameAs === finding.sameAs)", "false"],
     ["flag nothing in the monthly check", "hits.filter((hit) => !isKnown(hit))", "[] as Hit[]"],
-    ["add nothing to a file that is already open", "return isAwaited || (maxAgeDays", "return (maxAgeDays"],
-    ["leave a clean answer off a file that waits for one, because a name from where they work is open too", "return isAwaited || (maxAgeDays", "return isNews(check, open) || (maxAgeDays"],
+    ["add nothing to a file that is already open", "return isAwaited;", "return false;"],
+    ["leave a clean answer off a file that waits for one, because a name from where they work is open too", "return isAwaited;", "return isNews(check, open);"],
     ["forget to ask again about someone new when the list was down", "if (!line) return found.has(check);", "if (!line) return false;"],
     ["leave a clean answer about staff off a file that waits for it", "if (!line.check) return line.requirement.per === \"staff\";", "if (!line.check) return false;"],
     ["see that a license was renewed and tell nobody", "(!line.confirmed || line.requirement.per === \"staff\") && isAwaited;", "false;"],
