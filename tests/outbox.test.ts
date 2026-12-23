@@ -243,25 +243,40 @@ describe("the daily limit", () => {
     expect(await outbox(dana.id)).toMatchObject([{ gone: true, tries: 0 }, { says: "asks", sent: true }]);
   });
 
-  it("either sends one that it held back or asks for a call, and never both", async () => {
+  it.each(["has sent it", "is sending it"])("sends one that it held back or asks for a call, and never both, when someone else %s", async (when) => {
     const dana = await applicant();
     await already(LIMITS.noticeMailADay, "notice_sent");
     await sql("update credentialing.outbox set written_at = now() - interval '49 hours' where account_id = $1", [dana.id]);
     // The day is over right after the first sender has listed what waits, and a second one is faster.
-    let second: Awaited<ReturnType<typeof run>> | null = null;
+    let answer = () => {};
+    let arrived = () => {};
+    const answered = new Promise<void>((done) => (answer = done));
+    const withService = new Promise<void>((done) => (arrived = done));
+    const slow = countingMail(here.site.db, SECRET, async (email) => {
+      arrived();
+      await answered;
+      await send(email);
+    });
+    let second: ReturnType<typeof run> | null = null;
     const db: Db = {
       ...here.site.db,
       query: async (text, params) => {
         const rows = await here.site.db.query(text, params);
         if (text.includes("written_at < now() - make_interval(days") && !second) {
           await tomorrow();
-          second = await run();
+          second = deliver(here.site.db, SITE, slow);
+          await withService;
+          if (when === "has sent it") {
+            answer();
+            await second;
+          }
         }
         return rows as never;
       },
     };
     expect(await deliver(db, SITE, countingMail(here.site.db, SECRET, send))).toEqual({ sent: 0, failed: 0 });
-    expect(second).toEqual({ sent: 1, failed: 0 });
+    answer();
+    expect(await second).toEqual({ sent: 1, failed: 0 });
     expect((await loadTray(dana.as("nora"))).filter((n) => n.kind === "email_failed")).toEqual([]);
   });
 
