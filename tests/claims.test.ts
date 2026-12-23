@@ -406,6 +406,8 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     expect((await loadAudit(db, ws, AMADI, 5)).map((e) => e.summary).join()).toContain("Somebody has to decide about their place in the network.");
     expect(await sign("osei", AMADI, vote)).toMatchObject({ ok: false });
     ok(await cmd.runMonthly(as("ruth", LATER)));
+    const found = (await loadAudit(db, ws, AMADI)).filter((e) => e.action === "found");
+    expect(found.map((e) => e.at.slice(0, 10)), "nobody is told again what the file is about").toEqual([DEMO_DATE]);
     expect(await about("Peter Amadi"), "a clean answer alone ends nothing").toEqual({ okmulgee: ["do_not_pay", "2021-04-20", false, "waiting"] });
     await review(AMADI, LATER);
     ok(await sign("osei", AMADI, vote, LATER));
