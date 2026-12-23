@@ -27,10 +27,16 @@ vi.mock("next/headers", () => ({
     set: (name: string, value: string) => browser.cookies.set(name, value),
   }),
 }));
+/** Next.js fetches one of these ahead of time, so the test has to tell it from a plain link. */
+vi.mock("next/link", async () => {
+  const { createElement } = await import("react");
+  return { default: (props: object) => createElement("a", { "data-ahead": "yes", ...props }) };
+});
 vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
 
 const { actAs, openDemo } = await import("@/app/actions");
-const { GET } = await import("@/app/(desk)/log/download/route");
+const { GET, HEAD } = await import("@/app/(desk)/log/download/route");
+const { LIMITS } = await import("@/server/workspace");
 
 let db: Db;
 beforeAll(async () => {
@@ -43,12 +49,21 @@ beforeEach(async () => {
   await expect(openDemo()).rejects.toThrow("went to /queue");
 });
 
+const form = (fields: Record<string, string>) => {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  return data;
+};
+const get = (search = "", headers: Record<string, string> = {}) => GET(new Request(`https://desk.example/log/download${search}`, { headers }));
+const manyLooks = (count: number) =>
+  db.query(`insert into credentialing.access_event (workspace_id, at, person_id, role, what, summary) select $1::uuid, '2026-12-28T15:00:00Z', 'nora', 'coordinator', 'opened', 'Look ' || n from generate_series(1, $2::int) n`, [browser.cookies.get("desk_workspace"), count]);
 const be = (person: string) => void browser.cookies.set("desk_person", person);
 const PAGES = {
   log: () => import("@/app/(desk)/log/page"),
   alerts: () => import("@/app/(desk)/alerts/page"),
   "case": () => import("@/app/(desk)/cases/[id]/page"),
   profile: () => import("@/app/(desk)/network/[id]/page"),
+  queue: () => import("@/app/(desk)/queue/page"),
 };
 const page = async (name: keyof typeof PAGES, params: Record<string, string> = {}, search: Record<string, string> = {}) => {
   const Page = (await PAGES[name]()).default as (props: object) => Promise<ReactNode>;
@@ -68,10 +83,29 @@ describe("looking", () => {
     expect((await lines()).map((l) => [l.who, l.what, l.file])).toEqual([["nora", "opened", "marsh"], ["marsh", "opened", "marsh"]]);
   });
 
-  it("at a profile is a line", async () => {
+  it("at a profile is a line, with the file it belongs to", async () => {
     be("ruth");
-    await page("profile", { id: "lindqvist" });
-    expect(await lines()).toMatchObject([{ who: "ruth", what: "opened", file: null, summary: "Opened the profile of Grace Lindqvist." }]);
+    await page("profile", { id: "marsh" });
+    expect(await lines()).toEqual([{ who: "ruth", what: "opened", file: "marsh", summary: expect.stringMatching(/^Opened the profile of Joel Marsh, NPI \d{10}\.$/) }]);
+    expect(await page("log", {}, { file: "marsh", kind: "opened" })).toContain("Opened the profile of Joel Marsh");
+  });
+
+  it.each([
+    ["tessa", "case", { id: "marsh" }, "/invitations", "marsh", "Tried to open a file that is not theirs."],
+    ["tessa", "profile", { id: "marsh" }, "/invitations", null, "Tried to open a profile. Their role cannot."],
+    ["tessa", "log", {}, "/invitations", null, "Tried to open the log. Their role cannot."],
+    ["marsh", "profile", { id: "arden" }, "/cases/marsh", null, "Tried to open a profile. Their role cannot."],
+    ["marsh", "log", {}, "/cases/marsh", null, "Tried to open the log. Their role cannot."],
+  ] as const)("is refused to %s for a %s, and a line", async (who, name, params, to, file, summary) => {
+    be(who);
+    await expect(page(name, params)).rejects.toThrow(`went to ${to}`);
+    expect(await lines()).toEqual([{ who, what: "refused", file, summary }]);
+  });
+
+  it("is no refusal when someone is only shown the way", async () => {
+    be("marsh");
+    await expect(page("queue")).rejects.toThrow("went to /cases/marsh");
+    expect(await lines()).toEqual([]);
   });
 
   it("at somebody else's file is refused, and a line", async () => {
@@ -80,11 +114,20 @@ describe("looking", () => {
     expect(await lines()).toMatchObject([{ who: "marsh", what: "refused", file: "arden" }]);
   });
 
-  it("shows nothing when it cannot be written down", async () => {
-    be("nora");
-    await db.script("alter table credentialing.access_event add constraint broken check (what <> 'opened') not valid");
-    await expect(page("case", { id: "marsh" })).rejects.toThrow("broken");
-    await db.script("alter table credentialing.access_event drop constraint broken");
+  it.each([
+    ["a file", "nora", () => page("case", { id: "marsh" })],
+    ["a profile", "nora", () => page("profile", { id: "marsh" })],
+    ["a copy of the log", "ruth", () => get()],
+    ["the desk as someone else", "nora", () => actAs(form({ person: "ruth" }))],
+  ] as const)("does not give anyone %s when it cannot be written down", async (_, who, look) => {
+    be(who);
+    await db.script("alter table credentialing.access_event add constraint broken check (false) not valid");
+    try {
+      await expect(look()).rejects.toThrow("broken");
+    } finally {
+      await db.script("alter table credentialing.access_event drop constraint broken");
+    }
+    expect(browser.cookies.get("desk_person")).toBe(who);
   });
 
   it("does not make a line for a file that is not there", async () => {
@@ -96,14 +139,18 @@ describe("looking", () => {
 
 it("writes down who acted as whom, and nothing for staying the same", async () => {
   be("nora");
-  const form = (person: string) => {
-    const data = new FormData();
-    data.set("person", person);
-    return data;
-  };
-  await expect(actAs(form("nora"))).rejects.toThrow("went to");
-  await expect(actAs(form("ruth"))).rejects.toThrow("went to");
-  expect(await lines()).toEqual([{ who: "nora", what: "acted_as", file: null, summary: "Went on as Ruth Adair." }]);
+  await expect(actAs(form({ person: "nora" }))).rejects.toThrow("went to");
+  await expect(actAs(form({ person: "ruth" }))).rejects.toThrow("went to");
+  await expect(openDemo(form({ as: "recruiter" }))).rejects.toThrow("went to /invitations");
+  const [recruiter] = await db.query<{ name: string }>("select name from credentialing.person where workspace_id = $1 and id = 'tessa'", [browser.cookies.get("desk_workspace")]);
+  expect(await lines()).toEqual([{ who: "nora", what: "acted_as", file: null, summary: "Went on as Ruth Adair." }, { who: "ruth", what: "acted_as", file: null, summary: `Went on as ${recruiter.name}.` }]);
+});
+
+it("writes nothing for someone who comes in as the recruiter, because they were nobody before", async () => {
+  browser.cookies.clear();
+  await expect(openDemo(form({ as: "recruiter" }))).rejects.toThrow("went to /invitations");
+  expect(browser.cookies.get("desk_person")).toBe("tessa");
+  expect(await lines()).toEqual([]);
 });
 
 describe("the log page", () => {
@@ -113,7 +160,8 @@ describe("the log page", () => {
     be("ruth");
     const html = await page("log");
     expect(html).toContain("Opened the file.");
-    expect(html).toContain("Download as a spreadsheet");
+    expect(html).toMatch(/<a href="\/log\/download[^>]+>Download as a spreadsheet/); // and not one that Next.js fetches ahead of time
+    expect(html).toContain('data-ahead="yes"');
     const narrowed = await page("log", {}, { who: "nora", kind: "opened" });
     expect(narrowed).toContain('href="/log/download?who=nora&kind=opened"');
     expect(narrowed).not.toContain("Asked 9");
@@ -127,22 +175,60 @@ describe("the log page", () => {
     const html = await page("log", {}, { kind: "opened" });
     expect(html).not.toContain("Opened the file.");
     expect(html).not.toContain("Download as a spreadsheet");
-    expect(html).toContain("Compliance also sees who opened which file.");
+    expect(html).toContain("Compliance also sees who opened which file, who was refused,");
+  });
+
+  it("says when a desk has no room for more looks", async () => {
+    be("ruth");
+    await manyLooks(LIMITS.looks - 1);
+    expect(await page("log")).not.toContain("Newer looks are missing.");
+    await manyLooks(1);
+    expect(await page("log")).toContain("Newer looks are missing.");
+    be("nora");
+    expect(await page("log")).not.toContain("Newer looks are missing.");
+  });
+
+  it("shows who is an applicant, because they chose their own name", async () => {
+    be("marsh");
+    await page("case", { id: "marsh" });
+    be("ruth");
+    expect(await page("log", {}, { kind: "opened" })).toContain("Joel Marsh, applicant");
   });
 });
 
 describe("the download", () => {
-  const get = (search = "") => GET(new Request(`https://desk.example/log/download${search}`));
-
   it("holds what the page shows, and the line about itself", async () => {
     be("ruth");
     const answer = await get();
     expect(answer.headers.get("content-disposition")).toBe('attachment; filename="log-2026-12-28.csv"');
     expect(answer.headers.get("cache-control")).toBe("private, no-store");
-    const text = await answer.text();
-    expect(text).toContain('"Ruth Adair","downloaded","","Downloaded the log."');
+    const bytes = new Uint8Array(await answer.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // or Excel spoils every accent
+    const text = new TextDecoder().decode(bytes);
+    expect(text).toContain('"Ruth Adair","Compliance","downloaded","","Downloaded the log."');
     expect(text).toContain('"Joel Marsh"');
-    expect((await (await get("?kind=downloaded")).text()).trim().split("\r\n")).toHaveLength(2);
+    expect((await (await get("?kind=downloaded")).text()).trim().split("\r\n")).toHaveLength(3); // the head, and a line for each copy
+  });
+
+  it("says when it is only a part", async () => {
+    be("ruth");
+    const answer = await get("?file=marsh");
+    expect(answer.headers.get("content-disposition")).toBe('attachment; filename="log-2026-12-28-part.csv"');
+    expect(await lines()).toEqual([{ who: "ruth", what: "downloaded", file: "marsh", summary: "Downloaded part of the log." }]);
+  });
+
+  it("has every line, also when the page does not show them all", async () => {
+    be("ruth");
+    await manyLooks(450);
+    expect((await (await get("?who=nora&kind=opened")).text()).trim().split("\r\n")).toHaveLength(451);
+  });
+
+  it("does not start from another site, and not without giving a copy", async () => {
+    be("ruth");
+    for (const from of ["cross-site", "same-site"]) expect((await get("", { "sec-fetch-site": from })).status).toBe(403);
+    expect(HEAD().status).toBe(405);
+    expect(await lines()).toEqual([]);
+    for (const from of ["same-origin", "none"]) expect((await get("", { "sec-fetch-site": from })).status).toBe(200);
   });
 
   it("is closed to everyone else, and trying is a line", async () => {
@@ -162,7 +248,9 @@ describe("the alerts", () => {
     const html = await page("alerts");
     expect(html).toContain("This page is a mock-up.");
     expect(html.indexOf("This page is a mock-up.")).toBeLessThan(html.indexOf("Waiting for someone"));
+    expect(html).toContain("Every alert on it is made up, and nothing is watching yet. What you write here is not saved.");
     expect(html).toContain("Ten wrong passwords on one account in 15 minutes");
+    expect(html.split(">Made up</p>")).toHaveLength(html.split("<h3>").length); // on each of them, for whoever sees only one
   });
 
   it("are for staff", async () => {

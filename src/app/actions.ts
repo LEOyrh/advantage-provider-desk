@@ -11,7 +11,6 @@ import { deliverSoon, siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
 import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
-import { noteLook } from "@/server/access";
 import { markRead } from "@/server/notices";
 import { findSamples, findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
@@ -51,6 +50,7 @@ async function finish(work: Promise<Result>): Promise<Result> {
 
 /** Opens the sample files: the ones this browser had before, or a fresh copy. */
 export async function openDemo(form?: FormData): Promise<void> {
+  const recruits = form?.get("as") === "recruiter";
   const session = await findSession();
   if (!session || session.owned) {
     const db = await getDb();
@@ -60,11 +60,9 @@ export async function openDemo(form?: FormData): Promise<void> {
       if (!(await workspaces.hasRoom(db, from))) redirect("/?busy=1");
       samples = await workspaces.createWorkspace(db, from);
     }
-    await rememberWorkspace(samples);
-  }
-  if (form?.get("as") !== "recruiter") redirect("/queue");
-  await rememberPerson(RECRUITER);
-  redirect("/invitations");
+    await rememberWorkspace(samples, recruits ? RECRUITER : undefined);
+  } else if (recruits) await rememberPerson(RECRUITER);
+  redirect(recruits ? "/invitations" : "/queue");
 }
 
 /** Never for a desk that belongs to an account: what someone signed is not a sample to throw away. */
@@ -80,7 +78,6 @@ export async function actAs(form: FormData): Promise<void> {
   const session = await getSession();
   const person = session.people.find((p) => p.id === form.get("person"));
   if (!person) return;
-  if (person.id !== session.person.id) await noteLook(session, "acted_as", null, `Went on as ${person.name}.`);
   await rememberPerson(person.id);
   if (person.role === "applicant") redirect(`/cases/${person.caseId}`);
   if (person.role === "recruiter") redirect("/invitations");

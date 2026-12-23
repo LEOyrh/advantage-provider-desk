@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage({ params }: PageProps<"/network/[id]">) {
   const { id } = await params;
-  const session = await getStaffSession();
+  const session = await getStaffSession("open a profile");
   const { db, workspaceId, now } = session;
   const [subjects, memberships, allFiles, runs] = await Promise.all([
     loadSubjects(db, workspaceId),
@@ -23,9 +23,9 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   ]);
   const subject = subjects.get(id);
   if (!subject) notFound();
-  await noteLook(session, "opened", null, `Opened the profile of ${subject.name}.`);
   const membership = memberships.find((m) => m.providerId === id);
   const files = allFiles.filter((f) => f.record.subject.id === id);
+  await noteLook(session, "opened", files.at(-1)?.record.id ?? null, `Opened the profile of ${subject.name}, NPI ${subject.npi}.`);
   const watched = runs.flatMap((run) => run.results.filter((r) => r.providerId === id).map((r) => ({ ...r, ranOn: run.ranOn })));
 
   const facts: [string, string][] = [

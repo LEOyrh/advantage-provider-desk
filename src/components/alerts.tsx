@@ -61,6 +61,7 @@ export function Alerts({ alerts, me, now }: { alerts: SampleAlert[]; me: string;
 
 const What = ({ alert }: { alert: SampleAlert }) => (
   <>
+    <p className="mb-1 w-fit bg-marker px-1.5 text-sm">Made up</p>
     <h3>{alert.what}</h3>
     <p className="mt-1">{alert.detail}</p>
     <p className="mt-1 text-sm text-soft">

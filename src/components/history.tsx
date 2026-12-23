@@ -8,7 +8,11 @@ export const when = (at: string) =>
 
 /** The log, newest first: when, who, and what they did in plain words. */
 export function History({ events, people, files }: { events: (Omit<AuditEvent, "seq" | "action" | "detail"> & { seq: number | string })[]; people: Person[]; files?: Map<string, string> }) {
-  const name = (id: string) => (id === "system" ? "The system" : (people.find((p) => p.id === id)?.name ?? id));
+  /** Applicants choose their own name, and it can be the name of someone at the plan. */
+  const name = (id: string) => {
+    const person = people.find((p) => p.id === id);
+    return id === "system" ? "The system" : person?.role === "applicant" ? `${person.name}, applicant` : (person?.name ?? id);
+  };
   return (
     <ol className="mt-3 max-w-5xl border-t border-line">
       {events.map((e) => (

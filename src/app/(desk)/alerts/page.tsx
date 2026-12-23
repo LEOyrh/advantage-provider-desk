@@ -6,7 +6,7 @@ import { ALERTS, RULES } from "@/seed/alerts";
 import { DEMO_DATE } from "@/seed/world";
 import { getStaffSession } from "@/server/session";
 
-export const metadata: Metadata = { title: "Alerts" };
+export const metadata: Metadata = { title: "Alerts (mock-up)" };
 
 export default async function AlertsPage() {
   const { person } = await getStaffSession();
@@ -14,7 +14,7 @@ export default async function AlertsPage() {
     <>
       <h1>Alerts</h1>
       <p className="mt-4 max-w-[66ch] bg-marker p-4">
-        <strong>This page is a mock-up.</strong> Every alert on it is made up, and nothing is watching yet. What you write here is not saved. The <Link href="/log">log</Link> is real.{" "}
+        <strong>This page is a mock-up.</strong> Every alert on it is made up, and nothing is watching yet. What you write here is not saved. The <Link href="/log">log</Link> works.{" "}
         <Link href="/docs/version-2/design#logging-and-alerts">The plan for alerts</Link>.
       </p>
       <div className="grid items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -22,7 +22,7 @@ export default async function AlertsPage() {
           <Alerts alerts={ALERTS} me={person.name} now={`${DEMO_DATE}T15:00:00Z`} />
         </div>
         <aside className="mt-8">
-          <h2>What raises an alert</h2>
+          <h2>What would raise an alert</h2>
           <dl className="mt-3 border-t border-line">
             {RULES.map((rule) => (
               <div key={rule.when} className="border-b border-line py-2">

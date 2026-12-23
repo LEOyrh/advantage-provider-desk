@@ -22,16 +22,16 @@ import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
 import { noteLook } from "@/server/access";
 import { loadToldAbout } from "@/server/notices";
-import { getFileSession } from "@/server/session";
+import { getSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "File" };
 
 export default async function CasePage({ params, searchParams }: PageProps<"/cases/[id]">) {
-  const [{ id }, query, session] = await Promise.all([params, searchParams, getFileSession()]);
+  const [{ id }, query, session] = await Promise.all([params, searchParams, getSession()]);
   const { db, workspaceId, person, people, now, owned } = session;
-  if (person.role === "applicant" && person.caseId !== id) {
+  if (person.role === "recruiter" || (person.role === "applicant" && person.caseId !== id)) {
     await noteLook(session, "refused", id, "Tried to open a file that is not theirs.");
-    redirect(`/cases/${person.caseId}`);
+    redirect(person.role === "recruiter" ? "/invitations" : `/cases/${person.caseId}`);
   }
 
   const [file] = await loadFiles(db, workspaceId, id);

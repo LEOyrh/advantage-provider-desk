@@ -7,6 +7,7 @@ import { getDb, type Db } from "@/db/client";
 import { loadPeople } from "@/db/load";
 import type { Person } from "@/domain/types";
 import type { Context } from "./commands";
+import { noteLook } from "./access";
 import { currentAccount } from "./desk";
 import { dayIn } from "@/domain/dates";
 import { findByCode, mayInvite, type Letter } from "./invitations";
@@ -53,18 +54,16 @@ export async function getSession(): Promise<Session> {
   return (await findSession()) ?? redirect("/");
 }
 
-/** A file. Whoever recruits has no part in one, and is sent back to the invitations. */
-export async function getFileSession(): Promise<Session> {
+/**
+ * Staff pages. Whoever recruits is sent back to the invitations, and an applicant to their own file. A page about one
+ * person, or about the log, says what they `tried`, and that is a line in the log.
+ */
+export async function getStaffSession(tried?: string): Promise<Session> {
   const session = await getSession();
-  if (session.person.role === "recruiter") redirect("/invitations");
-  return session;
-}
-
-/** Staff pages. An applicant is sent to their own file. */
-export async function getStaffSession(): Promise<Session> {
-  const session = await getFileSession();
-  if (session.person.role === "applicant") redirect(`/cases/${session.person.caseId}`);
-  return session;
+  const { role, caseId } = session.person;
+  if (role !== "recruiter" && role !== "applicant") return session;
+  if (tried) await noteLook(session, "refused", null, `Tried to ${tried}. Their role cannot.`);
+  redirect(role === "recruiter" ? "/invitations" : `/cases/${caseId}`);
 }
 
 /** The invitations, for the roles that may invite. */
@@ -80,12 +79,19 @@ export async function findSamples(db: Db): Promise<string | null> {
   return found && found.accountId === null ? found.id : null;
 }
 
-export async function rememberWorkspace(id: string) {
+/** Every way to go on as somebody else on a desk comes through here. */
+async function noteSwitch(session: Session, to: string) {
+  const person = session.people.find((p) => p.id === to);
+  if (person && person.id !== session.person.id) await noteLook(session, "acted_as", null, `Went on as ${person.name}.`);
+}
+
+export async function rememberWorkspace(id: string, person = "nora") {
   const jar = await cookies();
   const before = await findSession();
   if (before && !before.owned && before.workspaceId !== id) jar.set(SAMPLES, before.workspaceId, options);
+  if (before?.workspaceId === id) await noteSwitch(before, person);
   jar.set(WORKSPACE, id, options);
-  jar.set(ACTING_AS, "nora", options);
+  jar.set(ACTING_AS, person, options);
 }
 
 /** The link someone came with, kept while they make an account and open the email. */
@@ -106,5 +112,7 @@ export async function currentInvitation(): Promise<{ code: string; letter: Lette
 }
 
 export async function rememberPerson(id: string) {
+  const session = await findSession();
+  if (session) await noteSwitch(session, id);
   (await cookies()).set(ACTING_AS, id, options);
 }

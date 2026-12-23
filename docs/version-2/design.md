@@ -143,7 +143,7 @@ Three things are still open:
 
 ## Logging and alerts
 
-> Alerts are a mock-up for now: open **Alerts** in the bar on top. It shows the page with made-up alerts, and nothing watches for them yet. The log is real.
+> Alerts are a mock-up for now: open **Alerts (mock-up)** in the bar on top. It shows the page with made-up alerts, and nothing watches for them yet. The log works.
 
 Two logs, because two people read them.
 

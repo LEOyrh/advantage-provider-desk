@@ -10,11 +10,15 @@ December 22, 2026
 
 - [Who looked](architecture/security.md#the-log). The log now has a line when someone opens a file or a profile, is refused, acts as someone else, or downloads the log. Before, it had changes and Data Bank results only.
 - Compliance can narrow the log down by person, file and kind, and download it as a spreadsheet.
-- **Alerts**, as a mock-up. The page shows made-up alerts and what somebody did about them. Nothing watches for them yet, and it says so at the top.
+- **Alerts**, as a mock-up. The page shows made-up alerts and what somebody did about them. Nothing watches for them yet, and it says so at the top and on each alert.
 
 **Changed**
 
 - A file does not open if the look cannot be written down.
+
+**Found before the release**
+
+A reviewer attacked the log. Nobody could see what is closed to them, but the log had gaps. Someone sent away from a page left no line, and neither did some ways to act as someone else. Three refusals on one file in ten minutes were one line that did not say what was tried. All of it is fixed. Fourteen safeguards had no test, and now they do.
 
 ## 0.8.0
 
