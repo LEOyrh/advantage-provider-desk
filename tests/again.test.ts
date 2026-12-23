@@ -12,7 +12,7 @@ import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { DECLARED, DECLARED_BY_ORGANIZATION } from "@/domain/policy";
 import { storyOf } from "@/domain/remedy";
 import { BEFORE, profileOf } from "@/domain/review";
-import type { CaseFile } from "@/domain/types";
+import type { CaseFile, Organization, SourceCheck } from "@/domain/types";
 import { applyAgain, confirmPassword, formOn, otherFiles, whyNotAgain, type OtherFile } from "@/server/again";
 import { addTo, fillInSample } from "@/server/applications";
 import { stillWrong } from "@/server/carry";
@@ -142,6 +142,7 @@ describe.each(["person", "organization"] as const)("a %s who was declined", (whi
     // Every question has one answer, and it is the one from today.
     const said = file.readings.filter((r) => r.documentId === form.id);
     expect(said.every((r) => r.grounded)).toBe(true);
+    expect(said.every((r) => r.reader === id), "typed by them, also what was only asked the first time").toBe(true);
     expect(said.filter((r) => isAsked(r.field) && r.field !== "owner").map((r) => [r.field, r.readBy, r.reader])).toEqual([...new Set(said.filter((r) => isAsked(r.field) && r.field !== "owner").map((r) => r.field))].map((field) => [field, "person", id]));
     // Somebody has to look at what is new, and say what was done about it.
     expect((await at.lines(id)).flatMap((line) => line.findings).filter((f) => f.kind === "changed")).toMatchObject([{ detail: expect.stringContaining("I have a letter from my last employer now."), settledBy: ["explained", "for_committee"] }]);
@@ -292,8 +293,8 @@ describe("what was wrong on the file before", () => {
       [ws, caseId, requirement, target, source, JSON.stringify(answer), day],
     );
   const one = (at: ReturnType<typeof desk>, id: string, lineId: string) => at.load(id).then((file) => evaluate(file, TODAY).lines.find((line) => line.id === lineId)!);
-  /** Suspended by the board, and somebody on the exclusion list has the same name. Nobody has compared the numbers. */
-  const refused = async () => {
+  /** Suspended by the board, and somebody on the exclusion list has the same name. Nobody has compared the numbers, or a coordinator has and it is somebody else. */
+  const refused = async (compared = false) => {
     const dana = await applicant();
     const { caseId, workspaceId } = dana;
     const at = desk(workspaceId);
@@ -303,6 +304,10 @@ describe("what was wrong on the file before", () => {
     await said(workspaceId, caseId, "exclusion", null, "oig_exclusions", { found: true, matches: [{ name: "Robin Ashby", text: "Tulsa, a physician.", since: "2021-04-20" }] }, TODAY);
     const f = (await one(at, caseId, `license:${place(caseId)}`)).findings.find((x) => x.kind === "not_in_effect")!;
     ok(await cmd.settleFinding(await at.as("nora"), caseId, { findingId: f.id, fingerprint: f.fingerprint, outcome: "for_committee", reason: "For them to weigh.", identityCheck: "" }));
+    if (compared) {
+      const [name] = (await one(at, caseId, "exclusion")).findings;
+      ok(await cmd.settleFinding(await at.as("nora"), caseId, { findingId: name.id, fingerprint: name.fingerprint, outcome: "not_the_same_person", reason: "Another year of birth.", identityCheck: "Compared the Social Security number online." }));
+    }
     ok(await at.decide(caseId, { ...DECLINE, grounds: "license", reason: "The board has suspended the license." }));
     const signer = async () => {
       const entered = await confirmPassword(dana.desk(), PASSWORD);
@@ -357,6 +362,31 @@ describe("what was wrong on the file before", () => {
     const yes = { ...files[0], decision: { ...files[0].decision!, outcome: "approved" as const, decidedOn: "2027-01-05" } };
     expect(stillWrong([...files, yes], "x")).toEqual([]);
     expect(stillWrong([...files, { ...yes, decision: { ...yes.decision, decidedOn: "2026-12-01" } }], "x").length).toBe(copies.length);
+  });
+
+  it("does not count a day on which nobody answered", async () => {
+    const { at, caseId } = await refused();
+    const file = await at.load(caseId);
+    const silent = file.checks.map((c) => ({ ...c, id: `${c.id}-before`, outcome: "down" as const, answer: null, checkedOn: "2026-12-20" }));
+    const taken = stillWrong([{ ...file, checks: [...silent, ...file.checks] }], "x");
+    expect(taken.map((c) => c.copyOf).sort()).toEqual(file.checks.map((c) => c.id).sort());
+  });
+
+  it("stays behind when a person has found out that it means somebody else", async () => {
+    const { at, again, caseId } = await refused(true);
+    expect((await at.load(await again(caseId))).checks.map((c) => c.requirementId)).toEqual(["license"]);
+  });
+
+  it("is over for somebody who does not work at the place any more", async () => {
+    const [file] = await loadFiles(here.site.db, await createWorkspace(here.site.db, null), "persimmon");
+    const about = (change: Partial<SourceCheck>) => {
+      const subject = file.record.subject as Organization;
+      const staff = subject.staff.map((s) => (s.name === "Leon Mabry" ? { ...s, leftOn: "2026-12-20" } : s));
+      const checks = file.checks.map((c) => (c.requirementId === "staff_exclusion" ? { ...c, ...change } : c));
+      return evaluate({ ...file, checks, record: { ...file.record, subject: { ...subject, staff } } }, TODAY).lines.filter((line) => line.targetName?.startsWith("Leon Mabry"));
+    };
+    expect(about({}), "asked on this file, so it stays on it").toHaveLength(1);
+    expect(about({ copyOf: "an earlier one" })).toEqual([]);
   });
 
   it("is told on the line and in the log", async () => {

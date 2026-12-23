@@ -78,15 +78,16 @@ npm run build
 npm run walk
 ```
 
-The other tests ask whether the rules are right. This one asks whether somebody can get there. It opens the finished site in Chrome, once as wide as a screen and once as narrow as a phone, and goes five ways:
+The other tests ask whether the rules are right. This one asks whether somebody can get there. It opens the finished site in Chrome, once as wide as a screen and once as narrow as a phone, and goes six ways:
 
 - every page, for staff and for visitors
 - a doctor who applies, sends one paper with a mistake and good copies of the rest, and then the plan, which asks every source
 - a hospital, the same way
 - a file that ends with a no, and the same person applying again
+- a hospital that is turned down, and applies again with a new owner
 - a full review, from the monthly check that opens it to three more years
 
-A walk fails if it does not get to the end, if a page is wider than the screen, or if the browser reports an error. [The script](../../scripts/walk.ts) uses the Chrome that is installed and needs nothing else. There is no key for the AI in this run, so it also shows that papers still arrive when no AI answers.
+A walk fails if it does not get to the end, if a page is wider than the screen, or if the browser reports an error. [The script](../../scripts/walk.ts) uses the Chrome that is installed and needs nothing else. No real AI is asked in this run. [A stand-in](../../scripts/stand-in.ts) answers in its place, so a walk costs nothing and goes the same way every time.
 
 ## Scoring the AI
 

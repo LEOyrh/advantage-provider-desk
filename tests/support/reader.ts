@@ -15,6 +15,7 @@ const LOOKS: Partial<Record<DocumentKind, Record<string, RegExp>>> = {
   medicare_agreement: { ccn: /\(CCN\): (.+)/ },
   accreditation: { accreditor: /^(.+)\n/, accreditation_expires: /Accredited through (\w+ \d+, \d{4})/ },
 };
+export const READS = Object.keys(LOOKS) as DocumentKind[];
 const asDate = (text: string) => {
   const spoken = new Date(`${text} UTC`);
   return /^(\w+ \d+, \d{4}|\d\d\/\d\d\/\d{4})$/.test(text) ? spoken.toISOString().slice(0, 10) : text;

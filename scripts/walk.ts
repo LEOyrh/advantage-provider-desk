@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import { SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS } from "../src/domain/application";
 import { openBrowser, wait, type Browser } from "./browser";
+import { startStandIn } from "./stand-in";
 
 /**
  * Uses the finished site the way people do, in a real browser, on a screen and on a phone. The other tests ask whether
@@ -10,9 +11,12 @@ import { openBrowser, wait, type Browser } from "./browser";
  *
  *   npm run walk                          starts the built site itself
  *   npm run walk -- http://localhost:3000 uses one that is running
+ *   npm run walk -- http://localhost:3000 hospital   only the walks with that word
  */
 
 const PORT = 3210;
+/** Where the stand-in for the AI listens. A site that is running already needs the two settings it prints. */
+const AI_PORT = 3211;
 const SIZES = [
   { name: "screen", width: 1360 },
   { name: "phone", width: 390 },
@@ -262,9 +266,9 @@ WALKS["a full review, from the monthly check to three more years"] = async (walk
   await fits(walk);
 };
 
-async function startSite(): Promise<{ base: string; stop: () => void }> {
+async function startSite(ai: Record<string, string>): Promise<{ base: string; stop: () => void }> {
   const base = `http://localhost:${PORT}`;
-  const site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env: { ...process.env, SITE_URL: base }, stdio: ["ignore", "ignore", "inherit"] });
+  const site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env: { ...process.env, ...ai, SITE_URL: base }, stdio: ["ignore", "ignore", "inherit"] });
   for (let i = 0; i < 100; i++) {
     if (await fetch(base).then((answer) => answer.ok, () => false)) return { base, stop: () => site.kill() };
     await wait(300);
@@ -274,12 +278,15 @@ async function startSite(): Promise<{ base: string; stop: () => void }> {
 }
 
 async function main() {
-  const given = process.argv[2];
-  const { base, stop } = given ? { base: given, stop: () => {} } : await startSite();
+  const [, , given, only = ""] = process.argv;
+  const walks = Object.entries(WALKS).filter(([name]) => name.includes(only));
+  const ai = await startStandIn(AI_PORT);
+  if (given) console.log(`Papers are read when the site runs with ${Object.entries(ai.env).map(([name, value]) => `${name}=${value}`).join(" ")}`);
+  const { base, stop } = given ? { base: given, stop: () => {} } : await startSite(ai.env);
   let failed = 0;
   try {
     for (const { name: size, width } of SIZES) {
-      for (const [name, walk] of Object.entries(WALKS)) {
+      for (const [name, walk] of walks) {
         const b = await openBrowser(width);
         const began = Date.now();
         const problems: string[] = [];
@@ -297,8 +304,9 @@ async function main() {
     }
   } finally {
     stop();
+    ai.stop();
   }
-  if (failed) throw new Error(`${failed} of ${SIZES.length * Object.keys(WALKS).length} walks did not get to the end.`);
+  if (failed) throw new Error(`${failed} of ${SIZES.length * walks.length} walks did not get to the end.`);
 }
 
 main().catch((error) => {

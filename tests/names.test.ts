@@ -18,6 +18,9 @@ describe("a name", () => {
     for (const [one, other] of [["José Núñez", "jose nunez"], ["O\u2019Brien", "O'Brien"], ["Kessler-Boyd", "KESSLER BOYD"], ["Zo\u0308e", "Zöe"], ["Ngu\u1ec5n", "Nguyen".replace("ye", "e")], ["Dana\u200b Reed", "Dana Reed"]])
       expect(plain(one), one).toBe(plain(other));
   });
+  it("is the same with something in it that nobody can see", () => {
+    for (const nothing of ["\u200b", "\u200d", "\u00ad", "\ufe0f"]) expect(plain(`Ana Ru${nothing}iz`), nothing.codePointAt(0)!.toString(16)).toBe("ana ruiz");
+  });
   it("is another one when only a vowel sign differs, wherever it is compared", () => {
     expect(plain(MONA)).not.toBe(plain(MINA));
     expect(sameName(MONA, MINA), "one cannot sign for the other").toBe(false);
@@ -56,7 +59,7 @@ describe("the made-up exclusion list", () => {
   it("finds a name in any spelling, and by the name on the form for somebody the plan does not know yet", () => {
     for (const name of ["Victor Stroud", "victor  stroud", "Dr. Victor Stroud", "Victor Stroud, MD"]) expect(found(of(name)), name).toMatchObject({ answer: { found: true } });
     expect(found(of("Delia Farrow"))).toEqual({ outcome: "answered", answer: { found: false } });
-    expect(found(of("Delia Farrow"), "victor-stroud", "Victor Stroud")).toMatchObject({ answer: { found: true } });
+    expect(found(of("Delia Farrow"), "owner-7", "Victor Stroud")).toMatchObject({ answer: { found: true } });
   });
   it("has nothing to say about a number that can be real, whoever asks", () => {
     expect(found(of("Victor Stroud", "1234567893"))).toEqual({ outcome: "down" });

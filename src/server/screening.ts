@@ -90,19 +90,17 @@ const loadAll = async (tx: Db, ws: string) => {
 
 /**
  * Asks the exclusion list about people on the roster of one organization. Whoever is in the network is left out, because
- * the plan checks them itself. An organization that has left, and has not come back, is no business of the plan. And the
- * list is made up, so nobody at a real place is asked about.
+ * the plan checks them itself. An organization that has left, and has not come back, is no business of the plan.
  */
 async function screen(tx: Db, ctx: Context, { subjects, files, memberships, people }: Awaited<ReturnType<typeof loadAll>>, organizationId: string, wanted: Set<string>, because: Look["because"]): Promise<MonitoringResult | null> {
   const subject = subjects.get(organizationId)!;
-  if (couldBeReal(subject.npi)) return null;
   const theirs = files.filter((f) => f.record.subject.id === organizationId);
   const concerns = theirs.some((f) => !f.decision) || memberships.some((m) => m.providerId === organizationId && m.status === "active");
   const questions = concerns ? staffQuestions(subject, (npi) => wanted.has(npi)) : [];
   return questions.length > 0 ? takeIn(tx, ctx, { subject, files, questions, people, because }) : null;
 }
 
-/** After a new list. Returns what to say about it. */
+/** After a new list. Returns what to say about it. The exclusion list is made up, so nobody at a real place is asked about. */
 export async function screenNew(tx: Db, ctx: Context, organizationId: string, npis: string[]): Promise<string | null> {
   const all = await loadAll(tx, ctx.workspaceId);
   if (couldBeReal(all.subjects.get(organizationId)!.npi)) return "Nobody on it was looked up. The number of this organization can be a real one, and the exclusion list in this demo is made up.";

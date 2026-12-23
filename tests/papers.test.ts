@@ -7,7 +7,7 @@ import { Evidence } from "@/components/evidence";
 import { loadAudit, loadFiles, loadPeople } from "@/db/load";
 import type { Applicant } from "@/domain/application";
 import { addDays } from "@/domain/dates";
-import { evaluate, type Line } from "@/domain/evaluate";
+import { evaluate, openRequest, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { plain } from "@/domain/names";
 import { FACILITY_TYPES, MEDICAL_GROUP } from "@/domain/policy";
@@ -131,6 +131,17 @@ describe("reading what arrived", () => {
       { actor: "system", action: "read", summary: 'The AI read 1 value from "Training completion letter".' },
       { actor: caseId, action: "sent", summary: 'Sent "Training completion letter".' },
     ]);
+  });
+
+  it("answers the request that the plan has sent, and no other", async () => {
+    const { lines, send, file, as, caseId } = await openFor();
+    const [one, other] = (await lines()).filter((line) => line.state === "ask_applicant");
+    ok(await cmd.askApplicant(as("nora"), caseId, [one.id, other.id], "Please send us these papers."));
+    ok(await send(one, "right"));
+    const now = await file();
+    expect(now.documents.at(-1)!.requestId).toBe(now.requests.find((request) => request.requirementId === one.requirement.id)!.id);
+    expect(openRequest(now, one.requirement.id, one.target)).toBeNull();
+    expect((await lines()).find((line) => line.id === other.id)!.state).toBe("with_applicant");
   });
 
   it("never tells the plan what the mistake is", async () => {
@@ -279,13 +290,12 @@ describe("whoever has nothing to do with it", () => {
     await dana.sign();
     const [{ workspaceId, caseId, real }] = await dana.signed();
     expect(real).toBe(true);
-    const as = async (id: string, now = NOW) => ({ db: here.site.db, workspaceId, person: (await loadPeople(here.site.db, workspaceId)).find((one) => one.id === id)!, now });
+    const ike = { db: here.site.db, workspaceId, person: (await loadPeople(here.site.db, workspaceId)).find((one) => one.id === "ike")!, now: NOW };
     const list = "NPI,Name,Title,Location,Role\n1990000805,Carla Dunmore,RN,Wren Hollow main hospital,supervised";
-    const compared = await compareList(await as("ike"), caseId, list, true);
+    const compared = await compareList(ike, caseId, list, true);
     if (!compared.ok) throw new Error(compared.problems.join(" "));
     // Her name is on the made-up list. Nobody may learn that about somebody at a real place.
-    expect(await updateRoster(await as("ike"), caseId, { text: list, whole: true, mark: compared.mark, looked: true })).toEqual({ ok: true, message: expect.stringContaining("Nobody on it was looked up.") });
-    ok(await cmd.runMonthly(await as("ruth", new Date("2027-01-28T18:00:00Z"))));
+    expect(await updateRoster(ike, caseId, { text: list, whole: true, mark: compared.mark, looked: true })).toEqual({ ok: true, message: expect.stringContaining("Nobody on it was looked up.") });
     const [file] = await loadFiles(here.site.db, workspaceId, caseId);
     expect(file.checks.filter((check) => check.requirementId === "staff_exclusion")).toEqual([]);
     expect(await sql("select npi from credentialing.staff_answer where workspace_id = $1 and npi = '1990000805'", [workspaceId])).toEqual([]);

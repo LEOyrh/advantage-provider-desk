@@ -5,7 +5,7 @@ import { addDays } from "@/domain/dates";
 import type { DecisionInput } from "@/domain/decide";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
-import { answersOf, askedAgain, opensOn, reviewProblems, signBy, waitsForSignature } from "@/domain/review";
+import { answersOf, askedAgain, opensOn, reviewProblems, signBy, waitsForSignature, type Known } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { DEMO_DATE } from "@/seed/world";
 import { confirmPassword } from "@/server/again";
@@ -183,6 +183,30 @@ describe("the form", () => {
   });
 });
 
+describe("who owns the organization, on the form", () => {
+  const known = (shares: string[]): Known => ({
+    subject: { kind: "organization", id: "ash", name: "Ashgrove Home Health", npi: "1990000367", facilityType: "Home health agency", locations: [], owners: [], staff: [] },
+    owners: shares.map((share, i) => ({ name: `Owner ${String.fromCharCode(65 + i)}`, share })),
+    saidYes: [],
+  });
+  const SOLD = { stillRight: "no", changed: "Owner A sold their share in May." };
+
+  it("goes by the boxes only while they say that something has changed", () => {
+    const two = known(["60", "40"]);
+    const typed = typedFor(two, { ...SOLD, owns1: "0", newOwner1: "Anders Quist", newShare1: "60 %" });
+    expect(answersOf(two, typed, DEMO_DATE)).toMatchObject({ owners: [{ name: "Owner B", share: "40" }, { name: "Anders Quist", share: "60" }], gone: ["Owner A"] });
+    // They changed their mind. What is still in the boxes says nothing.
+    expect(answersOf(two, { ...typed, stillRight: "yes" }, DEMO_DATE)).toMatchObject({ owners: two.owners, gone: [], changed: "" });
+  });
+
+  it("has room for twenty", () => {
+    const full = known(Array.from({ length: 20 }, () => "5"));
+    const more = { ...SOLD, newOwner1: "Anders Quist", newShare1: "5" };
+    expect(reviewProblems(full, typedFor(full, more), DEMO_DATE)).toEqual([{ field: "newOwner1", text: "List at most 20." }]);
+    expect(reviewProblems(full, typedFor(full, { ...more, owns1: "0" }), DEMO_DATE)).toEqual([]);
+  });
+});
+
 describe("from the signature to the decision", () => {
   it("is a file like any other: papers, every source again, and the next three years", async () => {
     await monthly();
@@ -214,8 +238,27 @@ describe("from the signature to the decision", () => {
     const f = line.findings.find((one) => one.kind === "not_in_effect")!;
     ok(await cmd.settleFinding(await as("nora"), id, { findingId: f.id, fingerprint: f.fingerprint, outcome: "for_committee", reason: "For them to weigh.", identityCheck: "" }));
     expect(await state(id)).toMatchObject({ stage: "ready", route: "committee", unfinished: false, barred: [expect.stringContaining("suspended")] });
+    // Also when the last day has come and the signature has not. The license is the reason, and not a form.
+    expect(await state(id, DUE)).toMatchObject({ stage: "ready", unfinished: false });
     ok(await decide("osei", id, { ...END, grounds: "license", reason: "The board suspended the license this month." }));
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "ended" });
+  });
+
+  it("compares nothing with a paper that has to come again", async () => {
+    await monthly();
+    ok(await signed(GRACE));
+    ok(await sendAll(await as(GRACE), GRACE));
+    ok(await readPapers(await as(GRACE), GRACE, { reader: reader() }));
+    ok(await cmd.runChecks(await as("nora"), GRACE, null));
+    const file = await load(GRACE);
+    const [license] = (await state(GRACE)).lines.filter((one) => one.requirement.id === "license");
+    const kinds = (change: Record<string, object>) => {
+      const readings = file.readings.map((one) => (one.documentId === license.documents[0].id ? { ...one, ...change[one.field] } : one));
+      return evaluate({ ...file, readings }, DEMO_DATE).lines.find((one) => one.id === license.id)!.findings.map((f) => f.kind);
+    };
+    const another = { license_number: { value: "MD-DEMO-0000" } };
+    expect(kinds(another)).toEqual(["mismatch"]);
+    expect(kinds({ ...another, license_expires: { grounded: false } }), "somebody has to read it again first").toEqual(["unreadable"]);
   });
 
   it("does not say that they left something out before they have answered", async () => {

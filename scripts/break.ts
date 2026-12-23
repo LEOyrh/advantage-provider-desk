@@ -178,7 +178,6 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/server/tell.ts", [["send the made-up staff's email to the applicant", "case when p.role = 'applicant' then w.account_id end", "w.account_id"]]),
   ...inFile("src/server/screening.ts", [
-    ["look up the staff of a place that can be real", "  if (couldBeReal(subject.npi)) return null;\n", ""],
     ["say nothing about why nobody at a place was looked up", "if (couldBeReal(all.subjects.get(organizationId)!.npi)) return \"Nobody", `if (${NEVER}) return "Nobody`],
     ["leave a doctor who was confirmed at a clinic without a file that somebody can decide", "if (self?.confirmed?.some((one) => one.line === \"exclusion\" && one.place !== null && one.over === null) &&", "if (self?.confirmed?.some(() => Date.now() < 0) &&"],
     ["open a file and say nothing about why", "    ...(owedFor ? [`Confirmed on", "    ...(Date.now() < 0 && owedFor ? [`Confirmed on"],
@@ -887,7 +886,7 @@ const BREAKS: Break[] = [
     ["store a Social Security number", "must(!hasSsn(clean)", "must(true"],
     ["open a Data Bank result to compliance", "REVIEWERS, async ({ state, log })", "[...REVIEWERS, \"compliance\"], async ({ state, log })"],
     ["never open a full review", "const reviews = await openReviews(tx, ctx);", "const reviews = new Map<string, string>();"],
-    ["leave out of the monthly check which reviews it opened", "if (reviews.has(result.providerId)) result.reviewId = reviews.get(result.providerId);", ""],
+    ["leave out of the monthly check which reviews it opened", "result.reviewId = reviews.get(result.providerId);", "result.reviewId = undefined;"],
     ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
   ]),
   ...inFile("src/app/actions.ts", [
@@ -1450,17 +1449,21 @@ async function main() {
         const original = read(target);
         writeFileSync(target, original.replace(find, () => put));
         let failed: string[] = [];
+        let note = "";
         for (const part of new Set([first(file), ...second(file), ...PARTS])) {
           if (failed.length > 0) break;
           const total = await passing(part);
           const result = await runTests(lane, part);
           failed = result.failed;
           // A file that no longer loads would also go red, and that would prove nothing. It has no failing test of its own.
-          if (failed.length === 0 && result.total !== total) throw new Error(`"${what}" stopped the tests from loading.`);
+          if (failed.length === 0 && result.total !== total) {
+            note = ", because it stops the tests from loading, and that proves nothing";
+            break;
+          }
         }
         writeFileSync(target, original);
-        if (failed.length === 0) unnoticed.push(`${what} (${file})`);
-        console.log(failed.length === 0 ? `MISSED  ${what}` : `caught  ${what}\n        by: ${failed[0]}`);
+        if (failed.length === 0) unnoticed.push(`${what} (${file})${note}`);
+        console.log(failed.length === 0 ? `MISSED  ${what}${note}` : `caught  ${what}\n        by: ${failed[0]}`);
       }
     }),
   );
