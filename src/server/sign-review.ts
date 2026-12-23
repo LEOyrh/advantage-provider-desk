@@ -8,7 +8,7 @@ import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
 import { answersOf, formLine, printReview, profileOf, reviewProblems, reviewReadings, reviewStatement, waitsForSignature, type Known } from "@/domain/review";
 import type { CaseFile, Reading } from "@/domain/types";
-import type { Account } from "./accounts";
+import { stillSignedIn, type Account } from "./accounts";
 import { keepSignature } from "./applications";
 import { must, onFile, openFile, type Context, type Result } from "./commands";
 
@@ -75,6 +75,7 @@ export const signReview = (ctx: Context, caseId: string, input: SigningReview, a
     const statement = reviewStatement(organization);
     await log("review_signed", "Answered the questions of the full review and signed.", { document: document.id, statement: statement.version });
     if (account) {
+      must(await stillSignedIn(tx, account.account), "You were signed out. Sign in again.");
       const mine = await tx.query(
         `select from credentialing.signed_application s join credentialing.credential_case c on c.workspace_id = s.workspace_id and c.id = s.case_id
          where s.workspace_id = $1 and s.account_id = $2 and c.provider_id = $3`,

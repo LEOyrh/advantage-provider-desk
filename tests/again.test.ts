@@ -13,6 +13,7 @@ import { DECLARED, DECLARED_BY_ORGANIZATION } from "@/domain/policy";
 import { storyOf } from "@/domain/remedy";
 import { BEFORE, profileOf } from "@/domain/review";
 import type { CaseFile, Organization, Practitioner, SourceCheck } from "@/domain/types";
+import { LIMITS, writeEvent } from "@/server/accounts";
 import { applyAgain, confirmPassword, formOn, otherFiles, whyNotAgain, type OtherFile } from "@/server/again";
 import { addTo, fillInSample } from "@/server/applications";
 import { stillWrong } from "@/server/carry";
@@ -198,6 +199,21 @@ describe("the signature", () => {
     const other = await declined();
     no(await applyAgain(await dana.at.as(dana.caseId), dana.caseId, await dana.at.input(dana.caseId), await other.signer()), /not your application/);
     expect(await dana.at.others(dana.caseId)).toEqual([]);
+  });
+
+  it("takes a password so many times a day, and then writes nothing down", async () => {
+    const dana = await declined();
+    const other = await declined();
+    const lines = async () => (await here.site.db.query("select id from credentialing.account_event")).length;
+    const [{ n }] = await here.site.db.query<{ n: number }>("select count(*)::int as n from credentialing.account_event where account_id = $1 and what = 'password_confirmed'", [dana.id]);
+    for (let i = n; i < LIMITS.signaturesADay - 1; i++) await writeEvent(here.site.db, "password_confirmed", { account: dana.id });
+    // The last one counts, whether or not something was signed with it.
+    ok(await confirmPassword(dana.desk(), PASSWORD));
+    const before = await lines();
+    no(await confirmPassword(dana.desk(), PASSWORD), /20 times today/);
+    no(await confirmPassword(dana.desk(), "not the password"), /20 times today/);
+    expect(await lines()).toBe(before);
+    ok(await other.again());
   });
 
   it("is not taken from somebody who has signed out in the meantime", async () => {

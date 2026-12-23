@@ -9,7 +9,7 @@ import { evaluate, type Evaluation } from "@/domain/evaluate";
 import { sha256 } from "@/domain/hash";
 import { SAID_ANEW, againStatement, askedNow, printReview, profileOf, reviewReadings, type Known } from "@/domain/review";
 import type { CaseDocument, CaseFile, CaseReason } from "@/domain/types";
-import { checkPassword, emailMark, findAccount, stillSignedIn, writeEvent, type Account, type Desk as AccountDesk } from "./accounts";
+import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk as AccountDesk } from "./accounts";
 import { MOST, keepSignature } from "./applications";
 import { stillWrong, takeAlong } from "./carry";
 import { must, onFile, type Context, type Result } from "./commands";
@@ -116,12 +116,10 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
   return result.ok ? { ok: true, caseId: id } : result;
 }
 
-/** Whoever signs on their own desk types the password again, so that nobody else can sign for them. */
+/** The password of whoever signs on their own desk. */
 export async function confirmPassword(desk: AccountDesk, password: string): Promise<{ ok: true; account: Account; addressMark: string | null } | Extract<Result, { ok: false }>> {
   const account = await findAccount(desk);
   if (!account) return { ok: false, error: "You were signed out. Sign in again." };
-  const entered = await checkPassword(desk, account, password);
-  if (entered.stop) return entered.stop as Extract<Result, { ok: false }>;
-  await writeEvent(desk.db, "password_confirmed", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark, about: entered.tried });
-  return { ok: true, account, addressMark: desk.addressMark };
+  const wrong = await passwordToSign(desk, account, password);
+  return wrong ?? { ok: true, account, addressMark: desk.addressMark };
 }

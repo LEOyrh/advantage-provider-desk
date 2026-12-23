@@ -21,6 +21,8 @@ export const LIMITS = {
   windowMinutes: 15,
   /** NIST SP 800-63B-4 stops at 100 wrong in a row. After that only a new password helps. */
   wrongInARow: 100,
+  /** Right passwords, entered to sign something. Each one is a line that nobody can delete. */
+  signaturesADay: 20,
   /** Emails of one kind: to one person in an hour, and asked for from one address in a day. */
   mailPerPerson: 3,
   mailPerAddress: 10,
@@ -485,6 +487,19 @@ export async function checkPassword(desk: Desk, account: Account, password: stri
     codeOf(error);
     return { ...counted, stop: refusal("That is not your password.") };
   }
+}
+
+/** Whoever signs types the password again, so that nobody else can sign for them. Null when it was the right one. */
+export async function passwordToSign(desk: Desk, account: Account, password: string): Promise<Extract<Result, { ok: false }> | null> {
+  const [{ signed }] = await desk.db.query<{ signed: number }>(
+    "select count(*)::int as signed from credentialing.account_event where account_id = $1 and what = 'password_confirmed' and at > now() - interval '1 day'",
+    [account.id],
+  );
+  if (signed >= LIMITS.signaturesADay) return { ok: false, error: `You entered your password to sign ${LIMITS.signaturesADay} times today. Try again tomorrow.` };
+  const { tried, stop } = await checkPassword(desk, account, password);
+  if (stop) return stop as Extract<Result, { ok: false }>;
+  await writeEvent(desk.db, "password_confirmed", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark, about: tried });
+  return null;
 }
 
 /** The log stays, and names nobody. */

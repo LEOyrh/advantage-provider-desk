@@ -289,11 +289,11 @@ describe("from the signature to the decision", () => {
 });
 
 /** Straight into the database, past every rule of the app. */
-const write = (id: string, day: string) =>
+const write = (id: string, day: string, line: { id: string; state: string } = { id: "application", state: "with_applicant" }) =>
   here.site.db.query(
     `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, grounds, votes_for, votes_against, no_conflicts, fairness_reviewer, evidence, evidence_hash)
-     values ($1, $2, 'declined', 'committee', 'osei', $3::date, 'It was not finished in time.', 'unfinished', 0, 5, true, 'lund', '{"route": "committee", "lines": [{"id": "application", "state": "with_applicant"}]}', 'x')`,
-    [ws, id, day],
+     values ($1, $2, 'declined', 'committee', 'osei', $3::date, 'It was not finished in time.', 'unfinished', 0, 5, true, 'lund', $4::jsonb, 'x')`,
+    [ws, id, day, JSON.stringify({ route: "committee", lines: [line] })],
   );
 
 describe("one that nobody finishes", () => {
@@ -360,6 +360,15 @@ describe("one that nobody finishes", () => {
     await write(id, "2027-01-13");
   });
 
+  it("is not a reason either when nothing is missing that they were asked for, whatever the app says", async () => {
+    // Their part is done and the plan is at work, or it is about a paper that nobody has asked for.
+    for (const state of ["review", "check", "ask_applicant"]) await expect(write(GRACE, LATE, { id: "application", state }), state).rejects.toThrow(/only a full review/);
+    await expect(write(GRACE, LATE, { id: "malpractice_cover", state: "with_applicant" })).rejects.toThrow(/only a full review/);
+    // Signed one day late, and before anybody had decided.
+    ok(await signed(GRACE, {}, LATE));
+    await expect(write(GRACE, LATE)).rejects.toThrow(/only a full review/);
+  });
+
   it("is not a reason on a first application, whatever the app says", async () => {
     no(await decide("osei", "tillery", END), /./);
     await expect(write("tillery", LATE)).rejects.toThrow(/only a full review/);
@@ -396,6 +405,9 @@ describe("somebody who applied on this site", () => {
     const entered = await confirmPassword(robin.desk(), PASSWORD);
     if (!entered.ok) throw new Error(entered.error);
     const input = await signing(id);
+    // The same person, from a session that has ended since they entered the password.
+    no(await signReview(await as(id), id, input, { ...entered, account: { ...entered.account, sessionId: "ended" } }), /signed out/);
+    expect((await load(id)).documents.some((d) => d.title === "Full review")).toBe(false);
     ok(await signReview({ ...(await as(id)), now: NOW }, id, input, entered));
     const kept = (await robin.signed()).find((one) => one.caseId === id);
     expect(kept).toMatchObject({ intact: true, document: (await load(id)).documents.find((d) => d.title === "Full review")!.body });

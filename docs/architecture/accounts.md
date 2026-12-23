@@ -47,6 +47,7 @@ The code has no way around the sign-in. A back door for demonstrations would be 
 | Wrong guesses at one account | 10 in any 15 minutes | Enough for a person, too few for a program |
 | Tries from one address | 50 in any 15 minutes | An office shares an address |
 | Wrong guesses in a row | 100, then only a new password helps | NIST's limit |
+| Passwords entered to sign something | 20 a day for each account | Each one is a line that nobody can delete, so nobody should be able to write them without end |
 | Emails to one person | 3 of a kind in an hour | Nobody can use the site to fill an inbox |
 | Emails asked for from one address | 10 of a kind in a day | One person cannot use up the day for everyone |
 | Links and password emails in total | 60 a day, then no new sign-ups. 75, then none at all | The free email plan stops at 100, and [notices have 15 of their own](notifications.md#limits). People with an account can still get in when sign-ups are full |

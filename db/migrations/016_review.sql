@@ -13,14 +13,18 @@ alter table decision add constraint decision_grounds_check
   check (grounds in ('excluded', 'license', 'conduct', 'standards', 'unfinished'));
 
 -- Somebody can lose their place for not finishing, and only when it is true: it was a full review, its day has come, and
--- they had been asked for something by a day that has passed.
+-- something they had been asked for by a day that has passed never came. The evidence says which line still waits for
+-- them, and the papers say whether they answered.
 create function guard_unfinished() returns trigger language plpgsql set search_path = credentialing as $$
 begin
   if not exists (
     select from credential_case c join applicant_request r on r.workspace_id = c.workspace_id and r.case_id = c.id
+    join jsonb_array_elements(new.evidence -> 'lines') line on line ->> 'id' = r.requirement_id || coalesce(':' || r.target, '')
     where c.workspace_id = new.workspace_id and c.id = new.case_id and c.due_on <= new.decided_on and r.due_on < new.decided_on
+      and line ->> 'state' = 'with_applicant'
+      and not exists (select from document d where d.workspace_id = r.workspace_id and d.request_id = r.id)
   ) then
-    raise exception 'only a full review can be ended for not being finished, after its day and after a request that has passed' using errcode = 'check_violation';
+    raise exception 'only a full review can be ended for not being finished, after its day and with a request that nobody answered in time' using errcode = 'check_violation';
   end if;
   return new;
 end $$;

@@ -206,6 +206,8 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 
 **A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. With a line open, or a problem that needs the committee, it refuses a signature that ignores it. Nobody confirmed on an exclusion list can be approved, whatever the copy says. If it was confirmed on another file, the list has to be clear on a later day, or somebody has to have compared the number again since.
 
+**Ending a full review that the provider has finished.** The day has to have come, and something they were asked for in time has to be missing still. The trigger looks at the request, at the papers and at the line in the evidence.
+
 **A name match settled without saying how the numbers were compared.** A check by hand without a name or a method is refused too.
 
 **A decision that rests on one person's check by hand.** A trigger looks for a second person's check of the same thing. It also refuses any decision while a colleague has an open question, and a signature by someone who answered one.

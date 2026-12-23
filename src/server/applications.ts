@@ -15,7 +15,7 @@ import { tidyItem, type Typed } from "@/domain/typed";
 import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain/types";
 import { newKey } from "@/seed/made-up";
 import { askRegistry, askRegistryForOrganization } from "@/sources/registry";
-import { checkPassword, emailMark, findAccount, stillSignedIn, writeEvent, type Account, type Desk } from "./accounts";
+import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk } from "./accounts";
 import type { Result } from "./commands";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
 import { tellNews } from "./notices";
@@ -240,9 +240,8 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
   const before = refused(await loadDraft(desk.db, account.id));
   if (before) return { ok: false, error: before };
 
-  const entered = await checkPassword(desk, account, input.password);
-  if (entered.stop) return entered.stop as { ok: false; error: string };
-  await writeEvent(desk.db, "password_confirmed", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark, about: entered.tried });
+  const wrong = await passwordToSign(desk, account, input.password);
+  if (wrong) return wrong;
 
   return desk.db.transaction(async (tx) => {
     if (!(await stillSignedIn(tx, account))) return SIGNED_OUT as { ok: false; error: string };
