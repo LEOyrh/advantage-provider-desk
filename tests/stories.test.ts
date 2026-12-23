@@ -7,6 +7,7 @@ import { Evidence } from "@/components/evidence";
 import { routeWords } from "@/domain/describe";
 import { awaited, evaluate } from "@/domain/evaluate";
 import { remindersOn } from "@/domain/notices";
+import { waysOut } from "@/domain/remedy";
 import type { Known } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { applyAgain, confirmPassword } from "@/server/again";
@@ -126,13 +127,51 @@ describe("a request for a paper that nobody needs any more", () => {
     expect((await at.state(review, "2028-01-04")).unfinished).toBe(true);
   });
 
+  it("counts only for what they were asked about, also while something else on the form is open", async () => {
+    const at = await approved("person");
+    const review = await at.review("2027-07-05");
+    ok(await at.signReview(review, { stillRight: "no", changed: "I moved to Tulsa in June.", felony: "yes", felonyNote: "Tax fraud, in Oklahoma, in 2019." }, "2027-08-20"));
+    ok(await cmd.askApplicant(await at.as("nora", "2027-08-21"), review, ["application"], "Please tell us where the new place is."));
+    await at.settle(review, "2027-09-02", "changed", "explained");
+    // Their yes still waits for the plan, so the line was never fine. In December the signature is too old as well.
+    const now = async (day: string) => {
+      const state = await at.state(review, day);
+      const line = state.lines.find((one) => one.requirement.id === "application")!;
+      return [line.state, state.unfinished, waysOut(await at.load(review), line, String)[0].note];
+    };
+    expect(await now("2027-12-17")).toEqual(["settle", false, "Asked. Waiting for an answer by Sep 4, 2027."]);
+    expect(await now("2027-12-29")).toEqual(["ask_applicant", false, null]);
+    expect(await at.decide(review, { outcome: "declined", grounds: "unfinished" }, "2027-12-29")).toMatchObject({ ok: false });
+    ok(await cmd.askApplicant(await at.as("nora", "2027-12-29"), review, ["application"], "Please sign your form once more."));
+    // The new request takes the place of the old one, and has a day of its own.
+    expect((await at.load(review)).requests.map((r) => [r.dueOn, r.endedOn])).toEqual([["2027-09-29", null], ["2027-09-04", "2027-12-29"], ["2028-01-12", null]]);
+    expect(await now("2028-01-12")).toEqual(["with_applicant", false, "Asked. Waiting for an answer by Jan 12, 2028."]);
+    expect((await at.state(review, "2028-01-13")).unfinished).toBe(true);
+    ok(await at.decide(review, { outcome: "declined", grounds: "unfinished" }, "2028-01-13"));
+  });
+
+  it("does not take a letter that is no longer needed, and says why", async () => {
+    const at = await approved("person");
+    const review = await at.review("2027-07-05");
+    const write = async () => cmd.writeLetter(await at.as(review, "2027-08-22"), review, "application", null, "The new place is on Main Street in Tulsa, and it opened in June.");
+    ok(await at.signReview(review, { stillRight: "no", changed: "I moved to Tulsa in June." }, "2027-08-20"));
+    expect(await write()).toMatchObject({ ok: false, error: "Nobody is waiting for this." });
+    ok(await cmd.askApplicant(await at.as("nora", "2027-08-21"), review, ["application"], "Please tell us where the new place is."));
+    await at.settle(review, "2027-08-22", "changed", "explained");
+    expect(await write()).toMatchObject({ ok: false, error: expect.stringContaining("settled this while you were writing") });
+  });
+
   it("is over the next day when nothing on its own file has changed", async () => {
     const at = await approved("person");
     const review = await at.review("2027-07-05");
     ok(await at.signReview(review, {}, "2027-08-20"));
-    await sql("insert into credentialing.applicant_request (workspace_id, id, case_id, requirement_id, message, sent_by, sent_on, due_on) values ($1, 'old', $2, 'application', 'Please sign.', 'nora', '2027-08-01', '2027-08-15')", [at.ws, review]);
+    await at.work(review, "2027-08-20");
+    const license = (await at.state(review, "2027-08-20")).lines.find((line) => line.requirement.id === "license")!;
+    await sql("insert into credentialing.applicant_request (workspace_id, id, case_id, requirement_id, target, message, sent_by, sent_on, due_on) values ($1, 'old', $2, 'license', $3, 'Please send it.', 'nora', '2027-08-01', '2027-08-15')", [at.ws, review, license.target]);
     const ends = async () => (await at.load(review)).requests.filter((r) => r.id === "old").map((r) => r.endedOn);
     expect(await ends()).toEqual([null]);
+    // Until then nobody asks them for it either.
+    expect(papersToSend(await at.load(review), await at.state(review, "2027-08-20"))).toEqual([]);
     for (const day of ["2027-08-21", "2027-08-22"]) await remind(at.db, at.ws, new Date(`${day}T15:00:00Z`));
     expect(await ends()).toEqual(["2027-08-21"]);
     await expect(sql("update credentialing.request_end set ended_on = '2028-01-01' where workspace_id = $1", [at.ws])).rejects.toThrow(/cannot be changed/);

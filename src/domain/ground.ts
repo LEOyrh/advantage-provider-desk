@@ -26,8 +26,8 @@ const apart = (text: string) => text.replace(/(\/\d{4})-(?=\d{1,2}\/(?:\d{1,2}\/
 /** Words our own formats add between values. */
 const JOINERS = new Set(["at", "to"]);
 const YES_NO = /^(yes|no)$/i;
-/** "No longer", and "wasn't" without its last letter. Not a plain "no", which is short for number on many papers. */
-const DENIED = new Set(["not", "never", "neither", "nor", "longer", "cannot", "isn", "wasn", "aren", "weren"]);
+/** "Wasn't" without its last letter. Not a plain "no", which is short for number on many papers. */
+const DENIED = new Set(["not", "never", "neither", "nor", "cannot", "isn", "wasn", "aren", "weren", "hasn"]);
 /** A month from 01 to 12, and no digit next to it, so the years 2019-2021 are two numbers and not a date. */
 const DATE = /(?<!\d)\d{4}-(?:0[1-9]|1[0-2])(?:-\d{2})?(?!\d)/g;
 
@@ -119,9 +119,11 @@ export function isGrounded(document: string, reading: { value: string; quote: st
   if (OWNER.test(reading.value)) return isOwner(reading.quote, reading.value);
 
   // "Not found in substantial compliance" does not say that it is. Only what comes before it in the same sentence counts.
-  const all = reading.quote.split(/[.;:](?=\s)/).flatMap((sentence, i) => words(sentence).map((word) => ({ word, i })));
+  // It can stand at the end of the line above, when the value begins the next one.
+  const all = reading.quote.replace(/\bno longer\b/gi, "never").split(/[.;:](?=\s)/).flatMap((sentence, i) => sentence.split("\n").flatMap((line, l) => words(line).map((word, n) => ({ word, i, l, n }))));
   const places = placesOf(words(reading.value), all.map(({ word }) => word));
-  if (places.length > 0 && places.every((at) => all.slice(0, at).some(({ word, i }) => i === all[at].i && DENIED.has(word)))) return false;
+  const isDenied = (at: number) => all.slice(0, at).some(({ word, i, l }) => DENIED.has(word) && i === all[at].i && (l === all[at].l || (all[at].n === 0 && l === all[at].l - 1)));
+  if (places.length > 0 && places.every(isDenied)) return false;
 
   const [value, said] = [apart(reading.value), apart(reading.quote)];
   const stated = datesIn(said);

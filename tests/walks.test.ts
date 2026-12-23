@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMemberships } from "@/db/load";
 import { addDays } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
+import { canRequest } from "@/domain/remedy";
 import { waitsForSignature } from "@/domain/review";
 import type { CaseFile, SourceAnswer } from "@/domain/types";
 import { applyAgain } from "@/server/again";
@@ -55,13 +56,16 @@ type Which = keyof typeof GOES_WRONG;
 type At = Awaited<ReturnType<typeof applied>>;
 
 const FORMS = ["application", "ownership"];
+const FORM_LINES = ["application", "facility_application"];
 const formOf = (file: CaseFile) => file.documents.filter((d) => FORMS.includes(d.kind)).at(-1) ?? null;
+/** How long somebody's signature is good for, in days. */
+const GOOD_FOR = { person: 120, organization: 180 };
 /** What the newest form on a file says, straight from what was typed. */
 const saidOn = (file: CaseFile, field: string) => file.readings.filter((r) => r.field === field && r.documentId === formOf(file)?.id).map((r) => r.value);
 const yesOn = (file: CaseFile) => SERIOUS.filter((field) => saidOn(file, field).includes("yes"));
 
 /** How often the walks have seen each of these. A walk that never gets there would be green for nothing. */
-const seen = { "a yes that became a no": 0, "a yes on the first of three signatures": 0, "a sale without proof": 0, "a sale with proof": 0, "another sale after proof of the first": 0, "an excluded owner": 0 };
+const seen = { "a yes that became a no": 0, "a yes on the first of three signatures": 0, "a sale without proof": 0, "a sale with proof": 0, "another sale after proof of the first": 0, "an excluded owner": 0, "a question that is still open on a form that is too old": 0 };
 
 /** Everything about one walk: where it is, and what somebody who watched it would have written down. */
 class Walk {
@@ -76,6 +80,8 @@ class Walk {
   proven = new Set<string>();
   /** Which sales somebody has ever seen proof of, file by file. */
   once = new Set<string>();
+  /** What somebody at the plan has asked about, and when. */
+  questions: { about: string[]; on: string }[] = [];
   log: string[] = [];
   wrong: string[] = [];
   /** What was typed on the form that is about to be signed, in words of our own. */
@@ -135,6 +141,17 @@ class Walk {
     const signatures = file.documents.filter((d) => FORMS.includes(d.kind)).length;
     if (takenBack.some(([, ago]) => ago > 1 && ago < signatures)) seen["a yes on the first of three signatures"]++;
     if (takenBack.length > 0 && now.route !== "committee") this.bad("one person could approve it, and a yes became a no");
+
+    // Nobody waits for a new signature that they were never asked for. An older question on the same form is not that.
+    const form = formOf(file)!;
+    const tooOldOn = addDays(form.receivedOn, GOOD_FOR[this.which] + 1);
+    const line = now.lines.find((one) => FORM_LINES.includes(one.requirement.id));
+    if (line && tooOldOn <= this.day) {
+      const asked = file.requests.filter((r) => r.requirementId === line.requirement.id && r.sentOn >= form.receivedOn && !file.documents.some((d) => d.requestId === r.id));
+      const open = line.findings.filter((f) => !f.resolution).map((f) => `${file.record.id} ${f.id}`);
+      if (this.questions.some((q) => q.on >= form.receivedOn && q.on < tooOldOn && q.about.some((id) => open.includes(id)))) seen["a question that is still open on a form that is too old"]++;
+      if (line.state === "with_applicant" && !asked.some((r) => r.sentOn >= tooOldOn)) this.bad("the page waits for a new signature, and nobody has asked for one");
+    }
 
     const gone = saidOn(file, "owner_gone");
     for (const name of gone) {
@@ -216,8 +233,8 @@ class Walk {
   async check(id: string) {
     if ((await this.at.state(id, this.day)).lines.some((line) => line.state === "check" && line.source)) await cmd.runChecks(await this.at.as(this.coordinator, this.day), id, null);
   }
-  async settle(id: string, friendly: boolean) {
-    for (let i = 0; i < 40; i++) {
+  async settle(id: string, friendly: boolean, most = 40) {
+    for (let i = 0; i < most; i++) {
       const f = (await this.at.state(id, this.day)).findings.find((one) => !one.resolution && one.settledBy.length > 0);
       if (!f) return;
       const kind = (["explained", "accepted_alternative", "not_the_same_person", "for_committee"] as const).find((one) => f.settledBy.includes(one))!;
@@ -233,6 +250,15 @@ class Walk {
   }
   async review(id: string) {
     for (const line of (await this.at.state(id, this.day)).lines.filter((one) => one.state === "review")) await cmd.reviewLine(await this.at.as(this.coordinator, this.day), id, line.id, line.fingerprint);
+  }
+  /** A question about what they said, while it is not settled. */
+  async question(id: string) {
+    const file = await this.at.load(id);
+    const lines = evaluate(file, this.day).lines.filter((line) => line.state === "settle" && canRequest(line, file));
+    if (lines.length === 0) return;
+    const { ok } = await cmd.askApplicant(await this.at.as(this.coordinator, this.day), id, lines.map((line) => line.id), "Please tell us more about what you said here.");
+    this.note(`asked about ${lines.map((line) => line.id)}${ok ? "" : ", refused"}`);
+    this.questions.push({ on: this.day, about: lines.flatMap((line) => line.findings.filter((f) => !f.resolution).map((f) => `${id} ${f.id}`)) });
   }
   async askFor(id: string) {
     const missing = (await this.at.state(id, this.day)).lines.filter((line) => line.state === "ask_applicant");
@@ -279,6 +305,7 @@ class Walk {
       if (what < 0.88) {
         await this.papers(id);
         if (this.chance(0.85)) await this.check(id);
+        if (this.chance(0.3)) await this.question(id);
         if (this.chance(0.85)) await this.settle(id, this.chance(0.4));
         if (this.chance(0.85)) await this.review(id);
         if (this.chance(0.5)) await this.askFor(id);
@@ -345,10 +372,13 @@ async function begin(which: Which, start: "applicant" | "member", seed: number) 
       if (walk.chance(0.9)) {
         await walk.papers(id);
         await walk.check(id);
-        await walk.settle(id, true);
+        const asks = walk.chance(0.6);
+        if (asks) await walk.question(id);
+        await walk.settle(id, true, asks ? walk.pick([1, 2, 40]) : 40);
         await walk.look();
       }
       walk.day = addDays(walk.day, which === "person" ? 125 : 185);
+      await walk.look();
       await walk.sign(await at.load(id));
       await walk.look();
     }
@@ -363,7 +393,7 @@ afterAll(() => {
 });
 
 // These are the first ones that get to all of the above.
-const FROM = Number(process.env.WALK_FROM ?? 7);
+const FROM = Number(process.env.WALK_FROM ?? 31);
 const MANY = Number(process.env.WALK_MANY ?? 6);
 describe.each([
   ["person", "applicant"],

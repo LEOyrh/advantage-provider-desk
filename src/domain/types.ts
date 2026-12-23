@@ -270,7 +270,9 @@ export interface ApplicantRequest {
   sentBy: string;
   sentOn: string;
   dueOn: string;
-  /** The day nothing was wrong on its line any more. It stays over, whatever goes wrong there later. */
+  /** The problems that were open on its line that day. It counts for no other. Null for one from before this was kept, which counts for all. */
+  about?: string[] | null;
+  /** The day all of that was settled. It stays over, whatever goes wrong there later. */
   endedOn?: string | null;
 }
 

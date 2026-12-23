@@ -191,6 +191,19 @@ describe("problems", () => {
     expect([...peopleWhoWorkedOn(fenwick)].sort()).toEqual(["asked", "checked", "read"]);
   });
 
+  it("waits for a clear copy only once somebody has asked for one", () => {
+    const { marsh } = files();
+    const asked = (about: string[] | null) => {
+      marsh.requests = [{ id: "r", requirementId: "board_certification", target: null, message: "", sentBy: "nora", sentOn: DEMO_DATE, dueOn: DEMO_DATE, about }];
+      return line(marsh, "board_certification").state;
+    };
+    expect(line(marsh, "board_certification").state).toBe("read");
+    expect(asked(["board_certification/missing"])).toBe("read");
+    expect(asked(["board_certification/unreadable"])).toBe("with_applicant");
+    // One from before anybody kept what a request was about.
+    expect(asked(null)).toBe("with_applicant");
+  });
+
   it("does not ask a source until the document side is in order", () => {
     const { fenwick } = files();
     fenwick.documents = fenwick.documents.filter((d) => d.kind !== "dea_certificate");

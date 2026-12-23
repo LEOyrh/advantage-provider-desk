@@ -456,8 +456,6 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
 
   const fingerprint = fingerprintOf([evidence, check?.id ?? null]);
   const review = last(file.reviews.filter((r) => r.lineId === id && r.fingerprint === fingerprint));
-  const asked = openRequest(file, requirement.id, target) !== null;
-
   const line: Line = {
     id,
     requirement,
@@ -485,7 +483,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     elsewhere,
     said: check?.answer && heard ? { ...check.answer, ...(check.answer.actions && { actions: heard.actions.map((one) => one.what) }) } : null,
   };
-  line.state = stateOf(line, asked);
+  line.state = stateOf(line, openRequest(file, requirement.id, target));
   if (line.state !== "done") line.goodUntil = null;
   return line;
 }
@@ -583,17 +581,26 @@ const repeatOf = (check: SourceCheck, checks: SourceCheck[], maxAgeDays: number 
 export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>
   (["name", "number", "status", "expires"] as const).filter((what) => (what === "name" ? person : plain)(one[what] ?? "") !== (what === "name" ? person : plain)(other[what] ?? "")).map((what) => (what === "expires" ? "end date" : what));
 
-/** Is somebody still waiting for what they asked for? Not once nothing is wrong on that line any more, as after a source has said that it is fine. */
-export const isAwaited = ({ findings }: Pick<Line, "findings">) => findings.some((f) => !f.resolution);
+const isAbout = (request: ApplicantRequest, finding: Finding) => !request.about || request.about.includes(finding.id);
+/** Were they asked for all of this, or did some of it go wrong after that? */
+export const wasAskedFor = (request: ApplicantRequest | null, findings: Finding[]) => request !== null && findings.every((f) => isAbout(request, f));
+
+/** The request on a line that still waits for an answer. There is none once what it was about is settled, as after a source has said that all is fine. */
+export function awaitedOn(file: CaseFile, line: Pick<Line, "requirement" | "target" | "findings">): ApplicantRequest | null {
+  const request = openRequest(file, line.requirement.id, line.target);
+  return request && line.findings.some((f) => !f.resolution && isAbout(request, f)) ? request : null;
+}
 
 /** What the applicant still has to send, of everything they were asked for. */
-export const awaited = (file: CaseFile, { lines }: Pick<Evaluation, "lines">): ApplicantRequest[] =>
-  file.requests.filter((r) => openRequest(file, r.requirementId, r.target)?.id === r.id && lines.some((line) => line.requirement.id === r.requirementId && line.target === r.target && isAwaited(line)));
+export const awaited = (file: CaseFile, { lines }: Pick<Evaluation, "lines">): ApplicantRequest[] => {
+  const waiting = lines.map((line) => awaitedOn(file, line)?.id);
+  return file.requests.filter((r) => waiting.includes(r.id));
+};
 
 /** The requests that are over now, and that nobody has written an end to yet. */
 export const overNow = (file: CaseFile, state: Pick<Evaluation, "lines">): ApplicantRequest[] => {
   const still = awaited(file, state);
-  return file.requests.filter((r) => openRequest(file, r.requirementId, r.target)?.id === r.id && !still.includes(r));
+  return file.requests.filter((r) => !r.endedOn && unanswered(file, r.requirementId, r.target).includes(r) && !still.includes(r));
 };
 
 /** A request the applicant has not answered yet, and that was not over at any time since. */
@@ -605,13 +612,13 @@ const unanswered = (file: CaseFile, requirementId: string, target: string | null
 /** What a paper that comes in now is an answer to. Somebody can still have the page open when a colleague settles the question without them. */
 export const requestFor = (file: CaseFile, requirementId: string, target: string | null) => openRequest(file, requirementId, target) ?? last(unanswered(file, requirementId, target));
 
-function stateOf(line: Line, asked: boolean): LineState {
-  const own = stateWithoutColleague(line, asked);
+function stateOf(line: Line, request: ApplicantRequest | null): LineState {
+  const own = stateWithoutColleague(line, request);
   // Whoever asked a colleague wants to hear the answer before signing. Work that is still missing can go on.
   return line.escalation && ["settle", "review", "done"].includes(own) ? "with_colleague" : own;
 }
 
-function stateWithoutColleague(line: Line, asked: boolean): LineState {
+function stateWithoutColleague(line: Line, request: ApplicantRequest | null): LineState {
   const open = line.findings.filter((f) => !f.resolution);
   // An excluded person rules out the place they work at for as long as they work there.
   if (!line.gone && line.confirmed) return "barred";
@@ -620,9 +627,11 @@ function stateWithoutColleague(line: Line, asked: boolean): LineState {
   if (line.findings.some((f) => f.kind === "not_in_effect" && f.resolution) && !open.some((f) => f.kind === "mismatch")) return "barred";
   // Something a source says about somebody in the network does not wait for their papers.
   if (line.check && open.some((f) => f.kind === "unreadable" || f.kind === "missing") && open.some((f) => f.settledBy.length > 0)) return "settle";
-  if (open.some((f) => f.kind === "unreadable")) return asked ? "with_applicant" : "read";
-  const fromApplicant = open.some((f) => f.kind === "missing" || (!line.source && (f.kind === "expired" || f.kind === "out_of_date")));
-  if (fromApplicant) return asked ? "with_applicant" : "ask_applicant";
+  const unreadable = open.filter((f) => f.kind === "unreadable");
+  if (unreadable.length > 0) return wasAskedFor(request, unreadable) ? "with_applicant" : "read";
+  // Only they can send this. Whoever was asked about something else on this line has not been asked for it.
+  const theirs = open.filter((f) => f.kind === "missing" || (!line.source && (f.kind === "expired" || f.kind === "out_of_date")));
+  if (theirs.length > 0) return wasAskedFor(request, theirs) ? "with_applicant" : "ask_applicant";
   if (line.source && !line.check) return "check";
   if (open.some((f) => f.kind === "second_look" || f.kind === "hands_differ")) return "confirm";
   if (open.some((f) => ["source_down", "out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return "check";

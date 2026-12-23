@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { isDate } from "./dates";
 import type { Entry } from "./feed";
-import { plain, withoutTitles } from "./names";
+import { plain } from "./names";
 
 /**
  * The file from which Medicare's own site takes a plan's directory. The layout is the one plans publish for plan year
@@ -44,11 +44,14 @@ const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV"];
 const among = (list: string[], word: string) => list.find((one) => plain(one) === plain(word));
 
 function nameParts(name: string): NonNullable<DirectoryRecord["name"]> {
-  const words = withoutTitles(name).split(/[\s,]+/).filter(Boolean);
+  const [main, ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean));
+  // Behind a comma are titles, and at most Jr. is part of the name. Unless it is written as "Reyes, Dana".
+  const words = main.length > 1 ? [...main, ...rest.flat().filter((word) => among(SUFFIXES, word))] : [...main, ...rest.flat()];
   const prefix = words.length > 2 ? among(PREFIXES, words[0]) : undefined;
   if (prefix) words.shift();
-  const suffix = words.length > 2 ? among(SUFFIXES, words.at(-1)!) : undefined;
-  if (suffix) words.pop();
+  const at = words.findIndex((word, i) => i > 1 && among(SUFFIXES, word));
+  const suffix = at > 0 ? among(SUFFIXES, words[at]) : undefined;
+  if (suffix) words.length = at;
   const [first = "", last = ""] = [words[0], words.at(-1)];
   return { ...(prefix && { prefix }), first, ...(words.length > 2 && { middle: words.slice(1, -1).join(" ") }), last, ...(suffix && { suffix }) };
 }

@@ -53,7 +53,7 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
     const form = formLine(evaluate({ ...EMPTY_FILE, record }, today))!;
     const dueOn = signBy(today, nextReviewOn);
     const message = "Check what we have about you, answer the questions and sign.";
-    await insert(tx, "applicant_request", [rows.requestRow(ws, record.id, { id: randomUUID(), requirementId: form.requirement.id, target: null, message, sentBy: ctx.person.id, sentOn: today, dueOn })]);
+    await insert(tx, "applicant_request", [rows.requestRow(ws, record.id, { id: randomUUID(), requirementId: form.requirement.id, target: null, message, sentBy: ctx.person.id, sentOn: today, dueOn, about: form.findings.map((f) => f.id) })]);
     const along = papers.documents.length > 0 ? ` ${papers.documents.length === 1 ? "One paper came" : `${papers.documents.length} papers came`} along from the last one.` : "";
     await insert(tx, "audit_event", [
       rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "review_opened", caseId: record.id, summary: `Opened the full review. The last one runs out on ${longDate(nextReviewOn)}. Asked for a signature by ${longDate(dueOn)}.${along}` }),

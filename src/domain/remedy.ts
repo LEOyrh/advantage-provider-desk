@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { canStillDecline } from "./decide";
-import { openRequest, peopleWhoWorkedOn, unread, type Line } from "./evaluate";
+import { awaitedOn, peopleWhoWorkedOn, unread, wasAskedFor, type Line } from "./evaluate";
 import { isList, label } from "./fields";
 import { SOURCE_NAMES, TRIES } from "./policy";
 import type { CaseFile, FindingKind, Person, Role } from "./types";
@@ -21,7 +21,8 @@ export interface Step {
   note: string | null;
 }
 
-export const isWaiting = (file: CaseFile, line: Line) => openRequest(file, line.requirement.id, line.target) !== null;
+/** They were asked about everything that is open here. Once something else goes wrong, they can be asked again. */
+export const isWaiting = (file: CaseFile, line: Line) => wasAskedFor(awaitedOn(file, line), line.findings.filter((f) => !f.resolution));
 
 const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declared", "changed", "taken_back", "owner_gone", "mismatch", "low_cover"];
 
@@ -89,7 +90,8 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
     if (isDone) done.add(way);
   };
   const source = line.source && SOURCE_NAMES[line.source];
-  const request = openRequest(file, line.requirement.id, line.target);
+  // In these two they were not asked for what is missing now, whatever else they were asked.
+  const request = line.state === "ask_applicant" || line.state === "read" ? null : awaitedOn(file, line);
   const waits = request && `Asked. Waiting for an answer by ${longDate(request.dueOn)}.`;
 
   if (open.some((f) => f.kind === "unreadable")) {

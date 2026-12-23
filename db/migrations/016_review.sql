@@ -18,9 +18,14 @@ alter table decision add constraint decision_grounds_check
 
 -- Somebody can lose their place for not finishing, and only when it is true: it was a full review, its day has come, and
 -- something they had been asked for by a day that has passed never came. The evidence says which line still waits for
--- them, and the papers say whether they answered. A request that was over already does not count.
--- A request is over for good once nothing is wrong on its line any more, or the paper is no longer needed. If something
--- goes wrong there later, that takes a request of its own, with time to answer it.
+-- them, and the papers say whether they answered. A request that was over already does not count, and neither does one
+-- about something else on the same line.
+-- The problems that were open on the line when the request was sent. It counts for those and for nothing that came later.
+-- The ones that are here already do not have it. They are all on first applications, where nobody can lose anything by it.
+alter table applicant_request add column about text[];
+
+-- A request is over for good once everything it was about is settled, or the paper is no longer needed, or there is a
+-- newer one. If something goes wrong on the line later, that takes a request of its own, with time to answer it.
 create table request_end (
   workspace_id uuid not null,
   request_id   text not null,
@@ -43,6 +48,11 @@ begin
       and line ->> 'state' = 'with_applicant'
       and not exists (select from document d where d.workspace_id = r.workspace_id and d.request_id = r.id)
       and not exists (select from request_end e where e.workspace_id = r.workspace_id and e.request_id = r.id)
+      and (r.about is null or not exists (
+        select from jsonb_array_elements(line -> 'findings') f
+        where f -> 'resolution' = 'null' and f ->> 'id' <> all (r.about)
+          and (f ->> 'kind' in ('missing', 'unreadable') or (f ->> 'kind' in ('expired', 'out_of_date') and line -> 'check' = 'null'))
+      ))
   ) then
     raise exception 'only a full review can be ended for not being finished, after its day and with a request that nobody answered in time' using errcode = 'check_violation';
   end if;

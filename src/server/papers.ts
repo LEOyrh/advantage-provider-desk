@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { loadFiles } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { isAwaited, openRequest, type Evaluation, type Line } from "@/domain/evaluate";
+import { awaitedOn, openRequest, type Evaluation, type Line } from "@/domain/evaluate";
 import type { CaseDocument, CaseFile } from "@/domain/types";
 import { checkReadings, fieldsFor, promptVersion, type CheckedReading } from "@/extraction/extract";
 import { textReader, type TextReader } from "@/extraction/text";
@@ -18,7 +18,7 @@ import { mayCall } from "./scans";
  */
 
 /** A paper the file still needs, or one the plan has asked for. Each can be sent without waiting to be asked. */
-export const wantsPaper = (file: CaseFile, line: Line) => line.state === "ask_applicant" || (isAwaited(line) && openRequest(file, line.requirement.id, line.target) !== null);
+export const wantsPaper = (file: CaseFile, line: Line) => line.state === "ask_applicant" || awaitedOn(file, line) !== null;
 
 export interface Wanted {
   line: Line;

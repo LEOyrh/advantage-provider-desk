@@ -51,8 +51,9 @@ const BREAKS: Break[] = [
     ["accept a quote that is cut off in the middle of a word or a number", "if (!ends.some(", "if (true || !ends.some("],
     ["accept a quote that is cut off in front of the decimals", "|\\d[.,-]?\\n[.,-]?\\d/u.test(end)", "/u.test(end)"],
     ["look for a whole quote in the first place only", "at = text.indexOf(quote, at + 1)) {", "at = -1) {"],
-    ["take a survey that says not for one that says yes", "places.every((at) => ", "places.every((at) => at < 0 && "],
-    ["refuse a value because of a not in the sentence before it", "i === all[at].i && DENIED", "DENIED"],
+    ["take a survey that says not for one that says yes", "places.every(isDenied)", "places.every(() => false)"],
+    ["refuse a value because of a not in the sentence before it", "DENIED.has(word) && i === all[at].i && (l === all[at].l ||", "DENIED.has(word) && (l === all[at].l ||"],
+    ["refuse a value because of a not on the line above", "(all[at].n === 0 && l === all[at].l - 1)", "l === all[at].l - 1"],
     ["take the dates of a job the wrong way around", "/^\\d/.test(to) && from > to", "false"],
     ["take the name of a place for a month", "|${name.slice(0, 3)}`).join(\"|\")}|sept)", "|${name.slice(0, 3)}[a-z]*`).join(\"|\")}|sept)"],
     ["read a date out of the dash between two others", "const quote = apart(squash(text));", "const quote = squash(text);"],
@@ -268,7 +269,7 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/server/papers.ts", [
     ["send a paper that nobody waits for", 'must(wantsPaper(desk.file, line), "Nobody is waiting for this.");', ""],
-    ["go on asking for a paper that nobody needs any more", "(isAwaited(line) && openRequest(file, line.requirement.id, line.target) !== null)", "openRequest(file, line.requirement.id, line.target) !== null"],
+    ["go on asking for a paper that nobody needs any more", "awaitedOn(file, line) !== null", "openRequest(file, line.requirement.id, line.target) !== null"],
     ["send a paper and leave the request open", "requestId: openRequest(file, requirement.id, target)?.id ?? null", "requestId: null"],
     ["ask the AI for somebody who may not have a paper read", 'const theirs = role === "coordinator" || (role === "applicant" && own === caseId);', "const theirs = Boolean(role);"],
     ["ask the AI about a paper it has read", " && !file.readings.some((r) => r.documentId === doc.id));", ");"],
@@ -367,7 +368,10 @@ const BREAKS: Break[] = [
     ["forget a yes from the first signature on a review", 'file.decision?.outcome === "approved" ? newestForm(file) : formsOn(file)', "newestForm(file)"],
     ["hold a yes against somebody that the committee has read", 'file.decision?.outcome === "approved" ? newestForm(file) : formsOn(file)', "formsOn(file)"],
     ["forget that a number was deactivated once it is active again", '!["credential", "identity", "discipline"].includes(shape)', '!["credential", "discipline"].includes(shape)'],
-    ["remind someone of what they already sent", "openRequest(file, r.requirementId, r.target)?.id === r.id && lines", "lines"],
+    ["remind someone of what they already sent", "&& !file.documents.some((d) => d.requestId === r.id)", ""],
+    ["hold a question about one thing against somebody when another thing is missing", "return wasAskedFor(request, theirs) ?", "return request ?"],
+    ["wait for a clear copy of a paper that nobody was asked for", "return wasAskedFor(request, unreadable) ?", "return request ?"],
+    ["leave the old request open next to a new one", "!r.endedOn && unanswered(file, r.requirementId, r.target).includes(r) &&", "openRequest(file, r.requirementId, r.target)?.id === r.id &&"],
     ["say the same of a new owner whatever they own", " is on the form with ${o.share}%, and not in the profile.", " is on the form and not in the profile."],
     ["hold an owner against a facility who has sold", " && sawSale(file, id)));", " && false));"],
     ["go by an old proof of sale when they own a part again", "!(former.some((one) => same(one, name)) && sawSale(file, id))", "!sawSale(file, id)"],
@@ -461,6 +465,7 @@ const BREAKS: Break[] = [
     ["let the database end a first application as unfinished", "when (new.grounds = 'unfinished')", "when (false)"],
     ["let the database end a review that waits for the plan", "      and line ->> 'state' = 'with_applicant'\n", ""],
     ["let the database end a review for a line they were never asked about", " on line ->> 'id' = r.requirement_id || coalesce(':' || r.target, '')", " on true"],
+    ["let the database end a review for something they were not asked for", "      and (r.about is null or not exists (", "      and (true or not exists ("],
     ["let the database end a review for a request that was over already", "      and not exists (select from request_end e where e.workspace_id = r.workspace_id and e.request_id = r.id)\n", ""],
     ["let the database end a review although they have answered", "      and not exists (select from document d where d.workspace_id = r.workspace_id and d.request_id = r.id)\n", ""],
   ]),
@@ -630,8 +635,8 @@ const BREAKS: Break[] = [
     ["overlook that a hospital has no specialty in the file for Medicare", "!plan.specialty?.length && remark(\"P1009\"", "record.type === \"Individual\" && !plan.specialty?.length && remark(\"P1009\""],
     ["take nine digits for a ZIP code that Medicare can read", "!/^\\d{5}$/.test(zip)", "!/^\\d{5}(-?\\d{4})?$/.test(zip)"],
     ["publish Dr. as a first name", "  if (prefix) words.shift();\n", ""],
-    ["publish Jr. as a last name", "  if (suffix) words.pop();\n", ""],
-    ["publish a title as a last name", "withoutTitles(name).split(", "name.split("],
+    ["publish Jr. as a last name", "  if (suffix) words.length = at;\n", ""],
+    ["publish a title as a last name", "rest.flat().filter((word) => among(SUFFIXES, word))]", "rest.flat()]"],
     ["publish providers whom members must not find", "published.filter(({ entry }) => entry.listed)", "published"],
     ["say yes when nobody has said whether they take new patients", "...(listing.accepting !== null && {", "...({"],
     ["overlook that a provider is missing whether they take new patients", "plan.accepting === undefined && remark", "Date.now() < 0 && remark"],
@@ -773,7 +778,7 @@ const BREAKS: Break[] = [
     ["show a single check by hand once it is old", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null && inTime(check, maxAgeDays, today)"],
     ["hide a check by hand that two people did", "repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "repeat === null"],
     ["let a file be declined over an open question", ": !asked && (barred.length > 0", ": (barred.length > 0"],
-    ["go on reading what nobody can read, after asking for a clear copy", "return asked ? \"with_applicant\" : \"read\";", "return \"read\";"],
+    ["go on reading what nobody can read, after asking for a clear copy", "return wasAskedFor(request, unreadable) ? \"with_applicant\" : \"read\";", "return \"read\";"],
     ["go on while a colleague still has a question", "return line.escalation && [", "return false && ["],
     ["let someone decide after they answered a question", "      ...file.escalations.flatMap((e) => [e.askedBy, e.reply?.by ?? null]),\n", ""],
     ["hold files decided earlier to the new rule about checks by hand", "check?.method === \"by_hand\" && !file.decision;", "check?.method === \"by_hand\";"],
@@ -1524,6 +1529,13 @@ const first = (file: string) => (/presence/.test(file) ? HISTORIES : /roster|col
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
+/**
+ * The test file that noticed a slow one the last time, from the log of a whole run on GitHub. It is only where to look
+ * first. If nobody notices there, all the others still get their turn, so an old line in it costs time and nothing else.
+ */
+const SEEN = JSON.parse(read(path.join(ROOT, "scripts/break-seen.json"))) as Record<string, string>;
+const alone = new Map([...new Set(Object.values(SEEN))].map((name) => [name, [name]]));
+
 /** One red test is enough, so a run stops there. */
 async function runTests(cwd: string, only: string[]) {
   const report = path.join(cwd, ".vitest/json/output.json");
@@ -1571,7 +1583,7 @@ async function main() {
         writeFileSync(target, original.replace(find, () => put));
         let failed: string[] = [];
         let note = "";
-        for (const part of new Set([first(file), ...second(file), ...PARTS])) {
+        for (const part of new Set([...(SEEN[what] ? [alone.get(SEEN[what])!] : []), first(file), ...second(file), ...PARTS])) {
           if (failed.length > 0) break;
           const total = await passing(part);
           const result = await runTests(lane, part);

@@ -188,6 +188,7 @@ export const requestRow = (ws: string, caseId: string, r: ApplicantRequest): Row
   sent_by: r.sentBy,
   sent_on: r.sentOn,
   due_on: r.dueOn,
+  about: r.about ?? null,
 });
 
 export interface AuditEntry {

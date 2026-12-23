@@ -360,7 +360,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
     await insert(
       tx,
       "applicant_request",
-      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn })),
+      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn, about: line.findings.filter((f) => !f.resolution).map((f) => f.id) })),
     );
     await log("asked_applicant", `Asked the applicant about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { lines: lines.map((line) => line.id), message: text, dueOn });
     return "Sent. The applicant can see it now.";
@@ -441,6 +441,7 @@ export const writeLetter = (ctx: Context, caseId: string, requirementId: string,
   onFile(ctx, "write a letter", caseId, ["applicant"], async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const request = openRequest(file, requirementId, target);
+    must(request || !requestFor(file, requirementId, target), "The team settled this while you were writing, so nobody needs the letter any more.");
     must(request, "Nobody is waiting for this.");
     const line = state.lines.find((l) => l.requirement.id === requirementId && l.target === target);
     must(line, "This line is not part of the file.");

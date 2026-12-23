@@ -100,7 +100,10 @@ describe("the quote check", () => {
     ["2019-10 to 2024-07 at Arrowhead Care, Tulsa", "Oct 2019 to Sept 2019, no: Oct 2019 to Jul 2024\nOct 2019 to Jul 2024   Arrowhead Care - Tulsa"],
     ["in substantial compliance", "The facility was in substantial compliance, and not in 2019."],
     ["in substantial compliance", "This does not replace the license. The facility was in substantial compliance."],
+    ["in substantial compliance", "The survey took longer than planned, and the facility was in substantial compliance."],
     ["Jo Marsh", "License No. 12, Jo Marsh"],
+    ["Jo Marsh", "This certificate is not transferable\nName Jo Marsh"],
+    ["OK-DEMO-0030", "Not valid without a seal\nLicense number OK-DEMO-0030"],
     ["2019-10 to 2019-10 at Clinic A", "Clinic A 10/2019 - 10/2019"],
   ])("takes %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(true));
   it.each(["October 31st, 2027", "the 31st of October 2027", "31 October, 2027", "31-Oct-2027", "OCT 31 2027", "Oct. 31 , 2027", "10-31-2027", "10.31.2027", "10 / 31 / 2027", "2027/10/31", "2027.10.31"])("reads the date in: %s", (text) => {

@@ -291,7 +291,7 @@ describe("from the signature to the decision", () => {
 });
 
 /** Straight into the database, past every rule of the app. */
-const write = (id: string, day: string, line: { id: string; state: string } = { id: "application", state: "with_applicant" }) =>
+const write = (id: string, day: string, line: { id: string; state: string; findings?: object[]; check?: object | null } = { id: "application", state: "with_applicant" }) =>
   here.site.db.query(
     `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, grounds, votes_for, votes_against, no_conflicts, fairness_reviewer, evidence, evidence_hash)
      values ($1, $2, 'declined', 'committee', 'osei', $3::date, 'It was not finished in time.', 'unfinished', 0, 5, true, 'lund', $4::jsonb, 'x')`,
@@ -369,6 +369,15 @@ describe("one that nobody finishes", () => {
     // Signed one day late, and before anybody had decided.
     ok(await signed(GRACE, {}, LATE));
     await expect(write(GRACE, LATE)).rejects.toThrow(/only a full review/);
+  });
+
+  it("is not a reason when they were asked about something else on the same line, whatever the app says", async () => {
+    const missing = (more: object) => ({ id: "application/missing", kind: "missing", resolution: null, ...more });
+    const line = (findings: object[], check: object | null = null) => ({ id: "application", state: "with_applicant", check, findings });
+    for (const finding of [missing({ id: "application/2/missing" }), missing({ id: "application/unreadable", kind: "unreadable" }), missing({ id: "application/out_of_date", kind: "out_of_date" })])
+      await expect(write(GRACE, LATE, line([missing({}), finding])), finding.id).rejects.toThrow(/only a full review/);
+    // What is settled does not count, and neither does what somebody else has to do.
+    await write(GRACE, LATE, line([missing({}), missing({ id: "application/2/missing", resolution: { id: "r" } }), missing({ id: "application/out_of_date", kind: "out_of_date" }), missing({ id: "application/changed", kind: "changed" })], { id: "c" }));
   });
 
   it("is not a reason when the request was over already, whatever the app says", async () => {

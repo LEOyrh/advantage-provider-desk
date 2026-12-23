@@ -2,7 +2,7 @@
 import { sendAllPapers, sendPaper } from "@/app/actions";
 import { longDate } from "@/domain/dates";
 import { lineName } from "@/domain/describe";
-import { openRequest } from "@/domain/evaluate";
+import { awaitedOn } from "@/domain/evaluate";
 import type { CaseFile } from "@/domain/types";
 import type { Wanted } from "@/server/papers";
 import { ActionForm } from "./action-form";
@@ -26,7 +26,7 @@ export function PapersToSend({ file, wanted }: { file: CaseFile; wanted: Wanted[
       <ul className="sheet mt-4 divide-y divide-line">
         {wanted.map(({ line, mistake }) => {
           const { requirement, target } = line;
-          const request = openRequest(file, requirement.id, target);
+          const request = line.state === "ask_applicant" ? null : awaitedOn(file, line);
           const fields = { caseId, requirementId: requirement.id, target: target ?? "" };
           return (
             <li key={line.id} className="px-5 py-4 sm:px-6">

@@ -57,7 +57,7 @@ npm test
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
 
-GitHub runs types, lint, tests and a production build on every pull request, and [walks through the site](#walking-through-it) in a browser. It also breaks every safeguard on the list below, shared out over sixteen machines.
+GitHub runs types, lint, tests and a production build on every pull request, and [walks through the site](#walking-through-it) in a browser. It also breaks every safeguard on the list below, shared out over sixteen machines. For the slow ones, [a list](../../scripts/break-seen.json) says which test file noticed them the last time, and that one runs first.
 
 ## Breaking things on purpose
 
