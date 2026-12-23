@@ -398,7 +398,7 @@ const BREAKS: Break[] = [
     ["hold the bills from the day of the first list on the file, and not from the first day", "].sort((a, b) => a.since.localeCompare(b.since));\n  if (named)", "];\n  if (named)"],
     ["pay on while nobody has compared a name on the list", "if (named) return", "if (named && Date.now() < 0) return"],
     ["pay for the time without a license", "[member.since, ...ended, ...back].reduce(later)", "[member.since, ...ended].reduce(later)"],
-    ["put a medical group in the directory next to its doctors", "subject.facilityType === MEDICAL_GROUP", "subject.facilityType === \"\""],
+    ["put a medical group in the directory next to its doctors", "const listed = !isGroup(subject);", "const listed = true;"],
     ["send members to someone whose license does not reach the place", "places.get(placeId)!);\n    if (reach === null) return null;", "places.get(placeId)!) ?? \"\";\n    if (reach === null) return null;"],
     ["go by a line that starts next month", "l.endedOn === null && l.startedOn <= today", "l.endedOn === null"],
     ["count the time at a hospital from before it was in the network", "const from = first === undefined ? member.since :", "const from = first === undefined ? \"\" :"],

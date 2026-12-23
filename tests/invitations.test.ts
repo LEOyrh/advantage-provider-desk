@@ -13,6 +13,7 @@ import * as invitations from "@/server/invitations";
 import { MOST_INVITATIONS } from "@/server/invitations";
 import * as lessons from "@/server/lessons";
 import * as again from "@/server/again";
+import { signReview } from "@/server/sign-review";
 import * as papers from "@/server/papers";
 import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
@@ -99,6 +100,7 @@ describe("who may", () => {
       sendAll: () => papers.sendAll(tessa, "marsh"),
       readPapers: () => papers.readPapers(tessa, "marsh"),
       applyAgain: () => again.applyAgain(tessa, "marsh", nothing),
+      signReview: () => signReview(tessa, "marsh", nothing),
     };
     // A new command has to be added here, so nobody forgets to think about this role.
     expect(Object.keys(tries).sort()).toEqual(COMMANDS);
