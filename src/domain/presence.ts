@@ -68,23 +68,27 @@ export function presenceAt({ today, own, reviews, reach, lines, hosts }: AtPlace
   // from the day we heard it. Nobody knows what was true in between, and whoever said it first may have been right. What an
   // organization says about the past while it has no place itself opens no day either.
   const heardGone = ends.map((end) => end.heardOn);
+  /** An organization has said "not before this day" about somebody who was gone. It cannot fill in the days before that later. */
+  const notBefore: { by: string; saidOn: string; day: string }[] = [];
   const opens = ({ startedOn, organizationId }: RosterLine, saidOn: string | null) => {
-    const isOut = (day: string) => hosts.get(organizationId)!.closed.some((c) => c.heardOn <= day && has(c, day));
-    return saidOn && (isOut(saidOn) || heardGone.some((day) => day < saidOn && startedOn <= day)) ? later(startedOn, saidOn) : startedOn;
+    if (!saidOn) return startedOn;
+    const isOut = hosts.get(organizationId)!.closed.some((c) => c.heardOn <= saidOn && has(c, saidOn));
+    const isUnpaid = heardGone.some((day) => day < saidOn && startedOn <= day) || notBefore.some((one) => one.by === organizationId && one.saidOn < saidOn && startedOn < one.day);
+    return isOut || isUnpaid ? later(startedOn, saidOn) : startedOn;
   };
   // The first day that counts, line by line. The one after a corrected line was said on the day of the correction. If it
   // names an earlier day, that is something new about the past, and what the line before had opened stays open.
   const starts = new Map<RosterLine, string>();
   for (const [i, l] of lines.entries()) {
     const was = lines.slice(0, i).findLast((one) => one.organizationId === l.organizationId);
-    if (was?.endedWhy !== "changed") {
-      starts.set(l, opens(l, l.addedOn));
-      continue;
-    }
-    const before = starts.get(was)!;
-    starts.set(l, l.startedOn >= before ? l.startedOn : [before, opens(l, was.endedOn)].sort()[0]);
+    const isCorrected = was?.endedWhy === "changed";
+    const saidOn = isCorrected ? was.endedOn : l.addedOn;
+    const before = isCorrected ? starts.get(was)! : null;
+    starts.set(l, before === null ? opens(l, saidOn) : l.startedOn >= before ? l.startedOn : [before, opens(l, saidOn)].sort()[0]);
+    if (saidOn === null || l.startedOn <= saidOn) continue;
     // They are not there yet after all, so claims has heard that day that nobody pays.
-    if (before <= was.endedOn! && l.startedOn > was.endedOn!) heardGone.push(was.endedOn!);
+    if (before !== null && before <= saidOn) heardGone.push(saidOn);
+    if (heardGone.some((day) => day <= saidOn)) notBefore.push({ by: l.organizationId, saidOn, day: l.startedOn });
   }
 
   // Only an organization in the network can have them there for the plan.

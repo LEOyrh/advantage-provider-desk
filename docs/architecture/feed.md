@@ -16,7 +16,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | The board shows that it was renewed after all, or two people see that by hand | Pays from the day we saw that. With two people it is the day of the second one. Care in between stays on hold | Listed again |
 | Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day this name was first seen. A namesake who was ruled out before does not count | Stays. Most of these matches are someone else |
 | The next answer of the list leaves that name out | Goes on holding them. Somebody still has to say who that was | Stays |
-| The list had that name when it was asked for a group they work for | The same as on their own file, and at once, whether or not they have a file open. Nobody can approve them before somebody has compared the numbers | The same |
+| The list had that name when it was asked for a group they work for | The same as on their own file, and at once, whether or not they have a file open, and also when that group is still applying itself. Nobody can approve them before somebody has compared the numbers | The same |
 | One person looked at a board by hand and saw a suspension | Hears nothing until a second person has seen the same. Then it holds bills from that day | Stays until then |
 | It was compared, and it is them | Pays nothing from the first day on the list, which can be years ago | Taken out everywhere |
 | It was compared on the file of a group they work for | The same as on their own file. A file about their own place in the network opens at once | The same |
@@ -26,7 +26,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | A hospital's license was suspended | Holds the hospital's bills, and pays its doctors | Nobody is listed there |
 | The committee ended their place in the network | Out of network from that day | Taken out |
 | A group's new list no longer has them | Out of network at that place. Their other places go on. Whom nobody may pay stays unpaid | Taken out there |
-| They come back to that place | Pays there from the first day on the new list, or from the day of a full review that has the place. If it says that they never left, or gives a first day from before we heard that they had, it pays from the day we hear it. The time in between stays unpaid | Listed there again |
+| They come back to that place | Pays there from the first day on the new list, or from the day of a full review that has the place. If it says that they never left, or gives a first day from before we heard that they had, it pays from the day we hear it. The same goes for a day before the one it gave us earlier. The time in between stays unpaid | Listed there again |
 | A group corrects the first day of somebody on its list | Goes by the new day. A day that claims has heard to be unpaid stays unpaid | Stays |
 | A hospital was approved | Pays the hospital, and its doctors who are in the network themselves | All of them are listed there |
 | A hospital lost its place | Out of network, and so are its doctors there | Taken out |
@@ -48,7 +48,7 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 |---|---|
 | A name that nobody has compared | Somebody compares the numbers and says who it is. If the list had it only when it was asked for a group they work for, that can be on either file |
 | Confirmed on a list, on their own file | That file is declined. Once they are off the list they [apply again](../product/applying.md#applying-again), and the committee decides on the new file |
-| Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file. That answers for every name the list had until then, also on the files of places where they work |
+| Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file. That answers for every name the list had until then, also on the files of places where they work. Whom somebody has compared since it was confirmed stays compared |
 | A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again |
 | A suspended license | The board gives it back, and the committee sees both answers before it decides |
 | A license that ran out | The board shows the renewal, also when the monthly check is the one that hears of it |

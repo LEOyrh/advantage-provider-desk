@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Membership } from "@/db/load";
 import { longDate } from "./dates";
-import { evaluate, namedAtWork, type Line } from "./evaluate";
+import { evaluate, namedAtWork, stillRuledOut, type Line } from "./evaluate";
 import { sha256 } from "./hash";
 import type { Moment } from "./notices";
 import { MEDICAL_GROUP, SOURCE_NAMES, licensingBoard } from "./policy";
@@ -156,7 +156,7 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
   // Members can still find them. A name alone has nothing to do with their care, and most such matches are someone else.
   const listed = !isGroup(subject);
   // One that was ruled out on an earlier file is someone else on this one too, also before anybody has said so again.
-  const ruledOut = new Set(files.flatMap(({ file }) => file.resolutions.filter((r) => r.outcome === "not_the_same_person" && r.resolvedOn > lastOn).map((r) => r.sameAs)));
+  const ruledOut = new Set(files.flatMap(({ file }) => file.resolutions.filter((r) => r.outcome === "not_the_same_person" && stillRuledOut(r.resolvedOn, lastOn)).map((r) => r.sameAs)));
   const onFile = files
     .filter(({ file }) => !file.decision)
     .flatMap(({ state }) => state.lines)

@@ -216,6 +216,12 @@ const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(file)?.co
  * them back in. On the day they are back somebody can have heard one after the decision, so that day counts.
  */
 const isNewAfter = (one: Elsewhere | null | undefined, on: string) => !one || (one.over === null ? on > one.on : on >= one.over);
+/**
+ * Does it still count that somebody said "that is someone else"? Not if it was confirmed since then that it is them. After
+ * that it counts for good, also when they are back. The file and the monthly check both go by this, or one of them holds a
+ * name that the other one never shows to anybody.
+ */
+export const stillRuledOut = (ruledOn: string, confirmedOn: string | null | undefined) => !confirmedOn || ruledOn > confirmedOn;
 
 /**
  * The names the list had when it was asked for the places where somebody works, newest first, and nobody has answered for.
@@ -226,7 +232,7 @@ export function namedAtWork(subject: Subject | undefined, file: CaseFile | null 
   const before = file ? confirmedBefore(file, "exclusion") : subject.confirmed?.find((one) => one.line === "exclusion");
   const isSettledHere = (what: ListEntry) => file !== null && file.resolutions.some((r) => r.sameAs === nameId("exclusion", what));
   const said = (subject.namedAtWork ?? []).filter((one) => isNewAfter(before, one.on));
-  const ruledOut = new Set(said.flatMap((one) => one.ruledOut.filter((r) => isNewAfter(before, r.on)).map((r) => r.sameAs)));
+  const ruledOut = new Set(said.flatMap((one) => one.ruledOut.filter((r) => stillRuledOut(r.on, before?.on)).map((r) => r.sameAs)));
   return said
     .flatMap(({ place, on, answer }) => namesIn(answer, subject.name).map((what) => ({ what, on, place })))
     .filter(({ what }) => isSettledHere(what) || ![`staff_exclusion:${subject.npi}`, "exclusion"].some((line) => ruledOut.has(nameId(line, what))))
@@ -325,7 +331,8 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const elsewhere = confirmedOnce?.over === null ? confirmedOnce : null;
   const who = targetName ?? file.record.subject.name;
   // Someone on a roster who was confirmed once, and for whom that is over.
-  const cleared = (requirement.per === "staff" && staffOf(file).find((s) => s.id === target)?.clearedOn) || null;
+  const onRoster = requirement.per === "staff" ? staffOf(file).find((s) => s.id === target) : undefined;
+  const cleared = onRoster?.clearedOn ?? null;
   const isNew = (on: string) => (cleared !== null ? on > cleared : isNewAfter(confirmedOnce, on));
   const over = cleared ?? confirmedOnce?.over ?? null;
   const isOld = over !== null && check?.answer != null && !isNew(check.checkedOn) && namesIn(check.answer, who).length > 0;
@@ -374,7 +381,9 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     // A name or an action is the same whatever else changes on the file, so nobody has to say twice what it was.
     const isAbout = (r: Resolution) => (r.sameAs && STAYS.includes(p.kind) ? r.sameAs === sameAs : r.findingId === findingId && r.fingerprint === fingerprint);
     // Somebody has found out since that it is them after all, or it is over and the list has the name again.
-    const stillCounts = (r: Resolution) => p.kind !== "possible_match" || isNew(r.resolvedOn) || (elsewhere !== null && r.outcome === "same_person");
+    const stillCounts = (r: Resolution) =>
+      p.kind !== "possible_match" ||
+      (r.outcome === "not_the_same_person" ? stillRuledOut(r.resolvedOn, cleared ? onRoster!.confirmedOn : confirmedOnce?.on) : elsewhere !== null || isNew(r.resolvedOn));
     return {
       ...p,
       id: findingId,

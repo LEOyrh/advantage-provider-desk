@@ -69,6 +69,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
       `select r.organization_id as "providerId", r.npi as id, (array_agg(r.name order by r.seq desc))[1] as name,
               case when bool_or(r.ended_on is null) then null else (max(r.ended_on) filter (where r.ended_why = 'left'))::text end as "leftOn",
               ${S}.excluded_person($1, r.npi) as excluded,
+              (select w.confirmed_on::text from ${S}.confirmed_about($1, r.npi) w where w.line = 'exclusion') as "confirmedOn",
               (select w.over_on::text from ${S}.confirmed_about($1, r.npi) w where w.line = 'exclusion') as "clearedOn",
               not ${S}.excluded_person($1, r.npi) and exists (
                 select from ${S}.provider p join ${S}.membership m on m.workspace_id = p.workspace_id and m.provider_id = p.id

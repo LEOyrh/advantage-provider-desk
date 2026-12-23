@@ -72,6 +72,8 @@ export interface Staff {
   own: boolean;
   /** Confirmed on the exclusion list on any file, and that is not over. */
   excluded: boolean;
+  /** The last day on which somebody confirmed them on that list. */
+  confirmedOn: string | null;
   /** They were confirmed once, and since this day that is over. */
   clearedOn: string | null;
   leftOn: string | null;
