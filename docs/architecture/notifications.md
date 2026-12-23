@@ -99,6 +99,7 @@ The outbox has no address and no text. It says whose account it is for and which
 
 - **Nobody follows the letter after a decline.** The coordinator hears once that it is due within ten days. The app does not know whether it was sent.
 - **A provider does not hear about a review that the monthly check started.** That file belongs to the plan. If their membership ends, the letter has to tell them.
+- **An answer that takes over ten seconds counts as a failure**, although that email may have arrived. It then counts for no daily limit.
 - **An email that bounces looks like one that arrived.** The service accepts it first and finds out later. It can report back, and nothing listens yet.
 - **No daily summary.** Staff would want one email a day instead of twenty. It waits for staff accounts.
 - **Nobody can choose what they get.** A decision or a legal deadline should not be possible to switch off. The others could be.

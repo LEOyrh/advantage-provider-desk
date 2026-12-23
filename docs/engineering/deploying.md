@@ -80,6 +80,6 @@ On Vercel's free plan [a job can run once a day at most](https://vercel.com/docs
 | The demo shows an error, the docs load | Neon's status page, then the runtime logs | If the database is fine, go back one version |
 | The build failed | The build log | Fix it. Nothing changed for visitors |
 | "Too many people are opening it" | The limits in [workspace.ts](../../src/server/workspace.ts) | Wait a minute, or up to a day for one address. Or raise them |
-| Emails do not arrive | The spam folder, then `failed_because` in the `outbox` table | Fix the cause. Whatever was first tried less than 20 hours ago goes out with the next change |
+| Emails do not arrive | The spam folder, then `failed_because` in the `outbox` table | Fix the cause. Whatever was first tried less than 20 hours ago goes out with a change after its wait, which is four hours at most |
 | The hourly run answers 401 | `CRON_SECRET` in Vercel's settings | Set it and deploy again |
 | A decided file says its evidence no longer matches | That file's log | Treat it as an incident. Somebody changed the decision or its evidence around the app |
