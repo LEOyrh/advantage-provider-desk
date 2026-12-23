@@ -64,9 +64,13 @@ export function presenceAt({ today, own, reviews, reach, lines, hosts }: AtPlace
       ...(l.endedWhy === "left" ? [{ on: l.endedOn!, heardOn: l.endedOn!, isClosed: false, why: `${name} says they left on ${longDate(l.endedOn!)}.` }] : []),
     ];
   });
-  // After that somebody says that they were there all along. They are back from the day we heard it. Nobody knows what was
-  // true in between, and whoever said it first may have been right.
-  const startOf = ({ startedOn, addedOn }: RosterLine) => (addedOn && ends.some((end) => end.heardOn < addedOn && startedOn <= end.on) ? addedOn : startedOn);
+  // After that somebody says that they were there all along, or from a day that claims has heard to be unpaid. They are back
+  // from the day we heard it. Nobody knows what was true in between, and whoever said it first may have been right. What an
+  // organization says about the past while it has no place itself opens no day either.
+  const startOf = ({ startedOn, addedOn, organizationId }: RosterLine) => {
+    const isOut = (day: string) => hosts.get(organizationId)!.closed.some((c) => c.heardOn <= day && has(c, day));
+    return addedOn && (isOut(addedOn) || ends.some((end) => end.heardOn < addedOn && startedOn <= end.heardOn)) ? later(startedOn, addedOn) : startedOn;
+  };
 
   // Only an organization in the network can have them there for the plan.
   const all = started.flatMap((l) => hosts.get(l.organizationId)!.open.flatMap((days) => shared(days, { from: later(startOf(l), reach), to: l.endedOn })).map((days) => ({ ...days, line: l })));

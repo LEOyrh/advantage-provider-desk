@@ -156,16 +156,18 @@ language sql stable set search_path = credentialing as $$
         select min(later.asked_on) from staff_answer later
         where later.workspace_id = ws and later.npi = number and later.found = false and later.asked_on > one.confirmed_on
           and lower(later.name) = (
-            select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= one.confirmed_on order by s.seq desc limit 1
+            select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= one.confirmed_on
+            -- Two places can have her under two names. It is about the one where somebody confirmed it.
+            order by exists (select 1 from roster_line l where l.workspace_id = ws and l.npi = number and l.organization_id = one.at and lower(l.name) = lower(s.name)) desc, s.seq desc limit 1
           )
       ) end as over_on
     from (
-      select split_part(r.finding_id, '/', 1) as line, null::text as place, r.resolved_on as confirmed_on, r.case_id as on_file from resolution r
+      select split_part(r.finding_id, '/', 1) as line, null::text as place, null::text as at, r.resolved_on as confirmed_on, r.case_id as on_file from resolution r
         join credential_case c on c.workspace_id = r.workspace_id and c.id = r.case_id
         join provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id
       where r.workspace_id = ws and p.npi = number and r.outcome = 'same_person' and r.finding_id not like 'staff_exclusion:%'
       union all
-      select 'exclusion', o.name, r.resolved_on, r.case_id from resolution r
+      select 'exclusion', o.name, o.id, r.resolved_on, r.case_id from resolution r
         join credential_case c on c.workspace_id = r.workspace_id and c.id = r.case_id
         join provider o on o.workspace_id = c.workspace_id and o.id = c.provider_id
       where r.workspace_id = ws and r.outcome = 'same_person' and starts_with(r.finding_id, 'staff_exclusion:' || number || '/')

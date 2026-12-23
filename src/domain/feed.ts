@@ -180,7 +180,9 @@ function hostOf(subject: Subject, member: Membership | undefined, files: CaseFil
   const closed = [...out, ...confirmedAbout(files, []).onLists];
   // If it was in the network before, nobody has to know exactly since when.
   const [first] = ends.filter((day) => day < member.since).sort();
-  const from = first === undefined ? member.since : (approved.find((day) => day <= first) ?? "");
+  // Only a first application says that there was nothing before. A later review does not.
+  const began = files.find(({ record, decision }) => record.reason === "initial" && decision?.outcome === "approved" && first !== undefined && decision.decidedOn <= first);
+  const from = first === undefined ? member.since : (began?.decision!.decidedOn ?? "");
   return { name: subject.name, open: closed.reduce(without, [{ from, to: null }]), closed };
 }
 
@@ -249,8 +251,9 @@ export function entriesOf(world: World): Entry[] {
 /** Members can be seen there, or could be once somebody has looked. */
 const OPEN: Status[] = ["in_network", "on_hold"];
 
-/** They have stopped at this place, and may go on at others. What is worse than that stays as it is. */
-const gone = (stands: Standing, since: string, why: string): Standing => (OPEN.includes(stands.status) ? { status: "out", since, listed: false, why } : stands);
+/** They have stopped at this place, and may go on at others. If they are out everywhere, it counts from the first of the two days. What is worse than that stays as it is. */
+const gone = (stands: Standing, since: string, why: string): Standing =>
+  OPEN.includes(stands.status) || (stands.status === "out" && since < stands.since) ? { status: "out", since, listed: false, why } : stands;
 
 /** Finds out whether somebody may be paid at all, see `neverPaid`. */
 type Never = (npi: string) => Confirmed | null;

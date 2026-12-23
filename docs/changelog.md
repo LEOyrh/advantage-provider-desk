@@ -26,6 +26,7 @@ December 23, 2026
 
 - Somebody confirmed as excluded showed as "Excluded" on a roster for 31 days, and then no more. No place could be approved because of it, but the page was wrong.
 - When the list says the same about someone a month later, the new answer goes on the open file, so the proof there is not too old. Nobody gets a second message about it.
+- A name that the exclusion list has for somebody at a group is on the doctor's own file too. Before, only the page of the group said that they were held.
 - A chair who takes a doctor out of the network can still decide about a hospital where that doctor works. Before, the app took the chair for somebody who had worked on the hospital's file.
 - A group can be approved again once its nurse is off the exclusion list. Before, the nurse had to leave first.
 - A license that was suspended once and on probation later shows both. Before, the file only had the last one.
@@ -38,7 +39,7 @@ Then a second agent was told to break the fixes, and said no as well. The stops 
 
 A third one read those fixes and said no again. A name nobody had compared was forgotten as soon as the list came back without it. Now a test plays every short history of a name on the list, in every order, and checks what claims hears after each.
 
-A fourth one said no too. A doctor who had left one group was paid for the time in between, because a hospital listed them later. The app now keeps the days on which each organization had somebody, and a second test plays 25,492 short histories of two organizations at one place. [The story](engineering/agent-log.md#a-seventh-one-a-stop-that-got-old) has the causes and what changed.
+A fourth one said no too. A doctor who had left one group was paid for the time in between, because a hospital listed them later. The app now keeps the days on which each organization had somebody, and a second test plays 25,492 short histories of two organizations at one place. A fifth one found a doctor who could be approved while her name was on the exclusion list, because only the file of a group knew of it. Her own file has it now, and nobody can sign before somebody has compared the numbers. [The story](engineering/agent-log.md#a-seventh-one-a-stop-that-got-old) has the causes and what changed.
 
 ## 0.14.0
 

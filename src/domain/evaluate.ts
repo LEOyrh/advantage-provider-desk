@@ -63,6 +63,8 @@ export interface Line {
   repeat: SourceCheck | null;
   /** Every time this was asked or checked, oldest first. */
   tries: SourceCheck[];
+  /** For the exclusion list: the names it had when it was asked for a place where they work, and nobody has ruled out there. */
+  atWork: { what: ListEntry; on: string; place: string }[];
   /** Somebody checked by hand and nobody has repeated it yet, so what they wrote down is shown to no one. */
   hidden: boolean;
   /** A question to a colleague that has no answer yet. */
@@ -206,6 +208,17 @@ function staffOf(file: CaseFile): Staff[] {
 const confirmedHere = (file: CaseFile, lineId: string, since = "") => file.resolutions.some((r) => r.findingId.startsWith(`${lineId}/`) && r.outcome === "same_person" && r.resolvedOn > since);
 /** What was confirmed on other files, and is not over. */
 const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(file)?.confirmed ?? []).filter((one) => one.place !== null || !confirmedHere(file, one.line));
+/** The names the list had after that day when it was asked for the places where they work, newest first. Somebody can have ruled one out there. */
+function openAtWork(file: CaseFile, requirement: Requirement, since: string): Line["atWork"] {
+  const subject = subjectOf(file);
+  if (requirement.id !== "exclusion" || subject?.kind !== "practitioner") return [];
+  const said = (subject.namedAtWork ?? []).filter((one) => one.on > since);
+  const ruledOut = new Set(said.flatMap((one) => one.ruledOut.filter((r) => r.on > since).map((r) => r.sameAs)));
+  return said
+    .flatMap(({ place, on, answer }) => namesIn(answer, subject.name).map((what) => ({ what, on, place })))
+    .filter(({ what }) => !ruledOut.has(nameId(`staff_exclusion:${subject.npi}`, what)))
+    .reverse();
+}
 const whichFile = ({ place }: Elsewhere) => (place === null ? "an earlier file of theirs" : `the file of ${place}`);
 const listOf = ({ line }: Elsewhere, file: CaseFile) => REQUIREMENTS.find((r) => r.id === line.split(":")[0])!.source!(file.record.subject, "OK");
 
@@ -302,6 +315,8 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   // Whoever confirmed it, or let them back in, has answered for every name that was there until then.
   const answeredOn = elsewhere?.on ?? cleared ?? "";
   const heard = check?.answer ? everHeard(check, checks.filter((c) => (c === check && !isOld) || c.checkedOn > answeredOn), requirement, who) : null;
+  const atWork = openAtWork(file, requirement, answeredOn);
+  for (const { what, on, place } of atWork) if (heard && !heard.names.some((one) => fingerprintOf(one.what) === fingerprintOf(what))) heard.names.push({ what, lastOn: on, place });
 
   const letters = file.documents.filter((doc) => doc.kind === "explanation" && doc.target === id);
 
@@ -374,6 +389,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     check,
     repeat,
     tries: checks,
+    atWork,
     hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null,
     escalation: last(file.escalations.filter((e) => e.lineId === id && !e.reply)),
     findings,
@@ -402,10 +418,9 @@ const byOthers = (check: SourceCheck, checks: SourceCheck[]) => checks.filter((o
  * the day somebody else has written down the same. Null if it does not count. Once the source has answered again, or one of
  * the two has seen something else, what they wrote down before confirms nothing any more.
  */
-export function countsFrom(check: SourceCheck, checks: SourceCheck[]): string | null {
+export function countsFrom(check: SourceCheck, checks: SourceCheck[], agrees = (other: SourceCheck) => differAbout(check.answer!, other.answer!).length === 0): string | null {
   if (check.answer === null) return null;
   if (check.method === "automatic") return check.checkedOn;
-  const agrees = (other: SourceCheck) => differAbout(check.answer!, other.answer!).length === 0;
   const at = checks.indexOf(check);
   const since = checks.slice(0, at).findLastIndex(itAnswered) + 1;
   const until = checks.findIndex((c, i) => i > at && (itAnswered(c) || (c.method === "by_hand" && c.checkedBy === check.checkedBy)));
@@ -415,9 +430,13 @@ export function countsFrom(check: SourceCheck, checks: SourceCheck[]): string | 
 }
 export const itCounts = (check: SourceCheck, checks: SourceCheck[]) => countsFrom(check, checks) !== null;
 
-/** Something is wrong according to the source, or to two people. They agree on that even if they wrote down another end date. */
-export const isWrong = (check: SourceCheck, checks: SourceCheck[], wrong: (one: SourceCheck) => boolean) =>
-  check.answer !== null && wrong(check) && (itCounts(check, checks) || byOthers(check, checks).some(wrong));
+/**
+ * The day from which something is wrong according to the source, or to two people. Two people agree on that even if they
+ * wrote down another end date. As with everything else by hand, what somebody wrote before the source answered again, or
+ * before they looked once more, confirms nothing.
+ */
+export const wrongFrom = (check: SourceCheck, checks: SourceCheck[], wrong: (one: SourceCheck) => boolean): string | null =>
+  check.answer !== null && wrong(check) ? countsFrom(check, checks, wrong) : null;
 
 /**
  * Everything that was wrong before this, and the last time of each. A license that is active again was still suspended, and
@@ -426,7 +445,7 @@ export const isWrong = (check: SourceCheck, checks: SourceCheck[], wrong: (one: 
 function saidBeforeThat(check: SourceCheck, checks: SourceCheck[], { shape }: Requirement): SourceCheck[] {
   if (shape !== "credential") return [];
   const wrong = ({ answer }: SourceCheck) => Boolean(answer?.status) && !ACTIVE.test(answer!.status!);
-  const before = checks.slice(0, checks.indexOf(check)).filter((c) => isWrong(c, checks, wrong));
+  const before = checks.slice(0, checks.indexOf(check)).filter((c) => wrongFrom(c, checks, wrong) !== null);
   return [...new Map(before.map((c) => [plain(c.answer!.status!), c])).values()];
 }
 
@@ -439,6 +458,8 @@ type Action = NonNullable<SourceAnswer["actions"]>[number];
 interface Heard<T> {
   what: T;
   lastOn: string | null;
+  /** The place it was asked for, if that was not for this file. */
+  place?: string;
 }
 
 /** Everybody on a list with this name. If it only says that there is somebody, that is one without a name of their own. */
@@ -671,8 +692,9 @@ function checkAnswer({ file, requirement, maxAgeDays, check, before, heard, repe
   const gone = (lastOn: string | null) => (lastOn ? ` The answer from ${longDate(lastOn)} had this, and the one from ${longDate(check.checkedOn)} does not.` : "");
   // What only a person can answer comes first. It is open whatever is missing in the newest answer.
   if (requirement.shape === "list") {
-    for (const { what: match, lastOn } of names) {
-      add("possible_match", `Possible match on the ${source}`, `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${gone(lastOn)} A name is not proof. Someone has to compare the Social Security number.`.replace(/\s+/g, " "), match);
+    for (const { what: match, lastOn, place } of names) {
+      const heardAt = place ? ` It said so on ${longDate(lastOn!)}, when it was asked for ${place}.` : gone(lastOn);
+      add("possible_match", `Possible match on the ${source}`, `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${heardAt} A name is not proof. Someone has to compare the Social Security number.`.replace(/\s+/g, " "), match);
     }
   }
   if (requirement.shape === "discipline") {

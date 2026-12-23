@@ -35,6 +35,16 @@ export interface Practitioner {
   specialty: string;
   locations: Location[];
   confirmed?: Elsewhere[];
+  namedAtWork?: NamedAtWork[];
+}
+
+/** The exclusion list was asked about somebody for a place where they work, and it had the name. That says as much on a file of their own. */
+export interface NamedAtWork {
+  place: string;
+  on: string;
+  answer: SourceAnswer;
+  /** The names that somebody compared there and ruled out, by `Finding.sameAs`, and the day of it. */
+  ruledOut: { sameAs: string; on: string }[];
 }
 
 /** Somebody confirmed on another file that a provider, or an owner, is on a list, and that is not over. */

@@ -161,7 +161,13 @@ So the app now keeps the days themselves, in [a module of its own](../../src/dom
 
 The reader had also found that our own test was wrong. It said that a name somebody had ruled out holds the money again on the next file, because that is what the app did. A test that copies the code agrees with every mistake in it.
 
-**What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. And what a test expects has to come from the rule, never from what the app says.
+**The fifth reader found one more that mattered.** All 1,528 tests passed. A group sent a new list, the app looked everybody on it up, and the exclusion list had the name of a doctor who was still applying. The page of the group said that she was held. Her own file knew nothing of it and still said "ready". So the medical director could sign, and claims would have paid her.
+
+Nobody had compared the name yet. What somebody *confirms* on the file of a group had reached the doctor's own file since the first round. What nobody had looked at had not. Now a name is on both files, and either one can settle it. A third calculation plays every order of that, with 19,600 histories.
+
+The smaller findings were about days again. One of them was in a test of ours: it took the look of one person, and an older one of somebody else from before the board had answered, for two people who agree. The app did the same. The test now goes through the looks one after the other, as a person would.
+
+**What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. What a test expects has to come from the rule, never from what the app says. And a rule about people has to be asked of every page that shows them: two pages had an answer about the same doctor, and they were not the same.
 
 ## Other mistakes, and what caught them
 
