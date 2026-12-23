@@ -88,6 +88,16 @@ export const LINE_STATES: Record<LineState, string> = {
 
 export const lineName = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
+/** Something was wrong here on an earlier file, and nobody has asked the source since. Until then it raises no problem. */
+export const comesUpAgain = (line: Line) => line.earlier.length > 0 && !line.check;
+
+/** Why this goes to the committee, or that nothing calls for it. */
+export function routeWords(state: Evaluation): string {
+  if (state.routeReasons.length > 0) return state.routeReasons.join(" ");
+  if (state.stage === "ready") return "Nothing on this file calls for the committee.";
+  return `Nothing on this file calls for the committee so far.${state.lines.some(comesUpAgain) ? " But something was wrong on an earlier one. It comes up here once the source has been asked again." : ""}`;
+}
+
 export function due(clock: Clock): string {
   if (clock.daysLeft < 0) return `${plural(-clock.daysLeft, "day")} late`;
   if (clock.daysLeft === 0) return "Due today";

@@ -16,7 +16,7 @@ import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadChanges, loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { canCheckFairness, cannotDecide } from "@/domain/decide";
-import { LINE_STATES, due, fullName, lineName, reasonOf, what } from "@/domain/describe";
+import { LINE_STATES, due, fullName, lineName, reasonOf, routeWords, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { waitsFor } from "@/domain/remedy";
@@ -203,7 +203,6 @@ const waitingText = (state: Evaluation) =>
 
 function Standing({ state }: { state: Evaluation }) {
   if (state.stage === "decided") return null;
-  const reasons = state.routeReasons;
   return (
     <div className="mt-5 flex flex-wrap gap-x-12 gap-y-4 border-y border-line py-4">
       {state.barred.length > 0 && (
@@ -222,7 +221,7 @@ function Standing({ state }: { state: Evaluation }) {
       )}
       <div className="max-w-[60ch]">
         <p className="font-bold">{state.route === "committee" ? "Goes to the committee" : "Goes to the medical director"}</p>
-        <p className="text-soft">{reasons.length > 0 ? reasons.join(" ") : `Nothing on this file calls for the committee${state.stage === "ready" ? "" : " so far"}.`}</p>
+        <p className="text-soft">{routeWords(state)}</p>
       </div>
       {state.goodUntil && (
         <div className="max-w-[36ch]">

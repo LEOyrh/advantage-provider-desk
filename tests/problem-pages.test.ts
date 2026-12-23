@@ -77,6 +77,11 @@ const file = (who: string) => page(who, "case", { id: "tillery" }, { line: LICEN
 const phoned = { ...line, name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, licensing desk, 10:40 AM" };
 const waysOut = (html: string) => part(html, 'id="ways-out"', "</section>");
 
+it("says who decides about a file, and why", async () => {
+  expect(words(await file("nora"))).toContain("Goes to the medical director Nothing on this file calls for the committee so far. ");
+  expect(words(await page("nora", "case", { id: "kessler" }))).toMatch(/Goes to the committee \S/);
+});
+
 describe("a source that never answers", () => {
   it("goes from failed to passed on the screen, one step after the other", async () => {
     expect(words(waysOut(await file("ike")))).toMatch(/How to put this right .*Ask the Oklahoma Board of Osteopathic Examiners again It was asked once and did not answer\./);

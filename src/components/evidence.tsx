@@ -3,7 +3,7 @@ import Link from "next/link";
 import { askSources, readPapers, review } from "@/app/actions";
 import type { AuditEvent } from "@/db/load";
 import { longDate, monthName } from "@/domain/dates";
-import { LINE_STATES, OUTCOME_NAMES, lineName } from "@/domain/describe";
+import { LINE_STATES, OUTCOME_NAMES, comesUpAgain, lineName } from "@/domain/describe";
 import { unread, type Finding, type Line } from "@/domain/evaluate";
 import { label, usable } from "@/domain/fields";
 import { SOURCE_NAMES } from "@/domain/policy";
@@ -133,7 +133,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
               ) : line.check ? (
                 <Said line={line} name={name} />
               ) : (
-                <p className="text-soft">{line.state === "check" ? "Not asked yet." : "Not asked yet. The document side comes first."}</p>
+                <p className="text-soft">{`Not asked yet.${line.state === "check" ? "" : " The document side comes first."}${comesUpAgain(line) ? " Something was wrong here on an earlier file. It comes up again once the source has been asked." : ""}`}</p>
               )}
             </div>
             {works && !failed && canAsk(line) && (

@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Evidence } from "@/components/evidence";
+import { routeWords } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import type { Known } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
@@ -169,6 +173,32 @@ describe("what a source said that was wrong", () => {
     const next = await at.again(at.id, {}, "2027-06-01");
     await at.work(next, "2027-06-01");
     expect(problems(await at.state(next, "2027-06-01"))).toMatch(/suspended before/);
+  });
+
+  it("is announced on the page before anybody has asked the source again, and then comes up", async () => {
+    const at = await applied("person");
+    await at.papers(at.id, FIRST);
+    sources(suspended);
+    await at.check(at.id, FIRST);
+    await at.settle(at.id, FIRST, "not_in_effect", "for_committee");
+    await at.decline(at.id, FIRST, "license");
+    asUsual();
+    const next = await at.again(at.id, {}, "2027-01-11");
+    await at.papers(next, "2027-01-11");
+    const said = async () => {
+      const file = await at.load(next);
+      const state = evaluate(file, "2027-01-11");
+      const line = state.lines.find((one) => one.requirement.id === "license")!;
+      const html = renderToStaticMarkup(createElement(Evidence, { file, line, people: [], person: (await at.as("nora", "2027-01-11")).person, open: true, events: [], next: null }));
+      return { line: html, file: routeWords(state) };
+    };
+    const before = await said();
+    expect(before.file).toBe("Nothing on this file calls for the committee so far. But something was wrong on an earlier one. It comes up here once the source has been asked again.");
+    expect(before.line).toContain("Not asked yet. Something was wrong here on an earlier file. It comes up again once the source has been asked.");
+    await at.check(next, "2027-01-11");
+    const after = await said();
+    expect(after.file).toMatch(/suspended before/i);
+    expect(after.line).not.toContain("Not asked yet");
   });
 
   it("comes along when the paper for it was no good", async () => {

@@ -149,7 +149,7 @@ After a no, or after your place in the network has ended, the file has a form to
 
 **A signature is about one day.** That is why the form is signed again, also when nothing has changed. The old application stays as it was signed.
 
-**What was wrong is not forgotten.** Say the answer was no because a board had suspended the license. On the new file nobody has asked that board yet, and it may be down for a week. So the new file starts with what was wrong on the old one: a license not in effect, an action of a board, or a name on a list that nobody has compared. Each has its day on it. None of them counts as an answer for today. The source is asked again, and a person has to weigh both. The same goes for a file two or three back. Only a yes from the plan closes the past.
+**What was wrong is not forgotten.** Say the answer was no because a board had suspended the license. On the new file nobody has asked that board yet, and it may be down for a week. So the new file starts with what was wrong on the old one: a license not in effect, an action of a board, or a name on a list that nobody has compared. Each has its day on it. None of them counts as an answer for today. The page says that something was wrong before. Once the source has been asked again, a person has to weigh both. The same goes for a file two or three back. Only a yes from the plan closes the past.
 
 **Reports from the Data Bank stay behind.** Federal law ties each to [the review it was asked for](../architecture/security.md#sensitive-data). The Data Bank is asked again instead.
 
