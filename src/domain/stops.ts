@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate } from "./dates";
-import { countsFrom, isWrong, nameId, namesIn, stopsWork, type Line } from "./evaluate";
+import { countsFrom, nameId, namesIn, stopsWork, wrongFrom, type Line } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { MUST_BE_IN_EFFECT } from "./policy";
 import type { CaseFile, SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
@@ -65,9 +65,10 @@ export function confirmedOn(files: CaseFile[], subject: Subject, { requirementId
  * The day of the first answer with a name that nobody has compared yet. Asking again does not start it anew, and the days on
  * which there was only somebody else's name are none of it.
  */
-export function namedSince({ id, findings, tries, check }: Pick<Line, "id" | "findings" | "tries" | "check">, who: string): string {
+export function namedSince({ id, findings, tries, atWork, check }: Pick<Line, "id" | "findings" | "tries" | "atWork" | "check">, who: string): string {
   const open = new Set(findings.filter((f) => f.kind === "possible_match" && !f.resolution).map((f) => f.sameAs));
-  return (tries.find((c) => c.answer && namesIn(c.answer, who).some((entry) => open.has(nameId(id, entry)))) ?? check!).checkedOn;
+  const said = [...tries.flatMap(({ answer, checkedOn: on }) => (answer ? namesIn(answer, who).map((what) => ({ what, on })) : [])), ...atWork];
+  return said.filter(({ what }) => open.has(nameId(id, what))).map(({ on }) => on).sort()[0] ?? check!.checkedOn;
 }
 
 /** A license or an agreement that was not in effect at some time. */
@@ -90,7 +91,7 @@ export function lapseOf({ requirement, tries }: Pick<Line, "requirement" | "trie
   if (!MUST_BE_IN_EFFECT.has(requirement.id)) return null;
   const notInEffect = ({ answer, checkedOn }: SourceCheck) => stopsWork(answer!.status ?? "") || ended(answer!, checkedOn);
   // "No record" says nothing about how long the last license was good for.
-  const answers = tries.filter((c) => (countsFrom(c, tries) !== null || isWrong(c, tries, notInEffect)) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
+  const answers = tries.filter((c) => (countsFrom(c, tries) !== null || wrongFrom(c, tries, notInEffect) !== null) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
   let lapse = null as Lapse | null;
   let takenAway = "";
   for (const [i, check] of answers.entries()) {
@@ -100,9 +101,9 @@ export function lapseOf({ requirement, tries }: Pick<Line, "requirement" | "trie
     // The last answer is the only one that can have run out since.
     const over = ended(answer!, i === answers.length - 1 ? today : checkedOn);
     if (stopped || over) {
-      // A status counts from the day we heard of it, and an end date from the day after.
+      // A status counts from the day we heard of it, or from the second of two people, and an end date from the day after.
       if (stopped) takenAway = status.toLowerCase();
-      lapse = { since: lapse?.since ?? (stopped ? checkedOn : addDays(expires!, 1)), back: null, says: `${requirement.title}: ${takenAway || "expired"}`, source };
+      lapse = { since: lapse?.since ?? (stopped ? wrongFrom(check, tries, notInEffect)! : addDays(expires!, 1)), back: null, says: `${requirement.title}: ${takenAway || "expired"}`, source };
     } else if (lapse && status !== undefined) {
       lapse = { ...lapse, since: takenAway ? lapse.since : null, back: lapse.back ?? countsFrom(check, tries) };
     }

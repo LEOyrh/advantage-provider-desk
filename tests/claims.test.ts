@@ -218,6 +218,56 @@ describe("a stop", () => {
     await approveHospital();
     expect(await about("Lena Hartwell")).toEqual({ claremore: ["on_hold", DEMO_DATE, false, "waiting"], coweta: ["on_hold", DEMO_DATE, false, "waiting"] });
   });
+  it("needs a second person when somebody looks by hand, and what was seen before the board answered does not count", async () => {
+    const see = (by: string, day: string, status: string) =>
+      db.query(
+        `insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, target, source, outcome, answer, checked_on, method, reference, checked_by)
+         values ($1, gen_random_uuid(), 'amadi-look', 'license', 'okmulgee', 'ok_medical_board', 'answered', $2::text::jsonb, $3::date, $4, $5, $6)`,
+        [ws, JSON.stringify({ found: true, name: "Peter Amadi", number: "OK-1", status, expires: "2029-09-30" }), day, by === "board" ? "automatic" : "by_hand", by === "board" ? null : "Looked at the page of the board.", by === "board" ? null : by],
+      );
+    const told = async (day: string) => {
+      await remind(db, ws, new Date(`${day}T18:00:00Z`));
+      return (await about("Peter Amadi")).okmulgee.slice(0, 3);
+    };
+    const [since] = (await about("Peter Amadi")).okmulgee.slice(1, 2);
+    await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'amadi-look', 'amadi', 'monitoring', '2027-01-04', 'nora')", [ws]);
+    await see("nora", "2027-01-04", "Suspended");
+    await see("board", "2027-01-05", "Active");
+    await see("ike", "2027-05-10", "Suspended");
+    expect(await told("2027-05-10")).toEqual(["in_network", since, true]);
+    await see("nora", "2027-05-12", "Suspended");
+    expect(await told("2027-05-12"), "from the day of the second look").toEqual(["on_hold", "2027-05-12", false]);
+  });
+  describe("that a group's file has a name for, and nobody has compared it", () => {
+    const LINE = "staff_exclusion:1990000011/possible_match";
+    beforeEach(async () => {
+      await openGroupFile();
+      await listed("group-file", "1990000011", DEMO_DATE, { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa.", since: "2021-04-20" }] });
+    });
+    it("is on the file of the doctor too, and nobody can approve them before somebody has compared it", async () => {
+      expect(evaluate((await loadFiles(db, ws, "fenwick"))[0], DEMO_DATE)).toMatchObject({
+        findings: [{ kind: "possible_match", detail: expect.stringContaining("when it was asked for Cottonwood Bend Medical Group"), resolution: null }],
+      });
+      for (const [person, input] of [["brandt", {}], ["osei", vote]] as const) expect(await sign(person, "fenwick", input)).toMatchObject({ ok: false });
+      expect(await about("Alice Fenwick")).toEqual({});
+      ok(await settle("fenwick", "exclusion/possible_match", "not_the_same_person", compared));
+      await review("fenwick", DEMO_DATE);
+      ok(await sign("brandt", "fenwick", {}));
+      expect(await about("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE, true, "waiting"] });
+    });
+    it("lets go when somebody has compared it on the file of the group", async () => {
+      ok(await settle("group-file", LINE, "not_the_same_person", compared));
+      expect(evaluate((await loadFiles(db, ws, "fenwick"))[0], DEMO_DATE).findings).toEqual([]);
+      ok(await sign("brandt", "fenwick", {}));
+    });
+    it("holds the bills of a doctor who is in the network, from the day the list had it", async () => {
+      await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'amadi-look', 'amadi', 'monitoring', '2027-01-04', 'nora')", [ws]);
+      await listed("group-file", "1990000102", "2026-12-21", { found: true, matches: [{ name: "Peter Amadi", text: "Reno." }] });
+      await listed("amadi-look", null, "2027-01-04", { found: false });
+      await remind(db, ws, new Date("2027-01-04T18:00:00Z"));
+      expect((await about("Peter Amadi")).okmulgee).toEqual(["on_hold", "2026-12-21", true, "waiting"]);
+    });
+  });
   describe("that a group's file holds about a doctor who is applying", () => {
     beforeEach(async () => {
       await openGroupFile();

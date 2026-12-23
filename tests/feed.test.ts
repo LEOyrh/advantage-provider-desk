@@ -76,6 +76,12 @@ describe("a doctor in the network", () => {
     // The hospital there is gone, and its line for next month does not take anybody along.
     expect(says(world({ memberships: [member("dana"), member("group", "2024-01-01", "2026-12-20")], roster: [line("group", "b", { startedOn: "2027-01-04" })] })).b).toEqual(own);
   });
+  it("is out of a place of their own when only a line that was a mistake had them there that day", () => {
+    const left = line("hosp", "b", { endedOn: "2026-12-05", endedWhy: "left" });
+    const other = (endedWhy: "changed" | "left") => says(world({ memberships: [member("dana"), member("group"), member("hosp")], roster: [left, line("group", "b", { endedOn: "2026-12-10", endedWhy })] })).b;
+    expect(other("changed")).toEqual(["out", "2026-12-05", false]);
+    expect(other("left"), "the group really had them until then").toEqual(["out", "2026-12-10", false]);
+  });
   it("stays at a place of their own when a line about them was only corrected", () => {
     expect(says(world({ memberships: [member("dana"), member("group")], roster: [line("group", "b", { endedOn: "2026-12-10", endedWhy: "changed" })] })).b).toEqual(["in_network", "2024-01-01", true]);
   });
@@ -87,6 +93,40 @@ describe("a doctor in the network", () => {
     const memberships = [member("dana"), member("hosp")];
     expect(says(world({ memberships, roster: [line("hosp", "h", { endedOn: "2026-12-10", endedWhy: "left" })] })).h).toEqual(["out", "2026-12-10", false]);
     expect(says(world({ memberships, roster: [line("hosp", "h", { endedOn: "2026-12-10", endedWhy: "changed" })] })).h, "corrected to another place").toEqual(["out", "2026-12-10", false]);
+  });
+  it("stays out from the day they left, also when their own place in the network ends later", () => {
+    const left = line("hosp", "h", { endedOn: "2026-11-11", endedWhy: "left" });
+    const ended = says(world({ memberships: [member("dana", "2024-01-01", "2026-12-20"), member("hosp")], roster: [left] }));
+    expect([ended.a, ended.h]).toEqual([["out", "2026-12-20", false], ["out", "2026-11-11", false]]);
+    const both = says(world({ memberships: [member("dana", "2024-01-01", "2026-11-01"), member("hosp")], roster: [left] }));
+    expect(both.h, "the committee was first").toEqual(["out", "2026-11-01", false]);
+  });
+  it("is back from the day we hear it, whatever first day somebody gives for the time an excluded group had them", () => {
+    const listed = file(group, [said("facility_exclusion", named("2026-03-01"), { on: "2026-12-01" })], { settled: { "facility_exclusion/possible_match": "same_person" }, settledOn: "2026-12-01" });
+    const from = (startedOn: string) => says(world({ memberships: [member("dana"), member("group"), member("hosp")], files: [listed], roster: [line("group", "g"), line("hosp", "g", { startedOn, addedOn: "2026-12-10" })] })).g.slice(0, 2);
+    for (const day of ["2024-02-02", "2026-03-01", "2026-03-02", "2026-11-30"]) expect(from(day), day).toEqual(["in_network", "2026-12-10"]);
+    expect(from("2026-12-05"), "a first day after we heard of the exclusion").toEqual(["in_network", "2026-12-05"]);
+  });
+  it("gets no days from what an organization says about the past after it lost its own place", () => {
+    const roster = [line("hosp", "g", { startedOn: "2026-06-06", addedOn: "2026-06-06" }), line("group", "g", { startedOn: "2024-06-03", addedOn: "2026-12-15" })];
+    const since = (endedOn: string | null) => says(world({ memberships: [member("dana"), member("hosp"), member("group", "2024-01-01", endedOn)], roster })).g;
+    expect(since("2026-12-01")).toEqual(["in_network", "2026-06-06", true]);
+    expect(since(null), "while it has one").toEqual(["in_network", "2024-06-03", true]);
+    // It got its place back since. What it said without one still opens nothing, and nobody is there before they start.
+    const back = (startedOn: string) =>
+      says(world({ memberships: [member("dana"), member("group", "2026-12-18")], roster: [line("group", "g", { startedOn, addedOn: "2026-12-15" })], files: [file(group, [], { decision: { outcome: "declined", decidedOn: "2026-12-01" } })] })).g[1];
+    expect([back("2024-06-03"), back("2026-12-20")]).toEqual(["2026-12-18", "2026-12-20"]);
+  });
+  it("keeps the early days at an organization from the old records that lost its place and came back", () => {
+    const decided = (reason: CaseFile["record"]["reason"], outcome: "approved" | "declined", decidedOn: string) => file(group, [], { reason, decision: { outcome, decidedOn } });
+    const since = (first: CaseFile["record"]["reason"]) =>
+      says(world({
+        memberships: [member("dana", "2020-01-01"), member("hosp", "2020-01-01"), member("group", "2026-12-10")],
+        roster: [line("group", "g", { startedOn: "2022-02-02" }), line("hosp", "g", { startedOn: "2026-11-01", addedOn: "2026-11-01" })],
+        files: [decided(first, "approved", "2026-08-08"), decided("monitoring", "declined", "2026-11-20"), decided("initial", "approved", "2026-12-10")],
+      })).g[1];
+    expect(since("recredentialing")).toBe("2022-02-02");
+    expect(since("initial"), "nobody had let it in before that").toBe("2026-08-08");
   });
   it("is out everywhere from the day the committee ended it", () => {
     expect(says(world({ memberships: [member("dana", "2024-01-01", "2026-12-20")] }))).toEqual({ a: ["out", "2026-12-20", false], b: ["out", "2026-12-20", false] });

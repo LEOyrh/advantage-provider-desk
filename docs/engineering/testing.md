@@ -40,7 +40,7 @@ npm test
 | [roster.test.ts](../../tests/roster.test.ts) | Reading a list that a group sent, comparing it, and who may see members |
 | [rosters.test.ts](../../tests/rosters.test.ts) | Taking a list over, people on the exclusion list, and the guards in the database |
 | [feed.test.ts](../../tests/feed.test.ts) | Who can be found and paid, where and since when, and the file for Medicare |
-| [histories.test.ts](../../tests/histories.test.ts) | Every short history of a name on a list, a license, an action of a board, a roster, and two organizations at one place, in every order |
+| [histories.test.ts](../../tests/histories.test.ts) | Every short history of a name on a list, on one file and on two, a license, an action of a board, a roster, and two organizations at one place, in every order |
 | [claims.test.ts](../../tests/claims.test.ts) | From a signature to the directory and claims: claims is down, refuses, hears things twice or late, or has something wrong. The public address, too |
 | [problem-pages.test.ts](../../tests/problem-pages.test.ts) | What the Problems page and a failed line show, and to whom |
 | [lessons.test.ts](../../tests/lessons.test.ts) | Teaching the AI: what a note may say, who approves it, and which pages it goes along with |

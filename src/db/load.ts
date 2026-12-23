@@ -41,8 +41,16 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
       `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType",
-              (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on) order by w.line) from ${S}.confirmed_about($1, npi) w where w.over_on is null) as confirmed
-       from ${S}.provider where workspace_id = $1`,
+              (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on) order by w.line) from ${S}.confirmed_about($1, npi) w where w.over_on is null) as confirmed,
+              case when kind = 'practitioner' then (
+                select jsonb_agg(jsonb_build_object('place', o.name, 'on', s.checked_on, 'answer', s.answer, 'ruledOut', (
+                  select coalesce(jsonb_agg(jsonb_build_object('sameAs', r.same_as, 'on', r.resolved_on) order by r.seq), '[]') from ${S}.resolution r
+                  where r.workspace_id = $1 and r.case_id = c.id and r.outcome = 'not_the_same_person' and r.same_as is not null and starts_with(r.finding_id, 'staff_exclusion:' || p.npi || '/')
+                )) order by s.seq)
+                from ${S}.source_check s join ${S}.credential_case c on c.workspace_id = $1 and c.id = s.case_id join ${S}.provider o on o.workspace_id = $1 and o.id = c.provider_id
+                where s.workspace_id = $1 and s.requirement_id = 'staff_exclusion' and s.target = p.npi and s.answer -> 'found' = 'true'
+              ) end as "namedAtWork"
+       from ${S}.provider p where workspace_id = $1`,
       [ws],
     ),
     db.query<Location & { providerId: string }>(
@@ -74,10 +82,10 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
     providers.map((p) => {
       const { id, kind, name, npi } = p as Record<string, string>;
       const places = at.get(id) ?? [];
-      const confirmed = p.confirmed as object | null;
+      const { confirmed, namedAtWork } = p as Record<string, object | null>;
       const subject =
         kind === "practitioner"
-          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }) }
+          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }), ...(namedAtWork && { namedAtWork }) }
           : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
       return [id, subject as Subject];
     }),

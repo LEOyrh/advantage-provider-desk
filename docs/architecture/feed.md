@@ -16,6 +16,8 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | The board shows that it was renewed after all, or two people see that by hand | Pays from the day we saw that. With two people it is the day of the second one. Care in between stays on hold | Listed again |
 | Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day this name was first seen. A namesake who was ruled out before does not count | Stays. Most of these matches are someone else |
 | The next answer of the list leaves that name out | Goes on holding them. Somebody still has to say who that was | Stays |
+| The list had that name when it was asked for a group they work for | The same as on their own file. Nobody can approve them before somebody has compared the numbers | The same |
+| One person looked at a board by hand and saw a suspension | Hears nothing until a second person has seen the same. Then it holds bills from that day | Stays until then |
 | It was compared, and it is them | Pays nothing from the first day on the list, which can be years ago | Taken out everywhere |
 | It was compared on the file of a group they work for | The same as on their own file. A file about their own place in the network opens at once | The same |
 | The list has nothing on them any more, and the committee takes them back | Pays from the day of that decision. The years on the list stay unpaid | Listed again |
@@ -24,7 +26,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | A hospital's license was suspended | Holds the hospital's bills, and pays its doctors | Nobody is listed there |
 | The committee ended their place in the network | Out of network from that day | Taken out |
 | A group's new list no longer has them | Out of network at that place. Their other places go on. Whom nobody may pay stays unpaid | Taken out there |
-| They come back to that place | Pays there from the first day on the new list, or from the day of a full review that has the place. If the list says that they never left, it pays from the day we hear that. The time in between stays unpaid | Listed there again |
+| They come back to that place | Pays there from the first day on the new list, or from the day of a full review that has the place. If it says that they never left, or gives a first day from before we heard that they had, it pays from the day we hear it. The time in between stays unpaid | Listed there again |
 | A hospital was approved | Pays the hospital, and its doctors who are in the network themselves | All of them are listed there |
 | A hospital lost its place | Out of network, and so are its doctors there | Taken out |
 | The committee takes the hospital back | Pays both again from the day of that decision. The time in between stays unpaid | Listed again |
@@ -37,13 +39,13 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 
 **A source cannot answer for a person.** Whether a name on a list is this doctor, and what an action of a board means, is for somebody to say. So the name and the action stay on the file until somebody has, also when a later answer leaves them out. The hold stays as well, and an answer that is not complete changes nothing. Once is enough: a name that somebody has ruled out holds no money again, unless they were confirmed since.
 
-**Days are kept, and not guessed.** Several organizations can have the same doctor at one place, and each can say something else about the past. The app keeps the days: from when to when each organization had a place in the network, and from when to when each had the doctor on its list. A day counts for a place when both are true. What a doctor says about their own office counts too, until an organization there says that they left. After that it takes an organization in the network, or the doctor's next full review, to bring them back. So a gap stays a gap, whoever lists the doctor later.
+**Days are kept, and not guessed.** Several organizations can have the same doctor at one place, and each can say something else about the past. The app keeps the days: from when to when each organization had a place in the network, and from when to when each had the doctor on its list. A day counts for a place when both are true. What a doctor says about their own office counts too, until an organization there says that they left. After that it takes an organization in the network, or the doctor's next full review, to bring them back. So a gap stays a gap, whoever lists the doctor later. And while an organization has no place in the network, what it says about the past opens no day.
 
 **Every stop has a way out.** Someone has a file on which it can end, and can always ask the source again.
 
 | Stop | What ends it |
 |---|---|
-| A name that nobody has compared | Somebody compares the numbers and says who it is |
+| A name that nobody has compared | Somebody compares the numbers and says who it is. If the list had it only when it was asked for a group they work for, that can be on either file |
 | Confirmed on a list, on their own file | That file is declined. Once they are off the list they need a new file, and the committee decides on that. Opening it is [not built yet](#what-is-made-up-and-what-is-missing) |
 | Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file |
 | A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again |
@@ -114,6 +116,9 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 - **A wrong list costs days.** If a group leaves somebody out by mistake and puts them back a week later, that week stays unpaid. The app cannot know which of the two lists was wrong. A person has to tell claims.
 - **The letter from the Inspector General is not on the file.** The app goes by the list. If an exclusion is overturned from its first day on, somebody has to tell claims to pay for the time in between.
 - **A nurse who was confirmed, and shares the name with somebody else on the list,** stays held after they come off it themselves, because the list never has nothing under that name. A person has to sort that out outside of the app.
+- **Somebody without a file who is excluded a second time** is unpaid since the first time, although they were off the list in between. Claims has nobody like that today.
+- **A nurse who applies later on** starts with a new file, and what was over for them needs a decision there. An application opens a desk of its own today, so the two do not meet yet.
+- **A second license that names no place** does not count at a hospital in that state yet. The review has to say for which place it is.
 - **A license that runs out after an approval** is noticed by the next monthly check, so up to a month later. The hold then counts from its last day.
 - **The contract is taken as signed.** Approval means that someone is qualified. A plan also needs a contract with them before it pays in-network rates. Here the day of the decision is the first day.
 - **The layout is from a draft.** We read [Medicare's guide of November 2025](https://www.cms.gov/files/document/mpf-ma-provider-directory-technical-guide-11072025-final-draft-pdf.pdf), its test codes of May 2026 and its answers of September 2026. The guide was updated in September 2026, and we have not read that one. Compare them before using this for real.

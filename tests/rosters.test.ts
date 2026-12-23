@@ -64,8 +64,9 @@ beforeAll(async () => {
   browser.db = db;
 });
 beforeEach(async () => {
-  ws = await createWorkspace(db, null);
+  // The list answers for the new desk as well.
   Object.assign(list, { names: new Set(), down: false, says: true });
+  ws = await createWorkspace(db, null);
   browser.cookies.clear();
   browser.cookies.set("desk_workspace", ws);
 });
@@ -335,6 +336,14 @@ describe("somebody on the list is excluded from federal health programs", () => 
       ok(await same(AMADI, "not_the_same_person"));
       expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "in_network", may: true });
     });
+    it("is on the file of a doctor who is applying, when a new roster made us ask", async () => {
+      list.names.add("Alice Fenwick");
+      ok(await update(`${HEAD}\n1990000011,Alice Fenwick,MD,Riverside Family Clinic,independent,no`, { whole: false }));
+      expect(await at(GROUP, "Alice Fenwick")).toMatchObject({ standing: "held", may: false });
+      expect(await state("fenwick")).toMatchObject({ findings: [{ kind: "possible_match", detail: expect.stringContaining("when it was asked for Cottonwood Bend Medical Group") }] });
+      ok(await same("fenwick", "not_the_same_person"));
+      expect((await state("fenwick")).findings.filter((f) => !f.resolution)).toEqual([]);
+    });
     it("goes from the file of one place to every other place they work at", async () => {
       // The group asked about them while they were still applying. Now they are in the network, and nobody asks for them any more.
       await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'old', 'cottonwood', 'monitoring', '2026-12-20', 'nora')", [ws]);
@@ -401,6 +410,16 @@ describe("somebody on the list is excluded from federal health programs", () => 
       ok(await update(`${HEAD}\n1990000193,Marisol Vega-Ortiz,LPN,Riverside Family Clinic,supervised,no`, { whole: false }));
       ok(await cmd.runMonthly(as("ruth", LATER)));
       expect(await barred()).toHaveLength(1);
+    });
+    it("goes on when it has nothing under the name another place has them by", async () => {
+      const answer = (name: string, on: string, found: boolean) => db.query("insert into credentialing.staff_answer (workspace_id, id, npi, name, asked_on, found) values ($1, gen_random_uuid(), '1990000193', $2, $3::date, $4)", [ws, name, on, found]);
+      ok(await update(`${HEAD}\n1990000193,Marisol Ortiz,RN,Persimmon Creek outpatient surgery,supervised,no`, { whole: false, id: "persimmon" }));
+      // Both names were on the list on the day somebody confirmed the first one.
+      await answer("Marisol Ortiz", DEMO_DATE, true);
+      await answer("Marisol Ortiz", LATER, false);
+      expect(await barred()).toHaveLength(1);
+      await answer("Marisol Vega", LATER, false);
+      expect(await barred()).toEqual([]);
     });
     it.each([["does not answer", { down: true }], ["gives an answer that does not say", { says: false }]])("goes on when the list %s", async (_, how) => {
       Object.assign(list, how);
