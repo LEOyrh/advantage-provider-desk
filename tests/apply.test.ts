@@ -332,6 +332,16 @@ describe("signing and after", () => {
       expect(await findSession()).toMatchObject({ owned: false });
     });
 
+    it("writes no switch on either desk when someone goes from one to the other", async () => {
+      browser.cookies.set("desk_workspace", workspaceId);
+      browser.cookies.set("desk_person", caseId);
+      const switches = async () => (await site.db.query("select seq from credentialing.access_event where what = 'acted_as'")).length;
+      const before = await switches();
+      await expect(demo.openDemo()).rejects.toThrow("went to /queue");
+      expect(await findSession()).toMatchObject({ owned: false, person: { id: "nora" } });
+      expect(await switches()).toBe(before);
+    });
+
     it("offers the right ways out of the desk", async () => {
       const { default: Layout } = await import("@/app/(desk)/layout");
       const frame = async () => renderToStaticMarkup(await Layout({ children: null, params: Promise.resolve({}) }));

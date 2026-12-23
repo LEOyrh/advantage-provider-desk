@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { loadFiles } from "@/db/load";
 import { dayIn } from "@/domain/dates";
-import { asCsv, loadLog, mayReadLooks, noteLook } from "@/server/access";
+import { LOOKS_FULL, asCsv, loadLog, looksAreFull, mayReadLooks, noteLook } from "@/server/access";
 import { findSession } from "@/server/session";
 import { LIMITS } from "@/server/workspace";
 import { wantedFrom } from "../wanted";
@@ -24,6 +24,7 @@ export async function GET(request: Request) {
   const narrowed = Object.values(wanted).some((value) => value !== null);
   await noteLook(session, "downloaded", wanted.file, narrowed ? "Downloaded part of the log." : "Downloaded the log.");
   const lines = await loadLog(session, wanted, LIMITS.changes + LIMITS.looks);
+  if (await looksAreFull(session)) lines.unshift({ key: "full", at: now.toISOString(), writtenAt: new Date().toISOString(), actor: "system", role: null, what: "incomplete", caseId: null, summary: LOOKS_FULL });
   return new Response(`\uFEFF${asCsv(lines, people, files)}\r\n`, {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="log-${dayIn(now)}${narrowed ? "-part" : ""}.csv"`, "Cache-Control": "private, no-store" },
   });

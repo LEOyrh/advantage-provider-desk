@@ -46,12 +46,12 @@ describe("being refused", () => {
   });
 
   it.each([
-    ["looking someone up", () => find(as("nora"), { last: "Reed", first: "", city: "" })],
-    ["inviting someone", () => invite(as("nora"), null)],
-    ["making a new link", () => renew(as("nora"), "1")],
-  ])("covers %s", async (_, tries) => {
+    ["look up a provider", () => find(as("nora"), { last: "Reed", first: "", city: "" })],
+    ["invite a provider", () => invite(as("nora"), null)],
+    ["make a new link for a provider", () => renew(as("nora"), "1")],
+  ])("covers trying to %s", async (tried, tries) => {
     expect(await tries()).toMatchObject({ ok: false });
-    expect(await looks()).toMatchObject([{ who: "nora", what: "refused" }]);
+    expect(await looks()).toMatchObject([{ who: "nora", what: "refused", summary: `Tried to ${tried}. Their role cannot.` }]);
   });
 
   it("covers a Data Bank result, somebody else's file, the monthly check and invitations", async () => {
@@ -162,6 +162,11 @@ it("writes a spreadsheet that runs nothing", () => {
   expect(row).toBe('"2026-12-28T15:00:00Z","2026-12-22T09:30:00Z","Nora Pell","Credentialing coordinator","settled","Joel Marsh","\'=HYPERLINK(""https://example.com"")"');
   for (const start of ["=", "+", "-", "@", "\t", "\r", "\n", "\uFF1D", "\uFF0B", "\uFF0D", "\uFF20"]) expect(asCsv([{ ...line, summary: `${start}1` }], PEOPLE, new Map()), JSON.stringify(start)).toContain(`,"'${start}1"`);
   expect(csv({ ...line, summary: 'Said "no", twice' })[1]).toContain(',"Said ""no"", twice"');
+});
+
+it("says in the spreadsheet what someone was when they looked, and not what they are now", () => {
+  const line: LogLine = { key: "l1", at: "2026-12-28T15:00:00Z", writtenAt: "2026-12-28T15:00:00Z", actor: "nora", role: "recruiter", what: "opened", caseId: null, summary: "Opened the file." };
+  expect(asCsv([line], PEOPLE, new Map())).toContain('"Nora Pell","Provider recruiting"');
 });
 
 it("tells two people with one name apart", () => {

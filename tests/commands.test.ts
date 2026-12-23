@@ -47,6 +47,7 @@ const approval: DecisionInput = {
   fairnessReviewer: null,
 };
 const vote = { votesFor: 4, votesAgainst: 1, noConflicts: true };
+const refusals = async () => (await db.query<{ summary: string }>("select summary from credentialing.access_event where workspace_id = $1 and what = 'refused' order by seq", [ws])).map((l) => l.summary);
 /** Opens the file, then signs what is on the page. */
 async function decide(who: string, id: string, input: DecisionInput) {
   const { file, state } = await load(id);
@@ -195,8 +196,14 @@ describe("rules people cannot get around", () => {
   it("sends a file with discipline to the committee and not the medical director", async () => {
     await settleKessler();
     no(await decide("brandt", "kessler", approval), /goes to the committee/);
+    expect(await refusals()).toEqual(['Tried to decide the file and was told: "This file is not clean, so it goes to the committee."']);
     ok(await decide("osei", "kessler", { ...approval, ...vote, reviewInMonths: 12 }));
     expect((await loadMemberships(db, ws)).find((m) => m.providerId === "kessler")?.nextReviewOn).toBe("2027-12-28");
+  });
+  it("keeps someone who worked on a file from deciding it, and writes down that they tried", async () => {
+    await db.query("insert into credentialing.line_review (workspace_id, id, case_id, line_id, fingerprint, reviewed_by, reviewed_on) values ($1, 'x', 'fenwick', 'dea', 'f', 'brandt', $2::date)", [ws, DEMO_DATE]);
+    no(await decide("brandt", "fenwick", approval), /You worked on this file/);
+    expect(await refusals()).toEqual(['Tried to decide the file and was told: "You worked on this file, so someone else has to decide it."']);
   });
   it("closes the file once it is decided", async () => {
     ok(await decide("brandt", "fenwick", approval));

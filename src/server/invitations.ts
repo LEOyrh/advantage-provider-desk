@@ -28,8 +28,8 @@ export const MOST_INVITATIONS = 40;
 type No = { ok: false; error: string };
 const no = (error: string): No => ({ ok: false, error });
 const NOT_YOURS = no("Your role cannot do this.");
-async function notYours(ctx: Context): Promise<typeof NOT_YOURS> {
-  await noteLook(ctx, "refused", null, "Tried to look up or invite a provider. Their role cannot.");
+async function notYours(ctx: Context, tried: string): Promise<typeof NOT_YOURS> {
+  await noteLook(ctx, "refused", null, `Tried to ${tried}. Their role cannot.`);
   return NOT_YOURS;
 }
 const NO_ANSWER = no("The national registry did not answer. Try again in a minute.");
@@ -40,7 +40,7 @@ const CHANGED_ENOUGH = no(`This desk has had ${LIMITS.changes} changes, and that
 export type Found = Listed & { here: "invited" | "file" | null };
 
 export async function find(ctx: Context, typed: { last: string; first: string; city: string }): Promise<No | { ok: true; people: Found[]; more: boolean }> {
-  if (!mayInvite(ctx.person.role)) return notYours(ctx);
+  if (!mayInvite(ctx.person.role)) return notYours(ctx, "look up a provider");
   const digits = typed.last.replace(/[\s-]/g, "");
   if (/^\d+$/.test(digits)) return findByNumber(ctx, digits);
   if (typed.last.trim().length < 2) return no("Type at least two letters of the last name, or an NPI number.");
@@ -83,7 +83,7 @@ export type Invited = No | { ok: true; name: string; code: string };
 
 /** `npi` is null for a made-up doctor, so the whole path can be tried without a real person. */
 export async function invite(ctx: Context, npi: string | null): Promise<Invited> {
-  if (!mayInvite(ctx.person.role)) return notYours(ctx);
+  if (!mayInvite(ctx.person.role)) return notYours(ctx, "invite a provider");
   const { db, workspaceId: ws, person } = ctx;
   if (npi !== null && !couldBeReal(npi)) return no("That is not an NPI number.");
   const who = npi === null ? await madeUp(ctx) : await lookUp(ctx, npi);
@@ -128,7 +128,7 @@ async function madeUp({ db, workspaceId, now }: Context): Promise<No | { ok: tru
 
 /** A new link for someone who lost theirs. The old one stops working, and whoever has the new one can start with it. */
 export async function renew(ctx: Context, id: string): Promise<Invited> {
-  if (!mayInvite(ctx.person.role)) return notYours(ctx);
+  if (!mayInvite(ctx.person.role)) return notYours(ctx, "make a new link for a provider");
   const code = newCode();
   return ctx.db.transaction(async (tx) => {
     await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ctx.workspaceId]); // before what is on it

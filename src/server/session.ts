@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb, type Db } from "@/db/client";
 import { loadPeople } from "@/db/load";
+import { nameInLog } from "@/domain/describe";
 import type { Person } from "@/domain/types";
 import type { Context } from "./commands";
 import { noteLook } from "./access";
@@ -58,19 +59,21 @@ export async function getSession(): Promise<Session> {
  * Staff pages. Whoever recruits is sent back to the invitations, and an applicant to their own file. A page about one
  * person, or about the log, says what they `tried`, and that is a line in the log.
  */
-export async function getStaffSession(tried?: string): Promise<Session> {
+export async function getStaffSession(tried?: string, file: string | null = null): Promise<Session> {
   const session = await getSession();
   const { role, caseId } = session.person;
   if (role !== "recruiter" && role !== "applicant") return session;
-  if (tried) await noteLook(session, "refused", null, `Tried to ${tried}. Their role cannot.`);
+  if (tried) await noteLook(session, "refused", file, `Tried to ${tried}. Their role cannot.`);
   redirect(role === "recruiter" ? "/invitations" : `/cases/${caseId}`);
 }
 
 /** The invitations, for the roles that may invite. */
 export async function getRecruitingSession(): Promise<Session> {
   const session = await getSession();
-  if (!mayInvite(session.person.role)) redirect(session.person.role === "applicant" ? `/cases/${session.person.caseId}` : "/queue");
-  return session;
+  const { role, caseId } = session.person;
+  if (mayInvite(role)) return session;
+  await noteLook(session, "refused", null, "Tried to open the invitations. Their role cannot.");
+  redirect(role === "applicant" ? `/cases/${caseId}` : "/queue");
 }
 
 /** The sample files this browser had open, if they are still there. */
@@ -82,7 +85,7 @@ export async function findSamples(db: Db): Promise<string | null> {
 /** Every way to go on as somebody else on a desk comes through here. */
 async function noteSwitch(session: Session, to: string) {
   const person = session.people.find((p) => p.id === to);
-  if (person && person.id !== session.person.id) await noteLook(session, "acted_as", null, `Went on as ${person.name}.`);
+  if (person && person.id !== session.person.id) await noteLook(session, "acted_as", null, `Went on as ${nameInLog(person)}.`);
 }
 
 export async function rememberWorkspace(id: string, person = "nora") {

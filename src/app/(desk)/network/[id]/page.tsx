@@ -7,22 +7,22 @@ import { dayIn, longDate } from "@/domain/dates";
 import { REASON_NAMES, fullName, nextSteps, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { noteLook } from "@/server/access";
-import { getStaffSession } from "@/server/session";
+import { getSession, getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage({ params }: PageProps<"/network/[id]">) {
   const { id } = await params;
-  const session = await getStaffSession("open a profile");
-  const { db, workspaceId, now } = session;
-  const [subjects, memberships, allFiles, runs] = await Promise.all([
-    loadSubjects(db, workspaceId),
+  const { db, workspaceId, now } = await getSession();
+  const subject = (await loadSubjects(db, workspaceId)).get(id);
+  // With the name, or somebody who tries one after the other leaves one line that does not say so.
+  const session = await getStaffSession(subject ? `open the profile of ${subject.name}, NPI ${subject.npi}` : "open a profile that is not here", id);
+  if (!subject) notFound();
+  const [memberships, allFiles, runs] = await Promise.all([
     loadMemberships(db, workspaceId),
     loadFiles(db, workspaceId),
     loadRuns(db, workspaceId),
   ]);
-  const subject = subjects.get(id);
-  if (!subject) notFound();
   const membership = memberships.find((m) => m.providerId === id);
   const files = allFiles.filter((f) => f.record.subject.id === id);
   await noteLook(session, "opened", files.at(-1)?.record.id ?? null, `Opened the profile of ${subject.name}, NPI ${subject.npi}.`);

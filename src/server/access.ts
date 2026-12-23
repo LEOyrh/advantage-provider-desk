@@ -41,6 +41,8 @@ export async function noteLook({ db, workspaceId, person, now }: Context, what: 
 export const looksAreFull = async ({ db, workspaceId }: Context): Promise<boolean> =>
   (await db.query("select 1 from credentialing.access_event where workspace_id = $1 offset $2 limit 1", [workspaceId, LIMITS.looks - 1])).length > 0;
 
+export const LOOKS_FULL = `Newer looks are missing. This demo writes down ${LIMITS.looks.toLocaleString("en-US")} of them for each desk, and this one has them all. Changes are still complete.`;
+
 /** What to show. Null means all of it. */
 export interface Wanted {
   who: string | null;

@@ -2,9 +2,8 @@
 import type { Metadata } from "next";
 import { History } from "@/components/history";
 import { loadFiles } from "@/db/load";
-import { LOOKS, loadLog, looksAreFull, mayReadLooks } from "@/server/access";
+import { LOOKS, LOOKS_FULL, loadLog, looksAreFull, mayReadLooks } from "@/server/access";
 import { getStaffSession } from "@/server/session";
-import { LIMITS } from "@/server/workspace";
 import { wantedFrom } from "./wanted";
 
 export const metadata: Metadata = { title: "Log" };
@@ -29,7 +28,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       </p>
       {all && (await looksAreFull(session)) && (
         <p className="mt-3 max-w-[66ch] border-l-4 border-flag pl-3">
-          <strong>Newer looks are missing.</strong> This demo writes down {LIMITS.looks.toLocaleString("en-US")} of them for each desk, and this one has them all. Changes are still complete.
+          {LOOKS_FULL}
         </p>
       )}
 

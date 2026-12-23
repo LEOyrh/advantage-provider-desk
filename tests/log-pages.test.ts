@@ -64,6 +64,7 @@ const PAGES = {
   "case": () => import("@/app/(desk)/cases/[id]/page"),
   profile: () => import("@/app/(desk)/network/[id]/page"),
   queue: () => import("@/app/(desk)/queue/page"),
+  invitations: () => import("@/app/(desk)/invitations/page"),
 };
 const page = async (name: keyof typeof PAGES, params: Record<string, string> = {}, search: Record<string, string> = {}) => {
   const Page = (await PAGES[name]()).default as (props: object) => Promise<ReactNode>;
@@ -92,14 +93,23 @@ describe("looking", () => {
 
   it.each([
     ["tessa", "case", { id: "marsh" }, "/invitations", "marsh", "Tried to open a file that is not theirs."],
-    ["tessa", "profile", { id: "marsh" }, "/invitations", null, "Tried to open a profile. Their role cannot."],
+    ["tessa", "profile", { id: "marsh" }, "/invitations", "marsh", expect.stringMatching(/^Tried to open the profile of Joel Marsh, NPI \d{10}\. Their role cannot\.$/)],
+    ["tessa", "profile", { id: "nobody" }, "/invitations", null, "Tried to open a profile that is not here. Their role cannot."],
+    ["nora", "invitations", {}, "/queue", null, "Tried to open the invitations. Their role cannot."],
+    ["marsh", "invitations", {}, "/cases/marsh", null, "Tried to open the invitations. Their role cannot."],
     ["tessa", "log", {}, "/invitations", null, "Tried to open the log. Their role cannot."],
-    ["marsh", "profile", { id: "arden" }, "/cases/marsh", null, "Tried to open a profile. Their role cannot."],
+    ["marsh", "profile", { id: "arden" }, "/cases/marsh", "arden", expect.stringMatching(/^Tried to open the profile of Samuel Arden, /)],
     ["marsh", "log", {}, "/cases/marsh", null, "Tried to open the log. Their role cannot."],
   ] as const)("is refused to %s for a %s, and a line", async (who, name, params, to, file, summary) => {
     be(who);
     await expect(page(name, params)).rejects.toThrow(`went to ${to}`);
     expect(await lines()).toEqual([{ who, what: "refused", file, summary }]);
+  });
+
+  it("at one profile after the other is a line for each, also when it is refused", async () => {
+    be("tessa");
+    for (const id of ["marsh", "lindqvist", "marsh"]) await expect(page("profile", { id })).rejects.toThrow("went to /invitations");
+    expect((await lines()).map((l) => /profile of ([^,]+)/.exec(l.summary)![1])).toEqual(["Joel Marsh", "Grace Lindqvist"]);
   });
 
   it("is no refusal when someone is only shown the way", async () => {
@@ -146,6 +156,12 @@ it("writes down who acted as whom, and nothing for staying the same", async () =
   expect(await lines()).toEqual([{ who: "nora", what: "acted_as", file: null, summary: "Went on as Ruth Adair." }, { who: "ruth", what: "acted_as", file: null, summary: `Went on as ${recruiter.name}.` }]);
 });
 
+it("says that someone went on as an applicant, because that name can be a colleague's", async () => {
+  be("nora");
+  await expect(actAs(form({ person: "marsh" }))).rejects.toThrow("went to /cases/marsh");
+  expect(await lines()).toMatchObject([{ who: "nora", summary: "Went on as Joel Marsh, applicant." }]);
+});
+
 it("writes nothing for someone who comes in as the recruiter, because they were nobody before", async () => {
   browser.cookies.clear();
   await expect(openDemo(form({ as: "recruiter" }))).rejects.toThrow("went to /invitations");
@@ -180,9 +196,10 @@ describe("the log page", () => {
 
   it("says when a desk has no room for more looks", async () => {
     be("ruth");
-    await manyLooks(LIMITS.looks - 1);
+    await manyLooks(LIMITS.looks - 2);
     expect(await page("log")).not.toContain("Newer looks are missing.");
-    await manyLooks(1);
+    expect(await (await get()).text()).not.toContain("Newer looks are missing."); // this copy is the last line but one
+    expect((await (await get()).text()).split("\r\n")[1]).toContain('"The system","","incomplete","","Newer looks are missing.');
     expect(await page("log")).toContain("Newer looks are missing.");
     be("nora");
     expect(await page("log")).not.toContain("Newer looks are missing.");
