@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { canStillDecline } from "./decide";
-import { awaitedOn, hasKind, isAbout, onlyTheirs, peopleWhoWorkedOn, unread, wasAskedFor, type Finding, type Line } from "./evaluate";
+import { FROM_THE_FORM, awaitedOn, formsOn, hasKind, isAbout, onlyTheirs, peopleWhoWorkedOn, unread, wasAskedFor, type Finding, type Line } from "./evaluate";
 import { isList, label } from "./fields";
 import { SOURCE_NAMES, TRIES } from "./policy";
 import type { ApplicantRequest, CaseDocument, CaseFile, FindingKind, Person, Role } from "./types";
@@ -33,9 +33,10 @@ const toExplain = (line: Line) => line.findings.filter((f) => !f.resolution && E
  */
 const isExplained = (file: CaseFile, line: Line, f: Finding) => {
   const at = (paper: CaseDocument) => file.documents.findIndex((d) => d.id === paper.id);
+  const papers = [...line.documents, ...(FROM_THE_FORM.includes(f.kind) ? formsOn(file) : [])];
   return line.letters.some((letter) => {
     const request = file.requests.find((r) => r.id === letter.requestId);
-    return request !== undefined && isAbout(request, f) && line.documents.every((paper) => at(paper) < at(letter));
+    return request !== undefined && isAbout(request, f) && papers.every((paper) => at(paper) < at(letter));
   });
 };
 

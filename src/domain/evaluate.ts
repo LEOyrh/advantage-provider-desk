@@ -434,7 +434,9 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     // Two problems of the same kind on one line are settled one by one, so each has its own id.
     const nth = problems.slice(0, i).filter((other) => other.kind === p.kind).length + 1;
     const findingId = ownId ?? (nth === 1 ? `${id}/${p.kind}` : `${id}/${nth}/${p.kind}`);
-    const fingerprint = fingerprintOf([evidence, p.kind, p.detail]);
+    // The quote is the question with its yes or no, so it is the same whatever they report. On a form they signed since, it can be something else.
+    const signedSince = FROM_THE_FORM.includes(p.kind) ? formsOn(file).slice(1).map((form) => form.id) : [];
+    const fingerprint = fingerprintOf([evidence, p.kind, p.detail, ...signedSince]);
     const sameAs = fingerprintOf([id, p.kind, about]);
     // A name or an action is the same whatever else changes on the file, so nobody has to say twice what it was.
     const isAbout = (r: Resolution) => (r.sameAs && STAYS.includes(p.kind) ? r.sameAs === sameAs : r.findingId === findingId && r.fingerprint === fingerprint);
@@ -532,6 +534,8 @@ function saidBeforeThat(check: SourceCheck, checks: SourceCheck[], { shape }: Re
 }
 
 /** What only a person can answer. It stays on the file until somebody has, whatever a later answer says or leaves out. */
+/** What a board says next to what the form says. These lines have no paper of their own, but they do go by the form. */
+export const FROM_THE_FORM: FindingKind[] = ["disclosed", "not_disclosed"];
 const STAYS: FindingKind[] = ["possible_match", "board_action", "claims_history", "changed", "taken_back", "owner_gone"];
 
 type ListEntry = NonNullable<SourceAnswer["matches"]>[number];

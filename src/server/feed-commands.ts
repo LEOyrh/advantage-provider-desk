@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { loadFiles, loadLastChanges, loadPlaces, loadSubjects, type Change } from "@/db/load";
 import { dayIn } from "@/domain/dates";
+import { lastNames } from "@/domain/directory";
 import { STATUS_NAMES, differences, neverPaid, outside, sayDifference, type Difference, type Entry, type Listing } from "@/domain/feed";
 import type { Role } from "@/domain/types";
 import { ClaimsDown, recordsOf, setAnswers } from "@/payer/claims";
@@ -101,19 +102,27 @@ export const savePlace = (ctx: Context, placeId: string, input: { street: string
 const LANGUAGE = /^\p{L}[\p{L} ()-]{1,30}$/u;
 
 /** What members ask about a provider. */
-export const saveListing = (ctx: Context, providerId: string, input: { accepting: string; languages: string; sex: string }): Promise<Result> =>
+export const saveListing = (ctx: Context, providerId: string, input: { accepting: string; languages: string; sex: string; lastName: string }): Promise<Result> =>
   onDesk(ctx, "change what members see", COORDINATOR, async (change) => {
     const languages = [...new Set(input.languages.split(/[,;]/).map((l) => l.trim().toLowerCase()).filter(Boolean))];
     must(languages.length <= 8 && languages.every((l) => LANGUAGE.test(l)), "Write the languages with commas between them, eight at most.");
     must(["yes", "no", ""].includes(input.accepting) && ["Female", "Male", ""].includes(input.sex), "Choose one of the answers.");
     const subject = (await loadSubjects(ctx.db, ctx.workspaceId)).get(providerId);
     must(subject, "This provider is not here.");
-    const listing: Listing = { accepting: input.accepting === "" ? null : input.accepting === "yes", languages, sex: subject.kind === "practitioner" && input.sex !== "" ? (input.sex as "Female" | "Male") : null };
+    const person = subject.kind === "practitioner";
+    const lastName = person ? input.lastName : "";
+    must(lastName === "" || lastNames(subject.name).includes(lastName), "Choose one of the answers.");
+    const listing: Listing = {
+      accepting: input.accepting === "" ? null : input.accepting === "yes",
+      languages,
+      sex: person && input.sex !== "" ? (input.sex as "Female" | "Male") : null,
+      ...(lastName !== "" && { lastName }),
+    };
     await change(async ({ tx, log }) => {
       await tx.query(
-        `insert into credentialing.listing (workspace_id, provider_id, accepting, languages, sex) values ($1, $2, $3, $4::text[], $5)
-         on conflict (workspace_id, provider_id) do update set accepting = excluded.accepting, languages = excluded.languages, sex = excluded.sex`,
-        [ctx.workspaceId, providerId, listing.accepting, listing.languages, listing.sex],
+        `insert into credentialing.listing (workspace_id, provider_id, accepting, languages, sex, last_name) values ($1, $2, $3, $4::text[], $5, $6)
+         on conflict (workspace_id, provider_id) do update set accepting = excluded.accepting, languages = excluded.languages, sex = excluded.sex, last_name = excluded.last_name`,
+        [ctx.workspaceId, providerId, listing.accepting, listing.languages, listing.sex, listing.lastName ?? null],
       );
       await log("listing", `Changed what members see about ${subject.name}.`, { provider: providerId, now: listing });
       await bringUpToDate(tx, ctx.workspaceId, ctx.now);

@@ -43,11 +43,8 @@ const PREFIXES = ["Mr.", "Mrs.", "Miss", "Ms.", "Dr."];
 const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV"];
 const among = (list: string[], word: string) => list.find((one) => plain(one) === plain(word));
 
-/**
- * The application takes a name with the first name first, and behind a comma only Jr. and the like. The last word is the
- * last name. That is wrong for "Maria de la Cruz", and any rule that gets her right gets "Maria del Carmen Reyes" wrong.
- */
-function nameParts(name: string): NonNullable<DirectoryRecord["name"]> {
+/** The application takes a name with the first name first, and behind a comma only Jr. and the like. */
+function wordsOf(name: string) {
   const [main, ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean));
   const words = [...main, ...rest.flat().filter((word) => among(SUFFIXES, word))];
   const prefix = words.length > 2 ? among(PREFIXES, words[0]) : undefined;
@@ -55,8 +52,33 @@ function nameParts(name: string): NonNullable<DirectoryRecord["name"]> {
   const at = words.findIndex((word, i) => i > 1 && among(SUFFIXES, word));
   const suffix = at > 0 ? among(SUFFIXES, words[at]) : undefined;
   if (suffix) words.length = at;
-  const [first = "", last = ""] = [words[0], words.at(-1)];
-  return { ...(prefix && { prefix }), first, ...(words.length > 2 && { middle: words.slice(1, -1).join(" ") }), last, ...(suffix && { suffix }) };
+  return { prefix, words, suffix };
+}
+
+/** No last name starts with an initial. */
+const INITIAL = /^\p{L}\.?$/u;
+
+/**
+ * Every last name that somebody with this name can have, the shortest one first. If there is more than one, only a person
+ * can say. A rule that gets "Maria de la Cruz" right gets "Maria del Carmen Reyes" wrong.
+ */
+export const lastNames = (name: string): string[] => {
+  const { words } = wordsOf(name);
+  return words.flatMap((word, i) => (i === 0 || INITIAL.test(word) ? [] : [words.slice(i).join(" ")])).reverse();
+};
+
+/** Nobody has said yet where the last name starts. An answer about an older name does not count for a new one. */
+export const asksLastName = ({ person, name, listing }: Pick<Entry, "person" | "name" | "listing">): boolean => {
+  const all = lastNames(name);
+  return person && all.length > 1 && !all.includes(listing.lastName ?? "");
+};
+
+/** Until somebody has said it, the last word is the last name. */
+function nameParts(name: string, said = ""): NonNullable<DirectoryRecord["name"]> {
+  const { prefix, words, suffix } = wordsOf(name);
+  const last = lastNames(name).includes(said) ? said : (words.at(-1) ?? "");
+  const middle = words.slice(1, -last.split(" ").length).join(" ");
+  return { ...(prefix && { prefix }), first: words[0] ?? "", ...(middle && { middle }), last, ...(suffix && { suffix }) };
 }
 
 /** One record for each provider, with every place where members can find them. */
@@ -67,7 +89,7 @@ export function directoryOf(published: Published[]): DirectoryRecord[] {
     const { listing, taxonomy } = entry;
     return {
       npi: entry.npi,
-      ...(entry.person ? { type: "Individual" as const, name: nameParts(entry.name) } : { type: "Facility" as const, facilityName: entry.name, facilityType: taxonomy }),
+      ...(entry.person ? { type: "Individual" as const, name: nameParts(entry.name, listing.lastName) } : { type: "Facility" as const, facilityName: entry.name, facilityType: taxonomy }),
       ...(entry.person && listing.sex && { sex: listing.sex }),
       ...(listing.languages.length > 0 && { languages: listing.languages.map((l) => l.toLowerCase()) }),
       lastUpdatedOn: mine.map(({ on }) => on).sort().at(-1)!,

@@ -2,6 +2,15 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.18.0
+
+DATE
+
+**Changed**
+
+- A person says once which part of a name is the last name. Medicare's file wants it on its own, and a program cannot tell "Maria de la Cruz" from "Maria del Carmen Reyes". The page for the [directory and claims](architecture/feed.md) asks when a name has more than two words. An initial does not count.
+- When a provider signs a review once more and reports another action of a board, the plan can ask about that one, and somebody has to settle it. Before, the letter and the answer about the first one counted for the second.
+
 ## 0.17.0
 
 December 23, 2026. It went live together with 0.16.0.

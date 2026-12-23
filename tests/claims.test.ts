@@ -41,7 +41,7 @@ const feed = await import("@/server/feed-commands");
 const { applyAgain } = await import("@/server/again");
 const { signingAgain } = await import("./support/signing");
 const { bringUpToDate, FEED, sendChanges } = await import("@/server/feed");
-const { directoryId } = await import("@/server/directory");
+const { directoryFrom, directoryId } = await import("@/server/directory");
 const { loadTray, remind } = await import("@/server/notices");
 const actions = await import("@/app/actions");
 const index = await import("@/app/directory/[id]/index.json/route");
@@ -736,7 +736,7 @@ describe("a claims system that does not answer", () => {
   });
   it("still has to hear the first news when something follows that is only for the directory", async () => {
     await sendChanges(db, ws);
-    ok(await feed.saveListing(as("nora"), "fenwick", { accepting: "no", languages: "english", sex: "Female" }));
+    ok(await feed.saveListing(as("nora"), "fenwick", { accepting: "no", languages: "english", sex: "Female", lastName: "" }));
     expect(await about("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE, true, "waiting"] });
     await setAnswers(db, ws, true);
     await sendChanges(db, ws);
@@ -822,17 +822,31 @@ describe("what people can put right", () => {
     expect(await feed.savePlace(as("nora"), "elsewhere", STREET)).toMatchObject({ ok: false, error: "This place is not here." });
   });
   it("whether somebody takes new patients, which is only for the directory", async () => {
-    ok(await feed.saveListing(as("ike"), "rusk", { accepting: "no", languages: " English; español, english ", sex: "Female" }));
+    ok(await feed.saveListing(as("ike"), "rusk", { accepting: "no", languages: " English; español, english ", sex: "Female", lastName: "" }));
     const [change] = await loadChanges(db, ws, 1);
     expect(change).toMatchObject({ claims: "not_needed", entry: { listing: { accepting: false, languages: ["english", "español"], sex: "Female" } } });
     expect(await sendChanges(db, ws)).toBe(0);
-    expect(await feed.saveListing(as("ike"), "rusk", { accepting: "maybe", languages: "", sex: "" })).toMatchObject({ ok: false });
-    expect(await feed.saveListing(as("ike"), "rusk", { accepting: "", languages: "<b>", sex: "" })).toMatchObject({ ok: false });
-    expect(await feed.saveListing(as("ike"), "nobody", { accepting: "", languages: "", sex: "" })).toMatchObject({ ok: false, error: "This provider is not here." });
+    expect(await feed.saveListing(as("ike"), "rusk", { accepting: "maybe", languages: "", sex: "", lastName: "" })).toMatchObject({ ok: false });
+    expect(await feed.saveListing(as("ike"), "rusk", { accepting: "", languages: "<b>", sex: "", lastName: "" })).toMatchObject({ ok: false });
+    expect(await feed.saveListing(as("ike"), "nobody", { accepting: "", languages: "", sex: "", lastName: "" })).toMatchObject({ ok: false, error: "This provider is not here." });
   });
-  it("has no sex for a hospital, whatever the form sends", async () => {
-    ok(await feed.saveListing(as("ike"), "cedarfork", { accepting: "yes", languages: "english", sex: "Male" }));
-    expect((await loadLastChanges(db, ws)).find((c) => c.entry.providerId === "cedarfork")!.entry.listing.sex).toBeNull();
+  it("has no sex and no last name for a hospital, whatever the form sends", async () => {
+    ok(await feed.saveListing(as("ike"), "cedarfork", { accepting: "yes", languages: "english", sex: "Male", lastName: "Dialysis Center" }));
+    expect((await loadLastChanges(db, ws)).find((c) => c.entry.providerId === "cedarfork")!.entry.listing).toEqual({ accepting: true, languages: ["english"], sex: null });
+  });
+  it("which part of a name is the last name, and the file for Medicare goes by that", async () => {
+    await db.query("update credentialing.provider set name = 'Maria de la Cruz' where workspace_id = $1 and id = 'rusk'", [ws]);
+    const cruz = async () => directoryFrom(await loadLastChanges(db, ws)).find((one) => one.name?.first === "Maria")?.name;
+    const answers = { accepting: "yes", languages: "spanish", sex: "Female" };
+    ok(await feed.saveListing(as("ike"), "rusk", { ...answers, lastName: "" }));
+    expect(await cruz()).toEqual({ first: "Maria", middle: "de la", last: "Cruz" });
+    await sendChanges(db, ws);
+    ok(await feed.saveListing(as("ike"), "rusk", { ...answers, lastName: "de la Cruz" }));
+    expect(await cruz()).toEqual({ first: "Maria", last: "de la Cruz" });
+    expect((await loadLastChanges(db, ws)).find((c) => c.entry.providerId === "rusk")).toMatchObject({ claims: "not_needed" });
+    // Nobody else's name, and not all of hers.
+    for (const lastName of ["Rusk", "Maria de la Cruz", "de la", "DE LA CRUZ"]) expect(await feed.saveListing(as("ike"), "rusk", { ...answers, lastName })).toEqual({ ok: false, error: "Choose one of the answers." });
+    expect(await cruz()).toEqual({ first: "Maria", last: "de la Cruz" });
   });
   it("someone whom only claims still has, for good", async () => {
     const KEY = "1990000607 heartland";
@@ -881,7 +895,7 @@ describe("what people can put right", () => {
   it.each(PEOPLE.filter((p) => p.role !== "coordinator").map((p) => p.id))("nothing at all, when it is %s", async (who) => {
     const NOPE = { ok: false, error: "Your role cannot do this." };
     expect(await feed.savePlace(as(who), "muskogee", STREET)).toEqual(NOPE);
-    expect(await feed.saveListing(as(who), "rusk", { accepting: "yes", languages: "", sex: "" })).toEqual(NOPE);
+    expect(await feed.saveListing(as(who), "rusk", { accepting: "yes", languages: "", sex: "", lastName: "" })).toEqual(NOPE);
     expect(await feed.correctClaims(as(who), "1990000607 heartland")).toEqual(NOPE);
     expect(await feed.sendAgain(as(who))).toEqual(NOPE);
     expect(await feed.switchClaims(as(who), false)).toEqual(NOPE);
@@ -971,7 +985,7 @@ describe("the public directory", () => {
     const day = 86_400_000;
     const before = new Date(Date.parse(date) - day).toUTCString();
     for (const headers of [{ "if-none-match": '"old"' }, { "if-none-match": '"old"', "if-modified-since": date }, { "if-modified-since": before }, { "if-modified-since": "yesterday" }] as Record<string, string>[]) expect((await get(providers, id, headers)).status, JSON.stringify(headers)).toBe(200);
-    ok(await feed.saveListing(as("nora"), "rusk", { accepting: "yes", languages: "english", sex: "Female" }));
+    ok(await feed.saveListing(as("nora"), "rusk", { accepting: "yes", languages: "english", sex: "Female", lastName: "" }));
     expect((await get(providers, id, { "if-none-match": tag })).status).toBe(200);
   });
   it("is new for a crawler after every change, also when several come in one second, and is never dated ahead", async () => {
@@ -1044,6 +1058,19 @@ describe("on the pages", () => {
     expect(html.match(/name="accepting"/g)).toHaveLength(1);
     expect(html).toContain(`/directory/${await directoryId(db, ws)}/index.json`);
   });
+  it("asks once where a last name starts, and never about a hospital or two words", async () => {
+    await db.query("update credentialing.provider set name = 'Maria del Carmen Reyes' where workspace_id = $1 and id = 'hartwell'", [ws]);
+    await db.query("update credentialing.provider set name = 'Dr. Peter Q. Amadi Jr.' where workspace_id = $1 and id = 'amadi'", [ws]);
+    await db.transaction((tx) => bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
+    const asked = "nobody has said where it starts";
+    const html = await show(FeedPage());
+    expect(text(html).split(asked)).toHaveLength(2);
+    expect(text(html)).toContain("For now the file has \u201cReyes\u201d.");
+    expect([...html.matchAll(/<option[^>]*>([^<]*Reyes)<\/option>/g)].map(([, one]) => one)).toEqual(["Reyes", "Carmen Reyes", "del Carmen Reyes"]);
+    expect(html.match(/name="lastName"/g)).toHaveLength(2);
+    ok((await actions.saveListing(null, form({ providerId: "hartwell", accepting: "yes", languages: "English", sex: "Female", lastName: "Reyes" })))!);
+    expect(text(await show(FeedPage()))).not.toContain(asked);
+  });
   it("shows it all to a medical director, without a single form", async () => {
     be("brandt");
     const html = await show(FeedPage());
@@ -1056,7 +1083,7 @@ describe("on the pages", () => {
   });
   it("goes from the forms to a desk with nothing left to put right", async () => {
     ok((await actions.savePlace(null, form({ placeId: "muskogee", street: "3300 Sample Azalea Road", zip: "74401", phone: "918 555 0123" })))!);
-    ok((await actions.saveListing(null, form({ providerId: "rusk", accepting: "yes", languages: "English", sex: "Female" })))!);
+    ok((await actions.saveListing(null, form({ providerId: "rusk", accepting: "yes", languages: "English", sex: "Female", lastName: "" })))!);
     ok((await actions.correctClaims(null, form({ key: "1990000607 heartland" })))!);
     const says = text(await show(FeedPage()));
     expect(says).toContain("Nothing. The directory is complete, and claims says the same as this desk.");
@@ -1064,7 +1091,7 @@ describe("on the pages", () => {
   });
   it("shows what waits while claims is off, and sends it from the page", async () => {
     ok((await actions.switchClaims(null, form({ on: "no" })))!);
-    ok((await actions.saveListing(null, form({ providerId: "rusk", accepting: "yes", languages: "English", sex: "Female" })))!);
+    ok((await actions.saveListing(null, form({ providerId: "rusk", accepting: "yes", languages: "English", sex: "Female", lastName: "" })))!);
     ok((await actions.savePlace(null, form({ placeId: "okmulgee", street: "221 Sample Square", zip: "74447", phone: "9185550122" })))!);
     const says = text(await show(FeedPage()));
     expect(says).toContain("It does not answer. 4 changes have not been taken yet.");

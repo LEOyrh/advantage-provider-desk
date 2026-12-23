@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
-import { directoryOf, problemsIn, type DirectoryRecord } from "@/domain/directory";
+import { asksLastName, directoryOf, lastNames, problemsIn, type DirectoryRecord } from "@/domain/directory";
 import { concernsClaims, concernsMembers, differences, entriesOf, inWords, keyOf, neverPaid, newsFor, sayDifference, type ClaimsRecord, type Entry, type Listing } from "@/domain/feed";
 import type { RosterLine } from "@/domain/roster";
 import type { Confirmed } from "@/domain/stops";
@@ -469,6 +469,30 @@ describe("the file for Medicare", () => {
   ])("puts each part of %s where Medicare looks for it", (name, parts) => {
     const [entry] = all.filter((one) => one.person);
     expect(directoryOf([{ entry: { ...entry, name }, on: TODAY }])[0].name).toEqual(parts);
+  });
+  it.each([
+    ["Dana Reyes", ["Reyes"]],
+    ["Dr. Dana Q. Reyes Jr.", ["Reyes"]],
+    ["Dana", []],
+    ["Dana Q", []],
+    ["Maria de la Cruz", ["Cruz", "la Cruz", "de la Cruz"]],
+    ["Jos\u00e9 Ortega y Gasset", ["Gasset", "Ortega y Gasset"]],
+    ["Dr. Dana Van Reyes, III", ["Reyes", "Van Reyes"]],
+  ])("knows what the last name of %s can be", (name, all_) => {
+    expect(lastNames(name)).toEqual(all_);
+    const [entry] = all.filter((one) => one.person);
+    const asks = (lastName?: string) => asksLastName({ ...entry, name, listing: { ...entry.listing, ...(lastName && { lastName }) } });
+    expect(asks()).toBe(all_.length > 1);
+    for (const one of all_) {
+      expect(asks(one)).toBe(false);
+      const { first, middle = "", last } = directoryOf([{ entry: { ...entry, name, listing: { ...entry.listing, lastName: one } }, on: TODAY }])[0].name!;
+      expect(last).toBe(one);
+      expect(name.replaceAll(",", "")).toContain([first, middle, last].filter(Boolean).join(" "));
+    }
+    // What somebody said about an older name does not count for this one.
+    expect(asks("Fenwick")).toBe(all_.length > 1);
+    expect(asksLastName({ ...entry, person: false, name, listing: entry.listing })).toBe(false);
+    expect(directoryOf([{ entry: { ...entry, name, listing: { ...entry.listing, lastName: "Fenwick" } }, on: TODAY }])).toEqual(directoryOf([{ entry: { ...entry, name }, on: TODAY }]));
   });
   it("never says why somebody is on hold", () => {
     const held = entriesOf(world({ files: [file(doctor, [said("exclusion", named())])] }));

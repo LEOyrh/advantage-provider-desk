@@ -7,7 +7,7 @@ import { ActionForm } from "@/components/action-form";
 import { ClaimsState, ListingForm, PlaceForm, StatusName, inDirectory } from "@/components/feed";
 import { loadChanges, loadLastChanges, loadListings, loadPlaces, loadSubjects, type Change } from "@/db/load";
 import { addDays, dayIn, longDate } from "@/domain/dates";
-import { DAYS_TO_PUBLISH, problemsIn } from "@/domain/directory";
+import { DAYS_TO_PUBLISH, asksLastName, problemsIn } from "@/domain/directory";
 import { inWords, keyOf, sayDifference } from "@/domain/feed";
 import { doesAnswer } from "@/payer/claims";
 import { directoryFrom, directoryId } from "@/server/directory";
@@ -38,7 +38,10 @@ export default async function FeedPage() {
   const known = last.filter(({ entry }) => entry.providerId !== null).sort((a, b) => a.entry.name.localeCompare(b.entry.name) || a.entry.place.name.localeCompare(b.entry.place.name));
   // One address that is missing can hold up several providers. It is asked for once.
   const bare = [...places.values()].filter((place) => place.street === "" && last.some(({ entry }) => entry.place.id === place.id && entry.status !== "out"));
-  const unsaid = [...problems].filter(([, found]) => found.some(({ code }) => code.startsWith("P")));
+  const unnamed = new Set(last.filter(({ entry }) => entry.listed && asksLastName(entry)).map(({ entry }) => entry.npi));
+  const unsaid = records
+    .map((record) => ({ ...record, found: (problems.get(record.npi) ?? []).filter(({ code }) => code.startsWith("P")) }))
+    .filter(({ npi, found }) => found.length > 0 || unnamed.has(npi));
   const toCorrect = wrong?.filter((one) => !one.onItsWay) ?? [];
   const nothing = stuck.length + bare.length + unsaid.length + toCorrect.length === 0;
 
@@ -106,17 +109,15 @@ export default async function FeedPage() {
               </Task>
             );
           })}
-          {unsaid.map(([npi, found]) => {
+          {unsaid.map(({ npi, name, found }) => {
             const change = last.find(({ entry }) => entry.npi === npi)!;
             const subject = subjects.get(change.entry.providerId!)!;
             return (
               <Task key={npi} title={subject.name} href={`/network/${subject.id}`} due={change.madeOn}>
-                <p>
-                  {found
-                    .filter(({ code }) => code.startsWith("P"))
-                    .map(({ says, code, weight }) => `${says} Medicare calls this ${code}${weight === "hidden" ? " and leaves the provider out" : ""}.`)
-                    .join(" ")}
-                </p>
+                {found.length > 0 && (
+                  <p>{found.map(({ says, code, weight }) => `${says} Medicare calls this ${code}${weight === "hidden" ? " and leaves the provider out" : ""}.`).join(" ")}</p>
+                )}
+                {unnamed.has(npi) && <p>Medicare wants the last name on its own, and nobody has said where it starts. For now the file has &ldquo;{name!.last}&rdquo;.</p>}
                 {may && <ListingForm subject={subject} listing={listings.get(subject.id)} />}
               </Task>
             );

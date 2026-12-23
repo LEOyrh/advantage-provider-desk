@@ -109,6 +109,8 @@ They have the layout that plans use for plan year 2027, from [Medicare's guide o
 
 **Medicare's checks, before Medicare makes them.** It [publishes what it looks for](https://www.cms.gov/files/document/ma-provider-directory-testing-memo-05082026-final-pdf.pdf), with a code for each. The page runs those checks on your file and shows what is missing, with a form to put it right. The demo starts with one: P1012, nobody has said whether Colleen Rusk takes new patients.
 
+**A last name on its own.** Medicare wants the parts of a name apart, and the application has one box for it. No rule can split it: "Maria de la Cruz" and "Maria del Carmen Reyes" look alike to a program. So the page asks a person once if a name has more than two words, and offers every last name it could be. Until somebody answers, the file has the last word. An initial in the middle raises no question.
+
 ## What is made up, and what is missing
 
 - **The claims system is a stand-in.** It keeps its own tables, can be turned off, and refuses to pay at an address without a street. A real one has its own format, such as a file or the X12 274 transaction. Only [claims.ts](../../src/payer/claims.ts) would change.
@@ -130,7 +132,7 @@ They have the layout that plans use for plan year 2027, from [Medicare's guide o
 - **Two formats.** Medicare takes plain JSON for 2027, and expects FHIR in a later year. FHIR is not built.
 - **One header is missing.** Medicare would like to know the length of the file in advance, and Next.js takes that header away. It counts as a remark (C4007). A real version would write the file to storage and serve it from there, which also suits a bigger file.
 - **Members are not told.** When their doctor leaves, a plan writes to them ([42 CFR 422.111(e)](https://www.ecfr.gov/current/title-42/section-422.111)). That takes a list of members, which this app does not have.
-- **Nobody says which part of a name is the last name.** The application has one box for a name, and the file for Medicare takes the last word. That is wrong for "Maria de la Cruz", and for a title that somebody writes without a comma. A real version would have a person say it once, next to the languages and the ZIP codes.
+- **A title without a comma is taken for a last name.** The application refuses "Ana Ruiz, MD". It cannot tell that "Ana Ruiz MD" has a title, because MD could be a name.
 - **Nobody signs the yearly statement** that the directory is right, which takes the plan's chief executive, or its head of finance or operations, and nobody asks each provider every 90 days whether it still is. The second one [starts with plan year 2028](../reference/rules.md#records-privacy-and-vendors).
 
 ## The code

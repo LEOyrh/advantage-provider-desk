@@ -222,8 +222,9 @@ export async function loadPlaces(db: Db, ws: string): Promise<Map<string, Place>
 }
 
 export async function loadListings(db: Db, ws: string): Promise<Map<string, Listing>> {
-  const listings = await db.query<Listing & { id: string }>(`select provider_id as id, accepting, languages, sex from ${S}.listing where workspace_id = $1`, [ws]);
-  return new Map(listings.map(({ id, ...listing }) => [id, listing]));
+  const listings = await db.query<Listing & { id: string; last_name: string | null }>(`select provider_id as id, accepting, languages, sex, last_name from ${S}.listing where workspace_id = $1`, [ws]);
+  // What was published before the last name was asked about does not have it either. With a null, every provider would look changed.
+  return new Map(listings.map(({ id, last_name, ...listing }) => [id, { ...listing, ...(last_name !== null && { lastName: last_name }) }]));
 }
 
 /** One thing that the directory and claims were told. */

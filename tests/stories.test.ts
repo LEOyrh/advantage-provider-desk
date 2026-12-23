@@ -254,6 +254,33 @@ describe("a request for a paper that nobody needs any more", () => {
     ok(await ask("2027-12-21", "Please tell us what happened in Texas."));
   });
 
+  it.each(["wrote a letter about the first", "had the first one settled"])("can be about another action of a board, when they %s and then sign a form that reports a second one", async (how) => {
+    const at = await approved("person");
+    const review = await at.review("2027-07-05");
+    const discipline = async (day: string) => (await at.state(review, day)).lines.find((line) => line.requirement.id === "discipline")!;
+    const open = async (day: string) => (await discipline(day)).findings.filter((f) => !f.resolution).map((f) => f.kind);
+    const day = "2027-08-20";
+    ok(await at.signReview(review, { discipline: "yes", disciplineNote: "A fine in Kansas in 2015 for late records." }, day));
+    await at.papers(review, day);
+    await at.check(review, day);
+    expect(await open(day)).toEqual(["disclosed"]);
+    ok(await cmd.askApplicant(await at.as("nora", day), review, [(await discipline(day)).id], "Please tell us about Kansas."));
+    ok(await cmd.writeLetter(await at.as(review, day), review, "discipline", (await discipline(day)).target, LETTER));
+    if (how.includes("settled")) await at.settle(review, day, "disclosed", "for_committee");
+    expect(await open(day)).toEqual(how.includes("settled") ? [] : ["disclosed"]);
+    expect(canRequest(await discipline(day), await at.load(review))).toBe(false);
+
+    const late = "2027-12-20";
+    ok(await cmd.askApplicant(await at.as("nora", late), review, ["application"], "Please sign your form once more."));
+    ok(await at.signReview(review, { discipline: "yes", disciplineNote: "Suspended in Texas in November 2027." }, late));
+    await at.papers(review, late);
+    await at.check(review, late);
+    expect(await open(late)).toEqual(["disclosed"]);
+    expect(canRequest(await discipline(late), await at.load(review))).toBe(true);
+    ok(await cmd.askApplicant(await at.as("nora", late), review, [(await discipline(late)).id], "Please tell us about Texas."));
+    ok(await cmd.writeLetter(await at.as(review, late), review, "discipline", (await discipline(late)).target, LETTER));
+    expect(canRequest(await discipline(late), await at.load(review))).toBe(false);
+  });
   it("can be about the number after they applied again, when the letter that came along is about the name", async () => {
     const at = await applied("person");
     await at.papers(at.id, FIRST);
