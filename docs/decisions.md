@@ -108,6 +108,12 @@ A number that passes the NPI check digit can belong to somebody. The real regist
 
 **Cost:** a file with a real number cannot be finished in this prototype. A made-up number shows the whole path.
 
+### 18. One set of rules for the browser and the server
+
+The rules for a good answer are plain functions. The browser runs them while someone types, and the server runs the same ones before it saves. The usual way is to write them twice, and then the two drift apart: the page accepts what the server refuses.
+
+**Cost:** the browser downloads the rules, so nothing in them can be secret. Whatever only the server knows, such as an NPI number that was already used, shows up after sending.
+
 ## Assumptions
 
 | Assumption | Why it matters | Who can confirm it |

@@ -364,14 +364,44 @@ const BREAKS: Break[] = [
   ...inFile("src/server/session.ts", [
     ["open somebody's own desk to anyone with its number", "if (workspace.accountId !== null && workspace.accountId !== (await currentAccount())?.id) return null;", ""],
   ]),
+  ...inFile("src/domain/typed.ts", [
+    ["lose a job that was typed beside the other button", 'return typed || form.has("add") ? job : null;', 'return form.has("add") ? job : null;'],
+    ["take text of any length from a form", "value.length <= 5000 && ", ""],
+    ["let a browser hand in a list of jobs", "  delete typed.jobs;\n", ""],
+    ["call half a date a day that does not exist", '[day && day.padStart(2, "0")]', '[day.padStart(2, "0")]'],
+    ["say nothing about a number that nobody has", " && !couldBeReal(digits)", " && false"],
+    ["check a job in the browser by other rules", "if (job) return jobProblems(", "if (job) return [];\n  if (job) return jobProblems("],
+  ]),
+  ...inFile("src/components/use-checked.ts", [
+    ["say nothing about a wrong box until someone goes on", "    if (!isEmpty(box) || problem(key)) lookAt(key);\n", ""],
+    ["complain about every empty box someone passes", "if (!isEmpty(box) || problem(key)) lookAt(key);", "lookAt(key);"],
+    ["complain about a date that is half typed", "if (!box || box.contains(event.relatedTarget)) return;", "if (!box) return;"],
+    ["leave an error standing after it was put right", 'if (problem(key) || target.type === "radio") lookAt(key);', 'if (target.type === "radio") lookAt(key);'],
+    ["look at one box of a job and forget the others", "Object.fromEntries([...new Set([...Object.keys(before), key])].map((k) => [k, now[k] ?? null]))", "({ ...before, [key]: now[key] ?? null })"],
+    ["send a part with something wrong in it", "    event.preventDefault();\n    setFound(wrong);", "    setFound(wrong);"],
+    ["leave someone to look for the problem", '?.focus();\n  }, [state, stops]);', ';\n  }, [state, stops]);'],
+    ["ask for everything before someone may go back", 'if (!typed.has(key) || "anyway" in by.dataset)', 'if ("anyway" in by.dataset)'],
+    ["lose something typed wrong without a word", 'if (!typed.has(key) || "anyway" in by.dataset) delete', "delete"],
+    ["lose half a job without a word", "      if (JOB.some((key) => typed.has(key))) JOB.forEach((key) => typed.add(key));\n", ""],
+    ["hold back someone who wants to leave it out", ' || "anyway" in by.dataset', ""],
+    ["comment on a name that is half typed", 'if (key === "npi" || cautions[key]) ', ""],
+  ]),
+  ...inFile("src/components/answers.tsx", [["leave what was typed behind when someone jumps to another part", 'form={PART} name="to" value={id}', 'name="to" value={id}']]),
   ...inFile("src/components/apply-form.tsx", [
+    ["forget a yes when someone looks something up", '          <input type="hidden" name={name} value="yes" />\n', ""],
+    ["send a signature with another name on it", "if (!matches) wrong.typedName", "if (!name) wrong.typedName"],
+    ["send a signature without the box", 'if (!data.has("agreed"))', `if (${NEVER})`],
+    ["send a signature without the password", 'if (!data.get("password"))', `if (${NEVER})`],
+    ["say about a job only that something is wrong", '<Wrong id={`${id}-to`}>{to.wrong}</Wrong>', '<Wrong id={`${id}-to`}>{undefined}</Wrong>'],
     ["make no look chosen before anyone chose", "choice(value === \"no\" && !yes)", "choice(value !== \"yes\")"],
     ["send a yes for a no", "name={name} value=\"no\"", "name={name} value=\"yes\""],
     ["tell a person that they only look around", "{password && <p", "{<p"],
     ["leave someone who looks around without a password", " defaultValue={password ?? undefined}", ""],
   ]),
   ...inFile("src/app/(apply)/actions.ts", [
-    ["lose a job that was typed beside the other button", " || JOB_FIELDS.some((name) => field(form, name) !== \"\")", ""],
+    ["send a browser wherever the form says", "isStep(to) ? `/apply/${to}`", "to ? `/apply/${to}`"],
+    ["hold someone on a part they want to leave", "  if (leaving) return go(leaving);\n  return saved.ok", "  return saved.ok"],
+    ["hold someone back for half a job", "    if (leaving) return go(leaving);\n    if (!added.ok)", "    if (!added.ok)"],
     ["show an old answer after the back button", "  revalidatePath(\"/(apply)\", \"layout\");\n", ""],
   ]),
   ...inFile("src/app/(apply)/apply/sent/[id]/copy/route.ts", [["leave the form out of the copy", "[signed.document, ", "["]]),
@@ -771,18 +801,18 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
-const RULES = ["application", "cost", "evaluate", "answers", "extraction", "invitation"];
+const RULES = ["application", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
 const REMEDY = ["remedy", "problem-pages"];
 const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
-const APPLYING = ["applications", "signing", "apply"];
+const APPLYING = ["applications", "signing", "apply", "form-checks"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const SCANS = ["page", "scans", "lessons"];
 const PARTS = [SCANS, REMEDY, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
-const first = (file: string) => (/scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const first = (file: string) => (/scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates|use-checked|components\/answers/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

@@ -32,7 +32,7 @@ Open the log, or any decided file. As **Ruth Adair**, the log also shows who ope
 
 ## 7. Apply yourself
 
-Choose **Apply to join** on the home page, then **Look around without an account**. Answer the questions, or let the button fill them in for a doctor who does not exist. Then sign, open the file **as the plan**, and see what a coordinator gets.
+Choose **Apply to join** on the home page, then **Look around without an account**. Answer the questions, or let the button fill them in for a doctor who does not exist. Make a mistake on purpose, such as a job that ends before it starts, and try to leave. Then sign, open the file **as the plan**, and see what a coordinator gets.
 
 ## 8. Invite someone
 

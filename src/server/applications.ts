@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { EMPTY, oneLine, SAMPLE_DOCTORS, STATEMENT, STEPS, couldBeReal, formOf, jobText, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, withJobs, type Answers, type Problem, type StepId } from "@/domain/application";
+import { EMPTY, oneLine, SAMPLE_DOCTORS, STATEMENT, STEPS, couldBeReal, formOf, jobProblems, jobText, openStep, problemsIn, sampleAnswers, sameName, tidy, typedReadings, withJobs, type Answers, type Problem, type StepId } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
 import type { Job } from "@/domain/form";
 import { printForm } from "@/domain/form";
@@ -126,8 +126,8 @@ async function lookUp(db: Db, accountId: string, npi: string) {
 /** Jobs are added one at a time, newest first, so nobody has to sort them. */
 export async function addJob(db: Db, accountId: string, job: Job, now = new Date()): Promise<Saved> {
   const today = dayIn(now);
-  const alone = problemsIn("work", tidy({ ...EMPTY, jobs: [job] }, today), today).filter((p) => p.field === "jobs");
-  if (alone.length > 0) return { ok: false, problems: alone.map((p) => ({ ...p, text: p.text.replace(/^Job 1: /, "") })) };
+  const alone = jobProblems(tidy({ ...EMPTY, jobs: [job] }, today).jobs[0], today);
+  if (alone.length > 0) return { ok: false, problems: alone.map((p) => ({ field: "jobs", ...p })) };
   let problems: Problem[] = [];
   const after = await change(db, accountId, today, ({ answers }) => {
     const next = withJobs(answers, [...answers.jobs, job], today);

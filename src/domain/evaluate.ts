@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { addDays, addMonths, daysBetween, isDate, longDate, monthIndex, monthName } from "./dates";
+import { addDays, addMonths, daysBetween, isDate, longDate, monthName } from "./dates";
 import { isList, label, money, readOwner, usable } from "./fields";
+import { findGaps } from "./gaps";
 import { fingerprintOf } from "./hash";
 import { CLOCK, DECLARED, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, type Requirement } from "./policy";
 import type {
@@ -609,33 +610,6 @@ const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.k
 
 function checkName(name: string, subject: Subject, source: string, add: Add) {
   if (!knownAs(name, subject)) add("mismatch", "Names differ", `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.`);
-}
-
-export interface Gap {
-  from: string;
-  to: string;
-  months: number;
-}
-
-/** Every gap longer than the limit in the last five years. */
-export function findGaps(jobs: string[], receivedOn: string): Gap[] | "unreadable" {
-  const end = receivedOn.slice(0, 7);
-  const start = addMonths(receivedOn, -12 * PLAN.workHistoryYears).slice(0, 7);
-  const spans: { from: string; to: string }[] = [];
-  for (const job of jobs) {
-    const match = /^(\d{4}-(?:0[1-9]|1[0-2])) to (\d{4}-(?:0[1-9]|1[0-2])|present)\b/i.exec(job);
-    if (!match) return "unreadable";
-    spans.push({ from: match[1], to: match[2].toLowerCase() === "present" ? end : match[2] });
-  }
-  spans.sort((a, b) => a.from.localeCompare(b.from));
-  const gaps: Gap[] = [];
-  let coveredTo = start;
-  for (const span of [...spans, { from: end, to: end }]) {
-    const months = monthIndex(span.from) - monthIndex(coveredTo);
-    if (months > PLAN.longestUnexplainedGapMonths) gaps.push({ from: coveredTo, to: span.from, months });
-    if (span.to > coveredTo) coveredTo = span.to;
-  }
-  return gaps;
 }
 
 function goodUntil(requirement: Requirement, check: SourceCheck | null, signedOn: string | null, today: string): string | null {

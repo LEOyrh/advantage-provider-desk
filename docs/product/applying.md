@@ -35,9 +35,24 @@ A yes does not end the application. It asks for a sentence or two about what hap
 
 This is shorter than Oklahoma's uniform application, which has 14 sections. A plan would decide which form it accepts. [That question is open](../version-2/design.md#questions-for-the-plan).
 
+## While you type
+
+| What you do | What happens |
+|---|---|
+| Leave a box with something wrong in it | The page says what, right there. It looks again with every key until it is right |
+| Leave an empty box | Nothing yet. It is pointed out when you try to go on |
+| Type an NPI number | The page counts the digits. When the last digit does not fit the others, nobody can have that number, and the page says so |
+| Give a job an end before its start, or a birthday on February 30 | The page tells you at the box it is about |
+| Continue with something wrong | Nothing is sent, and the cursor goes to the first problem |
+| Press **Back**, or pick another part from the list | What is right comes along. If something is wrong, you choose: put it right, or leave it out |
+
+The browser and the server use [the same code](../decisions.md#18-one-set-of-rules-for-the-browser-and-the-server) for this. The server checks everything again, because a browser can be made to send anything.
+
+Without JavaScript the form still works. Then only the server checks.
+
 ## What happens to an answer
 
-- **It is saved when you continue.** You can stop and come back, on another device too.
+- **It is saved when you continue, go back or jump to another part.** You can stop and come back, on another device too.
 - **An answer with a problem is not saved.** Something that looks like a Social Security number never reaches the database, whichever box it was typed into.
 - **Gaps are asked about on the spot**, each with its months, instead of in a letter ten days later. The same rule later decides whether the file has any.
 - **A note goes when its answer changes to no**, and the reason for a gap goes when it becomes another gap. Nothing is stored that you can no longer see.
