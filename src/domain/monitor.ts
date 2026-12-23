@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { daysBetween } from "./dates";
 import { evaluate, stillRuledOut, type Evaluation, type Finding } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { REQUIREMENTS, isFor } from "./policy";
@@ -117,14 +116,13 @@ export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: 
     const line = lineFor(check, open);
     if (!line) return found.has(check);
     if (check.outcome !== "answered") return false;
-    /** It says something else, or the file waits for one from a later day that says the same. */
+    /** It says something else, or the proof on the file is too old and it waits for a newer one that says the same. */
     const isAwaited = isNews(check, open) || line.findings.some((f) => f.kind === "out_of_date");
     if (!found.has(check)) {
       if (!line.check) return line.requirement.per === "staff";
       // For someone who was confirmed here a clean answer ends nothing. Someone on a roster is the exception, see `Staff.clearedOn`.
       return line.findings.length > 0 && (!line.confirmed || line.requirement.per === "staff") && isAwaited;
     }
-    const { maxAgeDays } = line.requirement;
-    return isAwaited || (maxAgeDays !== null && daysBetween(line.check!.checkedOn, check.checkedOn) > maxAgeDays);
+    return isAwaited;
   });
 }
