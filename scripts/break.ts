@@ -80,7 +80,8 @@ const BREAKS: Break[] = [
     ["let two AIs that agree settle a value on a scan", 'values.filter((v) => v.standing !== "seen" && !v.person)', 'values.filter((v) => v.standing !== "seen" && v.standing !== "agree" && !v.person)'],
     ["work on a scan as it was before it was read again", "find((page) => page.readId === readId)", "find((page) => page.readId === readId) ?? Object.values(await loadPages(db, ws))[0]"],
     ["file a scan that changed while someone was looking", "must(now.upTo === upTo, CHANGED);", ""],
-    ["read a scan again that is in the file", "must(!(await filedOn(ctx.db, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);", ""],
+    ["pay to read a scan that is in the file", "must(!(await filedOn(ctx.db, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);", ""],
+    ["keep a reading of a scan that came after it was filed", "must(!(await filedOn(tx, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);", ""],
     ["leave out of the log that nobody could read a value", " Nobody could read ${left}.", ""],
     ["file one scan twice", 'must(!now.filed, IN_THE_FILE);', ""],
     ["change an answer about a scan that is in the file", 'must(!state.filed, IN_THE_FILE);', ""],
@@ -740,15 +741,26 @@ async function runTests(cwd: string, only: string[]) {
 async function main() {
   rmSync(HOME, { recursive: true, force: true });
   const lanes = Array.from({ length: Math.min(chosen.length, Math.max(1, Math.floor(availableParallelism() / 3))) }, (_, i) => path.join(HOME, String(i)));
-  lanes.forEach(copyProject);
+  const clean = path.join(HOME, "clean");
+  [clean, ...lanes].forEach(copyProject);
 
-  const whole = new Map<string[], number>();
-  for (const part of PARTS) {
-    const { total, failed } = await runTests(lanes[0], part);
-    if (total === 0 || failed.length > 0) throw new Error(`The tests have to pass before anything is broken on purpose. Failing: ${failed.join(" / ")}`);
-    whole.set(part, total);
-  }
-  console.log(`${[...whole.values()].reduce((a, b) => a + b)} tests pass with everything in place.\n`);
+  // The tests have to pass before anything is broken on purpose. Each group of them is tried on a clean copy, once,
+  // before the first result that rests on it.
+  const whole = new Map<string[], Promise<number>>();
+  let last: Promise<unknown> = Promise.resolve();
+  const passing = (part: string[]): Promise<number> => {
+    const known = whole.get(part);
+    if (known) return known;
+    const now = last.then(async () => {
+      const { total, failed } = await runTests(clean, part);
+      if (total === 0 || failed.length > 0) throw new Error(`The tests have to pass before anything is broken on purpose. Failing: ${failed.join(" / ") || part.join(", ")}`);
+      console.log(`${total} tests pass with everything in place: ${part.join(", ")}`);
+      return total;
+    });
+    whole.set(part, now);
+    last = now;
+    return now;
+  };
 
   const queue = [...chosen];
   const unnoticed: string[] = [];
@@ -762,10 +774,11 @@ async function main() {
         let failed: string[] = [];
         for (const part of new Set([first(file), ...PARTS])) {
           if (failed.length > 0) break;
+          const total = await passing(part);
           const result = await runTests(lane, part);
           failed = result.failed;
           // A file that no longer loads would also go red, and that would prove nothing. It has no failing test of its own.
-          if (failed.length === 0 && result.total !== whole.get(part)) throw new Error(`"${what}" stopped the tests from loading.`);
+          if (failed.length === 0 && result.total !== total) throw new Error(`"${what}" stopped the tests from loading.`);
         }
         writeFileSync(target, original);
         if (failed.length === 0) unnoticed.push(`${what} (${file})`);
@@ -786,4 +799,4 @@ main()
     console.error(error);
     process.exitCode = 1;
   })
-  .finally(() => rmSync(HOME, { recursive: true, force: true }));
+  .finally(() => rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
