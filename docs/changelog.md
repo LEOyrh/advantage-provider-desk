@@ -8,8 +8,13 @@ DATE
 
 **Changed**
 
-- A person says once which part of a name is the last name. Medicare's file wants it on its own, and a program cannot tell "Maria de la Cruz" from "Maria del Carmen Reyes". The page for the [directory and claims](architecture/feed.md) asks when a name has more than two words. An initial does not count.
+- A person says once which part of a name is the last name. Medicare's file wants it on its own, and a program cannot tell "Maria de la Cruz" from "Maria del Carmen Reyes". The page for the [directory and claims](architecture/feed.md) asks when a name has more than two words. An initial in the middle does not count.
 - When a provider signs a review once more and reports another action of a board, the plan can ask about that one, and somebody has to settle it. Before, the letter and the answer about the first one counted for the second.
+
+**How it was checked**
+
+- An agent that had not written this found two holes in the first try. The form had the shortest last name filled in, so whoever saved a language had answered the question without seeing it. And a question about the first action that was still open kept anybody from asking about the second.
+- We upgraded 11 databases that the tests of 0.15.0 had filled. No row was lost, and nobody in the directory looks changed because of the new column.
 
 ## 0.17.0
 

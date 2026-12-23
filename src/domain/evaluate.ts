@@ -536,9 +536,10 @@ function saidBeforeThat(check: SourceCheck, checks: SourceCheck[], { shape }: Re
   return [...new Map(before.map((c) => [plain(c.answer!.status!), c])).values()];
 }
 
-/** What only a person can answer. It stays on the file until somebody has, whatever a later answer says or leaves out. */
 /** What a board says next to what the form says. These lines have no paper of their own, but they do go by the form. */
 const FROM_THE_FORM: FindingKind[] = ["disclosed", "not_disclosed"];
+
+/** What only a person can answer. It stays on the file until somebody has, whatever a later answer says or leaves out. */
 const STAYS: FindingKind[] = ["possible_match", "board_action", "claims_history", "changed", "taken_back", "owner_gone"];
 
 type ListEntry = NonNullable<SourceAnswer["matches"]>[number];
