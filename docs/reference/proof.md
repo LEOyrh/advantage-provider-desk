@@ -101,7 +101,7 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | It does not spread | 45 CFR 60.20 | What it says is not copied into findings or decisions | `put Data Bank content in a finding`, `copy Data Bank answers into the decision` |
 | Social Security numbers stay out | Practice. A leak means notices under 24 O.S. 162-166 | There is no place for one, and typing one is refused | `take a Social Security number on the application`, `store a Social Security number in groups of another size`, `take a Social Security number as somebody's name` |
 | An applicant sees only their own file | Practice | Checked by the page and by every command | `let an applicant into someone else's file` |
-| People can do only what their role allows | NCQA CR 8 | Each command has a list of roles | `let any role run any command` |
+| People can do only what their role allows | NCQA CR 8 | Each command has a list of roles | `let any role run any command on a file`, `let any role run any command on a desk` |
 
 ## AI
 
