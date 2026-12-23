@@ -127,21 +127,55 @@ describe("filling it in", () => {
     [{ birthDateMonth: "05", birthDateDay: "7", birthDateYear: "84" }],
   ])("does not make up a date from %j", async (parts) => {
     expect(await save({ step: "you", name: "Dana Whitfield", profession: "MD", specialty: "Surgery", ...(parts as Record<string, string>) })).toEqual({
-      problems: [{ field: "birthDate", text: "Enter your date of birth, with all four digits of the year." }],
+      problems: [{ field: "birthDate", text: expect.stringMatching(/^(Enter your date of birth|That month does not have such a day)/) }],
+    });
+  });
+
+  describe("on the way to another part", () => {
+    const you = { step: "you", birthDateMonth: "05", birthDateDay: "7", birthDateYear: "1984", profession: "DO", specialty: "Surgery" };
+
+    it("keeps what was right and leaves out what was not", async () => {
+      await expect(save({ ...you, name: "Dana 123-45-6789", to: "npi" })).rejects.toThrow("went to /apply/npi");
+      expect(await answers()).toMatchObject({ name: "Dana Whitfield", profession: "DO" });
+      await expect(save({ ...you, name: "Dana Whitfield", profession: "MD", to: "check" })).rejects.toThrow("went to /apply/check");
+      expect(await answers()).toMatchObject({ profession: "MD" });
+    });
+    it("changes nothing when nothing was typed", async () => {
+      const before = await answers();
+      await expect(save({ step: "npi", npi: "", to: "you" })).rejects.toThrow("went to /apply/you");
+      await expect(save({ step: "felony", to: "work" })).rejects.toThrow("went to /apply/work");
+      expect(await answers()).toEqual(before);
+    });
+    it("goes only to a part of this application", async () => {
+      for (const to of ["start", "https://example.com", "//example.com", "../queue", "sign"]) await expect(save({ step: "felony", to }), to).rejects.toThrow(/^went to \/apply$/);
+    });
+    it("adds a whole job, and leaves out half a one", async () => {
+      const { jobs } = await answers();
+      await expect(save({ step: "work", place: "On the way", fromMonth: "03", fromYear: "2008", toMonth: "04", toYear: "2009", to: "board" })).rejects.toThrow("went to /apply/board");
+      expect((await answers()).jobs).toHaveLength(jobs.length + 1);
+      await expect(save({ step: "work", place: "Half a job", to: "board" })).rejects.toThrow("went to /apply/board");
+      expect((await answers()).jobs).toHaveLength(jobs.length + 1);
+      await expect(actions.removeJob(form({ job: "2008-03 to 2009-04 at On the way" }))).rejects.toThrow("went to /apply/work");
+    });
+    it("keeps a yes without its sentence, and asks for the sentence later", async () => {
+      await expect(save({ step: "limits", limits: "yes", limitsNote: "", to: "npi" })).rejects.toThrow("went to /apply/npi");
+      expect(await answers()).toMatchObject({ limits: "yes", limitsNote: "" });
+      expect(await page("check/")).toContain('href="/apply/limits"');
+      await expect(save({ step: "limits", limits: "no" })).rejects.toThrow("went to");
     });
   });
   it("adds a job, with or without an end, and removes it again", async () => {
     await expect(addJob({ place: "A clinic", fromMonth: "05", fromYear: "2019", still: "on", toMonth: "01", toYear: "2020" })).rejects.toThrow("went to /apply/work");
     await expect(addJob({ place: "Another", fromMonth: "01", fromYear: "2016", toMonth: "04", toYear: "2019" })).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toEqual([{ from: "2019-05", to: "present", place: "A clinic" }, { from: "2016-01", to: "2019-04", place: "Another" }]);
-    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", text: "Choose the month it ended, or say you still work there." }] });
+    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", part: "to", text: "Choose the month and write the year it ended, or say you still work there." }] });
     await expect(actions.removeJob(form({ job: "2016-01 to 2019-04 at Another" }))).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toHaveLength(1);
   });
   it("adds a job that was typed, whichever button was pressed", async () => {
     await expect(save({ step: "work", place: "Typed in", fromMonth: "03", fromYear: "2012", toMonth: "04", toYear: "2014" })).rejects.toThrow("went to /apply/place");
     expect((await answers()).jobs.map((job) => job.place)).toContain("Typed in");
-    expect(await save({ step: "work", place: "Half a job" })).toEqual({ problems: [{ field: "jobs", text: "Choose the month it started." }] });
+    expect(await save({ step: "work", place: "Half a job" })).toMatchObject({ problems: [{ part: "from" }, { part: "to" }] });
     await expect(save({ step: "work", place: "", fromMonth: "", fromYear: "", toMonth: "", toYear: "" })).rejects.toThrow("went to /apply/place");
     expect((await answers()).jobs).toHaveLength(2);
   });
@@ -173,7 +207,16 @@ describe("the questions on the screen", () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain(`<input type="hidden" name="step" value="${name}"/>`);
     expect(html).toContain('aria-current="step"');
-    expect(html).toMatch(/href="\/apply(\/\w+)?">Back</);
+    const back = STEPS[STEPS.findIndex((s) => s.id === name) - 1]?.id ?? "start";
+    expect(html).toMatch(new RegExp(`<form id="part"[^>]*>`));
+    const [away] = /<button [^>]*>Back</.exec(html)!;
+    for (const part of ['type="submit"', 'form="part"', 'name="to"', `value="${back}"`]) expect(away).toContain(part);
+    // The first button of a form is the one the Enter key presses. It must never be the one that leads away.
+    expect(/<button (?!type="button")[^>]*>/.exec(html.slice(html.indexOf('<form id="part"')))![0]).not.toContain('name="to"');
+    expect(html.indexOf('<form id="part"')).toBeLessThan(html.indexOf('name="to"'));
+    const ways = [...html.matchAll(/<button [^>]*name="to"[^>]*>/g)].filter(([tag]) => tag.includes('form="part"')).map(([tag]) => / value="(\w+)"/.exec(tag)![1]);
+    expect(ways).toEqual(expect.arrayContaining([...STEPS.map((s) => s.id).filter((other) => other !== name), "check"]));
+    expect(ways.filter((way) => way === name)).toEqual([]);
     for (const [, inputId] of html.matchAll(/<(?:input|textarea) (?:id="([^"]+)")/g)) expect(html).toContain(`for="${inputId}"`);
   });
 
@@ -216,7 +259,7 @@ describe("the questions on the screen", () => {
   it("keeps a sentence about a gap that was typed beside a job", async () => {
     await expect(addJob({ place: "Long ago", fromMonth: "01", fromYear: "2009", toMonth: "02", toYear: "2010", gapNote: "I looked after a parent then." })).rejects.toThrow("went to /apply/work");
     expect(await answers()).toMatchObject({ gapNote: "I looked after a parent then." });
-    expect(await addJob({ place: "Longer ago", fromMonth: "01", gapNote: "My number is 123-45-6789, really." })).toMatchObject({ problems: [{ field: "jobs" }] });
+    expect(await addJob({ place: "Longer ago", fromMonth: "01", gapNote: "My number is 123-45-6789, really." })).toMatchObject({ problems: [{ field: "jobs" }, { field: "jobs" }] });
     expect(await answers()).toMatchObject({ gapNote: "I looked after a parent then." });
   });
 

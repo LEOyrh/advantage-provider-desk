@@ -1,36 +1,61 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { FormState } from "@/app/actions";
-import type { Problem } from "@/domain/application";
+import { sameName, type StepId } from "@/domain/application";
+import { Tick } from "./tick";
+import type { Job } from "@/domain/form";
+import { useChecked, type Save } from "./use-checked";
 
 /**
  * The forms of the guided application. They work before the page has finished loading and without JavaScript, because
- * each one is a real form. What counts as a good answer is decided on the server and only shown here.
+ * each one is a real form. The browser checks every box with the rules of the server, and the server checks again.
  */
 
-export type StepState = { problems: Problem[] } | null;
-type Save = (state: StepState, form: FormData) => Promise<StepState>;
-
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-/** Runs the action, keeps what was typed when the answer is no, and puts the cursor where the problem is. */
-function useSave(action: Save) {
-  const [state, run, pending] = useActionState(action, null);
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state?.problems.length) form.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-wrong=true]")?.focus();
-  }, [state]);
-  const problem = (name: string) => (pending ? undefined : state?.problems.find((p) => p.field === name)?.text);
-  const props = { ref: form, action: run, noValidate: true, onReset: (event: React.FormEvent) => event.preventDefault() };
-  return { props, pending, problem };
-}
 
 function Wrong({ id, children }: { id: string; children?: string }) {
   return (
     <p id={id} role="alert" className="mt-1 font-semibold text-flag empty:hidden">
       {children}
+    </p>
+  );
+}
+
+/** What the browser says about a box: that it is right, or something to look at twice. */
+interface Seen {
+  wrong?: string;
+  right?: boolean;
+  caution?: string;
+}
+
+function Label({ children, right, id }: { children: string; right?: boolean; id?: string }) {
+  const text = (
+    <>
+      {children}
+      {right && <Tick className="ml-2 inline size-4 align-[-0.1em]" />}
+    </>
+  );
+  return id ? (
+    <label className="label" htmlFor={id}>
+      {text}
+    </label>
+  ) : (
+    <legend className="label">{text}</legend>
+  );
+}
+
+/** Someone wanted to go to another part while something here was wrong. They decide, and nothing gets lost quietly. */
+function HeldBack({ to }: { to: string | null }) {
+  if (!to) return null;
+  return (
+    <p className="border-l-4 border-flag pl-4">
+      What is marked above is not saved like this. Put it right, or{" "}
+      <button type="submit" name="to" value={to} data-anyway className="font-semibold text-pen underline underline-offset-[0.18em]">
+        leave it out and go on
+      </button>
+      .
     </p>
   );
 }
@@ -80,24 +105,29 @@ export interface Ask {
 
 const YES_NO = { yes: "Yes", no: "No" };
 
-function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off", wrong }: Ask & { wrong?: string }) {
+function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off", wrong, right, caution }: Ask & Seen) {
   const id = useId();
-  const about = `${id}${name}-hint ${id}${name}-wrong`;
+  const [digits, setDigits] = useState(kind === "digits" ? value.length : 0);
+  const about = `${id}${name}-hint ${id}${name}-wrong ${id}${name}-caution`;
   const input = { id: `${id}${name}`, name, defaultValue: value, "aria-invalid": Boolean(wrong), "aria-describedby": about, autoComplete: fill, className: "field" };
   const below = (
     <>
       {hint && (
         <p id={`${id}${name}-hint`} className="mt-1 text-soft">
           {hint}
+          {digits > 0 && digits !== 10 && <span aria-hidden>, and you have {digits}</span>}
         </p>
       )}
       <Wrong id={`${id}${name}-wrong`}>{wrong}</Wrong>
+      <p id={`${id}${name}-caution`} role="status" className="mt-1 max-w-[52ch] empty:hidden">
+        {caution}
+      </p>
     </>
   );
   if (kind === "birthday" || kind === "choice") {
     return (
-      <fieldset>
-        <legend className="label">{label}</legend>
+      <fieldset data-field={name}>
+        <Label right={right}>{label}</Label>
         {kind === "birthday" ? (
           <DateInputs name={name} value={value} wrong={Boolean(wrong)} about={about} birthday />
         ) : (
@@ -115,24 +145,31 @@ function Field({ name, label, hint, value, kind, options = YES_NO, fill = "off",
     );
   }
   return (
-    <div>
-      <label className="label" htmlFor={input.id}>
+    <div data-field={name}>
+      <Label id={input.id} right={right}>
         {label}
-      </label>
-      {kind === "note" ? <textarea {...input} rows={3} /> : <input {...input} {...(kind === "digits" && { inputMode: "numeric", className: "field max-w-60 text-lg" })} />}
+      </Label>
+      {kind === "note" ? (
+        <textarea {...input} rows={3} />
+      ) : kind === "digits" ? (
+        <input {...input} inputMode="numeric" className="field max-w-60 text-lg" onChange={(event) => setDigits(event.target.value.replace(/\D/g, "").length)} />
+      ) : (
+        <input {...input} />
+      )}
       {below}
     </div>
   );
 }
 
-export function StepForm({ action, step, ask }: { action: Save; step: string; ask: Ask[] }) {
-  const { props, pending, problem } = useSave(action);
+export function StepForm({ action, step, today, ask }: { action: Save; step: StepId; today: string; ask: Ask[] }) {
+  const { props, pending, problem, isRight, cautionOn, heldBackFrom } = useChecked(action, step, today);
   return (
     <form {...props} className="space-y-6">
       <input type="hidden" name="step" value={step} />
       {ask.map((question) => (
-        <Field key={question.name} {...question} wrong={problem(question.name)} />
+        <Field key={question.name} {...question} wrong={problem(question.name)} right={isRight(question.name)} caution={cautionOn(question.name)} />
       ))}
+      <HeldBack to={heldBackFrom} />
       <button type="submit" disabled={pending} className="btn px-6 py-2.5 text-lg">
         {pending ? "Saving" : "Save and continue"}
       </button>
@@ -142,7 +179,8 @@ export function StepForm({ action, step, ask }: { action: Save; step: string; as
 
 interface Question {
   action: Save;
-  step: string;
+  step: StepId;
+  today: string;
   name: string;
   value: string;
   /** What to ask after a yes. Without it, a yes is all there is to say. */
@@ -153,8 +191,8 @@ interface Question {
 const READ_FIRST_MS = 700;
 
 /** One question, two buttons of the same size. A yes that needs a sentence asks for it right there. */
-export function QuestionForm({ action, step, name, value, after }: Question) {
-  const { props, pending, problem } = useSave(action);
+export function QuestionForm({ action, step, today, name, value, after }: Question) {
+  const { props, pending, problem, isRight, heldBackFrom } = useChecked(action, step, today);
   const [yes, setYes] = useState(value === "yes" && Boolean(after));
   const note = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -194,18 +232,23 @@ export function QuestionForm({ action, step, name, value, after }: Question) {
         </button>
       </div>
       {after && yes && (
-        <div className="mt-6">
-          <label className="label" htmlFor={id}>
-            {after.label}
-          </label>
+        <div className="mt-6 space-y-4" data-field={after.name}>
+          {/* For whoever goes to another part from here: the yes is said. It stands behind the two buttons, so a no still counts first. */}
+          <input type="hidden" name={name} value="yes" />
+          <div>
+            <Label id={id} right={isRight(after.name)}>
+              {after.label}
+            </Label>
           <textarea ref={note} id={id} name={after.name} defaultValue={after.value} rows={4} aria-invalid={Boolean(wrong)} aria-describedby={`${id}-hint ${id}-wrong`} className="field" />
           {after.hint && (
             <p id={`${id}-hint`} className="mt-1 text-soft">
               {after.hint}
             </p>
           )}
-          <Wrong id={`${id}-wrong`}>{wrong}</Wrong>
-          <button type="submit" name={name} value="yes" disabled={pending} className="btn mt-4 px-6 py-2.5 text-lg">
+            <Wrong id={`${id}-wrong`}>{wrong}</Wrong>
+          </div>
+          <HeldBack to={heldBackFrom} />
+          <button type="submit" name={name} value="yes" disabled={pending} className="btn px-6 py-2.5 text-lg">
             {pending ? "Saving" : "Save and continue"}
           </button>
         </div>
@@ -215,32 +258,36 @@ export function QuestionForm({ action, step, name, value, after }: Question) {
 }
 
 /** One job at a time. They are put in order for you. */
-function JobFields({ wrong, pending }: { wrong?: string; pending: boolean }) {
+function JobFields({ see, pending }: { see: (part: string) => Seen; pending: boolean }) {
   const [still, setStill] = useState(false);
   const id = useId();
+  const [place, from, to] = ["place", "from", "to"].map(see);
   return (
     <div className="space-y-4">
-      <div>
-        <label className="label" htmlFor={id}>
+      <div data-field="place">
+        <Label id={id} right={place.right}>
           Where you worked, and the city
-        </label>
-        <input id={id} name="place" autoComplete="off" aria-invalid={Boolean(wrong)} aria-describedby={`${id}-wrong`} className="field" />
+        </Label>
+        <input id={id} name="place" autoComplete="off" aria-invalid={Boolean(place.wrong)} aria-describedby={`${id}-place`} className="field" />
+        <Wrong id={`${id}-place`}>{place.wrong}</Wrong>
       </div>
-      <fieldset>
-        <legend className="label">You started in</legend>
-        <DateInputs name="from" value="" wrong={Boolean(wrong)} about={`${id}-wrong`} />
+      <fieldset data-field="from">
+        <Label right={from.right}>You started in</Label>
+        <DateInputs name="from" value="" wrong={Boolean(from.wrong)} about={`${id}-from`} />
+        <Wrong id={`${id}-from`}>{from.wrong}</Wrong>
       </fieldset>
       <label className="flex w-fit items-center gap-2">
         <input type="checkbox" name="still" checked={still} onChange={(event) => setStill(event.target.checked)} className="size-5" />
         I still work here
       </label>
       {!still && (
-        <fieldset>
-          <legend className="label">You left in</legend>
-          <DateInputs name="to" value="" wrong={Boolean(wrong)} about={`${id}-wrong`} />
+        <fieldset data-field="to">
+          <Label right={to.right}>You left in</Label>
+          <DateInputs name="to" value="" wrong={Boolean(to.wrong)} about={`${id}-to`} />
+          <Wrong id={`${id}-to`}>{to.wrong}</Wrong>
         </fieldset>
       )}
-      <Wrong id={`${id}-wrong`}>{wrong}</Wrong>
+      <Wrong id={`${id}-wrong`}>{see("jobs").wrong}</Wrong>
       <button type="submit" name="add" value="job" disabled={pending} className="btn btn-quiet">
         {pending ? "Adding it" : "Add this job"}
       </button>
@@ -249,23 +296,29 @@ function JobFields({ wrong, pending }: { wrong?: string; pending: boolean }) {
 }
 
 /** Another job and the question about a gap are one form, so whatever was typed is sent with either button. */
-export function WorkForm({ action, first, gap }: { action: Save; first?: boolean; gap?: Ask }) {
-  const { props, pending, problem } = useSave(action);
+export function WorkForm({ action, today, jobs, gap }: { action: Save; today: string; jobs: Job[]; gap?: Ask }) {
+  const { props, pending, problem, isRight, heldBackFrom } = useChecked(action, "work", today, jobs);
   const [open, setOpen] = useState(false);
-  const wrong = problem("jobs");
-  const job = <JobFields wrong={wrong} pending={pending} />;
+  const first = jobs.length === 0;
+  const see = (part: string): Seen => ({ wrong: problem(part), right: isRight(part) });
+  const wrong = ["place", "from", "to", "jobs"].some((part) => problem(part));
+  const job = <JobFields see={see} pending={pending} />;
   return (
     <form {...props} className={first ? "" : "mt-4 space-y-7"}>
       <input type="hidden" name="step" value="work" />
       {first ? (
-        job
+        <div className="space-y-6">
+          {job}
+          <HeldBack to={heldBackFrom} />
+        </div>
       ) : (
         <>
-          <details open={open || Boolean(wrong)} onToggle={(event) => setOpen(event.currentTarget.open)}>
+          <details open={open || wrong} onToggle={(event) => setOpen(event.currentTarget.open)}>
             <summary className="font-semibold text-pen">Add another job</summary>
             <div className="mt-4">{job}</div>
           </details>
-          {gap && <Field {...gap} wrong={problem(gap.name)} />}
+          {gap && <Field {...gap} {...see(gap.name)} />}
+          <HeldBack to={heldBackFrom} />
           <button type="submit" disabled={pending} className="btn px-6 py-2.5 text-lg">
             {pending ? "Saving" : "Save and continue"}
           </button>
@@ -280,30 +333,67 @@ interface SignFormProps {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   shown: string;
   agrees: string;
+  /** The name on the form. Another one cannot sign it. */
+  signer: string;
   /** Only for someone who looks around without an account of their own. */
   password: string | null;
   children: ReactNode;
 }
 
-export function SignForm({ action, shown, agrees, password, children }: SignFormProps) {
+export function SignForm({ action, shown, agrees, signer, password, children }: SignFormProps) {
   const [state, run, pending] = useActionState(action, null);
   const [name, setName] = useState("");
   const [visible, setVisible] = useState(false);
+  const [found, setFound] = useState<Partial<Record<"agreed" | "typedName" | "password", string>>>({});
+  const [left, setLeft] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const error = !pending && state && !state.ok ? state.error : "";
+  const matches = sameName(name, signer);
+  const nameWrong = found.typedName ?? (left && name.trim() && !matches ? `Your form says ${signer}. Type it like that.` : undefined);
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [found]);
+  const check = (event: FormEvent<HTMLFormElement>) => {
+    const data = new FormData(event.currentTarget);
+    const wrong: typeof found = {};
+    if (!data.has("agreed")) wrong.agreed = "Tick this first. It says that you agree to sign here.";
+    if (!matches) wrong.typedName = name.trim() ? `Your form says ${signer}. Type it like that.` : "Type your name.";
+    if (!data.get("password")) wrong.password = "Type your password.";
+    setFound(wrong);
+    if (Object.keys(wrong).length > 0) event.preventDefault();
+  };
+  const settle = (key: keyof typeof found) => found[key] && setFound((before) => ({ ...before, [key]: undefined }));
   return (
-    <form action={run} className="space-y-6" onReset={(event) => event.preventDefault()}>
+    <form ref={form} action={run} noValidate onSubmit={check} className="space-y-6" onReset={(event) => event.preventDefault()}>
       <input type="hidden" name="shown" value={shown} />
       {children}
-      <label className="flex items-start gap-3">
-        <input type="checkbox" name="agreed" value="yes" className="mt-0.5 size-5 shrink-0" />
-        <span>{agrees}</span>
-      </label>
       <div>
-        <label className="label" htmlFor={`${id}name`}>
-          Type your full name to sign
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="agreed" value="yes" aria-invalid={Boolean(found.agreed)} aria-describedby={`${id}agreed-wrong`} onChange={() => settle("agreed")} className="mt-0.5 size-5 shrink-0" />
+          <span>{agrees}</span>
         </label>
-        <input id={`${id}name`} name="typedName" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} aria-describedby={`${id}error`} className="field" />
+        <Wrong id={`${id}agreed-wrong`}>{found.agreed}</Wrong>
+      </div>
+      <div>
+        <Label id={`${id}name`} right={matches}>
+          Type your full name to sign
+        </Label>
+        <input
+          id={`${id}name`}
+          name="typedName"
+          autoComplete="name"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            settle("typedName");
+          }}
+          onBlur={() => setLeft(true)}
+          aria-invalid={Boolean(nameWrong)}
+          aria-describedby={`${id}name-wrong ${id}error`}
+          className="field"
+        />
+        <Wrong id={`${id}name-wrong`}>{nameWrong}</Wrong>
         <p aria-hidden className="mt-3 h-14 overflow-hidden border-b border-ink pl-2 font-signature text-5xl leading-[3.6rem] whitespace-nowrap text-pen">
           {name}
         </p>
@@ -312,7 +402,8 @@ export function SignForm({ action, shown, agrees, password, children }: SignForm
         <label className="label" htmlFor={`${id}password`}>
           Your password, so nobody else can sign for you
         </label>
-        <input id={`${id}password`} name="password" type={visible ? "text" : "password"} autoComplete={password ? "off" : "current-password"} defaultValue={password ?? undefined} aria-describedby={`${id}error`} className="field" />
+        <input id={`${id}password`} name="password" type={visible ? "text" : "password"} autoComplete={password ? "off" : "current-password"} defaultValue={password ?? undefined} onChange={() => settle("password")} aria-invalid={Boolean(found.password)} aria-describedby={`${id}password-wrong ${id}error`} className="field" />
+        <Wrong id={`${id}password-wrong`}>{found.password}</Wrong>
         {password && <p className="mt-2 bg-marker px-3 py-2">You are only looking around, so we filled this in. A provider types their own password here.</p>}
         <label className="mt-2 flex w-fit items-center gap-2">
           <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />

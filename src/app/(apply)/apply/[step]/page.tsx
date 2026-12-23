@@ -10,6 +10,7 @@ import { PROFESSIONS, STEPS, couldBeReal, gapText, gapsIn, isDone, jobText, type
 import { dayIn } from "@/domain/dates";
 import { QUESTIONS, type Question } from "@/domain/form";
 import { PLAN } from "@/domain/policy";
+import { PART } from "@/domain/typed";
 import { loadDraft, type Draft } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
 import { findTakenUp } from "@/server/invitations";
@@ -31,7 +32,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
   const at = STEPS.indexOf(step);
   const invited = draft.answers.npi !== "" && (await findTakenUp(await getDb(), account.id, draft.answers.npi)) !== null;
   const { title, help, body } = ask(step.id, draft, today, invited);
-  const form = <FormSoFar answers={draft.answers} now={step.id} />;
+  const form = <FormSoFar answers={draft.answers} now={step.id} today={today} />;
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
       <div>
@@ -49,8 +50,10 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
           {body}
         </section>
         <p className="mt-4 flex justify-between gap-6">
-          <Link href={at === 0 ? "/apply" : `/apply/${STEPS[at - 1].id}`}>Back</Link>
-          <span className="text-soft">Each answer is saved when you continue.</span>
+          <button type="submit" form={PART} name="to" value={at === 0 ? "start" : STEPS[at - 1].id} className="text-pen underline underline-offset-[0.18em]">
+            Back
+          </button>
+          <span className="text-soft">Your answers are saved whichever way you go.</span>
         </p>
       </div>
       <aside aria-label="Your form so far" className="lg:sticky lg:top-6">
@@ -89,7 +92,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
     return {
       title: QUESTIONS.find((q) => q.answer === question)!.text,
       help: <p>{help}</p>,
-      body: <QuestionForm key={`${step} ${a[question]} ${a[note]}`} action={saveAnswers} step={step} name={question} value={a[question]} after={after && { ...after, name: note, value: String(a[note]) }} />,
+      body: <QuestionForm key={`${step} ${a[question]} ${a[note]}`} action={saveAnswers} step={step} today={today} name={question} value={a[question]} after={after && { ...after, name: note, value: String(a[note]) }} />,
     };
   }
   switch (step) {
@@ -103,6 +106,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
             key={a.npi}
             action={saveAnswers}
             step={step}
+            today={today}
             ask={[
               { name: "name", label: "Full legal name", value: a.name, fill: "name" },
               { name: "otherName", label: "Another name you have worked under", hint: "Leave it empty if there is none. A board may still have the old one.", value: a.otherName },
@@ -122,6 +126,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
           <StepForm
             action={saveAnswers}
             step={step}
+            today={today}
             ask={[
               { name: "clinic", label: "Clinic or hospital", value: a.clinic },
               { name: "city", label: "City in Oklahoma", value: a.city },
@@ -145,7 +150,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
             .
           </p>
         ),
-        body: <StepForm action={saveAnswers} step={step} ask={[{ name: "npi", label: "NPI number", hint: "10 digits", value: a.npi, kind: "digits" }]} />,
+        body: <StepForm action={saveAnswers} step={step} today={today} ask={[{ name: "npi", label: "NPI number", hint: "10 digits", value: a.npi, kind: "digits" }]} />,
       };
   }
 }
@@ -168,7 +173,7 @@ function lookedUp({ answers, registry }: Draft, invited: boolean): { title: stri
 function Jobs({ answers, today }: { answers: Answers; today: string }) {
   const { jobs, gapNote } = answers;
   const gaps = gapsIn(jobs, today);
-  if (jobs.length === 0) return <WorkForm action={saveAnswers} first />;
+  if (jobs.length === 0) return <WorkForm action={saveAnswers} today={today} jobs={jobs} />;
   return (
     <>
       <ul className="divide-y divide-line border-y border-line">
@@ -190,6 +195,8 @@ function Jobs({ answers, today }: { answers: Answers; today: string }) {
       <WorkForm
         key={jobs.map(jobText).join()}
         action={saveAnswers}
+        today={today}
+        jobs={jobs}
         gap={
           gaps.length > 0
             ? {

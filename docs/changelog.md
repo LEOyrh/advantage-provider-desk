@@ -2,6 +2,21 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.13.0
+
+December 23, 2026
+
+**Added**
+
+- **[The application checks each box as you go](product/applying.md#while-you-type).** It says what is wrong next to the box, looks again with every key, and sends nothing until the part is right.
+- The list beside the form leads to every part, in any order, and shows what is done. What you typed comes along. If something in it is wrong, you decide whether to put it right or leave it out.
+- The signature says right away when the name is not the one on the form.
+
+**Changed**
+
+- Browser and server check with [the same code](decisions.md#18-one-set-of-rules-for-the-browser-and-the-server), so they cannot disagree.
+- Tests now type into the real form, in a stand-in for a browser. They found three mistakes before release, one of which lost half a job without a word.
+
 ## 0.12.0
 
 December 23, 2026

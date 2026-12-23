@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths } from "@/domain/dates";
 import { cannotDecide, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, findGaps, peopleWhoWorkedOn } from "@/domain/evaluate";
+import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
+import { findGaps } from "@/domain/gaps";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { CaseFile, Person } from "@/domain/types";
 import { buildCases } from "@/seed/build";

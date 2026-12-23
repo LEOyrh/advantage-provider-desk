@@ -23,6 +23,8 @@ npm test
 | [account-pages.test.ts](../../tests/account-pages.test.ts) | What the account pages show in each state |
 | [account-actions.test.ts](../../tests/account-actions.test.ts) | The step between those forms and the rules: cookies, settings and emails |
 | [application.test.ts](../../tests/application.test.ts) | The questions: what a good answer is, what is still open, and the form it makes |
+| [typed.test.ts](../../tests/typed.test.ts) | Reading the boxes of a form, which the browser and the server do with the same code |
+| [form-checks.test.ts](../../tests/form-checks.test.ts) | The application in a stand-in for a browser: typing, leaving a box, going back, signing |
 | [applications.test.ts](../../tests/applications.test.ts) | Saving answers, and the NPI registry |
 | [signing.test.ts](../../tests/signing.test.ts) | The signature: who can sign, what is kept, and the file that arrives |
 | [apply.test.ts](../../tests/apply.test.ts) | The pages and forms of the application, and that nobody else can open one |
@@ -34,6 +36,8 @@ npm test
 | [tray.test.ts](../../tests/tray.test.ts) | The Notices button and page, and the hourly run |
 | [access.test.ts](../../tests/access.test.ts) | The log of who looked and who was refused, and who may read it |
 | [log-pages.test.ts](../../tests/log-pages.test.ts) | The log page, its download, and that the alerts say they are a mock-up |
+| [remedy.test.ts](../../tests/remedy.test.ts) | From failed to passed: every way out, the second person, questions to colleagues, and the guards in the database |
+| [problem-pages.test.ts](../../tests/problem-pages.test.ts) | What the Problems page and a failed line show, and to whom |
 | [lessons.test.ts](../../tests/lessons.test.ts) | Teaching the AI: what a note may say, who approves it, and which pages it goes along with |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
@@ -52,7 +56,7 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once, and each stops at the first red test. There are more than 450 safeguards on the list, so it takes about 20 minutes on one computer. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 600 safeguards on the list, so it takes about half an hour on one computer. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 

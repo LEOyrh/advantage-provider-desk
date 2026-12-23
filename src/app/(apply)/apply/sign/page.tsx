@@ -26,7 +26,7 @@ export default async function Sign() {
       <section className="sheet p-6 sm:p-8">
         <h1>Sign your application</h1>
         <div className="mt-6">
-          <SignForm action={signApplication} shown={shownMark(answers)} agrees={STATEMENT.agrees} password={trialPassword((await getDesk()).secret, account)}>
+          <SignForm action={signApplication} shown={shownMark(answers)} agrees={STATEMENT.agrees} signer={answers.name} password={trialPassword((await getDesk()).secret, account)}>
             <p className="border-l-4 border-ink pl-4">{STATEMENT.says}</p>
           </SignForm>
         </div>

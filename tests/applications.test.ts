@@ -39,10 +39,18 @@ describe("saving", () => {
     await addJob(here.site.db, dana.id, old, NOW);
     await addJob(here.site.db, dana.id, now, NOW);
     expect((await dana.draft()).jobs).toEqual([now, old]);
-    expect(await addJob(here.site.db, dana.id, { ...now, from: "" }, NOW)).toEqual({ ok: false, problems: [{ field: "jobs", text: "Choose the month it started." }] });
+    expect(await addJob(here.site.db, dana.id, { ...now, from: "" }, NOW)).toEqual({ ok: false, problems: [{ field: "jobs", part: "from", text: "Choose the month and write the year it started." }] });
     expect(await addJob(here.site.db, dana.id, { ...now, place: "Clinic 123-45-6789" }, NOW)).toMatchObject({ ok: false });
     await removeJob(here.site.db, dana.id, jobText(old), NOW);
     expect((await dana.draft()).jobs).toEqual([now]);
+  });
+
+  it("takes no list of jobs from a field on a form, where nobody has looked at one", async () => {
+    const dana = await someone();
+    const job = { from: "2022-02", to: "present", place: "A clinic" };
+    await addJob(here.site.db, dana.id, job, NOW);
+    for (const jobs of ["none", [{ ...job, place: "Clinic 123-45-6789" }]]) expect(await dana.save("work", { jobs, gapNote: "" } as never)).toMatchObject({ ok: true });
+    expect((await dana.draft()).jobs).toEqual([job]);
   });
 
   it("does not lose a change made at the same moment in another tab", async () => {

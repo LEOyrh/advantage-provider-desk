@@ -3,10 +3,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
-import type { StepState } from "@/components/apply-form";
+import type { StepState } from "@/components/use-checked";
 import { getDb } from "@/db/client";
-import { STEPS, type StepId } from "@/domain/application";
+import { STEPS, isStep, type StepId } from "@/domain/application";
+import { readJob, readStep, typedText as field } from "@/domain/typed";
 import * as applications from "@/server/applications";
 import { currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import { findByCode, type Letter } from "@/server/invitations";
@@ -16,25 +16,11 @@ import type { FormState } from "../actions";
 
 /** The forms of the guided application. Each one finds out who is asking, reads the form, and hands over to applications.ts. */
 
-const text = z.string().max(5000).refine((value) => !value.includes("\0"));
-const field = (form: FormData, name: string) => {
-  const parsed = text.safeParse(form.get(name));
-  return parsed.success ? parsed.data.trim() : "";
-};
-
 /** Nobody gets further without an account. The answers so far are kept. */
 async function applicant() {
   const account = await currentAccount();
   if (!account) redirect("/sign-in?note=ended");
   return { db: await getDb(), id: account.id };
-}
-
-const JOB_FIELDS = ["place", "fromMonth", "fromYear", "toMonth", "toYear"];
-
-/** As 1984-05-17, or 2021-06 without a day. Whatever does not add up to a date is refused by the rules. */
-function dateFrom(form: FormData, name: string, withDay: boolean): string {
-  const parts = [field(form, `${name}Year`), field(form, `${name}Month`), ...(withDay ? [field(form, `${name}Day`).padStart(2, "0")] : [])];
-  return parts.join("-");
 }
 
 /** The browser keeps pages for its back button. After a change, those show an answer that is no longer there. */
@@ -49,18 +35,21 @@ export async function saveAnswers(_: StepState, form: FormData): Promise<StepSta
   const { db, id } = await applicant();
   const step = STEPS.find((s) => s.id === form.get("step"));
   if (!step) redirect("/apply");
-  const typed: Record<string, string> = {};
-  for (const name of step.fields) if (form.has(name)) typed[name] = field(form, name);
-  if (step.id === "you") typed.birthDate = dateFrom(form, "birthDate", true);
+  // Someone who goes to another part keeps what was right on this one, and is never held back.
+  const to = field(form, "to");
+  const leaving = to === "" ? null : isStep(to) ? `/apply/${to}` : to === "check" ? "/apply/check" : "/apply";
+  const typed = readStep(step.id, form);
   // Whoever typed a job and pressed the other button still meant to add it. The sentence about a gap goes first: adding the job drops it if that gap is gone.
-  if (step.id === "work" && (form.has("add") || JOB_FIELDS.some((name) => field(form, name) !== ""))) {
+  const job = step.id === "work" ? readJob(form) : null;
+  if (job) {
     if (typed.gapNote) await applications.saveStep(db, id, "work", typed);
-    const job = { from: dateFrom(form, "from", false), to: form.has("still") ? "present" : dateFrom(form, "to", false), place: field(form, "place") };
     const added = await applications.addJob(db, id, job);
+    if (leaving) return go(leaving);
     if (!added.ok) return { problems: added.problems };
     return form.has("add") ? go("/apply/work") : onTo(added.next);
   }
   const saved = await applications.saveStep(db, id, step.id, typed);
+  if (leaving) return go(leaving);
   return saved.ok ? onTo(saved.next) : { problems: saved.problems };
 }
 

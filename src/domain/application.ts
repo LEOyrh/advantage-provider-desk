@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addMonths, isDate, monthName } from "./dates";
-import { findGaps, type Gap } from "./evaluate";
+import { findGaps, type Gap } from "./gaps";
 import { QUESTIONS, answerLine, dateLine, jobLine, nameLine, npiLine, type Form, type Job } from "./form";
 import { PLAN } from "./policy";
 import { hasSsn } from "./ssn";
@@ -84,12 +84,23 @@ export const STEPS = [
   { id: "drugs", title: "Illegal drugs", fields: ["drugs", "drugsNote"] },
 ] as const satisfies readonly { id: string; title: string; fields: readonly (keyof Answers)[] }[];
 
+/** The parts under the headings people think in. */
+export const CHAPTERS = [
+  { title: "You", steps: ["npi", "you", "place"] },
+  { title: "Your work", steps: ["work", "board", "controlled"] },
+  { title: "Your record", steps: ["discipline", "privileges", "felony", "limits", "drugs"] },
+] as const satisfies readonly { title: string; steps: readonly StepId[] }[];
+
 export type StepId = (typeof STEPS)[number]["id"];
+export const isStep = (id: string): id is StepId => STEPS.some((step) => step.id === id);
 
 export interface Problem {
   field: keyof Answers;
+  /** Which box of a job it is about. */
+  part?: JobPart;
   text: string;
 }
+export type JobPart = keyof Job;
 
 export const MOST_JOBS = 20;
 const EARLIEST_JOB = "1950-01";
@@ -126,13 +137,28 @@ const isMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 /** As the rules read a job, and as the reading of a typed application stores it. */
 export const jobText = (job: Job) => `${job.from} to ${job.to} at ${job.place.trim()}`;
 
-function jobProblem(job: Job, month: string): string | null {
-  if (!isMonth(job.from)) return "Choose the month it started.";
-  if (job.to !== "present" && !isMonth(job.to)) return "Choose the month it ended, or say you still work there.";
-  if (job.from < EARLIEST_JOB) return "Check the year it started.";
-  if (job.from > month || (job.to !== "present" && job.to > month)) return "A job cannot start or end in the future.";
-  if (job.to !== "present" && job.to < job.from) return "It ends before it starts.";
-  return line(job.place, "Write where you worked.");
+/** Everything that is wrong with one job, each with the box it is about. */
+export function jobProblems(job: Job, today: string): { part: JobPart; text: string }[] {
+  const month = today.slice(0, 7);
+  const ended = job.to !== "present";
+  const place = line(job.place, "Write where you worked.");
+  const from = !isMonth(job.from)
+    ? "Choose the month and write the year it started."
+    : job.from < EARLIEST_JOB
+      ? "Check the year it started."
+      : job.from > month
+        ? "It cannot start in the future."
+        : null;
+  const to = !ended
+    ? null
+    : !isMonth(job.to)
+      ? "Choose the month and write the year it ended, or say you still work there."
+      : job.to > month
+        ? "It cannot end in the future. If you still work there, say so below."
+        : isMonth(job.from) && job.to < job.from
+          ? "It ends before it starts."
+          : null;
+  return ([["place", place], ["from", from], ["to", to]] as const).flatMap(([part, text]) => (text ? [{ part, text }] : []));
 }
 
 /** The gaps an applicant is asked about. The same rule decides later whether the file has any. */
@@ -153,12 +179,13 @@ export function withJobs(answers: Answers, jobs: Job[], today: string): Answers 
 function check(field: keyof Answers, a: Answers, today: string): string | null {
   switch (field) {
     case "npi":
-      return /^\d{10}$/.test(a.npi) ? null : "An NPI number has 10 digits.";
+      return /^\d{10}$/.test(a.npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(a.npi) ? ` This has ${a.npi.length}.` : ""}`;
     case "name":
       return line(a.name, "Write your full legal name.");
     case "otherName":
       return a.otherName.trim() ? line(a.otherName, "") : null;
     case "birthDate":
+      if (/^\d{4}-\d\d-\d\d$/.test(a.birthDate) && !isDate(a.birthDate)) return "That month does not have such a day.";
       if (!isDate(a.birthDate)) return "Enter your date of birth, with all four digits of the year.";
       return a.birthDate > `${Number(today.slice(0, 4)) - 18}${today.slice(4)}` || a.birthDate < "1900" ? "Check the year." : null;
     case "profession":
@@ -172,8 +199,8 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
     case "jobs": {
       if (a.jobs.length === 0) return `Add at least one job from the last ${PLAN.workHistoryYears} years.`;
       if (a.jobs.length > MOST_JOBS) return `List at most ${MOST_JOBS} jobs.`;
-      const wrong = a.jobs.map((job, i) => [i + 1, jobProblem(job, today.slice(0, 7))] as const).find(([, problem]) => problem);
-      return wrong ? `Job ${wrong[0]}: ${wrong[1]}` : null;
+      const wrong = a.jobs.map((job, i) => [i + 1, jobProblems(job, today)[0]] as const).find(([, problem]) => problem);
+      return wrong ? `Job ${wrong[0]}: ${wrong[1].text}` : null;
     }
     case "gapNote": {
       if (a.jobs.length === 0 || check("jobs", a, today)) return null; // one thing at a time
