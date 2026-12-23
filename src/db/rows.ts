@@ -65,7 +65,7 @@ export const ownerRows = (ws: string, s: Subject): Row[] =>
 /** `found` is null when the list did not answer. */
 export const staffAnswerRow = (ws: string, a: { npi: string; name: string; on: string; found: boolean | null }): Row => ({ workspace_id: ws, id: randomUUID(), npi: a.npi, name: a.name, asked_on: a.on, found: a.found });
 
-export const rosterRow = (ws: string, organizationId: string, addedBy: string, l: { npi: string; name: string; profession: string; locationId: string; worksAs: WorksAs; listed: boolean; startedOn: string }): Row => ({
+export const rosterRow = (ws: string, organizationId: string, addedBy: string, l: { npi: string; name: string; profession: string; locationId: string; worksAs: WorksAs; listed: boolean; startedOn: string; addedOn: string | null }): Row => ({
   workspace_id: ws,
   id: randomUUID(),
   organization_id: organizationId,
@@ -76,6 +76,7 @@ export const rosterRow = (ws: string, organizationId: string, addedBy: string, l
   works_as: l.worksAs,
   listed: l.listed,
   started_on: l.startedOn,
+  added_on: l.addedOn,
   added_by: addedBy,
 });
 
@@ -166,6 +167,7 @@ export const resolutionRow = (ws: string, caseId: string, r: Resolution): Row =>
   case_id: caseId,
   finding_id: r.findingId,
   fingerprint: r.fingerprint,
+  same_as: r.sameAs ?? null,
   outcome: r.outcome,
   reason: r.reason,
   identity_check: r.identityCheck,

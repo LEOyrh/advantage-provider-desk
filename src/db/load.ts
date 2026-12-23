@@ -41,7 +41,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
       `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType",
-              case when kind = 'practitioner' then (select jsonb_build_object('place', w.place, 'on', w.confirmed_on) from ${S}.confirmed_at_work($1, npi) w) end as "confirmedAtWork"
+              (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on) order by w.line) from ${S}.confirmed_about($1, npi) w) as confirmed
        from ${S}.provider where workspace_id = $1`,
       [ws],
     ),
@@ -73,10 +73,11 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
     providers.map((p) => {
       const { id, kind, name, npi } = p as Record<string, string>;
       const places = at.get(id) ?? [];
+      const confirmed = p.confirmed as object | null;
       const subject =
         kind === "practitioner"
-          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...((p.confirmedAtWork as object | null) && { confirmedAtWork: p.confirmedAtWork }) }
-          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [] };
+          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }) }
+          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
       return [id, subject as Subject];
     }),
   );
@@ -86,7 +87,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
 export const loadRoster = (db: Db, ws: string, organizationId: string | null = null): Promise<RosterLine[]> =>
   db.query<RosterLine>(
     `select id, organization_id as "organizationId", npi, name, profession, location_id as "locationId", works_as as "worksAs", listed,
-            started_on::text as "startedOn", ended_on::text as "endedOn", ended_why as "endedWhy"
+            started_on::text as "startedOn", added_on::text as "addedOn", ended_on::text as "endedOn", ended_why as "endedWhy"
      from ${S}.roster_line where workspace_id = $1 and ($2::text is null or organization_id = $2::text) order by seq`,
     [ws, organizationId],
   );
@@ -128,7 +129,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       only,
     ),
     db.query<Resolution & { caseId: string }>(
-      `select case_id as "caseId", id, finding_id as "findingId", fingerprint, outcome, reason, identity_check as "identityCheck", resolved_by as "resolvedBy", resolved_on::text as "resolvedOn"
+      `select case_id as "caseId", id, finding_id as "findingId", fingerprint, same_as as "sameAs", outcome, reason, identity_check as "identityCheck", resolved_by as "resolvedBy", resolved_on::text as "resolvedOn"
        from ${S}.resolution ${where} order by seq`,
       only,
     ),

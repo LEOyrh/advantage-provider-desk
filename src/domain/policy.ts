@@ -53,7 +53,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
-export const RULES_VERSION = "2026-12-23.4";
+export const RULES_VERSION = "2026-12-23.5";
 
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */

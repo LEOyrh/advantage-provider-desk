@@ -69,10 +69,11 @@ export function askSource(file: CaseFile, line: Line, on: string, id: string, as
 export const canAsk = (line: Line) => line.source !== null && line.state === "check";
 /**
  * The source answered and something is wrong with it. It may have changed since, so a person can ask again. A check by
- * hand is a stand-in, so the source can always be asked for its own answer.
+ * hand is a stand-in, so the source can always be asked for its own answer. A board can give a license back while the file
+ * waits for the committee.
  */
 export const canAskAgain = (line: Line) =>
-  line.source !== null && line.check !== null && (line.state === "settle" || line.state === "with_colleague" || (line.check.method === "by_hand" && line.state !== "barred"));
+  line.source !== null && line.check !== null && (line.state === "settle" || line.state === "with_colleague" || (line.state === "barred" ? !line.confirmed : line.check.method === "by_hand"));
 
 export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[] } {
   const file: CaseFile = {

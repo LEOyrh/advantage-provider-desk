@@ -7,7 +7,7 @@ import { monthlyQuestions } from "@/domain/monitor";
 import { MEDICAL_GROUP, REQUIREMENTS, isFor } from "@/domain/policy";
 import { colleagues, needsOwnReview, type Around, type Held, type Known, type RosterLine } from "@/domain/roster";
 import { CAN_BE_SUPERVISED, MOST_ROWS, compareRoster, contradictions, markOf, readRoster, sumUp, type ListOf, type Row } from "@/domain/roster-list";
-import type { Organization, Practitioner, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
+import type { Organization, Outcome, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { COTTONWOOD, DEMO_DATE, PERSIMMON, ROSTERS, SAMPLE_LIST } from "@/seed/world";
 
@@ -161,7 +161,7 @@ describe("reading a list", () => {
 
 const line = (change: Partial<RosterLine> = {}): RosterLine => ({
   id: `${change.npi ?? "1990000805"}-${change.locationId ?? "riverside"}`, organizationId: "cottonwood", npi: "1990000805", name: "Pat Doe", profession: "NP", locationId: "riverside",
-  worksAs: "independent", listed: true, startedOn: "2025-01-01", endedOn: null, endedWhy: null, ...change,
+  worksAs: "independent", listed: true, startedOn: "2025-01-01", addedOn: "2025-01-01", endedOn: null, endedWhy: null, ...change,
 });
 const row = (change: Partial<Row> = {}): Row => ({ npi: "1990000805", name: "Pat Doe", profession: "NP", locationId: "riverside", worksAs: "independent", listed: true, startedOn: null, ...change });
 const nobody = new Map<string, Known>();
@@ -347,10 +347,10 @@ describe("what the rules make of it", () => {
   });
   describe("a doctor who was confirmed on the file of a place where they work", () => {
     const { file: fenwick } = buildCases().find(({ file }) => file.record.id === "fenwick")!;
-    const other = { place: "Sample Group", on: "2026-12-20" };
-    const at = (checkedOn: string, answer: SourceAnswer, confirmedAtWork: typeof other | null = other) => {
+    const other = { line: "exclusion", place: "Sample Group" as string | null, on: "2026-12-20" };
+    const at = (checkedOn: string, answer: SourceAnswer, elsewhere: typeof other | null = other) => {
       const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn, answer }];
-      return evaluate({ ...fenwick, checks, record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmedAtWork } as Practitioner } }, DEMO_DATE);
+      return evaluate({ ...fenwick, checks, record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: elsewhere ? [elsewhere] : [] } } }, DEMO_DATE);
     };
     it("cannot be approved on their own, until the list has been asked again on a later day and has nothing", () => {
       const ruledOut = ["Alice Fenwick is on the OIG exclusion list, confirmed on the file of Sample Group on Dec 20, 2026."];
@@ -359,12 +359,55 @@ describe("what the rules make of it", () => {
       expect(at("2026-12-21", { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] }).barred).toEqual(ruledOut);
       for (const free of [at("2026-12-21", { found: false }), at("2026-12-20", { found: false }, null)]) expect([free.barred, free.lines.find((l) => l.id === "exclusion")!.findings]).toEqual([[], []]);
     });
+    it("can be approved although somebody else with that name stays on the list, once that was compared on a later day", () => {
+      const answer = { found: true, matches: [{ name: "Alice Fenwick", text: "Nurse, Reno." }] };
+      const compared = (checkedOn: string, outcome?: Outcome, resolvedOn = DEMO_DATE) => {
+        const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn, answer }];
+        const one = { ...fenwick, checks, record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: [other] } } };
+        const { id: findingId, fingerprint } = evaluate(one, DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;
+        const resolutions = outcome ? [{ id: "r", findingId, fingerprint, outcome, reason: "The number is another one.", identityCheck: "Compared it.", resolvedBy: "nora", resolvedOn }] : [];
+        const { barred, lines, routeReasons } = evaluate({ ...one, resolutions }, DEMO_DATE);
+        const { state, findings } = lines.find((l) => l.id === "exclusion")!;
+        return { barred: barred.length, state, kinds: findings.map((f) => f.kind), routeReasons };
+      };
+      expect(compared("2026-12-21")).toMatchObject({ barred: 1, state: "settle" });
+      expect(compared("2026-12-21", "not_the_same_person")).toMatchObject({ barred: 0, state: "done", kinds: ["possible_match"] });
+      // Whoever compared it before that day may have been wrong as well.
+      expect(compared("2026-12-21", "not_the_same_person", "2026-12-20")).toMatchObject({ barred: 1, state: "settle" });
+      // From the same day it proves nothing, and there is a way to ask again.
+      expect(compared("2026-12-20", "not_the_same_person")).toMatchObject({ barred: 1, state: "check", kinds: ["possible_match", "out_of_date"] });
+      expect(compared("2026-12-20")).toMatchObject({ barred: 1, state: "check", kinds: ["possible_match", "out_of_date"] });
+    });
+    it("needs every name compared that was there after that day, and none from before it", () => {
+      const checked = (checkedOn: string, answer: SourceAnswer) => ({ ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: checkedOn, checkedOn, answer });
+      const named = (text: string) => ({ found: true, matches: [{ name: "Alice Fenwick", text }] });
+      const after = (...checks: SourceCheck[]) => {
+        const file = { ...fenwick, checks: [...fenwick.checks, ...checks], record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: [other] } } };
+        return evaluate(file, DEMO_DATE).lines.find((l) => l.id === "exclusion")!.findings.map((f) => f.detail);
+      };
+      expect(after(checked("2026-12-19", named("Tulsa.")), checked("2026-12-22", { found: false })), "the confirmation has answered for this one").toEqual([]);
+      expect(after(checked("2026-12-21", named("Reno.")), checked("2026-12-22", { found: false }))).toEqual([
+        "The list had Alice Fenwick. Reno. The answer from Dec 21, 2026 had this, and the one from Dec 22, 2026 does not. A name is not proof. Someone has to compare the Social Security number.",
+      ]);
+    });
+    it("goes for an earlier file of their own as well, and for every other list", () => {
+      const own = at("2026-12-20", { found: false }, { ...other, place: null });
+      expect(own).toMatchObject({ route: "committee", barred: ["Alice Fenwick is on the OIG exclusion list, confirmed on an earlier file of theirs on Dec 20, 2026."] });
+      expect(at("2026-12-21", { found: false }, { ...other, place: null })).toMatchObject({ route: "committee", barred: [] });
+      const optedOut = at("2026-12-21", { found: false }, { line: "opt_out", place: null, on: "2026-12-20" });
+      expect(optedOut.barred).toEqual(["Alice Fenwick is on the CMS opt-out list, confirmed on an earlier file of theirs on Dec 20, 2026."]);
+      expect(optedOut.lines.find((l) => l.id === "opt_out")!.state).toBe("check");
+    });
+    it("is for the committee, also when everything on their own file is clean by then", () => {
+      expect(at("2026-12-21", { found: false })).toMatchObject({ route: "committee", routeReasons: ["Confirmed on the OIG exclusion list on the file of Sample Group, on Dec 20, 2026."] });
+      expect(at("2026-12-21", { found: false }, null).route).toBe("medical_director");
+    });
     it("is said once when their own file says it too", () => {
       const own = at("2026-12-21", { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] });
       const [finding] = own.findings.filter((f) => f.kind === "possible_match");
       const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn: "2026-12-21", answer: { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] } }];
       const settled = { id: "r", findingId: finding.id, fingerprint: finding.fingerprint, outcome: "same_person" as const, reason: "The number is the same.", identityCheck: "Compared it.", resolvedBy: "nora", resolvedOn: DEMO_DATE };
-      expect(evaluate({ ...fenwick, checks, resolutions: [settled], record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmedAtWork: other } as Practitioner } }, DEMO_DATE).barred).toEqual(["Alice Fenwick is on the OIG exclusion list, confirmed by Social Security number."]);
+      expect(evaluate({ ...fenwick, checks, resolutions: [settled], record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: [other] } } }, DEMO_DATE).barred).toEqual(["Alice Fenwick is on the OIG exclusion list, confirmed by Social Security number."]);
     });
   });
   it("names the person on the list, not the hospital", () => {

@@ -131,55 +131,78 @@ end $$;
 create constraint trigger guard_told after insert or update on membership deferrable initially deferred
   for each row when (new.status = 'ended') execute function guard_told();
 
--- Confirmed on the exclusion list on the file of a place where they work, and not approved on a file of their own since.
-create function confirmed_at_work(ws uuid, number text) returns table (place text, confirmed_on date)
+-- Which name or action a person settled. The same one on a later answer does not have to be settled again, and one that a
+-- later answer leaves out is not gone. Rows from before this do not have it.
+alter table resolution add column same_as text;
+-- The day the plan heard of a line. A list can say that somebody who had left was there all along.
+alter table roster_line add column added_on date;
+
+-- What somebody confirmed on a list about a provider or an owner, on a file of their own or on the file of a place where
+-- they work, and that is not over. It is over when they are approved on a file of their own on a later day. A nurse never
+-- has one. For them it ends when the list was asked on a later day and the last thing it said is that it has nothing, under
+-- the name that was confirmed. Another name on the roster proves nothing.
+create function confirmed_about(ws uuid, number text) returns table (line text, place text, confirmed_on date, on_file text)
 language sql stable set search_path = credentialing as $$
-  select o.name, r.resolved_on from resolution r
-    join credential_case c on c.workspace_id = r.workspace_id and c.id = r.case_id
-    join provider o on o.workspace_id = c.workspace_id and o.id = c.provider_id
-  where r.workspace_id = ws and r.outcome = 'same_person' and starts_with(r.finding_id, 'staff_exclusion:' || number || '/')
-    and not exists (
-      select 1 from credential_case later
-        join provider p on p.workspace_id = later.workspace_id and p.id = later.provider_id
-        join decision d on d.workspace_id = later.workspace_id and d.case_id = later.id
-      where later.workspace_id = ws and p.npi = number and d.outcome = 'approved' and d.decided_on > r.resolved_on
-    )
-  order by r.resolved_on desc limit 1
+  select distinct on (found.line) found.line, found.place, found.confirmed_on, found.on_file from (
+    select split_part(r.finding_id, '/', 1) as line, null::text as place, r.resolved_on as confirmed_on, r.case_id as on_file from resolution r
+      join credential_case c on c.workspace_id = r.workspace_id and c.id = r.case_id
+      join provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id
+    where r.workspace_id = ws and p.npi = number and r.outcome = 'same_person' and r.finding_id not like 'staff_exclusion:%'
+    union all
+    select 'exclusion', o.name, r.resolved_on, r.case_id from resolution r
+      join credential_case c on c.workspace_id = r.workspace_id and c.id = r.case_id
+      join provider o on o.workspace_id = c.workspace_id and o.id = c.provider_id
+    where r.workspace_id = ws and r.outcome = 'same_person' and starts_with(r.finding_id, 'staff_exclusion:' || number || '/')
+      and (
+        exists (select 1 from provider p where p.workspace_id = ws and p.npi = number and p.kind = 'practitioner')
+        or coalesce((
+          select later.found from staff_answer later
+          where later.workspace_id = ws and later.npi = number and later.found is not null and later.asked_on > r.resolved_on
+            and lower(later.name) = (
+              select lower(s.name) from staff_answer s where s.workspace_id = ws and s.npi = number and s.found and s.asked_on <= r.resolved_on order by s.seq desc limit 1
+            )
+          order by later.seq desc limit 1
+        ), true)
+      )
+  ) found
+  where not exists (
+    select 1 from credential_case later
+      join provider p on p.workspace_id = later.workspace_id and p.id = later.provider_id
+      join decision d on d.workspace_id = later.workspace_id and d.case_id = later.id
+    where later.workspace_id = ws and p.npi = number and d.outcome = 'approved' and d.decided_on > found.confirmed_on
+  )
+  order by found.line, found.confirmed_on desc
 $$;
 
 -- As in 013, and now it does not matter on whose file somebody confirmed it.
 create or replace function excluded_person(ws uuid, number text) returns boolean language sql stable set search_path = credentialing as $$
-  select exists (select 1 from confirmed_at_work(ws, number)) or exists (
-    select 1 from provider p
-      join credential_case c on c.workspace_id = p.workspace_id and c.provider_id = p.id
-      join resolution r on r.workspace_id = c.workspace_id and r.case_id = c.id
-    where p.workspace_id = ws and p.npi = number and p.kind = 'practitioner'
-      and r.outcome = 'same_person' and r.finding_id like 'exclusion/%'
-      and not exists (
-        select 1 from credential_case later join decision d on d.workspace_id = later.workspace_id and d.case_id = later.id
-        where later.workspace_id = ws and later.provider_id = p.id and d.outcome = 'approved' and d.decided_on > r.resolved_on
-      )
-  )
+  select exists (select 1 from confirmed_about(ws, number) where line = 'exclusion')
 $$;
 
--- Only a clear answer from a later day lets them back in.
-create function guard_confirmed_at_work() returns trigger language plpgsql set search_path = credentialing as $$
+-- Only what was said and compared after that day lets them back in: the list has nothing, or somebody compared the numbers
+-- again and it has other people with that name. The file that confirmed it is never approved, see guard_evidence.
+create function guard_confirmed_before() returns trigger language plpgsql set search_path = credentialing as $$
 begin
   if exists (
     select 1 from credential_case c
       join provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id
-      cross join lateral confirmed_at_work(c.workspace_id, p.npi) w
-    where c.workspace_id = new.workspace_id and c.id = new.case_id and p.kind = 'practitioner'
-      and not exists (
-        select 1 from source_check s
-        where s.workspace_id = c.workspace_id and s.case_id = c.id and s.requirement_id = 'exclusion' and s.answer -> 'found' = 'false' and s.checked_on > w.confirmed_on
-      )
+      cross join lateral confirmed_about(c.workspace_id, p.npi) w
+      -- An owner who is gone has no line on the file.
+      cross join lateral (
+        select coalesce(bool_or(s.outcome = 'answered' and s.checked_on > w.confirmed_on
+          and (s.answer -> 'found' = 'false' or exists (
+            select 1 from resolution r
+            where r.workspace_id = c.workspace_id and r.case_id = c.id and starts_with(r.finding_id, w.line || '/') and r.outcome = 'not_the_same_person' and r.resolved_on > w.confirmed_on
+          ))), w.line like '%:%') as over
+        from source_check s where s.workspace_id = c.workspace_id and s.case_id = c.id and s.requirement_id || coalesce(':' || s.target, '') = w.line
+      ) since
+    where c.workspace_id = new.workspace_id and c.id = new.case_id and w.on_file <> c.id and not since.over
   ) then
-    raise exception 'somebody confirmed on the exclusion list at a place where they work cannot be approved' using errcode = 'check_violation';
+    raise exception 'somebody confirmed on an exclusion list on another file cannot be approved' using errcode = 'check_violation';
   end if;
   return new;
 end $$;
-create trigger guard_confirmed_at_work before insert on decision for each row when (new.outcome = 'approved') execute function guard_confirmed_at_work();
+create trigger guard_confirmed_before before insert on decision for each row when (new.outcome = 'approved') execute function guard_confirmed_before();
 
 -- The claims system of the demo. It belongs to someone else: this app talks to it through src/payer/claims.ts, and
 -- reads nothing in here for itself.

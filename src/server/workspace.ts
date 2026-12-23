@@ -52,7 +52,7 @@ export async function createWorkspace(db: Db, openedFrom: string | null, lookups
     await insert(tx, "location", [...places.values()]);
     await insert(tx, "provider_location", subjects.flatMap((s) => rows.providerLocationRows(ws, s)));
     await insert(tx, "owner", subjects.flatMap((s) => rows.ownerRows(ws, s)));
-    await insert(tx, "roster_line", Object.entries(ROSTERS).flatMap(([id, list]) => list.map((one) => rows.rosterRow(ws, id, "nora", { ...one, locationId: one.place }))));
+    await insert(tx, "roster_line", Object.entries(ROSTERS).flatMap(([id, list]) => list.map((one) => rows.rosterRow(ws, id, "nora", { ...one, locationId: one.place, addedOn: one.startedOn }))));
 
     const built = buildCases();
     await insert(tx, "credential_case", built.map(({ file }) => rows.caseRow(ws, file.record)));

@@ -3,6 +3,7 @@ import { daysBetween } from "./dates";
 import { evaluate, type Evaluation, type Finding } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { REQUIREMENTS, isFor } from "./policy";
+import { confirmedOn } from "./stops";
 import type { CaseFile, SourceCheck, SourceId, Subject } from "./types";
 
 /** The monthly look at everyone already in the network. */
@@ -54,24 +55,29 @@ export interface Hit {
  * What in this month's answers needs a person. The answers go through the same rules as a file, so whatever would stop
  * an approval is noticed here too. What people already settled does not come back: a problem that was weighed in an
  * approval, or a name that turned out to be someone else. Someone confirmed as excluded always comes back, because a
- * hospital can hire them again. The date on an action plays no part, because boards report late.
+ * hospital can hire them again, and because somebody else may have thought before that it was not them. The date on an
+ * action plays no part, because boards report late.
  */
 export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFile[], today: string): { fresh: Hit[]; cleared: Hit[] } {
+  const theirs = files.filter((file) => file.record.subject.id === subject.id);
   const month: CaseFile = {
     record: { id: "month", reason: "monitoring", receivedOn: today, assignedTo: "", subject },
     documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], decision: null,
   };
-  const settled = new Set(
-    files.flatMap((file) =>
-      evaluate(file, today)
-        .findings.filter((f) => f.resolution && f.resolution.outcome !== "same_person" && (file.decision?.outcome === "approved" || f.resolution.outcome === "not_the_same_person"))
-        .map((f) => f.sameAs),
-    ),
-  );
+  const settled = theirs.flatMap((file) => [
+    ...evaluate(file, today).findings.flatMap((f) => (f.resolution ? [{ ...f.resolution, sameAs: f.sameAs, approved: file.decision?.outcome === "approved" }] : [])),
+    // What somebody said about a name counts whether or not the file still shows it.
+    ...file.resolutions.map((r) => ({ ...r, approved: false })),
+  ]);
+  const isKnown = ({ check, finding }: Hit) => {
+    if (finding.kind !== "possible_match") return settled.some((r) => r.approved && r.sameAs === finding.sameAs);
+    const last = confirmedOn(files, subject, check);
+    return settled.some((r) => r.outcome === "not_the_same_person" && r.sameAs === finding.sameAs && r.resolvedOn > last);
+  };
   const hits = evaluate(month, today).lines.flatMap((line) => line.findings.map((finding) => ({ check: line.check!, finding })));
   return {
-    fresh: hits.filter((hit) => !settled.has(hit.finding.sameAs)),
-    cleared: hits.filter((hit) => settled.has(hit.finding.sameAs) && hit.finding.kind === "possible_match"),
+    fresh: hits.filter((hit) => !isKnown(hit)),
+    cleared: hits.filter((hit) => isKnown(hit) && hit.finding.kind === "possible_match"),
   };
 }
 
@@ -81,17 +87,40 @@ const lineFor = (check: SourceCheck, open: Evaluation) => open.lines.find((l) =>
 /** Is that anything else than what the file says already? */
 export const isNews = (check: SourceCheck, open: Evaluation) => fingerprintOf(lineFor(check, open)?.check?.answer) !== fingerprintOf(check.answer);
 
+/** Confirmed on the file of a place where they work, and not over. */
+const confirmedAtWork = (subject: Subject) => subject.confirmed?.find((one) => one.line === "exclusion" && one.place !== null) ?? null;
+
+/**
+ * What these answers mean for a provider: what is new, and what goes onto the file that is open, or onto one that has to be
+ * opened for it. `files` are the files of everybody, because it can have been confirmed on any of them.
+ */
+export function sortAnswers(subject: Subject, checks: SourceCheck[], files: CaseFile[], today: string) {
+  const { fresh, cleared } = readMonth(subject, checks, files, today);
+  const open = files.find((file) => file.record.subject.id === subject.id && !file.decision) ?? null;
+  const says = open && evaluate(open, today);
+  // Somebody confirmed it on the file of a place where they work. What the list says about them has to be on a file of their
+  // own then, clean or not, because nobody but the committee can end it.
+  const atWork = confirmedAtWork(subject);
+  const owed = atWork && !says?.lines.some((line) => line.requirement.id === "exclusion") ? checks.find((check) => check.requirementId === "exclusion") : undefined;
+  const found = new Set([...fresh.map((hit) => hit.check), ...(owed ? [owed] : [])]);
+  return { fresh, cleared, open, says, owedFor: owed ? atWork : null, needsPerson: found.size > 0, add: says ? newToFile(checks, found, says) : [...found] };
+}
+
 /**
  * What goes onto a file that is already open. `found` are the answers that need a person. One about something the file
  * has no line for goes on it even if the source was down, or nobody would ever ask again. One that says the same as the
- * file goes on it when that proof is too old. A clean answer about someone on a roster goes on the line that waits for it.
+ * file goes on it when that proof is too old. A clean answer goes on the line that waits for one: a license was renewed, a
+ * name is gone from a list, or nobody had asked about someone on a roster yet.
  */
 export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: Evaluation): SourceCheck[] {
   return checks.filter((check) => {
     const line = lineFor(check, open);
     if (!line) return found.has(check);
     if (check.outcome !== "answered") return false;
-    if (!found.has(check)) return line.requirement.per === "staff" && !line.check;
+    if (!found.has(check)) {
+      if (!line.check) return line.requirement.per === "staff";
+      return line.findings.length > 0 && !line.confirmed && (isNews(check, open) || line.findings.some((f) => f.kind === "out_of_date"));
+    }
     const { maxAgeDays } = line.requirement;
     return isNews(check, open) || (maxAgeDays !== null && daysBetween(line.check!.checkedOn, check.checkedOn) > maxAgeDays);
   });

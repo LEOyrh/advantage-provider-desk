@@ -371,6 +371,43 @@ describe("somebody on the list is excluded from federal health programs", () => 
     });
   });
 
+  describe("about a nurse, who never has a file of their own", () => {
+    const LATER = "2027-01-28";
+    const HIRED = "1990000193,Marisol Vega,RN,Persimmon Creek outpatient surgery,supervised,no";
+    const barred = async () => (await state("persimmon")).barred;
+    beforeEach(async () => {
+      list.names.add("Marisol Vega");
+      ok(await cmd.runMonthly(as("ruth")));
+      ok(await same(FILE));
+      list.names.clear();
+      ok(await update(`${HEAD}\n${HIRED}`, { whole: false, id: "persimmon" }));
+    });
+    it("rules out a hospital that hires them, until the list has nothing on a later day", async () => {
+      expect(await barred(), "nothing on the same day proves nothing").toEqual(["Marisol Vega is on the OIG exclusion list, confirmed on another file."]);
+      expect(await at("persimmon", "Marisol Vega")).toMatchObject({ standing: "held", may: false });
+      ok(await cmd.runMonthly(as("ruth", LATER)));
+      expect(await barred()).toEqual([]);
+      expect((await at("persimmon", "Marisol Vega")).standing).not.toBe("held");
+    });
+    it("goes on when the list has nothing under another name", async () => {
+      ok(await update(`${HEAD}\n1990000193,Marisol Vega-Ortiz,LPN,Riverside Family Clinic,supervised,no`, { whole: false }));
+      ok(await cmd.runMonthly(as("ruth", LATER)));
+      expect(await barred()).toHaveLength(1);
+    });
+    it("goes on when the list does not answer", async () => {
+      list.down = true;
+      ok(await cmd.runMonthly(as("ruth", LATER)));
+      expect(await barred()).toHaveLength(1);
+    });
+    it("comes back when the list has them again", async () => {
+      ok(await cmd.runMonthly(as("ruth", LATER)));
+      expect(await barred()).toEqual([]);
+      list.names.add("Marisol Vega");
+      ok(await cmd.runMonthly(as("ruth", "2027-02-28")));
+      expect(await barred()).toHaveLength(1);
+    });
+  });
+
   it("adds a line to a hospital whose file is open, with the answer on it", async () => {
     const before = (await state("persimmon")).lines.length;
     const said = await update(`${HEAD}\n1990000219,Carla Dunmore,RN,Persimmon Creek outpatient surgery,supervised,no\n1990000805,Pat Doe,RN,Persimmon Creek outpatient surgery,supervised,no`, { whole: false, id: "persimmon" });
@@ -502,18 +539,65 @@ describe("the database", () => {
     const [{ excluded }] = await db.query<{ excluded: boolean }>("select credentialing.excluded_person($1, $2) as excluded", [ws, npi]);
     expect(excluded).toBe(true);
     // Only a later approval of that person ends it, and only their having left ends it for the place.
-    await db.query("begin");
-    await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'back', 'kessler', 'initial', '2027-06-01', 'ike')", [ws]);
+    const applyAgain = async (askedOn: string) => {
+      await db.query("begin");
+      await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'back', 'kessler', 'initial', '2027-06-01', 'ike')", [ws]);
+      await db.query("insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, source, outcome, answer, checked_on, method, checked_by) values ($1, 'clear', 'back', 'exclusion', 'oig_exclusions', 'answered', '{\"found\": false}', $2::date, 'automatic', 'ike')", [ws, askedOn]);
+    };
+    await applyAgain(DEMO_DATE);
+    await expect(decide({ case_id: "back", decided_on: "2027-07-01" }), "the list was asked on the day somebody confirmed it").rejects.toThrow("on another file");
+    await db.query("rollback");
+    await applyAgain("2027-06-02");
     await decide({ case_id: "back", decided_on: DEMO_DATE });
     await expect(decide(), "approved the same day").rejects.toThrow(works);
     await db.query("rollback");
-    await db.query("begin");
-    await db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'back', 'kessler', 'initial', '2027-06-01', 'ike')", [ws]);
+    await applyAgain("2027-06-02");
     await decide({ case_id: "back", decided_on: "2027-07-01" });
     await decide({ decided_on: "2027-07-02" });
     await db.query("rollback");
     await db.query("update credentialing.roster_line set ended_on = $2::date, ended_why = 'left' where workspace_id = $1 and npi = $3", [ws, DEMO_DATE, npi]);
     await decide();
+  });
+  describe("on another file of somebody who was confirmed on an earlier one", () => {
+    const anew = (provider: string) => db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'anew', $2, 'initial', '2027-06-01', 'ike')", [ws, provider]);
+    const ask = (line: string, on: string, found: boolean) => {
+      const [requirement, target = null] = line.split(":");
+      return db.query(
+        `insert into credentialing.source_check (workspace_id, id, case_id, requirement_id, target, source, outcome, answer, checked_on, method, checked_by)
+         values ($1, gen_random_uuid(), 'anew', $2, $3, 'oig_exclusions', 'answered', $4::text::jsonb, $5::date, 'automatic', 'ike')`,
+        [ws, requirement, target, JSON.stringify({ found }), on],
+      );
+    };
+    const compare = (line: string, on: string) =>
+      db.query(
+        `insert into credentialing.resolution (workspace_id, id, case_id, finding_id, fingerprint, outcome, reason, identity_check, resolved_by, resolved_on)
+         values ($1, gen_random_uuid(), 'anew', $2, 'f', 'not_the_same_person', 'It is somebody else.', 'Compared on the OIG verify page.', 'ike', $3::date)`,
+        [ws, `${line}/possible_match`, on],
+      );
+    const approve = () => decide({ case_id: "anew", decided_on: "2027-07-01" });
+    it("takes no approval until somebody has compared again whom the list has now", async () => {
+      await settle("r1", "exclusion/2/possible_match", "kessler");
+      await anew("kessler");
+      await expect(approve(), "nobody has asked").rejects.toThrow("on another file");
+      await ask("exclusion", "2027-06-02", true);
+      await expect(approve(), "nobody has compared").rejects.toThrow("on another file");
+      await compare("exclusion", DEMO_DATE);
+      await expect(approve(), "compared on the day it was confirmed").rejects.toThrow("on another file");
+      await compare("exclusion", "2027-06-03");
+      await approve();
+      expect(await db.query("select * from credentialing.confirmed_about($1, (select npi from credentialing.provider where workspace_id = $1 and id = 'kessler'))", [ws]), "and with that it is over").toEqual([]);
+    });
+    it("does not hold an owner against a facility who does not own any of it now, and does as long as they do", async () => {
+      await settle("r2", "owner_exclusion:authority/possible_match");
+      await anew("persimmon");
+      await db.query("begin");
+      await approve();
+      await db.query("rollback");
+      await ask("owner_exclusion:authority", DEMO_DATE, false);
+      await expect(approve()).rejects.toThrow("on another file");
+      await ask("owner_exclusion:authority", "2027-06-02", false);
+      await approve();
+    });
   });
   it("keeps every answer about the people on a roster, and writes down the ones on a file by itself", async () => {
     const answers = () => db.query<{ name: string; on: string; found: boolean | null }>("select name, asked_on::text as on, found from credentialing.staff_answer where workspace_id = $1 and npi = '1990000177' order by seq", [ws]);
