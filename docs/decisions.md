@@ -96,6 +96,8 @@ When a board does not answer, somebody phones. Until version 0.12 that one perso
 
 **Cost:** two calls to the same board, and a team of one coordinator cannot finish such a file. They would need the source to come back.
 
+A check by hand stands in for a source that says nothing. It cannot overrule one that said something, as long as that answer is not too old.
+
 ### 16. Asking for help is part of the file
 
 Questions between colleagues end up in email, where nobody finds them later. Here a question belongs to one line, has one name and one date on it, and holds that line until it is answered. The question and the answer are signed with the decision.

@@ -59,6 +59,7 @@ Early versions looked for bad answers. That let an answer through if it was bad 
 - No end date is allowed only while the copy on file is still in date.
 - No answer is not a pass.
 - What one person wrote down by hand is not an answer yet. A second person has to write down the same.
+- A source that is silent takes nothing back. What it said last holds until it is too old.
 
 ## Every problem is raised
 

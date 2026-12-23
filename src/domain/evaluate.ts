@@ -58,6 +58,8 @@ export interface Line {
   repeat: SourceCheck | null;
   /** Every time this was asked or checked, oldest first. */
   tries: SourceCheck[];
+  /** Somebody checked by hand and nobody has repeated it yet, so what they wrote down is shown to no one. */
+  hidden: boolean;
   /** A question to a colleague that has no answer yet. */
   escalation: Escalation | null;
   findings: Finding[];
@@ -135,11 +137,12 @@ export function evaluate(file: CaseFile, asOf: string): Evaluation {
   ];
 
   const done = lines.filter((line) => line.state === "done" || line.state === "barred").length;
+  const asked = lines.some((line) => line.escalation);
   const stage: Stage = file.decision
     ? "decided"
-    : barred.length > 0 || done === lines.length
+    : !asked && (barred.length > 0 || done === lines.length)
       ? "ready"
-      : lines.some((line) => !["done", "barred", "with_applicant"].includes(line.state))
+      : asked || lines.some((line) => !["done", "barred", "with_applicant"].includes(line.state))
         ? "working"
         : "with_applicant";
 
@@ -234,10 +237,11 @@ function evaluateLine(
   const licenseState = value("license_state") ?? location?.state ?? "OK";
   const source = requirement.source?.(file.record.subject, licenseState) ?? null;
   const checks = file.checks.filter((c) => c.requirementId === requirement.id && c.target === target);
-  const check = standing(checks);
+  const check = standing(checks, requirement.maxAgeDays, today);
   const repeat = check && repeatOf(check, checks, requirement.maxAgeDays, today);
   // A decided file was complete under the rules of that day.
   const inDoubt = check?.method === "by_hand" && !file.decision;
+  const before = check?.method === "by_hand" ? lastAnswered(checks) : null;
 
   const letters = file.documents.filter((doc) => doc.kind === "explanation" && doc.target === id);
 
@@ -260,7 +264,7 @@ function evaluateLine(
   }
   const documentIsGood = !problems.some((p) => !SETTLED_BY[p.kind]);
   if (source && check && documentIsGood) {
-    checkAnswer({ file, requirement, check, repeat, inDoubt, value, documents, targetName, today }, add);
+    checkAnswer({ file, requirement, check, before, repeat, inDoubt, value, documents, targetName, today }, add);
   }
 
   const findings: Finding[] = problems.map(({ about, ...p }, i) => {
@@ -295,6 +299,7 @@ function evaluateLine(
     check,
     repeat,
     tries: checks,
+    hidden: inDoubt && repeatOf(check, checks, requirement.maxAgeDays, check.checkedOn) === null,
     escalation: last(file.escalations.filter((e) => e.lineId === id && !e.reply)),
     findings,
     fingerprint,
@@ -307,16 +312,23 @@ function evaluateLine(
   return line;
 }
 
+const inTime = (check: SourceCheck, maxAgeDays: number | null, on: string) => maxAgeDays === null || daysBetween(check.checkedOn, on) <= maxAgeDays;
+const itAnswered = (check: SourceCheck) => check.method === "automatic" && check.outcome === "answered";
+/** What the source said itself, the last time it said anything. */
+const lastAnswered = (checks: SourceCheck[]) => last(checks.filter(itAnswered));
+const sinceItAnswered = (checks: SourceCheck[]) => checks.slice(checks.map(itAnswered).lastIndexOf(true) + 1);
+
 /**
- * What a source says itself beats what people wrote down before it. Once someone has checked by hand, a source that
- * still does not answer takes nothing away from that.
+ * What a source says itself beats what people wrote down before it. A source that does not answer the next time takes
+ * nothing back: not what it said before, until that is too old, and not what people have checked by hand since.
  */
-const sinceItAnswered = (checks: SourceCheck[]) => checks.slice(checks.map((c) => c.method === "automatic" && c.outcome === "answered").lastIndexOf(true) + 1);
-const standing = (checks: SourceCheck[]) => last(sinceItAnswered(checks).filter((c) => c.method === "by_hand")) ?? last(checks);
+function standing(checks: SourceCheck[], maxAgeDays: number | null, today: string): SourceCheck | null {
+  const said = lastAnswered(checks);
+  return last(sinceItAnswered(checks).filter((c) => c.method === "by_hand")) ?? (said && inTime(said, maxAgeDays, today) ? said : last(checks));
+}
+
 const repeatOf = (check: SourceCheck, checks: SourceCheck[], maxAgeDays: number | null, today: string) =>
-  check.method === "automatic"
-    ? null
-    : last(sinceItAnswered(checks).filter((c) => c.method === "by_hand" && c.checkedBy !== check.checkedBy && (maxAgeDays === null || daysBetween(c.checkedOn, today) <= maxAgeDays)));
+  check.method === "automatic" ? null : last(sinceItAnswered(checks).filter((c) => c.method === "by_hand" && c.checkedBy !== check.checkedBy && inTime(c, maxAgeDays, today)));
 
 /** What two people wrote down differently after looking at the same record. */
 const differences = (one: SourceAnswer, other: SourceAnswer) =>
@@ -338,7 +350,7 @@ function stateWithoutColleague(line: Line, asked: boolean): LineState {
   // A license that is not in effect rules out approval once a person has looked at it, whoever is deciding. If the
   // record may belong to someone else, that has to be answered first.
   if (line.findings.some((f) => f.kind === "not_in_effect" && f.resolution) && !open.some((f) => f.kind === "mismatch")) return "barred";
-  if (open.some((f) => f.kind === "unreadable")) return "read";
+  if (open.some((f) => f.kind === "unreadable")) return asked ? "with_applicant" : "read";
   const fromApplicant = open.some((f) => f.kind === "missing" || (!line.source && (f.kind === "expired" || f.kind === "out_of_date")));
   if (fromApplicant) return asked ? "with_applicant" : "ask_applicant";
   if (line.source && !line.check) return "check";
@@ -480,6 +492,8 @@ interface AnswerContext {
   file: CaseFile;
   requirement: Requirement;
   check: SourceCheck;
+  /** For a check by hand: what the source itself said before it stopped answering. */
+  before: SourceCheck | null;
   repeat: SourceCheck | null;
   /** Someone did this by hand, so a second person has to do the same. */
   inDoubt: boolean;
@@ -490,7 +504,7 @@ interface AnswerContext {
 }
 
 /** Goes through the whole answer and raises everything, so that settling one problem can never hide another. */
-function checkAnswer({ file, requirement, check, repeat, inDoubt, value, documents, targetName, today }: AnswerContext, add: Add) {
+function checkAnswer({ file, requirement, check, before, repeat, inDoubt, value, documents, targetName, today }: AnswerContext, add: Add) {
   const source = SOURCE_NAMES[check.source];
   const next = requirement.shape === "credential" ? "Ask again, or check by hand and record how." : "Ask again.";
   if (check.outcome === "down" || !check.answer) {
@@ -509,6 +523,10 @@ function checkAnswer({ file, requirement, check, repeat, inDoubt, value, documen
     if (!repeat) return add("second_look", `${requirement.title}: a second person has to check`, `One person checked this by hand on ${longDate(check.checkedOn)}. It counts once someone else has done the same and wrote down the same.`);
     const differ = differences(answer, repeat.answer!);
     if (differ.length > 0) return add("hands_differ", `${requirement.title}: the two checks by hand differ`, `They do not agree on the ${differ.join(" or the ")}. One of the two has to look again.`);
+  }
+  const saidBefore = before?.answer?.status;
+  if (saidBefore && !ACTIVE.test(saidBefore) && ACTIVE.test(answer.status ?? "")) {
+    add("board_action", `${requirement.title}: ${saidBefore.toLowerCase()} before`, `The ${source} said "${saidBefore}" on ${longDate(before.checkedOn)}. It has not answered since, and the checks by hand say "${answer.status}".`);
   }
   const { subject } = file.record;
   const who = targetName && requirement.per === "owner" ? targetName : subject.name;

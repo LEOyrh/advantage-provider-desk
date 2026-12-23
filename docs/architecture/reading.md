@@ -62,7 +62,7 @@ On a scan there are no words to compare with until something reads them. That is
 
 When a check refuses a reading, a coordinator reads the document and types the value with the words that show it. The same checks run on what they type. The AI's reading stays on file, so an auditor sees both.
 
-Two things are not corrected by hand. For a list, such as jobs or owners, the coordinator asks the applicant for a clearer document. And what an applicant typed on screen is what they signed, so there is nothing to read again.
+When a person cannot read it either, they ask the applicant for a clear copy. Two things are never corrected by hand. For a list, such as jobs or owners, a clear copy is the only way. And what an applicant typed on screen is what they signed, so there is nothing to read again.
 
 ## The sample files are recorded
 

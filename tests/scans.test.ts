@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
-import type { Result } from "@/server/commands";
+import { waysOut } from "@/domain/remedy";
+import { askApplicant, sendDocument, type Result } from "@/server/commands";
 import type { Answer, PageReader, Question } from "@/extraction/scan";
 import type { Step } from "@/extraction/readers";
 
@@ -179,8 +180,16 @@ describe("a page the text reader cannot follow", () => {
     ok(await scans.sayWhatItSays(nora(), readId, "registration_expires", { absent: true }));
     expect((await page("photo")).values[1].person).toEqual({ value: null, written: "", id: "nora", by: "Nora Pell" });
     ok(await fileIt("photo"));
-    const [file] = await loadFiles(db, ws, "marsh");
-    expect(evaluate(file, DEMO_DATE).lines.find((l) => l.id === "state_drug_registration")!.state).toBe("read");
+    const drugs = async () => evaluate((await loadFiles(db, ws, "marsh"))[0], DEMO_DATE).lines.find((l) => l.id === "state_drug_registration")!;
+    expect((await drugs()).state).toBe("read");
+
+    // Nobody can read it, so the way on is a clear copy from the applicant.
+    ok(await askApplicant(nora(), "marsh", ["state_drug_registration"], "We could not read all of this. Please send a clear copy."));
+    const waits = await drugs();
+    expect(waits.state).toBe("with_applicant");
+    expect(waysOut((await loadFiles(db, ws, "marsh"))[0], waits, (id) => id).map((s) => `${s.stands}: ${s.way}`)).toEqual(["next: read", "now: ask_applicant", "next: ask_colleague"]);
+    ok(await sendDocument(as("marsh"), "marsh", "state_drug_registration", null));
+    expect((await drugs()).state).toBe("check");
   });
   it("lets a person change their mind until it is filed", async () => {
     const readId = await readPhoto();
@@ -390,6 +399,16 @@ describe("the page itself", () => {
     expect(await actions.sayWhatPageSays({ scan: "photo", readId, field: "registration_number", right: "first" })).toMatchObject({ ok: true });
     expect(await actions.sayWhatPageSays({ scan: "photo", readId, field: "registration_expires", written: "October 31, 2027" })).toMatchObject({ ok: true, page: { next: "file" } });
     expect(await actions.putInFile("photo", readId, (await page("photo")).upTo)).toMatchObject({ ok: true, page: { filed: true } });
+  });
+  it("keeps what is on a page from people who cannot open it", async () => {
+    await actions.haveRead("photo");
+    const { readId } = await page("photo");
+    for (const who of ["marsh", "tessa"]) {
+      browser.cookies.set("desk_person", who);
+      for (const answer of [actions.haveRead("photo"), actions.askSecondReader("photo", readId), actions.putInFile("photo", readId, 1)]) expect(await answer).toEqual({ ok: false, error: "Your role cannot do this." });
+    }
+    browser.cookies.set("desk_person", "ruth");
+    expect(await actions.haveRead("photo")).toMatchObject({ ok: false, page: { scan: "photo" } });
   });
   it("refuses a request that was tampered with", async () => {
     const odd = { toString: () => "fax" } as unknown as string;

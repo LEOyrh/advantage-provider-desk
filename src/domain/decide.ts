@@ -35,6 +35,7 @@ export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: S
     return "Only the medical director or the committee chair can decide a file.";
   }
   if (workedOn.has(person.id)) return NOT_THEIRS.worked;
+  if (evaluation.lines.some((line) => line.escalation)) return "A colleague was asked about this file. First the question has to be answered or taken back.";
   if (evaluation.stage !== "ready") {
     const left = evaluation.progress.total - evaluation.progress.done;
     return `${left} ${left === 1 ? "line is" : "lines are"} still open.`;
@@ -48,6 +49,10 @@ export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: S
 /** Who may check a decline for discrimination: someone who could decide files, and had no part in this one. */
 export const canCheckFairness = (reviewer: Person, decider: Person, workedOn: Set<string>) =>
   (reviewer.role === "medical_director" || reviewer.role === "committee_chair") && reviewer.id !== decider.id && !workedOn.has(reviewer.id);
+
+/** A decline takes two people who had no part in the file: the chair, and someone who checks it for discrimination. */
+export const canStillDecline = (people: Person[], workedOn: Set<string>) =>
+  people.some((chair) => chair.role === "committee_chair" && !workedOn.has(chair.id) && people.some((p) => canCheckFairness(p, chair, workedOn)));
 
 /** A decline is always the committee's, so it needs a vote even when the file is clean. */
 export const needsVote = (evaluation: Evaluation, outcome: DecisionInput["outcome"]) => evaluation.route === "committee" || outcome === "declined";

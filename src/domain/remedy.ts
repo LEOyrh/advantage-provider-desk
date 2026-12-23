@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
-import { openRequest, unread, type Line } from "./evaluate";
+import { canStillDecline } from "./decide";
+import { openRequest, peopleWhoWorkedOn, unread, type Line } from "./evaluate";
 import { isList, label } from "./fields";
 import { SOURCE_NAMES, TRIES } from "./policy";
 import type { CaseFile, FindingKind, Person, Role } from "./types";
@@ -28,14 +29,14 @@ const EXPLAINABLE: FindingKind[] = ["gap", "not_disclosed", "disclosed", "declar
 export const canExplain = (line: Line) => !line.requirement.restricted && ["settle", "with_colleague"].includes(line.state) && line.findings.some((f) => !f.resolution && EXPLAINABLE.includes(f.kind));
 
 /**
- * Missing papers, lists the AI could not read, and problems the applicant can explain. One request at a time for each
- * line: if what they send is not enough, ask again. Never a Data Bank result, which stays with the reviewers.
+ * Missing papers, papers nobody can read, and problems the applicant can explain. One request at a time for each line:
+ * if what they send is not enough, ask again. Never a Data Bank result, which stays with the reviewers.
  */
 export const canRequest = (line: Line, file: CaseFile) =>
   !line.requirement.restricted &&
   !isWaiting(file, line) &&
   (line.state === "ask_applicant" ||
-    (line.state === "read" && line.documents.some((doc) => unread(line, doc).some(isList))) ||
+    line.state === "read" ||
     (line.state === "settle" && line.letters.length === 0 && canExplain(line)));
 
 /** Any open line, one question at a time. */
@@ -47,6 +48,15 @@ export const REVIEWERS: Role[] = ["coordinator", "medical_director", "committee_
 /** A question about a Data Bank result goes to a medical director, because the others may not open it. The chair is never asked: they decide. */
 export const canBeAsked = (colleague: Person, asker: Person, line: Line) =>
   colleague.id !== asker.id && (line.requirement.restricted ? ["medical_director"] : ["compliance", "medical_director", "coordinator"]).includes(colleague.role);
+
+/**
+ * Whoever answers cannot decide the file any more, and cannot check a decline either. So one medical director always
+ * stays out of it, or a file that has to be declined could never be closed.
+ */
+export function hasToStayOut(colleague: Person, file: CaseFile, people: Person[]): boolean {
+  const took = new Set([...peopleWhoWorkedOn(file), ...file.escalations.filter((e) => !e.reply).map((e) => e.to)]);
+  return !took.has(colleague.id) && !canStillDecline(people, new Set([...took, colleague.id]));
+}
 
 const CLINICAL: FindingKind[] = ["board_action", "not_disclosed", "disclosed", "declared", "claims_history", "gap", "low_cover"];
 /** Who most likely knows. The person asking can choose someone else. */
@@ -79,32 +89,34 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
     if (isDone) done.add(way);
   };
   const source = line.source && SOURCE_NAMES[line.source];
-  const asked = line.tries.filter((c) => c.method === "automatic");
-  const hands = line.tries.filter((c) => c.method === "by_hand");
   const request = openRequest(file, line.requirement.id, line.target);
   const waits = request && `Asked. Waiting for an answer by ${longDate(request.dueOn)}.`;
 
-  if (line.state === "read") {
-    add("read", "Read it yourself");
+  if (open.some((f) => f.kind === "unreadable")) {
+    // Lists are not corrected by hand, and neither is a date nobody can make sense of.
+    if (line.documents.some((doc) => unread(line, doc).some((field) => !isList(field)))) add("read", "Read it yourself");
     if (canRequest(line, file) || request) add("ask_applicant", "Ask the applicant for a clear copy", waits);
   } else if (line.state === "ask_applicant" || line.state === "with_applicant") {
     add("ask_applicant", "Ask the applicant for it", waits);
   } else if (line.state === "check" || line.state === "confirm") {
-    const silent = asked.filter((c) => c.outcome === "down").length;
-    add("ask_source", `Ask the ${source} again`, silent > 0 ? `It was asked ${times(silent)} and did not answer.` : null, silent >= TRIES || hands.length > 0);
+    // Only what was tried since the last answer counts. An old check that ran out is no step on the way to a new one.
+    const silent = line.tries.slice(line.tries.findLastIndex((c) => c.outcome === "answered") + 1).length;
+    const first = line.state === "confirm" ? (line.repeat ?? line.check!) : null;
+    add("ask_source", `Ask the ${source} again`, silent > 0 ? `It was asked ${times(silent)} and did not answer.` : null, silent >= TRIES || first !== null);
     if (line.requirement.shape === "credential") {
-      add("by_hand", "Phone them or look it up yourself, and write down what they show", hands[0] ? `${name(hands[0].checkedBy!)} did, on ${longDate(hands[0].checkedOn)}.` : null, hands.length > 0);
-      add("repeat", line.repeat ? "Look again, because the two checks differ" : "Someone else does the same, without seeing the first answer");
+      add("by_hand", "Phone them or look it up yourself, and write down what they show", first && `${name(first.checkedBy!)} did, on ${longDate(first.checkedOn)}.`, first !== null);
+      add("repeat", open.some((f) => f.kind === "hands_differ") ? "Look again, because the two checks differ" : "Someone else does the same, without seeing the first answer");
     }
   } else if (open.length > 0) {
     if (canExplain(line)) add("ask_applicant", "Ask the applicant to explain", line.letters.length > 0 ? "They sent a letter." : waits, line.letters.length > 0);
     add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number, and say what you found" : "Decide what it means, and say why");
-    if (line.source) add("ask_source", `Ask the ${source} again, if it may have changed`);
+    const latest = line.tries.at(-1);
+    if (line.source) add("ask_source", `Ask the ${source} again, if it may have changed`, latest?.outcome === "down" ? `It did not answer on ${longDate(latest.checkedOn)}. What it said on ${longDate(line.check!.checkedOn)} still counts.` : null);
   }
   const { escalation } = line;
   add("ask_colleague", "Ask a colleague", escalation && `${name(escalation.to)} was asked on ${longDate(escalation.askedOn)} and has until ${longDate(escalation.dueOn)}.`);
 
-  const now = line.state === "with_colleague" ? "ask_colleague" : steps.find((step) => !done.has(step.way))!.way;
+  const now = line.state === "with_colleague" ? "ask_colleague" : line.state === "with_applicant" ? "ask_applicant" : steps.find((step) => !done.has(step.way))!.way;
   return steps.map((step) => ({ ...step, stands: done.has(step.way) ? "done" : step.way === now ? "now" : "next" }));
 }
 
@@ -112,7 +124,8 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
 export function putRight(file: CaseFile, line: Line, name: (id: string) => string): string[] {
   const says: string[] = [];
   const source = line.source && SOURCE_NAMES[line.source];
-  const silent = line.tries.filter((c) => c.outcome === "down").length;
+  // What it was asked after the answer that counts did not go wrong for this line.
+  const silent = line.tries.slice(0, line.tries.findIndex((c) => c.id === line.check?.id) + 1).filter((c) => c.outcome === "down").length;
   if (silent > 0) says.push(`The ${source} was asked ${times(silent)} and did not answer.`);
   if (line.check?.method === "by_hand") says.push(line.repeat ? `${name(line.repeat.checkedBy!)} and ${name(line.check.checkedBy!)} each checked by hand and wrote down the same.` : `${name(line.check.checkedBy!)} checked by hand.`);
   else if (silent > 0 && line.check?.outcome === "answered") says.push("Later it did.");
@@ -150,7 +163,7 @@ export function storyOf(line: Line, events: Logged[]): Beat[] {
   const source = line.source && SOURCE_NAMES[line.source];
   const tries = line.tries.map((check, i) => {
     const event = events.find((e) => inside(e).includes(`"${check.id}"`));
-    const says = check.method === "by_hand" ? `Checked by hand. How: ${check.reference}` : check.outcome === "down" ? `The ${source} did not answer.` : `The ${source} answered.`;
+    const says = check.method === "by_hand" ? (line.hidden ? "Checked by hand. How stays hidden until someone else has done the same check." : `Checked by hand. How: ${check.reference}`) : check.outcome === "down" ? `The ${source} did not answer.` : `The ${source} answered.`;
     return { seq: event?.seq ?? i - line.tries.length, at: event?.at ?? check.checkedOn, who: check.checkedBy ?? "system", says, went: check.outcome === "down" ? ("wrong" as const) : null };
   });
   const papers = [...line.documents, ...line.letters].map((d) => `"${d.id}"`);

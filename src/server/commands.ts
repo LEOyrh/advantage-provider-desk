@@ -9,7 +9,7 @@ import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/dom
 import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
-import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest } from "@/domain/remedy";
+import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest, hasToStayOut } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { monthlyQuestions, newToFile, readMonth, sayHit } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
@@ -153,7 +153,8 @@ export function noSsn(text: string): string {
 
 function safeText(text: string, atLeast: number, what: string): string {
   const clean = noSsn(text);
-  must(clean.length >= atLeast, `${what} needs a full sentence.`);
+  // Counted the way the database counts, where one emoji is one character.
+  must([...clean].length >= atLeast, `${what} needs a full sentence.`);
   return clean;
 }
 
@@ -249,8 +250,8 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
       checkedBy: ctx.person.id,
     };
     await insert(tx, "source_check", [rows.checkRow(ws, caseId, check)]);
-    await log("checked_by_hand", `Checked "${nameOf(line)}" by hand. Source: ${SOURCE_NAMES[source]}. How: ${check.reference}`, { check: check.id });
     const after = evaluate({ ...file, checks: [...file.checks, check] }, today).lines.find((l) => l.id === lineId)!;
+    await log("checked_by_hand", `Checked "${nameOf(line)}" by hand. Source: ${SOURCE_NAMES[source]}. ${after.hidden ? "How stays hidden until someone else has done the same check." : `How: ${check.reference}`}`, { check: check.id });
     if (after.state !== "confirm") return "Recorded. Both checks say the same.";
     return after.repeat ? "Recorded. The two checks do not say the same." : "Recorded, with your name on it. Now someone else has to do the same check.";
   });
@@ -311,6 +312,8 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
     must(finding.fingerprint === input.fingerprint, "The evidence changed while you were looking. Read it again.");
     must(!finding.resolution, "Someone already settled this.");
     must(finding.settledBy.includes(input.outcome), "This problem cannot be settled that way.");
+    const line = lineOf(state, finding.lineId);
+    must(!line.escalation, "A colleague was asked about this line. Wait for the answer, or take the question back.");
     const reason = safeText(input.reason, 15, "The reason");
     const identityCheck = finding.kind === "possible_match" ? safeText(input.identityCheck, 10, "How you compared the number") : null;
     await insert(tx, "resolution", [
@@ -325,7 +328,7 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
         resolvedOn: today,
       }),
     ]);
-    await log("settled", `"${finding.title}": ${SETTLED_AS[input.outcome]}. ${reason}`, { finding: finding.id, outcome: input.outcome, evidence: finding.detail, identityCheck });
+    await log("settled", `"${finding.title}": ${SETTLED_AS[input.outcome]}.${line.requirement.restricted ? "" : ` ${reason}`}`, { finding: finding.id, outcome: input.outcome, evidence: finding.detail, identityCheck });
     return "Settled, with your name and reason on it.";
   });
 
@@ -356,9 +359,11 @@ export const askColleague = (ctx: Context, caseId: string, lineId: string, input
     const line = lineOf(state, lineId);
     must(!line.escalation, "A colleague was already asked about this line.");
     must(canAskColleague(line), "This line is finished, so there is nothing to ask.");
-    const to = (await loadPeople(tx, ws)).find((p) => p.id === input.to);
+    const people = await loadPeople(tx, ws);
+    const to = people.find((p) => p.id === input.to);
     must(to, "Choose someone from the list.");
     must(canBeAsked(to, ctx.person, line), "This person cannot be asked about this line.");
+    must(!hasToStayOut(to, file, people), "One medical director has to stay out of this file, to check a decline if it comes to that. Ask someone else.");
     const question = safeText(input.question, 15, "The question");
     must(question.length <= 500, "Keep the question under 500 characters.");
     const asked: Escalation = { id: randomUUID(), lineId, to: to.id, question, askedBy: ctx.person.id, askedOn: today, dueOn: addDays(today, CLOCK.colleague), reply: null };

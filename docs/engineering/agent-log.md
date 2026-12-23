@@ -100,6 +100,7 @@ The fix had a hole. A new notice joins an email that is still waiting, so that t
 | The amount of a malpractice settlement would have been copied from the Data Bank into the log | Reading the federal rule again next to the code. A test now looks for it in the log |
 | The notice after a denial promised a hearing. The rule gives a hearing when a physician is suspended or removed, not when a first application is denied | Checking the notice against 42 CFR 422.202 |
 | These pages claimed more than the code did. A signer with an old page open could sign newer evidence, starting over got around the visitor limit, and the database took the app's word that a file was clean | A second reader, told to find the code behind every sentence. It listed 39 corrections. Seven came from holes in the app, fixed in [0.3.0](../changelog.md#030) |
+| A board says "Suspended" and is down the next day. The answer was gone, and two people could write "Active" by hand. The first of them could be followed in the log as well, where the second one is not supposed to look | An agent that did not write the code, asked to prove eight claims about version 0.12 wrong. Three were. It ran each case against the code before it reported it. Every fix came with a test, and with a break that the test has to catch |
 | Two database rules let empty values through, because an SQL check passes when its answer is "unknown" | Reading the constraints again. Tests now write empty values straight to the database |
 
 ## The hidden instruction

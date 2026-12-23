@@ -2,7 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles } from "@/db/load";
-import type { DecisionInput } from "@/domain/decide";
+import { canStillDecline, cannotDecide, type DecisionInput } from "@/domain/decide";
 import { evaluate, peopleWhoWorkedOn, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { bestToAsk, canBeAsked, fallsTo, putRight, storyOf, waitsFor, waysOut } from "@/domain/remedy";
@@ -57,6 +57,10 @@ const review = async (who: string, id: string, lineId: string) => cmd.reviewLine
 
 const LICENSE = "license:muskogee";
 const seen = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, licensing desk, 10:40 AM" };
+const BOARD = "tillery/ok_osteopathic_board";
+const suspended = { outcome: "answered", answer: { found: true, name: "Owen Tillery", number: "DO-DEMO-5512", status: "Suspended", expires: "2027-06-30" } };
+/** Long after every check in the samples has run out, and before the license does. */
+const LATE = "2027-06-20";
 const byHand = (who: string, what: Partial<typeof seen> = {}) => cmd.checkByHand(as(who), "tillery", LICENSE, { ...seen, ...what });
 const steps = async (id: string, lineId: string) => {
   const { file, state } = await load(id);
@@ -78,12 +82,16 @@ describe("a check by hand", () => {
   });
 
   it("does not tell the second person what the first one wrote", async () => {
-    ok(await byHand("ike", { status: "On probation", expires: "2020-01-01", number: "WRONG-1", name: "Bob Stranger" }));
+    ok(await byHand("ike", { status: "On probation", expires: "2020-01-01", number: "WRONG-1", name: "Bob Stranger", reference: "Phoned the board, Ms. Perkins says it has run out" }));
     const { file, state } = await load("tillery");
     const first = state.lines.find((l) => l.id === LICENSE)!;
     const told = JSON.stringify([first.findings, waysOut(file, first, name), putRight(file, first, name), storyOf(first, await loadAudit(db, ws, "tillery")), await loadAudit(db, ws, "tillery"), await heard("second_look")]);
-    for (const secret of ["probation", "2020", "WRONG-1", "Stranger"]) expect(told).not.toContain(secret);
+    for (const secret of ["probation", "2020", "WRONG-1", "Stranger", "Perkins"]) expect(told).not.toContain(secret);
     expect(await heard("second_look")).toEqual([["nora", "Owen Tillery: Ike Sandoval checked something by hand. Someone else has to do the same check."]]);
+
+    ok(await byHand("nora"));
+    const after = await load("tillery");
+    expect(JSON.stringify(storyOf(after.state.lines.find((l) => l.id === LICENSE)!, await loadAudit(db, ws, "tillery")))).toContain("Perkins");
   });
 
   it("is looked at again when the two do not say the same", async () => {
@@ -111,11 +119,52 @@ describe("a check by hand", () => {
     expect(await line("tillery", LICENSE)).toMatchObject({ state: "review", check: { method: "automatic" }, repeat: null });
   });
 
-  it("does not count when the first one has got too old", async () => {
+  it("does not count when the first one has got too old, and stays hidden all that time", async () => {
     ok(await byHand("ike"));
-    ok(await cmd.checkByHand(as("nora", "2027-06-20"), "tillery", LICENSE, seen));
-    const late = (await load("tillery", "2027-06-20")).state.lines.find((l) => l.id === LICENSE)!;
-    expect([late.state, late.repeat]).toEqual(["confirm", null]);
+    const alone = (await load("tillery", LATE)).state.lines.find((l) => l.id === LICENSE)!;
+    expect([alone.state, alone.hidden]).toEqual(["check", true]);
+    ok(await cmd.checkByHand(as("nora", LATE), "tillery", LICENSE, seen));
+    const late = (await load("tillery", LATE)).state.lines.find((l) => l.id === LICENSE)!;
+    expect([late.state, late.repeat, late.hidden]).toEqual(["confirm", null, true]);
+  });
+
+  it("is no secret any more once two people did it, even when both are old", async () => {
+    ok(await byHand("ike"));
+    ok(await byHand("nora"));
+    const { file, state } = await load("tillery", LATE);
+    const old = state.lines.find((l) => l.id === LICENSE)!;
+    expect([old.state, old.hidden]).toEqual(["check", false]);
+    const ways = waysOut(file, old, name);
+    expect(ways.map((s) => `${s.stands}: ${s.way}`)).toEqual(["now: ask_source", "next: by_hand", "next: repeat", "next: ask_colleague"]);
+    expect(ways.map((s) => s.says).join(" ")).not.toContain("differ");
+  });
+
+  it("cannot push aside what the source itself said", async () => {
+    says.answers[BOARD] = suspended;
+    ok(await cmd.runChecks(as("ike"), "tillery", LICENSE));
+    says.answers[BOARD] = { outcome: "down" };
+    ok(await cmd.runChecks(as("ike"), "tillery", LICENSE));
+    const { file, state } = await load("tillery");
+    const still = state.lines.find((l) => l.id === LICENSE)!;
+    expect(still).toMatchObject({ state: "settle", check: { answer: { status: "Suspended" } }, findings: [{ kind: "not_in_effect" }] });
+    expect(state.route).toBe("committee");
+    expect(waysOut(file, still, name).find((s) => s.way === "ask_source")!.note).toBe("It did not answer on Dec 28, 2026. What it said on Dec 28, 2026 still counts.");
+    no(await byHand("ike"), /not waiting for a source/);
+  });
+
+  it("goes to the committee when the source had said something else before it fell silent", async () => {
+    says.answers[BOARD] = suspended;
+    ok(await cmd.runChecks(as("ike"), "tillery", LICENSE));
+    says.answers[BOARD] = { outcome: "down" };
+    ok(await cmd.runChecks(as("ike", LATE), "tillery", LICENSE));
+    // What it said has run out, so now the silence is the problem.
+    expect((await load("tillery", LATE)).state.lines.find((l) => l.id === LICENSE)!.findings.map((f) => f.kind)).toEqual(["source_down"]);
+    for (const who of ["ike", "nora"]) ok(await cmd.checkByHand(as(who, LATE), "tillery", LICENSE, seen));
+    const { state } = await load("tillery", LATE);
+    const now = state.lines.find((l) => l.id === LICENSE)!;
+    expect([now.state, now.findings.map((f) => f.kind)]).toEqual(["settle", ["board_action"]]);
+    expect(now.findings[0].detail).toContain('said "Suspended" on Dec 28, 2026');
+    expect(state.routeReasons.join(" ")).toContain("suspended before");
   });
 
   it("by one person cannot carry a decision, in the database either", async () => {
@@ -160,12 +209,12 @@ describe("a question to a colleague", () => {
     expect(asked).toMatchObject({ lineId: "claims_history", to: "brandt", askedBy: "nora", dueOn: "2026-12-31", reply: null });
     expect((await line("kessler", "claims_history")).state).toBe("with_colleague");
     no(await review("nora", "kessler", "claims_history"), /./);
-    ok(await settle("kessler", "claims_history/claims_history", "for_committee"));
-    expect((await line("kessler", "claims_history")).state).toBe("with_colleague");
+    no(await settle("kessler", "claims_history/claims_history", "for_committee"), /Wait for the answer, or take the question back/);
     expect(await heard("escalated")).toEqual([["brandt", "Nora Pell has a question for you about Renata Kessler-Boyd. Please answer by Dec 31, 2026."]]);
     expect(peopleWhoWorkedOn((await load("kessler")).file)).not.toContain("brandt");
 
     ok(await cmd.answerColleague(as("brandt"), "kessler", asked.id, "Not for a surgeon with twenty years of practice."));
+    ok(await settle("kessler", "claims_history/claims_history", "for_committee"));
     expect((await line("kessler", "claims_history")).state).toBe("done");
     expect(peopleWhoWorkedOn((await load("kessler")).file)).toContain("brandt");
     expect(await heard("replied")).toEqual([["nora", "Dr. Helen Brandt answered your question about Renata Kessler-Boyd."]]);
@@ -181,6 +230,29 @@ describe("a question to a colleague", () => {
     const lines = (await load("kessler")).state.lines;
     const restricted = lines.find((l) => l.requirement.restricted)!;
     expect([bestToAsk(restricted), canBeAsked(person("lund"), person("nora"), restricted), canBeAsked(person("ruth"), person("nora"), restricted)]).toEqual(["medical_director", true, false]);
+  });
+
+  it("always leaves one medical director out of the file, to check a decline", async () => {
+    ok(await ask("brandt"));
+    no(await ask("lund", "discipline"), /has to stay out of this file/);
+    ok(await ask("brandt", "discipline"));
+    for (const { id } of (await load("kessler")).file.escalations) ok(await cmd.answerColleague(as("brandt"), "kessler", id, "I would say that this is common."));
+    no(await ask("lund", "discipline"), /has to stay out of this file/);
+    ok(await ask("ruth", "discipline"));
+    const { file } = await load("kessler");
+    expect(canStillDecline(PEOPLE, peopleWhoWorkedOn(file))).toBe(true);
+    expect(canStillDecline(PEOPLE, new Set(["brandt", "lund"]))).toBe(false);
+  });
+
+  it("keeps even a file that can only be declined open until it is answered", async () => {
+    const calloway = await load("calloway");
+    const match = calloway.state.findings.find((f) => f.kind === "possible_match")!;
+    ok(await cmd.settleFinding(as("ike"), "calloway", { findingId: match.id, fingerprint: match.fingerprint, outcome: "same_person", reason: "The numbers are the same on both.", identityCheck: "Compared on the verify page" }));
+    const { file, state } = await load("calloway");
+    expect([state.stage, state.barred.length, cannotDecide(state, person("osei"), new Set())]).toEqual(["ready", 1, null]);
+    file.escalations.push({ id: "q", lineId: "discipline", to: "ruth", question: "Is this one ours as well?", askedBy: "ike", askedOn: DEMO_DATE, dueOn: "2026-12-31", reply: null });
+    const asked = evaluate(file, DEMO_DATE);
+    expect([asked.stage, cannotDecide(asked, person("osei"), new Set())]).toEqual(["working", expect.stringMatching(/answered or taken back/)]);
   });
 
   it("is answered only by the person who was asked, in the database too", async () => {
@@ -209,7 +281,7 @@ describe("a question to a colleague", () => {
 
   it("keeps Social Security numbers out, and wants a real question and a real answer", async () => {
     no(await ask("brandt", "claims_history", "Is 123-45-6789 the same person as on this report?"), /Social Security number/);
-    no(await ask("brandt", "claims_history", "Why?"), /The question/);
+    for (const short of ["Why?", "\u{1F914}".repeat(9)]) no(await ask("brandt", "claims_history", short), /The question/);
     no(await ask("brandt", "claims_history", "Why? ".repeat(120)), /under 500/);
     ok(await ask("brandt"));
     const [{ id }] = (await load("kessler")).file.escalations;
@@ -241,6 +313,19 @@ describe("a question to a colleague", () => {
     expect(stillMatches(file)).toBe(false);
   });
 
+  it("and so does the reason someone gives when they settle one", async () => {
+    const found = (await load("kessler")).state.findings.find((f) => f.id === "claims_history/claims_history")!;
+    ok(await cmd.settleFinding(as("nora"), "kessler", { findingId: found.id, fingerprint: found.fingerprint, outcome: "for_committee", reason: "One settlement of 185,000 dollars after surgery.", identityCheck: "" }));
+    expect(JSON.stringify(await loadAudit(db, ws, "kessler"))).not.toContain("185,000");
+    const { file, state } = await load("kessler");
+    const evidence = evidenceRecord(file, state);
+    expect(JSON.stringify(evidence)).not.toContain("185,000");
+    file.decision = { outcome: "declined", route: "committee", decidedBy: "osei", decidedOn: DEMO_DATE, reason: "In order.", grounds: "conduct", reviewInMonths: null, votesFor: 0, votesAgainst: 5, fairnessReviewer: "lund", evidence, evidenceHash: evidenceHash(evidence) };
+    expect(stillMatches(file)).toBe(true);
+    file.resolutions.at(-1)!.reason = "One settlement of 85,000 dollars after surgery.";
+    expect(stillMatches(file)).toBe(false);
+  });
+
   it("stands in the log and in the signed evidence, word for word, when it is about anything else", async () => {
     ok(await ask("ruth", "discipline"));
     expect(JSON.stringify(await loadAudit(db, ws, "kessler"))).toContain("Is one settlement of this size unusual");
@@ -248,7 +333,7 @@ describe("a question to a colleague", () => {
     expect(JSON.stringify(evidenceRecord(file, state))).toContain("Is one settlement of this size unusual");
   });
 
-  it("stops an approval while it is open, in the database too", async () => {
+  it("stops a decision while it is open, in the database too", async () => {
     ok(await cmd.askColleague(as("nora"), "marsh", "work_history", { to: "ruth", question: "Does our policy want this gap in writing?" }));
     const { file, state } = await load("marsh");
     const evidence = structuredClone(evidenceRecord(file, state)) as unknown as { lines: { state: string }[] };
@@ -259,7 +344,14 @@ describe("a question to a colleague", () => {
          values ($1, 'marsh', 'approved', 'medical_director', 'brandt', $2, 'Everything is in order here.', 36, $3, $4)`,
         [ws, DEMO_DATE, JSON.stringify(evidence), "a".repeat(64)],
       );
+    const decline = () =>
+      db.query(
+        `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, grounds, votes_for, votes_against, no_conflicts, fairness_reviewer, evidence, evidence_hash)
+         values ($1, 'marsh', 'declined', 'committee', 'osei', $2, 'The gap was never explained to us.', 'conduct', 0, 5, true, 'lund', $3, $4)`,
+        [ws, DEMO_DATE, JSON.stringify(evidence), "a".repeat(64)],
+      );
     await expect(insert()).rejects.toThrow(/has not answered/);
+    await expect(decline()).rejects.toThrow(/has not answered/);
   });
 
   it("shuts whoever answered out of the decision, in the database too", async () => {
