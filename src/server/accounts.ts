@@ -191,18 +191,36 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
      )
      select count(*) filter (where mine and not refused)::int as person, count(*) filter (where mine)::int as "personLines",
             count(*) filter (where here and not refused)::int as address, count(*) filter (where here)::int as "addressLines",
-            (select count(*)::int from credentialing.account_event where what = 'mail_sent' and at > now() - interval '1 day') as sent
+            ${wentOut("mail_sent")} as sent
      from ask`,
     [mark, addressMark, what],
   );
   return n;
 }
 
-/** Wraps the email service, so that the daily limits count what really went out. One that failed must not use up the day. */
+/** Emails of one kind in the last day. One that failed has a refusal that names it, and does not count. */
+export const wentOut = (what: "mail_sent" | "notice_sent") =>
+  `(select count(*)::int from credentialing.account_event line where what = '${what}' and at > now() - interval '1 day' and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
+
+/**
+ * Wraps the email service for the daily limits. The line is written before the email goes out, or many at the same moment
+ * would pass a limit together. One that fails is taken back, or a day without an email service would use up the next one.
+ */
 export const countingMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => async (email: Email, what: "mail_sent" | "notice_sent" = "mail_sent") => {
   if (isTrial({ email: email.to })) return;
-  await send(email);
-  await writeEvent(db, what, { mark: emailMark(secret, email.to) });
+  const line = await writeEvent(db, what, { mark: what === "mail_sent" ? emailMark(secret, email.to) : null });
+  try {
+    await send(email);
+  } catch (error) {
+    await writeEvent(db, "refused", { about: line });
+    throw error;
+  }
+};
+
+/** For links. A failure is written down here, with its reason and without the address. The person can ask again. */
+export const linkMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => {
+  const counted = countingMail(db, secret, send);
+  return (email: Email) => counted(email).catch((error) => console.error("An email was not sent.", error));
 };
 
 /** Removes what is no longer of use. Sessions and links stop working by themselves. This takes the rows away too. */
@@ -444,7 +462,7 @@ export async function recentActivity(desk: Desk, account: Account): Promise<{ id
     `select id::int as id, at, case what when 'sign_in_tried' then 'wrong_password' else what end as what from (
        select id, at, what, row_number() over (partition by what in ('sign_in_tried', 'refused', 'sign_up_asked', 'reset_asked') order by id desc) as place
        from credentialing.account_event line
-       where email_mark = $1 and what not in ('mail_sent', 'notice_sent', 'deleted')
+       where email_mark = $1 and what not in ('mail_sent', 'deleted')
          and id > (select coalesce(max(id), 0) from credentialing.account_event where email_mark = $1 and what = 'deleted')
          and (what <> 'sign_in_tried' or not exists (select from credentialing.account_event came where came.about = line.id))
      ) shown

@@ -149,7 +149,7 @@ const needs = (person: Person, line: Line) =>
 
 const waitingText = (state: Evaluation) =>
   state.stage === "ready"
-    ? `Every line is done. The ${state.route === "committee" ? "committee" : "medical director"} decides from here.`
+    ? `This file is ready. The ${state.route === "committee" ? "committee" : "medical director"} decides from here.`
     : `Once every line is done, this goes to the ${state.route === "committee" ? "committee" : "medical director"}.`;
 
 function Standing({ state }: { state: Evaluation }) {

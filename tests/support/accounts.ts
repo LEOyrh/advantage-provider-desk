@@ -33,7 +33,11 @@ export async function openSite() {
     return new Response(String(url).endsWith(hash.slice(0, 5)) ? `${hash.slice(5)}:12` : "0000000000000000000000000000000000A:1");
   });
 
-  const send = accounts.countingMail(db, SECRET, async (email) => void inbox.push(email));
+  const service = { works: true };
+  const send = accounts.linkMail(db, SECRET, async (email) => {
+    if (!service.works) throw new Error("The email service answered 500");
+    inbox.push(email);
+  });
   const auth = createAuth(db, linksIn(SITE, send), { secret: SECRET, baseURL: SITE, onPasswordChanged: (account) => accounts.passwordChanged(db, SECRET, account) });
 
   /** A visitor with a browser of their own. */
@@ -91,7 +95,7 @@ export async function openSite() {
       [what, minutes, email && emailMark(SECRET, email), address, times, refused],
     );
 
-  return { db, auth, inbox, asked, leaks, visitor, member, events, past };
+  return { db, auth, inbox, service, asked, leaks, visitor, member, events, past };
 }
 
 /** Does what Next.js does in the site: puts the cookies from each answer into the browser. */

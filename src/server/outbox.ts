@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
+import { wentOut } from "./accounts";
 import { isTrial, type Says } from "./email";
 
 /**
@@ -17,8 +18,11 @@ export const OUTBOX = {
   longestWaitMinutes: 240,
   /** The email service forgets a key after 24 hours. Trying after that could send a second copy, so it stops before. */
   giveUpHours: 20,
-  /** For the one about a new password. A second copy does no harm, and nobody else would tell its owner. */
-  giveUpOnPasswordHours: 168,
+  /**
+   * The one about a new password has tries and not hours, about a week of them. A second copy does no harm, nobody else
+   * would tell its owner, and when nobody has used the site for days it still deserves its next try.
+   */
+  passwordTries: 45,
   /** Notices for one person in a day. More wait until the next day, and go out as one. */
   perPersonADay: 10,
   /** After this many days without a single try, because of the limits, a person has to call. */
@@ -28,14 +32,17 @@ export const OUTBOX = {
 } as const;
 
 /**
- * Takes the account before anything on its desk, because that is the order in which an account is deleted. The other way
- * round, the two could wait for each other, and the database would stop one of them.
+ * Takes the account, then its desk, before anything on that desk, because that is the order in which they are deleted. The
+ * other way round, the two could wait for each other, and the database would stop one of them.
  */
-export const holdOwner = (tx: Db, ws: string) => tx.query("select 1 from credentialing.account where id = (select account_id from credentialing.workspace where id = $1) for key share", [ws]);
+export async function holdOwner(tx: Db, ws: string): Promise<void> {
+  await tx.query("select 1 from credentialing.account where id = (select account_id from credentialing.workspace where id = $1) for key share", [ws]);
+  await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ws]);
+}
 
 /**
- * Adds an email, or joins one for this person that has not been tried yet: it says there is something new, and that
- * covers both. Returns its id, or null for someone who only looks around and has no address.
+ * Adds an email, or joins one for this person that has not been tried yet and still will be: it says there is something
+ * new, and that covers both. Returns its id, or null for someone who only looks around and has no address.
  */
 export async function queueMail(tx: Db, accountId: string, says: Says): Promise<string | null> {
   const [account] = await tx.query<{ email: string }>("select email from credentialing.account where id = $1", [accountId]);
@@ -43,7 +50,7 @@ export async function queueMail(tx: Db, accountId: string, says: Says): Promise<
   if (says !== "password") {
     const [waiting] = await tx.query<{ id: string }>(
       `update credentialing.outbox set says = case when $2 = 'asks' then 'asks' else says end
-       where id = (select id from credentialing.outbox where account_id = $1 and says <> 'password' and tries = 0 limit 1) and tries = 0 returning id`,
+       where id = (select id from credentialing.outbox where account_id = $1 and says <> 'password' and tries = 0 and gave_up_at is null limit 1) and tries = 0 and gave_up_at is null returning id`,
       [accountId, says],
     );
     if (waiting) return waiting.id;
@@ -70,17 +77,14 @@ export async function nextMail(db: Db, most: { aDay: number; noticesADay: number
      from credentialing.account a
      where a.id = o.account_id and o.id = (
        select w.id from credentialing.outbox w
-       cross join (
-         select count(*) filter (where what = 'mail_sent') as links, count(*) filter (where what = 'notice_sent') as notices
-         from credentialing.account_event where what in ('mail_sent', 'notice_sent') and at > now() - interval '1 day'
-       ) today
+       cross join (select ${wentOut("mail_sent")} as links, ${wentOut("notice_sent")} as notices) today
        where w.sent_at is null and w.gave_up_at is null and w.try_after <= now()
          and case when w.says = 'password' then today.links < $4::int
              else today.notices < $5::int and (select count(*) from credentialing.outbox s where s.account_id = w.account_id and s.sent_at > now() - interval '1 day') < $6::int end
        order by w.says <> 'password', w.written_at limit 1 for update of w skip locked
      )
-     returning o.id, a.email as "to", o.says, o.first_tried_at < now() - make_interval(hours => case when o.says = 'password' then $7::int else $3::int end) as "tooLate"`,
-    [OUTBOX.claimMinutes, OUTBOX.longestWaitMinutes, OUTBOX.giveUpHours, most.aDay, most.noticesADay, OUTBOX.perPersonADay, OUTBOX.giveUpOnPasswordHours],
+     returning o.id, a.email as "to", o.says, case when o.says = 'password' then o.tries > $7::int else o.first_tried_at < now() - make_interval(hours => $3::int) end as "tooLate"`,
+    [OUTBOX.claimMinutes, OUTBOX.longestWaitMinutes, OUTBOX.giveUpHours, most.aDay, most.noticesADay, OUTBOX.perPersonADay, OUTBOX.passwordTries],
   );
   return mail ?? null;
 }
@@ -96,4 +100,6 @@ export const noteMailSent = (db: Db, id: string) => db.query("update credentiali
 
 export const noteMailFailed = (db: Db, id: string, because: string) => db.query("update credentialing.outbox set failed_because = $2 where id = $1", [id, because]);
 
-export const giveUpOn = (db: Db, id: string) => db.query("update credentialing.outbox set gave_up_at = now() where id = $1", [id]);
+/** `held` is for one that was never tried. False when another sender was faster, and then there is nothing to give up. */
+export const giveUpOn = async (db: Db, id: string, held: boolean) =>
+  (await db.query("update credentialing.outbox set gave_up_at = now() where id = $1 and sent_at is null and gave_up_at is null and (tries = 0 or not $2::boolean) returning id", [id, held])).length > 0;

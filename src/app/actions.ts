@@ -101,7 +101,7 @@ export async function openNotice(form: FormData): Promise<void> {
 
 export async function readNotices(form: FormData): Promise<void> {
   const session = await getSession();
-  const input = read(form, { shown: typed.max(5000) });
+  const input = read(form, { shown: typed.max(200_000) });
   if (input) await markRead(session, input.shown.split(","));
   refresh();
 }

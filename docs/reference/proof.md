@@ -68,7 +68,7 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | A monthly finding reaches a person | NCQA CR 5 | Compliance, the medical directors and the coordinator hear the same day | `keep a monthly finding from compliance` |
 | Emails give nothing away | Practice | They say that something is new or needed, and nothing else | `say in an email what it is about` |
 | A decline comes from the plan, with reasons | 42 CFR 422.205(a), 36 O.S. 4405.1 | The applicant's notice says that there is a decision, and not which one | `tell the applicant how it was decided before the plan does` |
-| An email is not lost, and not sent twice | Practice | It is tried again under one key. After 20 hours a person is told to call | `take a failed email for one that was sent`, `use a new key for every try`, `give up on an email without telling anyone` |
+| An email is not lost, and a second try does not send a second copy | Practice | It is tried again under one key. After 20 hours a person is told to call | `take a failed email for one that was sent`, `use a new key for every try`, `give up on an email without telling anyone` |
 | Nobody can say later that they were told, or were not | NCQA CR 8 | What someone was told, and when they opened it, cannot be changed | `change what someone was told`, `change when someone opened it` |
 
 ## Who decides

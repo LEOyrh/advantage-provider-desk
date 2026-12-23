@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import { SAMPLE_DOCTORS } from "@/domain/application";
-import { LIMITS, countingMail, deleteAccount, trialPassword } from "@/server/accounts";
+import { LIMITS, countingMail, deleteAccount, trialPassword, wentOut } from "@/server/accounts";
 import { fillInSample, loadDraft, shownMark, sign, startInvited } from "@/server/applications";
 import * as commands from "@/server/commands";
 import { letter, sendWithResend, type Email } from "@/server/email";
-import { invite, noteDecision, noteSent } from "@/server/invitations";
+import { invite, noteDecision, noteSent, renew } from "@/server/invitations";
 import { deliver, loadNews, loadTray, remind, remindEveryone } from "@/server/notices";
 import { OUTBOX, queueMail } from "@/server/outbox";
 import { createWorkspace } from "@/server/workspace";
@@ -30,7 +30,7 @@ beforeEach(async () => {
 });
 /** Nothing went out yet today. The log refuses this from everyone, so its guard steps aside for a moment. */
 const tomorrow = () =>
-  here.site.db.script("alter table credentialing.account_event disable trigger user; delete from credentialing.account_event where what in ('mail_sent', 'notice_sent'); alter table credentialing.account_event enable trigger user");
+  here.site.db.script("alter table credentialing.account_event disable trigger user; delete from credentialing.account_event where what in ('mail_sent', 'notice_sent') or about in (select id from credentialing.account_event where what in ('mail_sent', 'notice_sent')); alter table credentialing.account_event enable trigger user");
 const send = async (email: Email) => {
   if (works === "slow") await new Promise((done) => setTimeout(done, 20));
   if (!works) throw new Error("The email service answered 500");
@@ -47,7 +47,7 @@ const outbox = (accountId: string) =>
 /** As if this much time had passed. */
 const later = (accountId: string, hours: number) =>
   sql("update credentialing.outbox set try_after = try_after - make_interval(hours => $2::int), first_tried_at = first_tried_at - make_interval(hours => $2::int), sent_at = sent_at - make_interval(hours => $2::int) where account_id = $1", [accountId, hours]);
-const counted = async (what: string) => (await sql("select id from credentialing.account_event where what = $1", [what])).length;
+const counted = async (what: "mail_sent" | "notice_sent") => (await sql(`select ${wentOut(what)} as n`))[0].n;
 /** One more made-up doctor for the same account, so there are two files on one desk. */
 const another = async (dana: Awaited<ReturnType<typeof applicant>>) => {
   await fillInSample(here.site.db, dana.id, NOW);
@@ -188,16 +188,6 @@ describe("when the email service does not answer", () => {
     expect(await counted("notice_sent")).toBe(1);
   });
 
-  it("knows that an email arrived when only its answer was lost, whatever this version would say", async () => {
-    const before = globalThis.fetch;
-    const answer = (name: string) => vi.stubGlobal("fetch", async () => Response.json({ name }, { status: 409 }));
-    const email = { to: "dana@example.com", subject: "Hi", text: "Hi", key: "row-1" };
-    answer("invalid_idempotent_request");
-    await expect(sendWithResend("secret", email)).resolves.toBeUndefined();
-    answer("concurrent_idempotent_requests"); // the first try is still going, so nobody knows yet
-    await expect(sendWithResend("secret", email)).rejects.toThrow("409");
-    vi.stubGlobal("fetch", before);
-  });
 });
 
 it("sends it once when two senders run at the same moment", async () => {
@@ -245,6 +235,57 @@ describe("the daily limit", () => {
     expect(await run()).toEqual({ sent: 0, failed: 1 });
     expect((await loadTray(dana.as("nora"))).filter((n) => n.kind === "email_failed")).toHaveLength(1);
     expect(await run()).toEqual({ sent: 0, failed: 0 });
+
+    // What comes after that is a new email, and goes out.
+    await tomorrow();
+    await ask(dana);
+    expect(await run()).toEqual({ sent: 1, failed: 0 });
+    expect(await outbox(dana.id)).toMatchObject([{ gone: true, tries: 0 }, { says: "asks", sent: true }]);
+  });
+
+  it("either sends one that it held back or asks for a call, and never both", async () => {
+    const dana = await applicant();
+    await already(LIMITS.noticeMailADay, "notice_sent");
+    await sql("update credentialing.outbox set written_at = now() - interval '49 hours' where account_id = $1", [dana.id]);
+    // The day is over right after the first sender has listed what waits, and a second one is faster.
+    let second: Awaited<ReturnType<typeof run>> | null = null;
+    const db: Db = {
+      ...here.site.db,
+      query: async (text, params) => {
+        const rows = await here.site.db.query(text, params);
+        if (text.includes("written_at < now() - make_interval(days") && !second) {
+          await tomorrow();
+          second = await run();
+        }
+        return rows as never;
+      },
+    };
+    expect(await deliver(db, SITE, countingMail(here.site.db, SECRET, send))).toEqual({ sent: 0, failed: 0 });
+    expect(second).toEqual({ sent: 1, failed: 0 });
+    expect((await loadTray(dana.as("nora"))).filter((n) => n.kind === "email_failed")).toEqual([]);
+  });
+
+  it("holds when many are sent at the same moment by a slow service", async () => {
+    const many = LIMITS.noticeMailADay + 5;
+    await sql("insert into credentialing.account (id, name, email, email_confirmed) select 'many-' || n, 'Dana', 'many-' || n || '@example.com', true from generate_series(1, $1::int) n", [many]);
+    let answer = () => {};
+    let arrived = () => {};
+    const answered = new Promise<void>((done) => (answer = done));
+    const slow = countingMail(here.site.db, SECRET, async (email) => {
+      arrived();
+      await answered;
+      out.push(email);
+    });
+    const runs: Promise<unknown>[] = [];
+    for (let n = 1; n <= many; n++) {
+      await queueMail(here.site.db, `many-${n}`, "news");
+      const next = new Promise<void>((done) => (arrived = done));
+      runs.push(deliver(here.site.db, SITE, slow));
+      await Promise.race([next, runs.at(-1)]); // it is with the service now, or there was nothing to send
+    }
+    answer();
+    await Promise.all(runs);
+    expect(out).toHaveLength(LIMITS.noticeMailADay);
   });
 
   it("stops everything before the email service does", async () => {
@@ -289,12 +330,12 @@ describe("a new password", () => {
     expect((await here.site.visitor().signIn(email, PASSWORD)).ok).toBe(true);
   });
 
-  it("is still told after a day without an email service, and for a week", async () => {
+  it("is still told after days without an email service, or without a visitor, and tried about a week", async () => {
     const dana = await someone();
     await queueMail(here.site.db, dana.id, "password");
     works = false;
     await run();
-    await later(dana.id, 6 * 24);
+    await later(dana.id, 9 * 24);
     works = true;
     expect(await run()).toEqual({ sent: 1, failed: 0 });
 
@@ -302,7 +343,7 @@ describe("a new password", () => {
     works = false;
     await run();
     logged.mockClear();
-    await later(dana.id, 7 * 24 + 1);
+    await sql("update credentialing.outbox set tries = $2, try_after = now() where account_id = $1 and sent_at is null", [dana.id, OUTBOX.passwordTries]);
     expect(await run()).toEqual({ sent: 0, failed: 1 });
     expect(logged.mock.calls.join()).toContain("Gave up on an email (password");
   });
@@ -466,13 +507,37 @@ describe("the order in which rows are held", () => {
     return lines.filter((line) => /for (key share|update|no key update)|^\s*(update|insert|delete)/.test(line));
   };
   const ACCOUNT = /from credentialing\.account where id = .+ for key share$/;
+  const DESK = /from credentialing\.workspace where id = \$1 for key share$/;
 
-  it("starts with the account, for a command, the monthly check and a reminder", async () => {
+  it("goes from the desk to an invitation that gets a new link", async () => {
+    const ws = await createWorkspace(here.site.db, null);
+    const tessa = { db: here.site.db, workspaceId: ws, person: PEOPLE.find((p) => p.id === "tessa")!, now: NOW };
+    const [{ id }] = (await sql("select id::text as id from credentialing.invitation where workspace_id = $1 order by id limit 1", [ws])) as { id: string }[];
+    const [first] = await watched((db) => renew({ ...tessa, db }, id));
+    expect(first).toMatch(DESK);
+  });
+
+  it("starts with the account, its desk and its files, before an email that nobody could send", async () => {
+    const dana = await applicant();
+    works = false;
+    await run();
+    await later(dana.id, OUTBOX.giveUpHours + 1);
+    const [account, desk, files, email] = await watched((db) => deliver(db, SITE, send));
+    expect(account).toMatch(ACCOUNT);
+    expect(desk).toMatch(DESK);
+    expect(files).toMatch(/from credentialing\.credential_case .+ for no key update$/);
+    expect(email).toMatch(/^update credentialing\.outbox set gave_up_at/);
+  });
+
+  it("starts with the account and its desk, for a command, the monthly check and a reminder", async () => {
     const dana = await applicant();
     const asks = await watched((db) => commands.askApplicant({ ...dana.as("nora"), db }, dana.caseId, ["license"], "Please send this document to us."));
     const monthly = await watched((db) => commands.runMonthly({ ...dana.as("nora"), db }));
     const reminds = await watched((db) => remind(db, dana.workspaceId, new Date("2027-01-08T18:00:00Z")));
-    for (const [first] of [asks, monthly, reminds]) expect(first).toMatch(ACCOUNT);
+    for (const [first, second] of [asks, monthly, reminds]) {
+      expect(first).toMatch(ACCOUNT);
+      expect(second).toMatch(DESK);
+    }
   });
 
   it("goes from the inviter's desk to the invitation, for a signature and a decision", async () => {
@@ -485,13 +550,17 @@ describe("the order in which rows are held", () => {
   });
 });
 
-it("gives the email service the key, so it can drop a second copy", async () => {
+it("gives the email service a key for each email and its words, so it can drop a second copy and nothing else", async () => {
   const seen: RequestInit[] = [];
   vi.stubGlobal("fetch", async (_: string, options: RequestInit) => {
     seen.push(options);
     return new Response("{}");
   });
-  await sendWithResend("secret", { to: "dana@example.com", subject: "Hi", text: "Hi", key: "row-1" });
-  await sendWithResend("secret", { to: "dana@example.com", subject: "Hi", text: "Hi" });
-  expect(seen.map((o) => new Headers(o.headers).get("idempotency-key"))).toEqual(["row-1", null]);
+  const email = { to: "dana@example.com", subject: "Hi", text: "Hi" };
+  for (const one of [{ ...email, key: "row-1" }, { ...email, key: "row-1" }, { ...email, text: "Hello", key: "row-1" }, { ...email, key: "row-2" }, email]) await sendWithResend("secret", one);
+  const [first, again, reworded, other, none] = seen.map((o) => new Headers(o.headers).get("idempotency-key"));
+  expect(first).toMatch(/^row-1-[0-9a-f]{16}$/);
+  expect(again).toBe(first);
+  expect(new Set([first, reworded, other]).size).toBe(3);
+  expect(none).toBeNull();
 });

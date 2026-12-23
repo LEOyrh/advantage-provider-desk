@@ -251,6 +251,16 @@ describe("a tray", () => {
     expect(await loadTray(as("nora"), 2)).toHaveLength(2);
   });
 
+  it("shows the last hundred, and older ones for as long as they are new", async () => {
+    const before = await loadTray(as("nora"));
+    await db.query(`insert into credentialing.notice (workspace_id, id, person_id, kind, about, says, at) select $1::uuid, gen_random_uuid(), 'nora', 'answered', 'x' || n, 'Something came.', '2026-12-28T16:00:00Z' from generate_series(1, 120) n`, [ws]);
+    const all = await loadTray(as("nora"));
+    expect(all).toHaveLength(120 + before.filter((n) => !n.read).length);
+    await markRead(as("nora"), all.map((n) => n.id));
+    expect((await countUnread(db, ws)).nora).toBeUndefined();
+    expect(await loadTray(as("nora"))).toHaveLength(100);
+  });
+
   it("has nothing in it on another desk", async () => {
     const other = await createWorkspace(db, null);
     ok(await askMarsh());

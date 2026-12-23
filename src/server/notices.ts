@@ -81,8 +81,7 @@ export async function deliver(db: Db, site: string, send: (email: Email, what: "
     if (!mail) break;
     if (mail.tooLate) {
       console.error(`Gave up on an email (${mail.says}, ${mail.id}).`);
-      await handOver(db, mail.id);
-      count.failed += 1;
+      if (await handOver(db, mail.id)) count.failed += 1;
       continue;
     }
     try {
@@ -97,16 +96,19 @@ export async function deliver(db: Db, site: string, send: (email: Email, what: "
     count.sent += 1;
   }
   for (const { id } of await heldBack(db)) {
-    await handOver(db, id);
-    count.failed += 1;
+    if (await handOver(db, id, true)) count.failed += 1;
   }
   return count;
 }
 
-/** An email that would not go out for most of a day becomes something for a person to do. */
-async function handOver(db: Db, id: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    await giveUpOn(tx, id);
+/** An email that would not go out for most of a day becomes something for a person to do. False when it went out after all. */
+async function handOver(db: Db, id: string, held = false): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    // The desk, its files, then the email, because a command takes them in that order too.
+    const desks = await tx.query<{ ws: string }>("select w.id as ws from credentialing.workspace w join credentialing.outbox o on o.account_id = w.account_id where o.id = $1 order by w.id", [id]);
+    for (const { ws } of desks) await holdOwner(tx, ws);
+    await tx.query("select 1 from credentialing.credential_case c where exists (select from credentialing.notice n where n.outbox_id = $1 and n.workspace_id = c.workspace_id and n.case_id = c.id) order by c.workspace_id, c.id for no key update", [id]);
+    if (!(await giveUpOn(tx, id, held))) return false;
     const files = await tx.query<{ ws: string; caseId: string; assignedTo: string; name: string }>(
       `select distinct n.workspace_id as ws, n.case_id as "caseId", c.assigned_to as "assignedTo", p.name
        from credentialing.notice n join credentialing.credential_case c on c.workspace_id = n.workspace_id and c.id = n.case_id
@@ -115,6 +117,7 @@ async function handOver(db: Db, id: string): Promise<void> {
     );
     for (const { ws, caseId, assignedTo, name } of files)
       await tell(tx, ws, [{ to: assignedTo, kind: "email_failed", caseId, about: `${caseId} ${id}`, says: `We could not send ${name} an email about this file. Call them.` }], await deskClock(tx, ws));
+    return true;
   });
 }
 
@@ -135,9 +138,14 @@ const COLUMNS = `n.id, n.kind, n.case_id as "caseId", n.says, ${time("n.at")} as
   case when o.id is null then null when o.sent_at is not null then 'sent' when o.gave_up_at is not null then 'failed' else 'waiting' end as email`;
 const NOTICES = "credentialing.notice n left join credentialing.outbox o on o.id = n.outbox_id";
 
-/** What this person was told, newest first. */
-export const loadTray = ({ db, workspaceId, person }: Context, limit = 100) =>
-  db.query<Told>(`select ${COLUMNS} from ${NOTICES} where n.workspace_id = $1 and n.person_id = $2 order by n.at desc, n.seq desc limit $3::int`, [workspaceId, person.id, limit]);
+/** What this person was told, newest first. Without a limit it is the last hundred, and whatever older ones they have not opened. */
+export const loadTray = ({ db, workspaceId, person }: Context, limit: number | null = null) =>
+  db.query<Told>(
+    `select ${COLUMNS} from (select *, row_number() over (order by at desc, seq desc) as place from credentialing.notice where workspace_id = $1 and person_id = $2) n
+     left join credentialing.outbox o on o.id = n.outbox_id
+     where n.place <= coalesce($3::int, 100) or ($3::int is null and n.read_at is null) order by n.place`,
+    [workspaceId, person.id, limit],
+  );
 
 /** How many each person on this desk has not opened. Someone with none is not in it. */
 export async function countUnread(db: Db, ws: string): Promise<Record<string, number>> {

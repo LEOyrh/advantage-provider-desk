@@ -33,7 +33,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |
 | `AUTH_SECRET` | Only when hosted | Signs cookies and links. Any 32 random characters or more. Changing it signs everyone out and resets the count of tries |
 | `RESEND_API_KEY` | Only when hosted | Sends the emails. A key that can only send, for one domain, is enough |
-| `CRON_SECRET` | Only when hosted | Lets the host, and nobody else, start [the hourly run](architecture/notifications.md#deadlines-and-silence). Any 16 random characters or more. Without it, that address answers nobody |
+| `CRON_SECRET` | Only for the hourly run, which is off on the demo | Lets the host, and nobody else, start [the hourly run](architecture/notifications.md#deadlines-and-silence). Any 16 random characters or more. Without it, that address answers nobody |
 | `SITE_URL` | No | Where links in emails point on your own computer. `http://localhost:3000` if not set |
 
 Without the secret or the email key, a hosted site says that accounts are not open yet. On your own computer, emails are printed in the terminal.
