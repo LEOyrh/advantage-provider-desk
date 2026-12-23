@@ -91,7 +91,8 @@ const BREAKS: Break[] = [
     ["take a Social Security number off a scan", "const written = noSsn(verdict.written);", "const written = verdict.written;"],
     ["let any role have a scan read", 'onDesk(ctx, "have a page read", COORDINATOR,', 'onDesk(ctx, "have a page read", ["coordinator", "compliance", "medical_director", "committee_chair"],'],
     ["let any role put a scan into a file", 'onFile(ctx, tried, caseId, COORDINATOR,', 'onFile(ctx, tried, caseId, ["coordinator", "compliance", "medical_director", "committee_chair"],'],
-    ["show one desk the scans of another", "where workspace_id = $1\n       and ${", "where $1::uuid is not null\n       and ${"],
+    // Both places, because one of them alone is enough.
+    ["show one desk the scans of another", 'where workspace_id = $1\n       and ${"read" in where ? "read_id = $2::uuid" : `read_id in (select distinct on (scan) read_id from credentialing.page_answer where workspace_id = $1 and step', 'where $1::uuid is not null\n       and ${"read" in where ? "read_id = $2::uuid" : `read_id in (select distinct on (scan) read_id from credentialing.page_answer where $1::uuid is not null and step'],
   ]),
   ...inFile("src/app/(desk)/scans/page.tsx", [["offer everyone the button to have a scan read", 'const mayRead = person.role === "coordinator";', "const mayRead = true;"]]),
   ...inFile("src/components/scans.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"It cannot be asked right now, so this is an answer it gave earlier."', '"Live."']]),
@@ -688,7 +689,7 @@ const BREAKS: Break[] = [
 const ROOT = path.resolve(import.meta.dirname, "..");
 const HOME = path.join(ROOT, ".break");
 const only = new RegExp(process.argv[2] ?? "", "i");
-/** "2/8" is the second of eight shares, so that eight machines can do it at the same time. */
+/** "2/12" is the second of twelve shares, so that twelve machines can do it at the same time. */
 const [share, shares] = (process.argv[3] ?? "1/1").split("/").map(Number);
 const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`)).filter((_, i) => i % shares === share - 1);
 

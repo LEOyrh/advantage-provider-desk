@@ -42,6 +42,7 @@ describe("finding a value on the page", () => {
     expect(findOnPage(page, said("registration_expires", "2027-10-13", "Valid until:", "October 13, 2027"))).toBeNull();
     expect(findOnPage(page, { ...until, value: "2028-10-31" })).toBeNull();
     expect(findOnPage(page, { ...until, label: "Expires:" })).toBeNull();
+    expect(findOnPage(page, { ...until, label: "Valid until: October 31, 2027", quote: "Printed" })).toBeNull();
   });
   it("takes a name or number only whole, and right next to the words for it", () => {
     const cover = typed("Prairie States Mutual", "Named insured Joel Marsh, NP", "Policy number PL-00029");
