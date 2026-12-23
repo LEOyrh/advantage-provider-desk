@@ -16,6 +16,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     pages: [
       { path: "index", title: "Introduction", about: "What this is, and the idea everything else follows from" },
       { path: "tour", title: "Five-minute tour", about: "Eleven things to try" },
+      { path: "coverage", title: "What it covers", about: "Each job of a credentialing platform, and where you can watch it" },
       { path: "setup", title: "Run it yourself", about: "Set up a copy, and what each command does" },
     ],
   },

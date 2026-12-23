@@ -70,6 +70,8 @@ The files in the work queue replay one recorded run over 50 sample documents ([r
 
 An application filled in on this site needs no reading. Each typed answer is stored with the line of the form that shows it.
 
+[The papers that go with it](../product/applying.md#papers) are read live by the same model with the same instructions, and the same checks follow. They are clean text like the sample documents. When the made-up doctor and the made-up hospital sent theirs, it read 72 of 72 values right, in about two seconds a page, and left the smudged dates empty.
+
 The applicant's "upload" in the demo is a sample held back for that moment, with its own recorded reading.
 
 ## Scans and handwriting

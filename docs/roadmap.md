@@ -7,7 +7,7 @@ What comes next, in order. The order follows one question: what does the next st
 | Step | What it adds | Why in this place |
 |---|---|---|
 | 1. Accounts | Sign up and sign in are [done](architecture/accounts.md). Next: invitations for staff, and a second step | Everything after it needs to know who is asking |
-| 2. Guided application | [Done](product/applying.md) for doctors and nurse practitioners: one question at a time, NPI registry, signing. Next: facilities, and signing again | It creates the files that the rest of the system works on |
+| 2. Guided application | [Done](product/applying.md) for doctors, nurse practitioners and organizations: one question at a time, NPI registry, signing, papers, and applying again. Next: changing an answer while the file is open | It creates the files that the rest of the system works on |
 | 3. Recruiting | [Done](product/recruiting.md): staff look a provider up, invite them, and see who is stuck. Next: a look at the exclusion list first, and reminders | An invitation needs an application to open |
 | Rosters | [Done](product/organizations.md): who works at a hospital or medical group, and what a new list changes. Next: groups that send it on their own account | It was not in the first plan. Without it, a group's new doctor is invisible until a claim comes in |
 | Directory and claims | [Done](architecture/feed.md): both hear of a change when it is saved, and the directory is in Medicare's format. Next: the plan's own claims system | It needs decisions, rosters and the monthly check, because each of them changes who may be paid |

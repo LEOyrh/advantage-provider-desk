@@ -23,9 +23,10 @@ flowchart TD
   G --> N[In the network. Checked<br/>every month, full review<br/>within 36 months]
   K -- approved --> N
   K -- declined --> X[Written reason and<br/>a check for bias]
+  X -. they apply again .-> A
 ```
 
-The day limits come from Oklahoma law, which the prototype treats as the plan's own target. [Why](../reference/rules.md#oklahomas-clock). If the monthly check finds something new, it goes back to a person for review, on a file that is open or a new one.
+The day limits come from Oklahoma law, which the prototype treats as the plan's own target. [Why](../reference/rules.md#oklahomas-clock). If the monthly check finds something new, it goes back to a person for review, on a file that is open or a new one. After a no, [they can apply again](applying.md#applying-again).
 
 ## The state of one line
 

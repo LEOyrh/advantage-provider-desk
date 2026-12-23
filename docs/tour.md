@@ -32,7 +32,9 @@ Open the log, or any decided file. As **Ruth Adair**, the log also shows who ope
 
 ## 7. Apply yourself
 
-Choose **Apply to join** on the home page, then **Look around without an account**. Answer the questions, or let the button fill them in for a doctor who does not exist. Make a mistake on purpose, such as a job that ends before it starts, and try to leave. Then sign, open the file **as the plan**, and see what a coordinator gets.
+Choose **Apply to join** on the home page, then **Look around without an account**. Answer the questions, or let the button fill them in for a doctor or a hospital that does not exist. Make a mistake on purpose, such as a job that ends before it starts, and try to leave. Then sign.
+
+On your file, send one paper with a mistake in it and good copies of the rest. An AI reads them while you wait. Then open the file **as the plan**, ask the sources, and see who finds the mistake. If you like, take it all the way to a no and [apply again](product/applying.md#applying-again).
 
 ## 8. Invite someone
 
