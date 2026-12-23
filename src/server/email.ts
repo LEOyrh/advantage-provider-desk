@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { fingerprintOf } from "@/domain/hash";
 import { RULES, type Links } from "./auth";
 
 /**
@@ -10,7 +11,13 @@ export interface Email {
   to: string;
   subject: string;
   text: string;
+  /** Two emails with one key are one email. The service remembers a key for a day. */
+  key?: string;
 }
+
+/** No email can ever go to this domain (RFC 6761). Nobody can sign up with it. Only tryOut makes such an account. */
+export const TRIALS = "@trial.invalid";
+export const isTrial = ({ email }: { email: string }) => email.endsWith(TRIALS);
 
 const FROM = "Advantage Provider Desk <no-reply@leoyrh.com>";
 const within = `The link works for ${RULES.linkMinutes} minutes.`;
@@ -31,15 +38,32 @@ export function withButtons(text: string): string {
   return `<div style="max-width:560px;font:16px/1.5 Arial,sans-serif;color:#17233a">${parts.join("")}</div>`;
 }
 
-export async function sendWithResend(key: string, { to, subject, text }: Email): Promise<void> {
+export async function sendWithResend(secret: string, { to, subject, text, key }: Email): Promise<void> {
+  const email = { from: FROM, to: [to], subject, text, html: withButtons(text) };
+  // The service refuses a key that comes back with other words. A new version of the site may have some, so they are in the key.
+  const once = key && `${key}-${fingerprintOf(email)}`;
   const answer = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], subject, text, html: withButtons(text) }),
+    headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", ...(once && { "idempotency-key": once }) },
+    body: JSON.stringify(email),
     signal: AbortSignal.timeout(10_000),
   });
   // The reason goes to the system log. The address does not.
   if (!answer.ok) throw new Error(`The email service answered ${answer.status}`);
+}
+
+/** What an email in the outbox can say. */
+export type Says = "news" | "asks" | "password";
+
+/** The words depend on nothing but the site, so a second try is the same email and not a new one. */
+export function letter(site: string, says: Says): { subject: string; text: string } {
+  if (says === "password")
+    return {
+      subject: "Your password was changed",
+      text: `The password for this address on Advantage Provider Desk was changed.\n\nIf it was you, you do not need to do anything.\n\nIf it was not you, someone may be able to read your email. Change the password of your email first. Then take this account back:\n${site}/forgot`,
+    };
+  const [subject, first] = says === "asks" ? ["We need something from you", "We need something from you for your application."] : ["There is news on your application", "There is something new on your application."];
+  return { subject, text: `${first}\n\nSign in to see it:\n${site}/sign-in\n\nWe leave the details out, because anyone can forward an email.\n\n${PROTOTYPE}` };
 }
 
 export function linksIn(site: string, send: (email: Email) => Promise<void>): Links {

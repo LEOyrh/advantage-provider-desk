@@ -28,6 +28,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 | Accounts | Sign up, sign in, limits and their log | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
 | Application | One question at a time, then a signature that turns the answers into a file | [applications.ts](../../src/server/applications.ts), [explained](../product/applying.md) |
 | Commands | Everything a person can do. One transaction each, with its log line | [commands.ts](../../src/server/commands.ts) |
+| Notices | Who has to know about a change, and the email that goes with it | [notices.ts](../../src/domain/notices.ts), [outbox.ts](../../src/server/outbox.ts), [explained](notifications.md) |
 | Evaluate | Evidence and a date in, lines, problems and next steps out | [evaluate.ts](../../src/domain/evaluate.ts) |
 | Policy | What the plan requires, with the regulation behind each rule | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Is the value really in the document? | [ground.ts](../../src/domain/ground.ts) |
@@ -66,8 +67,10 @@ flowchart LR
   F --> N[(Neon Postgres<br/>same region)]
 ```
 
+Vercel can also call the app once an hour, for [deadlines and emails that wait](notifications.md#deadlines-and-silence). On the demo that is off.
+
 These docs are built ahead of time, so they load even if the database is down. The one exception is [Deployments](/docs/deployments), which reads the database and says so if it cannot.
 
 ## Size
 
-The rules, commands and pages are small on purpose. One person can read them in an afternoon. There is no queue, no workflow engine and no second service, and [the decision to leave them out](../decisions.md#10-one-nextjs-app-and-one-postgres) names what it costs.
+The rules, commands and pages are small on purpose. One person can read them in an afternoon. There is no workflow engine and no second service, and the only queue is a table of emails. [The decision to leave the rest out](../decisions.md#10-one-nextjs-app-and-one-postgres) names what it costs.

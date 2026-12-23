@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { AuditEvent } from "@/db/load";
 import type { Person } from "@/domain/types";
 
-const when = (at: string) =>
+export const when = (at: string) =>
   new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).format(new Date(at));
 
 /** The log, newest first: when, who, and what they did in plain words. */

@@ -244,7 +244,14 @@ const BREAKS: Break[] = [
     ["send more than the email service allows", ": LIMITS.mailADay)", ": Infinity)"],
     ["let sign-ups use up everyone's emails", "LIMITS.signUpMailADay :", "LIMITS.mailADay :"],
     ["keep the email count after a new password", "email_mark = $1 and id > last and at", "email_mark = $1 and at"],
-    ["count emails without counting them", "  await writeEvent(db, \"mail_sent\", { mark: emailMark(secret, email.to) });\n", ""],
+    ["count emails without counting them", 'await writeEvent(db, what, { mark: what === "mail_sent" ? emailMark(secret, email.to) : null })', "null"],
+    ["count an email that never went out", '    await writeEvent(db, "refused", { about: line });\n', ""],
+    [
+      "let many at the same moment pass the day's limit",
+      '  const line = await writeEvent(db, what, { mark: what === "mail_sent" ? emailMark(secret, email.to) : null });\n  try {\n    await send(email);',
+      '  await send(email);\n  const line = await writeEvent(db, what, { mark: what === "mail_sent" ? emailMark(secret, email.to) : null });\n  try {',
+    ],
+    ["lose the reason why a link did not go out", '.catch((error) => console.error("An email was not sent.", error))', ".catch(() => {})"],
     ["take a leaked password", "(await Promise.race([isPasswordCompromised(password), late]))", "false"],
     ["wait forever for the list of leaked passwords", "Promise.race([isPasswordCompromised(password), late])", "Promise.race([isPasswordCompromised(password)])"],
     ["take any password when leaks cannot be looked up", "return \"We check new passwords against known leaks, and that check is not answering. Try again in a few minutes.\";", "return null;"],
@@ -362,7 +369,7 @@ const BREAKS: Break[] = [
   ...inFile("docs/reference/commands.md", [["forget to write down a command", "### checkByHand", "### byHand"]]),
   ...inFile("docs/architecture/data-model.md", [["forget to write down a table", "| `monitoring_run` |", "| `run` |"]]),
   ...inFile("docs/architecture/overview.md", [["link to a page that is not there", "(security.md#where-each-rule-is-enforced)", "(security.md#where-each-rule-lives)"]]),
-  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "## 0.6.0", "## 0.2.9"]]),
+  ...inFile("docs/changelog.md", [["release a version the changelog does not have", "page has the time of each release.", "page has the time of each release.\n\n## 0.2.9"]]),
   ...inFile("docs/setup.md", [["forget to write down a setting", "| `DATABASE_URL` | Only when hosted | Where Postgres is. `POSTGRES_URL` works too |", ""]]),
   ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model gets one document", "%% A\nflowchart TD\n%% The model gets one document"]]),
   ...inFile("src/docs/rank.ts", [["find sections that have only one of the words", "scores.includes(0) ? 0 : ", ""]]),
@@ -394,7 +401,7 @@ const BREAKS: Break[] = [
     ["send someone with a new link back to the start", "case when p.account_id = $3 then p.part else 'npi' end", "'npi'"],
     ["step back on the list after a yes", "case when array_position($5::text[], $3) > array_position($5::text[], part) then $3 else part end", "case when $5::text[] is null then part else $3 end"],
     ["move somebody else's invitation", "     where account_id = $1 and npi = $2 and sent_on is null`,\n    [accountId, answers.npi", "     where $1::text is not null and npi = $2 and sent_on is null`,\n    [accountId, answers.npi"],
-    ["take a decision from any desk", "\n       and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))", " and $1::uuid is not null"],
+    ["take a decision from any desk", " and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))", " and $1::uuid is not null"],
   ]),
   ...inFile("db/migrations/006_invitation.sql", [
     ["make room for the name of a question", "'questions', 'sign')", "'questions', 'sign', 'felony')"],
@@ -424,12 +431,98 @@ const BREAKS: Break[] = [
     ["turn away a doctor who left the letters out", ` || (mainOf(entry)?.code.startsWith("20") ?? false)`, ""],
     ["find people whose practice is in another state", ` address_purpose: "PRIMARY",`, ""],
   ]),
+  ...inFile("src/domain/notices.ts", [
+    ["tell the applicant how it was decided before the plan does", '"There is a decision on your application."', "`Your application was ${decision.outcome}.`"],
+    ["remind someone of what they already sent", "openRequest(file, r.requirementId, r.target)?.id === r.id && ", ""],
+    ["remind people of a file that is decided", "  if (file.decision) return [];\n", ""],
+    ["ask someone to decide a file they worked on", " && cannotDecide(state, p, peopleWhoWorkedOn(file)) === null", ""],
+    ["remind of one file when two have the same deadline", "about: `${caseId} ${what}`", "about: what"],
+    ["send a file for the committee to the medical directors", 'p.role === (state.route === "committee" ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file)) === null', 'p.role === "medical_director"'],
+    ["tell nobody when a file is finished for the second time", 'before?.state.stage !== "ready"', "!before"],
+    ["leave an answer from the applicant unnoticed", 'tell([assignedTo], "answered"', 'tell([], "answered"'],
+  ]),
+  ...inFile("src/server/notices.ts", [
+    ["send the made-up staff's email to the applicant", "case when p.role = 'applicant' then w.account_id end", "w.account_id"],
+    ["open somebody else's notice", "where workspace_id = $1 and person_id = $2 and id::text = any($3::text[]) limit 1", "where workspace_id = $1 and $2::text is not null and id::text = any($3::text[]) limit 1"],
+    ["mark notices as read that were not on the page", "and id::text = any($3::text[]) and read_at is null", "and $3::text[] is not null and read_at is null"],
+    ["ask for a call about one file when the email was about two", "about: `${caseId} ${id}`", "about: id"],
+    ["let news use up the emails for a lost password", 'mail.says === "password" ? "mail_sent" : "notice_sent"', '"mail_sent"'],
+    ["give up on an email without a line in the system log", "      console.error(`Gave up on an email (${mail.says}, ${mail.id}).`);\n", ""],
+    ["leave no trace of an email that did not go out", '      console.error("An email in the outbox did not go out.", error);\n', ""],
+    ["tell whoever invited someone the minute", "new Date(`${dayIn(await deskClock(tx, ws))}T18:00:00Z`)", "await deskClock(tx, ws)"],
+    ["hold a desk before its account when it is time to remind", "    await holdOwner(tx, ws);\n", ""],
+    ["mark somebody else's notice as read", "and person_id = $2 and id::text = any($3::text[]) and read_at", "and $2::text is not null and id::text = any($3::text[]) and read_at"],
+    ["show everyone the same tray", "where workspace_id = $1 and person_id = $2) n", "where workspace_id = $1 and $2::text is not null) n"],
+    ["count notices as new that are on no page", " or ($3::int is null and n.read_at is null)", ""],
+    ["take an email before the file it is about", " for no key update", ""],
+    ["take an email before the desk it is about", "    for (const { ws } of desks) await holdOwner(tx, ws);\n", ""],
+    ["show one account what is new for another", "where s.account_id = $1 and n.read_at is null", "where $1::text is not null and n.read_at is null"],
+    ["send a second copy once the email service forgot the first", "if (mail.tooLate) {", "if (false) {"],
+    ["give up on an email without telling anyone", "if (await handOver(db, mail.id)) count.failed", "if (await giveUpOn(db, mail.id, false)) count.failed"],
+    ["take a failed email for one that was sent", 'await noteMailFailed(db, mail.id, error instanceof Error ? error.message : "No reason given");', "await noteMailSent(db, mail.id);"],
+    ["use a new key for every try", "key: mail.id", "key: randomUUID()"],
+    ["let one broken desk keep the others from their reminders", '.catch((error) => console.error("Could not look over a desk for deadlines.", error))', ""],
+    ["look for deadlines for people who only look around", "a.email not like '%' || $2::text and ", "$2::text is not null and "],
+  ]),
+  ...inFile("src/server/outbox.ts", [
+    ["write to someone who only looks around", "if (!account || isTrial(account)) return null;", "if (!account) return null;"],
+    ["add to an email that may be out already", "and tries = 0 and gave_up_at is null limit 1) and tries = 0 and gave_up_at is null returning id", "and sent_at is null and gave_up_at is null limit 1) and gave_up_at is null returning id"],
+    ["add to an email that was given up", "and tries = 0 and gave_up_at is null limit 1) and tries = 0 and gave_up_at is null returning id", "and tries = 0 limit 1) and tries = 0 returning id"],
+    ["hold a file before its desk", '  await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ws]);\n', ""],
+    ["send an email and ask for a call about it as well", "and (tries = 0 or not $2::boolean)", "and (tries >= 0 or not $2::boolean)"],
+    ["take an email that someone else is sending", "try_after = now() + least(", "try_after = now() + 0 * least("],
+    ["send more news in a day than its share", "else today.notices < $5::int and", "else $5::int > 0 and"],
+    ["give up on the email about a new password after one try", "passwordTries: 45", "passwordTries: 1"],
+    ["leave an email that the limits hold back to itself", "heldDays: 2,", "heldDays: 2000,"],
+    ["let one person use up the day's news", "< $6::int end", "< $6::int * 100 end"],
+    ["say that there is news when something is needed", "case when $2 = 'asks' then 'asks' else says end", "case when $2 = 'asks' then says else says end"],
+  ]),
+  ...inFile("src/server/email.ts", [
+    ["send other words under a key that was used", "`${key}-${fingerprintOf(email)}`", "key"],
+    ["send an email without the key that stops a copy", ', ...(once && { "idempotency-key": once })', ""],
+    ["say in an email what it is about", '"There is something new on your application."', '"There is a decision on your application."'],
+  ]),
+  ...inFile("src/server/commands.ts", [
+    ["lose a notice and carry on", "await tellNews(tx, ws, caseId, { file, state }, ctx.now);", "await tellNews(tx, ws, caseId, { file, state }, ctx.now).catch(() => {});"],
+    ["keep a monthly finding from compliance", '["compliance", "medical_director"].includes(p.role)', '["medical_director"].includes(p.role)'],
+  ]),
+  ...inFile("src/server/commands.ts", [["hold a file before its account", "      await holdOwner(tx, ws);\n      const found", "      const found"]]),
+  ...inFile("src/server/invitations.ts", [
+    ["leave whoever invited someone in the dark", 'for (const invitation of sent) await tellInviter(tx, invitation, "sent");', ""],
+    ["bring up an old decision as news", "and not decided and (workspace_id = $1", "and (workspace_id = $1"],
+    ["hold an invitation before its desk when it gets a new link", '    await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ctx.workspaceId]); // before what is on it\n', ""],
+    ["hold an invitation before the desk it is on", "  await holdDesks(tx, theirs, [ws, npi]);\n", ""],
+  ]),
+  ...inFile("src/server/session.ts", [
+    ["show no page when the reminders fail", '.catch((error) => console.error("Could not look over a desk for deadlines.", error))', ""],
+    ["forget the reminders", "await remind(db, workspace.id, workspace.now)", "await Promise.resolve()"],
+  ]),
+  ...inFile("src/app/api/sweep/route.ts", [
+    ["run the hourly job for anyone while it has no secret", "if (!secret || !same(", "if (secret && !same("],
+    ["run the hourly job for anyone who sends something", "!same(request.headers.get(\"authorization\") ?? \"\", `Bearer ${secret}`)", 'request.headers.get("authorization") === null'],
+    ["stop the hourly job at the first step that fails", "      failed.push(name);", "      throw error;"],
+    ["say that the hourly job went well when it did not", "{ status: failed.length > 0 ? 500 : 200 }", "{ status: 200 }"],
+  ]),
+  ...inFile("src/app/(apply)/actions.ts", [["leave the email about a signature lying around", "  deliverSoon();\n  return go(", "  return go("]]),
+  ...inFile("src/app/actions.ts", [
+    ["leave the email about a change lying around", "    deliverSoon();\n", ""],
+    ["go on counting a notice that was opened", '  revalidatePath("/(desk)", "layout");\n', ""],
+  ]),
+  ...inFile("db/migrations/008_notice.sql", [
+    ["change what someone was told", "to_jsonb(new) - array['read_at', 'outbox_id'] = to_jsonb(old) - array['read_at', 'outbox_id']", "true"],
+    ["change when someone opened it", "(old.read_at is null or new.read_at = old.read_at)", "true"],
+    ["take back what someone was told", "if not exists (select 1 from workspace where id = old.workspace_id)\n       or (", "if true\n       or ("],
+    ["empty the list of what everyone was told", "create trigger keep_all before truncate on notice for each statement execute function keep_history();\n", ""],
+    ["keep telling whoever invited someone about an account that is gone", "create trigger forget_invited after delete on invitation_progress for each row execute function forget_invited();\n", ""],
+    ["change a password without telling the owner", "create trigger tell_owner after update of password_hash on credential for each row when (old.password_hash is distinct from new.password_hash) execute function tell_owner();\n", ""],
+    ["keep the emails of someone who is gone", "references account on delete cascade,\n  says", "references account,\n  says"],
+  ]),
 ];
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const HOME = path.join(ROOT, ".break");
-const only = process.argv[2]?.toLowerCase();
-const chosen = BREAKS.filter((b) => !only || `${b.file} ${b.what}`.toLowerCase().includes(only));
+const only = new RegExp(process.argv[2] ?? "", "i");
+const chosen = BREAKS.filter((b) => only.test(`${b.file} ${b.what}`));
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 const lost = chosen.filter(({ file, find }) => read(path.join(ROOT, file)).split(find).length !== 2);
@@ -454,9 +547,10 @@ const DATABASE = ["actions", "commands", "monthly"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
 const APPLYING = ["applications", "signing", "apply"];
 const INVITING = ["invitations", "invite"];
+const NOTICES = ["notices", "outbox", "tray"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, DOCS];
-const first = (file: string) => (file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, DOCS];
+const first = (file: string) => (/notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 
@@ -465,7 +559,7 @@ async function runTests(cwd: string, only: string[]) {
   const report = path.join(cwd, ".vitest/json/output.json");
   rmSync(report, { force: true }); // an old report must never stand in for a run that crashed
   await new Promise((done, fail) => {
-    const run = spawn(process.execPath, [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "run", ...only, "--reporter=json", "--maxWorkers=2", "--bail=1"], { cwd, stdio: "ignore" });
+    const run = spawn(process.execPath, [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "run", ...only.map((name) => `tests/${name}.test.ts`), "--reporter=json", "--maxWorkers=2", "--bail=1"], { cwd, stdio: "ignore" });
     run.on("exit", done).on("error", fail);
   });
   const { numTotalTests, testResults } = JSON.parse(readFileSync(report, "utf8")) as Report;

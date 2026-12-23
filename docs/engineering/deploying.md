@@ -51,7 +51,7 @@ Between step 2 and going live, the old version runs on the new tables for a few 
 vercel rollback <address of the last good deployment>
 ```
 
-This puts that deployment back in seconds. The database keeps its newer tables, which the older code ignores. Going back builds nothing, so it adds no row to the Deployments page. Write it in the changelog.
+This puts that deployment back in seconds. The database keeps its newer tables, which the older code ignores. One thing goes on: a new password still writes its email, and that goes out once the newer version is back. Going back builds nothing, so it adds no row to the Deployments page. Write it in the changelog.
 
 ## Where things live
 
@@ -61,6 +61,17 @@ This puts that deployment back in seconds. The database keeps its newer tables, 
 | Database | Neon Postgres, same region |
 | Secrets | Vercel's environment settings. None are in the repository, and GitGuardian scans every pull request for them |
 | Logs | Vercel's runtime logs |
+| Hourly run | Off on the demo |
+
+## The hourly run
+
+[What it does](../architecture/notifications.md#deadlines-and-silence) is safe to repeat. To switch it on:
+
+1. Set `CRON_SECRET` in Vercel to 16 random characters or more.
+2. Add `"crons": [{ "path": "/api/sweep", "schedule": "7 * * * *" }]` to [vercel.json](../../vercel.json).
+3. Deploy. Vercel calls the live site only.
+
+On Vercel's free plan [a job can run once a day at most](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing), and a deployment with an hourly one fails. The same page says that Schedules will replace cron jobs.
 
 ## If something is wrong
 
@@ -69,4 +80,6 @@ This puts that deployment back in seconds. The database keeps its newer tables, 
 | The demo shows an error, the docs load | Neon's status page, then the runtime logs | If the database is fine, go back one version |
 | The build failed | The build log | Fix it. Nothing changed for visitors |
 | "Too many people are opening it" | The limits in [workspace.ts](../../src/server/workspace.ts) | Wait a minute, or up to a day for one address. Or raise them |
+| Emails do not arrive | The spam folder, then `failed_because` in the `outbox` table | Fix the cause. Whatever was first tried less than 20 hours ago goes out with a change after its wait, which is four hours at most |
+| The hourly run answers 401 | `CRON_SECRET` in Vercel's settings | Set it and deploy again |
 | A decided file says its evidence no longer matches | That file's log | Treat it as an incident. Somebody changed the decision or its evidence around the app |

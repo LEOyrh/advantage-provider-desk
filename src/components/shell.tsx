@@ -3,9 +3,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { actAs, openDemo, startOver } from "@/app/actions";
+import { actAs, openDemo, openNotice, readNotices, startOver } from "@/app/actions";
 import { ROLE_NAMES } from "@/domain/describe";
 import type { Person, Role } from "@/domain/types";
+import type { Told } from "@/server/notices";
+import { MarkAsRead, NoticeList } from "./notices";
 
 const PAGES = [
   ["/queue", "Work queue"],
@@ -20,12 +22,23 @@ const INVITATIONS = ["/invitations", "Invitations"] as const;
 const pagesFor = (role: Role): readonly (readonly [string, string])[] =>
   role === "applicant" ? [] : role === "recruiter" ? [INVITATIONS] : role === "compliance" ? [...PAGES, INVITATIONS] : PAGES;
 
-/** The bar on top: where you are, who you are acting as, and a way to start over. What someone signed cannot be started over. */
-export function Shell({ person, people, today, owned }: { person: Person; people: Person[]; today: string; owned: boolean }) {
+interface Props {
+  person: Person;
+  people: Person[];
+  today: string;
+  owned: boolean;
+  /** The newest few notices of this person. */
+  latest: Told[];
+  /** How many each person has not opened. */
+  unread: Record<string, number>;
+}
+
+/** The bar on top: where you are, what is new, who you are acting as, and a way to start over. What someone signed cannot be started over. */
+export function Shell({ person, people, today, owned, latest, unread }: Props) {
   const path = usePathname();
   return (
     <header className="border-b border-line bg-paper">
-      <div className="mx-auto flex max-w-[84rem] flex-wrap items-center gap-x-7 gap-y-2 px-5 py-3">
+      <div className="relative mx-auto flex max-w-[84rem] flex-wrap items-center gap-x-7 gap-y-2 px-5 py-3">
         <Link href="/" className="text-lg font-bold text-ink no-underline">
           Advantage Provider Desk
         </Link>
@@ -41,9 +54,23 @@ export function Shell({ person, people, today, owned }: { person: Person; people
             })}
           </nav>
         )}
-        <div className="ml-auto flex items-center gap-4">
-          <span className="hidden text-soft lg:inline">{today}</span>
-          <details key={person.id} className="relative">
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="hidden text-soft xl:inline">{today}</span>
+          {/* A new key closes it: after a notice is opened, on another page, or for another person. One of the two is open at a time. */}
+          <details key={`${person.id} ${path} ${unread[person.id] ?? 0}`} name="bar">
+            <summary className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
+              Notices
+              <Count of={unread[person.id]} />
+            </summary>
+            <section aria-label="Notices" className="sheet absolute right-5 top-full z-20 mt-1 w-[26rem] max-w-[calc(100vw-2.5rem)] shadow-lg">
+              {latest.length > 0 ? <NoticeList notices={latest} action={openNotice} /> : <p className="p-4 text-soft">Nothing yet. When a file needs you, you hear it here.</p>}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-4 py-3">
+                <Link href="/notices">See all notices</Link>
+                <MarkAsRead notices={latest} action={readNotices} look="text-pen underline underline-offset-[0.18em]" />
+              </div>
+            </section>
+          </details>
+          <details key={person.id} name="bar" className="relative">
             <summary className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
               Acting as <strong>{person.name}</strong>
               <span aria-hidden className="ml-2 inline-block h-1.5 w-1.5 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-ink" />
@@ -59,7 +86,10 @@ export function Shell({ person, people, today, owned }: { person: Person; people
                     aria-current={p.id === person.id ? "true" : undefined}
                     className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${p.id === person.id ? "bg-ground" : ""}`}
                   >
-                    <span className="block font-semibold">{p.name}</span>
+                    <span className="flex items-center justify-between font-semibold">
+                      {p.name}
+                      <Count of={unread[p.id]} />
+                    </span>
                     <span className="block text-sm text-soft">{ROLE_NAMES[p.role]}</span>
                   </button>
                 ))}
@@ -77,5 +107,16 @@ export function Shell({ person, people, today, owned }: { person: Person; people
         </div>
       </div>
     </header>
+  );
+}
+
+/** How many are new. Nothing at all when none are. */
+function Count({ of }: { of: number | undefined }) {
+  if (!of) return null;
+  return (
+    <span className="ml-2 rounded-full bg-pen px-2 text-sm font-bold text-white">
+      {of}
+      <span className="sr-only"> new</span>
+    </span>
   );
 }

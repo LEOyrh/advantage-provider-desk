@@ -9,6 +9,7 @@ import { DecisionForm } from "@/components/decision";
 import { Evidence } from "@/components/evidence";
 import { Follow } from "@/components/follow";
 import { History } from "@/components/history";
+import { WhoWasTold } from "@/components/notices";
 import { MarkCells } from "@/components/marks";
 import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadFiles } from "@/db/load";
@@ -19,6 +20,7 @@ import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domai
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
+import { loadToldAbout } from "@/server/notices";
 import { getFileSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "File" };
@@ -42,7 +44,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   const worked = peopleWhoWorkedOn(file);
   const refusal = cannotDecide(state, person, worked);
   const decides = person.role === "medical_director" || person.role === "committee_chair";
-  const events = await loadAudit(db, workspaceId, id);
+  const [events, told] = await Promise.all([loadAudit(db, workspaceId, id), loadToldAbout(db, workspaceId, id)]);
 
   return (
     <>
@@ -124,6 +126,13 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
         <h2>What happened on this file</h2>
         <History events={events} people={people} />
       </section>
+
+      {told.length > 0 && (
+        <section className="mt-12">
+          <h2>Who was told</h2>
+          <WhoWasTold told={told} people={people} />
+        </section>
+      )}
     </>
   );
 }
@@ -134,7 +143,7 @@ const needs = (person: Person, line: Line) =>
 
 const waitingText = (state: Evaluation) =>
   state.stage === "ready"
-    ? `Every line is done. The ${state.route === "committee" ? "committee" : "medical director"} decides from here.`
+    ? `This file is ready. The ${state.route === "committee" ? "committee" : "medical director"} decides from here.`
     : `Once every line is done, this goes to the ${state.route === "committee" ? "committee" : "medical director"}.`;
 
 function Standing({ state }: { state: Evaluation }) {

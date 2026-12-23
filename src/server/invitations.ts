@@ -10,6 +10,7 @@ import { PARTS, partOf, type Invitation } from "@/domain/invitation";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import type { Context } from "./commands";
+import { tellInviter } from "./notices";
 import { LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
@@ -125,6 +126,7 @@ export async function renew(ctx: Context, id: string): Promise<Invited> {
   if (!mayInvite(ctx.person.role)) return NOT_YOURS;
   const code = newCode();
   return ctx.db.transaction(async (tx) => {
+    await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ctx.workspaceId]); // before what is on it
     if (!(await mayChange(tx, ctx.workspaceId))) return CHANGED_ENOUGH;
     const [found] = await tx.query<{ name: string }>(
       `update credentialing.invitation i set code_hash = $3 where workspace_id = $1 and id::text = $2
@@ -200,13 +202,20 @@ export const noteProgress = (tx: Db, accountId: string, answers: Answers, today:
     [accountId, answers.npi, partOf(answers, today), today, Object.keys(PARTS)],
   );
 
-export const noteSent = (tx: Db, accountId: string, npi: string, today: string) =>
-  tx.query("update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null", [accountId, npi, today]);
+const TELL = 'returning workspace_id as ws, invitation_id as "id"';
+/** The inviter's desk before the invitation, which is the order in which a desk is deleted. See holdOwner. */
+const holdDesks = (tx: Db, where: string, values: string[]) => tx.query(`select 1 from credentialing.workspace where id in (select workspace_id from credentialing.invitation_progress where ${where}) order by id for key share`, values);
+
+export async function noteSent(tx: Db, accountId: string, npi: string, today: string): Promise<void> {
+  await holdDesks(tx, "account_id = $1 and npi = $2 and sent_on is null", [accountId, npi]);
+  const sent = await tx.query<{ ws: string; id: string }>(`update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null ${TELL}`, [accountId, npi, today]);
+  for (const invitation of sent) await tellInviter(tx, invitation, "sent");
+}
 
 /** That it was decided, and not how. The file may be on this desk, or on the desk of the account that was invited from another one. */
-export const noteDecision = (tx: Db, ws: string, npi: string) =>
-  tx.query(
-    `update credentialing.invitation_progress set decided = true where npi = $2 and sent_on is not null
-       and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))`,
-    [ws, npi],
-  );
+export async function noteDecision(tx: Db, ws: string, npi: string): Promise<void> {
+  const theirs = "npi = $2 and sent_on is not null and not decided and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))";
+  await holdDesks(tx, theirs, [ws, npi]);
+  const decided = await tx.query<{ ws: string; id: string }>(`update credentialing.invitation_progress set decided = true where ${theirs} ${TELL}`, [ws, npi]);
+  for (const invitation of decided) await tellInviter(tx, invitation, "decided");
+}

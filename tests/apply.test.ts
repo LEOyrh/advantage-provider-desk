@@ -13,7 +13,7 @@ import { PASSWORD, SECRET, openSite } from "./support/accounts";
 /** The pages and forms of the guided application, on top of real accounts and a real database. */
 
 type Site = Awaited<ReturnType<typeof openSite>>;
-const browser = vi.hoisted(() => ({ open: true, visitor: null as unknown, db: null as unknown, cookies: new Map<string, string>(), renewed: [] as string[][] }));
+const browser = vi.hoisted(() => ({ open: true, visitor: null as unknown, db: null as unknown, cookies: new Map<string, string>(), renewed: [] as string[][], delivered: 0 }));
 const visitor = () => browser.visitor as ReturnType<Site["visitor"]> | null;
 
 vi.mock("server-only", () => ({}));
@@ -36,7 +36,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
-vi.mock("@/server/desk", () => ({ accountsOpen: () => browser.open, currentAccount: async () => visitor()?.who() ?? null, getDesk: async () => visitor()!.desk() }));
+vi.mock("@/server/desk", () => ({ accountsOpen: () => browser.open, currentAccount: async () => visitor()?.who() ?? null, getDesk: async () => visitor()!.desk(), deliverSoon: () => void (browser.delivered += 1) }));
 
 const actions = await import("@/app/(apply)/actions");
 const demo = await import("@/app/actions");

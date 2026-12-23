@@ -76,6 +76,10 @@ Only your account can open that desk. It keeps real dates, it is never swept awa
 
 Nothing you typed goes to an AI. Each answer is stored next to the line of the form that shows it, and passes [the same check](ai.md#how-a-reading-is-checked) as a reading by AI.
 
+## After that
+
+You get an [email](../architecture/notifications.md#what-an-email-says) when the plan needs something and when there is a decision. It does not say what it is about. The next time you sign in, **New for you** is at the top.
+
 ## Not built yet
 
 - Sending papers. The file says which ones are missing, and that part comes next.

@@ -5,7 +5,7 @@ What happens between a click and a saved change. Every command on a file follows
 ## One review, step by step
 
 ```mermaid
-%% A coordinator reviews a line. The action checks the form, the command locks and evaluates the file, the database saves the review and the log line together, and the page reloads.
+%% A coordinator reviews a line. The action checks the form, the command locks and evaluates the file, the database saves the review, the log line and any notices together, and the page reloads.
 sequenceDiagram
   participant P as Coordinator
   participant A as Action
@@ -19,7 +19,7 @@ sequenceDiagram
   D-->>C: Its evidence
   C->>C: Evaluate it
   C->>C: Same evidence?
-  C->>D: Review and log line
+  C->>D: Review, log, notices
   D->>D: File still open?
   D-->>C: Commit
   C-->>P: State license is reviewed
@@ -37,9 +37,10 @@ sequenceDiagram
 | 6. Compare the fingerprint, when reviewing, settling or deciding | Signing for evidence that changed while you were reading |
 | 7. Make the change | |
 | 8. Write the log line | A change nobody can trace. A command that forgets its log line fails |
-| 9. Database guards | A wrong signer, changed history or a closed file, if the code above missed it |
+| 9. Tell whoever has to know | News that reaches only the people who happen to look. [Who that is](notifications.md) comes from comparing the file with how it was |
+| 10. Database guards | A wrong signer, changed history or a closed file, if the code above missed it |
 
-Steps 4 to 9 are one transaction. If any of them fails, none of it happened.
+Steps 4 to 10 are one transaction. If any of them fails, none of it happened. An email goes out after that, because an email service can be slow or down and a review should not wait for it.
 
 The monthly check looks at everyone at once, so it has its own path. It locks every open file first, then asks, then adds what is new and its log lines, all in one transaction.
 

@@ -7,7 +7,7 @@ import type { Db } from "@/db/client";
 import { hasSsn } from "@/domain/ssn";
 import { RULES, type Auth } from "./auth";
 import type { Result } from "./commands";
-import type { Email } from "./email";
+import { TRIALS, isTrial, type Email } from "./email";
 
 /**
  * What an account may do, around the sign-in library: how many guesses someone gets, when they are signed out, and a
@@ -24,9 +24,14 @@ export const LIMITS = {
   /** Emails of one kind: to one person in an hour, and asked for from one address in a day. */
   mailPerPerson: 3,
   mailPerAddress: 10,
-  /** The email service stops at 100 a day. Sign-ups stop earlier, so people who have an account can still get in. */
-  mailADay: 90,
+  /**
+   * The email service stops at 100 a day. Links and new passwords have 75 of them, and sign-ups stop earlier, so people
+   * who have an account can still get in. Notices have their own 15. With one count for both, a single visitor could
+   * make enough news to keep everybody else from a new password.
+   */
+  mailADay: 75,
   signUpMailADay: 60,
+  noticeMailADay: 15,
   leakCheckSeconds: 5,
   /** Someone who never confirms their email is forgotten after this. */
   unconfirmedDays: 7,
@@ -56,9 +61,9 @@ export interface Desk {
 }
 
 type Ask = "sign_up_asked" | "link_asked" | "reset_asked";
-type Event = Ask | "trial_opened" | "mail_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
+type Event = Ask | "trial_opened" | "mail_sent" | "notice_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
 /** What the account page can show. A try that nothing came of was a wrong password. */
-export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "trial_opened" | "deleted"> | "wrong_password";
+export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "notice_sent" | "trial_opened" | "deleted"> | "wrong_password";
 
 export const emailMark = (secret: string, email: string) => createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex");
 
@@ -186,31 +191,46 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
      )
      select count(*) filter (where mine and not refused)::int as person, count(*) filter (where mine)::int as "personLines",
             count(*) filter (where here and not refused)::int as address, count(*) filter (where here)::int as "addressLines",
-            (select count(*)::int from credentialing.account_event where what = 'mail_sent' and at > now() - interval '1 day') as sent
+            ${wentOut("mail_sent")} as sent
      from ask`,
     [mark, addressMark, what],
   );
   return n;
 }
 
-/** Wraps the email service, so that the daily limit counts what really goes out. */
-export const countingMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => async (email: Email) => {
+/** Emails of one kind in the last day. One that failed has a refusal that names it, and does not count. */
+export const wentOut = (what: "mail_sent" | "notice_sent") =>
+  `(select count(*)::int from credentialing.account_event line where what = '${what}' and at > now() - interval '1 day' and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
+
+/**
+ * Wraps the email service for the daily limits. The line is written before the email goes out, or many at the same moment
+ * would pass a limit together. One that fails is taken back, or a day without an email service would use up the next one.
+ */
+export const countingMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => async (email: Email, what: "mail_sent" | "notice_sent" = "mail_sent") => {
   if (isTrial({ email: email.to })) return;
-  await writeEvent(db, "mail_sent", { mark: emailMark(secret, email.to) });
-  await send(email);
+  const line = await writeEvent(db, what, { mark: what === "mail_sent" ? emailMark(secret, email.to) : null });
+  try {
+    await send(email);
+  } catch (error) {
+    await writeEvent(db, "refused", { about: line });
+    throw error;
+  }
+};
+
+/** For links. A failure is written down here, with its reason and without the address. The person can ask again. */
+export const linkMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => {
+  const counted = countingMail(db, secret, send);
+  return (email: Email) => counted(email).catch((error) => console.error("An email was not sent.", error));
 };
 
 /** Removes what is no longer of use. Sessions and links stop working by themselves. This takes the rows away too. */
-async function tidy(db: Db) {
+export async function tidy(db: Db) {
   await db.query("delete from credentialing.account_session where expires_at < now() or last_seen_at < now() - make_interval(mins => $1::int)", [RULES.idleMinutes]);
   await db.query("delete from credentialing.one_time_code where expires_at < now()");
   await db.query("delete from credentialing.account where not email_confirmed and created_at < now() - make_interval(days => $1::int)", [LIMITS.unconfirmedDays]);
   await db.query("delete from credentialing.account where email like '%' || $1::text and created_at < now() - make_interval(hours => $2::int)", [TRIALS, RULES.sessionHours]);
 }
 
-/** No email can ever go to this domain (RFC 6761). Nobody can sign up with it. Only tryOut makes such an account. */
-const TRIALS = "@trial.invalid";
-export const isTrial = ({ email }: { email: string }) => email.endsWith(TRIALS);
 const canGetMail = (email: string) => z.email().max(254).safeParse(email).success && !isTrial({ email });
 
 /**
@@ -400,7 +420,8 @@ export async function reset(desk: Desk, input: { token: string; password: string
 
 /**
  * After a new password. The line in the log comes first, because a sign-in that is under way looks for it. Then
- * everything the old password or an older link could still open is closed.
+ * everything the old password or an older link could still open is closed. The owner always gets an email about it
+ * (NIST SP 800-63B-4, section 4.2). The database writes that one itself, together with the new password.
  */
 export async function passwordChanged(db: Db, secret: string, { id, email }: { id: string; email: string }): Promise<void> {
   await writeEvent(db, "password_changed", { account: id, mark: emailMark(secret, email) });

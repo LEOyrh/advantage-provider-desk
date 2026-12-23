@@ -93,7 +93,7 @@ describe("the desk of whoever recruits", () => {
   });
 
   it("shows only the page they have", () => {
-    const bar = (id: string) => renderToStaticMarkup(Shell({ person: PEOPLE.find((p) => p.id === id)!, people: PEOPLE, today: "2026-12-28", owned: false, children: null } as never));
+    const bar = (id: string) => renderToStaticMarkup(Shell({ person: PEOPLE.find((p) => p.id === id)!, people: PEOPLE, today: "2026-12-28", owned: false, latest: [], unread: {} } as never));
     expect([bar("tessa").includes('href="/invitations"'), bar("tessa").includes('href="/network"'), bar("tessa").includes('href="/log"')]).toEqual([true, false, false]);
     expect([bar("ruth").includes('href="/invitations"'), bar("ruth").includes('href="/log"')]).toEqual([true, true]);
     expect([bar("nora").includes('href="/invitations"'), bar("nora").includes('href="/log"')]).toEqual([false, true]);

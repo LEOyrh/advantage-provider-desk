@@ -1,6 +1,6 @@
 # Version 2 design
 
-> Partly built. [Accounts](../architecture/accounts.md) for applicants and [the guided application](../product/applying.md) are done. This page is the plan for taking the prototype to something a plan could pilot. The [changelog](../changelog.md) says what has shipped.
+> Partly built. [Accounts](../architecture/accounts.md) for applicants, [the guided application](../product/applying.md), [recruiting](../product/recruiting.md) and [notifications](../architecture/notifications.md) are done. This page is the plan for taking the prototype to something a plan could pilot. The [changelog](../changelog.md) says what has shipped.
 
 Version 1 answers one question: can AI do the reading while people keep the decisions? Version 2 answers the next one: would a doctor and a coordinator use it on a normal Tuesday?
 
@@ -133,41 +133,13 @@ The model is Claude Haiku 5.5, behind one function, so it can be changed. The de
 
 ## Notifications
 
-Every change that someone else needs to know about writes a notification in the same transaction as the change. If the change is saved, so is the notice.
+**Built.** [How it works](../architecture/notifications.md), with who hears what.
 
-```mermaid
-%% A command saves the change, a tray item and an outbox row together. A sender claims outbox rows, sends each email with a key that stops duplicates, and lists the ones that failed.
-sequenceDiagram
-  participant C as Command
-  participant D as Postgres
-  participant S as Sender
-  participant E as Email service
-  C->>D: Change, tray, outbox
-  S->>D: Claim a row
-  S->>E: Send, with a key
-  E-->>S: Accepted
-  S->>D: Mark as sent
-  E-->>S: Bounced, later
-  S->>D: List the failure
-```
+Three things are still open:
 
-The key is the id of the outbox row. Resend drops a second message with the same key for 24 hours. A sent row is marked and never picked up again, and a row that is still unsent near the end of that day goes to a person instead of being tried again.
-
-| When | Who hears | How |
-|---|---|---|
-| Application signed | Applicant, coordinator | Email now, tray |
-| Something is missing | Applicant | Email now, tray |
-| The applicant answers | The coordinator on the file | Tray, daily summary |
-| A source has not answered for a day | The coordinator on the file | Tray |
-| A file is ready to decide | Medical director or committee chair | Tray, daily summary |
-| A deadline is five days away | Whoever has the next step | Email now, tray |
-| A decision is signed | Applicant, coordinator | Email now, tray. A decline also starts the written notice |
-| The monthly check finds something | Compliance, medical director | Email now, tray |
-| An email bounces | Coordinator | Tray |
-
-**Emails say almost nothing.** "You have a new item. Sign in to view it." No findings, no license problems, no reasons, no Data Bank results. Email is easy to forward and hard to take back.
-
-**Choice: [Resend](https://resend.com/pricing)**, free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function. I could not confirm that SES drops duplicates, so that would need its own check.
+- **A daily summary for staff**, instead of an email for each file. It needs staff accounts.
+- **Emails that bounce.** The email service finds out later and can report it. The report has to be checked, so that a stranger cannot send one.
+- **Who sends them.** [Resend](https://resend.com/pricing) is free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function. I could not confirm that SES drops duplicates, so that would need its own check.
 
 ## Logging and alerts
 
@@ -260,7 +232,7 @@ Each step ships on its own, with its tests, its changelog entry and its deployme
 2. **Guided application**, with the NPI registry and signing. Done for individuals.
 3. **Recruiting.** Look up, invite, follow. Done.
 4. **Upload and live reading**, with spending limits from the first day.
-5. **Notifications and email.**
+5. **Notifications and email.** Done for applicants.
 6. **Admin log and alerts.**
 7. **Background source checks**, starting with the one real source that is free.
 

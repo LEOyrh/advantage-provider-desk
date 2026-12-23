@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { LIMITS } from "@/server/accounts";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { LIMITS, wentOut } from "@/server/accounts";
 import { LEAKED, OTHER, PASSWORD, no, ok, openSite, token } from "./support/accounts";
 
 /** How many tries and how many emails someone gets, and that the limits cannot be turned against the owner. */
@@ -22,8 +22,9 @@ it("has the numbers the documentation promises", () => {
     wrongInARow: 100,
     mailPerPerson: 3,
     mailPerAddress: 10,
-    mailADay: 90,
+    mailADay: 75,
     signUpMailADay: 60,
+    noticeMailADay: 15,
     leakCheckSeconds: 5,
     unconfirmedDays: 7,
     trialsPerAddress: 30,
@@ -197,7 +198,20 @@ describe("emails", () => {
 });
 
 describe("the daily total, which has to come last because the log cannot be emptied", () => {
-  const sentToday = async () => (await site.db.query("select id from credentialing.account_event where what = 'mail_sent'")).length;
+  const sentToday = async () => (await site.db.query<{ n: number }>(`select ${wentOut("mail_sent")} as n`))[0].n;
+
+  it("does not count a link that the email service refused, and writes the reason down", async () => {
+    const before = await sentToday();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    site.service.works = false;
+    ok(await site.visitor().signUp("nothing-came@example.com"));
+    site.service.works = true;
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+    expect(await sentToday()).toBe(before);
+    ok(await site.visitor().signUp("nothing-came@example.com"));
+    expect(await sentToday()).toBe(before + 1);
+  });
 
   it("counts emails that went out, and not requests that sent nothing", async () => {
     const before = await sentToday();
@@ -215,8 +229,8 @@ describe("the daily total, which has to come last because the log cannot be empt
     expect(site.inbox).toHaveLength(1);
   });
 
-  it("stops everything at 90, before the email service does", async () => {
-    await site.past("mail_sent", { minutes: 5, times: 90 - (await sentToday()) });
+  it("stops every link at 75, and leaves the rest of what the email service sends in a day to notices", async () => {
+    await site.past("mail_sent", { minutes: 5, times: 75 - (await sentToday()) });
     no(await site.visitor().askReset("has-one@example.com"), "today");
     ok(await site.visitor().signIn("has-one@example.com", PASSWORD));
   });

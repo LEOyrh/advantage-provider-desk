@@ -27,6 +27,9 @@ npm test
 | [invitation.test.ts](../../tests/invitation.test.ts) | What whoever recruits may know, and when to call |
 | [invitations.test.ts](../../tests/invitations.test.ts) | Finding, inviting and following a provider, and that this role can do nothing else |
 | [invite.test.ts](../../tests/invite.test.ts) | The pages around an invitation, from the front door to the filled-in form |
+| [notices.test.ts](../../tests/notices.test.ts) | Who hears about what, who does not, and that nobody can change it afterwards |
+| [outbox.test.ts](../../tests/outbox.test.ts) | That an email goes out once, says nothing, and is never lost without somebody hearing of it |
+| [tray.test.ts](../../tests/tray.test.ts) | The Notices button and page, and the hourly run |
 | [monthly.test.ts](../../tests/monthly.test.ts) | The monthly check: what it notices, and what it does not bring back |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows what the calculation gives |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is written down |
@@ -44,7 +47,7 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once, and each stops at the first red test. There are more than 300 safeguards on the list, so it takes about 10 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 350 safeguards on the list, so it takes about 20 minutes. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 
@@ -74,6 +77,6 @@ Every sample document has a list of its true values. The script compares them wi
 
 - **Every role in a real browser**, at desktop and phone width, before each release.
 - **The application the way people use a browser:** two quick taps in the same place, the back button, no JavaScript, a job half typed when the other button is pressed, and a session that ends in the middle.
-- **Two people at once** on the hosted database. The test database takes one connection at a time and cannot show it.
+- **Two people at once**, and two senders for one email, on the hosted database. The test database takes one connection at a time and cannot show it.
 
 Browser tests that run on every change are on the [roadmap](../roadmap.md).

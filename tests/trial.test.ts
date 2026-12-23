@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { LIMITS, isTrial, trialPassword } from "@/server/accounts";
+import { LIMITS, trialPassword } from "@/server/accounts";
 import { fillInSample, loadDraft, loadSigned, shownMark, sign } from "@/server/applications";
+import { isTrial } from "@/server/email";
 import { PASSWORD, SECRET, no, ok, openSite } from "./support/accounts";
 
 /** Looking around the application without an email. It has to be easy to get in, and open nothing else. */

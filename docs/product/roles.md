@@ -1,6 +1,6 @@
 # Roles and permissions
 
-Six roles. Each sees something else, and each is limited by the server on every request, not by what the screen shows.
+Six roles. Each sees something else, [hears about something else](../architecture/notifications.md#who-hears-what), and each is limited by the server on every request, not by what the screen shows.
 
 | | Coordinator | Medical director | Committee chair | Compliance | Recruiting | Applicant |
 |---|---|---|---|---|---|---|

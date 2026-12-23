@@ -14,6 +14,7 @@ import { askRegistry } from "@/sources/registry";
 import { checkPassword, emailMark, findAccount, stillSignedIn, writeEvent, type Account, type Desk } from "./accounts";
 import type { Result } from "./commands";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
+import { tellNews } from "./notices";
 import { deskOf } from "./workspace";
 
 /**
@@ -266,6 +267,7 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
     events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Asked the NPI registry about this number on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "No answer." : "It answered."}`, detail: { check: check.id } });
   }
   await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
+  await tellNews(tx, ws, key, null, now);
 
   const signed = { accountId: account.id, typedName, statementVersion: STATEMENT.version, statement: `${STATEMENT.says} ${STATEMENT.agrees}`, answers, document: document.body, signedAt: at, addressMark };
   await insert(tx, "signed_application", [

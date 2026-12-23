@@ -58,6 +58,19 @@ The last column names what was broken on purpose. `npm run break` removes each o
 | Providers are watched between reviews | NCQA CR 5 | A monthly check opens a file when something changed | `flag nothing in the monthly check`, `keep a monthly finding from the committee` |
 | A full review happens at least every three years | 42 CFR 422.204(b)(2)(ii) | A monthly finding never moves that date later | `let a monthly finding push the full review back` |
 
+## Telling people
+
+[How it works](../architecture/notifications.md).
+
+| Rule | Source | What the app does | Broken to prove it |
+|---|---|---|---|
+| Whoever has to act hears about it | Practice | The notice is saved with the change, or neither is | `lose a notice and carry on`, `leave an answer from the applicant unnoticed`, `tell nobody when a file is finished for the second time` |
+| A monthly finding reaches a person | NCQA CR 5 | Compliance, the medical directors and the coordinator hear the same day | `keep a monthly finding from compliance` |
+| Emails give nothing away | Practice | They say that something is new or needed, and nothing else | `say in an email what it is about` |
+| A decline comes from the plan, with reasons | 42 CFR 422.205(a), 36 O.S. 4405.1 | The applicant's notice says that there is a decision, and not which one | `tell the applicant how it was decided before the plan does` |
+| An email is not lost, and a second try does not send a second copy | Practice | It is tried again under one key. After 20 hours a person is told to call | `take a failed email for one that was sent`, `use a new key for every try`, `give up on an email without telling anyone` |
+| Nobody can say later that they were told, or were not | NCQA CR 8 | What someone was told, and when they opened it, cannot be changed | `change what someone was told`, `change when someone opened it` |
+
 ## Who decides
 
 | Rule | Source | What the app does | Broken to prove it |
@@ -107,6 +120,7 @@ Built to [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), wh
 | Leaked passwords are refused | Checked against a public list, without sending the password | `take a leaked password` |
 | An empty chair is signed out | After 30 minutes, and after 24 hours at most | `stay signed in when nobody is there` |
 | A stranger learns nothing | The same answer whether or not an account exists | `say that an email was free` |
+| The owner hears about a new password | An email, every time | `change a password without telling the owner` |
 
 ## Not done yet
 
@@ -124,7 +138,8 @@ Built to [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), wh
 | Records are kept 10 years, counted from the end of the contract | 42 CFR 422.504(d) and (e) | Nothing is deleted from a file, but there is no schedule, legal hold or export |
 | A yearly audit of changes, from a random sample | NCQA CR 8 | The log has what it needs. Nothing draws the sample |
 | The provider directory is updated within 30 days | 42 CFR 422.111(m) | An approval does not leave this system |
-| Someone is told when something looks wrong | Good practice | [Designed](../version-2/design.md#logging-and-alerts) |
+| Emails about an account say how to reach a person | NIST SP 800-63B-4, section 4.6 | They come from an address nobody reads |
+| Whoever runs this is told when something looks wrong | Good practice | [Designed](../version-2/design.md#logging-and-alerts) |
 | Real answers from boards and federal lists | 42 CFR 422.204 | [Simulated](../../src/sources/index.ts), behind one function |
 
 ## What stays with the plan

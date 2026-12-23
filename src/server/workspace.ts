@@ -5,7 +5,9 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
+import { evaluate } from "@/domain/evaluate";
 import { monthlyQuestions } from "@/domain/monitor";
+import { newsOn, remindersOn } from "@/domain/notices";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE } from "@/seed/world";
@@ -30,7 +32,7 @@ export const LIMITS = {
 export async function createWorkspace(db: Db, openedFrom: string | null, lookups = 0): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id, opened_from, lookups) values ($1, $2, $3)", [ws, openedFrom, lookups]);
+    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, reminded_on) values ($1, $2, $3, $4)", [ws, openedFrom, lookups, DEMO_DATE]);
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -80,8 +82,25 @@ export async function createWorkspace(db: Db, openedFrom: string | null, lookups
         .sort((a, b) => a.at.localeCompare(b.at))
         .map((entry) => rows.auditRow(ws, entry)),
     );
+    await insert(tx, "notice", sampleNotices(built, invited).map((notice) => rows.noticeRow(ws, notice)));
   });
   return ws;
+}
+
+/** What everyone on the sample desk was told before it opened. Whatever they have acted on since, they have read. */
+function sampleNotices(built: ReturnType<typeof buildCases>, invited: { person: (typeof INVITED)[number]; id: string }[]): rows.NoticeEntry[] {
+  const files = built.flatMap(({ file, events }) => {
+    const now = { file, state: evaluate(file, DEMO_DATE) };
+    return [
+      ...newsOn(null, now, PEOPLE).map((n) => (n.kind === "signed" ? { ...n, at: events[0].at, read: file.checks.length > 0 } : { ...n, at: events.at(-1)!.at, read: false })),
+      ...remindersOn(now, DEMO_DATE, PEOPLE).map((n) => ({ ...n, at: `${DEMO_DATE}T13:00:00Z`, read: false })),
+    ];
+  });
+  const joined = invited
+    .filter(({ person }) => person.sent)
+    .map(({ person, id }) => ({ to: "tessa", kind: "invited" as const, caseId: null, about: `${id} sent`, says: `${person.name} sent the application you invited them to.`, at: `${addDays(DEMO_DATE, -person.moved!)}T14:02:00Z`, read: false }));
+  // Two lines can wait for the same source. That is one notice.
+  return [...new Map([...files, ...joined].map((n) => [`${n.to} ${n.kind} ${n.about}`, n])).values()].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /**
@@ -146,13 +165,16 @@ async function sweepOldWorkspaces(db: Db) {
 export const demoTime = (createdAt: Date, realNow = new Date()) =>
   new Date(Date.parse(`${DEMO_DATE}T15:00:00Z`) + Math.max(0, realNow.getTime() - createdAt.getTime()));
 
-export async function findWorkspace(db: Db, id: string | undefined): Promise<{ id: string; now: Date; accountId: string | null } | null> {
+export async function findWorkspace(db: Db, id: string | undefined): Promise<{ id: string; now: Date; accountId: string | null; remindedOn: string | null } | null> {
   if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
   await db.query("update credentialing.workspace set last_used_at = now() where id = $1 and last_used_at < now() - interval '10 minutes'", [id]);
-  const [row] = await db.query<{ createdAt: string; accountId: string | null }>(
-    `select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt", account_id as "accountId" from credentialing.workspace where id = $1`,
+  const [row] = await db.query<{ createdAt: string; accountId: string | null; remindedOn: string | null }>(
+    `select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt", account_id as "accountId", reminded_on::text as "remindedOn" from credentialing.workspace where id = $1`,
     [id],
   );
   // Real people sign on real days, so an account's desk keeps real time.
-  return row ? { id, now: row.accountId ? new Date() : demoTime(new Date(row.createdAt)), accountId: row.accountId } : null;
+  return row ? { id, now: row.accountId ? new Date() : demoTime(new Date(row.createdAt)), accountId: row.accountId, remindedOn: row.remindedOn } : null;
 }
+
+/** What time it is on a desk, for a change that began on another one. */
+export const deskClock = async (db: Db, id: string): Promise<Date> => (await findWorkspace(db, id))!.now;

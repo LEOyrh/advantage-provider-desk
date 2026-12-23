@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import * as accounts from "@/server/accounts";
 import type { Result } from "@/server/commands";
-import { accountsOpen, currentAccount, getDesk } from "@/server/desk";
+import { accountsOpen, currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import type { FormState } from "../actions";
 
 /** The forms for accounts. Each one checks the shape of what arrived and hands over. The rules are in accounts.ts. */
@@ -41,7 +41,9 @@ export async function askReset(_: FormState, form: FormData): Promise<FormState>
 }
 
 export async function reset(_: FormState, form: FormData): Promise<FormState> {
-  return submit(form, { token: text, password: text }, accounts.reset);
+  const result = await submit(form, { token: text, password: text }, accounts.reset);
+  if (result.ok) deliverSoon();
+  return result;
 }
 
 /** Without an email, to look around. */

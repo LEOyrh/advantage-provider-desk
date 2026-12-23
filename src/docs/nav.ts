@@ -15,7 +15,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     title: "Start here",
     pages: [
       { path: "index", title: "Introduction", about: "What this is, and the idea everything else follows from" },
-      { path: "tour", title: "Five-minute tour", about: "Seven things to try" },
+      { path: "tour", title: "Five-minute tour", about: "Eight things to try" },
       { path: "setup", title: "Run it yourself", about: "Set up a copy, and what each command does" },
     ],
   },
@@ -35,6 +35,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
     pages: [
       { path: "architecture/overview", title: "System overview", about: "The parts, how they connect, and where the code is" },
       { path: "architecture/accounts", title: "Accounts", about: "Signing up, signing in, and what stops someone else from doing it for you" },
+      { path: "architecture/notifications", title: "Notifications", about: "Who hears about what, and what happens when an email does not arrive" },
       { path: "architecture/request-lifecycle", title: "Life of a change", about: "What happens between a click and a saved change" },
       { path: "architecture/rules-engine", title: "Rules engine", about: "How evidence becomes a status, a finding and a next step" },
       { path: "architecture/reading", title: "Reading documents", about: "What the model is asked, and how its answer is checked" },

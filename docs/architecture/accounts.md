@@ -49,7 +49,7 @@ The code has no way around the sign-in. A back door for demonstrations would be 
 | Wrong guesses in a row | 100, then only a new password helps | NIST's limit |
 | Emails to one person | 3 of a kind in an hour | Nobody can use the site to fill an inbox |
 | Emails asked for from one address | 10 of a kind in a day | One person cannot use up the day for everyone |
-| Emails sent in total | 60 a day, then no new sign-ups. 90, then none at all | The free email plan stops at 100. People with an account can still get in when sign-ups are full |
+| Links and password emails in total | 60 a day, then no new sign-ups. 75, then none at all | The free email plan stops at 100, and [notices have 15 of their own](notifications.md#limits). People with an account can still get in when sign-ups are full |
 | Signed out when idle | 30 minutes after you last opened your account, your application or your desk | Reading the docs or the sample files does not count |
 | Signed out no matter what | 24 hours | |
 | An account nobody confirms | Forgotten after 7 days | |
@@ -79,11 +79,12 @@ The code in a link comes after a `#`. A browser keeps that part to itself, so a 
 
 | Table | What | How long |
 |---|---|---|
-| `account` | Name and email | Until deleted, or 7 days if never confirmed. An account for looking around goes after 24 hours, when someone next signs in, signs up or looks around |
+| `account` | Name and email | Until deleted, or 7 days if never confirmed. An account for looking around goes after 24 hours |
 | `credential` | A slow hash of the password (scrypt) | As long as the account |
-| `account_session` | One row for each place someone is signed in. No address, no browser | Stops working after 30 minutes idle or 24 hours. The row goes when someone next signs in or up |
-| `one_time_code` | Links for a new password, with the code stored as a hash | Works for 60 minutes. The row goes when used, or when someone next signs in or up |
+| `account_session` | One row for each place someone is signed in. No address, no browser | Stops working after 30 minutes idle or 24 hours. The row goes when the next person signs in |
+| `one_time_code` | Links for a new password, with the code stored as a hash | Works for 60 minutes. The row goes when used, or when the next person signs in after that |
 | `account_event` | What happened and when, with marks in place of the email and address | Not decided yet |
+| `outbox` | Which of three emails you were sent, and when. No address, no text | Until the account goes |
 | `application_draft` | Your answers so far, and what the NPI registry said | Until you sign, or the account goes |
 | `signed_application` | What you signed, and the file on your desk | Until the account goes. A real plan has to keep it |
 | `invitation_progress` | If the plan invited you: which part you are at, and the day you moved on | Until the account goes. That you were invited stays |
@@ -100,13 +101,16 @@ Two companies keep copies for a while. [Resend](https://resend.com/pricing) send
 
 This project adds what it lacks or leaves open: the limits, the idle sign-out, the password step on the link, the log, and deleting an account.
 
+It also sends an email whenever a password was changed. If it was not you, that email is how you find out, and it says how to take the account back. [NIST](https://pages.nist.gov/800-63-4/sp800-63b/events/) requires it after a reset. The database writes it together with the new password, and it is [tried 45 times](notifications.md#from-a-change-to-an-inbox).
+
 ## Known limits
 
 - **Someone can make you reset your password.** Ten wrong guesses stop everyone from signing in to your account for a while, you included. A reset gets you back in. When someone has used up your three reset emails for the hour, the links in them still work. The other choice is to let the guessing go on.
-- **Someone with many addresses can use up the day's emails**, or hold up one person's sign-up. A paid email plan and a test for humans would raise the bar.
+- **Someone with two internet addresses can use up the day's links.** One can cause 40 of the 75: ten each of sign-ups, new links, resets, and the emails about a new password. Someone with many can also hold up one person's sign-up. A paid email plan and a test for humans would raise the bar.
 - **Someone with ten internet addresses can use up the day's places for looking around.** Signing up and signing in still work then.
 - **One inbox can have many addresses.** Some services deliver dana+1 and dana+2 to the same person, and here they are two people, each with three emails.
 - **A password is the only step.** A passkey or a code from an app comes next, and staff will always need one.
 - **An email address is not an identity.** An account proves that someone reads an inbox, and one for looking around not even that. A person still compares the photo ID.
+- **Our emails have no reply address.** NIST wants one that says how to reach a person. A plan has a help desk for that. This prototype does not.
 - **The log keeps growing.** How long to keep it is a question for the plan.
 - **The links need JavaScript**, to read the part after the `#`.
