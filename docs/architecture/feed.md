@@ -13,7 +13,7 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | A board suspended or revoked their license | Holds bills from the day we heard of it, at every place that needs a license from that board | Taken out there at once |
 | The board gave it back | Goes on holding them until the file is decided. Then it pays, from the day of the decision | Listed again from that day |
 | Their license ran out | Holds bills from the day after its last day | Taken out |
-| The board shows that it was renewed after all | Pays from the day we saw that. Care in between stays on hold | Listed again |
+| The board shows that it was renewed after all, or two people see that by hand | Pays from the day we saw that. With two people it is the day of the second one. Care in between stays on hold | Listed again |
 | Their name is on an exclusion list, and nobody has compared the numbers | Holds bills from the day this name was first seen. A namesake who was ruled out before does not count | Stays. Most of these matches are someone else |
 | The next answer of the list leaves that name out | Goes on holding them. Somebody still has to say who that was | Stays |
 | It was compared, and it is them | Pays nothing from the first day on the list, which can be years ago | Taken out everywhere |
@@ -27,13 +27,17 @@ To try it, open the demo and choose **Directory and claims** in the bar on top.
 | They come back to that place | Pays there from the first day on the new list, or from the day of a full review that has the place. If the list says that they never left, it pays from the day we hear that. The time in between stays unpaid | Listed there again |
 | A hospital was approved | Pays the hospital, and its doctors who are in the network themselves | All of them are listed there |
 | A hospital lost its place | Out of network, and so are its doctors there | Taken out |
+| The committee takes the hospital back | Pays both again from the day of that decision. The time in between stays unpaid | Listed again |
+| A doctor's review adds a license from another state | Pays them there from the day of that review, at each place that has them on its list | Listed there |
 | Somebody starts next month | Hears of it that day, as soon as somebody opens the desk | Listed at the same moment |
 
 A stop that protects members is immediate, and no one has to sign for it. Ending a provider's place in the network for good takes a decision.
 
 **Proof gets old, and a stop does not.** A look at an exclusion list is good for 30 days, and most others for 120. After that nobody may decide on it, and the app asks again. What it found still stands. Nothing ends because a month went by.
 
-**A source cannot answer for a person.** Whether a name on a list is this doctor, and what an action of a board means, is for somebody to say. So the name and the action stay on the file until somebody has, also when a later answer leaves them out. Once is enough: the same name is not asked about again, unless somebody has confirmed another one since.
+**A source cannot answer for a person.** Whether a name on a list is this doctor, and what an action of a board means, is for somebody to say. So the name and the action stay on the file until somebody has, also when a later answer leaves them out. The hold stays as well, and an answer that is not complete changes nothing. Once is enough: a name that somebody has ruled out holds no money again, unless they were confirmed since.
+
+**Days are kept, and not guessed.** Several organizations can have the same doctor at one place, and each can say something else about the past. The app keeps the days: from when to when each organization had a place in the network, and from when to when each had the doctor on its list. A day counts for a place when both are true. What a doctor says about their own office counts too, until an organization there says that they left. After that it takes an organization in the network, or the doctor's next full review, to bring them back. So a gap stays a gap, whoever lists the doctor later.
 
 **Every stop has a way out.** Someone has a file on which it can end, and can always ask the source again.
 
@@ -42,7 +46,7 @@ A stop that protects members is immediate, and no one has to sign for it. Ending
 | A name that nobody has compared | Somebody compares the numbers and says who it is |
 | Confirmed on a list, on their own file | That file is declined. Once they are off the list they need a new file, and the committee decides on that. Opening it is [not built yet](#what-is-made-up-and-what-is-missing) |
 | Confirmed at a place where they work | A look at the list from a later day that has nothing, or only people with other numbers. Then the committee decides on their own file |
-| A nurse or an assistant, who never has a file of their own | The list was asked on a later day and has nothing under the same name. It is asked every month for each place that lists them |
+| A nurse or an assistant, who never has a file of their own | The first later day on which the list has nothing under the same name. It is asked every month for each place that lists them. If the list has the name again after that, somebody compares it again |
 | A suspended license | The board gives it back, and the committee sees both answers before it decides |
 | A license that ran out | The board shows the renewal, also when the monthly check is the one that hears of it |
 
@@ -107,10 +111,9 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 - **The plan's number is made up** (H9999-001-000), and so is every provider in the file.
 - **Nobody can apply again yet.** After a refusal, or after the end of their place in the network, a provider needs a new file. The rules and the database are ready for it, and there is no button. It comes next.
 - **A confirmed match cannot be taken back.** Somebody who confirmed the wrong person can only decline the file. A real version needs a correction that two people sign.
-- **A group cannot be approved on the file that confirmed one of its nurses**, not even once the nurse is off the exclusion list. The group takes them off its own list for the decision, and puts them back on afterwards.
 - **A wrong list costs days.** If a group leaves somebody out by mistake and puts them back a week later, that week stays unpaid. The app cannot know which of the two lists was wrong. A person has to tell claims.
 - **The letter from the Inspector General is not on the file.** The app goes by the list. If an exclusion is overturned from its first day on, somebody has to tell claims to pay for the time in between.
-- **A nurse who shares a name with somebody on the list** stays held after they come off it themselves, because the list never has nothing under that name. A person has to sort that out outside of the app.
+- **A nurse who was confirmed, and shares the name with somebody else on the list,** stays held after they come off it themselves, because the list never has nothing under that name. A person has to sort that out outside of the app.
 - **A license that runs out after an approval** is noticed by the next monthly check, so up to a month later. The hold then counts from its last day.
 - **The contract is taken as signed.** Approval means that someone is qualified. A plan also needs a contract with them before it pays in-network rates. Here the day of the decision is the first day.
 - **The layout is from a draft.** We read [Medicare's guide of November 2025](https://www.cms.gov/files/document/mpf-ma-provider-directory-technical-guide-11072025-final-draft-pdf.pdf), its test codes of May 2026 and its answers of September 2026. The guide was updated in September 2026, and we have not read that one. Compare them before using this for real.
@@ -125,6 +128,7 @@ They have the layout that plans use for plan year 2027. Medicare's program comes
 |---|---|
 | Who stands where, and what is new | [domain/feed.ts](../../src/domain/feed.ts) |
 | What stops the money, however old the proof is | [domain/stops.ts](../../src/domain/stops.ts) |
+| On which days somebody is at a place | [domain/presence.ts](../../src/domain/presence.ts) |
 | The file for Medicare, and its checks | [domain/directory.ts](../../src/domain/directory.ts) |
 | Saving the news, sending it, trying again | [server/feed.ts](../../src/server/feed.ts) |
 | What a person can put right | [server/feed-commands.ts](../../src/server/feed-commands.ts), [explained](../reference/commands.md#on-the-directory-and-claims) |

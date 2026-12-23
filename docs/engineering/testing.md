@@ -40,7 +40,7 @@ npm test
 | [roster.test.ts](../../tests/roster.test.ts) | Reading a list that a group sent, comparing it, and who may see members |
 | [rosters.test.ts](../../tests/rosters.test.ts) | Taking a list over, people on the exclusion list, and the guards in the database |
 | [feed.test.ts](../../tests/feed.test.ts) | Who can be found and paid, where and since when, and the file for Medicare |
-| [histories.test.ts](../../tests/histories.test.ts) | Every short history of a name on a list, a license, an action of a board and a roster, in every order |
+| [histories.test.ts](../../tests/histories.test.ts) | Every short history of a name on a list, a license, an action of a board, a roster, and two organizations at one place, in every order |
 | [claims.test.ts](../../tests/claims.test.ts) | From a signature to the directory and claims: claims is down, refuses, hears things twice or late, or has something wrong. The public address, too |
 | [problem-pages.test.ts](../../tests/problem-pages.test.ts) | What the Problems page and a failed line show, and to whom |
 | [lessons.test.ts](../../tests/lessons.test.ts) | Teaching the AI: what a note may say, who approves it, and which pages it goes along with |
@@ -61,7 +61,7 @@ npm run break -- ground
 
 The first line breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to go red. Any safeguard whose loss nobody notices is listed at the end, and the script fails.
 
-It runs several copies at once, and each stops at the first red test. There are more than 600 safeguards on the list, so it takes about half an hour on one computer. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
+It runs several copies at once, and each stops at the first red test. There are more than 800 safeguards on the list, so it takes the better part of an hour on one computer. It stops with an error if a safeguard's code has moved, so the list cannot go stale quietly.
 
 > "All of them were caught" says that the listed breaks were noticed. It says nothing about safeguards nobody listed. A separate reviewer once found 17 of those. [That story](agent-log.md#a-third-one-a-separate-reviewer-found-what-85-passing-tests-did-not).
 

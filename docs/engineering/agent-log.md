@@ -149,7 +149,19 @@ The new test plays [every short history](../../tests/histories.test.ts). The lis
 
 Before it was finished it had found two more. Reports from the Data Bank that came in another order were asked about a second time. And a doctor whom somebody had ruled out was held again when the same name came back.
 
-**What we take from it.** A fix is new code, and nobody but its author has read it yet. And when a third reader still finds something, one more test for one more story is not the answer.
+**A fourth reader said no as well.** 1,511 tests passed. Three findings were serious:
+
+- An answer of the list that was not complete ended a hold nobody had looked at.
+- The chair took a doctor out of the network. The app then asked the list about that doctor again, for a hospital that was still applying, and wrote down that the chair had asked. So the chair had "worked on" the hospital's file, and nobody was left who could decide about it.
+- A group said that a doctor had left. A month later a hospital that was not even in the network put the same doctor on its list, and claims would have paid back to 2024.
+
+Two of the three have one cause, and the smaller findings share it. The app worked out the past from what was left today: the newest answer, the lines on a list, the organizations that are in the network now. Whatever had gone in the meantime was gone from the past too.
+
+So the app now keeps the days themselves, in [a module of its own](../../src/domain/presence.ts), and a new test plays them. A group and a hospital list her, or say she left. They have her "for years", lose their place, get one, or are turned down. The plan reviews her. That gives 25,492 histories at two places. For each one the test keeps a calendar of its own, day by day, and compares.
+
+The reader had also found that our own test was wrong. It said that a name somebody had ruled out holds the money again on the next file, because that is what the app did. A test that copies the code agrees with every mistake in it.
+
+**What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. And what a test expects has to come from the rule, never from what the app says.
 
 ## Other mistakes, and what caught them
 
