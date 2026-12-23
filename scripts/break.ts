@@ -707,7 +707,7 @@ const BREAKS: Break[] = [
     ["lose a check by hand when the source stays silent", "return last(sinceItAnswered(checks).filter((c) => c.method === \"by_hand\")) ??", "return"],
     ["forget what a source said when it does not answer the next time", "(said && inTime(said, maxAgeDays, today) ? said : last(checks))", "last(checks)"],
     ["go on with an old answer because the source is silent now", "(said && inTime(said, maxAgeDays, today) ? said : last(checks))", "(said ?? last(checks))"],
-    ["say nothing when the source had said something else before", "for (const earlier of stopsWork(answer.status ?? \"\") ? [] : before) {", "for (const earlier of [] as SourceCheck[]) {"],
+    ["say nothing when the source had said something else before", "for (const earlier of answer.status && stopsWork(answer.status) ? [] : before) {", "for (const earlier of [] as SourceCheck[]) {"],
     ["show a single check by hand once it is old", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null && inTime(check, maxAgeDays, today)"],
     ["hide a check by hand that two people did", "repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "repeat === null"],
     ["let a file be declined over an open question", ": !asked && (barred.length > 0", ": (barred.length > 0"],
