@@ -98,6 +98,46 @@ Approves or declines, and closes the file.
 
 A committee decision also needs at least three votes that match the outcome and a statement about conflicts. An approval needs a review in 12 or 36 months, and is refused when the provider is excluded or a license is not in effect. A decline needs grounds and a second reviewer: another medical director or committee chair who did not work on the file. A missing board certification is not enough on its own under Oklahoma law.
 
+## On a scan
+
+The pages under **Read a scan**. The code is in [scans.ts](../../src/server/scans.ts), and [this is the idea](../architecture/reading.md#scans-and-handwriting). All four are for a coordinator.
+
+### readPage
+
+Has the first AI read a page.
+
+| | |
+|---|---|
+| Writes | A `page_answer` with every word it said, live or recorded |
+| Refused when | It is not one of the sample pages |
+
+### readAgain
+
+Has the second AI read what the text reader could not find.
+
+| | |
+|---|---|
+| Writes | Another `page_answer` |
+| Refused when | Nothing is open, or the second AI has answered already |
+
+### sayWhatItSays
+
+A person settles one value.
+
+| | |
+|---|---|
+| Writes | A `page_answer` with their name. A later one counts instead of an earlier one |
+| Refused when | The text reader found the value. The second AI has not been asked. What they typed is not one value of that kind. The page is in a file |
+
+### fileThePage
+
+Puts the page into the file it belongs to.
+
+| | |
+|---|---|
+| Writes | A `document`, and a `reading` for each value with who read it. It answers the request for that paper, if there is one |
+| Refused when | A value is still open. The page is in the file already. The file is decided |
+
 ## On everyone
 
 ### runMonthly
@@ -122,6 +162,7 @@ It holds every open file until it is done, so nobody can sign a file while a sus
 | `asked_applicant`, `sent` | Requests and answers |
 | `opened_restricted` | Opening a Data Bank result |
 | `decided` | A decision |
+| `page_read`, `page_answered`, `filed` | Reading a scan, settling a value on it, and putting it into a file |
 | `monitored`, `found` | The monthly check, and what it found |
 | `invited` | Inviting a provider, and making a new link |
 | `opened`, `refused`, `acted_as`, `downloaded` | Looking, and not a change. [Only compliance sees these](../architecture/security.md#the-log) |

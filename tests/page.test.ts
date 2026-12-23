@@ -133,7 +133,7 @@ describe("an AI reader", () => {
   const reading = { field: "holder", label: "to Dr.", quote: "Joan", value: "Joan", box: [1, 2, 30, 20] };
   const about = { model: "maker/model", name: "Model", from: "Maker", price: { in: 1, out: 1 } };
   const answers = (content: string, status = 200) => {
-    const sent = vi.fn(async (..._: [string, RequestInit]) => new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 7, completion_tokens: 3 } }), { status }));
+    const sent = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 7, completion_tokens: 3 } }), { status }));
     vi.stubGlobal("fetch", sent);
     return sent;
   };

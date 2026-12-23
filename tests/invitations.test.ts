@@ -10,7 +10,9 @@ import { fillInSample, startInvited } from "@/server/applications";
 import * as commands from "@/server/commands";
 import * as invitations from "@/server/invitations";
 import { MOST_INVITATIONS } from "@/server/invitations";
+import * as scans from "@/server/scans";
 import { LIMITS, createWorkspace } from "@/server/workspace";
+import { COMMANDS } from "./support/commands";
 import { NOW, REAL, here, openForApplicants, person, someone, sql } from "./support/applicants";
 
 /** Finding, inviting and following a provider, against a real database. The NPI registry is stood in for. */
@@ -58,6 +60,8 @@ describe("who may", () => {
   it("keeps whoever recruits away from every file and every decision", async () => {
     const tessa = as("tessa");
     const nothing = {} as never;
+    await scans.readPage(as("nora"), "fax");
+    const { readId } = (await scans.loadPages(here.site.db, ws)).fax;
     const tries: Record<string, () => Promise<unknown>> = {
       runChecks: () => commands.runChecks(tessa, "marsh", null),
       checkByHand: () => commands.checkByHand(tessa, "marsh", "license", nothing),
@@ -69,10 +73,13 @@ describe("who may", () => {
       decide: () => commands.decide(tessa, "fenwick", nothing),
       openRestricted: async () => (await commands.openRestricted(tessa, "fenwick", "data_bank")).result,
       runMonthly: () => commands.runMonthly(tessa),
+      readPage: () => scans.readPage(tessa, "fax"),
+      readAgain: () => scans.readAgain(tessa, readId),
+      sayWhatItSays: () => scans.sayWhatItSays(tessa, readId, "holder", { absent: true }),
+      fileThePage: () => scans.fileThePage(tessa, readId),
     };
     // A new command has to be added here, so nobody forgets to think about this role.
-    const rules = ["canRequest", "isWaiting"];
-    expect(Object.entries(commands).filter(([name, what]) => typeof what === "function" && !rules.includes(name)).map(([name]) => name).sort()).toEqual(Object.keys(tries).sort());
+    expect(Object.keys(tries).sort()).toEqual(COMMANDS);
     const before = await loadAudit(here.site.db, ws);
     for (const [name, attempt] of Object.entries(tries)) expect(await attempt(), name).toEqual({ ok: false, error: "Your role cannot do this." });
     expect(await loadAudit(here.site.db, ws)).toEqual(before);

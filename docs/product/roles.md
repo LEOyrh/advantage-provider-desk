@@ -9,6 +9,7 @@ Six roles. Each sees something else, [hears about something else](../architectur
 | See who looked at what, and download the log | | | | Yes | | |
 | Ask a source, or check by hand | Yes | | | | | |
 | Correct a reading | Yes | | | | | |
+| Have a scan read, settle what is open, and file it | Yes | | | | | |
 | Review a line, settle a problem | Yes | | | | | |
 | Ask the applicant for something | Yes | | | | | |
 | Send a document | | | | | | Yes |

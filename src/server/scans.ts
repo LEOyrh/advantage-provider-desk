@@ -6,7 +6,7 @@ import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { openRequest } from "@/domain/evaluate";
-import { fits, hint, label, valueIn } from "@/domain/fields";
+import { asWritten, fits, label, valueIn } from "@/domain/fields";
 import { findOnPage, standing, textOf, type Box, type Said, type Standing } from "@/domain/page";
 import type { Reading } from "@/domain/types";
 import { readerOf, readersFor, type Step } from "@/extraction/readers";
@@ -46,7 +46,6 @@ export interface Heard {
 export interface ValueState {
   field: string;
   label: string;
-  hint: string;
   standing: Standing;
   first: Said | null;
   second: Said | null;
@@ -111,7 +110,6 @@ function stateOf(answers: Row[], filed: ReadonlySet<string>): PageState | null {
     return {
       field,
       label: label(field),
-      hint: hint(field),
       standing: standing(page, a, b),
       first: a ?? null,
       second: b ?? null,
@@ -239,10 +237,10 @@ export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdi
       } else if ("written" in verdict) {
         const written = noSsn(verdict.written);
         const found = valueIn(field, written);
-        must(found, `That does not look like the ${label(field)}. ${hint(field)}`);
+        must(found, `That does not look like the ${label(field)}. ${asWritten(field)}`);
         answer = { field, value: found, written };
       }
-      must(!scan.belongs || answer.value === null || quoteFor(value, answer.value, answer.written), `The rules cannot use it like this. ${hint(field)}`);
+      must(!scan.belongs || answer.value === null || quoteFor(value, answer.value, answer.written), `The rules cannot use it like this. ${asWritten(field)}`);
       const { title } = scan;
       const said = answer.value;
       await insert(tx, "page_answer", [{ workspace_id: ctx.workspaceId, read_id: readId, scan: state.scan, step: "person", reader: ctx.person.id, how: "person", said: answer, at: ctx.now.toISOString() }]);

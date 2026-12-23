@@ -11,7 +11,7 @@ import { DOC_PAGES, REPOSITORY, docHref } from "@/docs/nav";
 import { rank } from "@/docs/rank";
 import { headingsOf, readDoc, searchIndex, siteLink } from "@/docs/read";
 import { REQUIREMENTS } from "@/domain/policy";
-import * as commands from "@/server/commands";
+import { COMMANDS } from "./support/commands";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8").replace(/\r\n/g, "\n");
@@ -62,9 +62,8 @@ describe("what the pages have to mention", () => {
   const page = (name: string) => written.find((p) => p.path === name)!.source;
 
   it("is every command, by name", () => {
-    const names = Object.entries(commands).filter(([name, value]) => typeof value === "function" && !["canRequest", "isWaiting"].includes(name)).map(([name]) => name);
     const headings = headingsOf(page("reference/commands")).filter((h) => h.level === 3).map((h) => h.text);
-    expect(headings.sort()).toEqual(names.sort());
+    expect(headings.sort()).toEqual(COMMANDS);
   });
 
   it("is every table", () => {

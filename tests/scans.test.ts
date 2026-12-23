@@ -49,8 +49,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   browser.cookies.clear();
   browser.headers = {};
-  vi.stubEnv("ANTHROPIC_API_KEY", "");
-  vi.stubEnv("VERCEL_OIDC_TOKEN", "");
   vi.unstubAllGlobals();
   await db.query("delete from credentialing.model_call");
   await expect(actions.openDemo()).rejects.toThrow("went to /queue");
@@ -192,7 +190,7 @@ describe("a page the text reader cannot follow", () => {
     const { readId } = await page("photo");
     no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { right: "first" }), /second reader first/);
     ok(await scans.readAgain(nora(), readId));
-    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { written: "October 13" }), /does not look like the expiry date/);
+    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { written: "October 13" }), /does not look like the expiry date. Type it as it is on the page, such as October 31, 2027\./);
     no(await scans.sayWhatItSays(nora(), readId, "registration_number", { written: "987-65-4320" }), /Social Security number/);
     no(await scans.sayWhatItSays(nora(), readId, "salary", { absent: true }), /Nobody asked/);
     no(await scans.readAgain(nora(), readId), /no second reader/);
@@ -265,14 +263,14 @@ describe("what it may cost", () => {
 describe("who may, and what stays", () => {
   it("is for a coordinator, and a refusal is in the log for compliance", async () => {
     const readId = await readPhoto();
-    for (const who of ["ruth", "brandt", "osei"]) {
+    for (const who of ["ruth", "brandt", "osei", "tessa", "marsh"]) {
       no(await scans.readPage(as(who), "fax"), /Your role cannot/);
       no(await scans.readAgain(as(who), readId), /Your role cannot/);
       no(await scans.sayWhatItSays(as(who), readId, "registration_number", { right: "first" }), /Your role cannot/);
       no(await scans.fileThePage(as(who), readId), /Your role cannot/);
     }
     const refused = await db.query<{ n: number }>("select count(*)::int as n from credentialing.access_event where workspace_id = $1 and what = 'refused'", [ws]);
-    expect(refused[0].n).toBe(12);
+    expect(refused[0].n).toBe(20);
   });
   it("reads only the pages of the demo", async () => {
     for (const other of ["../../package.json", "fax.jpg", "", "constructor"]) no(await scans.readPage(nora(), other), /no such page/);
@@ -334,7 +332,7 @@ describe("the page itself", () => {
   it("signs in to the second reader with what this request brought, and keeps none of it", async () => {
     await actions.haveRead("photo");
     const { readId } = await page("photo");
-    const sent = vi.fn(async (..._: [string, RequestInit]) => new Response(JSON.stringify({ choices: [{ message: { content: '{"readings": []}' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } })));
+    const sent = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"readings": []}' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } })));
     vi.stubGlobal("fetch", sent);
     browser.headers = { "x-vercel-oidc-token": "short-lived" };
     expect(await actions.askSecondReader("photo", readId)).toMatchObject({ ok: true, page: { second: { how: "live" } } });

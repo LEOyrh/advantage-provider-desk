@@ -1,6 +1,6 @@
 {
   "name": "advantage-provider-desk",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -10,6 +10,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "words": "tsx scripts/words.ts",
+    "record": "tsx scripts/record.ts",
     "extract": "tsx scripts/extract.ts",
     "eval": "tsx scripts/eval.ts",
     "files": "tsx scripts/peek.ts",

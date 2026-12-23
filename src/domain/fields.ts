@@ -21,10 +21,10 @@ const FREE = {
  * quote may hold this one value and no other. `all` finds every one in a text, in the form the rules use.
  */
 const INTRODUCED = {
-  date: { all: (text: string) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on." },
-  yes_no: { all: (text: string) => text.match(/\b(yes|no)\b/gi) ?? [], hint: "Answer yes or no, and copy the whole question with its answer." },
-  money: { all: (text: string) => text.match(/\d+(,\d{3})*/g) ?? [], hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on." },
-  state: { all: (text: string) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on." },
+  date: { all: (text: string) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on.", such: "October 31, 2027" },
+  yes_no: { all: (text: string) => text.match(/\b(yes|no)\b/gi) ?? [], hint: "Answer yes or no, and copy the whole question with its answer.", such: "Yes" },
+  money: { all: (text: string) => text.match(/\d+(,\d{3})*/g) ?? [], hint: "Write it in full, in dollars, such as $500,000, and copy the whole line it is on.", such: "$500,000" },
+  state: { all: (text: string) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on.", such: "OK" },
 };
 
 type Field = { label: string } & ({ format: keyof typeof FREE; about?: undefined } | { format: keyof typeof INTRODUCED; about: RegExp });
@@ -105,6 +105,12 @@ export function answersOn(field: string, text: string): string[] {
 
 /** A date or an amount says nothing without the words in front of it. A name does. */
 export const needsLabel = (field: string) => FIELDS[field]?.about !== undefined;
+
+/** For someone who types what they see on a page. */
+export function asWritten(field: string): string {
+  const known = FIELDS[field];
+  return known?.about ? `Type it as it is on the page, such as ${INTRODUCED[known.format].such}.` : "Type it as it is on the page.";
+}
 
 /** The value in what someone copied from a page, in the form the rules use: "October 31, 2027" is 2027-10-31. */
 export function valueIn(field: string, written: string): string | null {

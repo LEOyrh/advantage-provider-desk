@@ -143,6 +143,8 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `notice` | One thing one person was told, when, and when they opened it. Points to the email that went with it |
 | `audit_event` | Who did what, when and why |
 | `access_event` | Who looked: a file or profile opened, a refusal, acting as someone else, a download of the log |
+| `page_answer` | What one reader said about one [scan](reading.md#scans-and-handwriting): the first AI, the second, or a person. Never edited |
+| `model_call` | One call to an AI, counted before it is made. It stays when the desk goes, without its number |
 | `deployment` | One production release. Belongs to the site, not to a visitor |
 
 ## Accounts

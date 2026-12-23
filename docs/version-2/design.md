@@ -104,6 +104,8 @@ The signer gets a copy. The stored copy cannot be changed. An application has to
 
 ## Reading real documents
 
+> Partly built. **Read a scan** does the reading and the checking [live, on seven pages](../architecture/reading.md#scans-and-handwriting), and adds a second AI. Uploads, the scan for viruses and the black bars are not built.
+
 **Vision model or text recognition? Both, for different jobs.**
 
 ```mermaid
@@ -129,7 +131,7 @@ Turning each page into an image first matters. A PDF can carry hidden text, and 
 
 Text recognition runs on our own server and goes first, so Social Security numbers can be blacked out before the page goes to anyone else. It will miss some on a bad scan, so the form also asks people not to send them.
 
-The model is Claude Haiku 5.5, behind one function, so it can be changed. The demo calls it with a key. A plan would run it [inside its own cloud account](costs.md#where-the-model-runs), without one. [Prices and the alternatives](costs.md).
+The first AI is Claude Haiku 5.5, and the second is [an open model from another company](../decisions.md#13-the-second-reader-is-an-open-model). Each sits behind one function, so it can be changed. The demo calls the first with a key. A plan would run it [inside its own cloud account](costs.md#where-the-model-runs), without one. [Prices and the alternatives](costs.md).
 
 ## Notifications
 

@@ -18,11 +18,13 @@ The model copies values and must quote the words they came from. It cannot set a
 
 **Cost:** people do more reviewing than they would with an "AI recommends approval" button. An auditor will ask who approved a provider and on what evidence, and "the model suggested it" is a poor answer.
 
-### 3. Plain code checks the AI, not a second AI
+### 3. Plain code checks the AI, and two AIs that agree are not proof
 
 A reading counts only if its quote is in the document and the quote shows the value. It also has to be in a form the rules can use: "June 30, 2027" compared as text would never expire. Both are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
 
-**Cost:** it is strict. In the recorded run it refused one correct value out of 182, and a person had to read that one. It also cannot tell whether a name or number was taken from the wrong place on the page. The person who reviews the line is there for that.
+On a scan, a plain text reader stands in for the document's text. What it cannot make out goes to a second AI from another company, and then to a person, even if the two agree. We tried it: on a blurred license [both read the same wrong number](architecture/reading.md#what-two-readers-are-worth).
+
+**Cost:** it is strict. In the recorded run it refused one correct value out of 182, and a person had to read that one. On readable scans a person looked at 13 of 21 values, and the first AI already had 12 of them right. It also cannot tell whether a name or number was taken from the wrong place on the page. The person who reviews the line is there for that.
 
 ### 4. No "review all" button
 
@@ -76,7 +78,13 @@ Each account has one desk, with the plan's made-up staff and only what that pers
 
 **Cost:** nobody at a plan sees all applicants at once. A real version has one desk for the plan, and staff who sign in to it.
 
-### 13. Nothing is made up about a real person
+### 13. The second reader is an open model
+
+NVIDIA publishes Nemotron 3.5 Super VL for anyone to run, so a plan could keep it inside its own systems. It cost about three times as much for each page as Claude Haiku 5.5, so the reason is not the price. It comes from another company, so it is less likely to fail in the same places. On our pages it found a value that Haiku left out.
+
+**Cost:** one more company sees the page. The demo reaches it through Vercel, which passes a page only to a host that agreed not to keep it. For real papers, [who may see them](version-2/costs.md#choosing-a-provider) has to be settled first.
+
+### 14. Nothing is made up about a real person
 
 A number that passes the NPI check digit can belong to somebody. The real registry is asked about it, and the simulated boards and lists are not.
 
@@ -104,8 +112,7 @@ A number that passes the NPI check digit can belong to somebody. The real regist
 | The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
 | Sign-in for staff | You can act as anyone, which shows the roles better. Real use needs it first | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
 | Live source checks, apart from the NPI registry | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
-| Live AI calls on the public site | An open page that spends money on every visit is a bad idea. The recorded output is real, mistakes included | Call the same [extract.ts](../src/extraction/extract.ts) when a document arrives |
-| Uploading and scanning documents | Text samples were enough to test the reading and checking | [Storage, virus scanning, text recognition](version-2/design.md#reading-real-documents), and quotes tied to a spot on the page |
+| Your own document in the live reader | The site is open to everyone, and a real license has a real person on it. The [seven pages](architecture/reading.md#the-pages) are read live | [Uploads](version-2/design.md#reading-real-documents), with a scan for viruses and an account behind each one |
 | Sending letters | The deadlines are tracked, the letters are not sent | Templates approved by Compliance, and certified mail for some of them |
 | Appeals and hearings | They start after a decision and have their own rules | A second kind of file |
 | Delegated credentialing | It is an oversight job more than a file job | Audits of the delegate, in its own section |

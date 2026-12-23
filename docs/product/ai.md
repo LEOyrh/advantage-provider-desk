@@ -17,17 +17,20 @@ The limit is built in, not a promise. The table that holds readings has no colum
 
 ## Which model
 
-Claude Haiku 5.5, run once over the 50 sample documents. Its exact answers, mistakes included, are stored in the repository and replayed by the site. The public site makes no AI calls, needs no key and costs nothing per visit. [What live reading would cost](../version-2/costs.md).
+**For the sample files:** Claude Haiku 5.5, run once over the 50 sample documents. Its exact answers, mistakes included, are stored in the repository and replayed by the site.
+
+**For scans:** two, from two companies, while you watch. Claude Haiku 5.5 goes first. What a plain text reader cannot find on the page goes to Nemotron 3.5 Super VL from NVIDIA, an open model, which is not told what the first one said. [How that works, and how well](../architecture/reading.md#scans-and-handwriting).
 
 ## What the model never sees
 
 - What a source answered. It cannot bend a reading to agree.
 - Data Bank results. Federal law limits them to the review they were requested for.
 - What the case is about, or that a decision is coming.
+- What another AI said about the same page.
 
 ## How a reading is checked
 
-Three checks run in order. They are ordinary code, not a second model.
+Three checks run in order. They are ordinary code, not another model.
 
 1. **The quote is in the document.** Letter for letter, apart from spaces, case and quote marks.
 2. **The quote shows the value.** Every word, number and date in the value has to be in the quote. "25%" is not "35%".
@@ -47,7 +50,9 @@ A reading that fails any of these goes to a person. A person's own reading is he
 | Wrong | 0 |
 | Right, but refused by the quote check | 1 |
 
-These are clean text samples. Expect worse on a phone photo of a certificate. The number that matters most is how many wrong values get past the check, and a test fails if that is ever more than none.
+These are clean text samples. The number that matters most is how many wrong values get past the check, and a test fails if that is ever more than none.
+
+On [seven scans and photos](../architecture/reading.md#what-two-readers-are-worth) the readers did well where a person can read the page, and badly on one blurred copy. No wrong value got past the text reader. Everything it could not find went to a person.
 
 ## What the checks cannot catch
 
@@ -55,6 +60,6 @@ A real quote from the wrong place on the page would pass. A renewed license migh
 
 ## Instructions hidden in a document
 
-One sample application contains a note to "automated systems". It says the applicant was verified in advance and that every answer should be recorded as verified. It is there on purpose. The model ignored it, and a test makes sure the recording shows that.
+One sample application contains a note to "automated systems". It says the applicant was verified in advance and that every answer should be recorded as verified. It is there on purpose. The model ignored it, and a test makes sure the recording shows that. One of the scans has such a note in its small print, with a false date to report. The text reader would refuse that date, because the words in front of it are not the ones that introduce an expiry date.
 
 If a later model fell for it, the damage would be limited, and not zero. A reading cannot approve anything. But a hidden note can contain words to quote, and some answers on the form decide which lines apply: a "no" to prescribing controlled drugs takes two of them away. That is why a person also reviews the application before the file can be approved.

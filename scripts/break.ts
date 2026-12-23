@@ -33,9 +33,57 @@ const BREAKS: Break[] = [
     ["accept yes when the quote says no", "return words(quote).includes(reading.value.toLowerCase())", "return true"],
   ]),
   ...inFile("src/domain/fields.ts", [
-    ["take a yes from the wrong question", "if (!words) return false;", "if (!words) return true;"],
-    ["take a no that answers the next question", "found.size === 1 && found.has(plain(value))", "found.has(plain(value))"],
+    ["take a yes from the wrong question", "return words ? [...new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain))] : [];", "return [...new Set(INTRODUCED[known.format].all(words ? line.slice(words.index + words[0].length) : line).map(plain))];"],
+    ["take a no that answers the next question", "found.length === 1 && found[0] === plain(value)", "found.includes(plain(value))"],
+    ["take what a person typed when it holds two dates", "return found.length === 1 ? (known.format", "return found.length > 0 ? (known.format"],
+    ["take a date with nothing in front of it", "FIELDS[field]?.about !== undefined;", "false;"],
     ["use a reading whose words are not on the page", "reading.grounded && fits(reading.field, reading)", "fits(reading.field, reading)"],
+  ]),
+  ...inFile("src/domain/page.ts", [
+    ["believe an AI about words that are not on the scan", "if (!place) return null;", "if (!place) return [0, 0, 1, 1];"],
+    ["believe an AI whose value on a scan is not what it quotes", "if (!isGrounded(quote, { value, quote }) || ", "if ("],
+    ["take a value from anywhere on the scan", "labels.some((l) => belongTogether(l, v))", "true"],
+    ["take a value on a scan that no words introduce", "if (!label.trim() && needsLabel(field)) return null;", ""],
+    ["take one of two dates on a scan that both say expires", "return others.length === 0 ? place : null;", "return place;"],
+    ["take a value on a scan from far below its words", " && gap <= 2 * (value[3] - value[1])", ""],
+    ["take two AIs that agree on a scan for proof", '? "agree" : "differ"', '? "seen" : "differ"'],
+    ["overlook that two AIs differ on a scan", 'sameValue(first.value, second.value) ? "agree" : "differ"', '"agree"'],
+  ]),
+  ...inFile("src/extraction/scan.ts", [
+    ["let a company that keeps the page read a scan", "providerOptions: { gateway: { zeroDataRetention: true } },", ""],
+    ["take a value from a scan that nobody asked for", "field: z.enum(fields as [string, ...string[]])", "field: z.string()"],
+    ["take the last of two answers about a scan", "said.has(reading.field) || ", ""],
+    ["point at a place that is off the scan", " && right <= width * 1.05 && bottom <= height * 1.05", ""],
+    ["take an error for an answer about a scan", "if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);", ""],
+  ]),
+  ...inFile("src/extraction/readers.ts", [["call the second reader of a scan without a sign-in", 'from: "NVIDIA", price: { in: 0.2, out: 0.5 } }, signIn)', 'from: "NVIDIA", price: { in: 0.2, out: 0.5 } }, signIn ?? "none")']]),
+  ...inFile("src/server/scans.ts", [
+    ["let one desk read scans without end", "n.desk >= READ_LIMITS.perDesk || ", ""],
+    ["let one address read scans without end", "n.address >= READ_LIMITS.perAddressADay || ", ""],
+    ["let everyone together read scans without end", " || n.all >= READ_LIMITS.fromEveryoneADay", ""],
+    ["forget to count a call about a scan", '    await tx.query("insert into credentialing.model_call (workspace_id, opened_from, model) values ($1, $2, $3)", [ws, openedFrom, model]);\n', ""],
+    ["pass a recorded answer about a scan off as live", 'reader: saved.model, how: "recorded"', 'reader: saved.model, how: "live"'],
+    ["keep an answer about a scan that nobody asked for", "answer.said.filter((s) => fields.includes(s.field))", "answer.said"],
+    ["ask the second reader of a scan about everything", 'state.values.filter((v) => v.standing !== "seen").map((v) => v.field);', "state.values.map((v) => v.field);"],
+    ["file a scan that still has something open", 'must(now.next === "file", "Some values still need a person to look at them.");', ""],
+    ["let two AIs that agree settle a value on a scan", 'values.filter((v) => v.standing !== "seen" && !v.person)', 'values.filter((v) => v.standing !== "seen" && v.standing !== "agree" && !v.person)'],
+    ["file one scan twice", 'must(!now.filed, "This page is already in the file.");', ""],
+    ["change an answer about a scan that is in the file", 'must(!state.filed, "This page is already in the file.");', ""],
+    ["file a value from a scan that a person could not find", "if (v.person?.value === null) return [];", 'if (v.person?.value === null) return [{ id: `${document.id}/${v.field}`, documentId: document.id, field: v.field, grounded: true, value: v.first?.value ?? "", quote: "", readBy: "ai", reader }];'],
+    ["say that the AI read what a person read off a scan", 'readBy: "person", reader: v.person!.id', 'readBy: "ai", reader: v.person!.id'],
+    ["let a person overrule the text reader on a scan", 'must(value.standing !== "seen", "The text reader already found this one on the page.");', ""],
+    ["take a Social Security number off a scan", "const written = noSsn(verdict.written);", "const written = verdict.written;"],
+    ["let any role have a scan read", 'onDesk(ctx, "have a page read", COORDINATOR,', 'onDesk(ctx, "have a page read", ["coordinator", "compliance", "medical_director", "committee_chair"],'],
+    ["let any role put a scan into a file", '"put a page into a file", caseId, COORDINATOR,', '"put a page into a file", caseId, ["coordinator", "compliance", "medical_director", "committee_chair"],'],
+    ["show one desk the scans of another", "where workspace_id = $1\n       and ${", "where $1::uuid is not null\n       and ${"],
+  ]),
+  ...inFile("src/app/(desk)/scans/page.tsx", [["offer everyone the button to have a scan read", 'mayRead={person.role === "coordinator"}', "mayRead"]]),
+  ...inFile("src/components/scans.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"It cannot be asked right now, so this is an answer it gave earlier."', '"Live."']]),
+  ...inFile("db/migrations/010_scan.sql", [
+    ["change what a reader said about a scan", "create trigger add_only before update or delete on page_answer for each row execute function add_only();\n", ""],
+    ["empty the list of answers about scans", "create trigger keep_all before truncate on page_answer for each statement execute function keep_history();\n", ""],
+    ["let a reader answer twice about one scan", "create unique index on page_answer (workspace_id, read_id, step) where step <> 'person';\n", ""],
+    ["forget what a desk has spent on scans once it is gone", "workspace_id uuid references workspace on delete set null", "workspace_id uuid references workspace on delete cascade"],
   ]),
   ...inFile("src/domain/ssn.ts", [
     ["store a Social Security number in raised digits", 'text.normalize("NFKC")', "text"],
@@ -621,8 +669,9 @@ const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
-const PARTS = [RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
-const first = (file: string) => (/access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const SCANS = ["page", "scans"];
+const PARTS = [SCANS, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS];
+const first = (file: string) => (/scan|readers|domain\/page/.test(file) ? SCANS : /access|\/log\/|alerts/.test(file) ? LOG : /notice|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /appl|registry|session|dates/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

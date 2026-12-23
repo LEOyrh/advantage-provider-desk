@@ -50,7 +50,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 | Piece | Today | Could become | What changes |
 |---|---|---|---|
 | Who is asking | A menu, in the demo | [Accounts](accounts.md), or the plan's sign-in | [session.ts](../../src/server/session.ts) |
-| Reading | A recorded run | A live call | [extract.ts](../../src/extraction/extract.ts) is already the code that made the recording |
+| Reading | A recorded run for the sample files, [live for scans](reading.md#scans-and-handwriting) | Live for every document, with other models | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
 | A source | Simulated answers | An API, a monthly file, a vendor, or a person | One adapter behind [ask](../../src/sources/index.ts) |
 | Database | Neon | Any hosted Postgres | A connection string |
 

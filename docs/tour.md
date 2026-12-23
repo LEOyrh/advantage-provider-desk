@@ -38,6 +38,12 @@ Choose **Apply to join** on the home page, then **Look around without an account
 
 **As Tessa Boone, provider recruiting.** Choose **Invite a provider** on the home page. Look up a name in the real registry, then invite the made-up doctor and choose **See what they see**. The list shows who has been quiet for a week, and what to offer when you call. Try to open a file: this role cannot.
 
+## 9. Give the AI a hard page
+
+**As Nora Pell.** Choose **Read a scan** in the bar on top. Drag **Drug registration, photographed on a desk** to the reader. Two AIs agree on it, and you still have to look. Settle both values and put the page into Joel Marsh's file.
+
+Then try **The 1945 license, as a bad copy**, and open **See what the page really says**. Both AIs read the same wrong license number.
+
 ## The files
 
 | File | What it tests |

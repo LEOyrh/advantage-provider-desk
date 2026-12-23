@@ -109,6 +109,10 @@ The last column names what was broken on purpose. `npm run break` removes each o
 |---|---|---|---|
 | AI never decides | Our choice. We found no rule about AI in credentialing. NCQA points to the NIST AI framework | It can only return a value with a quote. There is no field for anything else | `use a reading whose words are not on the page` |
 | AI does not make things up unnoticed | Our choice, guided by the same framework | The quote has to be in the document and has to show the value, and no other | `accept a quote that is not in the document`, `accept a date the quote does not show`, `take a no that answers the next question` |
+| Two AIs that agree are not proof | Our choice. [Both misread the same number](../architecture/reading.md#what-two-readers-are-worth) | On a scan, only the text reader can clear a value without a person | `let two AIs that agree settle a value on a scan`, `take two AIs that agree on a scan for proof`, `file a scan that still has something open` |
+| The second look is independent | Our choice | Another company's model, and only the open questions | `ask the second reader of a scan about everything` |
+| A recorded answer never passes for a live one | Our choice | The page and the log both say which it was | `pass a recorded answer about a scan off as live`, `leave out on the page that an answer about a scan is an earlier one` |
+| A company that keeps the page does not get it | Practice. With health data, 45 CFR 164.502(e) asks for a contract first | The gateway may use only hosts that agreed not to keep it | `let a company that keeps the page read a scan` |
 | A person can take over | Our choice, guided by the same framework | They type the value with its quote, and the same checks run. They cannot change what an applicant typed | `take a person's reading without a quote`, `let the plan change an answer the applicant typed` |
 
 ## Accounts
