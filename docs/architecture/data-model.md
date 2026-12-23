@@ -128,9 +128,10 @@ The diagrams show the columns that matter most. The [SQL](../../db/migrations/00
 | `line_review` | A person signed for a line | Carries the fingerprint of what they saw |
 | `resolution` | A person settled a problem | Carries a fingerprint, a reason, and an identity check for name matches. Also which name or action it was, so that nobody is asked about the same one twice |
 | `applicant_request` | One thing asked of the applicant | With a due date |
+| `request_end` | The day a request was over without a paper | Because nothing was wrong on its line any more. It stays over, so a problem that comes later needs a new request with a new date |
 | `escalation` | One question to one colleague | About one line, with a due date |
 | `escalation_reply` | Their answer, or that the question was taken back | One for each question |
-| `decision` | The end of a file | One for each file, with the full evidence and its hash. They are numbered, because a day can have more than one about the same person |
+| `decision` | The end of a file | One for each file, with the full evidence and its hash. They are numbered too, because a day can have more than one about the same person |
 
 No table stores whether a line is checked, reviewed or done while a file is open. [Why](../decisions.md#1-status-is-worked-out-never-stored). The copy of the evidence inside a decision keeps each line's state as it was that day, and `membership` says whether a provider is in the network.
 

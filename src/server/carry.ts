@@ -15,7 +15,7 @@ export const isNewer = (one: CaseFile, than: CaseFile) => one.record.id !== than
 
 /** The last time everything was looked at and approved, and every file that ended with a no after that. A finding of the monthly check is no such look. */
 function sinceLastYes(files: CaseFile[]): { yes: CaseFile | null; nos: CaseFile[] } {
-  const decided = files.filter((file) => file.decision).sort((a, b) => a.decision!.seq! - b.decision!.seq!);
+  const decided = files.filter((file) => file.decision).sort((a, b) => a.decision!.decidedOn.localeCompare(b.decision!.decidedOn) || a.decision!.seq! - b.decision!.seq!);
   const at = decided.findLastIndex(({ record, decision }) => decision!.outcome === "approved" && record.reason !== "monitoring");
   return { yes: decided[at] ?? null, nos: decided.slice(at + 1).filter((file) => file.decision!.outcome === "declined") };
 }

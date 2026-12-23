@@ -69,7 +69,12 @@ describe("the quote check", () => {
     ["2015-01 to 2016-03 at Clinic A", "Clinic A 01/2015 - present, on leave since 03/2016"],
     ["2015-01 to 2016-03 at Clinic 2", "Clinic 24, 01/2015 - 03/2016"],
     ["2015-08 to 2019-03 at Augusta Clinic", "Augusta Clinic, Augusta 2015 to Marion 2019"],
+    ["2024-07 to 2019-10 at Clinic A", "Clinic A 10/2019 - 07/2024"],
     ["in substantial compliance", "The facility was not in substantial compliance."],
+    ["in substantial compliance", "The facility was not found in substantial compliance."],
+    ["in substantial compliance", "The facility was not, on that day,\nin substantial compliance."],
+    ["in substantial compliance", "The facility is no longer in substantial compliance."],
+    ["in substantial compliance", "The facility wasn't in substantial compliance."],
   ])("does not take %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(false));
   it.each([
     ["Victor Stroud, 12.5%", "1. Victor Stroud    12.5 %"],
@@ -94,6 +99,9 @@ describe("the quote check", () => {
     ["2019-10 to 2019-12 at 10/2019", "10/2019 to 12/2019   10/2019"],
     ["2019-10 to 2024-07 at Arrowhead Care, Tulsa", "Oct 2019 to Sept 2019, no: Oct 2019 to Jul 2024\nOct 2019 to Jul 2024   Arrowhead Care - Tulsa"],
     ["in substantial compliance", "The facility was in substantial compliance, and not in 2019."],
+    ["in substantial compliance", "This does not replace the license. The facility was in substantial compliance."],
+    ["Jo Marsh", "License No. 12, Jo Marsh"],
+    ["2019-10 to 2019-10 at Clinic A", "Clinic A 10/2019 - 10/2019"],
   ])("takes %s from: %s", (value, page) => expect(isGrounded(page, { value, quote: page })).toBe(true));
   it.each(["October 31st, 2027", "the 31st of October 2027", "31 October, 2027", "31-Oct-2027", "OCT 31 2027", "Oct. 31 , 2027", "10-31-2027", "10.31.2027", "10 / 31 / 2027", "2027/10/31", "2027.10.31"])("reads the date in: %s", (text) => {
     const page = `Expires ${text}`;

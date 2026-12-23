@@ -8,7 +8,8 @@ alter table credential_case
   add column due_on date,
   add check (due_on is null or reason = 'recredentialing');
 
--- Two decisions about somebody can be on one day, and it matters which one came last.
+-- Two decisions about somebody can be on one day, and it matters which one came last. The day still goes first: the ones
+-- that are here already get their numbers in the order the table has them, and that is not always the order they came in.
 alter table decision add column seq bigint generated always as identity;
 
 alter table decision drop constraint decision_grounds_check;
@@ -17,7 +18,22 @@ alter table decision add constraint decision_grounds_check
 
 -- Somebody can lose their place for not finishing, and only when it is true: it was a full review, its day has come, and
 -- something they had been asked for by a day that has passed never came. The evidence says which line still waits for
--- them, and the papers say whether they answered.
+-- them, and the papers say whether they answered. A request that was over already does not count.
+-- A request is over for good once nothing is wrong on its line any more, or the paper is no longer needed. If something
+-- goes wrong there later, that takes a request of its own, with time to answer it.
+create table request_end (
+  workspace_id uuid not null,
+  request_id   text not null,
+  case_id      text not null,
+  ended_on     date not null,
+  primary key (workspace_id, request_id),
+  foreign key (workspace_id, request_id) references applicant_request on delete cascade,
+  foreign key (workspace_id, case_id) references credential_case on delete cascade
+);
+create trigger add_only before update or delete on request_end for each row execute function add_only();
+create trigger keep_all before truncate on request_end for each statement execute function keep_history();
+create trigger guard_closed before insert on request_end for each row execute function guard_closed();
+
 create function guard_unfinished() returns trigger language plpgsql set search_path = credentialing as $$
 begin
   if not exists (
@@ -26,6 +42,7 @@ begin
     where c.workspace_id = new.workspace_id and c.id = new.case_id and c.due_on <= new.decided_on and r.due_on < new.decided_on
       and line ->> 'state' = 'with_applicant'
       and not exists (select from document d where d.workspace_id = r.workspace_id and d.request_id = r.id)
+      and not exists (select from request_end e where e.workspace_id = r.workspace_id and e.request_id = r.id)
   ) then
     raise exception 'only a full review can be ended for not being finished, after its day and with a request that nobody answered in time' using errcode = 'check_violation';
   end if;

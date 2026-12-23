@@ -371,6 +371,12 @@ describe("one that nobody finishes", () => {
     await expect(write(GRACE, LATE)).rejects.toThrow(/only a full review/);
   });
 
+  it("is not a reason when the request was over already, whatever the app says", async () => {
+    const [{ id }] = (await load(GRACE)).requests;
+    await here.site.db.query("insert into credentialing.request_end (workspace_id, request_id, case_id, ended_on) values ($1, $2, $3, '2027-02-01')", [ws, id, GRACE]);
+    await expect(write(GRACE, LATE)).rejects.toThrow(/only a full review/);
+  });
+
   it("is not a reason on a first application, whatever the app says", async () => {
     no(await decide("osei", "tillery", END), /./);
     await expect(write("tillery", LATE)).rejects.toThrow(/only a full review/);

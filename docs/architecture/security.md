@@ -58,7 +58,7 @@ What could go wrong, what stops it, and what is not protected yet.
 
 **Pages for the AI.** Only [seven sample pages](reading.md#the-pages) can be read. The browser sends the name of a page and never a picture. So the only words of a visitor that can go to an AI are the name and the places on a made-up paper. The second AI is reached through Vercel, which is told to use only a host that [does not keep the page](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr). There is no key for it to leak: Vercel gives each request a sign-in that runs out after a few hours.
 
-**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The log of sign-ins and the count of AI calls keep such a hash too, and those stay. The same address gives a different hash the next day.
+**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo copy, which goes away with the copy. The log of sign-ins and the count of AI calls keep such a hash too, and those stay. The same address gives a different hash the next day, so around midnight UTC one address can use up two days' share of fresh copies.
 
 ## Where each rule is enforced
 

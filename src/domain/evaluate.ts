@@ -590,9 +590,20 @@ export const isAwaited = ({ findings }: Pick<Line, "findings">) => findings.some
 export const awaited = (file: CaseFile, { lines }: Pick<Evaluation, "lines">): ApplicantRequest[] =>
   file.requests.filter((r) => openRequest(file, r.requirementId, r.target)?.id === r.id && lines.some((line) => line.requirement.id === r.requirementId && line.target === r.target && isAwaited(line)));
 
-/** A request the applicant has not answered yet. */
-export const openRequest = (file: CaseFile, requirementId: string, target: string | null) =>
-  last(file.requests.filter((r) => r.requirementId === requirementId && r.target === target && !file.documents.some((d) => d.requestId === r.id)));
+/** The requests that are over now, and that nobody has written an end to yet. */
+export const overNow = (file: CaseFile, state: Pick<Evaluation, "lines">): ApplicantRequest[] => {
+  const still = awaited(file, state);
+  return file.requests.filter((r) => openRequest(file, r.requirementId, r.target)?.id === r.id && !still.includes(r));
+};
+
+/** A request the applicant has not answered yet, and that was not over at any time since. */
+export const openRequest = (file: CaseFile, requirementId: string, target: string | null) => last(unanswered(file, requirementId, target).filter((r) => !r.endedOn));
+
+const unanswered = (file: CaseFile, requirementId: string, target: string | null) =>
+  file.requests.filter((r) => r.requirementId === requirementId && r.target === target && !file.documents.some((d) => d.requestId === r.id));
+
+/** What a paper that comes in now is an answer to. Somebody can still have the page open when a colleague settles the question without them. */
+export const requestFor = (file: CaseFile, requirementId: string, target: string | null) => openRequest(file, requirementId, target) ?? last(unanswered(file, requirementId, target));
 
 function stateOf(line: Line, asked: boolean): LineState {
   const own = stateWithoutColleague(line, asked);

@@ -146,7 +146,9 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       only,
     ),
     db.query<ApplicantRequest & { caseId: string }>(
-      `select case_id as "caseId", id, requirement_id as "requirementId", target, message, sent_by as "sentBy", sent_on::text as "sentOn", due_on::text as "dueOn" from ${S}.applicant_request ${where} order by seq`,
+      `select case_id as "caseId", id, requirement_id as "requirementId", target, message, sent_by as "sentBy", sent_on::text as "sentOn", due_on::text as "dueOn",
+              (select e.ended_on::text from ${S}.request_end e where e.workspace_id = r.workspace_id and e.request_id = r.id) as "endedOn"
+       from ${S}.applicant_request r ${where} order by seq`,
       only,
     ),
     db.query<Escalation & { caseId: string }>(

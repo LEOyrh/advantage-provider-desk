@@ -270,6 +270,8 @@ export interface ApplicantRequest {
   sentBy: string;
   sentOn: string;
   dueOn: string;
+  /** The day nothing was wrong on its line any more. It stays over, whatever goes wrong there later. */
+  endedOn?: string | null;
 }
 
 /** A question about one line, for one colleague. */

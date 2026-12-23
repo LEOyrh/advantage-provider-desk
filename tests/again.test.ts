@@ -418,6 +418,8 @@ describe("what was wrong on the file before", () => {
     const yes = { ...files[0], decision: { ...files[0].decision!, outcome: "approved" as const, seq: 1_000_000 } };
     expect(stillWrong([...files, yes], "x")).toEqual([]);
     expect(stillWrong([...files, { ...yes, decision: { ...yes.decision, seq: 0 } }], "x").length).toBe(copies.length);
+    // One from before they had numbers can have any. Then the day says which one came last.
+    expect(stillWrong([...files, { ...yes, decision: { ...yes.decision, seq: 0, decidedOn: "2027-06-01" } }], "x")).toEqual([]);
   });
 
   it("does not count a day on which nobody answered", async () => {

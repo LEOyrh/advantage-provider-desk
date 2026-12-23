@@ -6,7 +6,7 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, openRequest, ownership, peopleWhoWorkedOn, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, openRequest, ownership, peopleWhoWorkedOn, requestFor, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest, hasToStayOut } from "@/domain/remedy";
@@ -423,7 +423,7 @@ export const takeBackQuestion = (ctx: Context, caseId: string, escalationId: str
 export const sendDocument = (ctx: Context, caseId: string, requirementId: string, target: string | null) =>
   onFile(ctx, "send a document", caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
     openFile(file);
-    const request = openRequest(file, requirementId, target);
+    const request = requestFor(file, requirementId, target);
     must(request, "Nobody is waiting for this.");
     const held = CASES.find((c) => c.id === caseId)?.held.find((h) => h.requirementId === requirementId && h.target === target);
     must(held, "There is no sample document for this one.");

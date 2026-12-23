@@ -26,6 +26,8 @@ const apart = (text: string) => text.replace(/(\/\d{4})-(?=\d{1,2}\/(?:\d{1,2}\/
 /** Words our own formats add between values. */
 const JOINERS = new Set(["at", "to"]);
 const YES_NO = /^(yes|no)$/i;
+/** "No longer", and "wasn't" without its last letter. Not a plain "no", which is short for number on many papers. */
+const DENIED = new Set(["not", "never", "neither", "nor", "longer", "cannot", "isn", "wasn", "aren", "weren"]);
 /** A month from 01 to 12, and no digit next to it, so the years 2019-2021 are two numbers and not a date. */
 const DATE = /(?<!\d)\d{4}-(?:0[1-9]|1[0-2])(?:-\d{2})?(?!\d)/g;
 
@@ -83,6 +85,8 @@ function isOwner(quote: string, value: string): boolean {
 const JOB = /^(\d{4}-\d{2}) to (\d{4}-\d{2}|present) at ([^]+)$/i;
 /** A job: the place on one line with its own dates, and no other date that could be from another job. */
 function isJob(quote: string, from: string, to: string, place: string): boolean {
+  // The right two dates, and the wrong way around.
+  if (/^\d/.test(to) && from > to) return false;
   const wanted = [...new Set([from, to.toLowerCase()])].sort().join();
   return quote.split("\n").some((line) => {
     if (around(words(place), line).length === 0) return false;
@@ -114,10 +118,10 @@ export function isGrounded(document: string, reading: { value: string; quote: st
   if (job) return isJob(reading.quote, job[1], job[2], job[3]);
   if (OWNER.test(reading.value)) return isOwner(reading.quote, reading.value);
 
-  // "Not in substantial compliance" does not say that it is.
-  const all = words(reading.quote);
-  const places = placesOf(words(reading.value), all);
-  if (places.length > 0 && places.every((at) => ["not", "never"].includes(all[at - 1]))) return false;
+  // "Not found in substantial compliance" does not say that it is. Only what comes before it in the same sentence counts.
+  const all = reading.quote.split(/[.;:](?=\s)/).flatMap((sentence, i) => words(sentence).map((word) => ({ word, i })));
+  const places = placesOf(words(reading.value), all.map(({ word }) => word));
+  if (places.length > 0 && places.every((at) => all.slice(0, at).some(({ word, i }) => i === all[at].i && DENIED.has(word)))) return false;
 
   const [value, said] = [apart(reading.value), apart(reading.quote)];
   const stated = datesIn(said);
