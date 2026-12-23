@@ -1,38 +1,18 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import { loadFiles, loadPeople } from "@/db/load";
 import { dayIn } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
-import { ASKS, EMAILED, newsOn, remindersOn, type Moment, type Notice, type NoticeKind } from "@/domain/notices";
+import { newsOn, remindersOn, type Moment, type NoticeKind } from "@/domain/notices";
 import { LIMITS } from "./accounts";
 import type { Context } from "./commands";
 import { TRIALS, letter, type Email } from "./email";
-import { giveUpOn, heldBack, holdOwner, nextMail, noteMailFailed, noteMailSent, OUTBOX, queueMail } from "./outbox";
+import { bringUpToDate } from "./feed";
+import { giveUpOn, heldBack, holdOwner, nextMail, noteMailFailed, noteMailSent, OUTBOX } from "./outbox";
+import { tell } from "./tell";
 import { deskClock } from "./workspace";
 
 /** Tells people, keeps what they were told, and sends the emails that go with it. Who hears what is in domain/notices.ts. */
-
-/** Part of the change it is about: call it inside the same transaction. */
-export async function tell(tx: Db, ws: string, notices: Notice[], now: Date): Promise<void> {
-  if (notices.length === 0) return;
-  const told = await tx.query<{ id: string; kind: NoticeKind; accountId: string | null }>(
-    `with new as (
-       insert into credentialing.notice (workspace_id, id, person_id, kind, case_id, about, says, at)
-       select $1::uuid, n.id, n."to", n.kind, n."caseId", n.about, n.says, $3::timestamptz
-       from jsonb_to_recordset($2::text::jsonb) n(id uuid, "to" text, kind text, "caseId" text, about text, says text)
-       on conflict (workspace_id, person_id, kind, about) do nothing returning id, kind, person_id
-     )
-     select new.id, new.kind, case when p.role = 'applicant' then w.account_id end as "accountId"
-     from new join credentialing.person p on p.workspace_id = $1 and p.id = new.person_id join credentialing.workspace w on w.id = $1`,
-    [ws, JSON.stringify(notices.map((n) => ({ ...n, id: randomUUID() }))), now.toISOString()],
-  );
-  // Only an applicant with an account has an inbox here. The staff are made up.
-  const mailed = told.filter((n) => EMAILED[n.kind] && n.accountId !== null);
-  if (mailed.length === 0) return;
-  const outboxId = await queueMail(tx, mailed[0].accountId!, mailed.some((n) => ASKS.includes(n.kind)) ? "asks" : "news");
-  if (outboxId) await tx.query("update credentialing.notice set outbox_id = $3 where workspace_id = $1 and id = any($2::uuid[])", [ws, mailed.map((n) => n.id), outboxId]);
-}
 
 /** Looks at a file after a change and tells whoever has to know. `before` is null when the file has just come in. */
 export async function tellNews(tx: Db, ws: string, caseId: string, before: Moment | null, now: Date): Promise<void> {
@@ -56,6 +36,8 @@ export async function remind(db: Db, ws: string, now: Date): Promise<void> {
     if (mine.length === 0) return;
     const [files, people] = await Promise.all([loadFiles(tx, ws), loadPeople(tx, ws)]);
     await tell(tx, ws, files.flatMap((file) => remindersOn({ file, state: evaluate(file, today) }, today, people)), now);
+    // Some things change with the date alone: a license runs out, or somebody starts at another place.
+    await bringUpToDate(tx, ws, now);
   });
 }
 

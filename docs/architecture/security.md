@@ -41,6 +41,8 @@ What could go wrong, what stops it, and what is not protected yet.
 | A form is tampered with | Every field is checked for type, length and allowed values |
 | Harmful text in a document or a note | React escapes all of it. The content policy blocks scripts from other sites |
 | Someone keeps the real registry busy, or fills the database | 60 questions and 2,000 changes for each desk |
+| The [public directory](feed.md#the-public-directory) gives away too much | It is made from its own list of values: no reason for a hold, no date of birth, no one who applied. The desk of someone who signed up has none |
+| A member reaches a doctor who may not see them | The directory changes in the same transaction as the finding, and the database refuses to end a place in the network in silence |
 | Someone opens hundreds of demo copies | Limits for each address, each minute, and in total. Starting over counts too. One in use is never taken away, so with 400 in use nobody new gets in |
 | Someone copies the national registry through this site | 60 questions for each demo copy, starting over included, and 20 people for each |
 
@@ -79,6 +81,8 @@ What could go wrong, what stops it, and what is not protected yet.
 | A person signs only what was on their page | Yes, by fingerprint | |
 | Nobody decides a file they worked on | Yes | Trigger |
 | A decline needs grounds, a vote and a second reviewer | Yes | Constraint and trigger |
+| Claims and the directory hear of every change | Yes, or the change fails | Trigger, when someone's place in the network ends |
+| What claims was told is never edited | No code does it | Trigger |
 | Evidence is never edited or deleted | No code does it, except to throw away a whole demo copy | Trigger |
 | A decided file is closed | Yes | Trigger |
 | What someone signed is never edited | No code does it | Trigger |

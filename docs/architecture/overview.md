@@ -5,7 +5,7 @@ One Next.js app and one Postgres database. In the middle is an ordinary function
 ## The parts
 
 ```mermaid
-%% Changes from the browser, readings from the model and answers from sources all pass through commands into Postgres. Evaluate reads the evidence and the policy, and the pages show what it says.
+%% Changes from the browser, readings from the model and answers from sources all pass through commands into Postgres. Evaluate reads the evidence and the policy. The pages show what it says, and the directory and claims are told what follows from it.
 flowchart TB
   B[Browser] --> A[Server actions<br/>check the form]
   M[AI model] --> G[Quote check]
@@ -17,6 +17,7 @@ flowchart TB
   D --> E[evaluate<br/>evidence in, status out]
   Y[Policy<br/>rules as data] --> E
   E --> P[Pages]
+  E --> F[Directory and claims]
 ```
 
 Everything above the database adds evidence. Everything below it reads. Commands also run `evaluate` before each change, so they act on the file as it is and not as the page showed it.
@@ -33,6 +34,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 | Policy | What the plan requires, with the regulation behind each rule | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Is the value really in the document? | [ground.ts](../../src/domain/ground.ts) |
 | Sources | One function that asks the outside world. Simulated here, apart from [the NPI registry](../../src/sources/registry.ts) | [sources](../../src/sources/index.ts) |
+| Directory and claims | What follows from a decision, sent until there is a receipt | [feed.ts](../../src/domain/feed.ts), [explained](feed.md) |
 | Database | Keeps evidence, and refuses changes that break a rule | [001_init.sql](../../db/migrations/001_init.sql) |
 
 ## Four properties the design protects
@@ -52,6 +54,7 @@ Everything above the database adds evidence. Everything below it reads. Commands
 | Who is asking | A menu, in the demo | [Accounts](accounts.md), or the plan's sign-in | [session.ts](../../src/server/session.ts) |
 | Reading | A recorded run for the sample files, [live for scans](reading.md#scans-and-handwriting) | Live for every document, with other models | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
 | A source | Simulated answers | An API, a monthly file, a vendor, or a person | One adapter behind [ask](../../src/sources/index.ts) |
+| Claims | A stand-in with tables of its own | The plan's claims system | [claims.ts](../../src/payer/claims.ts) |
 | Database | Neon | Any hosted Postgres | A connection string |
 
 A vendor, an API and a person on the phone all produce the same kind of record: who was asked, what they said, when, and how. The plan can move from one to another without touching the rules or the screens.
@@ -67,10 +70,10 @@ flowchart LR
   F --> N[(Neon Postgres<br/>same region)]
 ```
 
-Vercel can also call the app once an hour, for [deadlines and emails that wait](notifications.md#deadlines-and-silence). On the demo that is off.
+Vercel can also call the app once an hour, for [deadlines](notifications.md#deadlines-and-silence), and for emails and messages to claims that wait. On the demo that is off.
 
 These docs are built ahead of time, so they load even if the database is down. The one exception is [Deployments](/docs/deployments), which reads the database and says so if it cannot.
 
 ## Size
 
-The rules, commands and pages are small on purpose. One person can read them in an afternoon. There is no workflow engine and no second service, and the only queue is a table of emails. [The decision to leave the rest out](../decisions.md#10-one-nextjs-app-and-one-postgres) names what it costs.
+The rules, commands and pages are small on purpose. One person can read them in an afternoon. There is no workflow engine and no second service, and the only queues are two tables: emails, and what claims has to hear. [The decision to leave the rest out](../decisions.md#10-one-nextjs-app-and-one-postgres) names what it costs.

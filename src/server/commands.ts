@@ -20,6 +20,7 @@ import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/bu
 import { CASES } from "@/seed/world";
 import { askRegistry, type RegistryReply } from "@/sources/registry";
 import { noteLook } from "./access";
+import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
 import { tellNews } from "./notices";
 import { holdFiles, holdOwner } from "./outbox";
@@ -131,6 +132,8 @@ export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[
       });
       if (logged === 0) throw new Error("A change was made without a log line.");
       await tellNews(tx, ws, caseId, { file, state }, ctx.now);
+      // On every file. One about a hospital that is still applying can say something about a doctor who is in the network.
+      await bringUpToDate(tx, ws, ctx.now, caseId);
       return message;
     });
   });
@@ -316,6 +319,8 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
     must(finding.settledBy.includes(input.outcome), "This problem cannot be settled that way.");
     const line = lineOf(state, finding.lineId);
     must(!line.escalation, "A colleague was asked about this line. Wait for the answer, or take the question back.");
+    // What was compared up to that day does not count any more, so nobody should do it for nothing.
+    must(!(input.outcome === "not_the_same_person" && line.elsewhere && today <= line.elsewhere.on), "Somebody confirmed on another file today that it is them. Ask the list again tomorrow, and compare then.");
     const reason = safeText(input.reason, 15, "The reason");
     const identityCheck = finding.kind === "possible_match" ? safeText(input.identityCheck, 10, "How you compared the number") : null;
     await insert(tx, "resolution", [
@@ -323,6 +328,7 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
         id: randomUUID(),
         findingId: finding.id,
         fingerprint: finding.fingerprint,
+        sameAs: finding.sameAs,
         outcome: input.outcome,
         reason,
         identityCheck,
@@ -331,7 +337,8 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
       }),
     ]);
     await log("settled", `"${finding.title}": ${SETTLED_AS[input.outcome]}.${line.requirement.restricted ? "" : ` ${reason}`}`, { finding: finding.id, outcome: input.outcome, evidence: finding.detail, identityCheck });
-    if (input.outcome === "same_person" && file.record.subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, file.record.subject.npi);
+    const them = file.record.subject.kind === "practitioner" ? file.record.subject.npi : line.requirement.per === "staff" && line.target;
+    if (input.outcome === "same_person" && them) await screenWhereTheyWork(tx, ctx, them);
     return "Settled, with your name and reason on it.";
   }, "all");
 
@@ -481,7 +488,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
       await tx.query(
         `insert into credentialing.membership as m (workspace_id, provider_id, status, since, next_review_on) values ($1, $2, 'active', $3::date, $4::date)
          on conflict (workspace_id, provider_id) do update
-           set status = 'active', ended_on = null, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
+           set status = 'active', ended_on = null, since = case when m.status = 'ended' then excluded.since else m.since end, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
         [ws, providerId, today, addMonths(today, input.reviewInMonths!), why === "monitoring"],
       );
       // Owners the form added were checked with the rest. From now on they are in the profile, and in the monthly check.
@@ -509,10 +516,11 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
   let answer: SourceAnswer | null = null;
   const result = await onFile(ctx, "open a Data Bank result", caseId, REVIEWERS, async ({ state, log }) => {
     const line = lineOf(state, lineId);
-    const { check } = line;
-    must(check?.answer, "There is no result to open.");
+    const { check, said } = line;
+    must(check, "There is no result to open.");
+    must(said, "There is no result to open.");
     must(line.requirement.restricted, "This result is already on the page.");
-    answer = check.answer;
+    answer = said;
     await log("opened_restricted", `Opened the ${SOURCE_NAMES[check.source]} result.`, { check: check.id });
     return "Opened. This was logged.";
   });
@@ -539,7 +547,7 @@ export const runMonthly = (ctx: Context) =>
         const subject = subjects.get(member.providerId)!;
         const theirs = files.filter((f) => f.record.subject.id === subject.id);
         const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1) ?? null;
-        results.push(await takeIn(tx, ctx, { subject, theirs, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "the monthly check" }));
+        results.push(await takeIn(tx, ctx, { subject, files, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "the monthly check" }));
       }
 
       const questions = results.reduce((sum, r) => sum + r.asked, 0);
@@ -547,6 +555,7 @@ export const runMonthly = (ctx: Context) =>
       await insert(tx, "monitoring_run", [{ workspace_id: ws, id: randomUUID(), ran_on: today, ran_by: ctx.person.id, providers: results.length, questions, results }]);
       const summary = `Asked ${questions} questions about ${results.length} providers. ${flagged === 0 ? "Nothing new." : `${flagged} ${flagged === 1 ? "needs" : "need"} a look.`}`;
       await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action: "monitored", caseId: null, summary })]);
+      await bringUpToDate(tx, ws, ctx.now);
       return summary;
     });
   });

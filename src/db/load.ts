@@ -16,6 +16,7 @@ import type {
   Staff,
   Subject,
 } from "@/domain/types";
+import type { Entry, Listing, Place } from "@/domain/feed";
 import type { RosterLine, StaffAnswer } from "@/domain/roster";
 import type { Db } from "./client";
 
@@ -39,8 +40,19 @@ export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
 export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subject>> {
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
-      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType"
-       from ${S}.provider where workspace_id = $1`,
+      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType",
+              (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on, 'over', w.over_on) order by w.line) from ${S}.confirmed_about($1, npi) w) as confirmed,
+              case when kind = 'practitioner' then (
+                select jsonb_agg(jsonb_build_object('place', o.name, 'on', s.checked_on, 'answer', s.answer, 'ruledOut', (
+                  select coalesce(jsonb_agg(jsonb_build_object('sameAs', r.same_as, 'on', r.resolved_on) order by r.seq), '[]') from ${S}.resolution r
+                    join ${S}.credential_case f on f.workspace_id = $1 and f.id = r.case_id
+                  where r.workspace_id = $1 and r.outcome = 'not_the_same_person' and r.same_as is not null
+                    and (f.id = c.id and starts_with(r.finding_id, 'staff_exclusion:' || p.npi || '/') or f.provider_id = p.id and starts_with(r.finding_id, 'exclusion/'))
+                )) order by s.seq)
+                from ${S}.source_check s join ${S}.credential_case c on c.workspace_id = $1 and c.id = s.case_id join ${S}.provider o on o.workspace_id = $1 and o.id = c.provider_id
+                where s.workspace_id = $1 and s.requirement_id = 'staff_exclusion' and s.target = p.npi and s.answer -> 'found' = 'true'
+              ) end as "namedAtWork"
+       from ${S}.provider p where workspace_id = $1`,
       [ws],
     ),
     db.query<Location & { providerId: string }>(
@@ -57,6 +69,8 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
       `select r.organization_id as "providerId", r.npi as id, (array_agg(r.name order by r.seq desc))[1] as name,
               case when bool_or(r.ended_on is null) then null else (max(r.ended_on) filter (where r.ended_why = 'left'))::text end as "leftOn",
               ${S}.excluded_person($1, r.npi) as excluded,
+              (select w.confirmed_on::text from ${S}.confirmed_about($1, r.npi) w where w.line = 'exclusion') as "confirmedOn",
+              (select w.over_on::text from ${S}.confirmed_about($1, r.npi) w where w.line = 'exclusion') as "clearedOn",
               not ${S}.excluded_person($1, r.npi) and exists (
                 select from ${S}.provider p join ${S}.membership m on m.workspace_id = p.workspace_id and m.provider_id = p.id
                 where p.workspace_id = $1 and p.npi = r.npi and p.kind = 'practitioner' and m.status = 'active') as own
@@ -71,10 +85,11 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
     providers.map((p) => {
       const { id, kind, name, npi } = p as Record<string, string>;
       const places = at.get(id) ?? [];
+      const { confirmed, namedAtWork } = p as Record<string, object | null>;
       const subject =
         kind === "practitioner"
-          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places }
-          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [] };
+          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }), ...(namedAtWork && { namedAtWork }) }
+          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
       return [id, subject as Subject];
     }),
   );
@@ -84,7 +99,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
 export const loadRoster = (db: Db, ws: string, organizationId: string | null = null): Promise<RosterLine[]> =>
   db.query<RosterLine>(
     `select id, organization_id as "organizationId", npi, name, profession, location_id as "locationId", works_as as "worksAs", listed,
-            started_on::text as "startedOn", ended_on::text as "endedOn", ended_why as "endedWhy"
+            started_on::text as "startedOn", added_on::text as "addedOn", ended_on::text as "endedOn", ended_why as "endedWhy"
      from ${S}.roster_line where workspace_id = $1 and ($2::text is null or organization_id = $2::text) order by seq`,
     [ws, organizationId],
   );
@@ -126,7 +141,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       only,
     ),
     db.query<Resolution & { caseId: string }>(
-      `select case_id as "caseId", id, finding_id as "findingId", fingerprint, outcome, reason, identity_check as "identityCheck", resolved_by as "resolvedBy", resolved_on::text as "resolvedOn"
+      `select case_id as "caseId", id, finding_id as "findingId", fingerprint, same_as as "sameAs", outcome, reason, identity_check as "identityCheck", resolved_by as "resolvedBy", resolved_on::text as "resolvedOn"
        from ${S}.resolution ${where} order by seq`,
       only,
     ),
@@ -192,6 +207,54 @@ export async function loadMemberships(db: Db, ws: string): Promise<Membership[]>
     [ws],
   );
 }
+
+/** Every place on this desk, with an empty street, ZIP code and phone number where nobody has written them down. */
+export async function loadPlaces(db: Db, ws: string): Promise<Map<string, Place>> {
+  const places = await db.query<Place>(
+    `select l.id, l.name, l.city, l.state, coalesce(c.street, '') as street, coalesce(c.zip, '') as zip, coalesce(c.phone, '') as phone
+     from ${S}.location l left join ${S}.place_contact c on c.workspace_id = l.workspace_id and c.location_id = l.id where l.workspace_id = $1 order by l.name`,
+    [ws],
+  );
+  return new Map(places.map((place) => [place.id, place]));
+}
+
+export async function loadListings(db: Db, ws: string): Promise<Map<string, Listing>> {
+  const listings = await db.query<Listing & { id: string }>(`select provider_id as id, accepting, languages, sex from ${S}.listing where workspace_id = $1`, [ws]);
+  return new Map(listings.map(({ id, ...listing }) => [id, listing]));
+}
+
+/** One thing that the directory and claims were told. */
+export interface Change {
+  id: string;
+  /** Later changes have higher numbers. */
+  seq: number;
+  entry: Entry;
+  caseId: string | null;
+  madeOn: string;
+  claims: "not_needed" | "waiting" | "taken" | "refused" | "replaced";
+  tries: number;
+  /** What claims said when it did not take it. */
+  answer: string | null;
+  receipt: string | null;
+}
+const CHANGE = `id, seq::int as seq, entry, case_id as "caseId", made_on::text as "madeOn", claims, tries, answer, receipt`;
+
+export interface LastChange extends Change {
+  /** The last day on which members could see a difference in this provider, at any place. Null if they never saw them. */
+  shownOn: string | null;
+}
+
+/** The last one for each provider at each place. That is what both systems go by. */
+export const loadLastChanges = (db: Db, ws: string): Promise<LastChange[]> =>
+  db.query<LastChange>(
+    `select distinct on (npi, location_id) ${CHANGE}, (max(made_on) filter (where for_members) over (partition by npi))::text as "shownOn"
+     from ${S}.network_change where workspace_id = $1 order by npi, location_id, seq desc`,
+    [ws],
+  );
+
+/** Newest first, of the whole desk or because of one file. */
+export const loadChanges = (db: Db, ws: string, limit: number, caseId: string | null = null): Promise<Change[]> =>
+  db.query<Change>(`select ${CHANGE} from ${S}.network_change where workspace_id = $1 and ($3::text is null or case_id = $3::text) order by seq desc limit $2`, [ws, limit, caseId]);
 
 export interface MonitoringResult {
   providerId: string;

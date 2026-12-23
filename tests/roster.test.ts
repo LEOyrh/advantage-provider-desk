@@ -7,9 +7,11 @@ import { monthlyQuestions } from "@/domain/monitor";
 import { MEDICAL_GROUP, REQUIREMENTS, isFor } from "@/domain/policy";
 import { colleagues, needsOwnReview, type Around, type Held, type Known, type RosterLine } from "@/domain/roster";
 import { CAN_BE_SUPERVISED, MOST_ROWS, compareRoster, contradictions, markOf, readRoster, sumUp, type ListOf, type Row } from "@/domain/roster-list";
-import type { Organization, SourceCheck, Staff } from "@/domain/types";
+import type { CaseFile, Organization, Outcome, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { COTTONWOOD, DEMO_DATE, PERSIMMON, ROSTERS, SAMPLE_LIST } from "@/seed/world";
+import { knownBy } from "@/server/colleagues";
+import { doctor, file as fileOf, member } from "./support/world";
 
 /** Reading a list, comparing it, and what the rules make of the people on it. No database. */
 
@@ -161,11 +163,27 @@ describe("reading a list", () => {
 
 const line = (change: Partial<RosterLine> = {}): RosterLine => ({
   id: `${change.npi ?? "1990000805"}-${change.locationId ?? "riverside"}`, organizationId: "cottonwood", npi: "1990000805", name: "Pat Doe", profession: "NP", locationId: "riverside",
-  worksAs: "independent", listed: true, startedOn: "2025-01-01", endedOn: null, endedWhy: null, ...change,
+  worksAs: "independent", listed: true, startedOn: "2025-01-01", addedOn: "2025-01-01", endedOn: null, endedWhy: null, ...change,
 });
 const row = (change: Partial<Row> = {}): Row => ({ npi: "1990000805", name: "Pat Doe", profession: "NP", locationId: "riverside", worksAs: "independent", listed: true, startedOn: null, ...change });
 const nobody = new Map<string, Known>();
-const known = (change: Partial<Known> = {}): Known => ({ providerId: "doe", name: "Pat Doe", formerNames: [], profession: "NP", since: null, openCase: null, outSince: null, places: ["riverside"], licensedIn: ["OK"], ...change });
+describe("the states somebody has a license for", () => {
+  /** A full review with a copy of a license from each of these states. */
+  const review = (decidedOn: string, ...states: string[]) => ({
+    ...fileOf(doctor, [], { reason: "initial", decision: { outcome: "approved", decidedOn } }),
+    documents: states.map((state, i) => ({ id: `d${state}`, kind: "license" as const, title: "License", target: doctor.locations[i].id, body: "", receivedOn: "2026-01-01", requestId: null })),
+    readings: states.map((state) => ({ id: `r${state}`, documentId: `d${state}`, field: "license_state", value: state, quote: state, readBy: "ai" as const, reader: "sample", grounded: true })),
+  });
+  const since = (...files: CaseFile[]) => knownBy([doctor], [member(doctor.id)], files, DEMO_DATE).get(doctor.npi)!.licensedIn;
+  it("are the ones where they work, for someone from the old records", () => expect(since()).toEqual({ OK: "2024-01-01" }));
+  it("count from the first review that had them, for as long as every later one has them too", () => {
+    expect(since(review("2024-01-01", "TX"))).toEqual({ TX: "2024-01-01" });
+    expect(since(review("2024-01-01", "TX"), review("2026-08-08", "TX", "OK"))).toEqual({ TX: "2024-01-01", OK: "2026-08-08" });
+    expect(since(review("2024-01-01", "TX"), review("2025-05-05", "OK"), review("2026-08-08", "TX"))).toEqual({ TX: "2026-08-08" });
+  });
+});
+
+const known = (change: Partial<Known> = {}): Known => ({ providerId: "doe", name: "Pat Doe", formerNames: [], profession: "NP", since: null, openCase: null, outSince: null, places: ["riverside"], licensedIn: { OK: "2020-01-01" }, ...change });
 
 describe("what nobody can say yes to", () => {
   it("does not take the number of an organization for a person", () => {
@@ -307,13 +325,13 @@ describe("where somebody stands", () => {
     expect(asked({ name: "Pat Doe", found: true })).toMatchObject({ standing: "no_review", may: true, more: expect.stringContaining("it is someone else") });
   });
   it("lets a license reach only the places in its own state", () => {
-    const texas = inNetwork({ places: ["elsewhere"], licensedIn: ["TX"] });
+    const texas = inNetwork({ places: ["elsewhere"], licensedIn: { TX: "2020-01-01" } });
     const [person] = colleagues([line()], around({ known: texas }));
     expect(person).toMatchObject({ standing: "in_network", may: false, lines: [{ not: "Cannot see members here. Their license is from Texas, and this is Oklahoma." }] });
     // The clinic from their own review stays, even with a license from another state. That review weighed it.
-    expect(colleagues([line(), line({ id: "2", locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: ["TX"] }) }))[0]).toMatchObject({ may: true, lines: [{ not: null }, { not: expect.stringContaining("Texas") }] });
+    expect(colleagues([line(), line({ id: "2", locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: { TX: "2020-01-01" } }) }))[0]).toMatchObject({ may: true, lines: [{ not: null }, { not: expect.stringContaining("Texas") }] });
     expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork() }))[0]).toMatchObject({ may: true, lines: [{ not: null }] });
-    expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: [] }) }))[0].lines[0].not).toContain("We have no license from them");
+    expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: {} }) }))[0].lines[0].not).toContain("We have no license from them");
   });
   it("lets nobody see members before their first day", () => {
     expect(colleagues([line({ startedOn: "2026-12-29" })], around({ known: inNetwork() }))[0]).toMatchObject({ may: false, lines: [{ not: "Starts on Dec 29, 2026." }] });
@@ -330,7 +348,7 @@ describe("where somebody stands", () => {
 
 describe("what the rules make of it", () => {
   const { file } = buildCases().find(({ file }) => file.record.id === "persimmon")!;
-  const one = (id: string, name: string, change: Partial<Staff> = {}): Staff => ({ id, name, own: false, excluded: false, leftOn: null, ...change });
+  const one = (id: string, name: string, change: Partial<Staff> = {}): Staff => ({ id, name, own: false, excluded: false, confirmedOn: null, clearedOn: null, leftOn: null, ...change });
   const staffLines = (change: Partial<typeof file>, staff = PERSIMMON.staff) =>
     evaluate({ ...file, ...change, record: { ...file.record, ...change.record, subject: { ...PERSIMMON, staff } } }, DEMO_DATE).lines.filter((l) => l.requirement.id === "staff_exclusion");
 
@@ -340,10 +358,75 @@ describe("what the rules make of it", () => {
   });
   it("rules out a hospital while someone works there who is excluded on their own file, whatever this file says", () => {
     const barred = (person: Staff) => evaluate({ ...file, record: { ...file.record, subject: { ...PERSIMMON, staff: [person] } } }, DEMO_DATE).barred;
-    expect(barred(one("1990000094", "Grace Lindqvist", { excluded: true }))).toEqual(["Grace Lindqvist is on the OIG exclusion list, confirmed on their own file."]);
+    expect(barred(one("1990000094", "Grace Lindqvist", { excluded: true }))).toEqual(["Grace Lindqvist is on the OIG exclusion list, confirmed on another file."]);
     expect(barred(one("1990000094", "Grace Lindqvist", { excluded: true, leftOn: "2027-01-15" }))).toHaveLength(1);
     expect(barred(one("1990000094", "Grace Lindqvist", { excluded: true, leftOn: DEMO_DATE }))).toEqual([]);
     expect(barred(one("1990000094", "Grace Lindqvist"))).toEqual([]);
+  });
+  describe("a doctor who was confirmed on the file of a place where they work", () => {
+    const { file: fenwick } = buildCases().find(({ file }) => file.record.id === "fenwick")!;
+    const other = { line: "exclusion", place: "Sample Group" as string | null, on: "2026-12-20", over: null };
+    const at = (checkedOn: string, answer: SourceAnswer, elsewhere: typeof other | null = other) => {
+      const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn, answer }];
+      return evaluate({ ...fenwick, checks, record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: elsewhere ? [elsewhere] : [] } } }, DEMO_DATE);
+    };
+    it("cannot be approved on their own, until the list has been asked again on a later day and has nothing", () => {
+      const ruledOut = ["Alice Fenwick is on the OIG exclusion list, confirmed on the file of Sample Group on Dec 20, 2026."];
+      expect(at("2026-12-20", { found: false }).barred, "the same day may have been before it").toEqual(ruledOut);
+      expect(at("2026-12-20", { found: false }).lines.find((l) => l.id === "exclusion")).toMatchObject({ state: "check", findings: [{ kind: "out_of_date" }] });
+      expect(at("2026-12-21", { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] }).barred).toEqual(ruledOut);
+      for (const free of [at("2026-12-21", { found: false }), at("2026-12-20", { found: false }, null)]) expect([free.barred, free.lines.find((l) => l.id === "exclusion")!.findings]).toEqual([[], []]);
+    });
+    it("can be approved although somebody else with that name stays on the list, once that was compared on a later day", () => {
+      const answer = { found: true, matches: [{ name: "Alice Fenwick", text: "Nurse, Reno." }] };
+      const compared = (checkedOn: string, outcome?: Outcome, resolvedOn = DEMO_DATE) => {
+        const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn, answer }];
+        const one = { ...fenwick, checks, record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: [other] } } };
+        const { id: findingId, fingerprint } = evaluate(one, DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;
+        const resolutions = outcome ? [{ id: "r", findingId, fingerprint, outcome, reason: "The number is another one.", identityCheck: "Compared it.", resolvedBy: "nora", resolvedOn }] : [];
+        const { barred, lines, routeReasons } = evaluate({ ...one, resolutions }, DEMO_DATE);
+        const { state, findings } = lines.find((l) => l.id === "exclusion")!;
+        return { barred: barred.length, state, kinds: findings.map((f) => f.kind), routeReasons };
+      };
+      expect(compared("2026-12-21")).toMatchObject({ barred: 1, state: "settle" });
+      expect(compared("2026-12-21", "not_the_same_person")).toMatchObject({ barred: 0, state: "done", kinds: ["possible_match"] });
+      // Whoever compared it before that day may have been wrong as well.
+      expect(compared("2026-12-21", "not_the_same_person", "2026-12-20")).toMatchObject({ barred: 1, state: "settle" });
+      // From the same day it proves nothing, and there is a way to ask again.
+      expect(compared("2026-12-20", "not_the_same_person")).toMatchObject({ barred: 1, state: "check", kinds: ["possible_match", "out_of_date"] });
+      expect(compared("2026-12-20")).toMatchObject({ barred: 1, state: "check", kinds: ["possible_match", "out_of_date"] });
+    });
+    it("needs every name compared that was there after that day, and none from before it", () => {
+      const checked = (checkedOn: string, answer: SourceAnswer) => ({ ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: checkedOn, checkedOn, answer });
+      const named = (text: string) => ({ found: true, matches: [{ name: "Alice Fenwick", text }] });
+      const after = (...checks: SourceCheck[]) => {
+        const file = { ...fenwick, checks: [...fenwick.checks, ...checks], record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: [other] } } };
+        return evaluate(file, DEMO_DATE).lines.find((l) => l.id === "exclusion")!.findings.map((f) => f.detail);
+      };
+      expect(after(checked("2026-12-19", named("Tulsa.")), checked("2026-12-22", { found: false })), "the confirmation has answered for this one").toEqual([]);
+      expect(after(checked("2026-12-21", named("Reno.")), checked("2026-12-22", { found: false }))).toEqual([
+        "The list had Alice Fenwick. Reno. The answer from Dec 21, 2026 had this, and the one from Dec 22, 2026 does not. A name is not proof. Someone has to compare the Social Security number.",
+      ]);
+    });
+    it("goes for an earlier file of their own as well, and for every other list", () => {
+      const own = at("2026-12-20", { found: false }, { ...other, place: null });
+      expect(own).toMatchObject({ route: "committee", barred: ["Alice Fenwick is on the OIG exclusion list, confirmed on an earlier file of theirs on Dec 20, 2026."] });
+      expect(at("2026-12-21", { found: false }, { ...other, place: null })).toMatchObject({ route: "committee", barred: [] });
+      const optedOut = at("2026-12-21", { found: false }, { line: "opt_out", place: null, on: "2026-12-20", over: null });
+      expect(optedOut.barred).toEqual(["Alice Fenwick is on the CMS opt-out list, confirmed on an earlier file of theirs on Dec 20, 2026."]);
+      expect(optedOut.lines.find((l) => l.id === "opt_out")!.state).toBe("check");
+    });
+    it("is for the committee, also when everything on their own file is clean by then", () => {
+      expect(at("2026-12-21", { found: false })).toMatchObject({ route: "committee", routeReasons: ["Confirmed on the OIG exclusion list on the file of Sample Group, on Dec 20, 2026."] });
+      expect(at("2026-12-21", { found: false }, null).route).toBe("medical_director");
+    });
+    it("is said once when their own file says it too", () => {
+      const own = at("2026-12-21", { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] });
+      const [finding] = own.findings.filter((f) => f.kind === "possible_match");
+      const checks = [...fenwick.checks, { ...fenwick.checks.find((c) => c.requirementId === "exclusion")!, id: "again", checkedOn: "2026-12-21", answer: { found: true, matches: [{ name: "Alice Fenwick", text: "Tulsa." }] } }];
+      const settled = { id: "r", findingId: finding.id, fingerprint: finding.fingerprint, outcome: "same_person" as const, reason: "The number is the same.", identityCheck: "Compared it.", resolvedBy: "nora", resolvedOn: DEMO_DATE };
+      expect(evaluate({ ...fenwick, checks, resolutions: [settled], record: { ...fenwick.record, subject: { ...fenwick.record.subject, confirmed: [other] } } }, DEMO_DATE).barred).toEqual(["Alice Fenwick is on the OIG exclusion list, confirmed by Social Security number."]);
+    });
   });
   it("names the person on the list, not the hospital", () => {
     const { findings } = staffLines({}).find((l) => l.targetName === "Leon Mabry")!;

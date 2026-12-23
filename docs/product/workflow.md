@@ -63,7 +63,7 @@ stateDiagram-v2
 | With a colleague | Whoever was asked | A question about this line has no answer yet. Work that is still missing can go on |
 | Review | Coordinator | The answer is fine and nobody has signed for it yet |
 | Done | Nobody | All marks are there |
-| Barred | Committee chair | A confirmed exclusion, or a license not in effect. The file can only be declined |
+| Barred | Committee chair | A confirmed exclusion, or a license not in effect. The file can only be declined. If the board gives the license back before that, ask it again and the committee can weigh both answers |
 
 A new paper stops at Read first if the AI could not read all of it. A line with no source, such as work history, skips Check.
 
@@ -95,6 +95,7 @@ None of these states is saved while a file is open. They are worked out from the
 
 ## After approval
 
+- **At once** the provider is in the member directory, and claims pays them from that day. [What follows from what](../architecture/feed.md#what-follows-from-what).
 - **Every month** someone presses one button, and the lists and boards are asked again about everyone in the network. The answers go through the same rules as a file. The prototype does not start it by itself.
 - Something new goes onto the provider's open file, or opens one. A file opened this way goes to the committee, unless a source was only down and now answers cleanly.
 - What people already settled does not come back. A name that turned out to be someone else stays settled until the record changes.

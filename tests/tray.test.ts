@@ -286,7 +286,7 @@ describe("the hourly call", () => {
     await site.db.query("update credentialing.workspace set reminded_on = null where account_id is not null");
     const answer = await call("Bearer a-secret-between-two");
     expect(answer.status).toBe(200);
-    expect(await answer.json()).toEqual({ reminded: 2, mail: { sent: 2, failed: 0 }, failed: [] });
+    expect(await answer.json()).toEqual({ reminded: 2, claims: 0, mail: { sent: 2, failed: 0 }, failed: [] });
     expect(await site.db.query("select id from credentialing.account where email like '%trial.invalid'")).toEqual([]);
   });
 

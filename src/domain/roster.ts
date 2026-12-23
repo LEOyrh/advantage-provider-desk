@@ -28,7 +28,10 @@ export interface RosterLine {
   worksAs: WorksAs;
   /** Can members find them in the plan's directory? */
   listed: boolean;
+  /** What the organization says. */
   startedOn: string;
+  /** The day the plan heard that they are there. A correction does not change it. Null for lines from before version 0.15. */
+  addedOn: string | null;
   endedOn: string | null;
   endedWhy: "left" | "changed" | null;
 }
@@ -50,8 +53,8 @@ export interface Known {
   outSince: string | null;
   /** The places in their profile. Their own review was about these. */
   places: string[];
-  /** The states of the licenses the plan has checked. */
-  licensedIn: string[];
+  /** The states of the licenses the plan has checked, each with the first day of the reviews in a row that had it. */
+  licensedIn: Record<string, string>;
 }
 
 /** Their name is on the exclusion list, and nobody has found that it means someone else. */
@@ -117,13 +120,18 @@ function standingOf({ held, known, needsReview, answer, invitedOn, how }: About)
   return { standing: "no_review", says: "Needs no review of their own", more: `${how}. ${answer.found ? "The exclusion list has their name, and it is someone else." : `Not on the exclusion list on ${longDate(answer.on)}.`}` };
 }
 
-/** A place that is not in their profile was not part of their review. Their license reaches it only if it is from the same state. */
+/**
+ * The first day on which somebody could see members at a place, as far as their license goes. Empty for a place in their
+ * profile, which was part of their review. Any other one is reached only by a license from the same state. Null if there is none.
+ */
+export const reachedOn = ({ places, licensedIn }: Pick<Known, "places" | "licensedIn">, place: Pick<Location, "id" | "state">): string | null => (places.includes(place.id) ? "" : (licensedIn[place.state] ?? null));
+
 function whyNotHere(line: RosterLine, known: Known | null, places: Map<string, Location>, today: string): string | null {
   if (line.startedOn > today) return `Starts on ${longDate(line.startedOn)}.`;
-  if (!known?.since || known.places.includes(line.locationId)) return null;
-  const { state } = places.get(line.locationId)!;
-  if (known.licensedIn.includes(state)) return null;
-  return `Cannot see members here. ${known.licensedIn.length > 0 ? `Their license is from ${known.licensedIn.map(stateName).join(" and ")}` : "We have no license from them"}, and this is ${stateName(state)}.`;
+  const place = places.get(line.locationId)!;
+  if (!known?.since || reachedOn(known, place) !== null) return null;
+  const states = Object.keys(known.licensedIn);
+  return `Cannot see members here. ${states.length > 0 ? `Their license is from ${states.map(stateName).join(" and ")}` : "We have no license from them"}, and this is ${stateName(place.state)}.`;
 }
 
 /** Everything the plan knows that a roster does not say, by the number of the person. */

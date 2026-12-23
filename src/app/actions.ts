@@ -11,6 +11,8 @@ import { readersFor } from "@/extraction/readers";
 import * as commands from "@/server/commands";
 import { deliverSoon, siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
+import { sendChanges } from "@/server/feed";
+import * as feed from "@/server/feed-commands";
 import * as invitations from "@/server/invitations";
 import { mayInvite } from "@/server/invitations";
 import { markRead } from "@/server/notices";
@@ -44,9 +46,16 @@ function read<T extends z.ZodRawShape>(form: FormData, shape: T): z.infer<z.ZodO
 const RECRUITER = "tessa";
 const UNREADABLE: Result = { ok: false, error: "That form was not complete. Reload the page and try again." };
 
+/** The change is in by now, whatever claims says to it. What does not get through is tried again later. */
+async function tellClaims() {
+  const session = await findSession();
+  if (session) await sendChanges(session.db, session.workspaceId).catch((error) => console.error("Could not send changes to claims.", error));
+}
+
 async function finish(work: Promise<Result>): Promise<Result> {
   const result = await work;
   if (result.ok) {
+    await tellClaims();
     refresh();
     deliverSoon();
   }
@@ -98,7 +107,7 @@ export async function openNotice(form: FormData): Promise<void> {
   const notice = input && (await markRead(session, [input.notice]));
   // The bar on top is kept between pages. It has to count again.
   revalidatePath("/(desk)", "layout");
-  redirect(!notice ? "/notices" : notice.caseId ? `/cases/${notice.caseId}` : "/invitations");
+  redirect(!notice ? "/notices" : notice.kind === "feed" ? "/feed" : notice.caseId ? `/cases/${notice.caseId}` : "/invitations");
 }
 
 export async function readNotices(form: FormData): Promise<void> {
@@ -304,6 +313,34 @@ export async function takeList(_: FormState, form: FormData): Promise<FormState>
   const input = read(form, { organizationId: id, text: list, whole: wholeList, mark: short, looked: short });
   if (!input) return UNREADABLE;
   return finish(rosters.updateRoster(await getSession(), input.organizationId, { ...input, whole: input.whole === "yes", looked: input.looked === "yes" }));
+}
+
+export async function sendAgain(): Promise<FormState> {
+  return finish(feed.sendAgain(await getSession()));
+}
+
+export async function correctClaims(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { key: id });
+  if (!input) return UNREADABLE;
+  return finish(feed.correctClaims(await getSession(), input.key));
+}
+
+export async function savePlace(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { placeId: id, street: short, zip: short, phone: short });
+  if (!input) return UNREADABLE;
+  return finish(feed.savePlace(await getSession(), input.placeId, input));
+}
+
+export async function saveListing(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { providerId: id, accepting: short, languages: short, sex: short });
+  if (!input) return UNREADABLE;
+  return finish(feed.saveListing(await getSession(), input.providerId, input));
+}
+
+export async function switchClaims(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { on: wholeList });
+  if (!input) return UNREADABLE;
+  return finish(feed.switchClaims(await getSession(), input.on === "yes"));
 }
 
 export type RestrictedState = { result: Result; answer: SourceAnswer | null } | null;

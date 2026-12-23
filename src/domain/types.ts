@@ -34,6 +34,28 @@ export interface Practitioner {
   profession: "MD" | "DO" | "NP";
   specialty: string;
   locations: Location[];
+  confirmed?: Elsewhere[];
+  namedAtWork?: NamedAtWork[];
+}
+
+/** The exclusion list was asked about somebody for a place where they work, and it had the name. That says as much on a file of their own. */
+export interface NamedAtWork {
+  place: string;
+  on: string;
+  answer: SourceAnswer;
+  /** The names that somebody compared there, or on a file of their own, and ruled out, by `Finding.sameAs`, and the day of it. */
+  ruledOut: { sameAs: string; on: string }[];
+}
+
+/** Somebody confirmed on a file that a provider, or an owner, is on a list. If it happened more than once, this is the last time. */
+export interface Elsewhere {
+  /** The line it belongs to on a file about them. */
+  line: string;
+  /** Where they work, if it was on the file of that place. Null for an earlier file of their own. */
+  place: string | null;
+  on: string;
+  /** The day the committee let them back in. Null while it is not over. */
+  over: string | null;
 }
 
 export interface Owner {
@@ -48,8 +70,12 @@ export interface Staff {
   name: string;
   /** In the network themselves. Then the plan checks them there, and not once more here. */
   own: boolean;
-  /** Confirmed on the exclusion list on a file of their own, and not approved since. */
+  /** Confirmed on the exclusion list on any file, and that is not over. */
   excluded: boolean;
+  /** The last day on which somebody confirmed them on that list. */
+  confirmedOn: string | null;
+  /** They were confirmed once, and since this day that is over. */
+  clearedOn: string | null;
   leftOn: string | null;
 }
 
@@ -61,6 +87,7 @@ export interface Organization {
   facilityType: string;
   locations: Location[];
   owners: Owner[];
+  confirmed?: Elsewhere[];
   staff: Staff[];
 }
 
@@ -156,7 +183,8 @@ export interface SourceAnswer {
   expires?: string;
   detail?: string;
   actions?: { on: string; text: string }[];
-  matches?: { name: string; birthDate?: string; text: string }[];
+  /** `since` is the first day on the list, where the list says it. */
+  matches?: { name: string; birthDate?: string; since?: string; text: string }[];
 }
 
 export interface SourceCheck {
@@ -215,6 +243,8 @@ export interface Resolution {
   findingId: string;
   /** Hash of the evidence the person was looking at. If the evidence changes, this stops counting. */
   fingerprint: string;
+  /** The name, or the action, that it is about, see `Finding.sameAs`. Rows from before version 0.15 do not have it. */
+  sameAs?: string | null;
   outcome: Outcome;
   reason: string;
   /** Record of the Social Security number check. Required to settle a possible exclusion match. */

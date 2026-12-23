@@ -108,6 +108,87 @@ Then an agent that had not written the code was given nine claims from the page 
 
 **What it says about the tests.** They were written by the one who wrote the rule, and that one thinks of a physician as "MD".
 
+## A seventh one: a stop that got old
+
+**What happened.** Version 0.15 tells the claims system whom to pay. When somebody confirms that a doctor is on the federal exclusion list, claims hears "do not pay". All 1,424 tests passed.
+
+An agent that had not written the code was asked to break it. It confirmed a match and moved the clock 31 days ahead. A look at the list is good for 30 days, so the app put the old answer aside and asked for a new one. The confirmed match went with it. The next change on that desk would have told claims to pay the doctor again.
+
+**The cause.** Claims was told what the file says today. For a decision that is right: nobody may approve a doctor on old proof. For a stop it is wrong. Old proof is a reason to look again, and no reason to pay.
+
+**What else it found.** Twenty problems, and most came from the same thought. A suspension was over as soon as the board said "active" again, and claims would have paid for the months in between. A suspended license counted at the doctor's clinic, and not at the hospital that relies on the same one. A match that was confirmed on the file of a medical group did not count on the doctor's own file, so the medical director could approve them.
+
+**The change.** What stops the money has [a module of its own](../../src/domain/stops.ts). It reads what people and sources have said, and it never asks how old that is. The rest reads from there. The database got the rule about the doctor's own file as well.
+
+**How it was checked.** Each finding became a test. For every kind of stop there is one that moves the clock a month, four months and a year. Then more than fifty safeguards joined the list of things to break.
+
+One of the fixes was wrong at first. The page said to ask the list again, and there was no button for it, because the line counted as done. The test that plays the story to its end, until the doctor is off the list and paid again, found that.
+
+**What it says about the tests.** Some of them moved the clock, and some of them confirmed a match. None did one after the other and then looked at what claims hears.
+
+**The fixes needed a reader too.** A second agent got only the fixes and the promises about them. It said no again, with four serious findings. The first round was about a stop that ends too early. This one was about how a stop ends at all:
+
+- Once the committee took a doctor back, claims was told to pay from their first day in the network. That includes the years on the exclusion list.
+- A nurse who was confirmed once could never be released, because it takes an approval on a file of their own, and a nurse has none.
+- A doctor who was confirmed at a clinic had no file on which anybody could decide. Three clean months changed nothing.
+- A doctor with two clinics in Oklahoma lost the suspended license at one and stayed in the directory at the other. A test asserted that this was right.
+
+So the rule got a second half: **a stop does not get old, and it has a way out.** Each kind of stop now has a test that plays it to its end and then reads what claims hears, with the first day it pays from. Those tests found two more. Claims turned away a "do not pay" because the clinic had no street on file, and a nurse who was put back on the list stayed cleared.
+
+**And once more.** A third agent read those fixes. All 1,487 tests passed, and it said no, with five serious findings. Three of them:
+
+- A name was on the list, and nobody had compared it. The month after, the list came back empty, and the hold ended by itself. Claims would have paid back to 2018.
+- A clinic took a doctor off its list. A month later it sent one that had them again, with the old first day. Claims would have paid for the month in between.
+- The page offered to ask the board again about a suspended license from Texas. It asked the board in Oklahoma.
+
+Three times we had written a test for each story that somebody had thought of. So this time the work went into the cause, and into the stories nobody had thought of.
+
+The cause was that a source could close a question that was meant for a person. Now a name or an action stays on the file until somebody has settled it.
+
+The new test plays [every short history](../../tests/histories.test.ts). The list has the doctor, somebody with the same name, both or nobody. Someone compares the numbers. A clinic confirms it. The committee approves. A night goes by, or two months. The test puts these in every order, which gives about 3,900 different histories, and works out what claims has to hear from the events alone. Then it asks the app. Licenses, actions of boards and rosters are played the same way. All of it takes about fifteen seconds.
+
+Before it was finished it had found two more. Reports from the Data Bank that came in another order were asked about a second time. And a doctor whom somebody had ruled out was held again when the same name came back.
+
+**A fourth reader said no as well.** 1,511 tests passed. Three findings were serious:
+
+- An answer of the list that was not complete ended a hold nobody had looked at.
+- The chair took a doctor out of the network. The app then asked the list about that doctor again, for a hospital that was still applying, and wrote down that the chair had asked. So the chair had "worked on" the hospital's file, and nobody was left who could decide about it.
+- A group said that a doctor had left. A month later a hospital that was not even in the network put the same doctor on its list, and claims would have paid back to 2024.
+
+Two of the three have one cause, and the smaller findings share it. The app worked out the past from what was left today: the newest answer, the lines on a list, the organizations that are in the network now. Whatever had gone in the meantime was gone from the past too.
+
+So the app now keeps the days themselves, in [a module of its own](../../src/domain/presence.ts), and a new test plays them. A group and a hospital list her, or say she left. They have her "for years", lose their place, get one, or are turned down. The plan reviews her. That gives 25,492 histories at two places. For each one the test keeps a calendar of its own, day by day, and compares.
+
+The reader had also found that our own test was wrong. It said that a name somebody had ruled out holds the money again on the next file, because that is what the app did. A test that copies the code agrees with every mistake in it.
+
+**The fifth reader found one more that mattered.** All 1,528 tests passed. A group sent a new list, the app looked everybody on it up, and the exclusion list had the name of a doctor who was still applying. The page of the group said that she was held. Her own file knew nothing of it and still said "ready". So the medical director could sign, and claims would have paid her.
+
+Nobody had compared the name yet. What somebody *confirms* on the file of a group had reached the doctor's own file since the first round. What nobody had looked at had not. Now a name is on both files, and either one can settle it. A third calculation plays every order of that, with 19,600 histories.
+
+The smaller findings were about days again. One of them was in a test of ours: it took the look of one person, and an older one of somebody else from before the board had answered, for two people who agree. The app did the same. The test now goes through the looks one after the other, as a person would.
+
+**The sixth reader got only the fixes of the fifth, and said no.** All 1,541 tests passed. A doctor was confirmed on the file of a group, came off the exclusion list, and the committee took her back. A month later the app held her bills again, because the file of the group still had the old name. The page asked who that was. The true answer, "it is her", would have shut her out. Only a false one would have let her go.
+
+That file had been part of hers for a few hours. Nobody had asked what becomes of the old name once the exclusion is over. We had two tests that could have. One played approvals and knew only her own file. The other knew both files and played no approvals. Now one test plays all of it, and before it passed it had found two more mistakes: a clean answer that did not get onto a file waiting for it, and a file that lost what somebody had settled on it.
+
+The other findings were smaller. A name that came up at a group held no bills until the next monthly check, if the doctor had no file open. And when a group corrected somebody's first day, claims would have paid for days it had heard to be unpaid. The calendar in the roster test now knows corrections, and first days that are still to come.
+
+**The seventh reader got only the fixes of the sixth, and said no.** All 1,545 tests passed. A doctor was confirmed on the file of a group. While she waited for the committee, the list had a namesake, and a coordinator wrote down that it is somebody else. The committee took her back. When the group heard the same name again, her bills were held. This time no file opened, and no page had a question for anybody. She would have stayed on hold for good.
+
+Two rules answered one question: does it still count that somebody said "that is someone else"? The file said no, because it was said before she was back. The monthly check said yes, because it was said after she was confirmed. So the file held her, and the check that should have opened a file saw nothing to ask. The second rule was right. Now there is one function for it, and the file, the monthly check and claims all call it.
+
+We had a test for exactly this, and it wanted the wrong answer. It had been written from the code. And the short histories could not reach the place: six steps were too few to get there. Now some of them begin where the short ones end.
+
+It found two more. A name that came up on the file of a hospital that is still applying reached claims only with the next change on that desk. And a group could still get days paid that claims had heard to be unpaid, if it corrected the first day of somebody twice.
+
+**The eighth reader got only the fixes of the seventh, and said no.** All 1,560 tests passed. A group left a doctor out of its list, had them back two weeks later, and then moved the first day up. Claims would have paid for days it had heard to be unpaid. That was the last finding of the seventh reader again, for a first day that has passed already. We had fixed it for one that was still to come. The reader found the same with two organizations at one place, where the second one corrects its list.
+
+The test had the same condition as the code, because we had written both on the same evening. So there is a third way to look at it now, and it knows no rule about lists at all. It plays five lists of two organizations, writes down which days claims has heard to be unpaid, and fails if a correction ever makes one of them paid. It was red with the old code. The same reader then got the fix, played 29,000 more stories of its own against it, and said yes. What it had left were two sentences on [the page about the feed](../architecture/feed.md) that promised more than the app does. They are corrected.
+
+**The breaks said no once more.** GitHub breaks every safeguard on purpose, one at a time. Seven of the breaks went unnoticed after these rounds, most of them in the monthly check. In six places the app was right, and no test would have seen it go wrong. There are new tests for those. The seventh took away a condition that made no difference any more, because a later rule covers the same. So that condition is gone. Two of the seven had still been noticed five fixes earlier. Another one had gone unnoticed then as well, in a run that we had stopped halfway and never read to the end.
+
+**What we take from it.** A fix is new code, and nobody but its author has read it yet. When a third reader still finds something, one more test for one more story is not the answer. What a test expects has to come from the rule, never from what the app says. And a rule about people has to be asked of every page that shows them: two pages had an answer about the same doctor, and they were not the same. When two tests know half a story each, nobody knows the whole one.
+
 ## Other mistakes, and what caught them
 
 | Mistake | What caught it |

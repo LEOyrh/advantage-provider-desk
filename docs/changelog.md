@@ -2,6 +2,45 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.15.0
+
+December 23, 2026
+
+**Added**
+
+- **[Directory and claims](architecture/feed.md).** A decision, a new roster or a finding changes the member directory in the same step, and claims hears of it until there is a receipt. Nobody types it in a second time.
+- The directory is a public file in the layout Medicare asks plans for. The page makes Medicare's checks first and shows what to put right.
+- Claims can be down, refuse a change, or have something wrong. The page shows each case and what to do. You can turn the sample claims system off and watch.
+- Every decision shows what followed from it, and every profile shows what both systems go by.
+
+**Changed**
+
+- A doctor whose license was suspended is out of the directory as soon as the monthly check finds it. Before, nothing changed until the committee met.
+- Someone who comes back to the network counts from the day they came back, and not from their first time.
+- A doctor confirmed as excluded on the file of a group cannot be approved on their own file either, until the list has nothing on them any more. If they are in the network, a file opens at once so that the committee can decide about their place.
+- A board can give a license back while the file waits for the committee. Ask it again, and the committee sees both answers. Before, the file could only be declined.
+- When the monthly check hears good news about something that is open on a file, the answer goes on it. Before, only bad news did.
+- A name on an exclusion list and an action of a board stay on the file until somebody has settled them. Before, the next answer without them made them disappear. Whoever settled one is not asked about the same one again.
+
+**Fixed**
+
+- Somebody confirmed as excluded showed as "Excluded" on a roster for 31 days, and then no more. No place could be approved because of it, but the page was wrong.
+- When the list says the same about someone a month later, the new answer goes on the open file, so the proof there is not too old. Nobody gets a second message about it.
+- A name that the exclusion list has for somebody at a group is on the doctor's own file too. Before, only the page of the group said that they were held.
+- A chair who takes a doctor out of the network can still decide about a hospital where that doctor works. Before, the app took the chair for somebody who had worked on the hospital's file.
+- A group can be approved again once its nurse is off the exclusion list. Before, the nurse had to leave first.
+- A license that was suspended once and on probation later shows both. Before, the file only had the last one.
+
+**How it was checked**
+
+Another agent was told to break this version before it was released, and found twenty problems. The worst: a doctor on the exclusion list would have been paid again after 31 days, because the check behind the match was too old. All 1,424 tests had passed.
+
+Then a second agent was told to break the fixes, and said no as well. The stops held, and several had no proper end. A doctor who came off the list would have been paid for the years on it. A nurse could never come off it at all.
+
+A third one read those fixes and said no again. A name nobody had compared was forgotten as soon as the list came back without it. Now a test plays every short history of a name on the list, in every order, and checks what claims hears after each.
+
+A fourth one said no too. A doctor who had left one group was paid for the time in between, because a hospital listed them later. The app now keeps the days on which each organization had somebody, and a second test plays 25,492 short histories of two organizations at one place. A fifth one found a doctor who could be approved while her name was on the exclusion list, because only the file of a group knew of it. Her own file has it now, and nobody can sign before somebody has compared the numbers. A sixth one found a doctor whom the committee had taken back, and whose bills were held again a month later because of the old name. A seventh one found one whom the committee had taken back, and who would have stayed on hold for good, because two rules disagreed about what still counts. There is one rule now. An eighth one moved the first day of a doctor on a list, and claims would have paid for days it had heard to be unpaid. Another test now goes by nothing but what claims was told. After that it said yes. [The story](engineering/agent-log.md#a-seventh-one-a-stop-that-got-old) has the causes and what changed.
+
 ## 0.14.0
 
 December 23, 2026

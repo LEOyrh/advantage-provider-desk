@@ -81,11 +81,17 @@ A plan can be penalized for a contract with a place that employs a person exclud
 4. **They leave.** The group sends a new list without them. The file goes to the committee, which decides whether the place stays.
 5. **They come back.** That opens a new file, even if somebody settled the last one. A new number does not help them, because the list is asked by name.
 
-**A doctor with a file of their own** can turn out to be excluded there. The day somebody confirms it, every place that lists them gets a file too, and none of them can be approved. It ends when they leave that place, or when a later review approves them.
+**A doctor with a file of their own** can turn out to be excluded there. The day somebody confirms it, every place that lists them gets a file too, and none of them can be approved. For the place it ends when they leave. For the doctor it ends when a later review approves them.
+
+**It also goes the other way.** A name that the list has for somebody at one place is on the doctor's own file as well, and nobody can approve them before somebody has compared the numbers. If somebody confirms it on the file of one place, it counts for the doctor everywhere. If they are in the network, a file of their own opens at once, because the committee has to decide about their place too. It cannot be approved until the list has been asked again on a later day. By then the list must have nothing, or somebody has to compare the numbers and find that it means other people. A nurse has no file of their own. For them it is over once the list has nothing on a later day, under the same name.
 
 **A doctor who loses their place in the network** is not asked about on their own any more. From that day on, the places that list them are asked instead.
 
 In the demo the nurse is Carla Dunmore. At the hospital, Leon Mabry only shares a name with someone on the list.
+
+## What members and claims hear of it
+
+Both hear of a new list in the same step. Someone who left is out of the directory at that place, and stays at their others. Someone who starts later appears that day, as soon as somebody opens the desk. When the hospital itself gets its place in the network, its doctors appear there with it. [Directory and claims](../architecture/feed.md).
 
 ## What is kept
 
@@ -101,4 +107,3 @@ A signed file keeps the staff as they were that day.
 - Excel files, and layouts with one column for each location.
 - A look at the national registry for each title. Today the app goes by what the group writes, and by the file of whoever has one.
 - [Delegated credentialing](../decisions.md#left-out-and-why), where a large group does the reviews and the plan audits them.
-- Passing changes on to the [provider directory](../reference/proof.md#not-done-yet).

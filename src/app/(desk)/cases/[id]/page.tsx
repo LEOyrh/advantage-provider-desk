@@ -12,7 +12,7 @@ import { History } from "@/components/history";
 import { WhoWasTold } from "@/components/notices";
 import { MarkCells } from "@/components/marks";
 import { SignedDecision } from "@/components/signed";
-import { loadAudit, loadFiles } from "@/db/load";
+import { loadAudit, loadChanges, loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { canCheckFairness, cannotDecide } from "@/domain/decide";
 import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
@@ -51,7 +51,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   const worked = peopleWhoWorkedOn(file);
   const refusal = cannotDecide(state, person, worked);
   const decides = person.role === "medical_director" || person.role === "committee_chair";
-  const [events, told] = await Promise.all([loadAudit(db, workspaceId, id), loadToldAbout(db, workspaceId, id)]);
+  const [events, told, changes] = await Promise.all([loadAudit(db, workspaceId, id), loadToldAbout(db, workspaceId, id), file.decision ? loadChanges(db, workspaceId, 100, id) : []]);
 
   return (
     <>
@@ -75,7 +75,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
           </a>
         </p>
       )}
-      {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} intact={stillMatches(file)} />}
+      {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} intact={stillMatches(file)} told={changes} />}
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         <section aria-label="Lines in this file" className="sheet overflow-x-auto">

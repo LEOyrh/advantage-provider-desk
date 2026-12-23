@@ -1,19 +1,20 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db } from "@/db/client";
-import { loadFiles, loadMemberships, loadPeople, loadRoster, loadStaffAnswers, loadSubjects, type Membership } from "@/db/load";
+import { loadFiles, loadMemberships, loadPeople, loadRoster, loadSubjects } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
-import { evaluate } from "@/domain/evaluate";
 import { sha256 } from "@/domain/hash";
 import { HOSPITAL } from "@/domain/policy";
-import { colleagues, needsOwnReview, type Colleague, type Held, type Known, type RosterLine } from "@/domain/roster";
+import { needsOwnReview, type RosterLine } from "@/domain/roster";
 import { compareRoster, contradictions, markOf, readRoster, sumUp, type Comparison } from "@/domain/roster-list";
-import type { CaseFile, Organization, Practitioner, Role, Subject } from "@/domain/types";
+import type { Organization, Role } from "@/domain/types";
 import { noteLook } from "./access";
+import { isPerson, knownBy } from "./colleagues";
+import { bringUpToDate } from "./feed";
 import { COORDINATOR, must, onDesk, type Context, type Result } from "./commands";
 import { mayInvite } from "./invitations";
-import { tell } from "./notices";
+import { tell } from "./tell";
 import { holdFiles } from "./outbox";
 import { screenNew } from "./screening";
 
@@ -23,75 +24,6 @@ import { screenNew } from "./screening";
  */
 
 export const mayUpdateRoster = (role: Role) => COORDINATOR.includes(role);
-
-const isPerson = (subject: Subject): subject is Practitioner => subject.kind === "practitioner";
-
-/** What the plan knows about people from their own files, by their number. */
-function knownBy(subjects: Subject[], memberships: Membership[], files: CaseFile[], today: string): Map<string, Known> {
-  return new Map(
-    subjects.filter(isPerson).map((subject): [string, Known] => {
-      const member = memberships.find((m) => m.providerId === subject.id);
-      const theirs = files.filter((f) => f.record.subject.id === subject.id);
-      const declined = theirs.filter((f) => f.decision?.outcome === "declined").map((f) => f.decision!.decidedOn);
-      const review = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring").at(-1);
-      return [
-        subject.npi,
-        {
-          providerId: subject.id,
-          name: subject.name,
-          formerNames: subject.formerNames,
-          profession: subject.profession,
-          since: member?.status === "active" ? member.since : null,
-          openCase: theirs.find((f) => !f.decision)?.record.id ?? null,
-          outSince: member?.status === "ended" ? member.endedOn : (declined.sort().at(-1) ?? null),
-          places: subject.locations.map((l) => l.id),
-          licensedIn: review ? licensesOn(review, today) : [...new Set(subject.locations.map((l) => l.state))],
-        },
-      ];
-    }),
-  );
-}
-
-/** The states on the licenses that were checked in a review. Someone from the old records has a license where they work. */
-const licensesOn = (review: CaseFile, today: string) => [
-  ...new Set(
-    evaluate(review, today)
-      .lines.filter((line) => line.requirement.id === "license")
-      .flatMap((line) => line.readings.filter((r) => r.field === "license_state").map((r) => r.value)),
-  ),
-];
-
-const invitedOn = async (db: Db, ws: string) =>
-  new Map((await db.query<{ npi: string; on: string }>(`select npi, invited_on::text as "on" from credentialing.invitation where workspace_id = $1`, [ws])).map(({ npi, on }) => [npi, on]));
-
-/**
- * Whose name on the exclusion list is still open, or confirmed, on the file of any organization or on their own. A file
- * that was declined counts as well while the person is not back.
- */
-function heldBy(subjects: Subject[], files: CaseFile[], today: string): Map<string, Held> {
-  const excluded = new Set(subjects.flatMap((s) => (s.kind === "organization" ? s.staff.filter((one) => one.excluded).map((one) => one.id) : [])));
-  const held = new Map<string, Held>();
-  for (const file of files) {
-    const { subject } = file.record;
-    if (file.decision && !(isPerson(subject) && excluded.has(subject.npi))) continue;
-    for (const line of evaluate(file, today).lines) {
-      const who = isPerson(subject) ? line.requirement.id === "exclusion" && subject.npi : line.requirement.per === "staff" && !line.gone && line.target;
-      const matches = who ? line.findings.filter((f) => f.kind === "possible_match" && f.resolution?.outcome !== "not_the_same_person") : [];
-      if (!who || matches.length === 0 || held.get(who)?.confirmed) continue;
-      held.set(who, { caseId: file.record.id, line: line.id, confirmed: matches.some((f) => f.resolution?.outcome === "same_person") });
-    }
-  }
-  return held;
-}
-
-/** Everybody at each organization, and where they stand. */
-export async function loadColleagues(db: Db, ws: string, today: string, { subjects, memberships, files }: { subjects: Map<string, Subject>; memberships: Membership[]; files: CaseFile[] }): Promise<Map<string, Colleague[]>> {
-  const [lines, invited, answers] = await Promise.all([loadRoster(db, ws), invitedOn(db, ws), loadStaffAnswers(db, ws)]);
-  const all = [...subjects.values()];
-  const places = new Map(all.flatMap((s) => s.locations.map((l) => [l.id, l])));
-  const around = { known: knownBy(all, memberships, files, today), invited, held: heldBy(all, files, today), answers, places, today };
-  return new Map([...Map.groupBy(lines, (l) => l.organizationId)].map(([id, theirs]) => [id, colleagues(theirs, around)]));
-}
 
 export interface Uninvited {
   npi: string;
@@ -166,8 +98,8 @@ export const updateRoster = (ctx: Context, organizationId: string, input: { text
       for (const why of ["left", "changed"])
         await tx.query("update credentialing.roster_line set ended_on = $2::date, ended_why = $3 where workspace_id = $1 and id = any($4::uuid[])", [ws, today, why, ended.filter((e) => e.why === why).map((e) => e.line.id)]);
       await insert(tx, "roster_line", [
-        ...comparison.added.map((row) => rows.rosterRow(ws, organizationId, ctx.person.id, { ...row, startedOn: row.startedOn ?? today })),
-        ...comparison.changed.map(({ was, now }) => rows.rosterRow(ws, organizationId, ctx.person.id, { ...now, startedOn: now.startedOn ?? was.startedOn })),
+        ...comparison.added.map((row) => rows.rosterRow(ws, organizationId, ctx.person.id, { ...row, startedOn: row.startedOn ?? today, addedOn: today })),
+        ...comparison.changed.map(({ was, now }) => rows.rosterRow(ws, organizationId, ctx.person.id, { ...now, startedOn: now.startedOn ?? was.startedOn, addedOn: was.addedOn })),
       ]);
 
       const place = (id: string) => organization.locations.find((l) => l.id === id)!.name;
@@ -181,6 +113,7 @@ export const updateRoster = (ctx: Context, organizationId: string, input: { text
 
       const found = await screenNew(tx, ctx, organizationId, [...comparison.added, ...comparison.changed.map((c) => c.now)].map((row) => row.npi));
       await tellRecruiters(tx, ctx, organization, comparison);
+      await bringUpToDate(tx, ws, ctx.now);
       return [`The roster of ${organization.name} is up to date: ${sumUp(comparison)}.`, found].filter(Boolean).join(" ");
     }),
   );

@@ -3,13 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RosterTable } from "@/components/roster";
-import { loadFiles, loadMemberships, loadRoster, loadRuns, loadSubjects } from "@/db/load";
+import { ClaimsState, ListingForm, PlaceForm, StatusName, inDirectory } from "@/components/feed";
+import { loadFiles, loadLastChanges, loadListings, loadMemberships, loadPlaces, loadRoster, loadRuns, loadSubjects } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { REASON_NAMES, fullName, nextSteps, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { MEDICAL_GROUP } from "@/domain/policy";
 import { noteLook } from "@/server/access";
-import { loadColleagues, mayUpdateRoster } from "@/server/rosters";
+import { loadColleagues } from "@/server/colleagues";
+import { mayMendFeed } from "@/server/feed-commands";
+import { mayUpdateRoster } from "@/server/rosters";
 import { getSession, getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -21,13 +24,17 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   // With the name, or somebody who tries one after the other leaves one line that does not say so.
   const session = await getStaffSession(subject ? `open the profile of ${subject.name}, NPI ${subject.npi}` : "open a profile that is not here", id);
   if (!subject) notFound();
-  const [subjects, memberships, allFiles, runs, lines] = await Promise.all([
+  const [subjects, memberships, allFiles, runs, lines, last, places, listings] = await Promise.all([
     loadSubjects(db, workspaceId),
     loadMemberships(db, workspaceId),
     loadFiles(db, workspaceId),
     loadRuns(db, workspaceId),
     loadRoster(db, workspaceId),
+    loadLastChanges(db, workspaceId),
+    loadPlaces(db, workspaceId),
+    loadListings(db, workspaceId),
   ]);
+  const told = last.filter(({ entry }) => entry.npi === subject.npi);
   const people = subject.kind === "organization" ? ((await loadColleagues(db, workspaceId, dayIn(session.now), { subjects, memberships, files: allFiles })).get(id) ?? []) : [];
   const listedBy = subject.kind === "practitioner" ? lines.filter((l) => l.npi === subject.npi && l.endedWhy !== "changed") : [];
   const membership = memberships.find((m) => m.providerId === id);
@@ -66,6 +73,44 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
 
       {subject.kind === "organization" && (
         <RosterTable organization={subject} open={membership?.status === "active"} people={people} ended={lines.filter((l) => l.organizationId === id && l.endedOn !== null)} mayUpdate={mayUpdateRoster(session.person.role)} today={dayIn(session.now)} />
+      )}
+
+      {told.length > 0 && (
+        <section className="mt-10 max-w-5xl">
+          <h2>What the directory and claims go by</h2>
+          <ul className="sheet mt-3 divide-y divide-line">
+            {told.map((change) => (
+              <li key={change.id} className="grid gap-x-6 gap-y-1 px-4 py-3 md:grid-cols-3">
+                <p>
+                  <span className="font-semibold">{change.entry.place.name}</span>
+                  <span className="block text-soft">{change.entry.place.street || "No street yet"}</span>
+                </p>
+                <p>
+                  <StatusName status={change.entry.status} /> since {longDate(change.entry.since)}
+                  {change.entry.status !== "in_network" && <span className="block text-soft">{change.entry.why}</span>}
+                </p>
+                <p>
+                  {inDirectory(change.entry)}.<span className="block"><ClaimsState change={change} /></span>
+                </p>
+              </li>
+            ))}
+          </ul>
+          {mayMendFeed(session.person.role) && (
+            <details className="mt-3">
+              <summary>Change what members see</summary>
+              <div className="mt-4 space-y-6">
+                {!isGroup && <ListingForm subject={subject} listing={listings.get(id)} />}
+                {told.map(({ entry }) => (
+                  <div key={entry.place.id}>
+                    <h3>{entry.place.name}</h3>
+                    <p className="mb-2 text-soft">Everybody who works there shares this address.</p>
+                    <PlaceForm place={places.get(entry.place.id)!} />
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </section>
       )}
 
       <div className="mt-10 grid max-w-5xl gap-10 md:grid-cols-2">

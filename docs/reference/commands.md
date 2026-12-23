@@ -227,6 +227,54 @@ Takes over the list of people who work at a hospital or medical group. [How it w
 
 Comparing comes first and changes nothing. It gives back a mark of the roster and the list, and the update has to bring the same one.
 
+## On the directory and claims
+
+The code is in [feed-commands.ts](../../src/server/feed-commands.ts), and [this is the idea](../architecture/feed.md). All five are for a coordinator. Everything else that both systems hear follows from a decision, a roster or a finding.
+
+### savePlace
+
+Writes down the address and phone number of a place, for everybody who works there.
+
+| | |
+|---|---|
+| Writes | The `place_contact`, and a `network_change` for everybody at that place |
+| Refused when | It is a mailbox, or has no number and street. The ZIP code or phone number is not one. It says so already |
+
+### saveListing
+
+Whether a provider takes new patients, their languages and their sex.
+
+| | |
+|---|---|
+| Writes | The `listing`, and a `network_change` that claims does not need |
+| Refused when | An answer is not on the list. There are more than eight languages |
+
+### sendAgain
+
+Sends what claims has not taken, without waiting for the next try.
+
+| | |
+|---|---|
+| Writes | How far each `network_change` is |
+| Refused when | Nothing is waiting |
+
+### correctClaims
+
+Sends one line again that claims has wrong, or takes out someone nobody here knows. Then it asks claims what it has now, and says so if that is still wrong. Someone whom claims already refuses to pay is left alone.
+
+| | |
+|---|---|
+| Writes | A new `network_change` |
+| Refused when | Claims has it right, or does not answer. The last change is still on its way |
+
+### switchClaims
+
+Only in the demo: turns the stand-in for claims off and on.
+
+| | |
+|---|---|
+| Writes | One word in `claims_system` |
+
 ## What is logged
 
 | Action | Written by |
@@ -241,6 +289,8 @@ Comparing comes first and changes nothing. It gives back a mark of the roster an
 | `page_read`, `page_answered`, `filed` | Reading a scan, settling a value on it, and putting it into a file |
 | `note_written`, `note_approved`, `note_stopped` | Teaching the AI |
 | `roster` | A new list, with who is new, who left and who changed |
+| `told` | What the directory and claims were told, on the file it came from |
+| `place`, `listing`, `sent_again`, `corrected_claims`, `claims_switched` | Putting the directory or claims right |
 | `monitored`, `found` | The monthly check, and what it or a new roster found |
 | `invited` | Inviting a provider, and making a new link |
 | `opened`, `refused`, `acted_as`, `downloaded` | Looking, and not a change. [Only compliance sees these](../architecture/security.md#the-log) |

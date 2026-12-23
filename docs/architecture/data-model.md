@@ -124,7 +124,7 @@ The diagrams show the columns that matter most. The [SQL](../../db/migrations/00
 | `reading` | One value from one document | Value, quote, who read it, whether the quote held up |
 | `source_check` | One question to one source | Answered or down. A check by hand needs a name and a method |
 | `line_review` | A person signed for a line | Carries the fingerprint of what they saw |
-| `resolution` | A person settled a problem | Carries a fingerprint, a reason, and an identity check for name matches |
+| `resolution` | A person settled a problem | Carries a fingerprint, a reason, and an identity check for name matches. Also which name or action it was, so that nobody is asked about the same one twice |
 | `applicant_request` | One thing asked of the applicant | With a due date |
 | `escalation` | One question to one colleague | About one line, with a due date |
 | `escalation_reply` | Their answer, or that the question was taken back | One for each question |
@@ -139,8 +139,12 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account. It counts its questions to the real registry |
 | `person` | Someone who can act on that desk |
 | `membership` | A provider's place in the network, and when their next review is due |
-| `roster_line` | One person at one place of a hospital or medical group, from one day to another. A line can be ended once, and nothing else about it changes |
+| `roster_line` | One person at one place of a hospital or medical group, from one day to another, and the day the plan heard of it. A line can be ended once, and nothing else about it changes |
 | `staff_answer` | What the exclusion list said about one person on a roster, on one day and under one name. Also when it did not answer. Never edited |
+| `place_contact` | The street, ZIP code and phone number of one place, for everybody who works there |
+| `listing` | What members ask about a provider: new patients, languages, sex |
+| `network_change` | One thing the [directory and claims](feed.md) were told about one provider at one place, all of it, with how far claims is and its receipt. The last one is what both go by, so the database gives out the number. It also says whether members could see a difference, because the directory dates each provider by that |
+| `feed` | The address of a desk's public directory. Whoever works out what is new holds this row, so two at once take turns |
 | `monitoring_run` | One monthly check, with what was asked and what came back |
 | `invitation` | Someone the plan invited, and a hash of their link |
 | `invitation_progress` | Which part of the application comes next for them, and on which day they moved on. [Never an answer](../product/recruiting.md#what-you-do-not-see). It belongs to their account and goes with it |
@@ -152,6 +156,16 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `lesson_step` | Someone approved a note, or stopped it |
 | `model_call` | One call to an AI, counted before it is made. It stays when the desk goes, without its number |
 | `deployment` | One production release. Belongs to the site, not to a visitor |
+
+## The stand-in for claims
+
+These three belong to the other system. The app reaches them only through [claims.ts](../../src/payer/claims.ts), as it would reach a real one through its interface.
+
+| Table | One row is |
+|---|---|
+| `claims_system` | Whether it answers, and how many receipts it gave |
+| `claims_record` | What it pays by: one provider at one place |
+| `claims_message` | A message it took, so that the same one a second time brings the same receipt |
 
 ## Accounts
 
@@ -178,6 +192,10 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 
 **Changing what someone was told.** A notice can be opened once, and linked to its email. Nothing else about it can change, and it goes only with its desk.
 
+**Changing what the directory and claims were told.** What was sent stays, and so does its receipt. Nobody whom the plan may not pay can be in the directory.
+
+**Ending a place in the network in silence.** When everything of one change is in, a trigger looks at the last thing both systems were told about this provider. If it still says that they are in the network, nothing is saved.
+
 **Approving your own note to the AI.** A trigger compares the two names.
 
 **Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists.
@@ -186,7 +204,7 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 
 **An incomplete decision.** Constraints require grounds and a second reviewer for a decline, a review date for an approval, and at least three votes that match the outcome for the committee.
 
-**A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. With a line open, or a problem that needs the committee, it refuses a signature that ignores it. Nobody confirmed on an exclusion list can be approved, whatever the copy says.
+**A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. With a line open, or a problem that needs the committee, it refuses a signature that ignores it. Nobody confirmed on an exclusion list can be approved, whatever the copy says. If it was confirmed on another file, the list has to be clear on a later day, or somebody has to have compared the number again since.
 
 **A name match settled without saying how the numbers were compared.** A check by hand without a name or a method is refused too.
 
