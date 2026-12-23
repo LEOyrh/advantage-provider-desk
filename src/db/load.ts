@@ -41,11 +41,13 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
       `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType",
-              (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on) order by w.line) from ${S}.confirmed_about($1, npi) w where w.over_on is null) as confirmed,
+              (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on, 'over', w.over_on) order by w.line) from ${S}.confirmed_about($1, npi) w) as confirmed,
               case when kind = 'practitioner' then (
                 select jsonb_agg(jsonb_build_object('place', o.name, 'on', s.checked_on, 'answer', s.answer, 'ruledOut', (
                   select coalesce(jsonb_agg(jsonb_build_object('sameAs', r.same_as, 'on', r.resolved_on) order by r.seq), '[]') from ${S}.resolution r
-                  where r.workspace_id = $1 and r.case_id = c.id and r.outcome = 'not_the_same_person' and r.same_as is not null and starts_with(r.finding_id, 'staff_exclusion:' || p.npi || '/')
+                    join ${S}.credential_case f on f.workspace_id = $1 and f.id = r.case_id
+                  where r.workspace_id = $1 and r.outcome = 'not_the_same_person' and r.same_as is not null
+                    and (f.id = c.id and starts_with(r.finding_id, 'staff_exclusion:' || p.npi || '/') or f.provider_id = p.id and starts_with(r.finding_id, 'exclusion/'))
                 )) order by s.seq)
                 from ${S}.source_check s join ${S}.credential_case c on c.workspace_id = $1 and c.id = s.case_id join ${S}.provider o on o.workspace_id = $1 and o.id = c.provider_id
                 where s.workspace_id = $1 and s.requirement_id = 'staff_exclusion' and s.target = p.npi and s.answer -> 'found' = 'true'

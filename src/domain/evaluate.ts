@@ -206,17 +206,30 @@ function staffOf(file: CaseFile): Staff[] {
 }
 
 const confirmedHere = (file: CaseFile, lineId: string, since = "") => file.resolutions.some((r) => r.findingId.startsWith(`${lineId}/`) && r.outcome === "same_person" && r.resolvedOn > since);
+/** What was confirmed about this line on another file, or on any file if it is over. */
+const confirmedBefore = (file: CaseFile, lineId: string): Elsewhere | null =>
+  subjectOf(file)?.confirmed?.find((one) => one.line === lineId && (one.over !== null || one.place !== null || !confirmedHere(file, lineId))) ?? null;
 /** What was confirmed on other files, and is not over. */
-const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(file)?.confirmed ?? []).filter((one) => one.place !== null || !confirmedHere(file, one.line));
-/** The names the list had after that day when it was asked for the places where they work, newest first. Somebody can have ruled one out there. */
-function openAtWork(file: CaseFile, requirement: Requirement, since: string): Line["atWork"] {
-  const subject = subjectOf(file);
-  if (requirement.id !== "exclusion" || subject?.kind !== "practitioner") return [];
-  const said = (subject.namedAtWork ?? []).filter((one) => one.on > since);
-  const ruledOut = new Set(said.flatMap((one) => one.ruledOut.filter((r) => r.on > since).map((r) => r.sameAs)));
+const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(file)?.confirmed ?? []).filter((one) => one.over === null && confirmedBefore(file, one.line) === one);
+/**
+ * Does it say anything new after that? Whoever confirmed it has answered for every name until then, and so has whoever let
+ * them back in. On the day they are back somebody can have heard one after the decision, so that day counts.
+ */
+const isNewAfter = (one: Elsewhere | null | undefined, on: string) => !one || (one.over === null ? on > one.on : on >= one.over);
+
+/**
+ * The names the list had when it was asked for the places where somebody works, newest first, and nobody has answered for.
+ * One can be ruled out there or on a file of their own. A file goes on showing the ones that somebody has settled on it.
+ */
+export function namedAtWork(subject: Subject | undefined, file: CaseFile | null = null): Line["atWork"] {
+  if (subject?.kind !== "practitioner") return [];
+  const before = file ? confirmedBefore(file, "exclusion") : subject.confirmed?.find((one) => one.line === "exclusion");
+  const isSettledHere = (what: ListEntry) => file !== null && file.resolutions.some((r) => r.sameAs === nameId("exclusion", what));
+  const said = (subject.namedAtWork ?? []).filter((one) => isNewAfter(before, one.on));
+  const ruledOut = new Set(said.flatMap((one) => one.ruledOut.filter((r) => isNewAfter(before, r.on)).map((r) => r.sameAs)));
   return said
     .flatMap(({ place, on, answer }) => namesIn(answer, subject.name).map((what) => ({ what, on, place })))
-    .filter(({ what }) => !ruledOut.has(nameId(`staff_exclusion:${subject.npi}`, what)))
+    .filter(({ what }) => isSettledHere(what) || ![`staff_exclusion:${subject.npi}`, "exclusion"].some((line) => ruledOut.has(nameId(line, what))))
     .reverse();
 }
 const whichFile = ({ place }: Elsewhere) => (place === null ? "an earlier file of theirs" : `the file of ${place}`);
@@ -240,7 +253,8 @@ function targetsFor(file: CaseFile, today: string): Target[] {
   const applies = (requirement: Requirement) => {
     if (!isFor(requirement, subject)) return false;
     if (requirement.only && requirement.only !== reason) return false;
-    if (reason === "monitoring") return file.checks.some((check) => check.requirementId === requirement.id);
+    // A file about something else can still not be approved over a name that nobody has compared.
+    if (reason === "monitoring") return file.checks.some((check) => check.requirementId === requirement.id) || (requirement.id === "exclusion" && namedAtWork(subjectOf(file), file).length > 0);
     if (requirement.id === "board_certification") return !saysNo("board_certified");
     if (requirement.id === "dea" || requirement.id === "state_drug_registration") return !saysNo("prescribes_controlled");
     return true;
@@ -307,15 +321,16 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   // A decided file was complete under the rules of that day.
   const inDoubt = check?.method === "by_hand" && !file.decision;
   const before = check ? saidBeforeThat(check, checks, requirement) : [];
-  const elsewhere = confirmedElsewhere(file).find((one) => one.line === id) ?? null;
+  const confirmedOnce = confirmedBefore(file, id);
+  const elsewhere = confirmedOnce?.over === null ? confirmedOnce : null;
   const who = targetName ?? file.record.subject.name;
   // Someone on a roster who was confirmed once, and for whom that is over.
   const cleared = (requirement.per === "staff" && staffOf(file).find((s) => s.id === target)?.clearedOn) || null;
-  const isOld = cleared !== null && check?.answer != null && check.checkedOn <= cleared && namesIn(check.answer, who).length > 0;
-  // Whoever confirmed it, or let them back in, has answered for every name that was there until then.
-  const answeredOn = elsewhere?.on ?? cleared ?? "";
-  const heard = check?.answer ? everHeard(check, checks.filter((c) => (c === check && !isOld) || c.checkedOn > answeredOn), requirement, who) : null;
-  const atWork = openAtWork(file, requirement, answeredOn);
+  const isNew = (on: string) => (cleared !== null ? on > cleared : isNewAfter(confirmedOnce, on));
+  const over = cleared ?? confirmedOnce?.over ?? null;
+  const isOld = over !== null && check?.answer != null && !isNew(check.checkedOn) && namesIn(check.answer, who).length > 0;
+  const heard = check?.answer ? everHeard(check, checks.filter((c) => (c === check && !isOld) || isNew(c.checkedOn)), requirement, who) : null;
+  const atWork = requirement.id === "exclusion" ? namedAtWork(subjectOf(file), file) : [];
   for (const { what, on, place } of atWork) if (heard && !heard.names.some((one) => fingerprintOf(one.what) === fingerprintOf(what))) heard.names.push({ what, lastOn: on, place });
 
   const letters = file.documents.filter((doc) => doc.kind === "explanation" && doc.target === id);
@@ -347,7 +362,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   }
 
   if (isOld && !confirmed) {
-    add("out_of_date", `${requirement.title}: this was settled since`, `They were confirmed on the list before, and since ${longDate(cleared)} that is over. This answer is from ${longDate(check!.checkedOn)}, so it says nothing new. Ask again.`);
+    add("out_of_date", `${requirement.title}: this was settled since`, `They were confirmed on the list before, and since ${longDate(over)} that is over. This answer is from ${longDate(check!.checkedOn)}, so it says nothing new. Ask again.`);
   }
 
   const toFinding = ({ about, ...p }: (typeof problems)[number], i: number): Finding => {
@@ -359,7 +374,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     // A name or an action is the same whatever else changes on the file, so nobody has to say twice what it was.
     const isAbout = (r: Resolution) => (r.sameAs && STAYS.includes(p.kind) ? r.sameAs === sameAs : r.findingId === findingId && r.fingerprint === fingerprint);
     // Somebody has found out since that it is them after all, or it is over and the list has the name again.
-    const stillCounts = (r: Resolution) => p.kind !== "possible_match" || r.resolvedOn > answeredOn || (elsewhere !== null && r.outcome === "same_person");
+    const stillCounts = (r: Resolution) => p.kind !== "possible_match" || isNew(r.resolvedOn) || (elsewhere !== null && r.outcome === "same_person");
     return {
       ...p,
       id: findingId,

@@ -2,6 +2,29 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.16.0
+
+December 23, 2026
+
+**Added**
+
+- **[Hospitals and other organizations can apply](product/applying.md#what-it-asks-a-hospital-or-another-organization).** Seven short parts: its number, what it is, its places, its owners, who signs, and what agencies, courts and federal programs have done. A person signs for it, with their title.
+- **[Papers on your own file](product/applying.md#papers).** Somebody who applied here can now send what is missing, without waiting to be asked. The app makes each paper up. You choose a good copy, or one with a mistake to see who notices.
+- An AI reads each paper when it arrives, live. If it does not answer, a person at the plan reads it.
+- **[Applying again](product/applying.md#applying-again)** after a no, or after a place in the network has ended. The papers come along, and every check starts over. You sign again for the new day.
+- With that, an application can go all the way on your own desk: from the first question to the network, or to a no and back.
+
+**Changed**
+
+- A new copy of an accreditation certificate replaces the old one. Before, a clear copy did not help once a smudged one was on the file.
+- The first page asks who applies, a person or an organization.
+
+**How it was checked**
+
+A made-up doctor and a made-up hospital go from the signature to the decision, once with good papers and once with a mistake in each paper. Every mistake is found, and a good copy puts it right. The model read 72 of 72 values right from the made-up papers, and left the smudged dates empty.
+
+One test plays the longest way there is. A doctor is approved, turns out to be on the exclusion list, and is declined. She applies again too early and is declined once more. Then the list lets her go, and the committee takes her back. Claims pays from that day on, and not for the time in between.
+
 ## 0.15.0
 
 December 23, 2026
@@ -39,7 +62,7 @@ Then a second agent was told to break the fixes, and said no as well. The stops 
 
 A third one read those fixes and said no again. A name nobody had compared was forgotten as soon as the list came back without it. Now a test plays every short history of a name on the list, in every order, and checks what claims hears after each.
 
-A fourth one said no too. A doctor who had left one group was paid for the time in between, because a hospital listed them later. The app now keeps the days on which each organization had somebody, and a second test plays 25,492 short histories of two organizations at one place. A fifth one found a doctor who could be approved while her name was on the exclusion list, because only the file of a group knew of it. Her own file has it now, and nobody can sign before somebody has compared the numbers. [The story](engineering/agent-log.md#a-seventh-one-a-stop-that-got-old) has the causes and what changed.
+A fourth one said no too. A doctor who had left one group was paid for the time in between, because a hospital listed them later. The app now keeps the days on which each organization had somebody, and a second test plays 25,492 short histories of two organizations at one place. A fifth one found a doctor who could be approved while her name was on the exclusion list, because only the file of a group knew of it. Her own file has it now, and nobody can sign before somebody has compared the numbers. A sixth one found a doctor whom the committee had taken back, and whose bills were held again a month later because of the old name. [The story](engineering/agent-log.md#a-seventh-one-a-stop-that-got-old) has the causes and what changed.
 
 ## 0.14.0
 

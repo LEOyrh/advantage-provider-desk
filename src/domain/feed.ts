@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Membership } from "@/db/load";
 import { longDate } from "./dates";
-import { evaluate, type Line } from "./evaluate";
+import { evaluate, namedAtWork, type Line } from "./evaluate";
 import { sha256 } from "./hash";
 import type { Moment } from "./notices";
 import { MEDICAL_GROUP, SOURCE_NAMES, licensingBoard } from "./policy";
@@ -157,13 +157,16 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
   const listed = !isGroup(subject);
   // One that was ruled out on an earlier file is someone else on this one too, also before anybody has said so again.
   const ruledOut = new Set(files.flatMap(({ file }) => file.resolutions.filter((r) => r.outcome === "not_the_same_person" && r.resolvedOn > lastOn).map((r) => r.sameAs)));
-  const [named] = files
+  const onFile = files
     .filter(({ file }) => !file.decision)
     .flatMap(({ state }) => state.lines)
     .filter((line) => NO_PAY.includes(line.requirement.id))
     .map((line) => ({ ...line, findings: line.findings.filter((f) => f.kind === "possible_match" && !f.resolution && !ruledOut.has(f.sameAs)) }))
-    .filter((line) => line.findings.length > 0);
-  if (named) return { status: "on_hold", since: later(member.since, namedSince(named, subject.name)), listed, why: `Their name is on the ${SOURCE_NAMES[named.check!.source]}. Nobody has compared the number yet.` };
+    .filter((line) => line.findings.length > 0)
+    .map((line) => ({ source: line.check!.source, since: namedSince(line, subject.name) }));
+  // What the list said about them for a place where they work counts as well, with or without a file of their own.
+  const [named] = [...onFile, ...namedAtWork(subject).map(({ on }) => ({ source: "oig_exclusions" as const, since: on }))].sort((a, b) => a.since.localeCompare(b.since));
+  if (named) return { status: "on_hold", since: later(member.since, named.since), listed, why: `Their name is on the ${SOURCE_NAMES[named.source]}. Nobody has compared the number yet.` };
 
   // Nobody pays for the days of a stop once it is over. They are back from the day the board or a decision says so.
   const back = lapses.flatMap((one) => (one.since === null ? [one.back!] : one.decision?.outcome === "approved" ? [one.decision.decidedOn] : []));

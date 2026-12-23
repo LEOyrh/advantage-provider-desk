@@ -115,7 +115,7 @@ export async function screenNew(tx: Db, ctx: Context, organizationId: string, np
 export async function screenWhereTheyWork(tx: Db, ctx: Context, npi: string) {
   const all = await loadAll(tx, ctx.workspaceId);
   const self = [...all.subjects.values()].find((s) => s.kind === "practitioner" && s.npi === npi);
-  if (self?.confirmed?.some((one) => one.line === "exclusion" && one.place !== null) && all.memberships.some((m) => m.providerId === self.id && m.status === "active")) {
+  if (self?.confirmed?.some((one) => one.line === "exclusion" && one.place !== null && one.over === null) && all.memberships.some((m) => m.providerId === self.id && m.status === "active")) {
     await takeIn(tx, ctx, { subject: self, files: all.files, people: all.people, questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }], because: "a look at someone who works there" });
   }
   for (const subject of all.subjects.values())
