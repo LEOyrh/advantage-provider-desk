@@ -193,23 +193,28 @@ const NAMES = ["the list has a namesake", "the list has both", "somebody says it
 const BACK = ["it is confirmed where she works", "it has a namesake where she works", "somebody there says it is someone else", "somebody says it is someone else", "the list has nothing", "the committee approves", "two months go by"];
 /** Somebody compares a namesake before the committee takes her back, or after. */
 const BETWEEN = ["the list has a namesake", "it has a namesake where she works", "somebody says it is someone else", "somebody there says it is someone else", "the list has nothing", "the committee approves", "a night goes by"];
+/** Somebody ruled her out by mistake. Then it was confirmed that it is her, and she is back. */
+const MISTAKEN = ["the list has her", "somebody says it is someone else", "a night goes by", "it is confirmed where she works", "a night goes by", "the list has nothing", "the committee approves", "a night goes by"];
 const FEW = ["the list has nothing", "the list has her", "somebody says it is someone else", "it is confirmed where she works", "the committee approves", "a night goes by"];
 
 describe("every short history of a name on the exclusion list", () => {
   // Everything that can happen, and a longer look at what matters most: excluded, taken back, and excluded again. And two
   // names, one of them known from an earlier file.
-  const all = [...histories(4, Object.keys(EVENTS)), ...histories(6, FEW), ...histories(6, NAMES), ...histories(6, BACK), ...histories(5, BETWEEN, ["it is confirmed where she works", "a night goes by"])];
+  const play = () => [...histories(4, Object.keys(EVENTS)), ...histories(6, FEW), ...histories(6, NAMES), ...histories(6, BACK), ...histories(5, BETWEEN, ["it is confirmed where she works", "a night goes by"]), ...histories(3, FEW, MISTAKEN)];
+  let played: ReturnType<typeof play> | undefined;
+  // Playing them runs the app. If that breaks, a test should fail, and not this file.
+  const all = () => (played ??= play());
 
   it("covers what can happen, and more than one way out", () => {
-    expect(all.length).toBeGreaterThan(2000);
-    for (const what of Object.keys(EVENTS)) expect(all.some(({ story }) => story.includes(what)), what).toBe(true);
-    expect(new Set(all.map(({ desk }) => expected(desk)[0]))).toEqual(new Set(["do_not_pay", "on_hold", "in_network"]));
+    expect(all().length).toBeGreaterThan(2000);
+    for (const what of Object.keys(EVENTS)) expect(all().some(({ story }) => story.includes(what)), what).toBe(true);
+    expect(new Set(all().map(({ desk }) => expected(desk)[0]))).toEqual(new Set(["do_not_pay", "on_hold", "in_network"]));
     // Somebody was excluded, and is paid again.
-    expect(all.some(({ desk }) => desk.confirmed.length > 0 && expected(desk)[0] === "in_network")).toBe(true);
+    expect(all().some(({ desk }) => desk.confirmed.length > 0 && expected(desk)[0] === "in_network")).toBe(true);
   });
 
   it("ends in what claims hears, and never in anything else", () => {
-    const wrong = all.flatMap(({ desk, story }) => {
+    const wrong = all().flatMap(({ desk, story }) => {
       const [status, since] = expected(desk);
       const [is, from] = claimsHears(desk);
       return is === status && (since === undefined || from === since) ? [] : [`${story.join(", ")}: it should say ${status} ${since ?? ""}, and says ${is} ${from}`];
@@ -218,7 +223,7 @@ describe("every short history of a name on the exclusion list", () => {
   });
 
   it("shows on the file what keeps them from being paid, so that somebody can do something about it", () => {
-    const wrong = all.flatMap(({ desk, story }) => {
+    const wrong = all().flatMap(({ desk, story }) => {
       const open = openOf(desk);
       const state = open && evaluate(open, desk.day);
       const [status] = expected(desk);
@@ -235,7 +240,7 @@ describe("every short history of a name on the exclusion list", () => {
   });
 
   it.each(PARTS)("always has a way out, unless it was confirmed on their own file, part %i of 5", (part) => {
-    const wrong = share(all, part).flatMap(({ desk, story }) => {
+    const wrong = share(all(), part).flatMap(({ desk, story }) => {
       if (desk.ruled.some((r) => r.outcome === "same_person")) return [];
       let now = EVENTS["the list has nothing"](EVENTS["a night goes by"](desk)!)!;
       for (let left = 5; left > 0; left -= 1) now = rule(now, "not_the_same_person") ?? now;
@@ -314,6 +319,14 @@ describe("every short history of a name on two files", () => {
       return evaluate(file(works, heard, { settled: { [`${LINE}/possible_match`]: "not_the_same_person" }, settledOn: ruledOn }), "2027-02-20").findings.filter((f) => f.kind === "possible_match" && !f.resolution).length;
     };
     expect([open("2027-02-01"), open("2027-02-10"), open("2027-02-15")], "before it was confirmed, on that day, and after").toEqual([1, 1, 0]);
+  });
+  it("asks who that is when the list has them again after it was over", () => {
+    const open = (clearedOn: string | null) => {
+      const works: Subject = { ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: clearedOn === null, confirmedOn: "2027-02-10", clearedOn, leftOn: null }] };
+      const heard = ["2027-02-10", "2027-02-19"].map((on) => said("staff_exclusion", list("herself"), { target: doctor.npi, on }));
+      return evaluate(file(works, heard, { settled: { [`${LINE}/possible_match`]: "same_person" }, settledOn: "2027-02-10" }), "2027-02-20").findings.filter((f) => f.kind === "possible_match").map((f) => f.resolution?.outcome ?? "open");
+    };
+    expect([open(null), open("2027-02-18")]).toEqual([["same_person"], ["open"]]);
   });
   it.each(PARTS)("holds the bills from the first day of a name that nobody has compared, and shows it on her own file, part %i of 5", (part) => {
     let done = 0;
@@ -516,6 +529,23 @@ describe("every short history of a roster", () => {
     expect(stories.length).toBeGreaterThan(3000);
   });
 
+  it("holds an organization to the later first day it has given, and nobody else", () => {
+    // She left on January 10. On January 12 the hospital says that she comes back in February. Later somebody says something else.
+    const since = (org: "hosp" | "group", saidOn: string, startedOn: string) => {
+      const later = { startedOn: "2027-02-01", addedOn: "2027-01-12" };
+      const earlier = { id: "new", startedOn, addedOn: org === "hosp" ? later.addedOn : saidOn };
+      const roster = [
+        line("hosp", "g", { startedOn: YEARS, endedOn: "2027-01-10", endedWhy: "left" }),
+        line("hosp", "g", { ...later, id: "back", ...(org === "hosp" && { endedOn: saidOn, endedWhy: "changed" }) }),
+        line(org, "g", earlier),
+      ];
+      return says(world({ roster, memberships: [member("dana"), member("hosp"), member("group")], today: "2027-01-26" })).g;
+    };
+    expect(since("hosp", "2027-01-25", "2027-01-20")).toEqual(["in_network", "2027-01-25", true]);
+    expect(since("group", "2027-01-25", "2027-01-20")).toEqual(["in_network", "2027-01-20", true]);
+    // On the same day it was a mistake in typing, and claims never heard of February.
+    expect(since("hosp", "2027-01-12", "2027-01-11")).toEqual(["in_network", "2027-01-11", true]);
+  });
   it("goes by her own word at a place of her own, until somebody there says that she has left", () => {
     for (const story of stories) {
       const stands = played(story, "b");
