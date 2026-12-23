@@ -117,8 +117,8 @@ const BREAKS: Break[] = [
     ["show one desk the notes of another", "where l.workspace_id = $1 order by", "where $1::uuid is not null order by"],
   ]),
   ...inFile("src/server/recall.ts", [
-    ["give the AI a note that nobody approved", "\n       and exists (select from credentialing.lesson_step s where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'approved')", ""],
-    ["give the AI a note that was stopped", "\n       and not exists (select from credentialing.lesson_step s where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'stopped')", ""],
+    ["give the AI a note that nobody approved", "\n       and exists (select from credentialing.lesson_step s where s.workspace_id = l.workspace_id and s.lesson_id = l.id and s.what = 'approved')", ""],
+    ["give the AI a note that was stopped", "\n       and not exists (select from credentialing.lesson_step s where s.workspace_id = l.workspace_id and s.lesson_id = l.id and s.what = 'stopped')", ""],
     ["give the AI a note from a page that looks different", "alike: 0.6,", "alike: 0,"],
     ["give the AI a note about another field", "field = any($3::text[])", "$3::text[] is not null"],
     ["give the AI the notes of another desk", "where workspace_id = $1 and field", "where $1::uuid is not null and field"],

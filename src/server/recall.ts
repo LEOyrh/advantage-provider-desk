@@ -18,8 +18,8 @@ export const notesFor = (db: Db, ws: string, scan: string, fields: string[]) =>
   db.query<Note>(
     `select id, field, note from credentialing.lesson l
      where workspace_id = $1 and field = any($3::text[]) and 1 - (page_vector <=> $2::vector) >= $4::float
-       and exists (select from credentialing.lesson_step s where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'approved')
-       and not exists (select from credentialing.lesson_step s where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'stopped')
+       and exists (select from credentialing.lesson_step s where s.workspace_id = l.workspace_id and s.lesson_id = l.id and s.what = 'approved')
+       and not exists (select from credentialing.lesson_step s where s.workspace_id = l.workspace_id and s.lesson_id = l.id and s.what = 'stopped')
      order by page_vector <=> $2::vector, seq desc limit $5::int`,
     [ws, pageVector(scan), fields, LESSON_LIMITS.alike, LESSON_LIMITS.perPage],
   );
