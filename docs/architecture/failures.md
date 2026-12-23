@@ -29,10 +29,12 @@ Three checks stand behind an answer that a source did not give itself:
 2. **The rules read the answer** as if it came from the source. A wrong name, number, status or date is a problem of its own.
 3. **The source has the last word.** It can be asked again at any time. Once it answers, that answer takes the place of both checks by hand.
 
+It works the other way round too. What a source said last holds until it is too old, even if the source is silent the next time. So nobody can ask about a suspended license until the board is down, and then write "Active" by hand. If the answer does run out and two people check by hand, the page shows what the source had said before, and the file goes to the committee.
+
 | What failed | The steps, in order |
 |---|---|
 | The source is silent | Ask again. Check by hand. Have it repeated. Ask a colleague |
-| The AI could not read a value | Read it yourself. For a list, ask the applicant for a clear copy. Ask a colleague |
+| The AI could not read a value | Read it yourself, unless it is a list. Ask the applicant for a clear copy. Ask a colleague |
 | A paper is missing or out of date | Ask the applicant. Ask a colleague |
 | Something does not fit, and the applicant can explain it | Ask them for a letter. Decide what it means and say why. Ask a colleague |
 | A name is on an exclusion list | Compare the Social Security number and say what you found. Ask the list again. Ask a colleague |
@@ -45,10 +47,11 @@ Once the line passes, it keeps its story: what failed, what was tried, by whom a
 
 A coordinator who is stuck sends a question about one line to one person: someone in compliance, a medical director, or another coordinator. The page suggests who most likely knows.
 
-- The line waits. Nobody can sign it, and nobody can approve the file, until the answer is there or the question is taken back.
+- The line waits. Nobody can settle or sign it, and nobody can decide the file, until the answer is there or the question is taken back.
 - The colleague finds it on top of their work queue, and answers on the line itself.
 - After three days without an answer, compliance and whoever asked hear about it.
 - **An answer is work on the file.** Whoever gives one cannot decide it. The form says so before the question goes out.
+- **One medical director is always left out.** A decline needs a second look from someone who had no part in the file. If both had answered a question, nobody could give it, and the file could never be closed.
 - A question about a Data Bank result goes to a medical director only. Compliance sees that there was one, and not what it said.
 
 ## In the work

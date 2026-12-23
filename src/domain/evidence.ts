@@ -2,7 +2,7 @@
 import type { Evaluation, Line } from "./evaluate";
 import { sha256 } from "./hash";
 import { RULES_VERSION } from "./policy";
-import type { CaseFile, Escalation, SourceCheck } from "./types";
+import type { CaseFile, Escalation, Resolution, SourceCheck } from "./types";
 
 /**
  * What a decision rests on, written down at the moment it is signed. The fingerprint stored with a decision is the
@@ -14,6 +14,7 @@ const seal = (check: SourceCheck) => ({ ...check, answer: { sealed: sha256(check
 const sealed = (line: Line): (Omit<SourceCheck, "answer"> & { answer: unknown }) | null =>
   line.check && line.requirement.restricted ? seal(line.check) : line.check;
 const sealWords = ({ question, reply, ...asked }: Escalation) => ({ ...asked, question: { sealed: sha256(question) }, reply: reply && { ...reply, says: { sealed: sha256(reply.says) } } });
+const sealReason = (resolution: Resolution) => ({ ...resolution, reason: { sealed: sha256(resolution.reason) } });
 
 export const evidenceRecord = (file: CaseFile, state: Evaluation) => ({
   rules: RULES_VERSION,
@@ -30,7 +31,7 @@ export const evidenceRecord = (file: CaseFile, state: Evaluation) => ({
     check: sealed(line),
     repeat: line.repeat,
     asked: file.escalations.filter((e) => e.lineId === line.id).map((e) => (line.requirement.restricted ? sealWords(e) : e)),
-    findings: line.findings.map(({ id, kind, title, detail, resolution }) => ({ id, kind, title, detail, resolution })),
+    findings: line.findings.map(({ id, kind, title, detail, resolution }) => ({ id, kind, title, detail, resolution: resolution && line.requirement.restricted ? sealReason(resolution) : resolution })),
     review: line.review,
   })),
 });
@@ -59,7 +60,7 @@ export function stillMatches(file: CaseFile): boolean {
         (later.asked ?? []).every((asked) => same(asked, typeof asked.question === "string" ? file.escalations : file.escalations.map(sealWords))) &&
         same(review, file.reviews) &&
         readings.every((reading) => same(reading, file.readings)) &&
-        findings.every(({ resolution }) => same(resolution, file.resolutions)),
+        findings.every(({ resolution }) => same(resolution, typeof resolution?.reason === "object" ? file.resolutions.map(sealReason) : file.resolutions)),
     )
   );
 }

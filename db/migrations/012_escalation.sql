@@ -61,7 +61,8 @@ begin
   end loop;
 end $$;
 
--- Two more things a decision has to agree with. Neither depends on what the app wrote into the evidence.
+-- Two more things a decision has to agree with. Which check by hand a line rests on comes from the evidence. That a
+-- second person repeated it, and that no question is open, is looked up in the tables.
 create function guard_doubts() returns trigger language plpgsql set search_path = credentialing as $$
 begin
   if exists (
@@ -74,7 +75,7 @@ begin
   ) then
     raise exception 'a check by hand has to be repeated by a second person' using errcode = 'check_violation';
   end if;
-  if new.outcome = 'approved' and exists (
+  if exists (
     select 1 from escalation e where e.workspace_id = new.workspace_id and e.case_id = new.case_id
       and not exists (select 1 from escalation_reply r where r.workspace_id = e.workspace_id and r.escalation_id = e.id)
   ) then

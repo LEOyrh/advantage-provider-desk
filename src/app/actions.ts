@@ -16,7 +16,7 @@ import { mayInvite } from "@/server/invitations";
 import { markRead } from "@/server/notices";
 import * as lessons from "@/server/lessons";
 import * as scans from "@/server/scans";
-import { findSamples, findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
+import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
 
@@ -134,6 +134,8 @@ async function onPage(scan: unknown, step: (session: Awaited<ReturnType<typeof g
   if (!wanted.success) return { ok: false, error: "Reload the page and try again." };
   const session = await getSession();
   const result = await step(session, wanted.data);
+  // The values on a page are for the people who can open the page.
+  if (!result.ok && !opensFiles(session.person.role)) return result;
   const page = (await scans.loadPages(session.db, session.workspaceId))[wanted.data];
   return result.ok ? { ok: true, page, lessons: await lessons.loadLessons(session.db, session.workspaceId) } : { ...result, page };
 }

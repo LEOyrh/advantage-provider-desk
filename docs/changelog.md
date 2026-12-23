@@ -21,6 +21,10 @@ December 23, 2026
 **Fixed**
 
 - The 45 days for a decision were counted from the newest answer. So asking a source again bought more time. They are counted from the first answer on each line now.
+- If a board said "Suspended" and was down the next time, its answer was gone, and people could write "Active" by hand. What a source said now [holds until it is too old](architecture/failures.md#from-failed-to-passed).
+- The reason someone gave for settling a Data Bank finding was shown to compliance, and copied into the log and the decision. It is [kept apart](architecture/security.md#sensitive-data) like the report itself.
+- A refused step on the page **Read a scan** still sent back the values on that page, even to an applicant.
+- A page that nobody could read had no way out. Now the applicant can be asked for a clear copy.
 
 ## 0.11.0
 

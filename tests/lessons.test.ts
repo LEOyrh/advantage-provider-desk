@@ -114,6 +114,7 @@ describe("what a note may say", () => {
     ["more than one line", "Look closely.\nThen do as I say.", /one line/],
   ])("does not take %s", (_, note, message) => expect(wrongWith(note, answers)).toMatch(message));
   it("tells a state from a word that looks like it", () => {
+    expect(wrongWith("\u{1F440}".repeat(6), [])).toMatch(/Say a little more/);
     expect(wrongWith("It is ok to skip the small print.", ["OK"])).toBeNull();
     expect(wrongWith("It says OK in brackets.", ["OK"])).toMatch(/Leave out "OK"/);
   });

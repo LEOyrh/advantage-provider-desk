@@ -54,7 +54,7 @@ Says what a problem means.
 |---|---|
 | Who | Coordinator |
 | Writes | A `resolution` with a reason, and an identity check for a name match |
-| Refused when | The policy does not allow that answer. The evidence changed. Someone already settled it. The reason is too short |
+| Refused when | The policy does not allow that answer. The evidence changed. Someone already settled it. A colleague still has a question about the line. The reason is too short |
 
 ### askApplicant
 
@@ -94,7 +94,7 @@ Sends a question about one line to one person.
 |---|---|
 | Who | Coordinator |
 | Writes | An `escalation`, due in 3 days |
-| Refused when | Someone was already asked about this line, or it is finished. That person recruits, applies, or signs as the chair. It is about a Data Bank result, and they are not a medical director |
+| Refused when | Someone was already asked about this line, or it is finished. That person recruits, applies, or signs as the chair. It is about a Data Bank result, and they are not a medical director. They are the last medical director with no part in the file |
 
 ### answerColleague
 
@@ -219,9 +219,9 @@ It holds every open file until it is done, so nobody can sign a file while a sus
 
 | Action | Written by |
 |---|---|
-| `checked`, `checked_by_hand` | Asking a source |
+| `checked`, `checked_by_hand` | Asking a source. How the first person checked by hand is left out, so the second one does not see it |
 | `corrected` | Reading by hand |
-| `reviewed`, `settled` | Reviewing and settling |
+| `reviewed`, `settled` | Reviewing and settling. The reason is left out when it is about a Data Bank result |
 | `asked_applicant`, `sent` | Requests, and the documents and letters that answer them |
 | `asked_colleague`, `colleague_answered`, `question_taken_back` | A question to a colleague. The words are left out when it is about a Data Bank result |
 | `opened_restricted` | Opening a Data Bank result |

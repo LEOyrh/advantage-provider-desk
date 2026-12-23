@@ -6,7 +6,7 @@ import { cache } from "react";
 import { getDb, type Db } from "@/db/client";
 import { loadPeople } from "@/db/load";
 import { nameInLog } from "@/domain/describe";
-import type { Person } from "@/domain/types";
+import type { Person, Role } from "@/domain/types";
 import type { Context } from "./commands";
 import { noteLook } from "./access";
 import { currentAccount } from "./desk";
@@ -55,6 +55,9 @@ export async function getSession(): Promise<Session> {
   return (await findSession()) ?? redirect("/");
 }
 
+/** The people who may open files. Whoever recruits sees the invitations, and an applicant their own file. */
+export const opensFiles = (role: Role) => role !== "recruiter" && role !== "applicant";
+
 /**
  * Staff pages. Whoever recruits is sent back to the invitations, and an applicant to their own file. A page about one
  * person, or about the log, says what they `tried`, and that is a line in the log.
@@ -62,7 +65,7 @@ export async function getSession(): Promise<Session> {
 export async function getStaffSession(tried?: string, file: string | null = null): Promise<Session> {
   const session = await getSession();
   const { role, caseId } = session.person;
-  if (role !== "recruiter" && role !== "applicant") return session;
+  if (opensFiles(role)) return session;
   if (tried) await noteLook(session, "refused", file, `Tried to ${tried}. Their role cannot.`);
   redirect(role === "recruiter" ? "/invitations" : `/cases/${caseId}`);
 }

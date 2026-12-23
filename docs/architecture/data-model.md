@@ -188,7 +188,7 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 
 **A name match settled without saying how the numbers were compared.** A check by hand without a name or a method is refused too.
 
-**A decision that rests on one person's check by hand.** A trigger looks for a second person's check of the same thing. It also refuses an approval while a colleague has an open question, and a signature by someone who answered one.
+**A decision that rests on one person's check by hand.** A trigger looks for a second person's check of the same thing. It also refuses any decision while a colleague has an open question, and a signature by someone who answered one.
 
 Tests talk to the database directly, around the app, to prove each of these.
 

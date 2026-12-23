@@ -9,7 +9,7 @@ import { label, usable } from "@/domain/fields";
 import { SOURCE_NAMES } from "@/domain/policy";
 import type { CaseFile, Person, SourceAnswer } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
-import { putRight, waysOut } from "@/domain/remedy";
+import { REVIEWERS, putRight, waysOut } from "@/domain/remedy";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
 import { AskColleague, Questions, Remedy, Story } from "./remedy";
@@ -54,7 +54,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
 
       <div className="divide-y divide-line [&>*]:px-5 [&>*]:py-4">
         {line.findings.map((finding) => (
-          <Problem key={finding.fingerprint} finding={finding} name={name} />
+          <Problem key={finding.fingerprint} finding={finding} name={name} reads={!requirement.restricted || REVIEWERS.includes(person.role)} />
         ))}
         <Questions file={file} line={line} person={person} open={open} name={name} />
         {failed && <Remedy file={file} line={line} people={people} person={person} works={works} name={name} />}
@@ -118,7 +118,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
               {line.check && `, ${line.check.outcome === "down" ? "tried" : "checked"} ${longDate(line.check.checkedOn)}`}
               {line.check?.checkedBy && (line.check.method === "by_hand" ? ` by ${[line.repeat?.checkedBy, line.check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : `, asked by ${name(line.check.checkedBy)}`)}
             </p>
-            {line.check?.reference && line.state !== "confirm" && <p className="mt-1">How: {line.check.reference}</p>}
+            {line.check?.reference && line.state !== "confirm" && !line.hidden && <p className="mt-1">How: {line.check.reference}</p>}
             <div className="mt-3">
               {requirement.restricted && line.check?.answer ? (
                 <Restricted caseId={caseId} lineId={line.id} allowed={person.role !== "compliance"} />
@@ -155,7 +155,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
             <details className="mt-4">
               <summary className="text-pen">Not sure? Ask a colleague</summary>
               <div className="mt-3">
-                <AskColleague line={line} caseId={caseId} people={people} person={person} />
+                <AskColleague file={file} line={line} people={people} person={person} />
               </div>
             </details>
           </div>
@@ -185,7 +185,8 @@ function question(line: Line): string {
   return "Read what the source sent back and confirm it is about this provider.";
 }
 
-function Problem({ finding, name }: { finding: Finding; name: (id: string) => string }) {
+/** Why a Data Bank finding was settled the way it was stays with the people who may open the result. */
+function Problem({ finding, name, reads }: { finding: Finding; name: (id: string) => string; reads: boolean }) {
   const { resolution } = finding;
   return (
     <div className={resolution ? "" : "border-l-4 border-l-flag"}>
@@ -193,7 +194,7 @@ function Problem({ finding, name }: { finding: Finding; name: (id: string) => st
       <p className="mt-1 max-w-[66ch]">{finding.detail}</p>
       {resolution && (
         <p className="mt-2 max-w-[66ch] border-l-4 border-pen pl-3">
-          <strong>{OUTCOME_NAMES[resolution.outcome]}.</strong> {resolution.reason}
+          <strong>{OUTCOME_NAMES[resolution.outcome]}.</strong> {reads ? resolution.reason : "Only the people who review the file can read why."}
           {resolution.identityCheck && ` ${resolution.identityCheck}`}
           <span className="block text-pen">
             {name(resolution.resolvedBy)}, {longDate(resolution.resolvedOn)}
@@ -208,7 +209,7 @@ function Problem({ finding, name }: { finding: Finding; name: (id: string) => st
 function Said({ line, name }: { line: Line; name: (id: string) => string }) {
   const { check, repeat, requirement } = line;
   if (!check?.answer) return <p className="font-semibold text-flag">No answer. That says something about the source and nothing about the provider.</p>;
-  if (line.state === "confirm" && !repeat) return <p>{name(check.checkedBy!)} wrote down what it shows. That stays hidden until someone else has done the same check.</p>;
+  if (line.hidden) return <p>{name(check.checkedBy!)} wrote down what it shows. That stays hidden until someone else has done the same check.</p>;
   if (line.state !== "confirm" || !repeat?.answer) return <Answer answer={check.answer} shape={requirement.shape} />;
   return (
     <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">

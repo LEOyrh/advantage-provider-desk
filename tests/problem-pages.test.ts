@@ -143,10 +143,21 @@ describe("a question to a colleague", () => {
     expect(html).not.toContain("210,000");
   });
 
+  it("nor is the reason someone gave when they settled one", async () => {
+    const [, findingId, fingerprint] = /name="findingId" value="(claims_history[^"]+)".*?name="fingerprint" value="([^"]+)"/.exec(await kessler("nora", { line: "claims_history" }))!;
+    await send("nora", actions.settle, { caseId: "kessler", findingId, fingerprint, outcome: "for_committee", reason: "One settlement of 185,000 dollars after surgery." });
+    for (const who of ["ike", "brandt", "osei"]) expect(words(await kessler(who, { line: "claims_history" }))).toContain("185,000");
+    const html = words(await kessler("ruth", { line: "claims_history" }));
+    expect(html).toContain("Only the people who review the file can read why.");
+    expect(html).not.toContain("185,000");
+  });
+
   it("can only go to someone who may see the line, and starts with whoever most likely knows", async () => {
     const choices = (html: string) => [...part(html, 'name="to"', "</select>").matchAll(/<option value="([^"]+)"( selected="")?/g)].map(([, id, chosen]) => id + (chosen ? "*" : ""));
     expect(choices(await kessler("nora", { line: "claims_history" }))).toEqual(["brandt*", "lund"]);
     expect(choices(await file("nora"))).toEqual(["ike", "brandt", "lund", "ruth*"]);
+    await send("nora", actions.askColleague, { ...question, to: "brandt" });
+    expect(choices(await kessler("nora", { line: "claims_history" }))).toEqual(["brandt*"]);
   });
 });
 

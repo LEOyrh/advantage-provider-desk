@@ -7,7 +7,7 @@ import { ROLE_NAMES, lineName } from "@/domain/describe";
 import { unread, type Finding, type Line } from "@/domain/evaluate";
 import { hint, isList, label } from "@/domain/fields";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
-import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, storyOf, waysOut, type Way } from "@/domain/remedy";
+import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, storyOf, waysOut, type Way } from "@/domain/remedy";
 import type { CaseFile, Outcome, Person } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
 import { ActionForm } from "./action-form";
@@ -99,7 +99,7 @@ function formFor(way: Way, { file, line, people, person }: Props): ReactNode {
     }
     case "ask_colleague":
       if (line.escalation) return <ActionForm action={takeBackQuestion} fields={{ caseId, escalationId: line.escalation.id }} submit="Take the question back" busy="Taking it back" quiet />;
-      return <AskColleague line={line} caseId={caseId} people={people} person={person} />;
+      return <AskColleague file={file} line={line} people={people} person={person} />;
   }
 }
 
@@ -229,11 +229,11 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
 }
 
 /** Anyone on the staff who may be asked about this line, with whoever most likely knows chosen already. */
-export function AskColleague({ line, caseId, people, person }: { line: Line; caseId: string; people: Person[]; person: Person }) {
+export function AskColleague({ file, line, people, person }: { file: CaseFile; line: Line; people: Person[]; person: Person }) {
   if (!canAskColleague(line)) return null;
-  const could = people.filter((p) => canBeAsked(p, person, line));
+  const could = people.filter((p) => canBeAsked(p, person, line) && !hasToStayOut(p, file, people));
   return (
-    <ActionForm action={askColleague} fields={{ caseId, lineId: line.id }} submit="Send the question" busy="Sending" quiet>
+    <ActionForm action={askColleague} fields={{ caseId: file.record.id, lineId: line.id }} submit="Send the question" busy="Sending" quiet>
       <label className="block">
         <span className="label">Who?</span>
         <select name="to" className="field" defaultValue={could.find((p) => p.role === bestToAsk(line))?.id}>
