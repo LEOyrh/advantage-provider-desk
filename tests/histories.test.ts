@@ -9,7 +9,7 @@ import { compareRoster, type Row } from "@/domain/roster-list";
 import { confirmedIn } from "@/domain/stops";
 import type { CaseFile, Elsewhere, Outcome, SourceAnswer, SourceCheck, Subject } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
-import { doctor, file, hospital, license, line, member, named, said, says, world } from "./support/world";
+import { doctor, file, group, hospital, license, line, member, named, said, says, world } from "./support/world";
 
 /**
  * Every short history of a stop. A test of one story finds the mistake somebody thought of. Here a list, two people and a
@@ -39,7 +39,7 @@ interface Desk {
 /** How many things have happened so far. */
 const count = ({ heard, ruled, confirmed, approved }: Desk) => heard.length + ruled.length + confirmed.length + approved.length;
 
-/** The way the database works it out, see \`confirmed_about\` in 014_feed.sql. */
+/** The way the database works it out, see `confirmed_about` in 014_feed.sql. */
 function confirmedAbout(files: CaseFile[]): Elsewhere[] {
   const approvals = files.flatMap((f) => (f.record.subject.id === doctor.id && f.decision?.outcome === "approved" ? [f.decision.decidedOn] : []));
   const all = files.flatMap((f) => confirmedIn(f).map((one) => ({ line: "exclusion", place: f.record.subject.id === doctor.id ? null : f.record.subject.name, on: one.on })));
@@ -52,14 +52,16 @@ const openOf = ({ files }: Desk) => current(files).find((f) => f.record.subject.
 const replace = (desk: Desk, open: CaseFile): Desk => ({ ...desk, files: desk.files.map((f) => (f.record.id === open.record.id ? open : f)) });
 const exclusion = (open: CaseFile | undefined, day: string): Line | undefined => open && evaluate(open, day).lines.find((l) => l.id === "exclusion");
 
-function take(desk: Desk, ...names: Who[]): Desk {
-  const check = said("exclusion", list(...names), { on: desk.day });
+/** Null is an answer in which it does not say whether there is anybody. */
+function take(desk: Desk, ...given: Who[] | [null]): Desk {
+  const names = given.filter((one) => one !== null);
+  const check = said("exclusion", given[0] === null ? ({} as SourceAnswer) : list(...names), { on: desk.day });
   const { open, add } = sortAnswers(who(desk.files), [check], current(desk.files), desk.day);
   const files = add.length === 0 ? desk.files : open ? desk.files.map((f) => (f.record.id === open.record.id ? { ...f, checks: [...f.checks, check] } : f)) : [...desk.files, file(doctor, [check])];
   return { ...desk, files, last: names, heard: [...desk.heard, { names, on: desk.day, at: count(desk) }] };
 }
 
-/** What the database asks for before it takes an approval, see \`guard_confirmed_before\`. */
+/** What the database asks for before it takes an approval, see `guard_confirmed_before`. */
 const databaseSays = (open: CaseFile) =>
   (open.record.subject.confirmed ?? []).every(({ on }) => {
     const ruled = open.resolutions.some((r) => r.outcome === "not_the_same_person" && r.resolvedOn > on);
@@ -72,12 +74,14 @@ const EVENTS: Record<string, (desk: Desk) => Desk | null> = {
   "the list has her": (desk) => take(desk, "herself"),
   "the list has a namesake": (desk) => take(desk, "namesake"),
   "the list has both": (desk) => take(desk, "namesake", "herself"),
+  "the list gives an answer that does not say": (desk) => take(desk, null),
   "somebody asks again, and it has nothing": (desk) => askAgain(desk),
   "somebody asks again, and it has her": (desk) => askAgain(desk, "herself"),
   "somebody says it is someone else": (desk) => rule(desk, "not_the_same_person"),
+  "somebody says the last one is someone else": (desk) => rule(desk, "not_the_same_person", -1),
   "somebody says it is her": (desk) => rule(desk, "same_person"),
   "it is confirmed where she works": (desk) => {
-    const works = { ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: true, leftOn: null }] };
+    const works = { ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: true, clearedOn: null, leftOn: null }] };
     const theirs = file(works, [said("staff_exclusion", list("herself"), { target: doctor.npi, on: desk.day })], { settled: { [`staff_exclusion:${doctor.npi}/possible_match`]: "same_person" }, settledOn: desk.day });
     // Her own file has to hear of it the same day. The list says what it said the last time, or it has her.
     return take({ ...desk, files: [...desk.files, theirs], confirmed: [...desk.confirmed, { on: desk.day, at: count(desk) }] }, ...(desk.last.length > 0 ? desk.last : (["herself"] as const)));
@@ -104,10 +108,11 @@ function askAgain(desk: Desk, ...names: Who[]): Desk | null {
   return { ...replace(desk, asked), last: names, heard: [...desk.heard, { names, on: desk.day, at: count(desk) }] };
 }
 
-function rule(desk: Desk, outcome: Outcome): Desk | null {
+/** People take the names on a file in any order: the first one that is open, or the last. */
+function rule(desk: Desk, outcome: Outcome, which = 0): Desk | null {
   const open = openOf(desk);
   const about = exclusion(open, desk.day);
-  const finding = about?.findings.find((f) => f.kind === "possible_match" && !f.resolution);
+  const finding = about?.findings.filter((f) => f.kind === "possible_match" && !f.resolution).at(which);
   if (!open || !finding || about!.confirmed) return null;
   // The command says that this has to wait until tomorrow.
   if (outcome === "not_the_same_person" && about!.elsewhere && desk.day <= about!.elsewhere.on) return null;
@@ -117,15 +122,14 @@ function rule(desk: Desk, outcome: Outcome): Desk | null {
 }
 
 /** What claims has to hear, from nothing but what happened. */
-function expected({ heard, ruled, confirmed, approved }: Desk): [string, string] | [string] {
+function expected({ heard, ruled, confirmed, approved }: Desk): [status: string, since?: string] {
   const last = confirmed.at(-1)?.on ?? "";
   if (last && !approved.some(({ on }) => on > last)) return ["do_not_pay"];
   // Whoever confirmed it has answered for every name until then, and what was compared until then does not count any more.
   const answers = heard.filter((one) => one.on > last && one.at > (approved.at(-1)?.at ?? -1));
-  const isRuled = (name: Who, from = -1) => ruled.some((r) => r.who === name && r.on > last && r.at > from);
-  // A name that was ruled out in an earlier review opens nothing. Once a file is open, it stands on its own feet.
-  const opened = answers.find(({ names, at }) => names.some((name) => !ruled.some((r) => r.who === name && r.on > last && r.at < at)));
-  if (opened && answers.some(({ names, at }) => at >= opened.at && names.some((name) => !isRuled(name, opened.at)))) return ["on_hold"];
+  // A name that somebody has ruled out since then is somebody else for good.
+  const open = answers.find(({ names }) => names.some((name) => !ruled.some((r) => r.who === name && r.on > last)));
+  if (open) return ["on_hold", open.on];
   return ["in_network", confirmed.map((c) => approved.map((a) => a.on).filter((on) => on > c.on)[0]).reduce((a, b) => (a > b ? a : b), JOINED)];
 }
 const claimsHears = (desk: Desk) => says(world({ files: desk.files, today: desk.day })).a;
@@ -151,11 +155,13 @@ function* histories(steps: number, events: string[]): Generator<{ desk: Desk; st
   }
 }
 
+const NAMES = ["the list has a namesake", "the list has both", "somebody says it is someone else", "somebody says the last one is someone else", "the committee approves"];
 const FEW = ["the list has nothing", "the list has her", "somebody says it is someone else", "it is confirmed where she works", "the committee approves", "a night goes by"];
 
 describe("every short history of a name on the exclusion list", () => {
-  // Everything that can happen, and a longer look at what matters most: excluded, taken back, and excluded again.
-  const all = [...histories(4, Object.keys(EVENTS)), ...histories(6, FEW)];
+  // Everything that can happen, and a longer look at what matters most: excluded, taken back, and excluded again. And two
+  // names, one of them known from an earlier file.
+  const all = [...histories(4, Object.keys(EVENTS)), ...histories(6, FEW), ...histories(6, NAMES)];
 
   it("covers what can happen, and more than one way out", () => {
     expect(all.length).toBeGreaterThan(2000);
@@ -217,15 +223,16 @@ describe("a license from another state, which a tribal clinic may take", () => {
 describe("every short history of a license", () => {
   /** What the board says, or two people who look it up by hand. Nobody can say afterwards that a suspension was never there. */
   const LOOKS = { active: ["Active"], suspended: ["Suspended"], "no answer": [null], "Nora sees active": ["Active", "nora"], "Nora sees suspended": ["Suspended", "nora"], "Ike sees active": ["Active", "ike"], "Ike sees suspended": ["Suspended", "ike"] } as const;
-  type Look = keyof typeof LOOKS;
+  const MORE = { ...LOOKS, "on probation": ["On probation"], "Ike sees suspended, with another end date": ["Suspended", "ike", "2028-02-02"] } as const;
+  type Look = keyof typeof MORE;
   const checked = (story: Look[], apart: number) =>
     story.map((look, i): SourceCheck => {
-      const [status, by] = LOOKS[look];
-      return said("license", status && license(status), { source: "ok_medical_board", target: "a", on: day(i, apart), by });
+      const [status, by, expires] = MORE[look] as readonly [string | null, string?, string?];
+      return said("license", status === null ? null : license(status, expires), { source: "ok_medical_board", target: "a", on: day(i, apart), by });
     });
-  const stories = upTo(Object.keys(LOOKS) as Look[], 4).flatMap((story) => [3, 50].map((apart) => ({ story, apart })));
-  /** Two people who saw the same are as good as the board. */
-  const stopped = (story: Look[]) => story.includes("suspended") || (story.includes("Nora sees suspended") && story.includes("Ike sees suspended"));
+  const stories = [...upTo(Object.keys(LOOKS) as Look[], 4), ...upTo(Object.keys(MORE) as Look[], 3)].flatMap((story) => [3, 50].map((apart) => ({ story, apart })));
+  /** Two people who saw that it was suspended are as good as the board, also if they do not agree on its end date. */
+  const stopped = (story: Look[]) => story.includes("suspended") || (story.includes("Nora sees suspended") && story.some((look) => look.startsWith("Ike sees suspended")));
 
   it("goes to the committee when it was ever suspended, whoever says that it is fine now", () => {
     const wrong = stories.flatMap(({ story, apart }) => {
@@ -235,10 +242,56 @@ describe("every short history of a license", () => {
     });
     expect(wrong.slice(0, 5)).toEqual([]);
   });
+  it("shows everything that was ever wrong with it, and not only the last thing", () => {
+    const wrong = stories.flatMap(({ story, apart }) => {
+      const { lines, findings } = evaluate(file(doctor, checked(story, apart)), day(story.length - 1, apart));
+      // While it is suspended, or somebody still has to look, there is nothing else to weigh.
+      if (["check", "confirm"].includes(lines[0].state) || findings.some((f) => f.kind === "not_in_effect" || f.kind === "hands_differ" || f.kind === "second_look")) return [];
+      const missing = [...(stopped(story) ? ["suspended"] : []), ...(story.includes("on probation") ? ["on probation"] : [])].filter((status) => !findings.some((f) => f.kind === "board_action" && f.title.includes(status)));
+      return missing.map((status) => `${story.join(", ")}: nothing about ${status}`);
+    });
+    expect(wrong.slice(0, 5)).toEqual([]);
+  });
   it("holds the bills from the first day of that until somebody has decided, and never without it", () => {
     const wrong = stories.flatMap(({ story, apart }) => {
       const is = says(world({ files: [file(doctor, checked(story, apart))], today: day(story.length - 1, apart) })).a[0];
       return is === (stopped(story) ? "on_hold" : "in_network") ? [] : [`${story.join(", ")}: ${is}`];
+    });
+    expect(wrong.slice(0, 5)).toEqual([]);
+  });
+});
+
+describe("every short history of a license that ran out", () => {
+  const [OVER, RENEWED] = ["2026-12-31", "2029-09-30"];
+  const LOOKS = { "it ran out": [OVER], "it was renewed": [RENEWED], "no answer": [null], "Nora sees it ran out": [OVER, "nora"], "Nora sees it renewed": [RENEWED, "nora"], "Ike sees it ran out": [OVER, "ike"], "Ike sees it renewed": [RENEWED, "ike"] } as const;
+  type Look = keyof typeof LOOKS;
+  /** The first day that is paid again, or null while it is not. Worked out one look after the other. */
+  function paidFrom(story: Look[]): string | null {
+    let paid: string | null = JOINED;
+    // What each of the two saw last, since the board last said something itself. And who has ever seen that it ran out.
+    let saw: Record<string, string> = {};
+    const sawItEnd = new Set<string>();
+    story.forEach((look, i) => {
+      const [until, by] = LOOKS[look];
+      if (until === null) return;
+      if (by) saw = { ...saw, [by]: until };
+      else saw = {};
+      if (by && until === OVER) sawItEnd.add(by);
+      const both = saw.nora === until && saw.ike === until;
+      if (until === OVER ? !by || sawItEnd.size === 2 : (!by || both) && paid === null) paid = until === OVER ? null : day(i);
+    });
+    return paid;
+  }
+  it("pays again from the day the board says so, or the second of two people, and not a day before", () => {
+    const wrong = upTo(Object.keys(LOOKS) as Look[], 4).flatMap((story) => {
+      const checks = story.map((look, i): SourceCheck => {
+        const [until, by] = LOOKS[look] as readonly [string | null, string?];
+        return said("license", until === null ? null : license("Active", until), { source: "ok_medical_board", target: "a", on: day(i), by });
+      });
+      const [status, since] = says(world({ files: [file(doctor, checks)], today: day(story.length - 1) })).a;
+      const paid = paidFrom(story);
+      const right = paid === null ? status === "on_hold" && since === addDays(OVER, 1) : status === "in_network" && since === paid;
+      return right ? [] : [`${story.join(", ")}: paid from ${paid}, and it says ${status} ${since}`];
     });
     expect(wrong.slice(0, 5)).toEqual([]);
   });
@@ -300,6 +353,101 @@ describe("every short history of a roster", () => {
       if (back < 0) expect(stands, story.join(", ")).toEqual(["out", day(last, 7), false]);
       else expect([stands[0], (stands[1] as string) > day(last, 7)], `${story.join(", ")}: ${stands}`).toEqual(["in_network", true]);
     }
+  });
+});
+
+describe("every short history of two organizations at one place", () => {
+  const YEARS = "2024-06-03";
+  const ORGS = ["group", "hosp"] as const;
+  type Org = (typeof ORGS)[number];
+  const WHAT = ["has her", "has had her for years", "says she left", "loses its place", "gets a place", "is turned down"] as const;
+  type Step = `${Org} ${(typeof WHAT)[number]}` | "the plan reviews her";
+  const STEPS: Step[] = [...ORGS.flatMap((org) => WHAT.map((what): Step => `${org} ${what}`)), "the plan reviews her"];
+  const partsOf = (step: Step) => step.split(/ (.*)/).slice(0, 2) as [Org, (typeof WHAT)[number]];
+  type Now = Record<Org, { has: boolean; open: boolean }>;
+
+  /** What can happen next. The group is in the network from the start, and the hospital is not. */
+  function after(now: Now, step: Step): Now | null {
+    if (step === "the plan reviews her") return now;
+    const [org, what] = partsOf(step);
+    const { has, open } = now[org];
+    const can = { "has her": !has, "has had her for years": !has, "says she left": has, "loses its place": open, "gets a place": !open, "is turned down": !open }[what];
+    if (!can) return null;
+    return { ...now, [org]: { has: what.startsWith("has") || (has && what !== "says she left"), open: what === "gets a place" || (open && what !== "loses its place") } };
+  }
+  function every(steps: number, now: Now = { group: { has: false, open: true }, hosp: { has: false, open: false } }): Step[][] {
+    if (steps === 0) return [];
+    return STEPS.flatMap((step) => {
+      const then = after(now, step);
+      return then ? [[step], ...every(steps - 1, then).map((rest) => [step, ...rest])] : [];
+    });
+  }
+
+  /** The way the app writes it down: lines, decisions, and the last place in the network. */
+  function played(story: Step[], where: string) {
+    let roster: RosterLine[] = [];
+    let memberships = [member("dana", JOINED), member("group", JOINED)];
+    const files: CaseFile[] = [];
+    story.forEach((step, i) => {
+      const today = day(i, 7);
+      if (step === "the plan reviews her") return void files.push(file(doctor, [], { reason: "recredentialing", decision: { outcome: "approved", decidedOn: today } }));
+      const [org, what] = partsOf(step);
+      const subject = org === "group" ? group : hospital;
+      if (what.startsWith("has")) roster = [...roster, line(org, where, { id: `${i}`, startedOn: what === "has her" ? today : YEARS, addedOn: today })];
+      if (what === "says she left") roster = roster.map((l) => (l.organizationId === org && l.endedOn === null ? { ...l, endedOn: today, endedWhy: "left" as const } : l));
+      if (what === "loses its place" || what === "is turned down") files.push(file(subject, [], { reason: what === "is turned down" ? "initial" : "monitoring", decision: { outcome: "declined", decidedOn: today } }));
+      if (what === "gets a place") files.push(file(subject, [], { reason: "initial", decision: { outcome: "approved", decidedOn: today } }));
+      if (what === "loses its place") memberships = memberships.map((m) => (m.providerId === org ? member(org, m.since, today) : m));
+      if (what === "gets a place") memberships = [...memberships.filter((m) => m.providerId !== org), member(org, today)];
+    });
+    return says(world({ roster, memberships, files, today: day(story.length - 1, 7) }))[where]?.slice(0, 2) ?? null;
+  }
+
+  /** The same, one stretch of days after the other. The first two are before anything happened: since she joined, and since that year. */
+  function truth(story: Step[], where: string) {
+    const starts = [JOINED, YEARS, ...story.map((_, i) => day(i, 7))];
+    const has: Record<Org, boolean[]> = { group: [false, false], hosp: [false, false] };
+    const open: Record<Org, boolean[]> = { group: [true, true], hosp: [false, false] };
+    // She says herself that she works at a place of her own.
+    const word = [true, true];
+    let saidGone = false;
+    const there = (at: number) => ORGS.some((org) => has[org][at] && open[org][at]);
+    story.forEach((step, i) => {
+      const at = i + 2;
+      for (const org of ORGS) [has[org][at], open[org][at]] = [has[org][at - 1], open[org][at - 1]];
+      word[at] = word[at - 1];
+      if (step === "the plan reviews her") return void (word[at] = true);
+      const [org, what] = partsOf(step);
+      if (what.startsWith("has")) has[org][at] = true;
+      // Nobody had said anything else, so it was like that all the time.
+      if (what === "has had her for years" && !saidGone) for (let before = 1; before < at; before += 1) has[org][before] = true;
+      if (what === "gets a place") open[org][at] = true;
+      const goes = what === "says she left" || (what === "loses its place" && has[org][at]);
+      if (what === "says she left") has[org][at] = false;
+      if (what === "loses its place") open[org][at] = false;
+      if (goes) {
+        saidGone = true;
+        word[at] = false;
+      }
+      if (there(at)) word[at] = true;
+    });
+    const days = where === "b" ? word : starts.map((_, at) => there(at));
+    if (!days.includes(true)) return null;
+    // Since when is it the way it is now?
+    return [days.at(-1) ? "in_network" : "out", starts[days.lastIndexOf(!days.at(-1)) + 1]];
+  }
+
+  const stories = every(5);
+  it("covers what can happen", () => {
+    for (const step of STEPS) expect(stories.some((story) => story.includes(step)), step).toBe(true);
+    expect(stories.length).toBeGreaterThan(5000);
+  });
+  it.each([["b", "a place of her own"], ["g", "a place that only they have"]])("pays at %s, %s, for the days on which somebody who counts had her there, and for no others", (where) => {
+    const wrong = stories.flatMap((story) => {
+      const [is, should] = [played(story, where), truth(story, where)];
+      return JSON.stringify(is) === JSON.stringify(should) ? [] : [`${story.join(", ")}: it should say ${should}, and says ${is}`];
+    });
+    expect(wrong.slice(0, 5)).toEqual([]);
   });
 });
 

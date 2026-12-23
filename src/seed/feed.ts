@@ -5,7 +5,7 @@ import * as rows from "@/db/rows";
 import type { Table } from "@/db/rows";
 import { concernsMembers, entriesOf, type Listing, type Place } from "@/domain/feed";
 import type { Moment } from "@/domain/notices";
-import { colleagues, type RosterLine } from "@/domain/roster";
+import type { RosterLine } from "@/domain/roster";
 import type { Subject } from "@/domain/types";
 import { knownBy } from "@/server/colleagues";
 import { DEMO_DATE } from "./world";
@@ -61,9 +61,8 @@ interface Sample {
 export function feedRows(ws: string, { subjects, memberships, moments, roster, on }: Sample): [Table, Row[]][] {
   const locations = new Map(subjects.flatMap((s) => s.locations.map((l) => [l.id, l])));
   const places = new Map([...locations.values()].map(({ id, name, city, state }): [string, Place] => [id, { id, name, city, state, ...(CONTACTS[id] ?? at("", "", "")) }]));
-  const around = { known: knownBy(subjects, memberships, moments.map((m) => m.file), DEMO_DATE), invited: new Map(), held: new Map(), answers: new Map(), places: locations, today: DEMO_DATE };
-  const works = new Map([...Map.groupBy(roster, (l) => l.organizationId)].map(([id, lines]) => [id, colleagues(lines, around)]));
-  const entries = entriesOf({ today: DEMO_DATE, subjects: new Map(subjects.map((s) => [s.id, s])), memberships, moments, colleagues: works, roster, places, listings: new Map(Object.entries(LISTINGS)) });
+  const known = knownBy(subjects, memberships, moments.map((m) => m.file), DEMO_DATE);
+  const entries = entriesOf({ today: DEMO_DATE, subjects: new Map(subjects.map((s) => [s.id, s])), memberships, moments, known, roster, places, listings: new Map(Object.entries(LISTINGS)) });
 
   let receipts = 0;
   const toldOn = (since: string) => (since > on ? since : on);

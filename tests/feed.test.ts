@@ -26,7 +26,8 @@ describe("a doctor in the network", () => {
   it("is not there before they start, or where their license does not reach", () => {
     const memberships = [member("dana"), member("hosp")];
     expect(says(world({ memberships, roster: [line("hosp", "h", { startedOn: "2027-01-04" })] }))).not.toHaveProperty("h");
-    expect(says(world({ memberships, roster: [line("hosp", "h")], not: "Their license is from Texas." }))).not.toHaveProperty("h");
+    expect(says(world({ memberships, roster: [line("hosp", "h")], licensedIn: { TX: "" } }))).not.toHaveProperty("h");
+    expect(says(world({ memberships, roster: [line("hosp", "h")], licensedIn: { TX: "", OK: "2026-08-08" } })).h, "and from the day the plan had checked one that does").toEqual(["in_network", "2026-08-08", true]);
   });
   it("is paid there but cannot be found there when the organization says so", () => {
     expect(says(world({ memberships: [member("dana"), member("hosp")], roster: [line("hosp", "h", { listed: false })] })).h).toEqual(["in_network", "2025-05-05", false]);
@@ -122,9 +123,9 @@ describe("a name on a list", () => {
     // A nurse has no file. The list says itself when it is over, and the roster shows that.
     const nurse = "1990000942";
     const about = (excluded: boolean) => {
-      const works = { ...hospital, staff: [{ id: nurse, name: "Sam Roe", own: false, excluded, leftOn: null }] };
-      const one = file(works, [said("staff_exclusion", named("2019-01-01"), { target: nurse })], { settled: { [`staff_exclusion:${nurse}/possible_match`]: "same_person" } });
-      return neverPaid(nurse, { files: [one], subjects: new Map([["hosp", works]]) });
+      const at = (now: boolean): Subject => ({ ...hospital, staff: [{ id: nurse, name: "Sam Roe", own: false, excluded: now, clearedOn: now ? null : "2026-12-22", leftOn: null }] });
+      const one = file(at(true), [said("staff_exclusion", named("2019-01-01"), { target: nurse })], { settled: { [`staff_exclusion:${nurse}/possible_match`]: "same_person" } });
+      return neverPaid(nurse, { files: [one], subjects: new Map([["hosp", at(excluded)]]) });
     };
     expect(about(true)).toMatchObject({ since: "2019-01-01" });
     expect(about(false)).toBeNull();
@@ -145,7 +146,7 @@ describe("a name on a list", () => {
     expect(says(world({ files: old })).a).toEqual(["do_not_pay", "2025-03-20", false]);
   });
   it("counts when it was confirmed on the file of a place where they work, and only for them", () => {
-    const works = { ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: true, leftOn: null }] };
+    const works = { ...hospital, staff: [{ id: doctor.npi, name: doctor.name, own: false, excluded: true, clearedOn: null, leftOn: null }] };
     const settled = { [`staff_exclusion:${doctor.npi}/possible_match`]: "same_person" } as const;
     const files = [file(works, [said("staff_exclusion", named("2025-03-20"), { target: doctor.npi })], { settled })];
     const memberships = [member("dana"), member("hosp")];
@@ -180,7 +181,7 @@ describe("a name on a list", () => {
   });
   it("holds a hospital for an owner, and leaves it alone for a name among its staff", () => {
     const at = (id: string, target: string, outcome?: Outcome) => {
-      const subject = { ...hospital, owners: [{ id: "victor", name: "Victor Hale", share: 40 }], staff: [{ id: "1990000942", name: "Sam Roe", own: false, excluded: false, leftOn: null }] };
+      const subject = { ...hospital, owners: [{ id: "victor", name: "Victor Hale", share: 40 }], staff: [{ id: "1990000942", name: "Sam Roe", own: false, excluded: false, clearedOn: null, leftOn: null }] };
       const files = [file(subject, [said(id, named("2019-01-01"), { target })], outcome && { settled: { [`${id}:${target}/possible_match`]: outcome } })];
       return entriesOf(world({ memberships: [member("hosp")], files, subjects: new Map([["hosp", subject]]) }))[0];
     };

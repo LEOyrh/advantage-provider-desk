@@ -41,7 +41,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
       `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType",
-              (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on) order by w.line) from ${S}.confirmed_about($1, npi) w) as confirmed
+              (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on) order by w.line) from ${S}.confirmed_about($1, npi) w where w.over_on is null) as confirmed
        from ${S}.provider where workspace_id = $1`,
       [ws],
     ),
@@ -59,6 +59,7 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
       `select r.organization_id as "providerId", r.npi as id, (array_agg(r.name order by r.seq desc))[1] as name,
               case when bool_or(r.ended_on is null) then null else (max(r.ended_on) filter (where r.ended_why = 'left'))::text end as "leftOn",
               ${S}.excluded_person($1, r.npi) as excluded,
+              (select w.over_on::text from ${S}.confirmed_about($1, r.npi) w where w.line = 'exclusion') as "clearedOn",
               not ${S}.excluded_person($1, r.npi) and exists (
                 select from ${S}.provider p join ${S}.membership m on m.workspace_id = p.workspace_id and m.provider_id = p.id
                 where p.workspace_id = $1 and p.npi = r.npi and p.kind = 'practitioner' and m.status = 'active') as own

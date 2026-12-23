@@ -165,7 +165,7 @@ const line = (change: Partial<RosterLine> = {}): RosterLine => ({
 });
 const row = (change: Partial<Row> = {}): Row => ({ npi: "1990000805", name: "Pat Doe", profession: "NP", locationId: "riverside", worksAs: "independent", listed: true, startedOn: null, ...change });
 const nobody = new Map<string, Known>();
-const known = (change: Partial<Known> = {}): Known => ({ providerId: "doe", name: "Pat Doe", formerNames: [], profession: "NP", since: null, openCase: null, outSince: null, places: ["riverside"], licensedIn: ["OK"], ...change });
+const known = (change: Partial<Known> = {}): Known => ({ providerId: "doe", name: "Pat Doe", formerNames: [], profession: "NP", since: null, openCase: null, outSince: null, places: ["riverside"], licensedIn: { OK: "2020-01-01" }, ...change });
 
 describe("what nobody can say yes to", () => {
   it("does not take the number of an organization for a person", () => {
@@ -307,13 +307,13 @@ describe("where somebody stands", () => {
     expect(asked({ name: "Pat Doe", found: true })).toMatchObject({ standing: "no_review", may: true, more: expect.stringContaining("it is someone else") });
   });
   it("lets a license reach only the places in its own state", () => {
-    const texas = inNetwork({ places: ["elsewhere"], licensedIn: ["TX"] });
+    const texas = inNetwork({ places: ["elsewhere"], licensedIn: { TX: "2020-01-01" } });
     const [person] = colleagues([line()], around({ known: texas }));
     expect(person).toMatchObject({ standing: "in_network", may: false, lines: [{ not: "Cannot see members here. Their license is from Texas, and this is Oklahoma." }] });
     // The clinic from their own review stays, even with a license from another state. That review weighed it.
-    expect(colleagues([line(), line({ id: "2", locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: ["TX"] }) }))[0]).toMatchObject({ may: true, lines: [{ not: null }, { not: expect.stringContaining("Texas") }] });
+    expect(colleagues([line(), line({ id: "2", locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: { TX: "2020-01-01" } }) }))[0]).toMatchObject({ may: true, lines: [{ not: null }, { not: expect.stringContaining("Texas") }] });
     expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork() }))[0]).toMatchObject({ may: true, lines: [{ not: null }] });
-    expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: [] }) }))[0].lines[0].not).toContain("We have no license from them");
+    expect(colleagues([line({ locationId: "okmulgee" })], around({ known: inNetwork({ licensedIn: {} }) }))[0].lines[0].not).toContain("We have no license from them");
   });
   it("lets nobody see members before their first day", () => {
     expect(colleagues([line({ startedOn: "2026-12-29" })], around({ known: inNetwork() }))[0]).toMatchObject({ may: false, lines: [{ not: "Starts on Dec 29, 2026." }] });
@@ -330,7 +330,7 @@ describe("where somebody stands", () => {
 
 describe("what the rules make of it", () => {
   const { file } = buildCases().find(({ file }) => file.record.id === "persimmon")!;
-  const one = (id: string, name: string, change: Partial<Staff> = {}): Staff => ({ id, name, own: false, excluded: false, leftOn: null, ...change });
+  const one = (id: string, name: string, change: Partial<Staff> = {}): Staff => ({ id, name, own: false, excluded: false, clearedOn: null, leftOn: null, ...change });
   const staffLines = (change: Partial<typeof file>, staff = PERSIMMON.staff) =>
     evaluate({ ...file, ...change, record: { ...file.record, ...change.record, subject: { ...PERSIMMON, staff } } }, DEMO_DATE).lines.filter((l) => l.requirement.id === "staff_exclusion");
 

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate } from "./dates";
-import { itCounts, nameId, namesIn, stopsWork, type Line } from "./evaluate";
+import { countsFrom, isWrong, nameId, namesIn, stopsWork, type Line } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { MUST_BE_IN_EFFECT } from "./policy";
 import type { CaseFile, SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
@@ -88,11 +88,13 @@ const ended = ({ expires }: SourceAnswer, on: string) => expires !== undefined &
  */
 export function lapseOf({ requirement, tries }: Pick<Line, "requirement" | "tries">, today: string): Lapse | null {
   if (!MUST_BE_IN_EFFECT.has(requirement.id)) return null;
+  const notInEffect = ({ answer, checkedOn }: SourceCheck) => stopsWork(answer!.status ?? "") || ended(answer!, checkedOn);
   // "No record" says nothing about how long the last license was good for.
-  const answers = tries.filter((c) => itCounts(c, tries) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
+  const answers = tries.filter((c) => (countsFrom(c, tries) !== null || isWrong(c, tries, notInEffect)) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
   let lapse = null as Lapse | null;
   let takenAway = "";
-  for (const [i, { answer, checkedOn, source }] of answers.entries()) {
+  for (const [i, check] of answers.entries()) {
+    const { answer, checkedOn, source } = check;
     const { status, expires } = answer!;
     const stopped = status !== undefined && stopsWork(status);
     // The last answer is the only one that can have run out since.
@@ -102,7 +104,7 @@ export function lapseOf({ requirement, tries }: Pick<Line, "requirement" | "trie
       if (stopped) takenAway = status.toLowerCase();
       lapse = { since: lapse?.since ?? (stopped ? checkedOn : addDays(expires!, 1)), back: null, says: `${requirement.title}: ${takenAway || "expired"}`, source };
     } else if (lapse && status !== undefined) {
-      lapse = { ...lapse, since: takenAway ? lapse.since : null, back: lapse.back ?? checkedOn };
+      lapse = { ...lapse, since: takenAway ? lapse.since : null, back: lapse.back ?? countsFrom(check, tries) };
     }
   }
   return lapse;

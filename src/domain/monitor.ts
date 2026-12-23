@@ -119,7 +119,8 @@ export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: 
     if (check.outcome !== "answered") return false;
     if (!found.has(check)) {
       if (!line.check) return line.requirement.per === "staff";
-      return line.findings.length > 0 && !line.confirmed && (isNews(check, open) || line.findings.some((f) => f.kind === "out_of_date"));
+      // For someone who was confirmed here a clean answer ends nothing. Someone on a roster is the exception, see `Staff.clearedOn`.
+      return line.findings.length > 0 && (!line.confirmed || line.requirement.per === "staff") && (isNews(check, open) || line.findings.some((f) => f.kind === "out_of_date"));
     }
     const { maxAgeDays } = line.requirement;
     return isNews(check, open) || (maxAgeDays !== null && daysBetween(line.check!.checkedOn, check.checkedOn) > maxAgeDays);
