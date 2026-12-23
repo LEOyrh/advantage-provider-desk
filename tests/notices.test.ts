@@ -73,8 +73,8 @@ const asked = async () => {
 const askMarsh = (day = DEMO_DATE) => cmd.askApplicant(as("nora", day), "marsh", ["malpractice_cover:okmulgee", "state_drug_registration"], "Please send these so we can finish your file.");
 
 it("has the same kinds in the code and in the database", () => {
-  const sql = readFileSync("db/migrations/008_notice.sql", "utf8");
-  const [, list] = /check \(kind in \(([^)]+)\)\)/.exec(sql)!;
+  const sql = readFileSync("db/migrations/012_escalation.sql", "utf8");
+  const [, list] = /notice_kind_check\s+check \(kind in \(([^)]+)\)\)/.exec(sql)!;
   expect(list.split(", ").map((kind) => kind.replaceAll("'", "")).sort()).toEqual(Object.keys(EMAILED).sort());
 });
 

@@ -48,7 +48,7 @@ export function askSource(file: CaseFile, line: Line, on: string, id: string, as
     requirementId: line.requirement.id,
     subject: file.record.subject,
     target: line.target,
-    attempt: line.attempts,
+    attempt: line.tries.filter((check) => check.method === "automatic").length,
     on,
   });
   return {
@@ -67,8 +67,12 @@ export function askSource(file: CaseFile, line: Line, on: string, id: string, as
 
 /** Lines a source can be asked about now. Nothing is asked until the document side is in order. */
 export const canAsk = (line: Line) => line.source !== null && line.state === "check";
-/** The source answered and something is wrong with it. It may have changed since, so a person can ask again. */
-export const canAskAgain = (line: Line) => line.source !== null && line.check !== null && line.state === "settle";
+/**
+ * The source answered and something is wrong with it. It may have changed since, so a person can ask again. A check by
+ * hand is a stand-in, so the source can always be asked for its own answer.
+ */
+export const canAskAgain = (line: Line) =>
+  line.source !== null && line.check !== null && (line.state === "settle" || line.state === "with_colleague" || (line.check.method === "by_hand" && line.state !== "barred"));
 
 export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[] } {
   const file: CaseFile = {
@@ -79,6 +83,7 @@ export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[
     reviews: [],
     resolutions: [],
     requests: [],
+    escalations: [],
     decision: null,
   };
   const events: AuditEntry[] = [];

@@ -1,16 +1,18 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
-import { askApplicant, askSources, recordHandCheck, recordReading, review, settle } from "@/app/actions";
+import { askSources, review } from "@/app/actions";
+import type { AuditEvent } from "@/db/load";
 import { longDate, monthName } from "@/domain/dates";
 import { LINE_STATES, OUTCOME_NAMES, lineName } from "@/domain/describe";
 import { unread, type Finding, type Line } from "@/domain/evaluate";
-import { hint, isList, label, usable } from "@/domain/fields";
+import { label, usable } from "@/domain/fields";
 import { SOURCE_NAMES } from "@/domain/policy";
-import type { CaseFile, Outcome, Person, SourceAnswer } from "@/domain/types";
+import type { CaseFile, Person, SourceAnswer } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
-import { canRequest, isWaiting } from "@/server/commands";
+import { REVIEWERS, putRight, waysOut } from "@/domain/remedy";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
+import { AskColleague, Questions, Remedy, Story } from "./remedy";
 import { Restricted } from "./restricted";
 
 interface Props {
@@ -19,15 +21,17 @@ interface Props {
   people: Person[];
   person: Person;
   open: boolean;
+  events: AuditEvent[];
   next: { id: string; name: string } | null;
 }
 
-/** Everything behind one line: the problem if there is one, the applicant's side, the source's side, and the signature. */
-export function Evidence({ file, line, people, person, open, next }: Props) {
+/** Everything behind one line: the problem if there is one and the ways to fix it, the applicant's side, the source's side, and the signature. */
+export function Evidence({ file, line, people, person, open, events, next }: Props) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const works = open && person.role === "coordinator";
   const caseId = file.record.id;
   const { requirement } = line;
+  const failed = open && waysOut(file, line, name).length > 0;
   return (
     <section aria-labelledby="line-title" className="sheet">
       <header className="border-b border-line px-5 py-4">
@@ -50,11 +54,11 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
 
       <div className="divide-y divide-line [&>*]:px-5 [&>*]:py-4">
         {line.findings.map((finding) => (
-          <Problem key={finding.fingerprint} finding={finding} caseId={caseId} works={works && line.state === "settle"} name={name} />
+          <Problem key={finding.fingerprint} finding={finding} name={name} reads={!requirement.restricted || REVIEWERS.includes(person.role)} />
         ))}
-
-        {works && canRequest(line, file) && <AskFor line={line} caseId={caseId} />}
-        {isWaiting(file, line) && <p className="font-semibold text-wait">Asked for. Waiting for the applicant to send it.</p>}
+        <Questions file={file} line={line} person={person} open={open} name={name} />
+        {failed && <Remedy file={file} line={line} people={people} person={person} works={works} name={name} />}
+        {(failed || putRight(file, line, name).length > 0) && <Story line={line} events={events} name={name} />}
 
         {line.letters.map((letter) => (
           <div key={letter.id}>
@@ -67,7 +71,6 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
         {line.documents.map((document) => {
           const readings = line.readings.filter((r) => r.documentId === document.id);
           const missing = unread(line, document);
-          const byHand = missing.filter((field) => !isList(field));
           return (
             <div key={document.id}>
               <h3>What the document says</h3>
@@ -97,7 +100,6 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
                   ))}
                 </tbody>
               </table>
-              {works && byHand.length > 0 && <ReadByHand caseId={caseId} documentId={document.id} fields={byHand} />}
               <details className="mt-3" open={missing.length > 0}>
                 <summary className="text-pen">See the whole document</summary>
                 <div className="mt-2">
@@ -114,29 +116,27 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
             <p className="text-soft">
               {SOURCE_NAMES[line.source]}
               {line.check && `, ${line.check.outcome === "down" ? "tried" : "checked"} ${longDate(line.check.checkedOn)}`}
-              {line.check?.checkedBy && (line.check.method === "by_hand" ? ` by ${name(line.check.checkedBy)}` : `, asked by ${name(line.check.checkedBy)}`)}
+              {line.check?.checkedBy && (line.check.method === "by_hand" ? ` by ${[line.repeat?.checkedBy, line.check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : `, asked by ${name(line.check.checkedBy)}`)}
             </p>
-            {line.check?.reference && <p className="mt-1">How: {line.check.reference}</p>}
+            {line.check?.reference && line.state !== "confirm" && !line.hidden && <p className="mt-1">How: {line.check.reference}</p>}
             <div className="mt-3">
               {requirement.restricted && line.check?.answer ? (
                 <Restricted caseId={caseId} lineId={line.id} allowed={person.role !== "compliance"} />
-              ) : line.check?.answer ? (
-                <Answer answer={line.check.answer} shape={requirement.shape} />
               ) : line.check ? (
-                <p className="font-semibold text-flag">No answer. That says something about the source and nothing about the provider.</p>
+                <Said line={line} name={name} />
               ) : (
                 <p className="text-soft">{line.state === "check" ? "Not asked yet." : "Not asked yet. The document side comes first."}</p>
               )}
             </div>
-            {works && canAsk(line) && (
-              <div className="mt-4 space-y-4">
-                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit={line.check ? "Ask again" : "Ask the source"} busy="Asking" />
-                {requirement.shape === "credential" && line.check && <CheckByHand caseId={caseId} line={line} />}
+            {works && !failed && canAsk(line) && (
+              <div className="mt-4">
+                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask the source" busy="Asking" />
               </div>
             )}
-            {works && canAskAgain(line) && (
+            {works && !failed && canAskAgain(line) && (
               <div className="mt-4">
-                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask again" busy="Asking" quiet />
+                <p className="mb-2 max-w-[62ch] text-soft">A check by hand stands in for the source. Once the source answers for itself, that answer takes its place.</p>
+                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask the source again" busy="Asking" quiet />
               </div>
             )}
           </div>
@@ -152,6 +152,12 @@ export function Evidence({ file, line, people, person, open, next }: Props) {
             <h3>Do these agree?</h3>
             <p className="mt-1 mb-3 max-w-[62ch]">{question(line)}</p>
             <ActionForm action={review} fields={{ caseId, lineId: line.id, fingerprint: line.fingerprint }} submit="Mark as reviewed" busy="Signing" />
+            <details className="mt-4">
+              <summary className="text-pen">Not sure? Ask a colleague</summary>
+              <div className="mt-3">
+                <AskColleague file={file} line={line} people={people} person={person} />
+              </div>
+            </details>
           </div>
         )}
         {next && (
@@ -179,163 +185,42 @@ function question(line: Line): string {
   return "Read what the source sent back and confirm it is about this provider.";
 }
 
-function Problem({ finding, caseId, works, name }: { finding: Finding; caseId: string; works: boolean; name: (id: string) => string }) {
+/** Why a Data Bank finding was settled the way it was stays with the people who may open the result. */
+function Problem({ finding, name, reads }: { finding: Finding; name: (id: string) => string; reads: boolean }) {
   const { resolution } = finding;
   return (
     <div className={resolution ? "" : "border-l-4 border-l-flag"}>
       <h3 className={resolution ? "" : "text-flag"}>{finding.title}</h3>
       <p className="mt-1 max-w-[66ch]">{finding.detail}</p>
-      {resolution ? (
+      {resolution && (
         <p className="mt-2 max-w-[66ch] border-l-4 border-pen pl-3">
-          <strong>{OUTCOME_NAMES[resolution.outcome]}.</strong> {resolution.reason}
+          <strong>{OUTCOME_NAMES[resolution.outcome]}.</strong> {reads ? resolution.reason : "Only the people who review the file can read why."}
           {resolution.identityCheck && ` ${resolution.identityCheck}`}
           <span className="block text-pen">
             {name(resolution.resolvedBy)}, {longDate(resolution.resolvedOn)}
           </span>
         </p>
-      ) : (
-        works &&
-        finding.settledBy.length > 0 && (
-          <details className="mt-3" open={finding.settledBy.length > 0 && finding.kind === "possible_match"}>
-            <summary className="font-semibold text-pen">Settle this</summary>
-            <div className="mt-3">
-              <ActionForm action={settle} fields={{ caseId, findingId: finding.id, fingerprint: finding.fingerprint }} submit="Settle and sign" busy="Signing">
-                <fieldset>
-                  <legend className="label">What did you find?</legend>
-                  {finding.settledBy.map((outcome) => (
-                    <label key={outcome} className="flex items-baseline gap-2 py-0.5">
-                      <input type="radio" name="outcome" value={outcome} required defaultChecked={finding.settledBy.length === 1} />
-                      <span>{CHOICES[outcome]}</span>
-                    </label>
-                  ))}
-                </fieldset>
-                {finding.kind === "possible_match" && (
-                  <label className="block">
-                    <span className="label">How did you compare the Social Security number?</span>
-                    <input name="identityCheck" className="field" required placeholder="OIG verify page, compared with the number on the W-9" />
-                    <span className="text-sm text-soft">Say how. Leave the number itself out.</span>
-                  </label>
-                )}
-                <label className="block">
-                  <span className="label">Why?</span>
-                  <textarea name="reason" className="field" rows={2} required minLength={15} />
-                </label>
-              </ActionForm>
-            </div>
-          </details>
-        )
       )}
     </div>
   );
 }
 
-const CHOICES: Record<Outcome, string> = {
-  explained: "It is explained, and it changes nothing",
-  not_the_same_person: "Not the same person",
-  same_person: "The same person. This rules out approval",
-  accepted_alternative: "Accept this in place of the usual proof",
-  for_committee: "Leave it for the committee to weigh",
-};
-
-function AskFor({ line, caseId }: { line: Line; caseId: string }) {
-  const wanted =
-    line.state === "ask_applicant" ? `Please send us this: ${lineName(line)}.`
-    : line.state === "read" ? `We could not read all of this: ${lineName(line)}. Please send a clear copy.`
-    : (ASK_ABOUT[line.requirement.id] ?? "Please explain this in a short letter.");
+/** What the source said. After a check by hand it stays hidden until a second person has done the same. */
+function Said({ line, name }: { line: Line; name: (id: string) => string }) {
+  const { check, repeat, requirement } = line;
+  if (!check?.answer) return <p className="font-semibold text-flag">No answer. That says something about the source and nothing about the provider.</p>;
+  if (line.hidden) return <p>{name(check.checkedBy!)} wrote down what it shows. That stays hidden until someone else has done the same check.</p>;
+  if (line.state !== "confirm" || !repeat?.answer) return <Answer answer={check.answer} shape={requirement.shape} />;
   return (
-    <div>
-      <h3>{line.state === "settle" ? "Ask the applicant to explain" : "Ask the applicant for it"}</h3>
-      <div className="mt-2">
-        <ActionForm action={askApplicant} fields={{ caseId, line: line.id }} submit="Send the request" busy="Sending" quiet={line.state !== "ask_applicant"}>
-          <label className="block">
-            <span className="sr-only">Message</span>
-            <textarea name="message" className="field" rows={2} defaultValue={wanted} required minLength={15} />
-          </label>
-        </ActionForm>
-      </div>
+    <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+      {[repeat, check].map((one) => (
+        <div key={one.id}>
+          <p className="font-semibold">{name(one.checkedBy!)}</p>
+          <p className="text-soft">{one.reference}</p>
+          <Answer answer={one.answer!} shape={requirement.shape} />
+        </div>
+      ))}
     </div>
-  );
-}
-
-const ASK_ABOUT: Record<string, string> = {
-  work_history: "There is a gap in your work history. Please tell us what you did in that time.",
-  discipline: "A licensing board has a record that does not match your answer to question 3.3. Please explain it in a short letter.",
-};
-
-function ReadByHand({ caseId, documentId, fields }: { caseId: string; documentId: string; fields: string[] }) {
-  return (
-    <div className="mt-4 rounded-[3px] border border-line bg-ground/50 p-4">
-      <p className="mb-3 font-semibold">Read it yourself</p>
-      <ActionForm action={recordReading} fields={{ caseId, documentId, ...(fields.length === 1 ? { field: fields[0] } : {}) }} submit="Save my reading" busy="Saving">
-        {fields.length > 1 && (
-          <label className="block">
-            <span className="label">Which value?</span>
-            <select name="field" className="field">
-              {fields.map((field) => (
-                <option key={field} value={field}>
-                  {label(field)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="block">
-          <span className="label first-letter:uppercase">{fields.length === 1 ? label(fields[0]) : "Value"}</span>
-          <input name="value" className="field" required />
-          <span className="block text-sm text-soft">{[...new Set(fields.map(hint))].join(" ")}</span>
-        </label>
-        <label className="block">
-          <span className="label">The words in the document that show it</span>
-          <input name="quote" className="field" required />
-        </label>
-      </ActionForm>
-    </div>
-  );
-}
-
-function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
-  // A training letter has no number and never ends, so the form does not ask for either.
-  const has = (part: RegExp) => line.requirement.fields.some((field) => part.test(field));
-  return (
-    <details>
-      <summary className="font-semibold text-pen">Check it by hand</summary>
-      <div className="mt-3">
-        <ActionForm action={recordHandCheck} fields={{ caseId, lineId: line.id }} submit="Record and sign" busy="Signing">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label>
-              <span className="label">Name on the record</span>
-              <input name="name" className="field" required autoComplete="off" />
-            </label>
-            {has(/number|ccn/) && (
-              <label>
-                <span className="label">Number on the record</span>
-                <input name="number" className="field" required autoComplete="off" />
-              </label>
-            )}
-            <label>
-              <span className="label">Status</span>
-              <select name="status" className="field">
-                <option>Active</option>
-                <option>On probation</option>
-                <option>Inactive</option>
-                <option>Suspended</option>
-                <option>Revoked</option>
-              </select>
-            </label>
-            {has(/expires/) && (
-              <label>
-                <span className="label">Expires</span>
-                <input name="expires" type="date" className="field" required />
-              </label>
-            )}
-          </div>
-          <label className="block">
-            <span className="label">How did you check?</span>
-            <input name="reference" className="field" required minLength={10} placeholder="Phoned the board, licensing desk, 10:40 AM" />
-          </label>
-        </ActionForm>
-      </div>
-    </details>
   );
 }
 

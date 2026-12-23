@@ -1,0 +1,180 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { migrate, openEmbedded, type Db } from "@/db/client";
+import type { FormState } from "@/app/actions";
+
+/** A failed line as people see it, from the first silence of a source to the signature. Every step goes through the same forms as in the browser. */
+
+const browser = vi.hoisted(() => ({ db: null as unknown, cookies: new Map<string, string>() }));
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ refresh: () => {}, revalidatePath: () => {} }));
+vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/problems",
+  notFound: () => {
+    throw new Error("not found");
+  },
+  redirect: (to: string) => {
+    throw new Error(`went to ${to}`);
+  },
+}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.9" }),
+  cookies: async () => ({
+    get: (name: string) => (browser.cookies.has(name) ? { value: browser.cookies.get(name) } : undefined),
+    set: (name: string, value: string) => browser.cookies.set(name, value),
+  }),
+}));
+vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
+
+const actions = await import("@/app/actions");
+
+let db: Db;
+beforeAll(async () => {
+  db = await openEmbedded();
+  await migrate(db);
+  browser.db = db;
+});
+beforeEach(async () => {
+  browser.cookies.clear();
+  await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+});
+
+const be = (person: string) => void browser.cookies.set("desk_person", person);
+const send = async (who: string, action: (state: FormState, form: FormData) => Promise<FormState>, fields: Record<string, string>) => {
+  be(who);
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  const result = await action(null, data);
+  expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+};
+const PAGES = {
+  "case": () => import("@/app/(desk)/cases/[id]/page"),
+  problems: () => import("@/app/(desk)/problems/page"),
+  queue: () => import("@/app/(desk)/queue/page"),
+};
+const page = async (who: string, name: keyof typeof PAGES, params: Record<string, string> = {}, search: Record<string, string> = {}) => {
+  be(who);
+  const Page = (await PAGES[name]()).default as (props: object) => Promise<ReactNode>;
+  const html = renderToStaticMarkup(await Page({ params: Promise.resolve(params), searchParams: Promise.resolve(search) }));
+  return html.replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+};
+/** The words on a page, without the tags. */
+const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const part = (html: string, from: string, to?: string) => {
+  const start = html.indexOf(from);
+  expect(start, `no "${from}" on the page`).toBeGreaterThan(-1);
+  const end = to ? html.indexOf(to, start) : -1;
+  return html.slice(start, end < 0 ? undefined : end);
+};
+
+const LICENSE = "license:muskogee";
+const line = { caseId: "tillery", lineId: LICENSE };
+const file = (who: string) => page(who, "case", { id: "tillery" }, { line: LICENSE });
+const phoned = { ...line, name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, licensing desk, 10:40 AM" };
+const waysOut = (html: string) => part(html, 'id="ways-out"', "</section>");
+
+describe("a source that never answers", () => {
+  it("goes from failed to passed on the screen, one step after the other", async () => {
+    expect(words(waysOut(await file("ike")))).toMatch(/How to put this right .*Ask the Oklahoma Board of Osteopathic Examiners again It was asked once and did not answer\./);
+    await send("ike", actions.askSources, line);
+    const twice = words(waysOut(await file("ike")));
+    expect(twice).toMatch(/Done: Ask the .* again It was asked twice and did not answer\./);
+    expect(twice).toContain("Phone them or look it up yourself");
+
+    await send("ike", actions.recordHandCheck, phoned);
+    expect(words(await file("ike"))).toContain("You did the first check, so a colleague does this one.");
+    expect(words(await file("nora"))).toContain("Ike Sandoval wrote down what it shows. That stays hidden until someone else has done the same check.");
+
+    await send("nora", actions.recordHandCheck, { ...phoned, reference: "Looked it up on the board's website" });
+    const both = await file("nora");
+    expect(both).not.toContain('id="ways-out"');
+    expect(words(both)).toContain("by Ike Sandoval and Nora Pell");
+    const fingerprint = /name="fingerprint" value="([0-9a-f]+)"/.exec(both)![1];
+    await send("nora", actions.review, { ...line, fingerprint });
+
+    const done = words(await file("nora"));
+    expect(done).toContain("It failed first. This is how it was put right");
+    const fixed = words(part(await page("nora", "problems"), "Put right"));
+    expect(fixed).toMatch(/Owen Tillery, DO .* was asked twice and did not answer\. Ike Sandoval and Nora Pell each checked by hand and wrote down the same\./);
+  });
+});
+
+describe("two checks by hand", () => {
+  it("are shown side by side when they differ, and only then", async () => {
+    await send("ike", actions.recordHandCheck, { ...phoned, expires: "2027-06-03" });
+    for (const html of [await file("nora"), await file("ike"), await page("nora", "problems")]) expect(words(html)).not.toContain("Jun 3, 2027");
+    await send("nora", actions.recordHandCheck, phoned);
+    const html = words(await file("ike"));
+    for (const shown of ["Jun 3, 2027", "Jun 30, 2027", "Look again, because the two checks differ", "They do not agree on the end date."]) expect(html).toContain(shown);
+  });
+});
+
+describe("a question to a colleague", () => {
+  const question = { caseId: "kessler", lineId: "discipline", to: "ruth", question: "Does our policy want her answer in writing?" };
+  const kessler = (who: string, search: Record<string, string> = { line: "discipline" }) => page(who, "case", { id: "kessler" }, search);
+
+  it("stands on top for whoever was asked, who can answer right there", async () => {
+    await send("nora", actions.askColleague, question);
+    expect(words(await page("ruth", "queue"))).toMatch(/Someone asked you .*Renata Kessler-Boyd/);
+    expect(words(await page("ruth", "problems"))).toMatch(/Waiting for you .*Answer Nora Pell's question/);
+    expect(words(await page("ike", "queue"))).not.toContain("Someone asked you");
+
+    const html = await kessler("ruth", {});
+    expect(words(html)).toContain("Nora Pell asked you Does our policy want her answer in writing?");
+    expect(words(html)).toContain("you cannot decide it afterwards");
+    const escalationId = /name="escalationId" value="([^"]+)"/.exec(html)![1];
+    expect(await kessler("ike")).toContain("Take the question back");
+    expect(await kessler("brandt")).not.toContain("Send my answer");
+
+    await send("ruth", actions.answerColleague, { caseId: "kessler", escalationId, answer: "Yes. Ask for a short letter first." });
+    expect(words(await kessler("nora"))).toContain("Yes. Ask for a short letter first. Ruth Adair, Dec 28, 2026");
+    expect(words(await page("ruth", "queue"))).not.toContain("Someone asked you");
+  });
+
+  it("about a Data Bank result is not shown to compliance", async () => {
+    await send("nora", actions.askColleague, { ...question, lineId: "claims_history", to: "brandt", question: "Is a settlement of 210,000 dollars usual here?" });
+    expect(words(await kessler("brandt", { line: "claims_history" }))).toContain("210,000");
+    const html = words(await kessler("ruth", { line: "claims_history" }));
+    expect(html).toContain("Only the people who review the file can read it.");
+    expect(html).not.toContain("210,000");
+  });
+
+  it("nor is the reason someone gave when they settled one", async () => {
+    const [, findingId, fingerprint] = /name="findingId" value="(claims_history[^"]+)".*?name="fingerprint" value="([^"]+)"/.exec(await kessler("nora", { line: "claims_history" }))!;
+    await send("nora", actions.settle, { caseId: "kessler", findingId, fingerprint, outcome: "for_committee", reason: "One settlement of 185,000 dollars after surgery." });
+    for (const who of ["ike", "brandt", "osei"]) expect(words(await kessler(who, { line: "claims_history" }))).toContain("185,000");
+    const html = words(await kessler("ruth", { line: "claims_history" }));
+    expect(html).toContain("Only the people who review the file can read why.");
+    expect(html).not.toContain("185,000");
+  });
+
+  it("can only go to someone who may see the line, and starts with whoever most likely knows", async () => {
+    const choices = (html: string) => [...part(html, 'name="to"', "</select>").matchAll(/<option value="([^"]+)"( selected="")?/g)].map(([, id, chosen]) => id + (chosen ? "*" : ""));
+    expect(choices(await kessler("nora", { line: "claims_history" }))).toEqual(["brandt*", "lund"]);
+    expect(choices(await file("nora"))).toEqual(["ike", "brandt", "lund", "ruth*"]);
+    await send("nora", actions.askColleague, { ...question, to: "brandt" });
+    expect(choices(await kessler("nora", { line: "claims_history" }))).toEqual(["brandt*"]);
+  });
+});
+
+describe("a problem the applicant can explain", () => {
+  it("gets a letter from them, typed on their own page", async () => {
+    await send("nora", actions.askApplicant, { caseId: "kessler", line: "discipline", message: "Please explain your answer to question 3.3." });
+    const html = await page("kessler", "case", { id: "kessler" });
+    expect(html).toContain("Send");
+    await send("kessler", actions.writeLetter, { caseId: "kessler", requirementId: "discipline", target: "", letter: "The probation ended in 2021. I did not think that I had to list it, and I should have." });
+    expect(words(await page("nora", "case", { id: "kessler" }, { line: "discipline" }))).toContain("The probation ended in 2021.");
+  });
+});
+
+it("shows nobody a form who cannot use it", async () => {
+  for (const who of ["brandt", "ruth", "osei"]) {
+    const html = await file(who);
+    expect(html).toContain('id="ways-out"');
+    expect(waysOut(html)).not.toContain("<form");
+  }
+});

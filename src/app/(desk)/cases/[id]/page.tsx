@@ -18,6 +18,7 @@ import { canCheckFairness, cannotDecide } from "@/domain/decide";
 import { LINE_STATES, REASON_NAMES, due, fullName, lineName, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
+import { waitsFor } from "@/domain/remedy";
 import type { Person } from "@/domain/types";
 import { canAsk } from "@/seed/build";
 import { noteLook } from "@/server/access";
@@ -43,7 +44,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   if (person.role === "applicant") return <ApplicantView file={file} state={state} owned={owned} />;
 
   const { subject, reason, receivedOn } = file.record;
-  const chosen = state.lines.find((line) => line.id === query.line) ?? state.lines.find((line) => needs(person, line)) ?? state.lines[0];
+  const chosen = state.lines.find((line) => line.id === query.line) ?? state.lines.find((line) => line.escalation?.to === person.id) ?? state.lines.find((line) => needs(person, line)) ?? state.lines[0];
   // Once a line is finished, offer the next one that needs this person.
   const next = person.role === "coordinator" && !needs(person, chosen) ? (state.lines.find((line) => needs(person, line)) ?? null) : null;
   const askable = state.lines.filter(canAsk);
@@ -102,7 +103,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
           )}
         </section>
         <Follow watch={chosen.id}>
-          <Evidence key={`${chosen.id}-${person.id}`} file={file} line={chosen} people={people} person={person} open={!file.decision} next={next && { id: next.id, name: lineName(next) }} />
+          <Evidence key={`${chosen.id}-${person.id}`} file={file} line={chosen} people={people} person={person} open={!file.decision} events={events} next={next && { id: next.id, name: lineName(next) }} />
         </Follow>
       </div>
 
@@ -145,7 +146,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
 
 /** The line a person most likely came to see. */
 const needs = (person: Person, line: Line) =>
-  person.role === "coordinator" ? !["done", "barred", "with_applicant"].includes(line.state) : line.findings.length > 0;
+  waitsFor(person, line) || (person.role !== "coordinator" && line.findings.length > 0);
 
 const waitingText = (state: Evaluation) =>
   state.stage === "ready"

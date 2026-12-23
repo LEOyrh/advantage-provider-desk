@@ -48,7 +48,7 @@ What could go wrong, what stops it, and what is not protected yet.
 
 **Social Security numbers.** The system has no place for one. People record that they compared it, and how. Anything they type that looks like one is refused, whatever the spacing, the grouping or the script. One split up by words would get through.
 
-**Data Bank reports.** Federal law limits each to the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The page says only that a report exists, or that the name on it differs. Opening it is logged. The system never copies its content to the model, the applicant, compliance staff, the log, or the evidence saved with a decision. That record holds a hash of the report instead, so a change would still show. What a reviewer types is up to them: a reason for settling goes into the log, and a reason for declining goes to the applicant.
+**Data Bank reports.** Federal law limits each to the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The page says only that a report exists, or that the name on it differs. Opening it is logged. The system never copies its content to the model, the applicant, compliance staff, the log, or the evidence saved with a decision. That record holds a hash of the report instead, so a change would still show. Why a reviewer settled such a finding is shown to the people who may open the report. The log leaves it out, and the decision holds a hash of it. A reason for declining goes to the applicant, so what stands in it is up to the committee.
 
 **Accounts.** A name, an email and a hash of the password, until the person deletes them. An account for looking around has no email and goes after a day. [What is kept](accounts.md#what-is-kept). 
 
@@ -67,6 +67,9 @@ What could go wrong, what stops it, and what is not protected yet.
 | What a reader said about a scan is never edited | No code does it | Trigger |
 | Nobody approves their own note to the AI | Yes | Trigger |
 | A source that is down is never a pass | Yes | |
+| A check by hand counts once two people did it | Yes, and they have to say the same | Trigger, for the two people |
+| Nothing is decided while a colleague has an open question | Yes | Trigger |
+| Only the person who was asked can answer | Yes | Trigger |
 | Every answer is reviewed by a named person | Yes | |
 | Nothing open when a file is approved | Yes, in the same transaction | Trigger, from the saved evidence |
 | A license that is not in effect rules out approval | Yes | Trigger, from the saved evidence |

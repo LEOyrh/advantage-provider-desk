@@ -178,6 +178,8 @@ export type FindingKind =
   | "expired"
   | "out_of_date"
   | "source_down"
+  | "second_look"
+  | "hands_differ"
   | "not_found"
   | "unclear"
   | "mismatch"
@@ -219,6 +221,19 @@ export interface ApplicantRequest {
   dueOn: string;
 }
 
+/** A question about one line, for one colleague. */
+export interface Escalation {
+  id: string;
+  lineId: string;
+  to: string;
+  question: string;
+  askedBy: string;
+  askedOn: string;
+  dueOn: string;
+  /** What came of it. Null while the colleague has not answered. */
+  reply: { kind: "answered" | "taken_back"; says: string | null; by: string; on: string } | null;
+}
+
 export type Grounds = "excluded" | "license" | "conduct" | "standards" | "board_certification_only";
 
 export interface Decision {
@@ -249,5 +264,6 @@ export interface CaseFile {
   reviews: LineReview[];
   resolutions: Resolution[];
   requests: ApplicantRequest[];
+  escalations: Escalation[];
   decision: Decision | null;
 }

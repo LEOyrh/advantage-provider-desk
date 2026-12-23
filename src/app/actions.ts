@@ -16,7 +16,7 @@ import { mayInvite } from "@/server/invitations";
 import { markRead } from "@/server/notices";
 import * as lessons from "@/server/lessons";
 import * as scans from "@/server/scans";
-import { findSamples, findSession, getSession, rememberPerson, rememberWorkspace } from "@/server/session";
+import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
 
@@ -87,7 +87,7 @@ export async function actAs(form: FormData): Promise<void> {
   if (person.role === "recruiter") redirect("/invitations");
   const from = String(form.get("from") ?? "");
   if (from === "/invitations" && mayInvite(person.role)) redirect(from);
-  redirect(/^\/(cases|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
+  redirect(/^\/(cases|problems|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
 /** Opens what a notice is about, and marks it as read. */
@@ -134,6 +134,8 @@ async function onPage(scan: unknown, step: (session: Awaited<ReturnType<typeof g
   if (!wanted.success) return { ok: false, error: "Reload the page and try again." };
   const session = await getSession();
   const result = await step(session, wanted.data);
+  // The values on a page are for the people who can open the page.
+  if (!result.ok && !opensFiles(session.person.role)) return result;
   const page = (await scans.loadPages(session.db, session.workspaceId))[wanted.data];
   return result.ok ? { ok: true, page, lessons: await lessons.loadLessons(session.db, session.workspaceId) } : { ...result, page };
 }
@@ -208,6 +210,30 @@ export async function sendDocument(_: FormState, form: FormData): Promise<FormSt
   const input = read(form, { caseId: id, requirementId: id, target: short });
   if (!input) return UNREADABLE;
   return finish(commands.sendDocument(await getSession(), input.caseId, input.requirementId, input.target || null));
+}
+
+export async function askColleague(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, lineId: id, to: id, question: text });
+  if (!input) return { ok: false, error: "Choose who to ask." };
+  return finish(commands.askColleague(await getSession(), input.caseId, input.lineId, input));
+}
+
+export async function answerColleague(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, escalationId: id, answer: text });
+  if (!input) return UNREADABLE;
+  return finish(commands.answerColleague(await getSession(), input.caseId, input.escalationId, input.answer));
+}
+
+export async function takeBackQuestion(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, escalationId: id });
+  if (!input) return UNREADABLE;
+  return finish(commands.takeBackQuestion(await getSession(), input.caseId, input.escalationId));
+}
+
+export async function writeLetter(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, requirementId: id, target: short, letter: text });
+  if (!input) return UNREADABLE;
+  return finish(commands.writeLetter(await getSession(), input.caseId, input.requirementId, input.target || null, input.letter));
 }
 
 const count = z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0).max(50)]);

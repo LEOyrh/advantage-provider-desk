@@ -8,12 +8,15 @@ Six roles. Each sees something else, [hears about something else](../architectur
 | See their own file | | | | | | Yes |
 | See who looked at what, and download the log | | | | Yes | | |
 | Ask a source, or check by hand | Yes | | | | | |
+| Repeat a check that a colleague did by hand | Yes | | | | | |
+| Ask a colleague, or take the question back | Yes | | | | | |
+| Answer a question a colleague asked them | Yes | Yes | | Yes | | |
 | Correct a reading | Yes | | | | | |
 | Have a scan read, settle what is open, and file it | Yes | | | | | |
 | Write the AI a note, or approve someone else's | Yes | | | | | |
 | Review a line, settle a problem | Yes | | | | | |
 | Ask the applicant for something | Yes | | | | | |
-| Send a document | | | | | | Yes |
+| Send a document, or write a letter when asked | | | | | | Yes |
 | Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No | No |
 | Approve a clean file | | Yes | Yes | | | |
 | Approve anything else | | | Yes, with a vote | | | |
@@ -23,8 +26,9 @@ Six roles. Each sees something else, [hears about something else](../architectur
 
 ## Rules that hold for everyone
 
-- **Nobody decides a file they worked on.** Reviewing, settling, correcting, asking a source and asking the applicant all count as work. The second reviewer on a decline is held to the same rule.
+- **Nobody decides a file they worked on.** Reviewing, settling, correcting, asking a source, asking the applicant and answering a colleague's question all count as work. The second reviewer on a decline is held to the same rule.
 - **Nobody can approve** a provider who is confirmed to be on an exclusion list, or whose license is not in effect.
+- **Nobody confirms their own check by hand.** A second person does it again.
 - **Nobody can edit or delete evidence.** A correction is a new row with a name on it.
 - **A decided file is closed.**
 

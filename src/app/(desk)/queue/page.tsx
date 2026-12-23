@@ -23,7 +23,9 @@ export default async function QueuePage() {
     .map((file) => ({ file, state: evaluate(file, today) }))
     .sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
 
-  const [heading, sections] = queueFor(person, items);
+  const [heading, rest] = queueFor(person, items);
+  const asked = items.filter((i) => i.state.lines.some((line) => line.escalation?.to === person.id) && !i.file.decision);
+  const sections: Section[] = asked.length > 0 ? [["Someone asked you", asked, ""], ...rest] : rest;
   return (
     <>
       <h1>{heading}</h1>

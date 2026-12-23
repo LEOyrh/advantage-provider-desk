@@ -1,0 +1,311 @@
+// Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import type { ReactNode } from "react";
+import { answerColleague, askApplicant, askColleague, askSources, recordHandCheck, recordReading, settle, takeBackQuestion } from "@/app/actions";
+import type { AuditEvent } from "@/db/load";
+import { longDate } from "@/domain/dates";
+import { ROLE_NAMES, lineName } from "@/domain/describe";
+import { unread, type Finding, type Line } from "@/domain/evaluate";
+import { hint, isList, label } from "@/domain/fields";
+import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
+import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, storyOf, waysOut, type Way } from "@/domain/remedy";
+import type { CaseFile, Outcome, Person } from "@/domain/types";
+import { canAsk, canAskAgain } from "@/seed/build";
+import { ActionForm } from "./action-form";
+import { when } from "./history";
+
+interface Props {
+  file: CaseFile;
+  line: Line;
+  people: Person[];
+  person: Person;
+  /** They are a coordinator, and the file is still open. */
+  works: boolean;
+  name: (id: string) => string;
+}
+
+/** What to do about a line that failed: every way out, in the order to try them, each with its form. */
+export function Remedy(props: Props) {
+  const { file, line, works, name } = props;
+  const steps = waysOut(file, line, name);
+  if (steps.length === 0) return null;
+  return (
+    <div>
+      <h3 id="ways-out">How to put this right</h3>
+      <ol aria-labelledby="ways-out" className="mt-3 space-y-3">
+        {steps.map(({ way, says, stands, note }, i) => {
+          const form = works ? formFor(way, props) : null;
+          const heading = (
+            <>
+              <span className={stands === "now" ? "font-bold" : stands === "done" ? "text-soft" : ""}>{says}</span>
+              {note && <span className="block text-soft">{note}</span>}
+            </>
+          );
+          return (
+            <li key={way} aria-current={stands === "now" ? "step" : undefined} className="grid grid-cols-[2rem_1fr] items-baseline">
+              <span className={`font-bold ${stands === "now" ? "text-pen" : "text-soft"}`}>
+                {stands === "done" ? (
+                  <>
+                    <span aria-hidden>✓</span>
+                    <span className="sr-only">Done:</span>
+                  </>
+                ) : (
+                  `${i + 1}.`
+                )}
+              </span>
+              <div>
+                {form ? (
+                  <details open={stands === "now"}>
+                    <summary>{heading}</summary>
+                    <div className="mt-3 pb-2">{form}</div>
+                  </details>
+                ) : (
+                  <p>{heading}</p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function formFor(way: Way, { file, line, people, person }: Props): ReactNode {
+  const caseId = file.record.id;
+  switch (way) {
+    case "read": {
+      const open = line.documents.map((document) => ({ document, fields: unread(line, document).filter((field) => !isList(field)) })).filter(({ fields }) => fields.length > 0);
+      return open.length === 0 ? null : open.map(({ document, fields }) => <ReadByHand key={document.id} caseId={caseId} documentId={document.id} fields={fields} />);
+    }
+    case "ask_source":
+      return canAsk(line) || canAskAgain(line) ? <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask again" busy="Asking" quiet={line.state === "settle"} /> : null;
+    case "by_hand":
+      return canAsk(line) ? <CheckByHand caseId={caseId} line={line} /> : null;
+    case "repeat":
+      if (line.state !== "confirm") return null;
+      if (!line.repeat && line.check!.checkedBy === person.id) return <p>You did the first check, so a colleague does this one.</p>;
+      return <CheckByHand caseId={caseId} line={line} />;
+    case "ask_applicant":
+      return canRequest(line, file) ? <AskFor line={line} caseId={caseId} /> : null;
+    case "settle": {
+      const open = line.findings.filter((f) => !f.resolution && f.settledBy.length > 0);
+      return open.length === 0 || line.state !== "settle" ? null : (
+        <div className="space-y-6">
+          {open.map((finding) => (
+            <Settle key={finding.fingerprint} finding={finding} caseId={caseId} named={open.length > 1} />
+          ))}
+        </div>
+      );
+    }
+    case "ask_colleague":
+      if (line.escalation) return <ActionForm action={takeBackQuestion} fields={{ caseId, escalationId: line.escalation.id }} submit="Take the question back" busy="Taking it back" quiet />;
+      return <AskColleague file={file} line={line} people={people} person={person} />;
+  }
+}
+
+const CHOICES: Record<Outcome, string> = {
+  explained: "It is explained, and it changes nothing",
+  not_the_same_person: "Not the same person",
+  same_person: "The same person. This rules out approval",
+  accepted_alternative: "Accept this in place of the usual proof",
+  for_committee: "Leave it for the committee to weigh",
+};
+
+function Settle({ finding, caseId, named }: { finding: Finding; caseId: string; named: boolean }) {
+  return (
+    <ActionForm action={settle} fields={{ caseId, findingId: finding.id, fingerprint: finding.fingerprint }} submit="Settle and sign" busy="Signing">
+      <fieldset>
+        <legend className="label">{named ? `${finding.title}. What did you find?` : "What did you find?"}</legend>
+        {finding.settledBy.map((outcome) => (
+          <label key={outcome} className="flex items-baseline gap-2 py-0.5">
+            <input type="radio" name="outcome" value={outcome} required defaultChecked={finding.settledBy.length === 1} />
+            <span>{CHOICES[outcome]}</span>
+          </label>
+        ))}
+      </fieldset>
+      {finding.kind === "possible_match" && (
+        <label className="block">
+          <span className="label">How did you compare the Social Security number?</span>
+          <input name="identityCheck" className="field" required placeholder="OIG verify page, compared with the number on the W-9" />
+          <span className="text-sm text-soft">Say how. Leave the number itself out.</span>
+        </label>
+      )}
+      <label className="block">
+        <span className="label">Why?</span>
+        <textarea name="reason" className="field" rows={2} required minLength={15} />
+      </label>
+    </ActionForm>
+  );
+}
+
+function AskFor({ line, caseId }: { line: Line; caseId: string }) {
+  const wanted =
+    line.state === "ask_applicant" ? `Please send us this: ${lineName(line)}.`
+    : line.state === "read" ? `We could not read all of this: ${lineName(line)}. Please send a clear copy.`
+    : (ASK_ABOUT[line.requirement.id] ?? "Please explain this in a short letter.");
+  return (
+    <ActionForm action={askApplicant} fields={{ caseId, line: line.id }} submit="Send the request" busy="Sending">
+      <label className="block">
+        <span className="sr-only">Message</span>
+        <textarea name="message" className="field" rows={2} defaultValue={wanted} required minLength={15} />
+      </label>
+    </ActionForm>
+  );
+}
+
+const ASK_ABOUT: Record<string, string> = {
+  work_history: "There is a gap in your work history. Please tell us what you did in that time.",
+  discipline: "A licensing board has a record that does not match your answer to question 3.3. Please explain it in a short letter.",
+};
+
+function ReadByHand({ caseId, documentId, fields }: { caseId: string; documentId: string; fields: string[] }) {
+  return (
+    <ActionForm action={recordReading} fields={{ caseId, documentId, ...(fields.length === 1 ? { field: fields[0] } : {}) }} submit="Save my reading" busy="Saving">
+      {fields.length > 1 && (
+        <label className="block">
+          <span className="label">Which value?</span>
+          <select name="field" className="field">
+            {fields.map((field) => (
+              <option key={field} value={field}>
+                {label(field)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="block">
+        <span className="label first-letter:uppercase">{fields.length === 1 ? label(fields[0]) : "Value"}</span>
+        <input name="value" className="field" required />
+        <span className="block text-sm text-soft">{[...new Set(fields.map(hint))].join(" ")}</span>
+      </label>
+      <label className="block">
+        <span className="label">The words in the document that show it</span>
+        <input name="quote" className="field" required />
+      </label>
+    </ActionForm>
+  );
+}
+
+function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
+  // A training letter has no number and never ends, so the form does not ask for either.
+  const has = (part: RegExp) => line.requirement.fields.some((field) => part.test(field));
+  return (
+    <ActionForm action={recordHandCheck} fields={{ caseId, lineId: line.id }} submit="Record and sign" busy="Signing">
+      <p className="text-soft">Copy what the {SOURCE_NAMES[line.source!]} shows, even where it differs from the document.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>
+          <span className="label">Name on the record</span>
+          <input name="name" className="field" required autoComplete="off" />
+        </label>
+        {has(/number|ccn/) && (
+          <label>
+            <span className="label">Number on the record</span>
+            <input name="number" className="field" required autoComplete="off" />
+          </label>
+        )}
+        <label>
+          <span className="label">Status</span>
+          <select name="status" className="field">
+            <option>Active</option>
+            <option>On probation</option>
+            <option>Inactive</option>
+            <option>Suspended</option>
+            <option>Revoked</option>
+          </select>
+        </label>
+        {has(/expires/) && (
+          <label>
+            <span className="label">Expires</span>
+            <input name="expires" type="date" className="field" required />
+          </label>
+        )}
+      </div>
+      <label className="block">
+        <span className="label">How did you check?</span>
+        <input name="reference" className="field" required minLength={10} placeholder="Phoned the board, licensing desk, 10:40 AM" />
+      </label>
+    </ActionForm>
+  );
+}
+
+/** Anyone on the staff who may be asked about this line, with whoever most likely knows chosen already. */
+export function AskColleague({ file, line, people, person }: { file: CaseFile; line: Line; people: Person[]; person: Person }) {
+  if (!canAskColleague(line)) return null;
+  const could = people.filter((p) => canBeAsked(p, person, line) && !hasToStayOut(p, file, people));
+  return (
+    <ActionForm action={askColleague} fields={{ caseId: file.record.id, lineId: line.id }} submit="Send the question" busy="Sending" quiet>
+      <label className="block">
+        <span className="label">Who?</span>
+        <select name="to" className="field" defaultValue={could.find((p) => p.role === bestToAsk(line))?.id}>
+          {could.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}, {ROLE_NAMES[p.role].toLowerCase()}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className="label">Your question</span>
+        <textarea name="question" className="field" rows={2} required minLength={15} maxLength={500} />
+      </label>
+      <p className="text-soft">They get {CLOCK.colleague} days. Whoever answers has worked on this file, so they cannot decide it.</p>
+    </ActionForm>
+  );
+}
+
+/** Questions about this line and what came back. Whoever was asked can answer right here. */
+export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Line; person: Person; open: boolean; name: (id: string) => string }) {
+  const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
+  if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>There was a question about this result. Only the people who review the file can read it.</p>;
+  return asked.map((e) => (
+    <div key={e.id} className="border-l-4 border-l-pen">
+      <h3>
+        {name(e.askedBy)} asked {e.to === person.id ? "you" : name(e.to)}
+      </h3>
+      <p className="mt-1 max-w-[62ch]">
+        <q>{e.question}</q>
+      </p>
+      {e.reply ? (
+        <p className="mt-2 max-w-[62ch]">
+          <q>{e.reply.says}</q>
+          <span className="block text-pen">
+            {name(e.reply.by)}, {longDate(e.reply.on)}
+          </span>
+        </p>
+      ) : open && e.to === person.id ? (
+        <div className="mt-3">
+          <ActionForm action={answerColleague} fields={{ caseId: file.record.id, escalationId: e.id }} submit="Send my answer" busy="Sending">
+            <label className="block">
+              <span className="label">Your answer</span>
+              <textarea name="answer" className="field" rows={3} required minLength={15} maxLength={1000} />
+            </label>
+            <p className="text-soft">Please answer by {longDate(e.dueOn)}. It counts as work on this file, so you cannot decide it afterwards.</p>
+          </ActionForm>
+        </div>
+      ) : (
+        <p className="mt-1 text-soft">{open ? `No answer yet. Due ${longDate(e.dueOn)}.` : "It was never answered."}</p>
+      )}
+    </div>
+  ));
+}
+
+/** Everything that was tried on a line that failed at some point, in order. */
+export function Story({ line, events, name }: { line: Line; events: AuditEvent[]; name: (id: string) => string }) {
+  const beats = storyOf(line, events);
+  const over = line.state === "done";
+  return (
+    <details open={over}>
+      <summary className="font-semibold">{over ? "It failed first. This is how it was put right" : "What was tried so far"}</summary>
+      <ol className="mt-3 space-y-2">
+        {beats.map((beat, i) => (
+          <li key={i} className={`border-l-4 pl-3 ${beat.went === "wrong" ? "border-l-flag" : beat.went === "right" ? "border-l-pen" : "border-l-line"}`}>
+            {beat.says}
+            <span className="block text-sm text-soft">
+              {beat.who === "system" ? "The system" : name(beat.who)}, {beat.at.length === 10 ? longDate(beat.at) : when(beat.at)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}

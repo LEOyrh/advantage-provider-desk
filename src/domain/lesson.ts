@@ -14,7 +14,8 @@ const key = (word: string) => (word.length <= 2 ? word : word.toLowerCase());
 
 /** What is wrong with a note, or null. `answers` is every value that anyone read on the page. */
 export function wrongWith(note: string, answers: string[]): string | null {
-  if (note.length < NOTE_LENGTH.min) return "Say a little more, so that it helps with the next page.";
+  // Counted the way the database counts, where one emoji is one character.
+  if ([...note].length < NOTE_LENGTH.min) return "Say a little more, so that it helps with the next page.";
   if (note.length > NOTE_LENGTH.max) return `Keep it under ${NOTE_LENGTH.max} letters.`;
   if (/[\p{Cc}\u2028\u2029]/u.test(note)) return "Write it on one line.";
   const read = new Set(answers.flatMap(words).map(key));

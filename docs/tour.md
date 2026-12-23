@@ -46,6 +46,14 @@ Then try **The 1945 license, as a bad copy**, and open **See what the page reall
 
 The first AI also learns. [Correct it once](architecture/learning.md#try-it), have Ike Sandoval approve your note, and give it the next page.
 
+## 10. Put something right that failed
+
+**As Ike Sandoval.** Choose **Problems** in the bar on top. Owen Tillery's state board did not answer. Open the line and ask again: still nothing. Take the next step and check it by hand. For the demo, copy the license number and the date from the document below the form.
+
+**As Nora Pell.** Open the same line. You see that Ike checked, and not what the board told them. Do the same check and sign. The line now shows how it was put right, and so does **Problems**, at the bottom.
+
+Write another date than Ike did, and see what happens instead.
+
 ## The files
 
 | File | What it tests |
@@ -53,7 +61,7 @@ The first AI also learns. [Correct it once](architecture/learning.md#try-it), ha
 | Alice Fenwick, family doctor | Everything in order, so the medical director can sign |
 | Joel Marsh, nurse practitioner | Missing papers, a gap in work history, and a reading the quote check refused |
 | Renata Kessler-Boyd, surgeon | A reprimand she left off, two boards and an old name |
-| Owen Tillery, osteopath | His state board is down. Try again, or check by hand |
+| Owen Tillery, osteopath | His state board is down. [Two people check by hand](architecture/failures.md#from-failed-to-passed) |
 | James Calloway, cardiologist | Due for his three-year review, and shares a name with an excluded person |
 | Redbud Trail Home Health | A facility with a lapsed accreditation and an owner who may be excluded |
 | Samuel Arden, Texas license | Fine at a tribal clinic, not enough at a private one |

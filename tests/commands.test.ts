@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles, loadMemberships, loadRuns } from "@/db/load";
 import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
+import { canRequest } from "@/domain/remedy";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import type { DecisionInput } from "@/domain/decide";
 import type { Outcome } from "@/domain/types";
@@ -145,22 +146,23 @@ describe("a source that is down", () => {
     ok(await cmd.checkByHand({ ...as("ike"), now: new Date("2026-12-29T03:30:00Z") }, "tillery", "license:muskogee", input));
     expect((await load("tillery")).file.checks.find((c) => c.method === "by_hand")).toMatchObject({ checkedOn: "2026-12-28" });
   });
-  it("can be checked by hand, and then that person cannot decide", async () => {
+  it("can be checked by hand by two people, and then neither of them can decide", async () => {
     const input = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, spoke with licensing at 10:40" };
     no(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { ...input, reference: "phone" }), /How you checked/);
     ok(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", input));
+    ok(await cmd.checkByHand(as("nora"), "tillery", "license:muskogee", input));
     await reviewAll("tillery", "ike");
-    const [check] = (await load("tillery")).file.checks.filter((c) => c.method === "by_hand");
-    expect(check).toMatchObject({ checkedBy: "ike", reference: input.reference });
-    expect(peopleWhoWorkedOn((await load("tillery")).file)).toContain("ike");
+    const checks = (await load("tillery")).file.checks.filter((c) => c.method === "by_hand");
+    expect(checks).toMatchObject([{ checkedBy: "ike", reference: input.reference }, { checkedBy: "nora" }]);
+    for (const who of ["ike", "nora"]) expect(peopleWhoWorkedOn((await load("tillery")).file)).toContain(who);
     ok(await decide("brandt", "tillery", approval));
   });
-  it("shows it when the record a person found has another name", async () => {
-    ok(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { name: "Bob Stranger", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board at 10:40" }));
+  it("shows it when the record two people found has another name", async () => {
+    for (const who of ["ike", "nora"]) ok(await cmd.checkByHand(as(who), "tillery", "license:muskogee", { name: "Bob Stranger", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board at 10:40" }));
     expect((await load("tillery")).state.lines.find((l) => l.id === "license:muskogee")!.findings.map((f) => f.kind)).toEqual(["mismatch"]);
   });
-  it("cannot approve a license someone found to be expired, whatever else is wrong with it", async () => {
-    ok(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { name: "Owen Tillery", number: "WRONG-1", status: "On probation", expires: "2020-01-01", reference: "Phoned the board at 10:40" }));
+  it("cannot approve a license two people found to be expired, whatever else is wrong with it", async () => {
+    for (const who of ["ike", "nora"]) ok(await cmd.checkByHand(as(who), "tillery", "license:muskogee", { name: "Owen Tillery", number: "WRONG-1", status: "On probation", expires: "2020-01-01", reference: "Phoned the board at 10:40" }));
     for (const f of (await load("tillery")).state.findings) ok(await settle("tillery", f.id, "for_committee"));
     no(await decide("osei", "tillery", { ...approval, ...vote }), /cannot be approved. State license has expired/);
   });
@@ -287,10 +289,10 @@ describe("what a separate review of the code found", () => {
       file.checks.find((c) => c.requirementId === requirementId)!.answer!.name = "Bob Stranger";
       const line = evaluate(file, DEMO_DATE).lines.find((l) => l.requirement.id === requirementId)!;
       expect(line.findings.map((f) => f.kind)).toEqual(["mismatch"]);
-      return cmd.canRequest(line, file);
+      return [canRequest(line, file), canRequest({ ...line, state: "ask_applicant" }, file)];
     };
-    expect(about("discipline")).toBe(true);
-    expect(about("claims_history")).toBe(false);
+    expect(about("discipline")).toEqual([true, true]);
+    expect(about("claims_history")).toEqual([false, false]);
   });
   it("does not take a phone or NPI number for one", async () => {
     ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { identityCheck: "Phoned 405-555-0134 about NPI 1990000053, compared on the OIG page." }));

@@ -6,15 +6,16 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, unread, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, openRequest, ownersOf, peopleWhoWorkedOn, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
+import { REVIEWERS, canAskColleague, canBeAsked, canExplain, canRequest, hasToStayOut } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { monthlyQuestions, newToFile, readMonth, sayHit } from "@/domain/monitor";
 import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
-import type { CaseFile, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
+import type { CaseFile, Escalation, Outcome, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { ask } from "@/sources";
@@ -152,7 +153,8 @@ export function noSsn(text: string): string {
 
 function safeText(text: string, atLeast: number, what: string): string {
   const clean = noSsn(text);
-  must(clean.length >= atLeast, `${what} needs a full sentence.`);
+  // Counted the way the database counts, where one emoji is one character.
+  must([...clean].length >= atLeast, `${what} needs a full sentence.`);
   return clean;
 }
 
@@ -212,14 +214,18 @@ export interface HandCheck {
   reference: string;
 }
 
-/** A person phoned or looked it up themselves. It counts the same, with their name and how they did it. */
+/**
+ * A person phoned or looked it up themselves, and says how. It counts once a second person has done the same and wrote
+ * down the same. Until then nobody is shown what the first one wrote.
+ */
 export const checkByHand = (ctx: Context, caseId: string, lineId: string, input: HandCheck) =>
   onFile(ctx, "check a line by hand", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const line = lineOf(state, lineId);
     const { source } = line;
     must(source, "This line has no source to check.");
-    must(canAsk(line), "This line is not waiting for a source.");
+    must(canAsk(line) || line.state === "confirm", "This line is not waiting for a source.");
+    must(line.state !== "confirm" || line.repeat || line.check!.checkedBy !== ctx.person.id, "You did this check. Someone else has to repeat it.");
     must(line.requirement.shape === "credential", "This source has to be asked directly.");
     const answer: SourceAnswer = {
       found: true,
@@ -244,8 +250,10 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
       checkedBy: ctx.person.id,
     };
     await insert(tx, "source_check", [rows.checkRow(ws, caseId, check)]);
-    await log("checked_by_hand", `Checked "${nameOf(line)}" by hand. Source: ${SOURCE_NAMES[source]}. How: ${check.reference}`, { check: check.id });
-    return "Recorded, with your name on it.";
+    const after = evaluate({ ...file, checks: [...file.checks, check] }, today).lines.find((l) => l.id === lineId)!;
+    await log("checked_by_hand", `Checked "${nameOf(line)}" by hand. Source: ${SOURCE_NAMES[source]}. ${after.hidden ? "How stays hidden until someone else has done the same check." : `How: ${check.reference}`}`, { check: check.id });
+    if (after.state !== "confirm") return "Recorded. Both checks say the same.";
+    return after.repeat ? "Recorded. The two checks do not say the same." : "Recorded, with your name on it. Now someone else has to do the same check.";
   });
 
 /** A person reads a value the AI missed or got wrong. The first reading stays on file. */
@@ -265,7 +273,7 @@ export const readByHand = (ctx: Context, caseId: string, input: { documentId: st
     await insert(tx, "reading", [
       rows.readingRow(ws, caseId, { id: randomUUID(), documentId: document.id, field: input.field, ...reading, readBy: "person", reader: ctx.person.id, grounded: true }),
     ]);
-    await log("corrected", `Read the ${label(input.field)} on "${document.title}" by hand: ${reading.value}`, { before: before?.value ?? null, after: reading.value });
+    await log("corrected", `Read the ${label(input.field)} on "${document.title}" by hand: ${reading.value}`, { document: document.id, before: before?.value ?? null, after: reading.value });
     return "Saved. The AI's reading stays on file next to yours.";
   });
 
@@ -304,6 +312,8 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
     must(finding.fingerprint === input.fingerprint, "The evidence changed while you were looking. Read it again.");
     must(!finding.resolution, "Someone already settled this.");
     must(finding.settledBy.includes(input.outcome), "This problem cannot be settled that way.");
+    const line = lineOf(state, finding.lineId);
+    must(!line.escalation, "A colleague was asked about this line. Wait for the answer, or take the question back.");
     const reason = safeText(input.reason, 15, "The reason");
     const identityCheck = finding.kind === "possible_match" ? safeText(input.identityCheck, 10, "How you compared the number") : null;
     await insert(tx, "resolution", [
@@ -318,7 +328,7 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
         resolvedOn: today,
       }),
     ]);
-    await log("settled", `"${finding.title}": ${SETTLED_AS[input.outcome]}. ${reason}`, { finding: finding.id, outcome: input.outcome, evidence: finding.detail, identityCheck });
+    await log("settled", `"${finding.title}": ${SETTLED_AS[input.outcome]}.${line.requirement.restricted ? "" : ` ${reason}`}`, { finding: finding.id, outcome: input.outcome, evidence: finding.detail, identityCheck });
     return "Settled, with your name and reason on it.";
   });
 
@@ -335,24 +345,62 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
       "applicant_request",
       lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn })),
     );
-    await log("asked_applicant", `Asked the applicant about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { message: text, dueOn });
+    await log("asked_applicant", `Asked the applicant about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { lines: lines.map((line) => line.id), message: text, dueOn });
     return "Sent. The applicant can see it now.";
   });
 
-export const isWaiting = (file: CaseFile, line: Line) => openRequest(file, line.requirement.id, line.target) !== null;
+/** Compliance reads the log, and may not see what the Data Bank says. */
+const inTheLog = (line: Line, words: string) => (line.requirement.restricted ? "." : `: ${words}`);
 
-const EXPLAINABLE = ["gap", "not_disclosed", "disclosed", "declared", "mismatch", "low_cover"];
+/** The usual steps did not help, or it takes someone who knows more. One named person gets the question, and a day to answer by. */
+export const askColleague = (ctx: Context, caseId: string, lineId: string, input: { to: string; question: string }) =>
+  onFile(ctx, "ask a colleague", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
+    openFile(file);
+    const line = lineOf(state, lineId);
+    must(!line.escalation, "A colleague was already asked about this line.");
+    must(canAskColleague(line), "This line is finished, so there is nothing to ask.");
+    const people = await loadPeople(tx, ws);
+    const to = people.find((p) => p.id === input.to);
+    must(to, "Choose someone from the list.");
+    must(canBeAsked(to, ctx.person, line), "This person cannot be asked about this line.");
+    must(!hasToStayOut(to, file, people), "One medical director has to stay out of this file, to check a decline if it comes to that. Ask someone else.");
+    const question = safeText(input.question, 15, "The question");
+    must(question.length <= 500, "Keep the question under 500 characters.");
+    const asked: Escalation = { id: randomUUID(), lineId, to: to.id, question, askedBy: ctx.person.id, askedOn: today, dueOn: addDays(today, CLOCK.colleague), reply: null };
+    await insert(tx, "escalation", [rows.escalationRow(ws, caseId, asked)]);
+    await log("asked_colleague", `Asked ${to.name} about "${nameOf(line)}"${inTheLog(line, question)}`, { line: lineId, escalation: asked.id, dueOn: asked.dueOn });
+    return `${to.name} has until ${asked.dueOn} to answer.`;
+  });
 
-/**
- * Missing papers, lists the AI could not read, and problems the applicant can explain. One request at a time for each
- * line: if what they send is not enough, ask again. Never a Data Bank result, which stays with the reviewers.
- */
-export const canRequest = (line: Line, file: CaseFile) =>
-  !line.requirement.restricted &&
-  !isWaiting(file, line) &&
-  (line.state === "ask_applicant" ||
-    (line.state === "read" && line.documents.some((doc) => unread(line, doc).some(isList))) ||
-    (line.state === "settle" && line.letters.length === 0 && line.findings.some((f) => EXPLAINABLE.includes(f.kind))));
+const openQuestion = (file: CaseFile, id: string): Escalation => {
+  const asked = file.escalations.find((e) => e.id === id);
+  must(asked, "This question is not on the file.");
+  must(!asked.reply, "This question is closed.");
+  return asked;
+};
+
+/** Advice, with a name on it. What it means for the line is still the coordinator's to say. */
+export const answerColleague = (ctx: Context, caseId: string, escalationId: string, answer: string) =>
+  onFile(ctx, "answer a question about a file", caseId, ["coordinator", "medical_director", "compliance"], async ({ tx, ws, today, file, state, log }) => {
+    openFile(file);
+    const asked = openQuestion(file, escalationId);
+    if (asked.to !== ctx.person.id) throw new NotTheirs("Only the person who was asked can answer.");
+    const says = safeText(answer, 15, "The answer");
+    must(says.length <= 1000, "Keep the answer under 1,000 characters.");
+    await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "answered", says, by: ctx.person.id, on: today })]);
+    const line = lineOf(state, asked.lineId);
+    await log("colleague_answered", `Answered the question about "${nameOf(line)}"${inTheLog(line, says)}`, { line: asked.lineId, escalation: asked.id });
+    return "Sent. The coordinator goes on from here.";
+  });
+
+export const takeBackQuestion = (ctx: Context, caseId: string, escalationId: string) =>
+  onFile(ctx, "take back a question", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
+    openFile(file);
+    const asked = openQuestion(file, escalationId);
+    await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "taken_back", says: null, by: ctx.person.id, on: today })]);
+    await log("question_taken_back", `Took back the question about "${nameOf(lineOf(state, asked.lineId))}".`, { line: asked.lineId, escalation: asked.id });
+    return "Taken back.";
+  });
 
 /** The applicant answers a request. In the demo the document is one of the samples kept back for this. */
 export const sendDocument = (ctx: Context, caseId: string, requirementId: string, target: string | null) =>
@@ -368,6 +416,23 @@ export const sendDocument = (ctx: Context, caseId: string, requirementId: string
     await insert(tx, "document", [rows.documentRow(ws, caseId, document)]);
     await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, caseId, reading)));
     await log("sent", `Sent "${document.title}".${readings.length ? ` The AI read ${readings.length} values from it.` : ""}`, { document: document.id });
+    return "Sent. The credentialing team can see it now.";
+  });
+
+/** The applicant explains something in their own words. It is what they say, so a person still has to weigh it. */
+export const writeLetter = (ctx: Context, caseId: string, requirementId: string, target: string | null, text: string) =>
+  onFile(ctx, "write a letter", caseId, ["applicant"], async ({ tx, ws, today, file, state, log }) => {
+    openFile(file);
+    const request = openRequest(file, requirementId, target);
+    must(request, "Nobody is waiting for this.");
+    const line = state.lines.find((l) => l.requirement.id === requirementId && l.target === target);
+    must(line, "This line is not part of the file.");
+    must(canExplain(line), "A letter cannot take the place of this document.");
+    const body = safeText(text, 30, "Your letter");
+    must(body.length <= 2000, "Keep the letter under 2,000 characters.");
+    const id = `letter-${request.id}`;
+    await insert(tx, "document", [rows.documentRow(ws, caseId, { id, kind: "explanation", title: "Letter from the applicant", target: line.id, body: `${body}\n\n${ctx.person.name}`, receivedOn: today, requestId: request.id })]);
+    await log("sent", 'Sent "Letter from the applicant".', { document: id, line: line.id });
     return "Sent. The credentialing team can see it now.";
   });
 
@@ -438,7 +503,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
 /** Data Bank results are hidden until someone with a reason to see them opens one, and each opening is logged. */
 export const openRestricted = async (ctx: Context, caseId: string, lineId: string): Promise<{ result: Result; answer: SourceAnswer | null }> => {
   let answer: SourceAnswer | null = null;
-  const result = await onFile(ctx, "open a Data Bank result", caseId, ["coordinator", "medical_director", "committee_chair"], async ({ state, log }) => {
+  const result = await onFile(ctx, "open a Data Bank result", caseId, REVIEWERS, async ({ state, log }) => {
     const line = lineOf(state, lineId);
     const { check } = line;
     must(check?.answer, "There is no result to open.");

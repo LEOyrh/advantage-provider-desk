@@ -2,6 +2,30 @@
 
 What changed in each version, why, and how it was checked. Newest first, with US Central dates. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.12.0
+
+December 23, 2026
+
+**Added**
+
+- **[From failed to passed](architecture/failures.md#from-failed-to-passed).** Every failed line now lists the ways to put it right, in order, with the form for each. Once it passes, it shows what went wrong and what was done about it.
+- **Problems**, a page with every failed line in one list: what waits for you, what waits for someone else, and what was put right.
+- [Ask a colleague](architecture/failures.md#ask-a-colleague). A question goes to one person, about one line, with a date. The line waits for the answer. If it is late, compliance hears about it.
+- Applicants can answer with a letter, typed on their own page.
+
+**Changed**
+
+- [A check by hand takes two people](decisions.md#15-a-check-by-hand-takes-two-people). The second one does not see what the first one wrote. Before, one person's note was enough.
+- When a source answers after all, its answer takes the place of what people checked by hand.
+
+**Fixed**
+
+- The 45 days for a decision were counted from the newest answer. So asking a source again bought more time. They are counted from the first answer on each line now.
+- If a board said "Suspended" and was down the next time, its answer was gone, and people could write "Active" by hand. What a source said now [holds until it is too old](architecture/failures.md#from-failed-to-passed).
+- The reason someone gave for settling a Data Bank finding was shown to compliance, and copied into the log and the decision. It is [kept apart](architecture/security.md#sensitive-data) like the report itself.
+- A refused step on the page **Read a scan** still sent back the values on that page, even to an applicant.
+- A page that nobody could read had no way out. Now the applicant can be asked for a clear copy.
+
 ## 0.11.0
 
 December 22, 2026

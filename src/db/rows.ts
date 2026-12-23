@@ -4,6 +4,7 @@ import type {
   ApplicantRequest,
   CaseDocument,
   CaseRecord,
+  Escalation,
   LineReview,
   Person,
   Reading,
@@ -21,7 +22,7 @@ import type { Db, Row } from "./client";
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step";
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step" | "escalation" | "escalation_reply";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
@@ -105,6 +106,28 @@ export const checkRow = (ws: string, caseId: string, c: SourceCheck): Row => ({
   method: c.method,
   reference: c.reference,
   checked_by: c.checkedBy,
+});
+
+export const escalationRow = (ws: string, caseId: string, e: Escalation): Row => ({
+  workspace_id: ws,
+  id: e.id,
+  case_id: caseId,
+  line_id: e.lineId,
+  to_person: e.to,
+  question: e.question,
+  asked_by: e.askedBy,
+  asked_on: e.askedOn,
+  due_on: e.dueOn,
+});
+
+export const replyRow = (ws: string, caseId: string, escalationId: string, r: NonNullable<Escalation["reply"]>): Row => ({
+  workspace_id: ws,
+  escalation_id: escalationId,
+  case_id: caseId,
+  kind: r.kind,
+  says: r.says,
+  replied_by: r.by,
+  replied_on: r.on,
 });
 
 export const reviewRow = (ws: string, caseId: string, r: LineReview): Row => ({

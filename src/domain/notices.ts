@@ -23,6 +23,9 @@ export const EMAILED = {
   found: true,
   invited: false,
   email_failed: false,
+  escalated: true,
+  replied: false,
+  second_look: false,
 } as const;
 export type NoticeKind = keyof typeof EMAILED;
 
@@ -76,6 +79,16 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
 
   for (const document of added(file.documents, before?.file.documents).filter((d) => d.requestId !== null)) tell([assignedTo], "answered", document.id, `${subject.name} sent "${document.title}".`);
 
+  const name = (who: string) => people.find((p) => p.id === who)?.name ?? "A colleague";
+  for (const e of added(file.escalations, before?.file.escalations)) tell([e.to], "escalated", e.id, `${name(e.askedBy)} has a question for you about ${subject.name}. Please answer by ${longDate(e.dueOn)}.`);
+  for (const e of file.escalations)
+    if (e.reply?.kind === "answered" && !before?.file.escalations.find((old) => old.id === e.id)?.reply) tell([e.askedBy], "replied", e.id, `${name(e.to)} answered your question about ${subject.name}.`);
+
+  for (const { check, findings } of state.lines) {
+    if (!check || !findings.some((f) => f.kind === "second_look") || before?.file.checks.some((c) => c.id === check.id)) continue;
+    tell(people.filter((p) => p.role === "coordinator" && p.id !== check.checkedBy).map((p) => p.id), "second_look", check.id, `${subject.name}: ${name(check.checkedBy!)} checked something by hand. Someone else has to do the same check.`);
+  }
+
   // New evidence can open a finished file again. Once it is finished for the second time, that is news again.
   if (state.stage === "ready" && before?.state.stage !== "ready")
     tell(decidersOf(after, people), "ready", evidenceHash(evidenceRecord(file, state)), `${subject.name}: the file is ready for ${state.route === "committee" ? "the committee" : "a medical director"}.`);
@@ -106,6 +119,13 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
     const ready = state.stage === "ready";
     const what = clock.label === "Decide" && !ready ? "some lines are open, and the decision is due" : clock.label.toLowerCase();
     tell(ready ? decidersOf(now, people) : [assignedTo], "deadline", `${clock.label} ${clock.dueOn}`, `${subject.name}: ${what} by ${longDate(clock.dueOn)}.`);
+  }
+
+  for (const e of file.escalations) {
+    if (e.reply || e.dueOn > today) continue;
+    tell([e.to], "deadline", `Answer ${e.id}`, `${subject.name}: a question is waiting for your answer. It was due ${longDate(e.dueOn)}.`);
+    // Late, so it does not stay between the two of them.
+    if (e.dueOn < today) tell([...new Set([e.askedBy, ...people.filter((p) => p.role === "compliance").map((p) => p.id)])].filter((who) => who !== e.to), "deadline", `Late ${e.id}`, `${subject.name}: a question to ${people.find((p) => p.id === e.to)?.name} has had no answer since ${longDate(e.askedOn)}.`);
   }
 
   const waiting = file.requests.filter((r) => openRequest(file, r.requirementId, r.target)?.id === r.id && daysBetween(today, r.dueOn) <= SOON);

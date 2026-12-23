@@ -40,8 +40,9 @@ function checkedMark(line: Line, name: (id: string) => string) {
   if (!check) return <Mark kind="empty" says={`${SOURCE_NAMES[line.source]} not asked yet`} />;
   const source = SOURCE_NAMES[check.source];
   if (check.outcome === "down") return <Mark kind="problem" text="No answer" says={`${source} did not answer on ${longDate(check.checkedOn)}`} />;
+  if (line.state === "confirm") return line.repeat ? <Mark kind="problem" text="Differ" says={`${source}: two people checked by hand and wrote down different things`} /> : <Mark kind="problem" text="1 of 2" says={`${source}: one person checked by hand, and a second has to do the same`} />;
   if (line.findings.some((f) => ["out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return <Mark kind="problem" text={shortDate(check.checkedOn)} says={`${source}: this answer does not count`} />;
-  return <Mark kind="checked" text={shortDate(check.checkedOn)} says={`${source} answered on ${longDate(check.checkedOn)}${check.method === "by_hand" ? `, checked by ${name(check.checkedBy!)}` : ""}`} />;
+  return <Mark kind="checked" text={shortDate(check.checkedOn)} says={`${source} answered on ${longDate(check.checkedOn)}${check.method === "by_hand" ? `, checked by ${[line.repeat?.checkedBy, check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : ""}`} />;
 }
 
 function reviewedMark(line: Line, name: (id: string) => string) {

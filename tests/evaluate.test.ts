@@ -411,6 +411,14 @@ describe("clocks and dates", () => {
     expect(at(files().marsh).clock).toEqual({ label: "Tell the applicant what is missing", dueOn: "2026-12-31", daysLeft: 3 });
     expect(at(files().marsh, "2027-01-02").clock!.daysLeft).toBe(-2);
   });
+  it("gives nobody more time for asking a source again", () => {
+    const { fenwick } = files();
+    const due = at(fenwick).clock;
+    expect(due).toMatchObject({ label: "Decide" });
+    const again = fenwick.checks.find((c) => c.requirementId === "license")!;
+    fenwick.checks.push({ ...again, id: "again", checkedOn: DEMO_DATE });
+    expect(at(fenwick).clock).toEqual(due);
+  });
   it("adds months without running past the end of a short month", () => {
     expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
     expect(addMonths("2026-12-28", 36)).toBe("2029-12-28");
