@@ -308,6 +308,17 @@ describe("what it may cost", () => {
     expect(readers.first.asked).toHaveLength(0);
     expect(await calls()).toBe(0);
   });
+  it("does not pay for reading a page that is in the file already, or keep what came back too late", async () => {
+    ok(await scans.readPage(nora(), "fax"));
+    const { first } = live("fax");
+    const readers = { ...live("fax"), first: { ...first, read: async (question: Question) => (ok(await fileIt("fax", as("ike"))), first.read(question)) } };
+    no(await scans.readPage(nora(), "fax", { readers }), /already in the file/);
+    expect(first.asked).toHaveLength(1);
+    const later = live("fax");
+    no(await scans.readPage(nora(), "fax", { readers: later }), /already in the file/);
+    expect(later.first.asked).toHaveLength(0);
+    expect((await page("fax")).first.how).toBe("recorded");
+  });
   it("is not called, or counted, without a way in", async () => {
     ok(await scans.readPage(nora(), "fax"));
     expect(await calls()).toBe(0);
