@@ -162,7 +162,6 @@ const BREAKS: Break[] = [
     ["keep no answer about staff that opened no file", "await keepAnswers(tx, ws, subject,", "if (!tx) await keepAnswers(tx, ws, subject,"],
     ["look up the staff of a network hospital only", "theirs.some((f) => !f.decision) || ", ""],
     ["look up the staff of a place that left the network", "const questions = concerns ? ", "const questions = true ? "],
-    ["look up somebody at places they left long ago", " && s.leftOn === null)", ")"],
   ]),
   ...inFile("src/domain/evaluate.ts", [
     ["approve a hospital while a doctor works there who is excluded on their own file", "staffOf(file).filter((s) => s.excluded && ", "staffOf(file).filter((s) => false && "],
@@ -173,6 +172,7 @@ const BREAKS: Break[] = [
   ...inFile("src/domain/monitor.ts", [
     ["say nothing when a place takes an excluded person back", ' && f.resolution.outcome !== "same_person"', ""],
     ["forget the people on a roster in the monthly check", "return [...rest, ...staff];", "return rest;"],
+    ["ask about people who left the place long ago", "!s.own && s.leftOn === null && wanted", "!s.own && wanted"],
   ]),
   ...inFile("src/domain/policy.ts", [["ask a medical group for a facility license", "!(requirement.facilitiesOnly &&", "!(false &&"]]),
   ...inFile("src/db/load.ts", [["take someone who came back for gone", "case when bool_or(r.ended_on is null) then null", "case when false then null"],

@@ -276,6 +276,14 @@ describe("somebody on the list is excluded from federal health programs", () => 
     expect((await staff()).find((s) => s.name === "Carla Dunmore")!.leftOn).toBe(DEMO_DATE);
     expect((await file()).state.barred).toEqual([]);
   });
+  it("looks nobody up for a group that lost its own place in the network", async () => {
+    ok(await update());
+    ok(await same(FILE));
+    ok(await decline(FILE));
+    const said = await update(`${HEAD}\n1990000805,Pat Doe,RN,Riverside Family Clinic,supervised,no`, { whole: false });
+    expect(said).toMatchObject({ ok: true, message: expect.not.stringContaining("looked up") });
+    expect((await loadStaffAnswers(db, ws)).has("1990000805")).toBe(false);
+  });
   it("does not take the day a line was corrected for the day someone left", async () => {
     ok(await update(`${HEAD}\n1990000193,Marisol Vega,LPN,Riverside Family Clinic,supervised,no`, { whole: false }));
     await db.query("update credentialing.roster_line set ended_on = '2026-12-01', ended_why = 'left' where workspace_id = $1 and npi = '1990000193' and ended_on is null", [ws]);
@@ -324,6 +332,11 @@ describe("somebody on the list is excluded from federal health programs", () => 
       expect((await state(FILE)).barred).toHaveLength(1);
       ok(await update(`${without("Dunmore")}`));
       expect((await state(FILE)).barred).toEqual([]);
+    });
+    it("goes to no place they left before", async () => {
+      ok(await update(without("Amadi")));
+      ok(await same(AMADI));
+      expect((await loadFiles(db, ws)).filter((f) => f.checks.some((c) => c.target === "1990000102"))).toEqual([]);
     });
     it("rules out a hospital that is still applying", async () => {
       const before = (await state("persimmon")).lines.length;
