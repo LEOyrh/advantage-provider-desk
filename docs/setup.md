@@ -28,6 +28,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm run words` | Lists the words on each scan again, with Tesseract. Only needed after a scan has changed | 1 minute |
 | `npm run extract` | Runs the model again on the sample documents whose prompt has changed. Add `-- all` for every document. Needs the Claude command line tool, signed in | |
 | `npm run count` | Counts Oklahoma's Medicare providers again, from CMS. The [costs](version-2/costs.md) start from this count | 10 seconds |
+| `npm run map` | Draws the county map again from the Census Bureau's borders. Only needed if the map has to look different | 1 second |
 | `npm run files` | Prints every sample file and its result under the rules | 1 second |
 | `npm run migrate` | Brings a hosted database up to date. Needs `DATABASE_URL` | |
 

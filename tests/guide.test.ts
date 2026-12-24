@@ -35,7 +35,7 @@ vi.mock("next/headers", () => ({
     set: (name: string, value: string) => browser.cookies.set(name, value),
   }),
 }));
-vi.mock("next/link", async () => ({ default: (props: object) => createElement("a", props) }));
+vi.mock("next/link", async () => ({ default: ({ prefetch, scroll, ...props }: { prefetch?: boolean; scroll?: boolean }) => (void prefetch, void scroll, createElement("a", props)) }));
 vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
 
 const { openDemo, showStop } = await import("@/app/actions");

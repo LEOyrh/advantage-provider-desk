@@ -8,6 +8,7 @@ import type { DirectoryRecord } from "@/domain/directory";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { doesAnswer, receive, recordsOf, setAnswers, type ToClaims } from "@/payer/claims";
+import { restOfTheNetwork } from "@/seed/network";
 import { DEMO_DATE, PEOPLE, SAMPLE_LIST } from "@/seed/world";
 import { createWorkspace, deskOf } from "@/server/workspace";
 
@@ -70,6 +71,8 @@ const ok = (result: { ok: boolean }) => expect(result, JSON.stringify(result)).t
 const about = async (name: string) =>
   Object.fromEntries((await loadLastChanges(db, ws)).filter((c) => c.entry.name === name).map(({ entry, claims }) => [entry.place.id, [entry.status, entry.since, entry.listed, claims]]));
 const inClaims = async (name: string) => Object.fromEntries((await recordsOf(db, ws)).filter((r) => r.name === name).map((r) => [r.placeId, [r.status, r.since]]));
+/** The number of the receipt that the claims system gives next. */
+const nextReceipt = async () => `CL-${String((await loadChanges(db, ws, 1000)).filter((one) => one.receipt !== null).length + 1).padStart(6, "0")}`;
 const count = async () => (await loadChanges(db, ws, 1000)).length;
 /** As if a day had gone by on the real clock. */
 const later = () => db.query("update credentialing.network_change set try_after = now() - interval '1 second' where workspace_id = $1 and claims = 'waiting'", [ws]);
@@ -144,14 +147,14 @@ describe("news that comes along with a day", () => {
 
 describe("a signed decision", () => {
   it("puts a new doctor into the directory and into claims, with a receipt", async () => {
+    const next = await nextReceipt();
     ok(await sign("brandt", "fenwick", {}));
     expect(await about("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE, true, "waiting"] });
     expect(await inClaims("Alice Fenwick")).toEqual({});
     expect(await sendChanges(db, ws)).toBe(1);
     expect(await inClaims("Alice Fenwick")).toEqual({ riverside: ["in_network", DEMO_DATE] });
     const [change] = await loadChanges(db, ws, 1);
-    // The desk opens with nine receipts.
-    expect(change).toMatchObject({ caseId: "fenwick", claims: "taken", receipt: "CL-000010", tries: 1 });
+    expect(change).toMatchObject({ caseId: "fenwick", claims: "taken", receipt: next, tries: 1 });
     expect((await loadAudit(db, ws, "fenwick", 1))[0]).toMatchObject({ actor: "system", action: "told", summary: "One change for the directory and the claims system: Alice Fenwick." });
   });
   it("on a hospital brings in its places, and the doctors of the network who work there", async () => {
@@ -963,7 +966,9 @@ describe("the public directory", () => {
     const text = await answer.text();
     expect([answer.status, answer.headers.get("content-type")]).toEqual([200, "application/json; charset=utf-8"]);
     const names = JSON.parse(text).map((r: { name?: { last: string }; facilityName?: string }) => r.name?.last ?? r.facilityName);
-    expect(names.sort()).toEqual(["Amadi", "Calloway", "Cedar Fork Dialysis Center", "Hartwell", "Lindqvist", "Rusk"]);
+    const rest = restOfTheNetwork(DEMO_DATE).map(({ subject }) => (subject.kind === "practitioner" ? subject.name.split(" ").at(-1)! : subject.name));
+    expect(rest.length).toBeGreaterThan(40);
+    expect(names.sort()).toEqual(["Amadi", "Calloway", "Cedar Fork Dialysis Center", "Hartwell", "Lindqvist", "Rusk", ...rest].sort());
     expect(text).not.toMatch(/on_hold|exclusion|1978|birth/i);
   });
   it("changes the moment something is decided", async () => {
@@ -1106,10 +1111,11 @@ describe("on the pages", () => {
     expect(await actions.switchClaims(null, form({ on: "perhaps" }))).toMatchObject({ ok: false });
   });
   it("says under a decision what followed from it, and on the profile where they stand", async () => {
+    const next = await nextReceipt();
     ok(await sign("brandt", "fenwick", {}));
     await sendChanges(db, ws);
     const page = (id: string) => CasePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never);
-    expect(text(await show(page("fenwick")))).toContain("Updates after this decision Alice Fenwick, Riverside Family Clinic. In the directory, accepting new patients. Received by the claims system. Receipt CL-000010.");
+    expect(text(await show(page("fenwick")))).toContain(`Updates after this decision Alice Fenwick, Riverside Family Clinic. In the directory, accepting new patients. Received by the claims system. Receipt ${next}.`);
     const profile = text(await show(ProfilePage({ params: Promise.resolve({ id: "fenwick" }) } as never)));
     expect(profile).toContain("Directory and claims status Riverside Family Clinic 1410 Sample River Drive In network since Dec 28, 2026");
     be("ruth");

@@ -38,7 +38,7 @@ Everything that enters the file is stored as a new row with its date and the per
 | Part | Available here | Not available yet |
 |---|---|---|
 | A page and a queue for each role | Six roles, each with its own work and its own limits | Staff pick a name from a menu. They do not sign in |
-| Profiles of people, organizations and places | The network page, then a name | |
+| Profiles of people, organizations and places | The network page, which has a map by county. Select a name to open the profile | |
 | Applications and checks | From the first question to the decision, also in a workspace of your own | Boards and federal lists are simulated. The NPI registry is real |
 | Reading, matching and flagging | Two AI models from two companies, which also read handwriting. A person's correction [is used to improve the first model's readings](architecture/learning.md) | Uploading your own documents |
 | Approval, later reviews and status | The medical director or the committee, monthly monitoring, and [recredentialing](product/reviews.md), which the monthly monitoring run opens six months before it is due | Letters to providers |

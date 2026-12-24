@@ -107,6 +107,13 @@ export const STOPS: Stop[] = [
     words: "When a decision is saved, the app updates the member directory and the claims system. If the claims system does not respond, the app sends the update again until it is received. The directory file uses the format Medicare asks for.",
   },
   {
+    as: "nora",
+    page: "/network",
+    at: "counties",
+    title: "Providers by county",
+    words: "The map shows how many approved providers work in each county. Select a county or a specialty to see who they are. Below the map, each provider and organization has a page with its locations, roster and credentialing history.",
+  },
+  {
     as: "ruth",
     page: "/monitoring",
     at: "monthly",

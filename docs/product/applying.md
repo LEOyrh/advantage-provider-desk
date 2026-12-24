@@ -50,7 +50,7 @@ The application has seven parts. A hospital, a home health agency, a skilled nur
 |---|---|
 | Its own NPI number | The registry has one kind for people and one for organizations. The form does not accept a person's number |
 | Its legal name, and what it is | This decides which documents it needs. A medical group is not asked for a license |
-| Where it sees members | Each place has a license of its own |
+| Locations | Each place has a license of its own |
 | Everyone who owns 5% or more | An excluded owner is a reason not to pay the whole organization. Medicare also uses 5% as the limit. If no one owns that much, the applicant ticks a box that says so |
 | Who signs, with their title | A person signs for an organization, and the signature carries their name |
 | What agencies and accreditors have done | Fines, limits on a license, the end of an agreement |

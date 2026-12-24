@@ -8,9 +8,11 @@ December 23, 2026.
 
 **Added**
 
-- **[A guided tour](product/roles.md#the-guided-tour).** It shows the whole process in 15 stops, as seven people in different roles. You can skip it, close it and continue later.
+- **[A guided tour](product/roles.md#the-guided-tour).** It shows the whole process in 16 stops, as seven people in different roles. You can skip it, close it and continue later.
 - **An overview page.** The demo now opens there. It shows every provider from invitation to monthly monitoring, what is left to do, and which person does it.
 - **Explanations on every page.** Rest the pointer on a menu item, a column heading, a mark or a trade term, and a short explanation appears. The same terms are in the new [glossary](reference/glossary.md).
+- **A map of the network.** The network page shows how many approved providers work in each of Oklahoma's 77 counties. Select a county or a specialty to see who they are. The county borders come from the Census Bureau.
+- **A larger sample network.** The demo now opens with 56 approved providers in 23 counties. Before, there were seven. The new ones are fictional, the towns are real.
 
 **Changed**
 
@@ -22,6 +24,7 @@ December 23, 2026.
 
 - Two agents that had not written the new text compared it with the old one. They reported 104 points, and we corrected them. Among them were five sentences with a missing space or a repeated word, a sign-up page that called hashed passwords encrypted, and a tour page that named a button the home page does not have.
 - New tests open every stop of the tour as the person it belongs to and look for the part of the page it points at. Another one goes through the staff pages and fails if an abbreviation has no explanation.
+- We looked up the names of all sample clinics and providers in the national provider registry for Oklahoma. Eight of the new names were the same as a real one or close to it, so we changed them.
 
 ## 0.18.0
 

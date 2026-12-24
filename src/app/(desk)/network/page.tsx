@@ -89,7 +89,7 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
       <h1>Network</h1>
       <p className="mt-2 max-w-[62ch] text-soft">Providers, organizations and locations are separate records, because a doctor can work at several clinics with different requirements.</p>
 
-      <section aria-labelledby="counties" className="sheet mt-6 p-5 sm:p-6">
+      <section aria-labelledby="counties" data-guide="counties" className="sheet mt-6 p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           <h2 id="counties">Providers by county</h2>
           <MapKey />
@@ -99,12 +99,13 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
           <div>
             <p role="status" className="text-lg">
               <strong>
-                {plural(counted, kind === null ? "provider" : `${kind.toLowerCase()} provider`)}
+                {plural(counted, "approved provider")}
               </strong>{" "}
+              {kind === null ? "" : `for ${kind.toLowerCase()} `}
               {county === null ? `in ${perCounty.length} of ${COUNTIES.length} counties` : `in ${county} County`}
             </p>
             {county === null && kind === null ? (
-              <p className="mt-1 text-soft">Select a county or a specialty to see its providers.</p>
+              <p className="mt-1 text-soft">Select a county or a specialty to see its providers. The lists below also include providers who are still being checked.</p>
             ) : (
               <p className="mt-1">
                 <Link href="/network" scroll={false}>
@@ -113,7 +114,7 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
               </p>
             )}
             <p className="mt-4 text-soft">
-              Medicare sets how many providers a plan needs, and the longest travel time and distance for members, by specialty and type of county (<a href={TIMES_AND_DISTANCES}>42 CFR 422.116</a>). This page only counts providers.
+              Medicare sets how many providers a plan needs, and the longest travel time and distance for members, by specialty and type of county (<a href={TIMES_AND_DISTANCES}>42 CFR 422.116</a>). This page only counts providers, and for a medical group it counts the doctors.
             </p>
             {notPlaced.length > 0 && <p className="mt-4 text-wait">Not on the map: {notPlaced.join("; ")}.</p>}
           </div>

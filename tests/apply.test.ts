@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { STOPS } from "@/guide/stops";
 import { ORGANIZATION_STATEMENT, ORGANIZATION_STEPS, PERSON_STEPS, STATEMENT, STEPS, sampleAnswers, sampleOrganization, stepsFor, type StepId } from "@/domain/application";
 import { FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS } from "@/domain/form";
 import { dayIn } from "@/domain/dates";
@@ -377,6 +378,10 @@ describe("signing and after", () => {
       await expect(demo.startOver()).rejects.toThrow("went to /queue");
       expect(browser.cookies.get("desk_workspace")).toBe(workspaceId);
       expect(await loadSigned(site.db, id)).toHaveLength(1);
+      // The tour is about the sample files. Here it goes nowhere and switches to nobody.
+      const before = browser.cookies.get("desk_person");
+      for (const [i] of STOPS.entries()) await expect(demo.showStop(i)).resolves.toBeUndefined();
+      expect(browser.cookies.get("desk_person")).toBe(before);
       await expect(demo.openDemo()).rejects.toThrow("went to /overview");
       expect(browser.cookies.get("desk_workspace")).not.toBe(workspaceId);
       expect(await findSession()).toMatchObject({ owned: false });
