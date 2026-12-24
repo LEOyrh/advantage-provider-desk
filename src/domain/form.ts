@@ -81,6 +81,8 @@ export interface FacilityForm {
   name: string;
   npi: string;
   type: string;
+  /** Who operates it. Left out where nobody was asked. */
+  operatedBy?: string;
   sites: Site[];
   owners: Owned[];
   yes: Partial<Record<FacilityQuestion, string>>;
@@ -110,6 +112,8 @@ export const siteLine = (site: Site) => `${site.name}, ${site.city}, Oklahoma`;
 export const ownerLine = (owner: Owned) => `${owner.name}, ${owner.share}%`;
 export const NOBODY_OWNS = "Nobody owns 5 percent or more.";
 export const facilityAnswerLine = (question: FacilityQuestion, yes: FacilityForm["yes"]) => asked(FACILITY_QUESTIONS, question, yes);
+
+export const OPERATED = "Operated by";
 
 const details = (what: string | undefined) => (what ? [`    Details: ${what}`] : []);
 /** Every question with its answer, and what the person wrote about a yes. */
@@ -151,6 +155,7 @@ export function printFacilityForm(form: FacilityForm): string {
     legalNameLine(form.name),
     npiLine(form.npi),
     `Type of organization: ${form.type}`,
+    ...(form.operatedBy === undefined ? [] : [`${OPERATED}: ${form.operatedBy}`]),
     "Locations:",
     ...form.sites.map((site) => `  ${siteLine(site)}`),
     "",

@@ -6,6 +6,7 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn, longDate } from "@/domain/dates";
 import { evaluate, problemOf } from "@/domain/evaluate";
+import { lastReview } from "@/domain/monitor";
 import { isGroup } from "@/domain/policy";
 import { questionOn } from "@/domain/remedy";
 import { formLine, opensOn, signBy } from "@/domain/review";
@@ -67,9 +68,6 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
 }
 
 const EMPTY_FILE = { documents: [], readings: [], checks: [], reviews: [], resolutions: [], requests: [], escalations: [], decision: null };
-
-/** The last time all of it was looked at. A file the monthly check opened holds only what it found. */
-export const lastReview = (files: CaseFile[]) => files.filter((file) => file.decision?.outcome === "approved" && file.record.reason !== "monitoring").at(-1) ?? null;
 
 /** Without the form, which gets signed again, and without what is asked once in a lifetime. */
 function papersOf(file: CaseFile) {

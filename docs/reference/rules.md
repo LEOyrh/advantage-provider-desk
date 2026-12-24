@@ -125,8 +125,27 @@ Under the same section, a denial may not be based solely on a lack of board cert
 |---|---|---|
 | A professional employed by a tribal health program and licensed in any state is exempt from the licensing rules of the state where the program works, for services under its self-determination contract or compact | Federal | 25 U.S.C. 1621t |
 | A tribal program's employees are covered by the Federal Tort Claims Act for work inside that contract | Federal | 25 U.S.C. 5321(d) |
+| A facility operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization meets a federal health care program's license requirement without a state license, if it meets all the standards for one | Federal | 25 U.S.C. 1647a(a)(2) |
+| This does not help a facility that is excluded from a federal health care program, or whose license is suspended or was revoked by the state | Federal | 25 U.S.C. 1647a(b)(1) |
+| A tribe or tribal organization that carries out a self-determination contract is treated as part of the Public Health Service for malpractice claims under that contract | Federal | 25 U.S.C. 5321(d) |
+| The Indian Health Service is covered by the Federal Tort Claims Act and does not have to buy insurance. CMS says this in its model contract terms for marketplace plans, which do not cover Medicare Advantage | Federal | CMS Model QHP Addendum, section 7(a) |
 
 The exemption applies to the job, so the same doctor needs an Oklahoma license for a second, non-tribal practice. For this reason the prototype checks a license against each location. The CMS manual leaves open whether federal tort coverage can replace a malpractice policy. That is a plan decision, so the prototype sends it to a person.
+
+**Facilities.** The application asks every organization who operates it. The answer decides whether a letter can take the place of a document:
+
+| Operated by | In place of the state license | In place of the liability policy |
+|---|---|---|
+| The Indian Health Service | A letter that says who operates it and that it meets the state's standards | A federal tort letter |
+| A tribe or tribal organization | The same letter | A federal tort letter |
+| An urban Indian organization | The same letter | Nothing. It sends its policy |
+| None of these | Nothing. It sends its license | Nothing. It sends its policy |
+
+Section 5321(d) does not name urban Indian organizations. Section 7(c) of the same CMS terms says that they are covered only as far as another law reaches, section 224 of the Public Health Service Act (42 U.S.C. 233). The prototype does not check that, so it asks them for a policy.
+
+A coordinator accepts each letter or refers it to the committee, and the committee decides about every facility. The state is still asked about the license. If it has no record, that is fine for a facility with a letter. If the license is suspended or was revoked, the facility cannot be approved. An old license that only ran out goes to the committee, because section 1647a does not mention that case.
+
+**Open questions.** Section 1647a is about taking part in a federal health care program. How it applies to a plan's own credentialing is a question for counsel. No rule we read says how a Medicare Advantage plan has to handle these facilities. CMS publishes a contract addendum for Indian health care providers in Part D and none for Part C, and its Tribal Technical Advisory Group asked for one on May 28, 2026.
 
 ## Records, privacy and vendors
 
@@ -161,6 +180,7 @@ The prototype follows the stricter reading, so AI does not make decisions or cle
 
 - The final wording of NCQA's 2026 standards. They are sold and not published. Rows marked NCQA are based on public guides, update sheets and comment drafts (CR 2 and CR 7 on the 2027 draft).
 - How Oklahoma insurance law applies to a plan owned by a tribal nation.
+- How 25 U.S.C. 1647a applies to a Medicare Advantage plan's own credentialing. See [tribal health programs](#tribal-health-programs).
 - Whether the plan is, or wants to be, NCQA accredited.
 
 ## Proposed rules
@@ -172,7 +192,7 @@ CMS proposed in November 2026 (CMS-6098-P) that all eligible providers billing M
 - Federal rules, as of December 1 2026: [42 CFR 422.202](https://www.ecfr.gov/current/title-42/section-422.202), [422.204](https://www.ecfr.gov/current/title-42/section-422.204), [422.205](https://www.ecfr.gov/current/title-42/section-422.205), [422.220](https://www.ecfr.gov/current/title-42/section-422.220), [422.222](https://www.ecfr.gov/current/title-42/section-422.222), [422.752](https://www.ecfr.gov/current/title-42/section-422.752), [422.224](https://www.ecfr.gov/current/title-42/section-422.224), [422.402](https://www.ecfr.gov/current/title-42/section-422.402), [422.504](https://www.ecfr.gov/current/title-42/section-422.504), [422.111](https://www.ecfr.gov/current/title-42/section-422.111), [422.120](https://www.ecfr.gov/current/title-42/section-422.120), [422.520](https://www.ecfr.gov/current/title-42/section-422.520), [1001.1901](https://www.ecfr.gov/current/title-42/section-1001.1901), [45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)
 - CMS on the provider directory: [guide, September 2026](https://www.cms.gov/files/zip/mpf-ma-provider-directory-technical-guide-09042026-final-zip.zip), [test codes, May 2026](https://www.cms.gov/files/document/ma-provider-directory-testing-memo-05082026-final-pdf.pdf), [questions and answers, September 2026](https://www.cms.gov/files/document/mpf-provider-directory-implementation-office-hours-qa-09162026-final-pdf.pdf)
 - [Medicare Managed Care Manual, chapter 6](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf)
-- [42 U.S.C. 1395w-22](https://www.law.cornell.edu/uscode/text/42/1395w-22), [25 U.S.C. 1621t](https://www.law.cornell.edu/uscode/text/25/1621t), [25 U.S.C. 5321](https://www.law.cornell.edu/uscode/text/25/5321)
+- [42 U.S.C. 1395w-22](https://www.law.cornell.edu/uscode/text/42/1395w-22), [25 U.S.C. 1621t](https://www.law.cornell.edu/uscode/text/25/1621t), [25 U.S.C. 1647a](https://www.law.cornell.edu/uscode/text/25/1647a), [25 U.S.C. 5321](https://www.law.cornell.edu/uscode/text/25/5321)
 - Oklahoma Statutes, compiled November 2026: [Title 36](https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os36.pdf), [Title 63](https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os63.pdf)
 - NCQA: [credentialing guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), [July 2025 update](https://wpcdn.ncqa.org/www-prod/2025-HPA-Policy-Updates_7-28-25.pdf), [questions on software and data collection](https://www.ncqa.org/programs/health-plans/credentials-verification-organization-cvo/faqs/all/)
 - OIG: [how to search the exclusion list](https://oig.hhs.gov/exclusions/tips.asp), [September 2026 data brief](https://oig.hhs.gov/documents/audit/11935/A-02-24-01013-highlights.pdf)

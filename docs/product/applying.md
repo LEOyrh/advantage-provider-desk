@@ -49,14 +49,16 @@ The application has seven parts. A hospital, a home health agency, a skilled nur
 | Part | Why |
 |---|---|
 | Its own NPI number | The registry has one kind for people and one for organizations, and the form does not accept a person's number |
-| Its legal name, and what it is | This decides which documents it needs. A medical group is not asked for a license |
-| Locations | Each place has a license of its own |
+| Its legal name, what it is, and who operates it | This decides which documents it needs. A medical group is not asked for a license. For a facility operated by the Indian Health Service, a tribe or an urban Indian organization, [a letter can take the place of some documents](../reference/rules.md#tribal-health-programs) |
+| Locations | Each place has a license of its own, or a letter in its place |
 | Everyone who owns 5% or more | An excluded owner is a reason not to pay the whole organization. Medicare also uses 5% as the limit. If no one owns that much, the applicant ticks a box that says so |
 | Who signs, with their title | A person signs for an organization, and the signature carries their name |
 | What agencies and accreditors have done | Fines, limits on a license, the end of an agreement |
 | Convictions and bans | Of the organization, its owners and the people who run it |
 
 The last two are what Medicare asks on [its own form, the CMS-855A](https://www.cms.gov/Medicare/CMS-Forms/CMS-Forms/downloads/cms855a.pdf). That form also asks for the tax number, the board members and the managers. This one does not, and a plan would add them. The documents use the [state's own names](https://oklahoma.gov/health/services/licensing-inspections/medical-facilities-service.html) for the licenses. In Oklahoma, for example, a home health agency is licensed as a home care agency.
+
+To try the letters, fill in the sample hospital, change who operates it to a tribe or tribal organization, sign, and send good copies of everything. The file then has a letter for each license and one for the policy, and each raises an issue that a coordinator has to resolve.
 
 Every owner is an item on the file and is looked up on the federal exclusion list. The committee decides on every facility.
 
@@ -131,6 +133,7 @@ Your file shows what is missing, and you can send it before anyone asks. The sit
 | The date cannot be read | Training, board certificate, accreditation | By the AI, which leaves the date empty. The plan then asks for a better copy |
 | The amount is too low | Insurance | By the rules, which compare it with the plan's minimum |
 | It is from another employer | The letter that replaces insurance at a tribal program | By the rules, because the names have to match |
+| It is about another facility or organization | The letters that replace a facility's license or policy | By the rules, because the names have to match |
 
 **An AI model reads each document when it is received**, live, and [the same checks](ai.md#how-a-reading-is-checked) apply as for every other reading. The documents carry the name and the places from your application, so that part of what you typed is sent to the model. If the model does not respond, the document is kept, and a person at the plan reads it. Each document counts toward [the limits](../version-2/costs.md#spending-limits-for-the-public-demo).
 

@@ -24,7 +24,7 @@ function sinceLastYes(files: CaseFile[]): { yes: CaseFile | null; nos: CaseFile[
 const shownOf = (subject: Subject): Known["subject"] => {
   const { kind, npi, name } = subject;
   const locations = subject.locations.map((l) => ({ name: l.name, city: l.city, state: l.state }));
-  if (subject.kind === "organization") return { kind: "organization", npi, name, locations, facilityType: subject.facilityType };
+  if (subject.kind === "organization") return { kind: "organization", npi, name, locations, facilityType: subject.facilityType, ...(subject.operatedBy && { operatedBy: subject.operatedBy }) };
   const { formerNames, birthDate, profession, specialty } = subject;
   return { kind: kind as "practitioner", npi, name, locations, formerNames, birthDate, profession, specialty };
 };

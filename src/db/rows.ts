@@ -51,6 +51,7 @@ export const providerRow = (ws: string, s: Subject): Row => ({
   profession: s.kind === "practitioner" ? s.profession : null,
   specialty: s.kind === "practitioner" ? s.specialty : null,
   facility_type: s.kind === "organization" ? s.facilityType : null,
+  operated_by: (s.kind === "organization" && s.operatedBy) || null,
 });
 
 export const locationRows = (ws: string, s: Subject): Row[] =>

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
-import { LISTS, OWNER_FROM, PROFESSIONS, STEPS, chaptersFor, isDone, isListStep, openStep, stepsFor, type Answers, type ListStep, type StepId } from "@/domain/application";
+import { LISTS, OWNER_FROM, PROFESSIONS, STEPS, chaptersFor, isDone, isListStep, openStep, operatorText, stepsFor, type Answers, type ListStep, type StepId } from "@/domain/application";
 import { monthName } from "@/domain/dates";
-import { FACILITY_QUESTIONS, QUESTIONS, spelledOut, type Job } from "@/domain/form";
+import { FACILITY_QUESTIONS, OPERATED, QUESTIONS, spelledOut, type Job } from "@/domain/form";
 import { FACILITY_TYPES } from "@/domain/policy";
 import { PART } from "@/domain/typed";
 import { Tick } from "./tick";
@@ -46,6 +46,7 @@ export function rowsOf(step: StepId, a: Answers): Row[] {
       return [
         ["Legal name", a.orgName],
         ["Type of organization", FACILITY_TYPES[a.orgType] ?? ""],
+        [OPERATED, operatorText(a.operatedBy)],
       ];
     case "sites":
       return a.sites.length === 0 ? [["Places", ""]] : listed(step, a);
@@ -103,7 +104,7 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
                 <>
                   <span className="sr-only">{asked}: </span>
                   {isListStep(id) && answers[LISTS[id].field].length > 0 && <span className="block text-soft">{asked}</span>}
-                  {answer === "Yes" || answer === "No" ? `${asked}: ${answer}` : answer}
+                  {answer === "Yes" || answer === "No" || asked === OPERATED ? `${asked}: ${answer}` : answer}
                 </>
               ) : (
                 <Blank />

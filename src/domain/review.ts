@@ -23,8 +23,9 @@ import {
 import { addDays, longDate } from "./dates";
 import { stateName } from "./describe";
 import type { Evaluation } from "./evaluate";
-import { FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, dateLine, facilityQuestionLines, ownerLine, questionLines, type Owned } from "./form";
+import { FACILITY_QUESTIONS, NOBODY_OWNS, OPERATED, QUESTIONS, dateLine, facilityQuestionLines, ownerLine, questionLines, type Owned } from "./form";
 import { plain } from "./names";
+import { OPERATORS } from "./policy";
 import type { CaseFile, Location, Organization, Practitioner, Subject } from "./types";
 
 /**
@@ -63,7 +64,7 @@ export const askedAgain = (kind: Subject["kind"]) => AGAIN[kind].map((id) => STE
 type Shown = { locations: Pick<Location, "name" | "city" | "state">[] };
 /** What the plan knows about somebody before they sign again. All of it goes to their browser. */
 export interface Known {
-  subject: (Pick<Practitioner, "kind" | "npi" | "name" | "formerNames" | "birthDate" | "profession" | "specialty"> & Shown) | (Pick<Organization, "kind" | "npi" | "name" | "facilityType"> & Shown);
+  subject: (Pick<Practitioner, "kind" | "npi" | "name" | "formerNames" | "birthDate" | "profession" | "specialty"> & Shown) | (Pick<Organization, "kind" | "npi" | "name" | "facilityType" | "operatedBy"> & Shown);
   /** By the last form and the profile. A share of 0 is somebody who has sold theirs, and nobody has seen proof of it yet. */
   owners: Owned[];
   /** The questions that were answered with yes on any form since the last approval, by the field they are kept in. */
@@ -117,7 +118,7 @@ export function answersOf(known: Known, typed: Typed, today: string): ReviewAnsw
   const { owners, gone } = ownersNow(known, typed);
   const same: Partial<Answers> =
     subject.kind === "organization"
-      ? { applicant: "organization", orgNpi: subject.npi, orgName: subject.name, orgType: subject.facilityType, owners, noOwners: owners.length === 0 ? "yes" : "" }
+      ? { applicant: "organization", orgNpi: subject.npi, orgName: subject.name, orgType: subject.facilityType, operatedBy: subject.operatedBy ?? "", owners, noOwners: owners.length === 0 ? "yes" : "" }
       : { npi: subject.npi, name: subject.name };
   const { stillRight = "", changed = "" } = typed;
   const answers = tidy({ ...EMPTY, ...same, ...Object.fromEntries(boxes.map((box) => [box, typed[box] ?? ""])) }, today);
@@ -171,6 +172,7 @@ export function profileOf({ subject, owners, changes }: Known): [label: string, 
       ["Legal name of organization", subject.name],
       ["National Provider Identifier", subject.npi],
       ["Type of organization", subject.facilityType],
+      ...(subject.operatedBy ? [[OPERATED, OPERATORS[subject.operatedBy]] as [string, string]] : []),
       ...places("Locations"),
       ...(owners.length > 0 ? owners.map((one): [string, string] => (Number(one.share) > 0 ? ["Owner", ownerLine(one)] : ["No longer an owner", one.name])) : [["Owners", NOBODY_OWNS] as [string, string]]),
       ...wrote,

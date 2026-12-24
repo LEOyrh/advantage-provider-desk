@@ -11,6 +11,7 @@ import {
 import { dayIn, longDate } from "@/domain/dates";
 import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
+import { isOperator } from "@/domain/policy";
 import { tidyItem, type Typed } from "@/domain/typed";
 import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain/types";
 import { newKey } from "@/seed/made-up";
@@ -269,6 +270,7 @@ function subjectOf(key: string, answers: Answers): Subject {
       name: answers.orgName,
       npi: answers.orgNpi,
       facilityType: answers.orgType,
+      ...(isOperator(answers.operatedBy) && { operatedBy: answers.operatedBy }),
       locations: answers.sites.map((site, i) => ({ id: `${key}-place-${i + 1}`, name: site.name, city: site.city, state: "OK", tribalProgram: false, employed: false })),
       owners: answers.owners.map((owner, i) => ({ id: `${key}-owner-${i + 1}`, name: owner.name, share: Number(owner.share) })),
       staff: [], // the roster comes later, from the coordinator

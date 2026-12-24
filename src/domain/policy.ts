@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { DocumentKind, FindingKind, Outcome, Practitioner, SourceId, Subject } from "./types";
+import type { DocumentKind, FindingKind, Operator, Outcome, Practitioner, SourceId, Subject } from "./types";
 
 /**
  * What the plan requires, written as data. Compliance can read this file, the Rules page prints it,
@@ -53,7 +53,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
-export const RULES_VERSION = "2026-12-23.7";
+export const RULES_VERSION = "2026-12-24.1";
 
 export const PLAN = {
   /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
@@ -411,12 +411,16 @@ export const REQUIREMENTS: Requirement[] = [
     facilitiesOnly: true,
     per: "location",
     shape: "credential",
-    documents: ["facility_license"],
+    documents: ["facility_license", "license_letter"],
     fields: ["license_number", "license_expires"],
     source: from("ok_health_department"),
     maxAgeDays: 120,
     monthly: true,
-    rules: [STANDARDS],
+    rules: [
+      STANDARDS,
+      { text: "A facility operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization meets a license requirement of a federal health program if it meets the state's standards, with or without a license. Whether this also covers a plan's credentialing is a question for counsel.", cite: "25 U.S.C. 1647a(a)(2)", strength: "Federal" },
+      { text: "This does not help a facility that is excluded, or whose license the state has suspended or revoked.", cite: "25 U.S.C. 1647a(b)(1)", strength: "Federal" },
+    ],
   },
   {
     id: "medicare_agreement",
@@ -458,12 +462,15 @@ export const REQUIREMENTS: Requirement[] = [
     track: "organization",
     per: "subject",
     shape: "cover",
-    documents: ["insurance"],
+    documents: ["insurance", "federal_tort_letter"],
     fields: ["insured_name", "per_claim", "aggregate", "policy_expires"],
     source: null,
     maxAgeDays: null,
     monthly: false,
-    rules: [{ text: "Current liability insurance.", cite: "Common plan policy", strength: "Plan choice" }],
+    rules: [
+      { text: "Current liability insurance.", cite: "Common plan policy", strength: "Plan choice" },
+      { text: "A tribe or tribal organization is covered by the Federal Tort Claims Act for work under its federal contract. The Indian Health Service is covered as a federal agency.", cite: "25 U.S.C. 5321(d), 28 U.S.C. 2671-2680", strength: "Federal" },
+    ],
   },
   {
     id: "facility_exclusion",
@@ -541,6 +548,23 @@ export const FACILITY_TYPES: Record<string, string> = {
   [MEDICAL_GROUP]: "Medical group or clinic",
 };
 
+/** What an organization can answer when we ask who operates it. The first three are stored, and the last one says that no exception applies. */
+export const OPERATORS: Record<Operator, string> = {
+  ihs: "The Indian Health Service",
+  tribe: "A tribe or tribal organization",
+  urban: "An urban Indian organization",
+};
+export const OPERATED_BY: Record<string, string> = { ...OPERATORS, other: "None of these" };
+export const isOperator = (answer: string): answer is Operator => Object.hasOwn(OPERATORS, answer);
+
+/** Whose facilities can have a letter in place of a state license (25 U.S.C. 1647a(a)(2)). */
+export const LETTER_FOR_LICENSE: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"]);
+/**
+ * Whose facilities the Federal Tort Claims Act covers. An urban Indian organization is not in 25 U.S.C. 5321(d). It can be
+ * covered under another law, and this app has no rule for that.
+ */
+export const LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"]);
+
 export const isFor = (requirement: Requirement, subject: Subject) =>
   requirement.track === subject.kind && !(requirement.facilitiesOnly && subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP);
 
@@ -568,6 +592,9 @@ export const SOURCE_NAMES: Record<SourceId, string> = {
   plan_records: "Plan quality and complaint records",
 };
 
+/** What a person records after a manual check when the source does not have the facility at all. */
+export const NO_RECORD = "No record";
+
 /** Without one of these in effect, federal rules leave the plan no choice (42 CFR 422.204(b)). */
 export const MUST_BE_IN_EFFECT: ReadonlySet<string> = new Set(["license", "facility_license", "medicare_agreement"]);
 
@@ -590,6 +617,7 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   claims_history: ["for_committee"],
   possible_match: ["not_the_same_person", "same_person"],
   license_exemption: ["accepted_alternative", "for_committee"],
+  facility_exemption: ["accepted_alternative", "for_committee"],
   tort_cover: ["accepted_alternative", "for_committee"],
   low_cover: ["for_committee"],
   accreditation_lapsed: ["accepted_alternative", "for_committee"],
@@ -606,6 +634,7 @@ export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   owner_gone: "An owner who, according to the new form, no longer owns 5 percent or more of the facility.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
+  facility_exemption: "A letter in place of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",
   tort_cover: "Federal tort coverage in place of a policy.",
   low_cover: "Malpractice or liability coverage below the plan's minimum.",
   accreditation_lapsed: "A government survey in place of accreditation.",
