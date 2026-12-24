@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AllAnswers, FormSoFar } from "@/components/answers";
 import { PapersToSend } from "@/components/papers";
 import { isDone, problemsIn, sampleOrganization } from "@/domain/application";
+import { routeWords } from "@/domain/describe";
 import { evaluate, type Line } from "@/domain/evaluate";
 import { LETTER_FOR_POLICY, OPERATED_BY } from "@/domain/policy";
 import { lapseOf } from "@/domain/stops";
@@ -189,6 +190,8 @@ describe("a visitor who tries it", () => {
     const now = await at.state(at.id, FIRST);
     expect(now.findings.map((f) => f.kind).sort()).toEqual(["declared", "facility_exemption", "facility_exemption", "tort_cover"]);
     expect(now.routeReasons).toEqual(expect.arrayContaining(["Letter instead of a state license.", "Federal tort coverage instead of a policy."]));
+    // Two buildings have two letters. The reason is on the page once.
+    expect(routeWords(now).split("Letter instead of a state license.")).toHaveLength(2);
     await at.work(at.id, FIRST);
     await at.approve(at.id, FIRST);
     expect((await at.claims(at.id))[0]).toBe("in_network");

@@ -870,7 +870,7 @@ function checkDocument({ file, requirement, documents, value, readings, location
         }
         const named = value("facility_name")!;
         if (!same(named, place)) add("mismatch", "The letter is about another facility", `It is about ${named}. This item is for ${place}.`);
-        add("facility_exemption", "Letter instead of a state license", `The application says who operates it: ${OPERATORS[subject.operatedBy!]}. The letter names ${value("operator")} and says: "${value("meets_standards")}" Federal law can treat such a facility as licensed if it meets the state's standards. The state does not need to have a record of it, but a suspended or revoked license still rules out approval. Confirm who operates it and that it meets the standards.`);
+        add("facility_exemption", "Letter instead of a state license", `The application says who operates it: ${OPERATORS[subject.operatedBy!]}. The letter says "${value("operator")}" and "${value("meets_standards")}" Federal law can treat such a facility as licensed if it meets the state's standards. The state does not need to have a record of it, but a suspended or revoked license still rules out approval. Confirm who operates it and that it meets the standards.`);
         return;
       }
       const state = value("license_state");
