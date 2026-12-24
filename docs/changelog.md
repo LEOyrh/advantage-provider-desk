@@ -4,7 +4,7 @@ This page lists what changed in each version, why, and how it was checked. The n
 
 ## 0.19.0
 
-December 23, 2026.
+December 24, 2026.
 
 **Added**
 

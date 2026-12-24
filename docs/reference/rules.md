@@ -42,7 +42,7 @@ Medicare Managed Care Manual, chapter 6, section 60.3. A primary source is the b
 
 Oklahoma also requires a state registration to prescribe controlled drugs, in addition to the federal DEA number. The state Bureau of Narcotics issues it (63 O.S. 2-302).
 
-**Two age limits are unclear.** NCQA's 2025 guide gives 180 days for licenses and for the signed application. For licenses, a secondary source and at least one plan policy use 120. For the application, [a 2024 correction](https://ncqa.org/wp-content/uploads/2025-CRPN-Policy-Updates_11-18-24.pdf) changes a note from 90 days to 120. The prototype uses 120 for both, which is the stricter reading.
+**Two age limits are unclear.** NCQA's 2025 guide gives 180 days for licenses and for the signed application. For licenses, the credentialing software company [HealthStream](https://www.healthstream.com/resources/ncqas-2025-credentialing-updates) and at least one plan policy use 120. For the application, [a 2024 correction](https://ncqa.org/wp-content/uploads/2025-CRPN-Policy-Updates_11-18-24.pdf) changes a note from 90 days to 120. The prototype uses 120 for both, which is the stricter reading.
 
 ## Facilities
 
