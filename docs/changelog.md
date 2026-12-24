@@ -2,6 +2,31 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.0
+
+Not released yet.
+
+**Added**
+
+- **[A second signature for every decline](product/workflow.md#when-the-committee-declines).** When the committee chair declines a provider, the second reviewer now gets a notice and has to confirm the decision under their own name before it is final. They can also send it back with a reason, and the chair can withdraw it. Before, the chair only chose the reviewer's name from a list, and nobody asked that person.
+- **[Facilities operated by the Indian Health Service, a tribe or an urban Indian organization](reference/rules.md#tribal-health-programs).** Federal law can treat such a facility as licensed when it meets the state's standards, even if it has no state license. The application now asks every organization who operates it. If the answer is one of these three, a letter can take the place of the license. The Indian Health Service, tribes and tribal organizations can also send a letter about federal tort coverage instead of a liability policy. A coordinator reviews each letter and the committee decides. A license that the state has suspended or revoked still prevents approval.
+
+**Changed**
+
+- If the evidence changes while a decline waits for the second reviewer, the decline ends and the chair has to decide again. Both of them get a notice.
+- Declines that were signed in an earlier version stay as they were. Their page now says that the second reviewer's own signature was not required at the time.
+- On a phone, the menu for switching between people now fits on the screen. Before, part of it was cut off.
+- The guided tour still points at the decision after somebody has signed it.
+- We corrected how the app and the docs describe the age limit for a signed application. NCQA allows an accredited plan 180 days, and our 120 days for doctors is the plan's own stricter choice. Before, the app said that NCQA's pages give both numbers.
+- The docs said that the claims system stops paying a nurse or an assistant who is on an exclusion list. It has no entry for them, because it only gets providers whom the plan has reviewed. If it lists one of them anyway, the comparison on the Directory and claims page shows it.
+- The page on building or buying now says that the prototype does not check SAM.gov yet.
+
+**How it was checked**
+
+- New tests cover each way a waiting decline can end, what happens when two people act at the same moment, and a database that already has declines from an earlier version.
+- Other new tests cover which facilities can send a letter, what the letter has to say, and what happens when the state has suspended or revoked the license, or has no record of it.
+- We confirmed, sent back and withdrew a decline in a browser, and took a tribal hospital from the first question of the application to its approval.
+
 ## 0.19.1
 
 December 24, 2026.
