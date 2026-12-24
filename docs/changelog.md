@@ -4,7 +4,7 @@ This page lists what changed in each version, why, and how it was checked. The n
 
 ## 0.20.0
 
-Not released yet.
+December 24, 2026.
 
 **Added**
 
@@ -30,6 +30,7 @@ Not released yet.
 - Other new tests cover which facilities can send a letter, what the letter has to say, and what happens when the state has suspended or revoked the license, or has no record of it.
 - An AI agent that had not written the part about these facilities reviewed it and found a serious mistake. After a license was revoked, a facility with a letter could still be approved once the state listed that license as expired. We fixed that before the release and added tests for it.
 - Another reviewer, also an AI agent that had not written the code, tried to get around the second signature. It found that a medical director could approve a provider alone after the second reviewer had sent the decline back, although the committee had voted against that provider. It also found the open questions described above and three smaller mistakes. We fixed all of them before the release.
+- A third agent reviewed those fixes. It found that one wrong entry in a manual check could keep a facility with a letter from being approved, or put its payments on hold, even after the entry was corrected. We fixed that too. A new test now tries every order of up to three answers from the state and from two people.
 - The AI model that the app uses read 13 sample letters three times each, and every value was correct.
 - In a browser, we tried a decline that was confirmed, one that was sent back and one that was withdrawn. We also took a tribal hospital from the first question of the application to its approval.
 
