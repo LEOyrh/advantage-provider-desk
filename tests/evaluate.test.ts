@@ -180,7 +180,7 @@ describe("problems", () => {
     expect(at(fenwick)).toMatchObject({ route: "medical_director", findings: [] });
     fenwick.checks[0].answer!.name = "Alice Fenwick-Bell";
     settleAll(fenwick);
-    expect(at(fenwick)).toMatchObject({ route: "committee", stage: "ready", routeReasons: ["A new finding on an approved provider goes to the committee."] });
+    expect(at(fenwick)).toMatchObject({ route: "committee", stage: "ready", routeReasons: ["The committee decides on new findings about approved providers."] });
   });
 
   it("remembers everyone who had a hand in a file", () => {
@@ -210,7 +210,7 @@ describe("problems", () => {
     const { marsh } = files();
     const at = line(marsh, "board_certification");
     const shows = (kind: FindingKind, title: string = kind, sameAs = title) =>
-      ({ id: `board_certification/${kind}`, lineId: "board_certification", kind, title, sameAs, settledBy: SETTLED_BY[kind] ?? [], resolution: null }) as unknown as Finding;
+      ({ id: `board_certification/${kind}`, lineId: "board_certification", kind, title, storedAs: title, sameAs, settledBy: SETTLED_BY[kind] ?? [], resolution: null }) as unknown as Finding;
     const settled = (finding: Finding) => ({ ...finding, resolution: {} }) as Finding;
     const waits = (about: Finding, ...findings: Finding[]) => {
       marsh.requests = [{ id: "r", requirementId: "board_certification", target: null, message: "", sentBy: "nora", sentOn: DEMO_DATE, dueOn: DEMO_DATE, about: [problemOf(about)] }];
@@ -227,7 +227,7 @@ describe("problems", () => {
     // Neither is an amount that somebody has read again and written in another way.
     expect(waits(shows("low_cover", "Cover is too low", "$500,000"), shows("low_cover", "Cover is too low", "500,000"))).toBe(true);
     expect(waits(shows("taken_back", "It was yes before", "felony"), shows("taken_back", "It was yes before", "drugs"))).toBe(false);
-    // Somebody has read the paper by hand. Nobody needs a clear copy, whatever the source says.
+    // Somebody has read the paper manually. Nobody needs a clear copy, whatever the source says.
     expect([waits(copy, down), waits(copy, copy)]).toEqual([false, true]);
   });
 
@@ -352,7 +352,7 @@ describe("who may decide, and what a decision needs", () => {
     expect(cannotDecide(at(files().fenwick), person("brandt"), new Set(["brandt"]))).toMatch(/You worked on this file/);
   });
   it("refuses while anything is open", () => {
-    expect(cannotDecide(at(files().tillery), person("brandt"), nobody)).toBe("1 line is still open.");
+    expect(cannotDecide(at(files().tillery), person("brandt"), nobody)).toBe("1 item is still open.");
   });
 
   const settled = (id: string, outcomes: Record<string, "same_person" | "accepted_alternative">) => {
@@ -374,12 +374,12 @@ describe("who may decide, and what a decision needs", () => {
     const redbud = at(settled("redbud", { "owner_exclusion:stroud/possible_match": "same_person" }));
     const no: DecisionInput = { ...yes, outcome: "declined", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true };
     const decline = (input: Partial<DecisionInput>, worked = nobody) => refuse(redbud, { ...no, ...input }, "osei", worked);
-    expect(decline({})).toMatch(/what the decision rests on/);
+    expect(decline({})).toMatch(/Choose the reason category/);
     expect(decline({ grounds: "board_certification_only", fairnessReviewer: "lund" })).toMatch(/36 O.S. 4405.1/);
     for (const reason of ["", "   ", "No.", "Not a good fit"]) expect(decline({ grounds: "conduct", fairnessReviewer: "lund", reason }), reason).toMatch(/Write the reason in a full sentence/);
     expect(decline({ grounds: "excluded" })).toMatch(/second reviewer/);
-    expect(decline({ grounds: "excluded", fairnessReviewer: "nobody-here" })).toMatch(/Name the second reviewer/);
-    for (const id of ["osei", "nora", "ruth", "kessler"]) expect(decline({ grounds: "excluded", fairnessReviewer: id }), id).toMatch(/has to be a medical director or committee chair who did not decide/);
+    expect(decline({ grounds: "excluded", fairnessReviewer: "nobody-here" })).toMatch(/Choose the second reviewer/);
+    for (const id of ["osei", "nora", "ruth", "kessler"]) expect(decline({ grounds: "excluded", fairnessReviewer: id }), id).toMatch(/must be a medical director or committee chair who did not decide/);
     expect(decline({ grounds: "excluded", fairnessReviewer: "lund" }, new Set(["lund"]))).toMatch(/did not decide/);
     expect(decline({ grounds: "excluded", fairnessReviewer: "lund" })).toBeNull();
   });
@@ -397,7 +397,7 @@ describe("who may decide, and what a decision needs", () => {
     redbud.reviews.push({ id: "v", lineId: "owner_exclusion:stroud", fingerprint: line(redbud, "owner_exclusion:stroud").fingerprint, reviewedBy: "ike", reviewedOn: DEMO_DATE });
     const ready = at(redbud);
     expect(ready.stage).toBe("ready");
-    expect(refuse(ready, yes, "brandt")).toMatch(/goes to the committee/);
+    expect(refuse(ready, yes, "brandt")).toMatch(/needs a committee decision/);
     expect(refuse(ready, yes, "osei")).toMatch(/Record the committee's vote/);
     expect(refuse(ready, { ...yes, votesFor: 2, votesAgainst: 3, noConflicts: true }, "osei")).toMatch(/does not match/);
     expect(refuse(ready, { ...yes, votesFor: 4, votesAgainst: 1 }, "osei")).toMatch(/competes/);
@@ -405,8 +405,8 @@ describe("who may decide, and what a decision needs", () => {
   });
 
   it.each([
-    ["arden", "federal tort cover and a license from another state", ["Federal tort cover instead of a policy.", "Licensed in Texas, working in Oklahoma."]],
-    ["kessler", "discipline and a Data Bank report", ["A board has acted on a license.", "Report in the Data Bank."]],
+    ["arden", "federal tort cover and a license from another state", ["Federal tort coverage instead of a policy.", "Licensed in Texas, working in Oklahoma."]],
+    ["kessler", "discipline and a Data Bank report", ["Board action against a license.", "Report in the Data Bank."]],
   ])("sends %s to the committee for %s", (id, _, reasons) => {
     expect(at(files()[id])).toMatchObject({ route: "committee", routeReasons: expect.arrayContaining(reasons) });
   });
@@ -487,13 +487,13 @@ describe("the evidence behind a signature", () => {
 
 describe("clocks and dates", () => {
   it("counts the ten days to tell the applicant", () => {
-    expect(at(files().marsh).clock).toEqual({ label: "Tell the applicant what is missing", dueOn: "2026-12-31", daysLeft: 3 });
+    expect(at(files().marsh).clock).toEqual({ label: "Notify the applicant of missing items", dueOn: "2026-12-31", daysLeft: 3 });
     expect(at(files().marsh, "2027-01-02").clock!.daysLeft).toBe(-2);
   });
   it("gives nobody more time for asking a source again", () => {
     const { fenwick } = files();
     const due = at(fenwick).clock;
-    expect(due).toMatchObject({ label: "Decide" });
+    expect(due).toMatchObject({ label: "Make a decision" });
     const again = fenwick.checks.find((c) => c.requirementId === "license")!;
     fenwick.checks.push({ ...again, id: "again", checkedOn: DEMO_DATE });
     expect(at(fenwick).clock).toEqual(due);

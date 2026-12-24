@@ -111,7 +111,7 @@ async function handOver(db: Db, id: string, held = false): Promise<boolean> {
       [id],
     );
     for (const { ws, caseId, assignedTo, name } of files)
-      await tell(tx, ws, [{ to: assignedTo, kind: "email_failed", caseId, about: `${caseId} ${id}`, says: `We could not send ${name} an email about this file. Call them.` }], await deskClock(tx, ws));
+      await tell(tx, ws, [{ to: assignedTo, kind: "email_failed", caseId, about: `${caseId} ${id}`, says: `We could not send ${name} an email about this file. Contact them by phone.` }], await deskClock(tx, ws));
     return true;
   });
 }

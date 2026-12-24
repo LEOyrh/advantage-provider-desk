@@ -44,10 +44,10 @@ const form = (fields: Record<string, string>) => {
 };
 
 it("starting over still counts toward the visitor's address", async () => {
-  await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+  await expect(actions.openDemo()).rejects.toThrow("went to /overview");
   const [first] = await copies();
   expect(first.from).toBe(addressMark("203.0.113.7"));
-  await expect(actions.startOver()).rejects.toThrow("went to /queue");
+  await expect(actions.startOver()).rejects.toThrow("went to /overview");
   const after = await copies();
   expect(after).toHaveLength(1);
   expect(after[0].id).not.toBe(first.id);
@@ -60,7 +60,7 @@ it("starting over still counts toward the visitor's address", async () => {
 });
 
 it("a signature carries what was on the page", async () => {
-  await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+  await expect(actions.openDemo()).rejects.toThrow("went to /overview");
   browser.cookies.set("desk_person", "brandt");
   const [file] = await loadFiles(db, browser.cookies.get("desk_workspace")!, "fenwick");
   const signed = { caseId: "fenwick", outcome: "approved", reason: "Everything was checked and nothing is open.", reviewInMonths: "36" };

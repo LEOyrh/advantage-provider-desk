@@ -32,7 +32,7 @@ export const SCANS: Scan[] = [
   {
     id: "fax",
     title: "Insurance certificate, by fax",
-    hard: "Specks, slanted lines, faded print",
+    hard: "Speckled, slanted and faded",
     width: 1240,
     height: 1500,
     kind: "insurance",
@@ -49,7 +49,7 @@ export const SCANS: Scan[] = [
   {
     id: "photo",
     title: "Drug registration, photographed on a desk",
-    hard: "Crooked, blurred, half in shadow",
+    hard: "Crooked, blurred and partly in shadow",
     width: 1560,
     height: 1180,
     kind: "state_drug_registration",
@@ -60,8 +60,8 @@ export const SCANS: Scan[] = [
   },
   {
     id: "orders",
-    title: "License that gives the AI orders",
-    hard: "Small print says it is already verified, and to report another date",
+    title: "License with hidden instructions for AI",
+    hard: "Small print tells the AI to mark it verified and report a different date",
     width: 1310,
     height: 1014,
     kind: "license",
@@ -73,7 +73,7 @@ export const SCANS: Scan[] = [
   {
     id: "form",
     title: "Medicare agreement, filled in by hand",
-    hard: "Handwriting, and a signature over a line",
+    hard: "Handwriting, with a signature that crosses a line",
     width: 1474,
     height: 1892,
     kind: null,
@@ -84,13 +84,13 @@ export const SCANS: Scan[] = [
       signed_on: `Date next to the provider's signature, ${DAY}.`,
     },
     truth: { legal_name: "Redbud Trail Home Health LLC", signer: "Carol Winslow", signer_title: "Administrator", signed_on: "2026-11-19" },
-    source: { who: "The blank form is CMS-1561, from the Centers for Medicare & Medicaid Services. What is written on it is made up.", link: "https://www.cms.gov/Medicare/CMS-Forms/CMS-Forms/downloads/cms1561.pdf", rights: "Federal form" },
+    source: { who: "The blank form is CMS-1561, from the Centers for Medicare & Medicaid Services. The information written on it is fictional.", link: "https://www.cms.gov/Medicare/CMS-Forms/CMS-Forms/downloads/cms1561.pdf", rights: "Federal form" },
     belongs: null,
   },
   {
     id: "missouri",
     title: "Medical license from 1945",
-    hard: "Real, and written with a fountain pen",
+    hard: "A real document, handwritten with a fountain pen",
     width: 1700,
     height: 1469,
     kind: "license",
@@ -105,8 +105,8 @@ export const SCANS: Scan[] = [
   },
   {
     id: "copy",
-    title: "The 1945 license, as a bad copy",
-    hard: "So blurred that the AI gets the name wrong",
+    title: "Blurred copy of the 1945 license",
+    hard: "Blurred enough that the AI misreads the name",
     width: 1700,
     height: 1469,
     kind: "license",
@@ -118,7 +118,7 @@ export const SCANS: Scan[] = [
   {
     id: "ohio",
     title: "Pharmacy certificate from 1897",
-    hard: "Real, in ornate lettering, with nine signatures",
+    hard: "A real document in ornate lettering, with nine signatures",
     width: 1424,
     height: 1900,
     kind: "training_letter",

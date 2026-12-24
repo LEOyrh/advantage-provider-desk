@@ -143,7 +143,7 @@ export async function loadPages(db: Db, ws: string): Promise<Record<string, Page
   return Object.fromEntries(states.map((state) => [state.scan, state]));
 }
 
-const CHANGED = "This page has changed since you looked. Look at it again.";
+const CHANGED = "This page has changed since you opened it. Please review it again.";
 
 /** The newest reading of a page, if this is it. An older one cannot be worked on any more. */
 export async function newest(db: Db, ws: string, readId: string): Promise<PageState> {
@@ -189,7 +189,7 @@ async function askReader(ctx: Context, scan: Scan, step: Step, fields: string[],
     }
   }
   const saved = (recorded as unknown as Record<string, Record<Step, (Answer & { model: string }) | undefined> | undefined>)[scan.id]?.[step];
-  must(saved, "The AI did not answer. Try again in a minute.");
+  must(saved, "The AI did not respond. Try again in a minute.");
   return { said: only(saved), reader: saved.model, how: "recorded", ms: saved.ms, tokensIn: saved.tokensIn, tokensOut: saved.tokensOut, notes: [] };
 }
 
@@ -209,7 +209,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): Promise<Result> =>
   onDesk(ctx, "have a page read", COORDINATOR, async (change) => {
     const scan = scanOf(scanId);
-    must(scan, "There is no such page.");
+    must(scan, "This page was not found.");
     must(!(await filedOn(ctx.db, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);
     const fields = Object.keys(scan.fields);
     const told = await askReader(ctx, scan, "first", fields, await notesFor(ctx.db, ctx.workspaceId, scan.id, fields), outside);
@@ -218,7 +218,7 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
       await holdFile(tx, ctx.workspaceId, scan);
       must(!(await filedOn(tx, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);
       await save(tx, ctx, randomUUID(), scan, "first", told);
-      await log("page_read", `Had the AI read the page "${scan.title}"${told.how === "live" ? "" : " (a recorded answer)"}${told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from people` : ""}. It copied ${count(told.said.length, "value")}. The text reader found ${seen} of them on the page.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION, notes: told.notes.map((n) => n.id) });
+      await log("page_read", `Had the AI read the page "${scan.title}"${told.how === "live" ? "" : " (a recorded result)"}${told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from staff` : ""}. It copied ${count(told.said.length, "value")}. The text recognition tool found ${seen} of them on the page.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION, notes: told.notes.map((n) => n.id) });
       return "Read.";
     });
   });
@@ -227,16 +227,16 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
 export const readAgain = (ctx: Context, readId: string, outside: Outside = {}): Promise<Result> =>
   onDesk(ctx, "have a page read again", COORDINATOR, async (change) => {
     const state = await newest(ctx.db, ctx.workspaceId, readId);
-    must(state.next === "second", "This page needs no second reader.");
+    must(state.next === "second", "This page does not need a second AI model.");
     const scan = scanOf(state.scan)!;
     const open = state.values.filter((v) => v.standing !== "seen").map((v) => v.field);
     const told = await askReader(ctx, scan, "second", open, [], outside);
     return change(async ({ tx, log }) => {
       const again = await newest(tx, ctx.workspaceId, readId);
-      must(again.next === "second", "Someone else already asked the second reader.");
+      must(again.next === "second", "Someone else already ran the second AI model.");
       await save(tx, ctx, readId, scan, "second", told);
       const agreed = open.filter((field) => standing([], state.values.find((v) => v.field === field)!.first ?? undefined, told.said.find((s) => s.field === field)) === "agree").length;
-      await log("page_read", `Had a second AI read ${count(open.length, "value")} on "${scan.title}"${told.how === "live" ? "" : " (a recorded answer)"}. The two agree on ${agreed}.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION });
+      await log("page_read", `Had a second AI read ${count(open.length, "value")} on "${scan.title}"${told.how === "live" ? "" : " (a recorded result)"}. The two agree on ${agreed}.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION });
       return "Read again.";
     });
   });
@@ -251,20 +251,20 @@ const linesOf = (v: ValueState, written: string) => [v.first?.label ?? "", v.sec
 const quoteFor = (v: ValueState, value: string, written: string) => linesOf(v, written).find((quote) => fits(v.field, { value, quote })) ?? null;
 
 export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdict: Verdict): Promise<Result> =>
-  onDesk(ctx, "answer for the AI", COORDINATOR, (change) =>
+  onDesk(ctx, "enter a value the AI could not confirm", COORDINATOR, (change) =>
     change(async ({ tx, log }) => {
       const scan = scanOf((await newest(tx, ctx.workspaceId, readId)).scan)!;
       await holdFile(tx, ctx.workspaceId, scan);
       const state = await newest(tx, ctx.workspaceId, readId);
       must(!state.filed, IN_THE_FILE);
       const value = state.values.find((v) => v.field === field);
-      must(value, "Nobody asked for that value.");
-      must(value.standing !== "seen", "The text reader already found this one on the page.");
-      must(state.second, "Ask the second reader first.");
+      must(value, "That value is not needed for this page.");
+      must(value.standing !== "seen", "The text recognition tool already found this one on the page.");
+      must(state.second, "Run the second AI model first.");
       let answer: PersonSaid = { field, value: null, written: "" };
       if ("right" in verdict) {
         const reader = verdict.right === "first" ? value.first : value.second;
-        must(reader, "That reader did not find it.");
+        must(reader, "That model did not find it.");
         answer = { field, value: reader.value, written: reader.quote };
       } else if ("written" in verdict) {
         const written = noSsn(verdict.written);
@@ -272,11 +272,11 @@ export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdi
         must(found, `That does not look like the ${label(field)}. ${value.ask}`);
         answer = { field, value: found, written };
       }
-      must(!scan.belongs || answer.value === null || quoteFor(value, answer.value, answer.written), `The rules cannot use it like this. ${value.ask}`);
+      must(!scan.belongs || answer.value === null || quoteFor(value, answer.value, answer.written), `This is not a valid value. ${value.ask}`);
       const { title } = scan;
       const said = answer.value;
       await insert(tx, "page_answer", [{ workspace_id: ctx.workspaceId, read_id: readId, scan: state.scan, step: "person", reader: ctx.person.id, how: "person", said: answer, at: ctx.now.toISOString() }]);
-      await log("page_answered", said === null ? `Looked at "${title}" and could not find or read the ${label(field)}.` : `Looked at "${title}": the ${label(field)} is ${said}.`, {
+      await log("page_answered", said === null ? `Reviewed "${title}" and could not find or read the ${label(field)}.` : `Reviewed "${title}": the ${label(field)} is ${said}.`, {
         first: value.first?.value ?? null,
         second: value.second?.value ?? null,
         person: said,
@@ -288,7 +288,7 @@ export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdi
 /** Puts the page into the file it belongs to, with every value and who read it. `upTo` is the last answer they saw. */
 export async function fileThePage(ctx: Context, scanId: string, readId: string, upTo: number): Promise<Result> {
   const scan = scanOf(scanId);
-  const tried = "put a page into a file";
+  const tried = "add a page to a file";
   if (!scan?.belongs)
     return onDesk(ctx, tried, COORDINATOR, async () => {
       must(false, "This page does not belong to a file.");
@@ -301,7 +301,7 @@ export async function fileThePage(ctx: Context, scanId: string, readId: string, 
     must(now.scan === scan.id, CHANGED);
     must(!now.filed, IN_THE_FILE);
     must(now.upTo === upTo, CHANGED);
-    must(now.next === "file", "Some values still need a person to look at them.");
+    must(now.next === "file", "Some values still need to be reviewed by a person.");
     const document = { id: documentId(scan.id), kind: scan.kind!, title: scan.title, target, body: textOf(pageText(scan.id)), receivedOn: today, requestId: openRequest(file, requirementId, target)?.id ?? null };
     const reader = (await load(tx, ws, { read: readId })).find((row) => row.step === "first")!.reader;
     const readings = now.values.flatMap((v): Reading[] => {
@@ -314,7 +314,7 @@ export async function fileThePage(ctx: Context, scanId: string, readId: string, 
     await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, caseId, reading)));
     const byHand = readings.filter((r) => r.readBy === "person").length;
     const left = now.values.length - readings.length;
-    await log("filed", `Put the page "${scan.title}" into the file. The AI read ${count(readings.length - byHand, "value")}, and a person read ${byHand}.${left ? ` Nobody could read ${left}.` : ""}`, { document: document.id });
-    return "In the file.";
+    await log("filed", `Added the page "${scan.title}" to the file. The AI read ${count(readings.length - byHand, "value")}, and a person read ${byHand}.${left ? ` ${left === 1 ? "One value" : `${left} values`} could not be read.` : ""}`, { document: document.id });
+    return "Added to the file.";
   });
 }

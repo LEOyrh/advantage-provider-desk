@@ -27,7 +27,7 @@ export class ClaimsDown extends Error {}
 
 async function mustAnswer(tx: Db, ws: string) {
   const [system] = await tx.query<{ answers: boolean }>("select answers from credentialing.claims_system where workspace_id = $1 for update", [ws]);
-  if (!system?.answers) throw new ClaimsDown("The claims system did not answer.");
+  if (!system?.answers) throw new ClaimsDown("The claims system did not respond.");
 }
 
 export const receive = (db: Db, ws: string, message: ToClaims): Promise<ClaimsReply> =>

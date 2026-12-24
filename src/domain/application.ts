@@ -122,8 +122,8 @@ export const PERSON_STEPS = [
   { id: "discipline", title: "Discipline", fields: ["discipline", "disciplineNote"] },
   { id: "privileges", title: "Hospital privileges", fields: ["privileges", "privilegesNote"] },
   { id: "felony", title: "Felony convictions", fields: ["felony", "felonyNote"] },
-  { id: "limits", title: "Doing the work safely", fields: ["limits", "limitsNote"] },
-  { id: "drugs", title: "Illegal drugs", fields: ["drugs", "drugsNote"] },
+  { id: "limits", title: "Ability to work safely", fields: ["limits", "limitsNote"] },
+  { id: "drugs", title: "Illegal drug use", fields: ["drugs", "drugsNote"] },
 ] as const satisfies readonly Step[];
 
 /**
@@ -131,13 +131,13 @@ export const PERSON_STEPS = [
  * be one more thing to type and one more thing that can differ. The papers are asked for once the form is in.
  */
 export const ORGANIZATION_STEPS = [
-  { id: "number", title: "Its NPI number", fields: ["orgNpi"] },
-  { id: "organization", title: "What it is", fields: ["orgName", "orgType"] },
-  { id: "sites", title: "Where it sees members", fields: ["sites"] },
+  { id: "number", title: "NPI number", fields: ["orgNpi"] },
+  { id: "organization", title: "Type of organization", fields: ["orgName", "orgType"] },
+  { id: "sites", title: "Locations", fields: ["sites"] },
   { id: "owners", title: "Owners", fields: ["owners", "noOwners"] },
-  { id: "officer", title: "Who signs", fields: ["officer", "officerTitle"] },
-  { id: "agencies", title: "Agencies and accreditors", fields: ["agencyAction", "agencyActionNote"] },
-  { id: "barred", title: "Convictions and bans", fields: ["barred", "barredNote"] },
+  { id: "officer", title: "Authorized signer", fields: ["officer", "officerTitle"] },
+  { id: "agencies", title: "Agency and accreditor actions", fields: ["agencyAction", "agencyActionNote"] },
+  { id: "barred", title: "Convictions and exclusions", fields: ["barred", "barredNote"] },
 ] as const satisfies readonly Step[];
 
 export const STEPS = [...PERSON_STEPS, ...ORGANIZATION_STEPS];
@@ -147,12 +147,12 @@ const CHAPTERS = {
   person: [
     { title: "You", steps: ["npi", "you", "place"] },
     { title: "Your work", steps: ["work", "board", "controlled"] },
-    { title: "Your record", steps: ["discipline", "privileges", "felony", "limits", "drugs"] },
+    { title: "Professional history", steps: ["discipline", "privileges", "felony", "limits", "drugs"] },
   ],
   organization: [
     { title: "The organization", steps: ["number", "organization", "sites"] },
-    { title: "Who is behind it", steps: ["owners", "officer"] },
-    { title: "Its record", steps: ["agencies", "barred"] },
+    { title: "Owners and signer", steps: ["owners", "officer"] },
+    { title: "Compliance history", steps: ["agencies", "barred"] },
   ],
 } as const satisfies Record<Applicant, readonly { title: string; steps: readonly StepId[] }[]>;
 
@@ -202,7 +202,7 @@ export function couldBeReal(npi: string): boolean {
 function line(text: string, empty: string): string | null {
   // A row of stars is no name either. Nothing could be looked up with it, and nobody could sign it.
   if (plain(text) === "") return empty;
-  if (/[\p{Cc}\u2028\u2029]/u.test(text)) return "Write this on one line.";
+  if (/[\p{Cc}\u2028\u2029]/u.test(text)) return "Enter this on one line.";
   if (text.length > LONGEST.line) return `Use at most ${LONGEST.line} characters.`;
   return ssn(text);
 }
@@ -213,7 +213,7 @@ export function note(text: string, empty: string): string | null {
   return ssn(text);
 }
 
-const ssn = (text: string) => (hasSsn(text) ? "This looks like a Social Security number. We never need one here, so leave it out." : null);
+const ssn = (text: string) => (hasSsn(text) ? "This looks like a Social Security number. We do not need it, so please leave it out." : null);
 export const yesNo = (value: string) => (value === "yes" || value === "no" ? null : "Choose yes or no.");
 const isMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 
@@ -224,36 +224,36 @@ export const jobText = (job: Job) => `${job.from} to ${job.to} at ${job.place.tr
 export function jobProblems(job: Job, today: string): { part: Box; text: string }[] {
   const month = today.slice(0, 7);
   const ended = job.to !== "present";
-  const place = line(job.place, "Write where you worked.");
+  const place = line(job.place, "Enter where you worked.");
   const from = !isMonth(job.from)
-    ? "Choose the month and write the year it started."
+    ? "Choose the month and enter the year it started."
     : job.from < EARLIEST_JOB
       ? "Check the year it started."
       : job.from > month
-        ? "It cannot start in the future."
+        ? "The start date cannot be in the future."
         : null;
   const to = !ended
     ? null
     : !isMonth(job.to)
-      ? "Choose the month and write the year it ended, or say you still work there."
+      ? "Choose the month and enter the year it ended, or check the box that says you still work there."
       : job.to > month
-        ? "It cannot end in the future. If you still work there, say so below."
+        ? "The end date cannot be in the future. If you still work there, check the box below."
         : isMonth(job.from) && job.to < job.from
-          ? "It ends before it starts."
+          ? "The end date is before the start date."
           : null;
   return wrongIn([["place", place], ["from", from], ["to", to]]);
 }
 
 const wrongIn = (boxes: [part: Box, text: string | null][]) => boxes.flatMap(([part, text]) => (text ? [{ part, text }] : []));
 
-const siteProblems = (site: Site) => wrongIn([["siteName", line(site.name, "Write what this place is called.")], ["siteCity", line(site.city, "Write the city.")]]);
+const siteProblems = (site: Site) => wrongIn([["siteName", line(site.name, "Enter the name of this location.")], ["siteCity", line(site.city, "Enter the city.")]]);
 
 /** What is wrong with a share, whoever has it and however small it is. */
-export const numberProblem = (share: string, empty: string) => (!/^\d{1,3}(\.\d{1,2})?$/.test(share) ? empty : Number(share) > 100 ? "Nobody can own more than 100%." : null);
-const shareProblem = (share: string) => numberProblem(share, "Write the share as a number, such as 35.") ?? (Number(share) < OWNER_FROM ? `Leave out anyone with less than ${OWNER_FROM}%.` : null);
+export const numberProblem = (share: string, empty: string) => (!/^\d{1,3}(\.\d{1,2})?$/.test(share) ? empty : Number(share) > 100 ? "The share cannot be more than 100%." : null);
+const shareProblem = (share: string) => numberProblem(share, "Enter the share as a number, such as 35.") ?? (Number(share) < OWNER_FROM ? `Only list owners with ${OWNER_FROM}% or more.` : null);
 /** What the owners have together. Someone can own part of it through a company that is on the list too, so it can be more than 100. */
 export const sharesOf = (owners: Owned[]) => Math.round(owners.reduce((sum, owner) => sum + Number(owner.share), 0) * 100) / 100;
-export const ownerProblems = (owner: Owned) => wrongIn([["ownerName", line(owner.name, "Write the name of the person or company.")], ["ownerShare", shareProblem(owner.share)]]);
+export const ownerProblems = (owner: Owned) => wrongIn([["ownerName", line(owner.name, "Enter the name of the person or company.")], ["ownerShare", shareProblem(owner.share)]]);
 
 /** Everything that is wrong with one thing before it goes on its list. */
 export const itemProblems = (step: ListStep, item: Item, today: string) =>
@@ -283,7 +283,7 @@ export function withJobs(answers: Answers, jobs: Job[], today: string): Answers 
 
 /** "Reyes, Dana" or "Dana Reyes, MD". Nobody could tell later which part is the last name, and Medicare asks for each. */
 const TURNED = /,(?!\s*(?:jr|sr|ii|iii|iv)\.?\s*$)|[;\uFF0C\u060C\u3001]/i;
-const npiProblem = (npi: string) => (/^\d{10}$/.test(npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(npi) ? ` This has ${npi.length}.` : ""}`);
+const npiProblem = (npi: string) => (/^\d{10}$/.test(npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(npi) ? ` This one has ${npi.length}.` : ""}`);
 
 /** What is wrong with a whole list, one thing at a time. */
 function listProblem(step: ListStep, a: Answers, today: string, what: string, empty: string): string | null {
@@ -302,57 +302,57 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
     case "orgNpi":
       return npiProblem(a[field]);
     case "orgName":
-      return line(a.orgName, "Write the legal name, as it is on the license.");
+      return line(a.orgName, "Enter the legal name as it appears on the license.");
     case "orgType":
-      return Object.hasOwn(FACILITY_TYPES, a.orgType) ? null : "Choose what it is.";
+      return Object.hasOwn(FACILITY_TYPES, a.orgType) ? null : "Choose the type of organization.";
     case "sites":
-      return listProblem("sites", a, today, "Place", "Add at least one place where members are seen.") ?? twice(a.sites.map(siteLine));
+      return listProblem("sites", a, today, "Place", "Add at least one location where members are seen.") ?? twice(a.sites.map(siteLine));
     case "owners":
       if (a.owners.length === 0 && a.noOwners === "yes") return null;
-      return listProblem("owners", a, today, "Owner", `Add everyone who owns ${OWNER_FROM}% or more, or tick that nobody does.`) ?? twice(a.owners.map((owner) => owner.name));
+      return listProblem("owners", a, today, "Owner", `Add everyone who owns ${OWNER_FROM}% or more, or check the box that says nobody does.`) ?? twice(a.owners.map((owner) => owner.name));
     case "noOwners":
       return null; // asked together with the list
     case "officer":
-      return line(a.officer, "Write the name of the person who signs.");
+      return line(a.officer, "Enter the name of the person who will sign.");
     case "officerTitle":
-      return line(a.officerTitle, "Write what they do there, such as administrator.");
+      return line(a.officerTitle, "Enter their title, such as administrator.");
     case "agencyActionNote":
-      return a.agencyAction === "yes" ? note(a.agencyActionNote, "Say in a sentence what happened, when, and which agency it was.") : null;
+      return a.agencyAction === "yes" ? note(a.agencyActionNote, "Describe in a sentence what happened, when, and which agency was involved.") : null;
     case "barredNote":
-      return a.barred === "yes" ? note(a.barredNote, "Say in a sentence who it was, for what, and when.") : null;
+      return a.barred === "yes" ? note(a.barredNote, "Describe in a sentence who it was, what it was for, and when.") : null;
     case "name":
-      return line(a.name, "Write your full legal name.") ?? (TURNED.test(a.name) ? "Write your first name first, without a comma, and leave out titles such as MD." : null);
+      return line(a.name, "Enter your full legal name.") ?? (TURNED.test(a.name) ? "Enter your first name first, without a comma or titles such as MD." : null);
     case "otherName":
       return a.otherName.trim() ? line(a.otherName, "") : null;
     case "birthDate":
-      if (/^\d{4}-\d\d-\d\d$/.test(a.birthDate) && !isDate(a.birthDate)) return "That month does not have such a day.";
-      if (!isDate(a.birthDate)) return "Enter your date of birth, with all four digits of the year.";
+      if (/^\d{4}-\d\d-\d\d$/.test(a.birthDate) && !isDate(a.birthDate)) return "That date does not exist. Check the day and month.";
+      if (!isDate(a.birthDate)) return "Enter your date of birth with a four-digit year.";
       return a.birthDate > `${Number(today.slice(0, 4)) - 18}${today.slice(4)}` || a.birthDate < "1900" ? "Check the year." : null;
     case "profession":
       return Object.hasOwn(PROFESSIONS, a.profession) ? null : "Choose your profession.";
     case "specialty":
-      return line(a.specialty, "Write your specialty.");
+      return line(a.specialty, "Enter your specialty.");
     case "clinic":
-      return line(a.clinic, "Write the name of the clinic.");
+      return line(a.clinic, "Enter the name of the clinic.");
     case "city":
-      return line(a.city, "Write the city.");
+      return line(a.city, "Enter the city.");
     case "jobs":
       return listProblem("work", a, today, "Job", `Add at least one job from the last ${PLAN.workHistoryYears} years.`);
     case "gapNote": {
       if (a.jobs.length === 0 || check("jobs", a, today)) return null; // one thing at a time
       const gaps = gapsIn(a.jobs, today);
-      return gaps.length > 0 ? note(a.gapNote, `Nothing is listed ${gapText(gaps)}. Say in a sentence what you did then.`) : null;
+      return gaps.length > 0 ? note(a.gapNote, `No job is listed ${gapText(gaps)}. Describe in a sentence what you did during that time.`) : null;
     }
     case "disciplineNote":
-      return a.discipline === "yes" ? note(a.disciplineNote, "Say in a sentence what happened, when, and which board it was.") : null;
+      return a.discipline === "yes" ? note(a.disciplineNote, "Describe in a sentence what happened, when, and which board was involved.") : null;
     case "privilegesNote":
-      return a.privileges === "yes" ? note(a.privilegesNote, "Say in a sentence what happened, when, and where.") : null;
+      return a.privileges === "yes" ? note(a.privilegesNote, "Describe in a sentence what happened, when, and where.") : null;
     case "felonyNote":
-      return a.felony === "yes" ? note(a.felonyNote, "Say in a sentence what it was for, when, and in which state.") : null;
+      return a.felony === "yes" ? note(a.felonyNote, "Describe in a sentence what it was for, when, and in which state.") : null;
     case "drugsNote":
-      return a.drugs === "yes" ? note(a.drugsNote, "Say in a sentence what you want the plan to know.") : null;
+      return a.drugs === "yes" ? note(a.drugsNote, "Describe in a sentence what the plan should know.") : null;
     case "limitsNote":
-      return a.limits === "yes" ? note(a.limitsNote, "Say in a sentence what the limit is, and what you need to work safely.") : null;
+      return a.limits === "yes" ? note(a.limitsNote, "Describe in a sentence what the limit is and what you need to work safely.") : null;
     default:
       return yesNo(a[field]);
   }
@@ -374,14 +374,14 @@ export interface Statement {
   agrees: string;
 }
 export const STATEMENT: Statement = {
-  version: "2026-12-22",
-  says: "I state that everything in this application is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask licensing boards, schools, insurers and other sources about what I wrote.",
-  agrees: "I agree to sign on this screen instead of on paper. My typed name counts as my signature.",
+  version: "2026-12-23",
+  says: "I attest that the information in this application is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to decline it. The plan may contact licensing boards, schools, insurers and other sources to verify this information.",
+  agrees: "I agree to sign this form electronically. My typed name is my signature.",
 };
 /** For someone who signs for an organization. */
 export const ORGANIZATION_STATEMENT: Statement = {
-  version: "organization-2026-12-23",
-  says: "I may sign for this organization. I state that everything in this application is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask licensing agencies, Medicare, accreditors, insurers and other sources about what I wrote, and look up everyone I named on the federal exclusion list.",
+  version: "organization-2026-12-23.2",
+  says: "I am authorized to sign for this organization. I attest that the information in this application is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to decline it. The plan may contact licensing agencies, Medicare, accreditors, insurers and other sources to verify this information, and may check everyone I named against the federal exclusion list.",
   agrees: STATEMENT.agrees,
 };
 export const statementFor = ({ applicant }: Who): Statement => (applicant === "organization" ? ORGANIZATION_STATEMENT : STATEMENT);
@@ -395,7 +395,7 @@ export const oneLine = (text: string) => spaced(text.replace(/[\p{Cc}\u2028\u202
 /** The first name that is there twice, in any spelling. The rules compare owners in the same way. */
 export function twice(names: string[]): string | null {
   const again = names.find((name, i) => names.slice(0, i).some((before) => plain(before) === plain(name)));
-  return again ? `${again} is there twice.` : null;
+  return again ? `${again} is listed twice.` : null;
 }
 /** What people write names with. A name on the form that has something else in it can be typed exactly as it is. */
 const NAME = /^[\p{L}\p{M}\p{Pd} .,'\u2018\u2019()]{1,120}$/u;

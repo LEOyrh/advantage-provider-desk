@@ -172,19 +172,19 @@ export function readRoster(text: string, { hospital, places, titles, today }: Li
   const top = clean.trimStart().split(/[\r\n]/, 1)[0];
   const between = top.includes("\t") ? "\t" : top.includes(";") ? ";" : ",";
   const table = tableFrom(clean, between);
-  if (!table) return stop("A quotation mark is opened and never closed.");
-  if (table.length < 2) return stop("Paste the list with its first row, the one that names the columns.");
+  if (!table) return stop("A quotation mark is missing its closing mark.");
+  if (table.length < 2) return stop("Paste the list with its first row, which has the column names.");
   const [heads, ...body] = table;
-  if (body.length > MOST_ROWS) return stop(`That is more than ${MOST_ROWS} rows. Send it in parts, as changes.`);
+  if (body.length > MOST_ROWS) return stop(`That is more than ${MOST_ROWS} rows. Send it in smaller parts, as changes.`);
 
   const at = {} as Record<Column, number>;
   const twice: string[] = [];
   for (const [column, [word, fits]] of Object.entries(COLUMNS)) {
     const found = heads.flatMap((head, i) => (fits.test(plain(head)) ? [i] : []));
     at[column as Column] = found[0] ?? -1;
-    if (found.length > 1) twice.push(`${found.map((i) => `"${heads[i]}"`).join(" and ")} could both be the ${word}. Take out the one that is not.`);
+    if (found.length > 1) twice.push(`${found.map((i) => `"${heads[i]}"`).join(" and ")} could both be the ${word}. Remove the column that is not.`);
   }
-  if (at.name >= 0 && (at.first >= 0 || at.last >= 0)) twice.push("There is a column for the whole name, and one for a part of it. Take one of them out.");
+  if (at.name >= 0 && (at.first >= 0 || at.last >= 0)) twice.push("There is one column for the full name and another for part of it. Remove one of them.");
   if (twice.length > 0) return stop(...twice);
   const lacking = [at.npi < 0 && "NPI", at.name < 0 && (at.first < 0 || at.last < 0) && "name"].filter(Boolean);
   if (lacking.length > 0) return stop(`The first row has no column for the ${lacking.join(" or the ")}.`);
@@ -200,17 +200,17 @@ export function readRoster(text: string, { hospital, places, titles, today }: Li
     const cell = (column: Column) => row[at[column]] ?? "";
     const wrong = (says: string) => void problems.push(`Row ${number}: ${says}`);
     if (row.some((one) => one.length > MOST_IN_A_CELL)) return wrong(`one of the cells has more than ${MOST_IN_A_CELL} characters.`);
-    if (row.slice(heads.length).some(Boolean)) return wrong("it has more columns than the first row.");
+    if (row.slice(heads.length).some(Boolean)) return wrong("this row has more columns than the first row.");
     // Nine digits can be a slip or a Social Security number, so what stands there is never repeated.
     const npi = cell("npi").replace(/[\s-]/g, "");
-    if (!/^\d{10}$/.test(npi)) return wrong(npi === "" ? "there is no NPI number." : `an NPI number has 10 digits, and this one has ${npi.replace(/\D/g, "").length}.`);
+    if (!/^\d{10}$/.test(npi)) return wrong(npi === "" ? "the NPI number is missing." : `an NPI number has 10 digits, and this one has ${npi.replace(/\D/g, "").length}.`);
     // The exclusion list here is made up, and whoever is on a roster is looked up on it.
-    if (couldBeReal(npi)) return wrong(`NPI ${npi} can belong to a real person, and this prototype is for made-up people only. Change its last digit.`);
-    if (hasSsn(row.join(","))) return wrong("this looks like a Social Security number. Take that column out, we do not need it.");
+    if (couldBeReal(npi)) return wrong(`NPI ${npi} can belong to a real person, and this prototype only accepts sample data. Change its last digit.`);
+    if (hasSsn(row.join(","))) return wrong("this looks like a Social Security number. Remove that column, because we do not need it.");
 
     const [whole, first, last] = [nameFrom(cell("name")), nameFrom(cell("first")), nameFrom(cell("last"))];
     const name = at.name >= 0 ? whole.name : `${first.name} ${last.name}`.trim();
-    if (name.length < 2 || name.length > 120 || !/\p{L}/u.test(name)) return wrong("there is no name.");
+    if (name.length < 2 || name.length > 120 || !/\p{L}/u.test(name)) return wrong("the name is missing.");
     const before = nameOf.get(npi);
     if (before && plain(before.name) !== plain(name)) return wrong(`NPI ${npi} is ${name} here and ${before.name} in row ${before.number}. A number belongs to one person.`);
     nameOf.set(npi, before ?? { name, number });
@@ -224,28 +224,28 @@ export function readRoster(text: string, { hospital, places, titles, today }: Li
 
     const typed = cell("place");
     const place = places.find((p) => plain(p.name) === plain(typed)) ?? (typed === "" && places.length === 1 ? places[0] : null);
-    if (!place) return wrong(typed === "" ? `it does not say where ${name} works.` : `"${typed}" is not one of its places.`);
+    if (!place) return wrong(typed === "" ? `the location for ${name} is missing.` : `"${typed}" is not one of the organization's locations.`);
 
     const worksAs = worksAsFrom(cell("worksAs"));
-    if (!worksAs) return wrong(`we do not know "${cell("worksAs")}". Use independent, supervised, hospital or resident.`);
+    if (!worksAs) return wrong(`the role "${cell("worksAs")}" is not recognized. Use independent, supervised, hospital or resident.`);
     if (worksAs === "hospital" && !hospital) return wrong(`${name} cannot work as hospital staff here. This is not a hospital.`);
     if (worksAs === "supervised") {
       const all = [...titlesIn(profession), ...theirs];
       if (isPhysician(all)) return wrong(`${name} is a physician. Every physician needs a review, so "supervised" cannot be right.`);
-      if (all.length === 0) return wrong(`it does not say what ${name} is. Someone who is supervised needs a title, such as RN or PA.`);
+      if (all.length === 0) return wrong(`the title for ${name} is missing. Supervised staff need a title, such as RN or PA.`);
       const unknown = all.find((t) => !CAN_BE_SUPERVISED.includes(t));
-      if (unknown) return wrong(`we do not know "${profession}" as the title of someone who is supervised. Use the short one, such as RN or PA.`);
+      if (unknown) return wrong(`"${profession}" is not recognized as a title for supervised staff. Use the abbreviation, such as RN or PA.`);
     }
 
     const answer = plain(cell("listed"));
     const listed = /^(yes|y|x|true)$/.test(answer) ? true : /^(no|n|false)$/.test(answer) ? false : null;
     if (listed === null && answer !== "") return wrong(`the directory column says "${cell("listed")}". Use yes or no.`);
-    if (listed === null && worksAs === "hospital") return wrong(`say whether ${name} is in the directory. Hospital staff who are need a review of their own.`);
-    if (listed && (worksAs === "supervised" || worksAs === "trainee")) return wrong(`members can find ${name} in the directory, so "${cell("worksAs")}" cannot be right.`);
+    if (listed === null && worksAs === "hospital") return wrong(`enter whether ${name} is in the directory. Hospital staff listed in the directory need their own review.`);
+    if (listed && (worksAs === "supervised" || worksAs === "trainee")) return wrong(`${name} is listed in the directory, so "${cell("worksAs")}" cannot be right.`);
 
     const start = cell("startedOn");
     const startedOn = start === "" ? null : dateFrom(start);
-    if (start !== "" && !startedOn) return wrong(`"${start}" is not a date we can read. Use 12/28/2026.`);
+    if (start !== "" && !startedOn) return wrong(`"${start}" is not a valid date. Use this format: 12/28/2026.`);
     if (startedOn && (startedOn > addDays(today, MOST_DAYS_AHEAD) || startedOn < "1950-01-01")) return wrong(`${name} cannot have started on ${longDate(startedOn)}. Check the year.`);
 
     const key = `${npi} ${place.id}`;
@@ -260,7 +260,7 @@ export function readRoster(text: string, { hospital, places, titles, today }: Li
 export function contradictions(rows: Row[], known: Map<string, Known>, organizations: Map<string, string>): string[] {
   return rows.flatMap((row) => {
     const of = organizations.get(row.npi);
-    if (of) return [`NPI ${row.npi} is the number of ${of}. ${row.name} has one of their own.`];
+    if (of) return [`NPI ${row.npi} is the number of ${of}. ${row.name} needs their own number.`];
     const theirs = known.get(row.npi);
     return theirs && row.worksAs === "supervised" && isPhysician(titlesIn(theirs.profession)) ? [`${row.name} is a physician. Every physician needs a review, so "supervised" cannot be right.`] : [];
   });
@@ -311,8 +311,8 @@ export function compareRoster(roster: RosterLine[], rows: Row[], whole: boolean,
     ].filter((one): one is string => one !== false);
     return what.length > 0 ? [{ was, now, what }] : [];
   });
-  const look = [...new Set([...oddThings({ roster, rows, added, changed, left, knownBy, others }), ...(unread.length > 0 ? [`Nobody reads ${unread.join(" and ")}. Look whether it says that someone has left.`] : [])])];
-  if (left.length * 2 > current.size) look.push(`${left.length} of ${current.size} lines would end. Make sure this is the whole list.`);
+  const look = [...new Set([...oddThings({ roster, rows, added, changed, left, knownBy, others }), ...(unread.length > 0 ? [`The list has columns that the app does not use: ${unread.join(" and ")}. Check whether they say that someone has left.`] : [])])];
+  if (left.length * 2 > current.size) look.push(`${left.length} of ${current.size} entries would be removed. Confirm that this is the complete list.`);
   return { added, left, changed, same: rows.length - added.length - changed.length, look };
 }
 
@@ -333,9 +333,9 @@ function oddThings({ roster, rows, added, left, changed, knownBy, others }: Foun
     if (known) {
       if (![known.name, ...known.formerNames].some((name) => alike(name, row.name))) odd.push(`NPI ${row.npi} belongs to ${known.name} here, and the list says ${row.name}.`);
     } else if (other) odd.push(`NPI ${row.npi} is ${other.name} on the roster ${other.where}, and the list says ${row.name}.`);
-    if (known?.outSince && !known.since && !known.openCase) odd.push(`${row.name} is not in the network since ${longDate(known.outSince)}. They cannot see members.`);
+    if (known?.outSince && !known.since && !known.openCase) odd.push(`${row.name} has not been in the network since ${longDate(known.outSince)}. They cannot see members.`);
     const before = row.worksAs === "supervised" && byNumber.get(row.npi)?.find((l) => isPhysician(titlesIn(l.profession)));
-    if (before) odd.push(`${row.name} was ${before.profession} on the roster ${before.where}. A physician needs a review, and "supervised" takes it away.`);
+    if (before) odd.push(`${row.name} was ${before.profession} on the roster ${before.where}. A physician needs a review, and "supervised" would remove it.`);
   }
 
   const inList = new Set(rows.map((row) => row.npi));
@@ -346,14 +346,14 @@ function oddThings({ roster, rows, added, left, changed, knownBy, others }: Foun
     const twice = rows.find((one) => one.npi !== row.npi && alike(one.name, row.name));
     const has = twin ? `${twin.endedOn ? "was" : "is"} on the roster ${twin.where} with NPI ${twin.npi}` : inFile && inFile !== row.npi ? `has a file here with NPI ${inFile}` : twice ? `is on this list with NPI ${twice.npi} as well` : null;
     if (has) {
-      odd.push(`${row.name} ${has}. This row says ${row.npi}. One of the two may be a typing mistake, or they are two people.`);
+      odd.push(`${row.name} ${has}. This row says ${row.npi}. One of the two may be a typing mistake, or these may be two different people.`);
       continue;
     }
     const near = missing.find((l) => nearly(l.npi, row.npi));
     if (near) odd.push(`NPI ${row.npi} of ${row.name} is almost the number of ${near.name}, ${near.npi}. One of the two may be a typing mistake.`);
     const words = new Set(plain(row.name).split(" "));
     const similar = left.find((l) => !inList.has(l.npi) && l !== near && plain(l.name).split(" ").filter((word) => words.has(word)).length > 1);
-    if (similar) odd.push(`${similar.name} leaves and ${row.name} is new. Make sure they are two people.`);
+    if (similar) odd.push(`${similar.name} is leaving and ${row.name} is new. Confirm that they are two different people.`);
   }
   return odd;
 }

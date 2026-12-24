@@ -22,6 +22,7 @@ import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { waitsFor } from "@/domain/remedy";
 import { reviewStatement, waitsForSignature } from "@/domain/review";
 import type { Person } from "@/domain/types";
+import { COLUMN_HELP, LINE_STATE_HELP, STEP_HELP } from "@/guide/texts";
 import { canAsk } from "@/seed/build";
 import { noteLook } from "@/server/access";
 import { trialPassword } from "@/server/accounts";
@@ -38,7 +39,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   const [{ id }, query, session] = await Promise.all([params, searchParams, getSession()]);
   const { db, workspaceId, person, people, now, owned } = session;
   if (person.role === "recruiter" || (person.role === "applicant" && person.caseId !== id)) {
-    await noteLook(session, "refused", id, "Tried to open a file that is not theirs.");
+    await noteLook(session, "refused", id, "Tried to open a file they do not have access to.");
     redirect(person.role === "recruiter" ? "/invitations" : `/cases/${person.caseId}`);
   }
 
@@ -100,7 +101,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
 
       {others.length > 0 && (
         <p className="mt-2">
-          Also about them:{" "}
+          Other files for this provider:{" "}
           {others.map((one, i) => (
             <Fragment key={one.id}>
               {i > 0 && ", "}
@@ -125,16 +126,22 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} intact={stillMatches(file)} told={changes} />}
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-        <section aria-label="Lines in this file" className="sheet overflow-x-auto">
+        <section aria-label="Items in this file" data-guide="lines" className="sheet overflow-x-auto">
           <table className="w-full text-left">
             <thead className="border-b border-line text-sm text-soft">
               <tr>
-                <th className="px-4 py-2 font-normal">
-                  {state.progress.done} of {state.progress.total} lines done
+                <th data-help={STEP_HELP.items} className="px-4 py-2 font-normal">
+                  {state.progress.done} of {state.progress.total} items complete
                 </th>
-                <th className="w-14 px-2 py-2 text-center font-normal">Read</th>
-                <th className="w-24 px-2 py-2 text-center font-normal">Checked</th>
-                <th className="w-20 px-2 py-2 text-center font-normal">Reviewed</th>
+                <th data-help={STEP_HELP.read} className="w-14 px-2 py-2 text-center font-normal">
+                  Read
+                </th>
+                <th data-help={STEP_HELP.verified} className="w-24 px-2 py-2 text-center font-normal">
+                  Verified
+                </th>
+                <th data-help={STEP_HELP.reviewed} className="w-20 px-2 py-2 text-center font-normal">
+                  Reviewed
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -145,7 +152,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
           </table>
           {person.role === "coordinator" && !file.decision && askable.length > 1 && (
             <div className="border-t border-line px-4 py-4">
-              <ActionForm action={askSources} fields={{ caseId: id, lineId: "" }} submit={`Ask all ${askable.length} sources`} busy="Asking" />
+              <ActionForm action={askSources} fields={{ caseId: id, lineId: "" }} submit={`Check all ${askable.length} sources`} busy="Checking" />
             </div>
           )}
         </section>
@@ -155,7 +162,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       </div>
 
       {!file.decision && (
-        <section id="decision" className="mt-12 scroll-mt-6">
+        <section id="decision" data-guide="decision" className="mt-12 scroll-mt-6">
           <h2>Decision</h2>
           {decides && refusal === null ? (
             <div className="sheet mt-3 p-6">
@@ -178,13 +185,13 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       )}
 
       <section className="mt-12">
-        <h2>What happened on this file</h2>
+        <h2>File history</h2>
         <History events={events} people={people} />
       </section>
 
       {told.length > 0 && (
         <section className="mt-12">
-          <h2>Who was told</h2>
+          <h2>Notifications sent</h2>
           <WhoWasTold told={told} people={people} />
         </section>
       )}
@@ -198,8 +205,8 @@ const needs = (person: Person, line: Line) =>
 
 const waitingText = (state: Evaluation) =>
   state.stage === "ready"
-    ? `This file is ready. The ${state.route === "committee" ? "committee" : "medical director"} decides from here.`
-    : `Once every line is done, this goes to the ${state.route === "committee" ? "committee" : "medical director"}.`;
+    ? `This file is ready for a decision by the ${state.route === "committee" ? "committee" : "medical director"}.`
+    : `When all items are complete, this file goes to the ${state.route === "committee" ? "committee" : "medical director"}.`;
 
 function Standing({ state }: { state: Evaluation }) {
   if (state.stage === "decided") return null;
@@ -213,20 +220,24 @@ function Standing({ state }: { state: Evaluation }) {
       )}
       {state.clock && (
         <div>
-          <p className={`font-bold ${state.clock.daysLeft < 0 ? "text-flag" : state.clock.daysLeft <= 3 ? "text-wait" : ""}`}>{due(state.clock)}</p>
+          <p data-help={COLUMN_HELP.deadline} className={`font-bold ${state.clock.daysLeft < 0 ? "text-flag" : state.clock.daysLeft <= 3 ? "text-wait" : ""}`}>{due(state.clock)}</p>
           <p className="text-soft">
             {state.clock.label} by {longDate(state.clock.dueOn)}
           </p>
         </div>
       )}
       <div className="max-w-[60ch]">
-        <p className="font-bold">{state.route === "committee" ? "Goes to the committee" : "Goes to the medical director"}</p>
+        <p data-help={COLUMN_HELP.route} className="font-bold">
+          {state.route === "committee" ? "Committee decision needed" : "Medical director decision"}
+        </p>
         <p className="text-soft">{routeWords(state)}</p>
       </div>
       {state.goodUntil && (
         <div className="max-w-[36ch]">
-          <p className="font-bold">Good until {longDate(state.goodUntil.on)}</p>
-          <p className="text-soft">That is when the oldest check runs out: {state.goodUntil.line}.</p>
+          <p data-help={COLUMN_HELP.validUntil} className="font-bold">
+            Valid until {longDate(state.goodUntil.on)}
+          </p>
+          <p className="text-soft">The oldest check expires on that date: {state.goodUntil.line}.</p>
         </div>
       )}
     </div>
@@ -244,10 +255,12 @@ function LineRow({ line, caseId, people, chosen }: { line: Line; caseId: string;
           aria-current={chosen ? "true" : undefined}
           className={`block border-l-4 px-3 py-2.5 text-ink no-underline ${chosen ? "border-ink" : "border-transparent"}`}
         >
-          <span className="font-semibold">{line.requirement.title}</span>
+          <span data-help={line.requirement.asks} className="font-semibold">
+            {line.requirement.title}
+          </span>
           {line.targetName && <span className="block text-sm text-soft">{line.targetName}</span>}
           {(waiting || line.state === "barred") && (
-            <span className={`block text-sm font-semibold ${line.state === "barred" || line.state === "settle" ? "text-flag" : "text-wait"}`}>{LINE_STATES[line.state]}</span>
+            <span data-help={LINE_STATE_HELP[line.state]} className={`w-fit block text-sm font-semibold ${line.state === "barred" || line.state === "settle" ? "text-flag" : "text-wait"}`}>{LINE_STATES[line.state]}</span>
           )}
         </Link>
       </th>

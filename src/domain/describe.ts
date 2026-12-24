@@ -15,6 +15,16 @@ export const ROLE_NAMES: Record<Role, string> = {
   applicant: "Applicant",
 };
 
+/** What each of them does here, in a sentence or two. */
+export const ROLE_DOES: Record<Role, string> = {
+  coordinator: "Prepares the file by reviewing documents, checking sources and resolving issues. Cannot approve or decline.",
+  medical_director: "Approves files that do not need a committee decision. Cannot approve a file they worked on.",
+  committee_chair: "Records the committee's decisions. The committee can decide any file, and only the committee can decline a provider.",
+  compliance: "Runs monthly monitoring and reviews the activity log. Can view every file but cannot approve or decline.",
+  recruiter: "Finds and invites providers. Can see each provider's progress but cannot open their file.",
+  applicant: "Completes the application, sends documents and answers questions. Can see only their own file.",
+};
+
 /** In the log. Applicants choose their own name, and it can be the name of someone at the plan. */
 export const nameInLog = ({ name, role }: Person): string => (role === "applicant" ? `${name}, applicant` : name);
 
@@ -22,26 +32,26 @@ export const nameInLog = ({ name, role }: Person): string => (role === "applican
 export const reasonOf = ({ reason, follows }: { reason: CaseReason; follows?: CaseRecord["follows"] | null }): string => (follows ? "New application after a decision" : REASON_NAMES[reason]);
 
 export const REASON_NAMES: Record<CaseReason, string> = {
-  initial: "First application",
-  recredentialing: "Three-year review",
-  monitoring: "Found between two reviews",
+  initial: "Initial application",
+  recredentialing: "Recredentialing",
+  monitoring: "Monitoring alert",
 };
 
 export const OUTCOME_NAMES: Record<Outcome, string> = {
   explained: "Explained",
   not_the_same_person: "Not the same person",
   same_person: "The same person",
-  accepted_alternative: "Accepted in its place",
-  for_committee: "Left for the committee",
+  accepted_alternative: "Accepted as an alternative",
+  for_committee: "Referred to the committee",
 };
 
 export const GROUNDS_NAMES: Record<Grounds, string> = {
   excluded: "Excluded from federal health programs",
-  license: "No license in effect",
+  license: "No active license",
   conduct: "Professional conduct",
   standards: "Does not meet the plan's standards",
-  unfinished: "The full review was not finished in time",
-  board_certification_only: "No board certification, and nothing else",
+  unfinished: "Recredentialing was not completed in time",
+  board_certification_only: "Only the lack of board certification",
 };
 
 export const what = (subject: Subject) =>
@@ -49,24 +59,24 @@ export const what = (subject: Subject) =>
 
 export const fullName = (subject: Subject) => (subject.kind === "practitioner" ? `${subject.name}, ${subject.profession}` : subject.name);
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What to do next on a file, in the order it should happen. */
 export function nextSteps(state: Evaluation): string[] {
   if (state.stage === "decided") return [state.decision!.outcome === "approved" ? "Approved" : "Declined"];
-  if (state.stage === "ready") return [state.route === "committee" ? "Committee decides" : "Medical director signs"];
+  if (state.stage === "ready") return [state.route === "committee" ? "Committee decision" : "Medical director approval"];
   const count = (wanted: LineState) => state.lines.filter((line) => line.state === wanted).length;
   const down = state.lines.filter((line) => line.state === "check" && line.findings.some((f) => f.kind === "source_down")).length;
   const asked = state.lines.filter((line) => line.escalation).length;
   const steps = [
-    state.unfinished && "Not finished in time, so the committee can end it",
-    count("ask_applicant") && `Ask for ${plural(count("ask_applicant"), "document")}`,
-    count("read") && `Read ${plural(count("read"), "value")} by hand`,
+    state.unfinished && "Not completed in time, committee decision needed",
+    count("ask_applicant") && `Request ${plural(count("ask_applicant"), "document")}`,
+    count("read") && `Read ${plural(count("read"), "value")} manually`,
     down && `Try ${plural(down, "source")} again`,
-    count("check") - down && `Ask ${plural(count("check") - down, "source")}`,
-    count("confirm") && `Repeat ${plural(count("confirm"), "check")} by hand`,
-    count("settle") && `Settle ${plural(state.findings.filter((f) => !f.resolution && f.settledBy.length > 0).length, "problem")}`,
-    count("review") && `Review ${plural(count("review"), "line")}`,
+    count("check") - down && `Check ${plural(count("check") - down, "source")}`,
+    count("confirm") && `Repeat ${plural(count("confirm"), "check")} manually`,
+    count("settle") && `Resolve ${plural(state.findings.filter((f) => !f.resolution && f.settledBy.length > 0).length, "issue")}`,
+    count("review") && `Review ${plural(count("review"), "item")}`,
     asked && `Waiting for ${plural(asked, "answer")} from a colleague`,
     count("with_applicant") && `Waiting for ${plural(count("with_applicant"), "document")}`,
   ];
@@ -76,27 +86,27 @@ export function nextSteps(state: Evaluation): string[] {
 export const LINE_STATES: Record<LineState, string> = {
   ask_applicant: "Ask the applicant",
   with_applicant: "With the applicant",
-  read: "Read by hand",
-  check: "Ask the source",
-  confirm: "Second person checks",
-  settle: "Settle",
+  read: "Read manually",
+  check: "Check the source",
+  confirm: "Second manual check",
+  settle: "Resolve",
   with_colleague: "With a colleague",
   review: "Review",
-  done: "Done",
-  barred: "Rules out approval",
+  done: "Complete",
+  barred: "Cannot be approved",
 };
 
 export const lineName = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
 /** Something was wrong here on an earlier file, and the source has not answered since. Until then it raises no problem. */
 export const comesUpAgain = (line: Line) => line.earlier.length > 0 && line.check?.outcome !== "answered";
-export const WRONG_BEFORE = "Something was wrong here on an earlier file. It comes up again once the source has answered.";
+export const WRONG_BEFORE = "There was an issue here on an earlier file. It will be shown again after the source is checked.";
 
 /** Why this goes to the committee, or that nothing calls for it. */
 export function routeWords(state: Evaluation): string {
   if (state.routeReasons.length > 0) return state.routeReasons.join(" ");
-  if (state.stage === "ready") return "Nothing on this file calls for the committee.";
-  return `Nothing on this file calls for the committee so far.${state.lines.some(comesUpAgain) ? " But something was wrong on an earlier one. It comes up here once the source has answered again." : ""}`;
+  if (state.stage === "ready") return "This file does not need a committee decision.";
+  return `So far, this file does not need a committee decision.${state.lines.some(comesUpAgain) ? " An earlier file had an issue, which will be shown here after the source is checked again." : ""}`;
 }
 
 export function due(clock: Clock): string {

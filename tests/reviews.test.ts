@@ -86,7 +86,7 @@ describe("when it opens", () => {
     expect(await reviews()).toEqual([`amadi-review-${DEMO_DATE}`, "calloway", GRACE]);
     const [run] = await loadRuns(here.site.db, ws);
     expect(run.results.flatMap((r) => r.reviewId ?? []).sort()).toEqual([`amadi-review-${DEMO_DATE}`, GRACE]);
-    expect((await loadAudit(here.site.db, ws, null)).find((e) => e.action === "monitored")!.summary).toMatch(/Opened 2 full reviews\.$/);
+    expect((await loadAudit(here.site.db, ws, null)).find((e) => e.action === "monitored")!.summary).toMatch(/Opened recredentialing for 2 providers\.$/);
     await monthly("2027-01-28");
     expect(await reviews()).toHaveLength(3);
   });
@@ -112,7 +112,7 @@ describe("when it opens", () => {
     expect((await as(GRACE)).person).toMatchObject({ name: "Grace Lindqvist", role: "applicant", caseId: GRACE });
     expect((await news(GRACE)).map(({ to, kind }) => [to, kind]).sort()).toEqual([[GRACE, "asked"], ["nora", "review"]]);
     expect((await news(GRACE)).map((n) => n.says).join(" ")).toContain("sign by Jan 11, 2027");
-    expect(await state(GRACE)).toMatchObject({ unfinished: false, clock: { label: "Finish the review", dueOn: DUE } });
+    expect(await state(GRACE)).toMatchObject({ unfinished: false, clock: { label: "Complete recredentialing", dueOn: DUE } });
     expect((await loadAudit(here.site.db, ws, GRACE)).map((e) => [e.actor, e.action])).toContainEqual(["system", "review_opened"]);
     // They stay in the network, and claims hears nothing.
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", nextReviewOn: DUE });
@@ -154,7 +154,7 @@ describe("the form", () => {
 
   it("is refused with a question open, without the tick, under another name, or after something changed", async () => {
     no(await signed(GRACE, { typed: { felony: "" } }), /yes or no/);
-    no(await signed(GRACE, { agreed: false }), /Tick the box/);
+    no(await signed(GRACE, { agreed: false }), /Check the box/);
     no(await signed(GRACE, { typedName: "Grace Lind" }), /Grace Lindqvist/);
     no(await signed(GRACE, { shown: "x" }), /changed after this page was opened/);
     no(await signReview(await as("nora"), GRACE, await signing(GRACE)), /./);
@@ -165,7 +165,7 @@ describe("the form", () => {
   it("becomes a paper on the file that says what they saw and answered, and the request is done", async () => {
     ok(await signed(GRACE, { typed: { stillRight: "no", changed: "I see patients on Fridays too since May.", discipline: "yes", disciplineNote: "A fine in Texas in 2021." } }));
     const { documents, readings, requests } = await load(GRACE);
-    expect(documents).toMatchObject([{ kind: "application", title: "Full review", requestId: requests[0].id }]);
+    expect(documents).toMatchObject([{ kind: "application", title: "Recredentialing form", requestId: requests[0].id }]);
     for (const line of ["Full legal name: Grace Lindqvist", "National Provider Identifier: 1990000094", "What has changed: I see patients on Fridays too since May.", "    Details: A fine in Texas in 2021.", "Signed: Grace Lindqvist"]) expect(documents[0].body).toContain(line);
     expect(readings.length).toBeGreaterThan(5);
     expect(readings.every((r) => r.grounded && r.readBy === "person" && r.reader === GRACE)).toBe(true);
@@ -175,11 +175,11 @@ describe("the form", () => {
     expect(now.findings.find((f) => f.kind === "changed")).toMatchObject({ settledBy: ["explained", "for_committee"], detail: expect.stringContaining("Fridays") });
     expect((await loadAudit(here.site.db, ws, GRACE))[0]).toMatchObject({ actor: GRACE, action: "review_signed" });
     expect((await news(GRACE)).at(-1)).toMatchObject({ to: "nora", kind: "answered" });
-    no(await signed(GRACE), /nothing to sign/);
+    no(await signed(GRACE), /nothing to sign right now/);
   });
   it("says that nothing changed when nothing did", async () => {
     ok(await signed(GRACE));
-    expect((await load(GRACE)).documents[0].body).toContain("SECTION 2. IS IT STILL RIGHT\nYes, all of it.");
+    expect((await load(GRACE)).documents[0].body).toContain("SECTION 2. IS THIS INFORMATION STILL CORRECT\nYes, everything is correct.");
     expect((await state(GRACE)).findings.filter((f) => f.kind === "changed")).toEqual([]);
   });
 });
@@ -219,7 +219,7 @@ describe("from the signature to the decision", () => {
     const now = await state(GRACE);
     expect(now).toMatchObject({ stage: "ready", clock: { label: expect.any(String) } });
     expect(now.lines.filter((line) => line.source).every((line) => line.check?.checkedOn === DEMO_DATE)).toBe(true);
-    no(await decide("osei", GRACE, END), /Nothing is missing here/);
+    no(await decide("osei", GRACE, END), /only when recredentialing is past due/);
     ok(await decide(now.route === "committee" ? "osei" : "brandt", GRACE, now.route === "committee" ? APPROVE : { ...APPROVE, votesFor: null, votesAgainst: null }));
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", since: "2024-03-05", nextReviewOn: "2029-12-28" });
     const [hers] = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");
@@ -280,7 +280,7 @@ describe("from the signature to the decision", () => {
     await monthly();
     const id = (await reviews()).find((one) => one.startsWith("cedarfork"))!;
     expect(await load(id)).toMatchObject({ record: { assignedTo: "ike" }, requests: [{ requirementId: "facility_application" }] });
-    no(await signed(id, { typed: { officer: "" } }), /name of the person who signs/);
+    no(await signed(id, { typed: { officer: "" } }), /name of the person who will sign/);
     no(await signed(id, { typedName: "Cedar Fork Dialysis Center" }), /Marian Oakes/);
     ok(await signed(id, { typedName: "marian oakes" }));
     const [form] = (await load(id)).documents;
@@ -308,14 +308,14 @@ describe("one that nobody finishes", () => {
     no(await decide("osei", GRACE, END, BEFORE), /still open/);
     expect(await state(GRACE, LATE)).toMatchObject({ unfinished: true });
     no(await decide("brandt", GRACE, END, LATE), /still open/);
-    no(await decide("osei", GRACE, APPROVE, LATE), /Something is still missing/);
-    no(await decide("osei", GRACE, { ...END, grounds: "standards" }, LATE), /Something is still missing/);
+    no(await decide("osei", GRACE, APPROVE, LATE), /file is incomplete/);
+    no(await decide("osei", GRACE, { ...END, grounds: "standards" }, LATE), /file is incomplete/);
     no(await decide("osei", GRACE, { ...END, fairnessReviewer: null }, LATE), /second reviewer/);
     ok(await decide("osei", GRACE, END, LATE));
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "ended", endedOn: LATE });
     const hers = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");
     expect(hers.map((c) => [c.entry.status, c.entry.since])).toEqual(hers.map(() => ["out", LATE]));
-    expect((await news(GRACE)).filter((n) => n.to === GRACE).at(-1)!.says).toBe("There is a decision on your full review.");
+    expect((await news(GRACE)).filter((n) => n.to === GRACE).at(-1)!.says).toBe("There is a decision on your recredentialing.");
     // They have left, so nobody asks them for another one.
     const before = await reviews();
     await monthly("2027-03-06");
@@ -327,7 +327,7 @@ describe("one that nobody finishes", () => {
     await remind(here.site.db, ws, new Date(`${BEFORE}T18:00:00Z`));
     expect(await said()).toEqual([]);
     for (const day of [LATE, "2027-03-06", "2027-06-01"]) await remind(here.site.db, ws, new Date(`${day}T18:00:00Z`));
-    expect(await said()).toEqual(["Grace Lindqvist did not finish the full review that was due Mar 5, 2027. The committee can end their place in the network."]);
+    expect(await said()).toEqual(["Grace Lindqvist did not complete the recredentialing that was due Mar 5, 2027. The committee can remove them from the network."]);
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active" });
   });
 
@@ -424,10 +424,10 @@ describe("somebody who applied on this site", () => {
     const input = await signing(id);
     // The same person, from a session that has ended since they entered the password.
     no(await signReview(await as(id), id, input, { ...entered, account: { ...entered.account, sessionId: "ended" } }), /signed out/);
-    expect((await load(id)).documents.some((d) => d.title === "Full review")).toBe(false);
+    expect((await load(id)).documents.some((d) => d.title === "Recredentialing form")).toBe(false);
     ok(await signReview({ ...(await as(id)), now: NOW }, id, input, entered));
     const kept = (await robin.signed()).find((one) => one.caseId === id);
-    expect(kept).toMatchObject({ intact: true, document: (await load(id)).documents.find((d) => d.title === "Full review")!.body });
+    expect(kept).toMatchObject({ intact: true, document: (await load(id)).documents.find((d) => d.title === "Recredentialing form")!.body });
   });
 
   it("cannot sign for somebody else on the same desk", async () => {

@@ -50,14 +50,14 @@ const isWhole = (file: CaseFile): boolean => {
 /** Why they cannot apply again with this file, or null when they can. `files` is every file about them. */
 export function whyNotAgain(file: CaseFile, files: CaseFile[], member: Pick<Membership, "status"> | null): string | null {
   if (!file.decision) return "This file is still open.";
-  if (!formOn(file)) return "There is no application on this file.";
-  if (!isWhole(file)) return "A full review does not ask about earlier jobs, so it cannot stand in for an application.";
+  if (!formOn(file)) return "This file has no application.";
+  if (!isWhole(file)) return "Recredentialing does not ask about work history, so it cannot replace an application.";
   // An older form does not know who has bought a part of a hospital since, and what was wrong with them would be lost.
-  if (files.some((one) => isNewer(one, file) && isWhole(one))) return "There is a newer application already.";
-  if (member?.status === "active") return "They are in the network.";
-  if (files.some((one) => !one.decision)) return "Another file about them is still open.";
+  if (files.some((one) => isNewer(one, file) && isWhole(one))) return "There is already a newer application.";
+  if (member?.status === "active") return "This provider is already in the network.";
+  if (files.some((one) => !one.decision)) return "Another file for this provider is still open.";
   // Each form has all the ones before it under it, so without an end they would grow and grow.
-  if (files.filter((one) => one.record.reason === "initial").length >= MOST.applications) return `They have applied ${MOST.applications} times here, and that is the most this demo takes.`;
+  if (files.filter((one) => one.record.reason === "initial").length >= MOST.applications) return `This provider has applied ${MOST.applications} times, which is the limit in this demo.`;
   return null;
 }
 
@@ -67,14 +67,14 @@ type Opened = { ok: true; caseId: string } | Extract<Result, { ok: false }>;
 export async function applyAgain(ctx: Context, caseId: string, input: SigningReview, account: { account: Account; addressMark: string | null } | null = null): Promise<Opened> {
   const id = `file-${randomUUID().slice(0, 8)}`;
   const result = await onFile(ctx, "apply again", caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
-    if (account) must((await countSent(tx, account.account.id)) < MOST.applications, `One account can send ${MOST.applications} applications here, and you have.`);
+    if (account) must((await countSent(tx, account.account.id)) < MOST.applications, `You have reached the limit of ${MOST.applications} applications for one account.`);
     // The way it was decided. A paper that was good that day is the one to take along.
     const { files, known, before: signedBefore } = await startOf(tx, ws, file);
     const refusal = whyNotAgain(file, files, await membershipOf(tx, ws, file.record.subject.id));
     must(!refusal, refusal ?? "");
     const then = evaluate(file, file.decision!.decidedOn);
     const form = formOn(file)!;
-    must(input.shown === againMark(known, signedBefore), "The application changed after this page was opened. Read it again.");
+    must(input.shown === againMark(known, signedBefore), "The application changed after this page was opened. Please review it again.");
     const { answers, signer: name, typedName } = signedAnswers(known, input, today);
 
     const { subject, assignedTo } = file.record;
@@ -99,9 +99,9 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
 
     const at = ctx.now.toISOString();
     await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at, actor: id, action: "received", caseId: id, summary: `Applied again. ${papers.length === 1 ? "The application comes" : `The application and ${papers.length - 1} other papers come`} from the file before.${wrong.length > 0 ? ` So ${wrong.length === 1 ? "does an answer that was" : `do ${wrong.length} answers that were`} a problem there.` : ""}`, detail: { follows: caseId, statement: statement.version, earlier: wrong.map((check) => check.copyOf) } }),
+      rows.auditRow(ws, { at, actor: id, action: "received", caseId: id, summary: `Applied again. ${papers.length === 1 ? "The application was" : `The application and ${papers.length - 1} other documents were`} copied from the earlier file.${wrong.length > 0 ? ` ${wrong.length === 1 ? "One source result that raised an issue on that file was" : `${wrong.length} source results that raised an issue on that file were`} copied too.` : ""}`, detail: { follows: caseId, statement: statement.version, earlier: wrong.map((check) => check.copyOf) } }),
     ]);
-    await log("applied_again", "Applied again. It is a new file.", { file: id });
+    await log("applied_again", "Applied again. A new file was opened.", { file: id });
     if (account) {
       must(await stillSignedIn(tx, account.account), "You were signed out. Sign in again.");
       const [before] = await tx.query<{ answers: Answers }>("select answers from credentialing.signed_application where account_id = $1 and workspace_id = $2 and case_id = $3 order by signed_at desc limit 1", [account.account.id, ws, caseId]);

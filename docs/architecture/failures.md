@@ -1,100 +1,100 @@
-# When something fails
+# Handling failures
 
-The rule for all of these: a failure stops the file, and never moves it forward. Then the page shows how to put it right.
+When a check fails, the file cannot move forward, and the page shows the steps to resolve it.
 
-## From failed to passed
+## Resolving a failed item
 
-A failed line lists every way out, in the order to try them. One step is marked as the one to take now, with its form right there. **Problems** in the bar on top has all of them in one list: what waits for you, what waits for someone else, and what was put right.
+A failed item lists every way to resolve it, in the order to try them. The recommended next step is marked, and its form is shown there. The **Issues** page, in the top menu, lists all issues: those waiting for you, those waiting for someone else, and those already resolved.
 
 ```mermaid
-%% A source is asked twice. If it stays silent, one person checks by hand, and a second person does the same without seeing the first answer. If the two agree, the line passes. If they differ, one of them looks again. A colleague can be asked at any point. If the source answers later, its answer takes the place of both.
+%% A coordinator checks a source twice. If the source does not respond, one person verifies the item manually, and a second person does the same without seeing the first result. If the two results match, the item passes. If they differ, one of the two checks again. A colleague can be asked for help at any point. If the source responds later, its result replaces both manual checks.
 flowchart TD
-  A[Ask the source] --> B{Did it answer?}
-  B -- yes --> P[The rules read the answer,<br/>and a person reviews it]
-  B -- no --> C[Ask once more]
-  C -- it answers --> P
-  C -- still nothing --> D[One person phones<br/>or looks it up]
-  D --> E[A second person does the same,<br/>without seeing the first answer]
-  E --> F{Do they say<br/>the same?}
+  A[Check the source] --> B{Did it respond?}
+  B -- yes --> P[The rules evaluate the result,<br/>and a person reviews it]
+  B -- no --> C[Check once more]
+  C -- it responds --> P
+  C -- no response --> D[One person phones<br/>or looks it up]
+  D --> E[A second person does the same,<br/>without seeing the first result]
+  E --> F{Do the results<br/>match?}
   F -- yes --> P
-  F -- no --> G[One of them looks again]
+  F -- no --> G[One of them checks again]
   G --> F
-  D -. stuck? .-> H[Ask a colleague.<br/>They have 3 days]
+  D -. need help? .-> H[Ask a colleague.<br/>They have 3 days]
   H -. their answer .-> D
 ```
 
-Three checks stand behind an answer that a source did not give itself:
+Three safeguards apply to a result that did not come from the source directly:
 
-1. **Two people look, each on their own.** The second one sees that a check was made, and not what it said. If they were shown it, they might only agree with it.
-2. **The rules read the answer** as if it came from the source. A wrong name, number, status or date is a problem of its own.
-3. **The source has the last word.** It can be asked again at any time. Once it answers, that answer takes the place of both checks by hand.
+1. **Two people check independently.** The second person sees that a check was made, but does not see its result, because they might otherwise only agree with it.
+2. **The rules evaluate the result** as if it came from the source. A wrong name, number, status or date is a separate issue.
+3. **The source takes precedence.** It can be checked again at any time. Once it responds, its result replaces both manual checks.
 
-It works the other way round too. What a source said last holds until it is too old, even if the source is silent the next time. So nobody can ask about a suspended license until the board is down, and then write "Active" by hand. If the answer does run out and two people check by hand, the page shows what the source had said before, and the file goes to the committee.
+The source's last result stays valid until it expires, even if the source does not respond the next time. This prevents someone from rechecking a suspended license until the board is unavailable and then entering "Active" manually. If the result does expire and two people check manually, the page shows the source's earlier result, and the file goes to the committee.
 
 | What failed | The steps, in order |
 |---|---|
-| The source is silent | Ask again. Check by hand. Have it repeated. Ask a colleague |
+| The source does not respond | Check it again. Verify manually. Have a second person repeat the check. Ask a colleague |
 | The AI could not read a value | Read it yourself, unless it is a list. Ask the applicant for a clear copy. Ask a colleague |
-| A paper is missing or out of date | Ask the applicant. Ask a colleague |
-| Something does not fit, and the applicant can explain it | Ask them for a letter. Decide what it means and say why. Ask a colleague |
-| A name is on an exclusion list | Compare the Social Security number and say what you found. Ask the list again. Ask a colleague |
+| A document is missing or out of date | Ask the applicant. Ask a colleague |
+| Something does not match, and the applicant can explain it | Ask them for a letter. Decide what it means and record why. Ask a colleague |
+| A name is on an exclusion list | Compare the Social Security number and record the result. Check the list again. Ask a colleague |
 
-Once the line passes, it keeps its story: what failed, what was tried, by whom and when. Two tries, two people and three days are our choice, in [policy.ts](../../src/domain/policy.ts). No rule we read sets a number for any of them.
+After the item passes, its history stays on file: what failed, what was tried, by whom and when. The limits of two tries, two people and three days are our choice, in [policy.ts](../../src/domain/policy.ts). No rule we read sets a number for any of them.
 
-**Try it.** Open Owen Tillery as Ike Sandoval and choose the state license. Ask the board again: still nothing. Check it by hand. Switch to Nora Pell, do the same check, and sign. The line now says how it was put right.
+**Try it.** Open Owen Tillery as Ike Sandoval and choose the state license. Check the board again. It still does not respond, so verify the license manually. Switch to Nora Pell, do the same check, and sign. The item now shows how it was resolved.
 
 ### Ask a colleague
 
-A coordinator who is stuck sends a question about one line to one person: someone in compliance, a medical director, or another coordinator. The page suggests who most likely knows.
+A coordinator who needs help can send a question about one item to one person: someone in compliance, a medical director, or another coordinator. The page suggests who most likely knows the answer.
 
-- The line waits. Nobody can settle or sign it, and nobody can decide the file, until the answer is there or the question is taken back.
-- The colleague finds it on top of their work queue, and answers on the line itself.
-- After three days without an answer, compliance and whoever asked hear about it.
-- **An answer is work on the file.** Whoever gives one cannot decide it. The form says so before the question goes out.
-- **One medical director is always left out.** A decline needs a second look from someone who had no part in the file. If both had answered a question, nobody could give it, and the file could never be closed.
-- A question about a Data Bank result goes to a medical director only. Compliance sees that there was one, and not what it said.
+- The item stays open. It cannot be resolved or signed, and the file cannot be decided, until the question is answered or withdrawn.
+- The colleague sees the question at the top of their work queue, and answers on the item itself.
+- After three days without an answer, compliance and the person who asked are notified.
+- **Answering counts as work on the file.** A person who answers cannot decide that file. The form states this before the question is sent.
+- **One medical director is always left out.** A decline needs a second review from someone who had no part in the file. If both medical directors had answered a question, neither could give that review, and the file could not be closed.
+- A question about a Data Bank result can go only to a medical director. Compliance sees that a question was asked, but not its content.
 
-## In the work
+## Failures during daily work
 
 | What fails | What happens | What a person does |
 |---|---|---|
-| A source is down | "The board did not answer" becomes a problem on the line. The file cannot be approved | Asks it again. If it stays silent, two people [check by hand](#from-failed-to-passed). That works for a license or certificate |
-| A source answers without saying enough | The line stops and says what is missing | The same steps |
-| Two people check by hand and write down different things | Neither counts. The line says what they differ on, and shows both | One of them looks again |
+| A source is unavailable | The item shows an issue stating that the source did not respond. The file cannot be approved | Checks it again. If it still does not respond, two people [verify manually](#resolving-a-failed-item). That is possible for a license or certificate |
+| A source returns an incomplete result | The item stops and shows what is missing | The same steps |
+| Two people check manually and record different results | Neither counts. The item shows both results and where they differ | One of them checks again |
 | Someone tries to repeat their own check | Refused | A colleague does it |
-| A colleague does not answer in time | Compliance and whoever asked get a notice | Takes the question back and asks someone else |
-| The AI leaves a value out | The line asks for a person | Reads the document |
-| The AI gets a value wrong | The quote check refuses it. If a real quote came from the wrong place, a wrong name or number will differ from the source's. A date or amount is refused unless it comes right after its own words | Reads the document |
-| An AI cannot be asked, or takes longer than 25 seconds | The page shows what the same model said earlier, and says so. So does the log | Goes on, or reads it again later |
-| Two AIs read a scan differently, or neither can | The value stays open, and the page cannot go into a file | Looks at that part of the page and says what it says |
-| Someone else has a page read again, or settles a value, while you look at it | Your next step is refused, and you see the page as it is now | Looks at it again |
-| Two people review the same line | The second is told it is not ready for review | Nothing |
-| Two people sign the same file | One signature counts. The other is told the file has a decision | Nothing |
-| The monthly check runs twice in a day | The second run is refused | Nothing |
-| The monthly check finds something while someone signs | The check waits for the signature or the signature waits for the check. Neither misses the other | Nothing |
-| Nobody does anything until a deadline is close | Whoever has the next step gets a notice five days before | The next step |
-| Claims does not answer | The decision stands and the directory has it. The message goes out again after 1, 5, 15 and then every 60 minutes, and a coordinator hears of it after the third time | Nothing, or **Send again** |
-| Claims refuses a change | It says why, and a coordinator gets a notice at once | [Puts it right](feed.md#how-the-news-gets-there). The change goes out again by itself |
-| Claims has something wrong that nobody sent | The comparison shows it | **Correct claims** |
-| An email about a file does not go out | It is tried again for 20 hours, under a key that stops a second copy. Then the coordinator gets a notice | Calls the applicant |
-| The email about a new password does not go out | It is tried 45 times. Then there is a line in the system log | Whoever runs the site looks into it |
-| Evidence changes while someone reads it, or is about to sign | "The evidence changed while you were looking." | Reloads and reads it again |
+| A colleague does not answer in time | Compliance and the person who asked get a notice | Withdraws the question and asks someone else |
+| The AI leaves a value out | The item asks for a person to read it | Reads the document |
+| The AI gets a value wrong | The quote check refuses it. If a real quote came from the wrong place, a wrong name or number will differ from the source's. A date or amount is refused unless it comes directly after the words that introduce it | Reads the document |
+| An AI model is unavailable, or takes longer than 25 seconds | The page shows the same model's earlier answer, and states this. The log records it too | Continues, or has the page read again later |
+| Two AI models read a scan differently, or neither can read it | The value stays open, and the page cannot be added to a file | Looks at that part of the page and enters what it says |
+| Someone else has a page read again, or decides a value, while you look at it | Your next step is refused, and you see the current state of the page | Reviews it again |
+| Two people review the same item | The second is told it is not ready for review | Nothing |
+| Two people sign the same file | One signature counts. The other person is told the file has a decision | Nothing |
+| Monthly monitoring runs twice in a day | The second run is refused | Nothing |
+| Monthly monitoring finds something while someone signs | One waits until the other is finished, so each takes the other's result into account | Nothing |
+| A deadline is close and no one has acted | Whoever has the next step gets a notice five days before | The next step |
+| The claims system does not respond | The decision stands and the directory is updated. The message is sent again after 1, 5, 15 and then every 60 minutes, and a coordinator is notified after the third time | Nothing, or **Send again** |
+| The claims system refuses a change | It returns a reason, and a coordinator gets a notice at once | [Corrects the cause](feed.md#how-updates-are-sent). The change is then sent again automatically |
+| The claims system has a wrong record that this app did not send | The comparison shows it | Sends the correct record from the comparison |
+| An email about a file cannot be sent | It is tried again for 20 hours, with a key that prevents a second copy. Then the coordinator gets a notice | Calls the applicant |
+| The email about a new password cannot be sent | It is tried 45 times. Then an entry is written to the system log | Whoever runs the site investigates |
+| Evidence changes while someone reads it, or is about to sign | The review or signature is refused, with a message that the evidence changed | Reloads the page and reads it again |
 
-The two-people cases were tried on the hosted database with two real connections. They are not part of the automatic tests, which run on a database that takes one connection at a time.
+The cases with two people were tested on the hosted database with two real connections. They are not part of the automatic tests, which run on a database that takes one connection at a time.
 
-## In the system
+## System failures
 
 | What fails | What visitors see | What to do |
 |---|---|---|
-| The database is unreachable | The docs still work. The demo shows an error | Check Neon's status. Nothing is half saved |
-| A database that has been idle | The first page takes a moment longer | Nothing. Neon wakes it up |
-| The email service is down | Everything works. Notices are on the page, and their emails wait. A link for signing up or a new password does not arrive | Check Resend's status. Notices go out with a later change, or become a call after 20 hours. People ask for a new link. Someone who asked three times waits an hour first |
-| The hourly run does not come, or [is off](../engineering/deploying.md#the-hourly-run) as on the demo | Reminders come when someone opens the desk. Emails and messages to claims that wait go out with a later change, and an email becomes a call after 20 hours | If it should be on, look at the cron job in Vercel. The next run does what this one missed |
+| The database is unreachable | The docs still work. The demo shows an error | Check Neon's status. No change is partly saved |
+| The database has been idle | The first page takes a moment longer | Nothing. Neon starts it automatically |
+| The email service is unavailable | Everything else works. Notices are on the page, and their emails wait. A link for signing up or a new password is not delivered | Check Resend's status. Notices are sent with a later change, or become a call after 20 hours. People ask for a new link. Someone who asked three times waits an hour first |
+| The hourly run does not start, or [is off](../engineering/deploying.md#the-hourly-run) as on the demo | Reminders are created when someone opens the workspace. Waiting emails and claims messages are sent with a later change, and an email becomes a call after 20 hours | If it should be on, look at the cron job in Vercel. The next run does what this one missed |
 | A build fails | Nothing. The last version keeps running | Fix it and deploy again |
-| A migration fails | Nothing. It runs in one transaction and the deployment stops | Fix the file. It never ran, so it can be edited |
-| A bad version goes live | The bug | [Go back to the one before](../engineering/deploying.md#going-back) |
-| Too many visitors at once | "Too many people are opening it right now" | Wait a minute. If one address used up its share, it clears within a day |
+| A migration fails | Nothing. It runs in one transaction and the deployment stops | Fix the file. The migration was not applied, so it can be edited |
+| A faulty version is deployed | The bug | [Return to the previous version](../engineering/deploying.md#rolling-back) |
+| Too many visitors at once | A message that too many people are opening the demo | Wait a minute. If one address used up its share, it clears within a day |
 
-## What would need work first
+## What to change first for real sources
 
-Source checks run while the person waits. With real boards, some of which take a minute or need a phone call, that breaks down first. The fix is a background job: the click records the question, a worker asks it, and the answer arrives as a new row. The rules do not change, because a line without an answer already stops the file. It is step 7 of the [roadmap](../roadmap.md). The answer will arrive as a [notification](notifications.md).
+Source checks run while the user waits. This would be the first part to fail with real boards, because some of them take a minute or need a phone call. The fix is a background job: the click records the request, a worker checks the source, and the result is saved as a new row. The rules do not change, because an item without a result already stops the file. This is step 7 of the [roadmap](../roadmap.md). The user will receive the result as a [notification](notifications.md).

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/domain/dates";
-import { evaluate, type Line } from "@/domain/evaluate";
+import { awaitedOn, evaluate, type Line } from "@/domain/evaluate";
+import { fingerprintOf } from "@/domain/hash";
 import type { CaseFile, Reading, Resolution, SourceAnswer } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE } from "@/seed/world";
@@ -90,6 +91,48 @@ describe("a source answer that is not good enough", () => {
       says(redbud, "survey_date", on, `Date survey completed: ${on}`);
       expect(kinds(redbud, "accreditation"), on).toEqual(["missing"]);
     }
+  });
+});
+
+/**
+ * What somebody resolved, and what they asked an applicant, is stored under the words the issue had that day. These are the
+ * words of version 0.18. An issue can get better ones on the screen, and what is stored has to count all the same.
+ */
+describe("what was stored under the words of an earlier version", () => {
+  const FORM = 'The application says: "3.3 Has any licensing board, in any state, ever taken action against your license, including a reprimand, fine, probation or loss of the license?  ';
+  const yes = (field: string) => (file: CaseFile) => says(file, field, "yes", reading(file, field).quote.replace(/no$/i, "Yes"));
+  const nothing = () => {};
+  const STORED: [title: string, detail: string, id: string, lineId: string, change: (file: CaseFile) => unknown][] = [
+    ["Gap in work history", "Nothing listed from May 2023 to February 2024, 9 months.", "marsh", "work_history", nothing],
+    ["The application says there was no discipline", `${FORM}No" The Federation of State Medical Boards shows otherwise.`, "kessler", "discipline", nothing],
+    ["Names differ", "The Federation of State Medical Boards has Renata Kessler. This file is for Renata Kessler-Boyd. Confirm they are the same.", "kessler", "discipline", nothing],
+    ["Names differ", "The National Practitioner Data Bank has another name. Open the result to compare it with Renata Kessler-Boyd.", "kessler", "claims_history", (file) => answerTo(file, "claims_history", { name: "Bob Stranger" })],
+    ["The applicant reports discipline that no board shows", `${FORM}Yes" The Federation of State Medical Boards has nothing. Ask what happened, and where.`, "fenwick", "discipline", yes("discipline_disclosed")],
+    ["The applicant reports a limit on doing the work", 'The application says: "3.6 Is there anything that limits your ability to do this work safely, with or without accommodation?  Yes" What they wrote about it is on the form.', "fenwick", "application", yes("work_limits")],
+    ["The applicant reports a felony conviction", 'The application says: "3.5 Have you ever been convicted of a felony?  Yes" What they wrote about it is on the form.', "fenwick", "application", yes("felony")],
+    ["Malpractice cover is below the plan's minimum", "The document shows $100,000 per claim and $3,000,000 a year.", "fenwick", "malpractice_cover:riverside", (file) => says(file, "per_claim", "$100,000", "Each claim: $100,000")],
+    ["State license: numbers differ", "The document says OK-DEMO-20417. The Oklahoma Medical Board says WRONG-1.", "fenwick", "license:riverside", (file) => answerTo(file, "license", { number: "WRONG-1" })],
+    ["State license has expired", "The Oklahoma Medical Board shows it ended Jan 1, 2020. If it was renewed, ask again.", "fenwick", "license:riverside", (file) => answerTo(file, "license", { expires: "2020-01-01" })],
+    ["Federal tort cover instead of a policy", "Green Country Tribal Health Clinic relies on the Federal Tort Claims Act. It covers employees for work inside the program's federal contract. The plan has to accept it in place of a policy.", "arden", "malpractice_cover:tribal", nothing],
+    ["The letter is from another employer", "It covers work at Some Other Clinic. This line is about Green Country Tribal Health Clinic.", "arden", "malpractice_cover:tribal", (file) => says(file, "covered_employer", "Some Other Clinic", "Employer: Some Other Clinic")],
+    ["Accreditation has lapsed", 'Accredited until September 30, 2026. The renewal was not completed. A government survey finished Jun 11, 2025, inside the 36-month limit. It says: "No deficiencies were cited."', "redbud", "accreditation", nothing],
+    ["Owners differ", "Harold Quill is on the form with 30%, and not in the profile. Carol Winslow is in the profile and not on the form. Everyone on either list is checked against the exclusion list.", "redbud", "facility_application", (file) => says(file, "owner", "Harold Quill, 30%", "Harold Quill, 30%")],
+  ];
+  it.each(STORED)("%s", (title, detail, id, lineId, change) => {
+    const file = files()[id];
+    change(file);
+    const before = line(file, lineId);
+    // Every way to be stored starts with the evidence that was there.
+    const evidence = { documents: [...before.documents, ...before.letters].map((d) => d.id), readings: before.readings.map((r) => [r.id, r.field, r.value]), answer: before.check ? [before.check.outcome, before.check.answer] : null };
+    const [found, ...more] = before.findings.filter((f) => f.fingerprint === fingerprintOf([evidence, f.kind, detail]));
+    expect([found?.kind, more.length]).toEqual([expect.any(String), 0]);
+
+    file.requests = [{ id: "asked", requirementId: before.requirement.id, target: before.target, message: "Please explain.", sentBy: "nora", sentOn: DEMO_DATE, dueOn: DEMO_DATE, about: [`${lineId}/${found.kind}/${title}`] }];
+    expect(awaitedOn(file, line(file, lineId))?.id).toBe("asked");
+
+    file.resolutions.push({ id: "stored", findingId: found.id, fingerprint: found.fingerprint, outcome: found.settledBy[0], reason: "Looked at with the source.", identityCheck: null, resolvedBy: "ike", resolvedOn: DEMO_DATE });
+    expect(line(file, lineId).findings.find((f) => f.id === found.id)!.resolution?.id).toBe("stored");
+    expect(awaitedOn(file, line(file, lineId))).toBeNull();
   });
 });
 

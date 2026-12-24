@@ -14,8 +14,8 @@ export function Alerts({ alerts, me, now }: { alerts: SampleAlert[]; me: string;
   return (
     <>
       <section className="mt-8">
-        <h2>Waiting for someone</h2>
-        {open.length === 0 && <p className="mt-2">Nothing is waiting.</p>}
+        <h2>Open</h2>
+        {open.length === 0 && <p className="mt-2">There are no open alerts.</p>}
         <ul className="mt-3 space-y-4">
           {open.map((alert) => (
             <li key={alert.id} className="sheet border-l-4 border-l-flag p-5">
@@ -29,7 +29,7 @@ export function Alerts({ alerts, me, now }: { alerts: SampleAlert[]; me: string;
                 }}
               >
                 <label className="min-w-60 flex-1">
-                  What did you do about it?
+                  How was this handled?
                   <input name="did" className="field mt-1" required maxLength={300} />
                 </label>
                 <button className="btn">Mark as handled</button>
@@ -61,7 +61,7 @@ export function Alerts({ alerts, me, now }: { alerts: SampleAlert[]; me: string;
 
 const What = ({ alert }: { alert: SampleAlert }) => (
   <>
-    <p className="mb-1 w-fit bg-marker px-1.5 text-sm">Made up</p>
+    <p className="mb-1 w-fit bg-marker px-1.5 text-sm">Example</p>
     <h3>{alert.what}</h3>
     <p className="mt-1">{alert.detail}</p>
     <p className="mt-1 text-sm text-soft">

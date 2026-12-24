@@ -6,6 +6,7 @@ import type { WorksAs } from "@/domain/roster";
 import type { CaseReason, Location, Organization, Person, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";
+import { restOfTheNetwork } from "./network";
 
 /**
  * Everyone and everything in the demo. All of it is made up. The NPI numbers fail the official check digit on
@@ -209,7 +210,7 @@ export const COTTONWOOD: Organization = {
   ],
   staff: [],
 };
-MEMBERS.push({ subject: COTTONWOOD, since: "2025-03-03", nextReviewOn: "2028-03-03" });
+MEMBERS.push({ subject: COTTONWOOD, since: "2025-03-03", nextReviewOn: "2028-03-03" }, ...restOfTheNetwork(DEMO_DATE));
 
 const member = (id: string) => MEMBERS.find((m) => m.subject.id === id)!.subject as Practitioner;
 
@@ -362,7 +363,7 @@ export const CASES: SeedCase[] = [
     receivedOn: "2026-12-01",
     assignedTo: "nora",
     subject: FENWICK,
-    shows: "Everything in order. The medical director can sign.",
+    shows: "All items are complete. Ready for the medical director.",
     papers: fullSet("fenwick", FENWICK, "2026-12-01", {
       signedOn: "2026-11-24",
       jobs: [
@@ -387,7 +388,7 @@ export const CASES: SeedCase[] = [
     receivedOn: "2026-12-21",
     assignedTo: "nora",
     subject: MARSH,
-    shows: "Papers missing and a gap in the work history.",
+    shows: "Missing documents and a gap in work history.",
     papers: marshPapers.filter((paper) => paper.kind !== "insurance" && paper.kind !== "state_drug_registration"),
     held: [
       {
@@ -424,7 +425,7 @@ Joel Marsh, NP`,
     receivedOn: "2026-11-17",
     assignedTo: "nora",
     subject: KESSLER,
-    shows: "The application says no discipline. A board says otherwise.",
+    shows: "The Texas board has a reprimand that is not on the application.",
     papers: fullSet("kessler", KESSLER, "2026-11-17", {
       signedOn: "2026-11-12",
       jobs: [
@@ -468,7 +469,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-12-03",
     assignedTo: "ike",
     subject: TILLERY,
-    shows: "A licensing board's site is down.",
+    shows: "A licensing board is not responding.",
     papers: fullSet("tillery", TILLERY, "2026-12-03", {
       signedOn: "2026-11-30",
       jobs: [
@@ -519,7 +520,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-11-23",
     assignedTo: "ike",
     subject: REDBUD,
-    shows: "A facility whose accreditation lapsed, with an owner to look at.",
+    shows: "A facility with lapsed accreditation and an owner whose name is on the exclusion list.",
     papers: [
       p.ownership({ key: "redbud/ownership", receivedOn: "2026-11-23" }, REDBUD, { signedOn: "2026-11-19", officer: "Carol Winslow, Administrator" }),
       p.facilityLicense({ key: "redbud/license", receivedOn: "2026-11-23" }, { name: REDBUD.name, number: "HH-DEMO-0391", expires: "2027-07-31", type: "Home care agency" }),
@@ -557,7 +558,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-12-18",
     assignedTo: "nora",
     subject: ARDEN,
-    shows: "One Texas license, two Oklahoma clinics, two different answers.",
+    shows: "A Texas license used at two Oklahoma clinics with different rules.",
     papers: [
       ...ardenPapers,
       p.tortLetter({ key: "arden/tort", receivedOn: "2026-12-18", target: "tribal" }, { name: "Samuel Arden, MD", employer: "Green Country Tribal Health Clinic", signedOn: "2026-12-01" }),

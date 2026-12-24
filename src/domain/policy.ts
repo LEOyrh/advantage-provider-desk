@@ -85,7 +85,7 @@ export const DECLARED: Record<string, string> = {
   discipline_disclosed: "action against a license",
   privileges_lost: "lost or limited privileges",
   felony: "a felony conviction",
-  work_limits: "a limit on doing the work",
+  work_limits: "a limit on their ability to work",
   illegal_drugs: "current illegal drug use",
 };
 
@@ -106,7 +106,7 @@ const NO_EXCLUDED: Citation = {
   strength: "Federal",
 };
 const MONTHLY: Citation = {
-  text: "Look again at least every 30 calendar days between reviews.",
+  text: "Check again at least every 30 calendar days between reviews.",
   cite: "NCQA CR 5, Element A",
   strength: "NCQA",
 };
@@ -141,16 +141,16 @@ export const REQUIREMENTS: Requirement[] = [
     monthly: false,
     rules: [
       { text: "Written application, signed and dated, with an attestation that it is correct and complete.", cite: "42 CFR 422.204(b)(2)(i)", strength: "Federal" },
-      { text: "A statement about limits on doing the work, a lost license or felony conviction, and lost privileges or discipline.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "A statement about limits on the ability to work, a lost license or felony conviction, and lost privileges or discipline.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
       { text: "A statement about current illegal drug use.", cite: "NCQA CR 3 (secondary sources)", strength: "NCQA" },
       { text: "Information no more than six months old when the decision is made.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
-      { text: "Signed no more than 120 days before the decision. NCQA's public pages disagree on 120 or 180, so the plan uses the stricter.", cite: "NCQA CR 3", strength: "NCQA" },
+      { text: "Signed no more than 120 days before the decision. NCQA's public pages give both 120 and 180 days, so the plan uses the stricter limit.", cite: "NCQA CR 3", strength: "NCQA" },
     ],
   },
   {
     id: "identity",
     title: "NPI number",
-    asks: "The number belongs to this practitioner. It identifies them. It does not prove they are licensed.",
+    asks: "The number belongs to this practitioner. An NPI identifies a provider but does not show that they are licensed.",
     track: "practitioner",
     per: "subject",
     shape: "identity",
@@ -182,7 +182,7 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "discipline",
     title: "Board discipline, every state",
-    asks: "Any action against a license anywhere, compared with what the practitioner told us.",
+    asks: "Any action against a license in any state, compared with the practitioner's answer.",
     track: "practitioner",
     per: "subject",
     shape: "discipline",
@@ -215,7 +215,7 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "board_certification",
     title: "Board certification",
-    asks: "Checked because the practitioner claims it. Lacking it is never a reason to decline on its own.",
+    asks: "Verified when the practitioner reports a certification. The plan cannot decline a provider only for not having one.",
     track: "practitioner",
     per: "subject",
     shape: "credential",
@@ -246,7 +246,7 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "state_drug_registration",
     title: "Oklahoma drug registration",
-    asks: "Oklahoma's own registration, on top of the federal one.",
+    asks: "Oklahoma's own registration, required in addition to the federal one.",
     track: "practitioner",
     per: "subject",
     shape: "credential",
@@ -259,7 +259,7 @@ export const REQUIREMENTS: Requirement[] = [
   },
   {
     id: "malpractice_cover",
-    title: "Malpractice cover",
+    title: "Malpractice coverage",
     asks: "In force, and at least the plan's minimum of $1 million per claim and $3 million a year.",
     track: "practitioner",
     per: "location",
@@ -270,14 +270,14 @@ export const REQUIREMENTS: Requirement[] = [
     maxAgeDays: null,
     monthly: false,
     rules: [
-      { text: "Current cover that meets the plan's requirement. The certificate is acceptable proof.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "Current coverage that meets the plan's requirement. The certificate is acceptable proof.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
       { text: "Employees of a tribal health program are covered by the Federal Tort Claims Act for work inside its federal contract.", cite: "25 U.S.C. 5321(d)", strength: "Federal" },
     ],
   },
   {
     id: "claims_history",
     title: "Malpractice and adverse action reports",
-    asks: "What the National Practitioner Data Bank holds.",
+    asks: "Reports held by the National Practitioner Data Bank.",
     track: "practitioner",
     per: "subject",
     shape: "claims",
@@ -325,7 +325,7 @@ export const REQUIREMENTS: Requirement[] = [
     monthly: true,
     rules: [
       NO_EXCLUDED,
-      { text: "A name match has to be confirmed with a Social Security number before it means anything.", cite: "OIG search guidance", strength: "Federal" },
+      { text: "A name match has to be confirmed with a Social Security number.", cite: "OIG search guidance", strength: "Federal" },
       MONTHLY,
     ],
   },
@@ -361,7 +361,7 @@ export const REQUIREMENTS: Requirement[] = [
     id: "performance",
     only: "recredentialing",
     title: "Record with this plan",
-    asks: "Complaints, appeals and quality results since the last full review.",
+    asks: "Complaints, appeals and quality results since the last credentialing decision.",
     track: "practitioner",
     per: "subject",
     shape: "performance",
@@ -370,12 +370,12 @@ export const REQUIREMENTS: Requirement[] = [
     source: from("plan_records"),
     maxAgeDays: 120,
     monthly: false,
-    rules: [{ text: "A full review at least every three years, looking at quality, complaint and appeal data as well as new checks.", cite: "42 CFR 422.204(b)(2)(ii)", strength: "Federal" }],
+    rules: [{ text: "Recredentialing at least every three years, including quality, complaint and appeal data as well as new checks.", cite: "42 CFR 422.204(b)(2)(ii)", strength: "Federal" }],
   },
   {
     id: "facility_application",
     title: "Signed application and ownership",
-    asks: "Signed by an officer, naming everyone who owns 5% or more, and saying what agencies have done about it before.",
+    asks: "Signed by an officer, listing everyone who owns 5% or more and any past agency action.",
     track: "organization",
     per: "subject",
     shape: "statement",
@@ -392,7 +392,7 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "facility_identity",
     title: "NPI number of the organization",
-    asks: "The number belongs to this organization. It identifies it. It does not prove that it is licensed.",
+    asks: "The number belongs to this organization. An NPI identifies a provider but does not show that it is licensed.",
     track: "organization",
     per: "subject",
     shape: "identity",
@@ -448,12 +448,12 @@ export const REQUIREMENTS: Requirement[] = [
     monthly: false,
     rules: [
       { text: "Approved by an accrediting body, or meets standards the plan sets itself.", cite: "42 CFR 422.204(b)(1)(ii)", strength: "Federal" },
-      { text: "Without accreditation, an on-site assessment. A recent government survey can stand in.", cite: "NCQA CR 7", strength: "NCQA" },
+      { text: "Without accreditation, an on-site assessment. A recent government survey can be used instead.", cite: "NCQA CR 7", strength: "NCQA" },
     ],
   },
   {
     id: "facility_cover",
-    title: "Liability cover",
+    title: "Liability coverage",
     asks: "In force, and at least the plan's minimum.",
     track: "organization",
     per: "subject",
@@ -496,7 +496,7 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "owner_exclusion",
     title: "Exclusion list, each owner",
-    asks: "Nobody who owns the facility is excluded. The Preclusion List alone has missed this.",
+    asks: "No owner of the facility is excluded. The Preclusion List has missed excluded owners before, so each one is checked separately.",
     track: "organization",
     per: "owner",
     shape: "list",
@@ -513,7 +513,7 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "staff_exclusion",
     title: "Exclusion list, each person on the roster",
-    asks: "Nobody who works there is excluded. Whoever has a file of their own is checked there.",
+    asks: "No one who works there is excluded. People with their own file are checked on that file.",
     track: "organization",
     per: "staff",
     shape: "list",
@@ -598,15 +598,15 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
 /** Settling one of these takes judgment, so the file stops being clean and goes to the committee. The Rules page prints this list. */
 export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   not_in_effect: "A license or Medicare agreement that is not in effect. The committee can only decline.",
-  board_action: "Any action by a board or agency, old or new.",
-  not_disclosed: "An action the application left out.",
-  disclosed: "An action the applicant reports and no board shows.",
-  declared: "Action against a license, lost privileges, a felony conviction, a limit on doing the work or illegal drug use, reported by the applicant.",
-  taken_back: "An answer that was yes on a form before this one, and is a no now.",
-  owner_gone: "An owner who does not own part of the facility any more, according to its form.",
+  board_action: "Any action by a board or agency, past or current.",
+  not_disclosed: "An action that was not disclosed on the application.",
+  disclosed: "An action the applicant reported that no board has on record.",
+  declared: "Action against a license, lost privileges, a felony conviction, a limit on the ability to work or illegal drug use, reported by the applicant.",
+  taken_back: "An answer that was yes on an earlier form and is no on this one.",
+  owner_gone: "An owner who no longer owns part of the facility, according to its form.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
-  tort_cover: "Federal tort cover in place of a policy.",
-  low_cover: "Malpractice or liability cover below the plan's minimum.",
+  tort_cover: "Federal tort coverage in place of a policy.",
+  low_cover: "Malpractice or liability coverage below the plan's minimum.",
   accreditation_lapsed: "A government survey in place of accreditation.",
 };

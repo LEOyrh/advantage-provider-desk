@@ -153,7 +153,7 @@ describe.each(["person", "organization"] as const)("a %s who was declined", (whi
     // The old file is as it was, and still what was signed.
     expect(await at.load(caseId)).toEqual(before);
     expect(stillMatches(await at.load(caseId))).toBe(true);
-    expect((await at.log(id)).at(-1)).toMatchObject({ actor: id, action: "received", summary: expect.stringMatching(/^Applied again\. The application and \d+ other papers come from the file before\.$/) });
+    expect((await at.log(id)).at(-1)).toMatchObject({ actor: id, action: "received", summary: expect.stringMatching(/^Applied again\. The application and \d+ other documents were copied from the earlier file\.$/) });
     expect((await at.log(caseId))[0]).toMatchObject({ actor: caseId, action: "applied_again" });
 
     // Signed like the first one, with the new words in it.
@@ -181,9 +181,9 @@ it("brings up what had changed until a file ends with a yes", async () => {
 describe("the signature", () => {
   it("is asked for again, in full", async () => {
     const { at, caseId, again, desk: from } = await declined();
-    no(await again({ agreed: false }), /Tick the box/);
-    no(await again({ typedName: "Somebody Else" }), /Type your name as it is/);
-    no(await again({ typedName: "" }), /Type your name as it is/);
+    no(await again({ agreed: false }), /Check the box/);
+    no(await again({ typedName: "Somebody Else" }), /Type your name as it appears/);
+    no(await again({ typedName: "" }), /Type your name as it appears/);
     no(await again({ shown: "0".repeat(64) }), /changed after this page was opened/);
     no(await again(CHANGED("My number is 123-45-6789.")), /Social Security/);
     no(await again(CHANGED("")), /what has changed/);
@@ -211,8 +211,8 @@ describe("the signature", () => {
     // The last one counts, whether or not something was signed with it.
     ok(await confirmPassword(dana.desk(), PASSWORD));
     const before = await lines();
-    no(await confirmPassword(dana.desk(), PASSWORD), /20 times today/);
-    no(await confirmPassword(dana.desk(), "not the password"), /20 times today/);
+    no(await confirmPassword(dana.desk(), PASSWORD), /20 signing attempts/);
+    no(await confirmPassword(dana.desk(), "not the password"), /20 signing attempts/);
     expect(await lines()).toBe(before);
     ok(await other.again());
   });
@@ -237,7 +237,7 @@ describe("the signature", () => {
     const file = await at.load(caseId);
     const older = (n: number) => Array.from({ length: n }, (_, i): CaseFile => ({ ...file, record: { ...file.record, id: `older-${i}`, receivedOn: "2026-01-02" } }));
     expect(whyNotAgain(file, [file, ...older(3)], null)).toBeNull();
-    expect(whyNotAgain(file, [file, ...older(4)], null)).toMatch(/applied 5 times here/);
+    expect(whyNotAgain(file, [file, ...older(4)], null)).toMatch(/applied 5 times/);
     const review = older(1).map((one): CaseFile => ({ ...one, record: { ...one.record, reason: "recredentialing" } }));
     expect(whyNotAgain(file, [file, ...older(3), ...review], null)).toBeNull();
   });
@@ -254,7 +254,7 @@ describe("the signature", () => {
       await dana.at.reviewAll(caseId);
       ok(await dana.at.decide(caseId, DECLINE));
     }
-    no(await applyAgain(await dana.at.as(caseId), caseId, await dana.at.input(caseId), await dana.signer()), /can send 5 applications/);
+    no(await applyAgain(await dana.at.as(caseId), caseId, await dana.at.input(caseId), await dana.signer()), /limit of 5 applications/);
   });
 
   it("ends the count when it is old: a year later the application has to be signed for that day", async () => {
@@ -304,7 +304,7 @@ describe("what they say anew", () => {
     if (!entered.ok) throw new Error(entered.error);
     const id = idOf(await applyAgain(await at.as(caseId), caseId, await at.input(caseId), entered));
     const found = evaluate(await at.load(id), TODAY).findings.filter((f) => f.kind === "taken_back");
-    expect(found).toMatchObject([{ title: "An answer was yes before", detail: expect.stringContaining("Has any licensing board"), settledBy: ["for_committee"] }]);
+    expect(found).toMatchObject([{ title: "An answer changed from yes to no", detail: expect.stringContaining("Has any licensing board"), settledBy: ["for_committee"] }]);
     // With the same yes there is nothing to ask about, and the committee reads it like the first time.
     const same = evaluate({ ...(await at.load(id)), readings: (await at.load(id)).readings.filter((r) => r.field !== "taken_back") }, TODAY);
     expect(same.findings.filter((f) => f.kind === "taken_back")).toEqual([]);
@@ -450,8 +450,8 @@ describe("what was wrong on the file before", () => {
   it("is told on the line and in the log", async () => {
     const { at, again, caseId } = await refused();
     const id = await again(caseId);
-    expect(storyOf(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "Something was wrong here, on an earlier file that ended with a no.", went: "wrong" }]);
-    expect((await at.log(id)).at(-1)).toMatchObject({ action: "received", summary: expect.stringMatching(/So do 2 answers that were a problem there\.$/) });
+    expect(storyOf(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "There was an issue here on an earlier file that was declined.", went: "wrong" }]);
+    expect((await at.log(id)).at(-1)).toMatchObject({ action: "received", summary: expect.stringMatching(/2 source results that raised an issue on that file were copied too\.$/) });
   });
 
   it("is nothing that anybody can make up, or pass off as an answer for today", async () => {
@@ -572,7 +572,7 @@ describe("an owner who has sold", () => {
     const { at, again, caseId, boxOf, settle, owners } = await excluded();
     const id = idOf(await again(caseId, { ...SOLD, [await boxOf(caseId, "Victor Stroud")]: "0" }));
     ok(await cmd.runChecks(await at.as("ike"), id, null));
-    expect((await at.lines(id)).flatMap((line) => line.findings).filter((f) => f.kind === "owner_gone")).toMatchObject([{ title: "Victor Stroud is not an owner any more", settledBy: ["explained", "for_committee"] }]);
+    expect((await at.lines(id)).flatMap((line) => line.findings).filter((f) => f.kind === "owner_gone")).toMatchObject([{ title: "Victor Stroud is no longer an owner", settledBy: ["explained", "for_committee"] }]);
     // Somebody says the honest thing about the name first: it is them. That alone rules it out.
     ok(await settle(id, "possible_match", "same_person"));
     expect(evaluate(await at.load(id), TODAY).barred.join(" ")).toContain("Victor Stroud");
@@ -598,7 +598,7 @@ describe("an owner who has sold", () => {
     ok(await at.decide(id, { ...DECLINE, grounds: "excluded", reason: "An owner is on the federal exclusion list." }));
     const next = (await at.start(id)).known;
     expect(next.owners.find((o) => o.name === "Victor Stroud")).toEqual({ name: "Victor Stroud", share: "0" });
-    expect(profileOf(next)).toContainEqual(["Not an owner any more", "Victor Stroud"]);
+    expect(profileOf(next)).toContainEqual(["No longer an owner", "Victor Stroud"]);
     const third = idOf(await again(id, {}));
     expect((await at.lines(third)).flatMap((line) => line.findings).filter((f) => f.kind === "owner_gone")).toHaveLength(1);
   });
@@ -718,7 +718,7 @@ describe("the button on the page", () => {
     const { typedName, shown, typed: boxes } = await at.input(caseId);
     const typed = { ...boxes, caseId, typedName, shown, agreed: "yes" };
     expect(await press({ ...typed, password: "a wrong one" })).toMatchObject({ ok: false, error: expect.stringMatching(/not your password/) });
-    expect(await press({ ...typed, agreed: "", password: PASSWORD })).toMatchObject({ ok: false, error: expect.stringMatching(/Tick the box/) });
+    expect(await press({ ...typed, agreed: "", password: PASSWORD })).toMatchObject({ ok: false, error: expect.stringMatching(/Check the box/) });
     expect(await at.others(caseId)).toEqual([]);
     await expect(press({ ...typed, password: PASSWORD })).rejects.toThrow(/^went to .cases.file-/);
     const [next] = await at.others(caseId);
@@ -780,7 +780,7 @@ describe("a sample file", () => {
   it("is followed once", async () => {
     await redbud();
     ok(await applyAgain(await at.as("redbud"), "redbud", await at.input("redbud")));
-    no(await applyAgain(await at.as("redbud"), "redbud", await at.input("redbud")), /newer application already/);
+    no(await applyAgain(await at.as("redbud"), "redbud", await at.input("redbud")), /already a newer application/);
     // The rules of the database say the same.
     const copy = "insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to, follows) select workspace_id, $2, provider_id, $3, received_on, assigned_to, $4 from credentialing.credential_case where workspace_id = $1 and id = $5";
     await expect(sql(copy, [ws, "third", "initial", "redbud", "redbud"])).rejects.toThrow(/unique|duplicate/);
@@ -818,11 +818,11 @@ describe("who can apply again", () => {
     ["not while the file is open", file("a", null), [], null, /^This file is still open/],
     ["not without an application on it", file("a", "declined", { form: null }), [], null, /no application/],
     ["not from the older of two", file("a", "declined"), [file("b", "declined", { follows: "a" })], null, /newer application/],
-    ["not with the form of a full review", file("a", "declined", { field: "discipline" }), [], { status: "ended" as const }, /does not ask about earlier jobs/],
+    ["not with the form of a full review", file("a", "declined", { field: "discipline" }), [], { status: "ended" as const }, /does not ask about work history/],
     ["with the application, when the full review after it was declined", file("a", "approved", { receivedOn: EARLIER }), [file("b", "declined", { field: "discipline" })], { status: "ended" as const }, null],
     ["not with the application of an organization, when its full review was declined", file("a", "approved", { receivedOn: EARLIER, form: "ownership", kind: "organization" }), [file("b", "declined", { field: "owner", form: "ownership", kind: "organization" })], { status: "ended" as const }, /newer application/],
     ["not as a member", file("a", "approved"), [], { status: "active" as const }, /in the network/],
-    ["not while somebody looks at another file", file("a", "declined"), [file("b", null, { form: null })], null, /^Another file about them is still open/],
+    ["not while somebody looks at another file", file("a", "declined"), [file("b", null, { form: null })], null, /^Another file for this provider is still open/],
   ])("%s", (_, one, others, member, why) => {
     const said = whyNotAgain(one, [one, ...others], member);
     if (why) expect(said).toMatch(why);
@@ -840,8 +840,8 @@ describe("the applicant's page", () => {
     const { known, before } = await at.start(caseId);
     const offered = await page(at, caseId, { again: { known, before, today: TODAY, signer: "Robin Ashby", shown: "x", password: null } });
     expect(offered).toContain("Apply again");
-    expect(offered).toContain("your right to appeal stays as it is");
-    expect(offered).toContain("Your password, so nobody else can sign for you");
+    expect(offered).toContain("does not affect your right to appeal");
+    expect(offered).toContain("Your password, to confirm that you are signing");
     expect(offered).toContain("Read what you signed on Dec 28, 2026");
     const after = await page(at, caseId, { since: { endedOn: null, appliedAgainOn: "2026-12-28" } });
     expect(after).toContain("You applied again on Dec 28, 2026.");

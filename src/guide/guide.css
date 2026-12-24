@@ -1,0 +1,72 @@
+/* Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE. */
+
+/* The words of the tour look like the rest of the desk: white paper, dark ink, the same letters. */
+.driver-popover.guide {
+  --driver-popover-font-family: var(--font-text), system-ui, sans-serif;
+  box-sizing: border-box;
+  width: 27rem;
+  max-width: calc(100vw - 2rem);
+  padding: 1.25rem 1.5rem 1.25rem;
+  color: var(--color-ink);
+  border-top: 5px solid var(--color-ink);
+  border-radius: 4px;
+  box-shadow: 0 10px 40px rgb(23 35 58 / 0.35);
+}
+.guide .driver-popover-title {
+  padding-right: 1.5rem;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.guide .driver-popover-description {
+  display: block;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.guide .guide-who {
+  margin-bottom: 0.5rem;
+  color: var(--color-pen);
+}
+.guide .driver-popover-footer {
+  margin-top: 1.25rem;
+}
+.guide .driver-popover-progress-text {
+  color: var(--color-soft);
+  font-size: 1rem;
+}
+.guide .driver-popover-navigation-btns {
+  gap: 0.5rem;
+}
+.guide .driver-popover-footer-btn {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  color: var(--color-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  border: 1px solid #77858f;
+  border-radius: 6px;
+}
+.guide .driver-popover-footer .driver-popover-next-btn {
+  color: var(--color-paper);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.guide .driver-popover-footer .driver-popover-next-btn:hover {
+  background: #263757;
+}
+.guide .driver-popover-footer-btn:focus-visible,
+.guide .driver-popover-close-btn:focus-visible {
+  outline: 3px solid var(--color-pen);
+  outline-offset: 2px;
+}
+.guide .driver-popover-close-btn {
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-soft);
+  font-size: 1.5rem;
+}
+.guide .driver-popover-arrow {
+  border-width: 7px;
+}

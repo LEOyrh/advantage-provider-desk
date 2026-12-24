@@ -30,7 +30,7 @@ export function Remedy(props: Props) {
   if (steps.length === 0) return null;
   return (
     <div>
-      <h3 id="ways-out">How to put this right</h3>
+      <h3 id="ways-out">How to resolve this</h3>
       <ol aria-labelledby="ways-out" className="mt-3 space-y-3">
         {steps.map(({ way, says, stands, note }, i) => {
           const form = works ? formFor(way, props) : null;
@@ -78,12 +78,12 @@ function formFor(way: Way, { file, line, people, person }: Props): ReactNode {
       return open.length === 0 ? null : open.map(({ document, fields }) => <ReadByHand key={document.id} caseId={caseId} documentId={document.id} fields={fields} />);
     }
     case "ask_source":
-      return canAsk(line) || canAskAgain(line) ? <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask again" busy="Asking" quiet={line.state === "settle"} /> : null;
+      return canAsk(line) || canAskAgain(line) ? <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Try again" busy="Checking" quiet={line.state === "settle"} /> : null;
     case "by_hand":
       return canAsk(line) ? <CheckByHand caseId={caseId} line={line} /> : null;
     case "repeat":
       if (line.state !== "confirm") return null;
-      if (!line.repeat && line.check!.checkedBy === person.id) return <p>You did the first check, so a colleague does this one.</p>;
+      if (!line.repeat && line.check!.checkedBy === person.id) return <p>You did the first check, so a colleague has to do this one.</p>;
       return <CheckByHand caseId={caseId} line={line} />;
     case "ask_applicant":
       return canRequest(line, file) ? <AskFor line={line} caseId={caseId} /> : null;
@@ -98,22 +98,22 @@ function formFor(way: Way, { file, line, people, person }: Props): ReactNode {
       );
     }
     case "ask_colleague":
-      if (line.escalation) return <ActionForm action={takeBackQuestion} fields={{ caseId, escalationId: line.escalation.id }} submit="Take the question back" busy="Taking it back" quiet />;
+      if (line.escalation) return <ActionForm action={takeBackQuestion} fields={{ caseId, escalationId: line.escalation.id }} submit="Withdraw the question" busy="Withdrawing" quiet />;
       return <AskColleague file={file} line={line} people={people} person={person} />;
   }
 }
 
 const CHOICES: Record<Outcome, string> = {
-  explained: "It is explained, and it changes nothing",
+  explained: "Explained and accepted",
   not_the_same_person: "Not the same person",
-  same_person: "The same person. This rules out approval",
-  accepted_alternative: "Accept this in place of the usual proof",
-  for_committee: "Leave it for the committee to weigh",
+  same_person: "The same person. The file cannot be approved",
+  accepted_alternative: "Accept this instead of the usual document",
+  for_committee: "Refer to the committee",
 };
 
 function Settle({ finding, caseId, named }: { finding: Finding; caseId: string; named: boolean }) {
   return (
-    <ActionForm action={settle} fields={{ caseId, findingId: finding.id, fingerprint: finding.fingerprint }} submit="Settle and sign" busy="Signing">
+    <ActionForm action={settle} fields={{ caseId, findingId: finding.id, fingerprint: finding.fingerprint }} submit="Resolve and sign" busy="Signing">
       <fieldset>
         <legend className="label">{named ? `${finding.title}. What did you find?` : "What did you find?"}</legend>
         {finding.settledBy.map((outcome) => (
@@ -126,8 +126,8 @@ function Settle({ finding, caseId, named }: { finding: Finding; caseId: string; 
       {finding.kind === "possible_match" && (
         <label className="block">
           <span className="label">How did you compare the Social Security number?</span>
-          <input name="identityCheck" className="field" required placeholder="OIG verify page, compared with the number on the W-9" />
-          <span className="text-sm text-soft">Say how. Leave the number itself out.</span>
+          <input name="identityCheck" className="field" required placeholder="Compared the OIG verification page with the number on the W-9" />
+          <span className="text-sm text-soft">Describe how you compared it. Do not include the number.</span>
         </label>
       )}
       <label className="block">
@@ -141,7 +141,7 @@ function Settle({ finding, caseId, named }: { finding: Finding; caseId: string; 
 function AskFor({ line, caseId }: { line: Line; caseId: string }) {
   const wanted =
     line.state === "ask_applicant" ? `Please send us this: ${lineName(line)}.`
-    : line.state === "read" ? `We could not read all of this: ${lineName(line)}. Please send a clear copy.`
+    : line.state === "read" ? `We could not read this document completely: ${lineName(line)}. Please send a clear copy.`
     : (ASK_ABOUT[line.requirement.id] ?? "Please explain this in a short letter.");
   return (
     <ActionForm action={askApplicant} fields={{ caseId, line: line.id }} submit="Send the request" busy="Sending">
@@ -154,7 +154,7 @@ function AskFor({ line, caseId }: { line: Line; caseId: string }) {
 }
 
 const ASK_ABOUT: Record<string, string> = {
-  work_history: "There is a gap in your work history. Please tell us what you did in that time.",
+  work_history: "There is a gap in your work history. Please tell us what you did during that time.",
   discipline: "A licensing board has a record that does not match your answer to question 3.3. Please explain it in a short letter.",
 };
 
@@ -179,7 +179,7 @@ function ReadByHand({ caseId, documentId, fields }: { caseId: string; documentId
         <span className="block text-sm text-soft">{[...new Set(fields.map(hint))].join(" ")}</span>
       </label>
       <label className="block">
-        <span className="label">The words in the document that show it</span>
+        <span className="label">Text in the document that shows it</span>
         <input name="quote" className="field" required />
       </label>
     </ActionForm>
@@ -191,7 +191,7 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
   const has = (part: RegExp) => line.requirement.fields.some((field) => part.test(field));
   return (
     <ActionForm action={recordHandCheck} fields={{ caseId, lineId: line.id }} submit="Record and sign" busy="Signing">
-      <p className="text-soft">Copy what the {SOURCE_NAMES[line.source!]} shows, even where it differs from the document.</p>
+      <p className="text-soft">Enter what the {SOURCE_NAMES[line.source!]} shows, even if it differs from the document.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
           <span className="label">Name on the record</span>
@@ -221,7 +221,7 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
         )}
       </div>
       <label className="block">
-        <span className="label">How did you check?</span>
+        <span className="label">How did you verify this?</span>
         <input name="reference" className="field" required minLength={10} placeholder="Phoned the board, licensing desk, 10:40 AM" />
       </label>
     </ActionForm>
@@ -248,7 +248,7 @@ export function AskColleague({ file, line, people, person }: { file: CaseFile; l
         <span className="label">Your question</span>
         <textarea name="question" className="field" rows={2} required minLength={15} maxLength={500} />
       </label>
-      <p className="text-soft">They get {CLOCK.colleague} days. Whoever answers has worked on this file, so they cannot decide it.</p>
+      <p className="text-soft">They have {CLOCK.colleague} days to answer. Answering counts as work on this file, so they will not be able to decide it.</p>
     </ActionForm>
   );
 }
@@ -256,7 +256,7 @@ export function AskColleague({ file, line, people, person }: { file: CaseFile; l
 /** Questions about this line and what came back. Whoever was asked can answer right here. */
 export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Line; person: Person; open: boolean; name: (id: string) => string }) {
   const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
-  if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>There was a question about this result. Only the people who review the file can read it.</p>;
+  if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>A question was asked about this result. It is visible only to people who review the file.</p>;
   return asked.map((e) => (
     <div key={e.id} className="border-l-4 border-l-pen">
       <h3>
@@ -279,11 +279,11 @@ export function Questions({ file, line, person, open, name }: { file: CaseFile; 
               <span className="label">Your answer</span>
               <textarea name="answer" className="field" rows={3} required minLength={15} maxLength={1000} />
             </label>
-            <p className="text-soft">Please answer by {longDate(e.dueOn)}. It counts as work on this file, so you cannot decide it afterwards.</p>
+            <p className="text-soft">Please answer by {longDate(e.dueOn)}. Answering counts as work on this file, so you will not be able to decide it.</p>
           </ActionForm>
         </div>
       ) : (
-        <p className="mt-1 text-soft">{open ? `No answer yet. Due ${longDate(e.dueOn)}.` : "It was never answered."}</p>
+        <p className="mt-1 text-soft">{open ? `No answer yet. Due ${longDate(e.dueOn)}.` : "It was not answered."}</p>
       )}
     </div>
   ));
@@ -295,7 +295,7 @@ export function Story({ line, events, name }: { line: Line; events: AuditEvent[]
   const over = line.state === "done";
   return (
     <details open={over}>
-      <summary className="font-semibold">{over ? "It failed first. This is how it was put right" : "What was tried so far"}</summary>
+      <summary className="font-semibold">{over ? "How this issue was resolved" : "Steps taken so far"}</summary>
       <ol className="mt-3 space-y-2">
         {beats.map((beat, i) => (
           <li key={i} className={`border-l-4 pl-3 ${beat.went === "wrong" ? "border-l-flag" : beat.went === "right" ? "border-l-pen" : "border-l-line"}`}>

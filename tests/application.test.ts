@@ -81,22 +81,22 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["you", { name: "de la Cruz, Maria, Jr." }, "first name first"],
   ["you", { name: "Reyes; Dana" }, "first name first"],
   ["you", { name: "Reyes\uFF0C Dana" }, "first name first"],
-  ["you", { name: "Dana Reyes, Ed.D." }, "leave out titles"],
+  ["you", { name: "Dana Reyes, Ed.D." }, "without a comma or titles"],
   ["you", { name: "Dana 123-45-6789" }, "Social Security"],
   ["you", { otherName: "Dana Reed\nSigned: Dana" }, "one line"],
-  ["you", { birthDate: "1984-02-30" }, "such a day"],
+  ["you", { birthDate: "1984-02-30" }, "That date does not exist"],
   ["you", { birthDate: "1984-02" }, "date of birth"],
   ["you", { birthDate: "2008-12-29" }, "Check the year"],
   ["you", { birthDate: "1884-05-17" }, "Check the year"],
   ["you", { profession: "RN" }, "profession"],
   ["you", { profession: "constructor" }, "profession"],
   ["place", { employed: "maybe" }, "yes or no"],
-  ["work", { jobs: [{ from: "", to: "present", place: "A clinic" }] }, "Job 1: Choose the month and write the year it started"],
-  ["work", { jobs: [DANA.jobs[0], { from: "2017-08", to: "", place: "A clinic" }] }, "Job 2: Choose the month and write the year it ended"],
+  ["work", { jobs: [{ from: "", to: "present", place: "A clinic" }] }, "Job 1: Choose the month and enter the year it started"],
+  ["work", { jobs: [DANA.jobs[0], { from: "2017-08", to: "", place: "A clinic" }] }, "Job 2: Choose the month and enter the year it ended"],
   ["work", { jobs: [{ from: "2027-01", to: "present", place: "A clinic" }] }, "future"],
   ["work", { jobs: [{ from: "0201-01", to: "present", place: "A clinic" }] }, "Check the year it started"],
   ["work", { jobs: [{ from: "2020-01", to: "2027-01", place: "A clinic" }] }, "future"],
-  ["work", { jobs: [{ from: "2021-06", to: "2021-05", place: "A clinic" }] }, "ends before it starts"],
+  ["work", { jobs: [{ from: "2021-06", to: "2021-05", place: "A clinic" }] }, "The end date is before the start date"],
   ["work", { jobs: [{ from: "2021-06", to: "present", place: " " }] }, "where you worked"],
   ["work", { jobs: [{ from: "2021-06", to: "present", place: "A clinic\n3.3 No" }] }, "one line"],
   ["work", { jobs: Array(21).fill(DANA.jobs[0]) }, "at most 20"],
@@ -107,7 +107,7 @@ it.each<[StepId, Partial<Answers>, string]>([
   ["discipline", { discipline: "yes", disciplineNote: "My number is 123/10/2019, ask them." }, "Social Security"],
   ["privileges", { privileges: "yes" }, "what happened, when, and where"],
   ["felony", { felony: "yes" }, "in which state"],
-  ["drugs", { drugs: "yes" }, "want the plan to know"],
+  ["drugs", { drugs: "yes" }, "what the plan should know"],
   ["limits", { limits: "yes", limitsNote: "short" }, "what the limit is"],
   ["limits", { limits: "yes", limitsNote: "x".repeat(1001) }, "at most 1000"],
 ])("in %s, refuses %j", (step, change, words) => {
@@ -137,7 +137,7 @@ describe("a gap in the work history", () => {
   it("counts from five years ago", () => expect(says("work", { jobs: [{ from: "2023-01", to: "present", place: "A clinic" }] })).toContain("from December 2021 to January 2023"));
   it("is asked about every gap, not only the first", () => {
     const jobs = [now, { from: "2022-08", to: "2022-09", place: "A clinic" }, { from: "2017-08", to: "2021-12", place: "A hospital" }];
-    expect(says("work", { jobs })).toContain("Nothing is listed from December 2021 to August 2022, and from September 2022 to June 2023.");
+    expect(says("work", { jobs })).toContain("No job is listed from December 2021 to August 2022, and from September 2022 to June 2023.");
   });
   it("forgets the reason when it becomes another gap", () => {
     const answers = tidy({ ...DANA, ...gap, gapNote: "I was home with a new baby." }, TODAY);
@@ -145,7 +145,7 @@ describe("a gap in the work history", () => {
     expect(withJobs(answers, [...answers.jobs, { from: "2023-01", to: "2023-05", place: "Between" }], TODAY).gapNote).toBe("");
     expect(withJobs(answers, answers.jobs.slice(0, 1), TODAY).gapNote).toBe("");
   });
-  it("waits until the jobs themselves are right", () => expect(says("work", { jobs: [{ from: "2023-01", to: "", place: "A clinic" }] })).not.toContain("Nothing is listed"));
+  it("waits until the jobs themselves are right", () => expect(says("work", { jobs: [{ from: "2023-01", to: "", place: "A clinic" }] })).not.toContain("No job is listed"));
 });
 
 it("can sign every made-up doctor on any day", () => {
@@ -281,11 +281,11 @@ describe("who owns it", () => {
   const owners = (...shares: [string, string][]) => shares.map(([name, share]) => ({ name, share }));
 
   it.each<[string, [string, string][], string]>([
-    ["nobody at all, and no word about it", [], "or tick that nobody does"],
-    ["a share that is a word", [["Delia Farrow", "half"]], "Owner 1: Write the share as a number"],
-    ["more than there is", [["Delia Farrow", "101"]], "Owner 1: Nobody can own more than 100%"],
-    ["too little to be asked about", [["Delia Farrow", "60"], ["A cousin", "4.99"]], "Owner 2: Leave out anyone with less than 5%"],
-    ["the same one twice", [["Delia Farrow", "60"], ["delia  farrow", "10"]], "delia  farrow is there twice"],
+    ["nobody at all, and no word about it", [], "or check the box that says nobody does"],
+    ["a share that is a word", [["Delia Farrow", "half"]], "Owner 1: Enter the share as a number"],
+    ["more than there is", [["Delia Farrow", "101"]], "Owner 1: The share cannot be more than 100%"],
+    ["too little to be asked about", [["Delia Farrow", "60"], ["A cousin", "4.99"]], "Owner 2: Only list owners with 5% or more"],
+    ["the same one twice", [["Delia Farrow", "60"], ["delia  farrow", "10"]], "delia  farrow is listed twice"],
     ["a line break, which could pass for the next owner", [["Delia Farrow\n  2. Somebody Else", "60"]], "on one line"],
     ["a Social Security number", [["Delia Farrow 123-45-6789", "60"]], "Social Security"],
     ["too many", Array.from({ length: MOST + 1 }, (_, i) => [`Owner number ${i}`, "5"]), "at most 20"],
@@ -303,14 +303,14 @@ describe("who owns it", () => {
   });
 
   it.each<[StepId, Partial<Answers>, string]>([
-    ["number", { orgNpi: "19900" }, "This has 5"],
+    ["number", { orgNpi: "19900" }, "This one has 5"],
     ["organization", { orgName: "" }, "legal name"],
-    ["organization", { orgType: "Bakery" }, "Choose what it is"],
-    ["sites", { sites: [] }, "at least one place"],
-    ["sites", { sites: [{ name: "Main", city: "" }] }, "Place 1: Write the city"],
-    ["sites", { sites: [{ name: "Main", city: "Shawnee" }, { name: "MAIN", city: "Shawnee" }] }, "is there twice"],
-    ["officer", { officer: "" }, "name of the person who signs"],
-    ["officer", { officerTitle: "" }, "what they do there"],
+    ["organization", { orgType: "Bakery" }, "Choose the type of organization"],
+    ["sites", { sites: [] }, "at least one location"],
+    ["sites", { sites: [{ name: "Main", city: "" }] }, "Place 1: Enter the city"],
+    ["sites", { sites: [{ name: "Main", city: "Shawnee" }, { name: "MAIN", city: "Shawnee" }] }, "is listed twice"],
+    ["officer", { officer: "" }, "name of the person who will sign"],
+    ["officer", { officerTitle: "" }, "Enter their title"],
     ["agencies", { agencyAction: "yes", agencyActionNote: "A fine." }, "which agency"],
     ["barred", { barred: "yes", barredNote: "" }, "who it was"],
   ])("asks for what is missing in %s: %j", (step, change, words) => expect(says(step, change, WREN)).toContain(words));

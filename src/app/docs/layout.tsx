@@ -12,7 +12,7 @@ export default function DocsLayout({ children }: LayoutProps<"/docs">) {
   return (
     <>
       <a href="#page" className="skip">
-        Skip to the page
+        Skip to content
       </a>
       <header className="border-b border-line bg-paper lg:sticky lg:top-0 lg:z-10">
         <div className="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-7 gap-y-3 px-5 py-3">

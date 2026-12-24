@@ -12,6 +12,15 @@ const PHYSICIAN: Record<string, string> = {
   endocrinology: "207RE0101X",
   "pain medicine": "208VP0000X",
   "general surgery": "208600000X",
+  "orthopedic surgery": "207X00000X",
+  "obstetrics and gynecology": "207V00000X",
+  gastroenterology: "207RG0100X",
+  nephrology: "207RN0300X",
+  "pulmonary disease": "207RP1001X",
+  dermatology: "207N00000X",
+  ophthalmology: "207W00000X",
+  neurology: "2084N0400X",
+  psychiatry: "2084P0800X",
 };
 const NURSE_PRACTITIONER: Record<string, string> = {
   "family medicine": "363LF0000X",

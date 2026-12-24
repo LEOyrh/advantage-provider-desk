@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { BOXES } from "@/domain/review";
-import type { SourceAnswer } from "@/domain/types";
+import type { Person, SourceAnswer } from "@/domain/types";
 import { readersFor } from "@/extraction/readers";
 import * as again from "@/server/again";
 import * as commands from "@/server/commands";
@@ -24,6 +24,7 @@ import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
 import * as reviews from "@/server/sign-review";
 import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
+import { STOPS } from "@/guide/stops";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
 
@@ -53,7 +54,7 @@ const UNREADABLE: Result = { ok: false, error: "That form was not complete. Relo
 /** The change is in by now, whatever claims says to it. What does not get through is tried again later. */
 async function tellClaims() {
   const session = await findSession();
-  if (session) await sendChanges(session.db, session.workspaceId).catch((error) => console.error("Could not send changes to claims.", error));
+  if (session) await sendChanges(session.db, session.workspaceId).catch((error) => console.error("Could not send changes to the claims system.", error));
 }
 
 async function finish(work: Promise<Result>): Promise<Result> {
@@ -80,7 +81,7 @@ export async function openDemo(form?: FormData): Promise<void> {
     }
     await rememberWorkspace(samples, recruits ? RECRUITER : undefined);
   } else if (recruits) await rememberPerson(RECRUITER);
-  redirect(recruits ? "/invitations" : "/queue");
+  redirect(recruits ? "/invitations" : "/overview");
 }
 
 /** Never for a desk that belongs to an account: what someone signed is not a sample to throw away. */
@@ -91,19 +92,40 @@ export async function startOver(): Promise<void> {
   if (!(await workspaces.mayStartOver(session.db, from))) redirect("/?busy=today");
   const fresh = await workspaces.startOver(session.db, session.workspaceId, from);
   if (fresh) await rememberWorkspace(fresh);
-  redirect("/queue");
+  redirect("/overview");
 }
+
+/** The next page of the tour, as the person it belongs to. The tour is about the sample files, so there is none on a desk of someone's own. */
+export async function showStop(index: number): Promise<void> {
+  const session = await getSession();
+  const stop = Number.isInteger(index) ? STOPS[index] : undefined;
+  if (!stop || session.owned) return;
+  if (stop.as) await rememberPerson(stop.as);
+  redirect(stop.page);
+}
+
+/** After the tour, people are who they were before it. The tour can end as an applicant, who sees one file and no menu. */
+export async function leaveTour(before: string): Promise<void> {
+  const session = await getSession();
+  const person = session.people.find((p) => p.id === before);
+  if (!person || session.owned) return;
+  await rememberPerson(person.id);
+  redirect(onlyPageOf(person) ?? "/overview");
+}
+
+/** Applicants and recruiters have one page. Everybody else can open the rest. */
+const onlyPageOf = (person: Person) => (person.role === "applicant" ? `/cases/${person.caseId}` : person.role === "recruiter" ? "/invitations" : null);
 
 export async function actAs(form: FormData): Promise<void> {
   const session = await getSession();
   const person = session.people.find((p) => p.id === form.get("person"));
   if (!person) return;
   await rememberPerson(person.id);
-  if (person.role === "applicant") redirect(`/cases/${person.caseId}`);
-  if (person.role === "recruiter") redirect("/invitations");
+  const only = onlyPageOf(person);
+  if (only) redirect(only);
   const from = String(form.get("from") ?? "");
   if (from === "/invitations" && mayInvite(person.role)) redirect(from);
-  redirect(/^\/(cases|problems|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
+  redirect(/^\/(overview|cases|problems|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
 /** Opens what a notice is about, and marks it as read. */
@@ -211,7 +233,7 @@ export async function settle(_: FormState, form: FormData): Promise<FormState> {
     reason: text,
     identityCheck: text,
   });
-  if (!input) return { ok: false, error: "Choose how this is settled." };
+  if (!input) return { ok: false, error: "Choose how to resolve this." };
   return finish(commands.settleFinding(await getSession(), input.caseId, input));
 }
 

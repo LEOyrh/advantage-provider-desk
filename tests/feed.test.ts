@@ -50,7 +50,7 @@ describe("a doctor in the network", () => {
   it("goes from a place when the organization there loses its own place in the network", () => {
     const w = world({ memberships: [member("dana"), member("group", "2024-01-01", "2026-12-01")], roster: [line("group", "b"), line("group", "g")] });
     expect(says(w)).toEqual({ a: ["in_network", "2024-01-01", true], b: ["out", "2026-12-01", false], g: ["out", "2026-12-01", false] });
-    expect(entriesOf(w).find((e) => e.place.id === "b")!.why).toBe("Sample Group has no place in the network any more.");
+    expect(entriesOf(w).find((e) => e.place.id === "b")!.why).toBe("Sample Group is no longer in the network.");
   });
   it("stays at a place of their own when a list that came before their review says they left", () => {
     const left = line("group", "b", { endedOn: "2026-11-11", endedWhy: "left" });
@@ -242,7 +242,7 @@ describe("a name on a list", () => {
       const files = [file(subject, [said(id, named("2019-01-01"), { target })], outcome && { settled: { [`${id}:${target}/possible_match`]: outcome } })];
       return entriesOf(world({ memberships: [member("hosp")], files, subjects: new Map([["hosp", subject]]) }))[0];
     };
-    expect(at("owner_exclusion", "victor", "same_person")).toMatchObject({ status: "on_hold", since: "2026-12-15", listed: false, why: "Victor Hale owns part of it and is on the OIG exclusion list." });
+    expect(at("owner_exclusion", "victor", "same_person")).toMatchObject({ status: "on_hold", since: "2026-12-15", listed: false, why: "Victor Hale is an owner and is on the OIG exclusion list." });
     expect(at("owner_exclusion", "victor").status).toBe("in_network");
     // For a week there was only somebody else with that name on the list.
     const [other, him] = named("2009-01-01", "2025-03-20").matches!;
@@ -306,7 +306,7 @@ describe("a license that is not in effect", () => {
   });
   it("stays after a suspension until somebody has decided, whatever the board says by then", () => {
     const checks = [board(license("Suspended")), board(license("Active"), { on: "2026-12-20" })];
-    expect(entriesOf(world({ files: [file(doctor, checks)] }))[0]).toMatchObject({ status: "on_hold", since: "2026-12-15", why: expect.stringContaining("It is in effect again, and nobody has decided the file yet.") });
+    expect(entriesOf(world({ files: [file(doctor, checks)] }))[0]).toMatchObject({ status: "on_hold", since: "2026-12-15", why: expect.stringContaining("It is active again, and the file still needs a decision.") });
     expect(says(world({ files: [file(doctor, checks, { decision: { outcome: "approved", decidedOn: "2026-12-22" } })] })).a, "care before that day is not paid because of it").toEqual(["in_network", "2026-12-22", true]);
   });
   it("counts when it was looked up by hand once a second person has seen the same", () => {
@@ -404,8 +404,8 @@ describe("comparing with claims", () => {
   it("finds a wrong name of the provider or of the place, and says which", () => {
     const [wrong, elsewhere] = [{ name: "Dana Reyes" }, { placeName: "Clinic z" }].map((change) => differences(last, [{ ...record, ...change }], free));
     expect([wrong.length, elsewhere.length]).toEqual([1, 1]);
-    expect(sayDifference(wrong[0])).toBe("Claims has the name Dana Reyes, Clinic a. It should be Dana Q Reyes, Clinic a.");
-    expect(sayDifference(differences(last, [{ ...record, status: "out" }], free)[0])).toBe("Claims has: Out of network from Jan 1, 2024 on. It should have: Pays for care from Jan 1, 2024 on.");
+    expect(sayDifference(wrong[0])).toBe("The claims system has the name Dana Reyes, Clinic a. It should be Dana Q Reyes, Clinic a.");
+    expect(sayDifference(differences(last, [{ ...record, status: "out" }], free)[0])).toBe("The claims system has: Out of network from Jan 1, 2024 on. It should have: Pays for care from Jan 1, 2024 on.");
   });
   it("finds somebody whom only claims has, unless it pays them nothing", () => {
     const stranger = { ...record, npi: "1990000934", name: "Someone Else" };
@@ -420,7 +420,7 @@ describe("comparing with claims", () => {
   it("does not miss a line for someone who is out", () => expect(differences(new Map([[keyOf(entry), { ...entry, status: "out" }]]), [], free)).toEqual([]));
   it("says in words what claims does with a bill", () => {
     expect((["in_network", "on_hold", "do_not_pay", "out"] as const).map((status) => inWords({ status, since: "2025-03-20" }))).toEqual([
-      "Pays for care from Mar 20, 2025 on", "Holds bills for care from Mar 20, 2025 on", "Pays nothing for care from Mar 20, 2025 on", "Out of network from Mar 20, 2025 on",
+      "Pays for care from Mar 20, 2025 on", "Holds bills for care from Mar 20, 2025 on", "Does not pay for care from Mar 20, 2025 on", "Out of network from Mar 20, 2025 on",
     ]);
   });
 });

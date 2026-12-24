@@ -42,7 +42,7 @@ it("shows no form while accounts are closed", async () => {
 });
 
 it("asks people to leave out anything private, where they enter their own details", async () => {
-  expect(await layout(null)).toContain("Leave out anything private");
+  expect(await layout(null)).toContain("please do not enter private information");
 });
 
 describe("who gets which page", () => {
@@ -73,7 +73,7 @@ describe("the forms", () => {
   ])("%s sends the code from the link along, and offers a way on when it is too old", async (name, way) => {
     const html = await page(name);
     expect(html).toContain('<input type="hidden" name="token" value="the-code"/>');
-    expect(html).toMatch(new RegExp(`Link too old\\? <a href="${way}"`));
+    expect(html).toMatch(new RegExp(`Has the link expired\\? <a href="${way}"`));
   });
 
   it("says that an account was deleted, and nothing else from the address bar", async () => {
@@ -89,8 +89,8 @@ describe("someone who only looks around", () => {
   it("is told that it will not last, and sees no email that is not one", async () => {
     state.account = GUEST;
     const html = await page("account");
-    expect(html).toContain("You are looking around");
-    expect(html).toContain("you cannot get back in");
+    expect(html).toContain("You are using a guest account");
+    expect(html).toContain("you cannot sign in to it again");
     expect(html).not.toContain("trial.invalid");
     expect(html).not.toContain('href="/forgot"');
     expect(html).toContain(`value="${trialPassword("a-secret", GUEST)}"`);
@@ -101,7 +101,7 @@ describe("someone who only looks around", () => {
     const html = await page("account");
     expect(html).toContain("dana@example.com");
     expect(html).toContain('href="/forgot"');
-    expect(html).not.toContain("looking around");
+    expect(html).not.toContain("guest account");
     expect(html).not.toMatch(/name="password"[^>]* value="[^"]/);
   });
 
@@ -113,11 +113,11 @@ it("has words for everything that can happen to an account", async () => {
     sign_up_asked: "Someone signed up with this email",
     link_asked: "Asked for a new confirmation link",
     reset_asked: "Someone asked to reset the password",
-    refused: "Refused, after too many in a short time",
+    refused: "Refused after too many attempts",
     confirmed: "Confirmed your email",
     signed_in: "Signed in",
     signed_out: "Signed out",
-    timed_out: "Signed out after a break",
+    timed_out: "Signed out after inactivity",
     password_changed: "Changed the password", password_confirmed: "Entered your password to sign",
     wrong_password: "Someone entered a wrong password",
   };

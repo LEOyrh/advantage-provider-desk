@@ -20,7 +20,7 @@ export function Paper({ document, readings, typed }: { document: CaseDocument; r
     );
   return (
     <div className="overflow-x-auto rounded-[3px] border border-line bg-[#fbfcfd] p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap">
-      <p className="mb-3 border-b border-line pb-2 font-sans text-soft">{typed ? "Filled in and signed on this site." : "Sample. Made up for this demo."}</p>
+      <p className="mb-3 border-b border-line pb-2 font-sans text-soft">{typed ? "Filled in and signed on this site." : "Sample document created for this demo."}</p>
       {highlight(document.body, readings.map((r) => r.quote)).map((part, i) =>
         part.quoted ? (
           <mark key={i} className="quoted">

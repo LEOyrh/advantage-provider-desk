@@ -4,7 +4,7 @@ import type { Told } from "@/server/notices";
 import { dayIn, longDate } from "@/domain/dates";
 import { when } from "./history";
 
-const EMAIL = { sent: "Emailed", waiting: "Email on its way", failed: "The email did not go out" } as const;
+const EMAIL = { sent: "Emailed", waiting: "Email queued", failed: "The email could not be sent" } as const;
 
 /** What someone was told. Each one opens what it is about, and works without JavaScript. New ones are marked like words on paper. */
 export function NoticeList({ notices, action, wide = false }: { notices: Told[]; action: (form: FormData) => Promise<void>; wide?: boolean }) {

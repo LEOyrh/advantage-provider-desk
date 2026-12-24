@@ -107,15 +107,15 @@ interface About {
 
 function standingOf({ held, known, needsReview, answer, invitedOn, how }: About): Pick<Colleague, "standing" | "says" | "more"> {
   if (held?.confirmed) return { standing: "held", says: "Excluded from federal health programs", more: "Cannot see members, and cannot work there." };
-  if (held) return { standing: "held", says: "Their name is on the exclusion list", more: "Cannot see members until somebody has compared the Social Security number." };
+  if (held) return { standing: "held", says: "Their name is on the exclusion list", more: "Cannot see members until the Social Security number has been compared." };
   if (known?.since) return { standing: "in_network", says: `In network since ${longDate(known.since)}`, more: "" };
-  if (known?.openCase) return { standing: "applying", says: "Applying", more: "Cannot see members before the decision." };
+  if (known?.openCase) return { standing: "applying", says: "Applying", more: "Cannot see members until they are approved." };
   // Somebody the plan turned down stays out, whatever the list says they do there now.
-  if (known?.outSince) return { standing: "out", says: `Not in the network since ${longDate(known.outSince)}`, more: "Cannot see members. Tell the organization." };
+  if (known?.outSince) return { standing: "out", says: `Not in the network since ${longDate(known.outSince)}`, more: "Cannot see members. Notify the organization." };
   if (needsReview && invitedOn) return { standing: "invited", says: `Invited on ${longDate(invitedOn)}`, more: "Cannot see members yet." };
-  if (needsReview) return { standing: "nobody", says: "Has never applied", more: "Cannot see members. Recruiting has them on its list." };
-  if (!answer) return { standing: "no_answer", says: "The exclusion list has not answered yet", more: "Cannot see members until it does." };
-  return { standing: "no_review", says: "Needs no review of their own", more: `${how}. ${answer.found ? "The exclusion list has their name, and it is someone else." : `Not on the exclusion list on ${longDate(answer.on)}.`}` };
+  if (needsReview) return { standing: "nobody", says: "Has not applied", more: "Cannot see members. They are on the recruiting list." };
+  if (!answer) return { standing: "no_answer", says: "Exclusion check pending", more: "Cannot see members until the check is complete." };
+  return { standing: "no_review", says: "No separate review needed", more: `${how}. ${answer.found ? "The match on the exclusion list is a different person." : `Not on the exclusion list on ${longDate(answer.on)}.`}` };
 }
 
 /**
@@ -129,7 +129,7 @@ function whyNotHere(line: RosterLine, known: Known | null, places: Map<string, L
   const place = places.get(line.locationId)!;
   if (!known?.since || reachedOn(known, place) !== null) return null;
   const states = Object.keys(known.licensedIn);
-  return `Cannot see members here. ${states.length > 0 ? `Their license is from ${states.map(stateName).join(" and ")}` : "We have no license from them"}, and this is ${stateName(place.state)}.`;
+  return `Cannot see members here. ${states.length > 0 ? `Their license is from ${states.map(stateName).join(" and ")}` : "We do not have a license on file"}, and this is ${stateName(place.state)}.`;
 }
 
 /** Everything the plan knows that a roster does not say, by the number of the person. */

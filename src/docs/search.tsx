@@ -80,7 +80,7 @@ export function Search() {
             onKeyDown={onKeyDown}
           />
           <p role="status" className="mt-2 text-sm text-soft">
-            {failed ? "Search did not load. Close this and try again." : words.trim() === "" ? "Every page and section." : !sections ? "Loading." : found.length === 0 ? "Nothing found. Try another word." : `${found.length} found.`}
+            {failed ? "Search did not load. Close this and try again." : words.trim() === "" ? "Every page and section." : !sections ? "Loading." : found.length === 0 ? "No results. Try another word." : `${found.length} found.`}
           </p>
         </div>
         <ul id="search-results" role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto border-t border-line">

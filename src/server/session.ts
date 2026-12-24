@@ -66,7 +66,7 @@ export async function getStaffSession(tried?: string, file: string | null = null
   const session = await getSession();
   const { role, caseId } = session.person;
   if (opensFiles(role)) return session;
-  if (tried) await noteLook(session, "refused", file, `Tried to ${tried}. Their role cannot.`);
+  if (tried) await noteLook(session, "refused", file, `Tried to ${tried}, which their role does not allow.`);
   redirect(role === "recruiter" ? "/invitations" : `/cases/${caseId}`);
 }
 
@@ -75,7 +75,7 @@ export async function getRecruitingSession(): Promise<Session> {
   const session = await getSession();
   const { role, caseId } = session.person;
   if (mayInvite(role)) return session;
-  await noteLook(session, "refused", null, "Tried to open the invitations. Their role cannot.");
+  await noteLook(session, "refused", null, "Tried to open the invitations, which their role does not allow.");
   redirect(role === "applicant" ? `/cases/${caseId}` : "/queue");
 }
 
@@ -88,7 +88,7 @@ export async function findSamples(db: Db): Promise<string | null> {
 /** Every way to go on as somebody else on a desk comes through here. */
 async function noteSwitch(session: Session, to: string) {
   const person = session.people.find((p) => p.id === to);
-  if (person && person.id !== session.person.id) await noteLook(session, "acted_as", null, `Went on as ${nameInLog(person)}.`);
+  if (person && person.id !== session.person.id) await noteLook(session, "acted_as", null, `Switched to ${nameInLog(person)}.`);
 }
 
 export async function rememberWorkspace(id: string, person = "nora") {

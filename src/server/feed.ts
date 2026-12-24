@@ -78,7 +78,7 @@ export async function writeChanges(tx: Db, ws: string, now: Date, news: { entry:
       actor: "system",
       action: "told",
       caseId,
-      summary: `${news.length === 1 ? "One change" : `${news.length} changes`} for the directory${news.some((n) => n.claims) ? " and claims" : ""}: ${names.slice(0, 10).join(", ")}${names.length > 10 ? ` and ${names.length - 10} more` : ""}.`,
+      summary: `${news.length === 1 ? "One change" : `${news.length} changes`} for the directory${news.some((n) => n.claims) ? " and the claims system" : ""}: ${names.slice(0, 10).join(", ")}${names.length > 10 ? ` and ${names.length - 10} more` : ""}.`,
       detail: { changes: news.map(({ entry: { npi, place, status, since, listed } }) => ({ npi, place: place.id, status, since, listed })) },
     }),
   ]);
@@ -105,12 +105,12 @@ export async function sendChanges(db: Db, ws: string): Promise<number> {
       const reply = await receive(db, ws, { id, version: seq, npi, name, place: { id: placeId, name: placeName, street, city, state, zip }, status, since });
       if (reply.taken) taken += 1;
       await note(db, ws, id, reply.taken ? { claims: "taken", receipt: reply.receipt } : { claims: "refused", answer: reply.says });
-      if (!reply.taken) await tellCoordinators(db, ws, caseId, `${id} refused`, `Claims refused ${name} at ${placeName}. ${reply.says}`);
+      if (!reply.taken) await tellCoordinators(db, ws, caseId, `${id} refused`, `The claims system rejected ${name} at ${placeName}. ${reply.says}`);
     } catch (error) {
       if (!(error instanceof ClaimsDown)) console.error("A message to claims did not go through.", error);
       down = true;
-      await note(db, ws, id, { claims: "waiting", answer: "No answer." });
-      if (tries === FEED.tellAfter) await tellCoordinators(db, ws, caseId, `${id} waits`, `Claims has not answered ${tries} times. It does not know the news about ${name} at ${placeName} yet.`);
+      await note(db, ws, id, { claims: "waiting", answer: "No response." });
+      if (tries === FEED.tellAfter) await tellCoordinators(db, ws, caseId, `${id} waits`, `The claims system has not responded after ${tries} attempts. It does not have the latest change for ${name} at ${placeName} yet.`);
     }
   }
   return taken;

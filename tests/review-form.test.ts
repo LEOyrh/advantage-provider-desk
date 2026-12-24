@@ -72,17 +72,17 @@ describe("the form of the full review", () => {
     await show();
     expect(document.body.textContent).toContain("Grace Lindqvist");
     expect(alerts()).toEqual([]);
-    expect(toGo()).toBe("8 answers to go before you can send it.");
+    expect(toGo()).toBe("8 answers left before you can send it.");
   });
 
   it("counts down, and says when everything is answered", async () => {
     await show();
     await choose({ stillRight: "yes" });
-    expect(toGo()).toBe("7 answers to go before you can send it.");
+    expect(toGo()).toBe("7 answers left before you can send it.");
     await choose({ ...ALL_NO, discipline: "yes" });
-    expect(toGo()).toBe("1 answer to go before you can send it.");
+    expect(toGo()).toBe("1 answer left before you can send it.");
     await write("disciplineNote", "A fine in Texas in 2021.");
-    expect(toGo()).toBe("Everything is answered.");
+    expect(toGo()).toBe("All questions are answered.");
   });
 
   it("does not send anything while an answer is missing, and goes to the first one", async () => {
@@ -98,24 +98,24 @@ describe("the form of the full review", () => {
   it("asks what has changed only when something has, and looks at it when they leave the box", async () => {
     await show();
     await choose({ stillRight: "no", ...ALL_NO });
-    expect(toGo()).toBe("1 answer to go before you can send it.");
+    expect(toGo()).toBe("1 answer left before you can send it.");
     await write("changed", "My number is 123-45-6789 now.");
     expect(alerts()).toEqual([]);
     await leave("changed");
     expect(alerts()).toEqual([expect.stringContaining("Social Security")]);
     // What they wrote before they changed their mind does not hold them up.
     await choose({ stillRight: "yes" });
-    expect(toGo()).toBe("Everything is answered.");
+    expect(toGo()).toBe("All questions are answered.");
   });
 
   it("sends every box once it is all there, and shows what the server says about it", async () => {
-    server.says = { ok: false, error: "What we have about you changed after this page was opened. Read it again." };
+    server.says = { ok: false, error: "Your information changed after this page was opened. Please review it again." };
     await show();
     await choose({ stillRight: "yes", ...ALL_NO });
     await sign("grace lindqvist");
     await send();
     expect(server.sent.map((form) => Object.fromEntries(form))).toMatchObject([{ button: "review", caseId: "lindqvist-review", shown: "the mark", stillRight: "yes", ...ALL_NO, typedName: "grace lindqvist", agreed: "yes" }]);
-    expect(document.body.textContent).toContain("Read it again.");
+    expect(document.body.textContent).toContain("Please review it again.");
   });
 
   it("asks for the password on somebody's own desk", async () => {
@@ -129,7 +129,7 @@ describe("the form of the full review", () => {
 
   it("goes by the name of the officer they typed, for an organization", async () => {
     await show({ known: ASHGROVE, signer: "Ashgrove Home Health" });
-    expect(toGo()).toBe("5 answers to go before you can send it.");
+    expect(toGo()).toBe("5 answers left before you can send it.");
     await choose({ stillRight: "yes", agencyAction: "no", barred: "no" });
     await write("officer", "Marian Oakes");
     await write("officerTitle", "Administrator");
@@ -149,32 +149,32 @@ describe("the form of the full review", () => {
     await write("changed", "Prairie Lantern sold its share in May.");
     await write("officer", "Delia Farrow");
     await write("officerTitle", "Owner");
-    expect(toGo()).toBe("Everything is answered.");
+    expect(toGo()).toBe("All questions are answered.");
     await write("owns2", "");
     await leave("owns1");
-    expect(toGo()).toBe("1 answer to go before you can send it.");
+    expect(toGo()).toBe("1 answer left before you can send it.");
     await write("owns2", "none");
     await leave("owns2");
-    expect(alerts()).toEqual(["Write the share as a number, and 0 for somebody who has sold theirs."]);
+    expect(alerts()).toEqual(["Write the share as a number. Use 0 for an owner who has sold their share."]);
     await write("owns2", "0");
     // Half of a new owner is not one.
     await write("newOwner1", "Anders Quist");
     await leave("newOwner1");
-    expect(toGo()).toBe("1 answer to go before you can send it.");
+    expect(toGo()).toBe("1 answer left before you can send it.");
     await write("newShare1", "40");
     expect(alerts()).toEqual([]);
-    expect(toGo()).toBe("Everything is answered.");
+    expect(toGo()).toBe("All questions are answered.");
     await write("newOwner1", "delia farrow");
     expect(alerts()).toEqual(["delia farrow is on the list already."]);
     // What they typed there does not hold them up once they say that nothing has changed.
     await choose({ stillRight: "yes" });
-    expect(toGo()).toBe("Everything is answered.");
+    expect(toGo()).toBe("All questions are answered.");
   });
 
   it("goes to the other button for somebody who applies again, with what they signed before to read", async () => {
     await show({ again: true, before: "Read what you signed on Dec 28, 2026" });
     expect(document.body.textContent).toContain("Read what you signed on Dec 28, 2026");
-    expect(document.body.textContent).toContain("and everything you signed before?");
+    expect(document.body.textContent).toContain("including everything you signed before?");
     await choose({ stillRight: "yes", ...ALL_NO });
     await sign("Grace Lindqvist");
     await send();

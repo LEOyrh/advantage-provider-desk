@@ -13,14 +13,13 @@ export function Restricted({ caseId, lineId, allowed }: { caseId: string; lineId
   return (
     <div className="space-y-3">
       <p className="max-w-[62ch]">
-        By law this result is used for this review and nothing else. The applicant does not see it here, and it is never sent to an AI model. Each time someone
-        opens it, that goes in the log.
+        By law, this result can be used only for this review. It is not shown to the applicant or sent to an AI model. Each time someone opens it, the access is recorded in the log.
       </p>
       {answer ? (
         <>
           {answer.name && <p>About {answer.name}</p>}
           {actions.length === 0 ? (
-            <p className="font-semibold">{answer.found && answer.actions ? "No reports on file." : "The answer is not complete, so it says nothing either way."}</p>
+            <p className="font-semibold">{answer.found && answer.actions ? "No reports on file." : "The result is incomplete, so it cannot be used."}</p>
           ) : (
             <ul className="space-y-2">
               {actions.map((a) => (
@@ -40,7 +39,7 @@ export function Restricted({ caseId, lineId, allowed }: { caseId: string; lineId
           </button>
         </form>
       ) : (
-        <p className="font-semibold">Your role can see who opened this in the log, but not what it says.</p>
+        <p className="font-semibold">Your role can see in the log who opened this, but cannot view the result.</p>
       )}
       {state?.result.ok === false && <p className="font-semibold text-flag">{state.result.error}</p>}
     </div>

@@ -84,7 +84,7 @@ export const chooseApplicant = (db: Db, accountId: string, applicant: Applicant,
 /** The two steps that ask for a number, and whose it has to be. */
 const NUMBER = {
   npi: { field: "npi", ask: askRegistry, notTheirs: "This number belongs to an organization. Use your own." },
-  number: { field: "orgNpi", ask: askRegistryForOrganization, notTheirs: "This number belongs to a person. An organization has one of its own." },
+  number: { field: "orgNpi", ask: askRegistryForOrganization, notTheirs: "This number belongs to a person. Enter the organization's own number." },
 } as const;
 const asksNumber = (step: StepId): step is keyof typeof NUMBER => Object.hasOwn(NUMBER, step);
 
@@ -193,10 +193,10 @@ export async function startInvited(db: Db, accountId: string, code: string | und
   const today = dayIn(now);
   const no = (error: string) => ({ ok: false as const, error });
   const letter = await findByCode(db, code);
-  if (!code || !letter) return no("This link does not work any more. Ask the person who sent it for a new one.");
+  if (!code || !letter) return no("This link is no longer valid. Ask the person who sent it for a new one.");
   if (await alreadySent(db, accountId, letter.npi)) return no(ALREADY_SENT);
   const { npi } = (await loadDraft(db, accountId)).answers;
-  if (npi !== "" && npi !== letter.npi) return no(`You have started an application with another NPI number, ${npi}. Send that one first, or change its number to the one on your invitation.`);
+  if (npi !== "" && npi !== letter.npi) return no(`You already started an application with a different NPI number, ${npi}. Finish that one first, or change its number to the one on your invitation.`);
   if (!(await takeUp(db, code, accountId, today))) return no("Someone else has used this invitation. Ask the person who sent it for a new link.");
   await chooseApplicant(db, accountId, "person", now);
   const saved = await saveStep(db, accountId, "npi", { npi: letter.npi }, now);
@@ -228,13 +228,13 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
   const today = dayIn(now);
   const typedName = oneLine(input.typedName);
   const refused = (draft: Draft): string | null => {
-    if (!draft.started) return "There is nothing here to sign. You may have sent it already.";
+    if (!draft.started) return "There is nothing to sign here. You may have already sent it.";
     const open = openStep(draft.answers, today);
     if (open) return `One question is still open: ${STEPS.find((s) => s.id === open)!.title}.`;
-    if (shownMark(draft.answers) !== input.shown) return "Your answers changed after this page was opened. Look them over again.";
-    if (!input.agreed) return "Tick the box first. It says that you agree to sign here.";
+    if (shownMark(draft.answers) !== input.shown) return "Your answers changed after this page was opened. Please review them again.";
+    if (!input.agreed) return "Check the box to agree to sign electronically.";
     const { signer } = aboutWhom(draft.answers);
-    if (!sameName(typedName, signer)) return `Type your name as it is on the application: ${signer}.`;
+    if (!sameName(typedName, signer)) return `Type your name as it appears on the application: ${signer}.`;
     return null;
   };
   const before = refused(await loadDraft(desk.db, account.id));
@@ -323,7 +323,7 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   if (registry?.npi === npi) {
     const check = { id: randomUUID(), requirementId: organization ? "facility_identity" : "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
     await insert(tx, "source_check", [rows.checkRow(ws, key, check)]);
-    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Asked the NPI registry about this number on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "No answer." : "It answered."}`, detail: { check: check.id } });
+    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "It did not respond." : "It returned a result."}`, detail: { check: check.id } });
   }
   await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
   await tellNews(tx, ws, key, null, now);

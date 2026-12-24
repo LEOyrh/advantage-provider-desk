@@ -1,16 +1,16 @@
-# What it costs to run
+# Running costs
 
-Counts and prices on this page were looked up from December 21 to 23, 2026, and each has its source. What a page costs was measured. The number of pages per document is an estimate, and says so.
+The counts and prices on this page were looked up from December 21 to 23, 2026, and each has its source. The cost of a page was measured. The number of pages per document is an estimate, and is marked as one.
 
-## The short answer
+## Summary
 
-If every clinician and facility enrolled in Medicare from Oklahoma joined in the same year, a model would get about 700,000 pages, and read some of them twice.
+If every clinician and facility enrolled in Medicare from Oklahoma joined in the same year, a model would receive about 700,000 pages and read some of them twice.
 
 - **With Claude Haiku 5.5, that costs about $790 in the first year and $390 a year after that.**
-- **With Claude Sonnet 5.6, a stronger model, it is about $16,000 and then $7,800.** This is the number to put in a budget until Haiku has been tested on a few hundred of the plan's own papers.
+- **With Claude Sonnet 5.6, a stronger model, it is about $16,000 and then $7,800.** Use this number in a budget until Haiku has been tested on a few hundred of the plan's own documents.
 - A network of 2,500 clinicians and 150 facilities costs about $82 in the first year with Haiku, and $1,600 with Sonnet.
 
-Reading is not the expensive part. Watching the same clinicians in the National Practitioner Data Bank costs about $60,000 a year, and the time of the people who review the files probably costs more than either.
+Reading is a small part of the total cost. Monitoring the same clinicians in the National Practitioner Data Bank costs about $60,000 a year, and the time of the people who review the files probably costs more than either.
 
 ## How many providers
 
@@ -20,28 +20,28 @@ Reading is not the expensive part. Watching the same clinicians in the National 
 | Clinicians enrolled in Medicare from Oklahoma | 24,114 | [CMS's quarterly list](https://data.cms.gov/provider-characteristics/medicare-provider-supplier-enrollment/medicare-fee-for-service-public-provider-enrollment), October 2026 |
 | Facilities a plan has to review | 1,298 | The same list: hospitals, nursing homes, home health, hospices, clinics for rural and underserved areas, dialysis, surgery centers, laboratories, therapy and x-ray |
 
-**The ceiling is the second and third row together.** The first row includes students, technicians and nurses whom a plan does not review one by one.
+**The upper limit is the second and third row together.** The first row includes students, technicians and nurses whom a plan does not review one by one.
 
-Medicare enrollment is a stand-in, not a rule. Today a Medicare Advantage plan may contract with someone who is not enrolled. In November 2026 CMS [proposed to require it](https://www.cms.gov/newsroom/fact-sheets/comprehensive-regulations-uncover-suspicious-healthcare-crush-proposed-rule-cms-6098-p).
+Medicare enrollment is only an approximation here, because it is not a requirement. Today a Medicare Advantage plan may contract with someone who is not enrolled. In November 2026 CMS [proposed to require it](https://www.cms.gov/newsroom/fact-sheets/comprehensive-regulations-uncover-suspicious-healthcare-crush-proposed-rule-cms-6098-p).
 
 Two groups are not in the count: clinicians across the state line who treat Oklahomans, and medical groups. A group signs the contract, but each clinician in it has their own file.
 
-Anyone can count the last two rows again with `npm run count`.
+You can count the last two rows again with `npm run count`.
 
-## What each one sends
+## Documents per provider
 
 | Who | Documents | Pages | Which |
 |---|---|---|---|
-| A clinician joins | 9 | 27 | Application, CV, license, state and federal drug registration, malpractice cover, training or board certificate, supervision agreement, emergency care card |
-| A clinician, every year | 3 | 4 | License, state drug registration, malpractice cover |
+| A clinician joins | 9 | 27 | Application, CV, license, state and federal drug registration, malpractice coverage, training or board certificate, supervision agreement, emergency care card |
+| A clinician, every year | 3 | 4 | License, state drug registration, malpractice coverage |
 | A facility joins | 8 | 43 | Application, liability insurance, licenses and permits, accreditation or survey report, ownership form |
 | A facility, every year | 5 | 6 | Insurance, licenses and permits |
 
-The list comes from [Oklahoma's own application form](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), section 12, and from the checklist one Oklahoma plan publishes for [clinicians](https://oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/Credentialing%20Application%20Checklist_R.pdf) and [facilities](https://www.oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/OK%20Credentialing%20Checklist.pdf). The application form has 13 pages. The other page counts are my estimates, on the high side: most clinicians have no supervision agreement, and many facilities send a one-page accreditation letter instead of a survey report.
+The list comes from [Oklahoma's own application form](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), section 12, and from the checklist one Oklahoma plan publishes for [clinicians](https://oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/Credentialing%20Application%20Checklist_R.pdf) and [facilities](https://www.oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/OK%20Credentialing%20Checklist.pdf). The application form has 13 pages. The other page counts are my estimates, on the high side, because most clinicians have no supervision agreement, and many facilities send a one-page accreditation letter instead of a survey report.
 
-**Two papers never go to the model:** the W-9 and the photo ID. A person looks at those.
+**Two documents are not sent to the model:** the W-9 and the photo ID. A person looks at those.
 
-The application form asks for a Social Security number too. The [design](design.md#reading-real-documents) blacks it out before the page goes to the model, and will miss some on bad scans.
+The application form also asks for a Social Security number. The [design](design.md#reading-real-documents) blacks it out before the page goes to the model, and will miss some on bad scans.
 
 ## What a page costs
 
@@ -53,14 +53,14 @@ The application form asks for a Social Security number too. The [design](design.
 
 These are [Amazon Bedrock's prices](https://aws.amazon.com/bedrock/pricing/) with the 10% it adds to keep every page in the United States. [Google Cloud](https://cloud.google.com/model-garden/partner-models/pricing) charges the same.
 
-- **A page is 4,806 tokens.** Measured on Haiku with the blank state form, scanned at 200 dots an inch. [Anthropic's formula](https://platform.claude.com/docs/en/build-with-claude/vision) gives 4,784 for the image.
-- **The instructions are 2,000 tokens** for each document. Measured at 1,700 to 1,800.
+- **A page is 4,806 tokens.** This was measured on Haiku with the blank state form, scanned at 200 dots an inch. [Anthropic's formula](https://platform.claude.com/docs/en/build-with-claude/vision) gives 4,784 for the image.
+- **The instructions are 2,000 tokens** for each document. They were measured at 1,700 to 1,800.
 - **The answer is 600 tokens** a page. On our sample documents, a certificate took at most 310 and an application at most 950.
 - **One page in five is read twice**, because the first scan was unclear. This is a guess.
 
 Haiku costs five times as much when one request passes 100,000 tokens. The longest document here, a 20-page survey report, comes to 98,120 tokens, so anything longer has to be split.
 
-## The bill
+## Estimated reading cost
 
 | Who joins | Model | First year | Each later year | A month, later |
 |---|---|---|---|---|
@@ -76,34 +76,34 @@ Haiku costs five times as much when one request passes 100,000 tokens. The longe
 
 The example network is 2,500 clinicians and 150 facilities. It is not a real plan's number.
 
-In a later year, a third of the network comes back for its full review, because the rule is [at least every three years](https://www.ecfr.gov/current/title-42/section-422.204). Everyone also sends the papers that ran out.
+In a later year, a third of the network is due for recredentialing, because the rule is [at least every three years](https://www.ecfr.gov/current/title-42/section-422.204). Everyone also sends new copies of the documents that expired.
 
-**If this bill is ten times too low**, all of Oklahoma on Haiku still costs about $7,900 in the first year.
+**If this estimate is ten times too low**, all of Oklahoma on Haiku still costs about $7,900 in the first year.
 
 Reading text on the page with Google Document AI, instead of on our own server, adds [$1.50 for every 1,000 pages](https://cloud.google.com/document-ai/pricing). For all of Oklahoma that is about $1,300 in the first year. The [design](design.md#reading-real-documents) does not use it, because the page would go to Google before anything is blacked out.
 
-## What this estimate does not know
+## Unknowns in this estimate
 
-- **How well Haiku reads the papers a plan really gets.** On [six readable scans](../architecture/reading.md#what-two-readers-are-worth), handwriting included, it got 20 of 21 values. On a badly blurred one it got none. How many papers are that bad decides how much people have to read, and that is not known.
-- **How many documents arrive more than once.** People send the wrong page or an old copy.
-- **What else a plan might ask a model to do.** Today it only reads. Drafting letters or summaries would add to this.
+- **How well Haiku reads the documents a plan receives.** On [six readable scans](../architecture/reading.md#test-results-for-the-two-ai-models), including handwriting, it got 20 of 21 values. On a badly blurred one it got none. The amount of reading left for people depends on how many documents are that bad, and that number is not known.
+- **How many documents are sent more than once.** People send the wrong page or an old copy.
+- **What else a plan might ask a model to do.** Today it only reads. Drafting letters or summaries would add to the cost.
 
 ## A second AI that checks the first
 
-**About $950 more in the first year for all of Oklahoma, if it read every page.** It cost $0.0014 for each of our [seven scans](../architecture/reading.md#what-two-readers-are-worth), and the first AI $0.0005. In the prototype it is asked only about what the text reader cannot find, so the real number is lower.
+**A second model would cost about $950 more in the first year for all of Oklahoma, if it read every page.** It cost $0.0014 for each of our [seven scans](../architecture/reading.md#test-results-for-the-two-ai-models), and the first model cost $0.0005. In the prototype the second model is used only for what the text reader cannot find, so the real number is lower.
 
 | | A million tokens, in and out | Our seven pages |
 |---|---|---|
 | Claude Haiku 5.5, first | $0.10 and $0.50 | $0.0034 |
 | [Nemotron 3.5 Super VL](https://ai-gateway.vercel.sh/v1/models/nvidia/nemotron-3.5-super-vl/endpoints), second | $0.20 and $0.50 | $0.0095 |
 
-Nemotron costs more because it thinks out loud first, and that is billed. An open model is not the cheap choice here. It is the independent one.
+Nemotron costs more because it writes out its reasoning first, and those tokens are billed. We use this open model because it is independent of the first one, even though it is more expensive.
 
-Turning a page into numbers, so that [notes from people](../architecture/learning.md) can be found again, costs [$0.01 for a million tokens](https://ai-gateway.vercel.sh/v1/models). That is a few millionths of a dollar for each page.
+[Notes from people](../architecture/learning.md) are found again by turning each page into numbers. This costs [$0.01 for a million tokens](https://ai-gateway.vercel.sh/v1/models), which is a few millionths of a dollar for each page.
 
-These are prices without a health data agreement. [Who signs one](#who-signs-a-health-data-agreement).
+These are prices without a health data agreement. See [who signs one](#who-signs-a-health-data-agreement).
 
-## The rest of the bill
+## Other costs
 
 | | Pilot | With health data agreements |
 |---|---|---|
@@ -115,7 +115,7 @@ These are prices without a health data agreement. [Who signs one](#who-signs-a-h
 
 For all of Oklahoma, the Data Bank is about $60,000 a year. Vercel's free plan is for non-commercial use only, so a pilot needs Pro.
 
-**The largest cost is probably people's time, and the reading is meant to save some of it.** I found no figure for hours per file that did not come from a company selling software, so this page does not use one. Here is how to work it out: ten minutes saved on each file, once for every clinician in Oklahoma, is 4,019 hours. That is about two people working for a year.
+**The largest cost is probably people's time, and AI reading is meant to save some of it.** I found no figure for hours per file that did not come from a company selling software, so this page does not use one. As an example of the calculation, saving ten minutes on each file, once for every clinician in Oklahoma, is 4,019 hours. That is about two people working for a year.
 
 ## Choosing a provider
 
@@ -129,38 +129,38 @@ For all of Oklahoma, the Data Bank is about $60,000 a year. Vercel's free plan i
 
 These are the vendors' own prices, before the 10% for staying in the United States. Models count a page differently, and only Haiku was measured here.
 
-**Choice: Claude Haiku 5.5.** Even for the whole state, the cheapest option would save a few hundred dollars a year. What differs is who receives the documents and what they will sign.
+**Choice: Claude Haiku 5.5.** Even for the whole state, the cheapest option would save a few hundred dollars a year. The important differences are who receives the documents and what agreements they will sign.
 
-- **OpenRouter and OpenCode** pass each document to a second company. Two parties hold it instead of one. No health data agreement was found for either.
+- **OpenRouter and OpenCode** pass each document to a second company, so two parties hold it instead of one. No health data agreement was found for either.
 - **Gemini's API** keeps requests for 55 days to watch for abuse, and is not on Google's list for health data agreements.
 - **Anthropic** does not train on API data by default, and by default does not keep it unless a request is flagged for abuse. It signs a health data agreement, which its sales team has to switch on. That agreement leaves out batch jobs and stored files, so the design uses neither.
 
 ## Where the model runs
 
-**An API key is for the demo. A plan would run the same model inside its own cloud account.**
+**The demo uses an API key. A plan would run the same model inside its own cloud account.**
 
 | | Demo | Long term |
 |---|---|---|
 | The model runs in | Anthropic's API | The plan's own AWS account, on Amazon Bedrock |
-| The app gets in with | A key that has a spending limit | [Its own AWS role](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#authentication). There is no key to leak or replace |
+| The app gets access with | A key that has a spending limit | [Its own AWS role](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#authentication). There is no key to leak or replace |
 | The bill comes from | Anthropic | Amazon, with the plan's other services |
-| Pages are processed in | Not limited. Every document is made up | The United States only, for [10% more](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#regions) |
+| Pages are processed in | Not limited. Every document is fictional | The United States only, for [10% more](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#regions) |
 | It may read | Sample documents | Real ones, once the agreements are signed |
 
-Amazon Bedrock is the first choice because of [its health data agreement](#who-signs-a-health-data-agreement), and because it has a second AI from another company under the same contract. Google and Microsoft offer Claude in their clouds too. A plan that has an agreement with one of them already should ask there first.
+Amazon Bedrock is the first choice because of [its health data agreement](#who-signs-a-health-data-agreement), and because it has a second AI model from another company under the same contract. Google and Microsoft also offer Claude in their clouds. A plan that already has an agreement with one of them should ask there first.
 
-Four things to know before choosing it:
+There are four things to know before choosing it:
 
 - **The agreement covers Amazon's part.** The plan signs it, uses only services on the list, and [sets up access, encryption and logs itself](https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html). No vendor makes a system compliant.
 - **Anthropic does not get the pages.** Amazon says that [no company whose model it runs does](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html).
-- **The model matters.** Amazon keeps what goes to a few of the most capable Claude models, Opus 5.6 among them, [for up to 30 days, and may look at it](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html#data-retention-what-is-retained). Haiku 5.5 and Sonnet 5.6 are not on that list.
-- **The second AI would be another one.** The Nemotron of this demo is not on Bedrock. [What would take its place](#who-signs-a-health-data-agreement).
+- **Data retention depends on the model.** Amazon keeps what goes to a few of the most capable Claude models, Opus 5.6 among them, [for up to 30 days, and may look at it](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html#data-retention-what-is-retained). Haiku 5.5 and Sonnet 5.6 are not on that list.
+- **The second model would be a different one.** The Nemotron model used in this demo is not on Bedrock. See [what would replace it](#who-signs-a-health-data-agreement).
 
 If the model is switched off, people read the documents and everything else works as before.
 
 ## Who signs a health data agreement
 
-Two AIs from two companies do not have to mean two contracts. A cloud that offers both needs one. This is what each one says in public, read on December 22, 2026, and for Amazon and Google again on December 23. The plan should get it in writing.
+Using two AI models from two companies does not have to mean two contracts, because a cloud that offers both needs only one. The table shows what each vendor says in public, read on December 22, 2026, and for Amazon and Google again on December 23. The plan should get it in writing.
 
 | Who | Signs one | Covers the models here? |
 |---|---|---|
@@ -172,13 +172,15 @@ Two AIs from two companies do not have to mean two contracts. A cloud that offer
 | Vercel | [Yes, for $350 a month](https://vercel.com/kb/guide/hipaa-compliance-guide-vercel) | The AI gateway that the demo uses is not on its list |
 | OpenRouter, DeepInfra, Hugging Face | None found | |
 
-**For a real plan: Amazon Bedrock**, with Claude first and an open model such as [Qwen3-VL](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-vl-235b-a22b.md) second. One contract, one bill, and two companies' models. If the plan is on Google Cloud already, Claude and Gemini would do the same there, once Google confirms Claude in writing. Qwen3-VL was not tried through Bedrock. It costs $0.53 and $2.66 there for a million tokens in and out, and Bedrock cannot hold it to a fixed form of answer. Amazon promised to keep it only until September 23, 2026, so a newer one may have to take its place. It would have to read our pages as well as Nemotron does before it gets the job.
+**For a real plan, the choice is Amazon Bedrock**, with Claude first and an open model such as [Qwen3-VL](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-vl-235b-a22b.md) second. This gives the plan models from two companies with one contract and one bill. If the plan is already on Google Cloud, Claude and Gemini would do the same there, once Google confirms Claude in writing.
+
+Qwen3-VL was not tried through Bedrock. It costs $0.53 and $2.66 there for a million tokens in and out, and Bedrock cannot make it answer in a fixed format. Amazon promised to keep it only until September 23, 2026, so a newer model may have to replace it. Any replacement would have to read our pages as well as Nemotron does before we use it.
 
 ## Running our own model
 
 By my estimate, an open model of useful size needs a graphics card with 48 GB. The cheapest one found rents for **$431 a month** when always on, about $5,200 a year. Haiku would read for all of Oklahoma for $790 in its busiest year.
 
-It makes sense only if documents may not leave the plan's own systems.
+Running our own model makes sense only if documents may not leave the plan's own systems.
 
 ## Signing and accounts
 
@@ -187,16 +189,18 @@ It makes sense only if documents may not leave the plan's own systems.
 | Signatures | DocuSign's API is $50 a month for 40 envelopes | Free. [What it records](design.md#signing) |
 | Accounts | Clerk is $25 a month with passkeys, more with a health data agreement | Free, with Better Auth |
 
-## Keeping a public demo from running up a bill
+## Spending limits for the public demo
 
-A page that spends money on every visit needs limits before it has a button.
+Each AI reading in the public demo costs money, so the number of readings is limited.
 
 | Limit | AI calls | About |
 |---|---|---|
-| One desk, ever | 60 | $0.06 |
+| One workspace, ever | 60 | $0.06 |
 | One address in a day | 150 | $0.14 |
 | Everyone in a day | 1,200 | $1.10 |
 
-A page takes one call or two. The cost is what our seven pages cost on average, with half of the calls to each AI. If every answer were as long as we allow, the last row would be about $4.50.
+A page takes one call or two. The cost is what our seven pages cost on average, with half of the calls to each model. If every answer were as long as we allow, the last row would be about $4.50.
 
-Each call is counted before it is made, and not made if the counter cannot be reached. A day for one address starts at midnight UTC. For everyone together it is the last 24 hours. Starting over does not reset these two. Above a limit, the page shows a recorded answer and says so. Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second stop. The second AI runs on [a free monthly credit](https://vercel.com/docs/ai-gateway/pricing) of $5, and stops when that is used up. Visitors may only use the sample pages, so nobody uploads a real license to a demo.
+Each call is counted before it is made, and is not made if the counter cannot be reached. A day for one address starts at midnight UTC, and for everyone together it is the last 24 hours. Resetting the demo does not reset these two limits. Above a limit, the page shows a recorded answer and says so.
+
+Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second safeguard. The second model runs on [a free monthly credit](https://vercel.com/docs/ai-gateway/pricing) of $5, and stops when that is used up. Visitors may only use the sample pages, so they cannot upload a real license to the demo.

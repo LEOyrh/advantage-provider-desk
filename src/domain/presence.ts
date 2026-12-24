@@ -60,8 +60,8 @@ export function presenceAt({ today, own, reviews, reach, lines, hosts }: AtPlace
     const { name, closed } = hosts.get(l.organizationId)!;
     const known = closed.filter((c) => l.addedOn === null || l.addedOn <= c.heardOn);
     return [
-      ...known.flatMap((c) => shared(c, { from: l.startedOn, to: l.endedOn }).map(({ from }) => ({ on: from, heardOn: c.heardOn, isClosed: true, why: `${name} has no place in the network any more.` }))),
-      ...(l.endedWhy === "left" ? [{ on: l.endedOn!, heardOn: l.endedOn!, isClosed: false, why: `${name} says they left on ${longDate(l.endedOn!)}.` }] : []),
+      ...known.flatMap((c) => shared(c, { from: l.startedOn, to: l.endedOn }).map(({ from }) => ({ on: from, heardOn: c.heardOn, isClosed: true, why: `${name} is no longer in the network.` }))),
+      ...(l.endedWhy === "left" ? [{ on: l.endedOn!, heardOn: l.endedOn!, isClosed: false, why: `${name} reports that they left on ${longDate(l.endedOn!)}.` }] : []),
     ];
   });
   // After that somebody says that they were there all along, or from a day that claims has heard to be unpaid. They are back
@@ -113,7 +113,7 @@ export function presenceAt({ today, own, reviews, reach, lines, hosts }: AtPlace
   }
   if (all.length > 0) {
     const last = all.reduce((a, b) => (a.to! > b.to! ? a : b));
-    return { goneOn: last.to!, why: ends.find((end) => end.on === last.to)?.why ?? `${hosts.get(last.line.organizationId)!.name} does not have them there any more.` };
+    return { goneOn: last.to!, why: ends.find((end) => end.on === last.to)?.why ?? `${hosts.get(last.line.organizationId)!.name} no longer lists them there.` };
   }
   // It had lost its place before their first day there counted.
   const [first] = ends.filter((end) => end.isClosed).sort((a, b) => a.on.localeCompare(b.on));

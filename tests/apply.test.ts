@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { STOPS } from "@/guide/stops";
 import { ORGANIZATION_STATEMENT, ORGANIZATION_STEPS, PERSON_STEPS, STATEMENT, STEPS, sampleAnswers, sampleOrganization, stepsFor, type StepId } from "@/domain/application";
 import { FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS } from "@/domain/form";
 import { dayIn } from "@/domain/dates";
@@ -95,10 +96,10 @@ describe("without an account", () => {
   it("shows what to expect, and how to start", async () => {
     const html = await page("");
     expect(html).toContain('href="/sign-up"');
-    expect(html).toContain("This is a prototype, not a real plan.");
+    expect(html).toContain("This is a prototype, not a real plan,");
     expect(html).toContain("Look around without an account");
-    expect(html).toContain(`A clinician has ${PERSON_STEPS.length} of them, and an organization ${ORGANIZATION_STEPS.length}.`);
-    expect(html).not.toContain("made-up doctor</button>");
+    expect(html).toContain(`A clinician has ${PERSON_STEPS.length} and an organization has ${ORGANIZATION_STEPS.length}.`);
+    expect(html).not.toContain("Use a sample doctor");
   });
   it.each(["check/", "sign/"] as const)("asks to sign in before %s", async (path) => await expect(page(path)).rejects.toThrow("went to /sign-in?note=ended"));
   it("asks to sign in before a question or a receipt", async () => {
@@ -119,6 +120,7 @@ describe("without an account", () => {
 });
 
 describe("filling it in", () => {
+  it("can start with a sample doctor", async () => expect(await page("")).toContain("Use a sample doctor"));
   it("puts a date together from its parts, and goes on to the next open question", async () => {
     await expect(save({ step: "npi", npi: "1990000300" })).rejects.toThrow("went to /apply/you");
     await expect(save({ step: "you", name: " Dana Whitfield ", birthDateMonth: "05", birthDateDay: "7", birthDateYear: "1984", profession: "MD", specialty: "Surgery" })).rejects.toThrow("went to /apply/place");
@@ -130,7 +132,7 @@ describe("filling it in", () => {
     [{ birthDateMonth: "05", birthDateDay: "7", birthDateYear: "84" }],
   ])("does not make up a date from %j", async (parts) => {
     expect(await save({ step: "you", name: "Dana Whitfield", profession: "MD", specialty: "Surgery", ...(parts as Record<string, string>) })).toEqual({
-      problems: [{ field: "birthDate", text: expect.stringMatching(/^(Enter your date of birth|That month does not have such a day)/) }],
+      problems: [{ field: "birthDate", text: expect.stringMatching(/^(Enter your date of birth|That date does not exist)/) }],
     });
   });
 
@@ -171,7 +173,7 @@ describe("filling it in", () => {
     await expect(addJob({ place: "A clinic", fromMonth: "05", fromYear: "2019", still: "on", toMonth: "01", toYear: "2020" })).rejects.toThrow("went to /apply/work");
     await expect(addJob({ place: "Another", fromMonth: "01", fromYear: "2016", toMonth: "04", toYear: "2019" })).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toEqual([{ from: "2019-05", to: "present", place: "A clinic" }, { from: "2016-01", to: "2019-04", place: "Another" }]);
-    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", part: "to", text: "Choose the month and write the year it ended, or say you still work there." }] });
+    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", part: "to", text: "Choose the month and enter the year it ended, or check the box that says you still work there." }] });
     await expect(actions.removeItem(form({ step: "work", item: "2016-01 to 2019-04 at Another" }))).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toHaveLength(1);
   });
@@ -271,10 +273,10 @@ describe("the questions on the screen", () => {
   });
 
   it.each<[string, object | null, string]>([
-    ["1990000300", null, "is not a number that anyone can have"],
-    ["1234567893", null, "We could not look this number up"],
-    ["1234567893", { npi: "1234567893", outcome: "down", answer: null }, "did not answer"],
-    ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: false } }, "has nobody with the number"],
+    ["1990000300", null, "is not a valid NPI number"],
+    ["1234567893", null, "We could not look up this number"],
+    ["1234567893", { npi: "1234567893", outcome: "down", answer: null }, "did not respond"],
+    ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: false } }, "has no provider with the number"],
     ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: true } }, "Is this you?"],
   ])("says what came of looking up %s: %j", async (npi, registry, words) => {
     await site.db.query("update credentialing.application_draft set registry = $2::text::jsonb, answers = answers || jsonb_build_object('npi', $3::text) where account_id = $1", [id, registry && JSON.stringify(registry), npi]);
@@ -283,7 +285,7 @@ describe("the questions on the screen", () => {
 
   it("shows nothing to sign while a question is open", async () => {
     await site.db.query("update credentialing.application_draft set answers = answers - 'drugs' where account_id = $1", [id]);
-    expect(await page("check/")).toContain("Something is still open: Illegal drugs.");
+    expect(await page("check/")).toContain("This part is not complete: Illegal drug use.");
     expect(await page("check/")).not.toContain('href="/apply/sign"');
     await expect(page("sign/")).rejects.toThrow("went to /apply/check");
     expect(await page("")).toContain("10 of 11 parts for Robin Ashby are done.");
@@ -306,7 +308,7 @@ describe("signing and after", () => {
     await asDoctor();
     const own = await page("sign/");
     expect(field(own)).not.toContain("value=");
-    expect(own).not.toContain("only looking around");
+    expect(own).not.toContain("guest accounts");
     const guest = site.visitor();
     await guest.tryOut();
     browser.visitor = guest;
@@ -314,14 +316,14 @@ describe("signing and after", () => {
     const html = await page("sign/");
     const password = trialPassword(SECRET, (await guest.who())!)!;
     expect(field(html)).toContain(`value="${password}"`);
-    expect(html).toContain("You are only looking around, so we filled this in.");
+    expect(html).toContain("This is filled in automatically for guest accounts.");
     const { answers: now } = await loadDraft(site.db, (await guest.who())!.id);
     await expect(actions.signApplication(null, form({ typedName: now.name, password, agreed: "yes", shown: shownMark(now) }))).rejects.toThrow("went to /apply/sent/application-");
   });
 
   it("says what is wrong and keeps the answers", async () => {
     await asDoctor();
-    expect(await actions.signApplication(null, await signForm({ agreed: "" }))).toMatchObject({ ok: false, error: expect.stringContaining("Tick the box") });
+    expect(await actions.signApplication(null, await signForm({ agreed: "" }))).toMatchObject({ ok: false, error: expect.stringContaining("Check the box") });
     expect(await actions.signApplication(null, await signForm({ shown: "x" }))).toMatchObject({ ok: false });
     expect(await loadSigned(site.db, id)).toEqual([]);
   });
@@ -340,7 +342,7 @@ describe("signing and after", () => {
     it("gives a receipt and a copy to keep", async () => {
       const html = await page("sent/[id]/", { id: caseId });
       expect(html).toContain("Signed by Robin Ashby");
-      expect(html).toContain("It is still exactly what you signed");
+      expect(html).toContain("It has not changed since you signed");
       const answer = await copy();
       expect(answer.headers.get("content-disposition")).toMatch(/^attachment; filename="application-\d{4}-\d\d-\d\d\.txt"$/);
       expect(answer.headers.get("cache-control")).toBe("private, no-store");
@@ -355,7 +357,7 @@ describe("signing and after", () => {
       expect(await findSession()).toMatchObject({ workspaceId, owned: true, person: { id: caseId, role: "applicant" } });
       await expect(actions.openFile(form({ application: caseId, as: "plan" }))).rejects.toThrow(`went to /cases/${caseId}`);
       expect(await findSession()).toMatchObject({ person: { id: "nora" } });
-      expect(await site.db.query("select person_id as who, what, summary from credentialing.access_event where workspace_id = $1", [workspaceId])).toEqual([{ who: caseId, what: "acted_as", summary: "Went on as Nora Pell." }]);
+      expect(await site.db.query("select person_id as who, what, summary from credentialing.access_event where workspace_id = $1", [workspaceId])).toEqual([{ who: caseId, what: "acted_as", summary: "Switched to Nora Pell." }]);
     });
 
     it("stays closed to everyone else, even with the right cookie", async () => {
@@ -377,7 +379,12 @@ describe("signing and after", () => {
       await expect(demo.startOver()).rejects.toThrow("went to /queue");
       expect(browser.cookies.get("desk_workspace")).toBe(workspaceId);
       expect(await loadSigned(site.db, id)).toHaveLength(1);
-      await expect(demo.openDemo()).rejects.toThrow("went to /queue");
+      // The tour is about the sample files. Here it goes nowhere and switches to nobody.
+      const before = browser.cookies.get("desk_person");
+      for (const [i] of STOPS.entries()) await expect(demo.showStop(i)).resolves.toBeUndefined();
+      for (const { id: someone } of (await findSession())!.people) await expect(demo.leaveTour(someone)).resolves.toBeUndefined();
+      expect(browser.cookies.get("desk_person")).toBe(before);
+      await expect(demo.openDemo()).rejects.toThrow("went to /overview");
       expect(browser.cookies.get("desk_workspace")).not.toBe(workspaceId);
       expect(await findSession()).toMatchObject({ owned: false });
     });
@@ -387,7 +394,7 @@ describe("signing and after", () => {
       browser.cookies.set("desk_person", caseId);
       const switches = async () => (await site.db.query("select seq from credentialing.access_event where what = 'acted_as'")).length;
       const before = await switches();
-      await expect(demo.openDemo()).rejects.toThrow("went to /queue");
+      await expect(demo.openDemo()).rejects.toThrow("went to /overview");
       expect(await findSession()).toMatchObject({ owned: false, person: { id: "nora" } });
       expect(await switches()).toBe(before);
     });
@@ -397,10 +404,10 @@ describe("signing and after", () => {
       const frame = async () => renderToStaticMarkup(await Layout({ children: null, params: Promise.resolve({}) }));
       browser.cookies.set("desk_workspace", workspaceId);
       expect(await frame()).toContain("Back to your application");
-      expect(await frame()).not.toContain("Start over with fresh files");
+      expect(await frame()).not.toContain("Reset the demo");
       expect(await frame()).not.toContain("made up");
       browser.cookies.set("desk_workspace", await createWorkspace(site.db, null));
-      expect(await frame()).toContain("Start over with fresh files");
+      expect(await frame()).toContain("Reset the demo");
       expect(await frame()).not.toContain("Back to your application");
     });
 
@@ -415,7 +422,7 @@ describe("signing and after", () => {
       expect(html).toContain("Please send a copy of your license.");
       expect(html).toContain("Send a good copy");
       expect(html).toContain("Filled in and signed on this site.");
-      expect(html).not.toMatch(/Send the sample document|Sample\. Made up/);
+      expect(html).not.toMatch(/Send the sample document|Sample document created/);
     });
   });
 });
@@ -439,7 +446,7 @@ describe("an organization", () => {
   it("is the other of two ways to start, and both keep what was typed", async () => {
     const start = await page("");
     expect(start).toContain("I am a doctor or a nurse practitioner");
-    expect(start).toContain("I sign for an organization");
+    expect(start).toContain("I am applying for an organization");
     await expect(actions.startAs(form({ as: "organization" }))).rejects.toThrow("went to /apply/number");
     await expect(save({ step: "number", orgNpi: "1990 000 359" })).rejects.toThrow("went to /apply/organization");
     await expect(actions.startAs(form({ as: "person" }))).rejects.toThrow("went to /apply/npi");
@@ -464,9 +471,9 @@ describe("an organization", () => {
     await expect(save({ step: "owners", add: "owner", ownerName: "Delia Farrow", ownerShare: "60 %" })).rejects.toThrow("went to /apply/owners");
     expect(await answers()).toMatchObject({ noOwners: "", owners: [{ name: "Delia Farrow", share: "60" }] });
     expect(await step("owners")).toContain("Delia Farrow, 60%");
-    expect(await save({ step: "owners", add: "owner", ownerName: "A cousin", ownerShare: "3" })).toEqual({ problems: [{ field: "owners", part: "ownerShare", text: "Leave out anyone with less than 5%." }] });
+    expect(await save({ step: "owners", add: "owner", ownerName: "A cousin", ownerShare: "3" })).toEqual({ problems: [{ field: "owners", part: "ownerShare", text: "Only list owners with 5% or more." }] });
     await expect(actions.removeItem(form({ step: "owners", item: "Delia Farrow, 60%" }))).rejects.toThrow("went to /apply/owners");
-    expect(await save({ step: "owners" })).toMatchObject({ problems: [{ field: "owners", text: expect.stringContaining("tick that nobody does") }] });
+    expect(await save({ step: "owners" })).toMatchObject({ problems: [{ field: "owners", text: expect.stringContaining("check the box that says nobody does") }] });
     await expect(save({ step: "sites", add: "site", siteName: "North clinic", siteCity: "Prague" })).rejects.toThrow("went to /apply/sites");
     await expect(actions.removeItem(form({ step: "sites", item: "North clinic, Prague, Oklahoma" }))).rejects.toThrow("went to /apply/sites");
     expect((await answers()).sites).toHaveLength(2);
@@ -480,7 +487,7 @@ describe("an organization", () => {
     expect(shown).not.toContain(STATEMENT.says);
     expect(shown).toContain(NOBODY_OWNS);
     const { orgName, officer } = sampleOrganization();
-    expect(await actions.signApplication(null, await signForm({ typedName: orgName }))).toMatchObject({ ok: false, error: `Type your name as it is on the application: ${officer}.` });
+    expect(await actions.signApplication(null, await signForm({ typedName: orgName }))).toMatchObject({ ok: false, error: `Type your name as it appears on the application: ${officer}.` });
     await expect(actions.signApplication(null, await signForm())).rejects.toThrow("went to /apply/sent/application-");
     const [{ caseId }] = await loadSigned(site.db, id);
     const receipt = await page("sent/[id]/", { id: caseId });

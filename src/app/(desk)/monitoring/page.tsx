@@ -12,7 +12,7 @@ import { isGroup } from "@/domain/policy";
 import { opensOn, waitsForSignature } from "@/domain/review";
 import { getStaffSession } from "@/server/session";
 
-export const metadata: Metadata = { title: "Monthly check" };
+export const metadata: Metadata = { title: "Monthly monitoring" };
 
 export default async function MonitoringPage() {
   const { db, workspaceId, person, people, now } = await getStaffSession();
@@ -31,17 +31,16 @@ export default async function MonitoringPage() {
 
   return (
     <>
-      <h1>Monthly check</h1>
+      <h1>Monthly monitoring</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        Approval is a moment, and things change after it. Every 30 days the system asks the exclusion lists, the Preclusion List and the licensing boards about
-        everyone in the network. Anything new opens a file for a person to look at. It also opens the full review of everybody whose last one runs out within six months.
+        A provider&rsquo;s status can change after approval. Every 30 days the app checks everyone in the network against the exclusion lists, the Preclusion List and the licensing boards. A new finding opens a file for staff to review. The app also opens recredentialing for providers whose current approval ends within six months.
       </p>
 
-      <section className="sheet mt-6 max-w-3xl p-6">
+      <section data-guide="monthly" className="sheet mt-6 max-w-3xl p-6">
         <p className="mb-4">
           Last run {longDate(latest.ranOn)}. The next one is due by <strong className={left < 0 ? "text-flag" : left <= 3 ? "text-wait" : ""}>{longDate(dueOn)}</strong>.
         </p>
-        {mayRun ? <ActionForm action={runMonthly} fields={{}} submit="Run it now" busy="Asking every source" /> : <p className="text-soft">A coordinator or compliance runs this.</p>}
+        {mayRun ? <ActionForm action={runMonthly} fields={{}} submit="Run now" busy="Checking all sources" /> : <p className="text-soft">A coordinator or compliance can run this.</p>}
       </section>
 
       {runs.map((run) => {
@@ -51,19 +50,19 @@ export default async function MonitoringPage() {
           <section key={run.id} className="mt-10 max-w-3xl">
             <h2>{longDate(run.ranOn)}</h2>
             <p className="text-soft">
-              {run.questions} questions about {run.providers} providers, started by {people.find((p) => p.id === run.ranBy)?.name}.
+              {run.questions} checks on {run.providers} providers, started by {people.find((p) => p.id === run.ranBy)?.name}.
             </p>
-            {found.length === 0 && <p className="mt-2">Nothing new.</p>}
+            {found.length === 0 && <p className="mt-2">No new findings.</p>}
             {begun.length > 0 && (
               <p className="mt-2">
-                Opened {begun.length === 1 ? "the full review" : "the full reviews"} of{" "}
+                Opened recredentialing for{" "}
                 {begun.map((r, i) => (
                   <Fragment key={r.providerId}>
                     {i > 0 && (i === begun.length - 1 ? " and " : ", ")}
                     <Link href={`/cases/${r.reviewId}`}>{name(r.providerId)}</Link>
                   </Fragment>
-                ))}
-                , and asked them to sign.
+                ))}{" "}
+                and requested signatures.
               </p>
             )}
             <ul className="mt-3 space-y-4">
@@ -74,7 +73,7 @@ export default async function MonitoringPage() {
                     <p key={hit}>{hit}</p>
                   ))}
                   {r.knownHits.map((hit) => (
-                    <p key={hit}>{hit} It is the same listing someone already compared and cleared, so nobody has to do it again.</p>
+                    <p key={hit}>{hit} This match was already compared and cleared, so it does not need another review.</p>
                   ))}
                   {r.caseId && <Link href={`/cases/${r.caseId}`}>Open the file</Link>}
                 </li>
@@ -85,8 +84,8 @@ export default async function MonitoringPage() {
       })}
 
       <section className="mt-12 max-w-3xl">
-        <h2>Full reviews coming up</h2>
-        <p className="text-soft">Federal rules ask for one at least every three years.</p>
+        <h2>Upcoming recredentialing</h2>
+        <p className="text-soft">Federal rules require it at least every three years.</p>
         <ul className="mt-3 border-t border-line">
           {reviews.map((m) => {
             const days = daysBetween(today, m.nextReviewOn!);
@@ -95,10 +94,10 @@ export default async function MonitoringPage() {
               <li key={m.providerId} className="grid gap-x-6 border-b border-line py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 <Link href={`/network/${m.providerId}`}>{name(m.providerId)}</Link>
                 {!now ? (
-                  <span className="text-soft">{isGroup(subjects.get(m.providerId)!) ? "A contract to look at. A group has no file here" : "The next monthly check opens it"}</span>
+                  <span className="text-soft">{isGroup(subjects.get(m.providerId)!) ? "Contract review. A medical group does not have a file here" : "Opens at the next monthly run"}</span>
                 ) : (
                   <Link href={`/cases/${now.file.record.id}`}>
-                    {now.file.record.reason !== "recredentialing" ? "Waits until another file is closed" : waitsForSignature(now.file, now.state) ? "Waits for their signature" : nextSteps(now.state)[0]}
+                    {now.file.record.reason !== "recredentialing" ? "Waiting for another file to close" : waitsForSignature(now.file, now.state) ? "Waiting for their signature" : nextSteps(now.state)[0]}
                   </Link>
                 )}
                 <span className={days < 0 ? "font-semibold text-flag" : ""}>
@@ -108,7 +107,7 @@ export default async function MonitoringPage() {
               </li>
             );
           })}
-          {reviews.length === 0 && <li className="border-b border-line py-2 text-soft">Nobody within the next six months.</li>}
+          {reviews.length === 0 && <li className="border-b border-line py-2 text-soft">None in the next six months.</li>}
         </ul>
       </section>
     </>

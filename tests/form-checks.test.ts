@@ -81,7 +81,7 @@ describe("a box", () => {
     await leave("name");
     expect(alerts()).toEqual([]);
     await press("Save and continue");
-    expect(alerts()).toEqual(["Write your full legal name.", "Enter your date of birth, with all four digits of the year.", "Choose your profession.", "Write your specialty."]);
+    expect(alerts()).toEqual(["Enter your full legal name.", "Enter your date of birth with a four-digit year.", "Choose your profession.", "Enter your specialty."]);
   });
 
   it("waits for the whole date", async () => {
@@ -91,7 +91,7 @@ describe("a box", () => {
     await type("birthDateDay", "30");
     await type("birthDateYear", "1984");
     await leave("birthDateYear");
-    expect(alerts()).toEqual(["That month does not have such a day."]);
+    expect(alerts()).toEqual(["That date does not exist. Check the day and month."]);
   });
 
   it("mentions a likely slip, and lets you go on", async () => {
@@ -130,7 +130,7 @@ describe("going on", () => {
     answer = { problems: [{ field: "npi", text: "You already sent an application with this NPI number." }] };
     await show(createElement(StepForm, { action, step: "npi", today: TODAY, ask: [{ name: "npi", label: "NPI number", value: "", kind: "digits", hint: "10 digits" }] }));
     await type("npi", "1990000300");
-    expect(document.body.textContent).toContain("nobody has this number");
+    expect(document.body.textContent).toContain("This is not a valid NPI number");
     await press("Save and continue");
     expect(sent).toHaveLength(1);
     expect(alerts()).toEqual(["You already sent an application with this NPI number."]);
@@ -159,7 +159,7 @@ describe("a job", () => {
     await work([]);
     for (const [name, value] of Object.entries({ place: "A clinic", fromMonth: "05", fromYear: "2021", toMonth: "04", toYear: "2019" })) await type(name, value);
     await leave("toYear");
-    expect(alerts()).toEqual(["It ends before it starts."]);
+    expect(alerts()).toEqual(["The end date is before the start date."]);
     await type("fromYear", "2012");
     await leave("fromYear");
     expect(alerts()).toEqual([]);
@@ -185,7 +185,7 @@ describe("an owner", () => {
     await list("owners");
     await add("Delia Farrow", "half");
     expect(sent).toEqual([]);
-    expect(document.querySelector("[data-field=ownerShare] [role=alert]")!.textContent).toBe("Write the share as a number, such as 35.");
+    expect(document.querySelector("[data-field=ownerShare] [role=alert]")!.textContent).toBe("Enter the share as a number, such as 35.");
     await add("Delia Farrow", "60%");
     expect([sent[0].get("ownerName"), sent[0].get("ownerShare")]).toEqual(["Delia Farrow", "60%"]);
   });
@@ -216,8 +216,8 @@ describe("going to another part", () => {
     await type("name", "Dana 123-45-6789");
     await goTo("npi");
     expect(sent).toEqual([]);
-    expect(document.body.textContent).toContain("What is marked above is not saved like this.");
-    await press("leave it out and go on");
+    expect(document.body.textContent).toContain("The answers marked above are not saved.");
+    await press("skip them and continue");
     expect(sent[0].get("to")).toBe("npi");
   });
 
@@ -283,14 +283,14 @@ describe("the signature", () => {
     await sign();
     await press("Sign and send");
     expect(signed).toEqual([]);
-    expect(alerts()).toEqual(["Tick this first. It says that you agree to sign here.", "Type your name.", "Type your password."]);
+    expect(alerts()).toEqual(["Check this box to agree to sign electronically.", "Type your name.", "Type your password."]);
     expect(document.activeElement).toBe(box("agreed"));
     await act(async () => box("agreed").click());
     await type("typedName", "Robin Ashton");
     await type("password", "a long password");
     await press("Sign and send");
     expect(signed).toEqual([]);
-    expect(alerts()).toEqual(["Your form says Robin Ashby. Type it like that."]);
+    expect(alerts()).toEqual(["Your form says Robin Ashby. Type your name the same way."]);
     await type("typedName", "robin ashby");
     await press("Sign and send");
     expect(signed).toHaveLength(1);
@@ -301,6 +301,6 @@ describe("the signature", () => {
     await type("typedName", "Robin");
     expect(alerts()).toEqual([]);
     await leave("typedName");
-    expect(alerts()).toEqual(["Your form says Robin Ashby. Type it like that."]);
+    expect(alerts()).toEqual(["Your form says Robin Ashby. Type your name the same way."]);
   });
 });

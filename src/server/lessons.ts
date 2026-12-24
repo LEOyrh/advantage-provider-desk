@@ -46,24 +46,24 @@ export async function loadLessons(db: Db, ws: string): Promise<Lesson[]> {
 }
 
 export const teachAI = (ctx: Context, readId: string, field: string, written: string): Promise<Result> =>
-  onDesk(ctx, "teach the AI", COORDINATOR, (change) =>
+  onDesk(ctx, "write a note for the AI", COORDINATOR, (change) =>
     change(async ({ tx, log }) => {
       const page = await newest(tx, ctx.workspaceId, readId);
       const value = page.values.find((v) => v.field === field);
-      must(value?.person?.value, "Settle this value first. Then the AI can learn from it.");
-      must(!value.first || !sameValue(value.first.value, value.person.value), "The AI read this one right, so there is nothing to learn.");
+      must(value?.person?.value, "Resolve this value first. Then you can write a note about it.");
+      must(!value.first || !sameValue(value.first.value, value.person.value), "The AI read this value correctly, so no note is needed.");
       const note = noSsn(written).replace(/ +/g, " ").trim();
       const answers = page.values.flatMap((v) => [v.first?.value, v.second?.value, v.person?.value]).filter((s) => typeof s === "string");
       const problem = wrongWith(note, answers);
       must(!problem, problem ?? "");
       const all = await loadLessons(tx, ctx.workspaceId);
-      must(!all.some((l) => l.scan === page.scan && l.field === field && !l.stoppedBy), "There is a note about this already. Stop using that one first.");
-      must(all.length < LESSON_LIMITS.perDesk, `A desk can have ${LESSON_LIMITS.perDesk} notes, and this one has them.`);
+      must(!all.some((l) => l.scan === page.scan && l.field === field && !l.stoppedBy), "There is already a note about this. Stop using that one first.");
+      must(all.length < LESSON_LIMITS.perDesk, `This workspace has reached its limit of ${LESSON_LIMITS.perDesk} notes.`);
       await insert(tx, "lesson", [
         { workspace_id: ctx.workspaceId, id: randomUUID(), read_id: readId, scan: page.scan, field, note, page_vector: pageVector(page.scan), written_by: ctx.person.id, written_at: ctx.now.toISOString() },
       ]);
-      await log("note_written", `Wrote a note for the AI about the ${label(field)}, learned on "${scanOf(page.scan)!.title}": "${note}"`);
-      return "Saved. Someone else has to approve it before the AI gets it.";
+      await log("note_written", `Wrote a note for the AI about the ${label(field)}, based on "${scanOf(page.scan)!.title}": "${note}"`);
+      return "Saved. A second person has to approve it before the AI can use it.";
     }),
   );
 
@@ -71,14 +71,14 @@ const step = (ctx: Context, id: string, what: "approved" | "stopped") =>
   onDesk(ctx, what === "approved" ? "approve a note for the AI" : "stop a note for the AI", COORDINATOR, (change) =>
     change(async ({ tx, log }) => {
       const lesson = (await loadLessons(tx, ctx.workspaceId)).find((l) => l.id === id);
-      must(lesson, "There is no such note.");
-      must(!lesson.stoppedBy, "This note is not used any more.");
+      must(lesson, "This note was not found.");
+      must(!lesson.stoppedBy, "This note is no longer in use.");
       if (what === "approved") {
         must(!lesson.approvedBy, "This note is approved already.");
         must(lesson.by.id !== ctx.person.id, "You wrote this note, so someone else has to approve it.");
       }
       await insert(tx, "lesson_step", [{ workspace_id: ctx.workspaceId, lesson_id: id, what, person_id: ctx.person.id, at: ctx.now.toISOString() }]);
-      await log(what === "approved" ? "note_approved" : "note_stopped", `${what === "approved" ? "Approved" : lesson.approvedBy ? "Stopped using" : "Turned down"} a note for the AI about the ${lesson.label}: "${lesson.note}"`);
+      await log(what === "approved" ? "note_approved" : "note_stopped", `${what === "approved" ? "Approved" : lesson.approvedBy ? "Stopped using" : "Rejected"} a note for the AI about the ${lesson.label}: "${lesson.note}"`);
       return "Saved.";
     }),
   );

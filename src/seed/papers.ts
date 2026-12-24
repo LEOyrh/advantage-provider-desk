@@ -182,7 +182,7 @@ This letter confirms that ${a.name} is an employee of ${a.employer}. The clinic 
 
 Director of Human Resources
 `;
-  return paper(common, "federal_tort_letter", "Letter on federal tort cover", body, {
+  return paper(common, "federal_tort_letter", "Letter on federal tort coverage", body, {
     covered_employer: a.employer,
     coverage_basis: "Federal Tort Claims Act",
   });

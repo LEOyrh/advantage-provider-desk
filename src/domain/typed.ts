@@ -65,11 +65,11 @@ export function problemsTyped(step: StepId, form: FormData, lists: Lists, today:
 export function caution(field: string, value: string): string | null {
   if (field === "npi" || field === "orgNpi") {
     const digits = value.replace(/[\s-]/g, "");
-    if (/^\d{10}$/.test(digits) && !couldBeReal(digits)) return "The last digit does not fit the others, so nobody has this number. If you copied it from somewhere, look for a typo. If you made it up to try this out, go on.";
+    if (/^\d{10}$/.test(digits) && !couldBeReal(digits)) return "This is not a valid NPI number, because its last digit does not match the others. Check it for a typo. If you made up a number to try the demo, you can continue.";
   }
   if (field === "name" || field === "officer") {
-    if (/\d/.test(value)) return "There is a digit in this name. Is that right?";
-    if (value.trim() && !/\s/.test(value.trim())) return "This is one word. Boards search by first and last name.";
+    if (/\d/.test(value)) return "This name has a digit in it. Please check that it is correct.";
+    if (value.trim() && !/\s/.test(value.trim())) return "This is only one word. Licensing boards search by first and last name.";
   }
   return null;
 }

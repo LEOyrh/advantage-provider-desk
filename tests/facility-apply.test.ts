@@ -90,7 +90,7 @@ describe("whoever signs for it", () => {
   it("signs with their own name, and not with that of the organization", async () => {
     const dana = await fill();
     for (const typedName of [WREN.orgName, "", "Somebody Else"]) {
-      expect(await dana.sign({ typedName }), typedName).toMatchObject({ ok: false, error: "Type your name as it is on the application: Marian Oakes." });
+      expect(await dana.sign({ typedName }), typedName).toMatchObject({ ok: false, error: "Type your name as it appears on the application: Marian Oakes." });
     }
     expect(await dana.sign({ typedName: "marian oakes" })).toMatchObject({ ok: true });
     expect(await dana.signed()).toMatchObject([{ about: WREN.orgName, organization: true, typedName: "marian oakes", statement: `${ORGANIZATION_STATEMENT.says} ${ORGANIZATION_STATEMENT.agrees}`, intact: true }]);
@@ -99,7 +99,7 @@ describe("whoever signs for it", () => {
   it("is refused while a part is open", async () => {
     const dana = await fill();
     await sql("update credentialing.application_draft set answers = answers - 'barred' where account_id = $1", [dana.id]);
-    expect(await dana.sign()).toMatchObject({ ok: false, error: "One question is still open: Convictions and bans." });
+    expect(await dana.sign()).toMatchObject({ ok: false, error: "One question is still open: Convictions and exclusions." });
   });
 
   it("is the applicant on the file, and in its log", async () => {

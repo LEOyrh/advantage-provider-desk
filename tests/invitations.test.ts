@@ -54,9 +54,9 @@ const answers = (...results: unknown[]) => () => Response.json({ result_count: r
 describe("who may", () => {
   it.each(PEOPLE.filter((p) => p.role !== "recruiter" && p.role !== "compliance"))("does not let a $role find, invite or follow anyone", async ({ id }) => {
     const [one] = await list();
-    no(await find("Reed", {}, id), "Your role cannot do this");
-    no(await invitations.invite(as(id), null), "Your role cannot do this");
-    no(await invitations.renew(as(id), one.id), "Your role cannot do this");
+    no(await find("Reed", {}, id), "Your role does not have permission to do this");
+    no(await invitations.invite(as(id), null), "Your role does not have permission to do this");
+    no(await invitations.renew(as(id), one.id), "Your role does not have permission to do this");
     expect(await invitations.loadInvitations(as(id))).toEqual([]);
     expect(here.asked).toEqual([]);
   });
@@ -105,7 +105,7 @@ describe("who may", () => {
     // A new command has to be added here, so nobody forgets to think about this role.
     expect(Object.keys(tries).sort()).toEqual(COMMANDS);
     const before = await loadAudit(here.site.db, ws);
-    for (const [name, attempt] of Object.entries(tries)) expect(await attempt(), name).toEqual({ ok: false, error: "Your role cannot do this." });
+    for (const [name, attempt] of Object.entries(tries)) expect(await attempt(), name).toEqual({ ok: false, error: "Your role does not have permission to do this." });
     expect(await loadAudit(here.site.db, ws)).toEqual(before);
   });
 });
@@ -173,12 +173,12 @@ describe("finding someone", () => {
   });
 
   it.each([
-    ["a wrong digit", "1234567890", () => person(), "is not an NPI number"],
+    ["a wrong digit", "1234567890", () => person(), "not a valid NPI number"],
     ["an organization", REAL, () => person({ enumeration_type: "NPI-2" }), "belongs to an organization"],
-    ["nobody", REAL, () => Response.json({ results: [] }), "has nobody with this number"],
-    ["a counselor", REAL, () => person({ basic: { first_name: "A", last_name: "B", credential: "LPC", status: "A" }, taxonomies: [{ code: "101YM0800X", desc: "Counselor", primary: true }] }), "The form for other professions is not built yet"],
+    ["nobody", REAL, () => Response.json({ results: [] }), "has no provider with this number"],
+    ["a counselor", REAL, () => person({ basic: { first_name: "A", last_name: "B", credential: "LPC", status: "A" }, taxonomies: [{ code: "101YM0800X", desc: "Counselor", primary: true }] }), "The form does not support other professions yet"],
     ["a closed number", REAL, () => person({ basic: { first_name: "A", last_name: "B", credential: "", status: "D" } }), "no longer active"],
-    ["a registry that is down", REAL, () => new Response("down", { status: 503 }), "did not answer"],
+    ["a registry that is down", REAL, () => new Response("down", { status: 503 }), "did not respond"],
   ])("says what is wrong with %s, and invites nobody", async (_, npi, reply, words) => {
     here.registry = reply;
     no(await find(npi), words);
@@ -207,9 +207,9 @@ describe("finding someone", () => {
   it("stops asking for a desk that has asked too often, for names and numbers alike", async () => {
     await sql("update credentialing.workspace set lookups = $2 where id = $1", [ws, LIMITS.lookups - 1]);
     expect(await find("reed")).toMatchObject({ ok: true });
-    no(await find("reed"), "the most it can");
-    no(await find(REAL), "the most it can");
-    no(await invitations.invite(as("tessa"), REAL), "the most it can");
+    no(await find("reed"), "limit of 60 registry lookups");
+    no(await find(REAL), "limit of 60 registry lookups");
+    no(await invitations.invite(as("tessa"), REAL), "limit of 60 registry lookups");
     expect(here.asked).toHaveLength(1);
   });
 });
@@ -234,7 +234,7 @@ describe("inviting", () => {
   it("invites nobody twice, not even at the same moment", async () => {
     const both = await Promise.all([invitations.invite(as("tessa"), REAL), invitations.invite(as("ruth"), REAL)]);
     expect(both.filter((r) => r.ok)).toHaveLength(1);
-    no(both.find((r) => !r.ok), "was invited before");
+    no(both.find((r) => !r.ok), "was already invited");
     expect(await log()).toHaveLength(1);
   });
 
@@ -247,7 +247,7 @@ describe("inviting", () => {
     const names = [];
     for (const doctor of SAMPLE_DOCTORS) names.push([(await invite()).name, doctor.name]);
     for (const [got, expected] of names) expect(got).toBe(expected);
-    no(await invitations.invite(as("tessa"), null), "all of our made-up doctors");
+    no(await invitations.invite(as("tessa"), null), "all of the sample doctors");
     expect(here.asked).toEqual([]);
   });
 
@@ -257,7 +257,7 @@ describe("inviting", () => {
        select $1::uuid, gen_random_uuid(), (1990001000 + n)::text, 'Someone', '', '', '', 'tessa', '2026-12-28', md5(($1::uuid)::text || n) || md5(n::text) from generate_series(1, $2::int) n`,
       [ws, MOST_INVITATIONS - INVITED.length],
     );
-    no(await invitations.invite(as("tessa"), REAL), "the most it can have");
+    no(await invitations.invite(as("tessa"), REAL), "limit of 40 invitations");
   });
 
   it("stops one desk from filling the log with new links", async () => {
@@ -265,8 +265,8 @@ describe("inviting", () => {
     await sql("insert into credentialing.audit_event (workspace_id, at, actor, action, summary) select $1::uuid, now(), 'tessa', 'invited', 'Again.' from generate_series(1, $2::int)", [ws, LIMITS.changes - lines - 1]);
     const { code } = await invite();
     const { id } = await named(SAMPLE_DOCTORS[0].name);
-    no(await invitations.renew(as("tessa"), id), "had 2000 changes");
-    no(await invitations.invite(as("tessa"), null), "had 2000 changes");
+    no(await invitations.renew(as("tessa"), id), "limit of 2000 changes");
+    no(await invitations.invite(as("tessa"), null), "limit of 2000 changes");
     expect(await invitations.findByCode(here.site.db, code)).not.toBeNull();
   });
 
@@ -277,15 +277,15 @@ describe("inviting", () => {
     expect(second).toMatchObject({ ok: true, name: first.name });
     expect(await invitations.findByCode(here.site.db, first.code)).toBeNull();
     expect(await invitations.findByCode(here.site.db, (second as { code: string }).code)).toMatchObject({ id });
-    expect((await log()).map((e) => e.summary)).toContain(`Made a new link for ${first.name}. The old one stopped working.`);
+    expect((await log()).map((e) => e.summary)).toContain(`Created a new link for ${first.name}. The old link no longer works.`);
   });
 
   it("has no new link for someone who has sent theirs, or for another desk", async () => {
     const other = await createWorkspace(here.site.db, null);
     const [going] = (await list()).filter((i) => !i.sentOn);
-    no(await invitations.renew(as("tessa", other), going.id), "does not need a link");
-    no(await invitations.renew(as("tessa"), (await named("Joel Marsh")).id), "does not need a link");
-    no(await invitations.renew(as("tessa"), "' or true --"), "does not need a link");
+    no(await invitations.renew(as("tessa", other), going.id), "no longer needs a link");
+    no(await invitations.renew(as("tessa"), (await named("Joel Marsh")).id), "no longer needs a link");
+    no(await invitations.renew(as("tessa"), "' or true --"), "no longer needs a link");
   });
 
   it.each([undefined, "", "short", "'".repeat(22), "x".repeat(22), "x".repeat(5000)])("finds nothing behind the code %j", async (code) => expect(await invitations.findByCode(here.site.db, code)).toBeNull());
@@ -331,7 +331,7 @@ describe("taking it up", () => {
   it("does not mix two applications", async () => {
     const [dana, { code }] = [await someone(), await invite()];
     await dana.save("npi", { npi: REAL });
-    no(await start(dana.id, code), "another NPI number, 1234567893");
+    no(await start(dana.id, code), "a different NPI number, 1234567893");
     expect(await named(ROBIN.name)).toMatchObject({ part: null, movedOn: null });
     expect(await dana.draft()).toMatchObject({ npi: REAL });
   });
@@ -398,7 +398,7 @@ describe("taking it up", () => {
   it("does nothing with a link that was replaced", async () => {
     const [robin, { code }] = [await someone(), await invite()];
     await invitations.renew(as("tessa"), (await named(ROBIN.name)).id);
-    no(await start(robin.id, code), "does not work any more");
+    no(await start(robin.id, code), "is no longer valid");
     expect(await robin.draft()).toMatchObject({ npi: "" });
   });
 

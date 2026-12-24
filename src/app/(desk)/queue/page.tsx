@@ -3,18 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
-import { cannotDecide } from "@/domain/decide";
 import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
-import { evaluate, peopleWhoWorkedOn, type Evaluation } from "@/domain/evaluate";
-import type { CaseFile, Person } from "@/domain/types";
+import { evaluate, type Evaluation } from "@/domain/evaluate";
+import { toDecide, type Item } from "@/domain/overview";
+import type { Person } from "@/domain/types";
+import { COLUMN_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Work queue" };
-
-interface Item {
-  file: CaseFile;
-  state: Evaluation;
-}
 
 export default async function QueuePage() {
   const { db, workspaceId, person, people, now } = await getStaffSession();
@@ -25,13 +21,13 @@ export default async function QueuePage() {
 
   const [heading, rest] = queueFor(person, items);
   const asked = items.filter((i) => i.state.lines.some((line) => line.escalation?.to === person.id) && !i.file.decision);
-  const sections: Section[] = asked.length > 0 ? [["Someone asked you", asked, ""], ...rest] : rest;
+  const sections: Section[] = asked.length > 0 ? [["Questions for you", asked, ""], ...rest] : rest;
   return (
     <>
       <h1>{heading}</h1>
       {sections.map(([title, list, empty], i) =>
         list.length > 0 || i === 0 ? (
-          <section key={title} className="mt-8">
+          <section key={title} data-guide={i === 0 ? "queue" : undefined} className="mt-8">
             <h2>{title}</h2>
             {list.length === 0 ? <p className="mt-2 text-soft">{empty}</p> : <Files items={list} people={people} />}
           </section>
@@ -47,25 +43,25 @@ type Section = [title: string, items: Item[], empty: string];
 function queueFor(person: Person, items: Item[]): [string, Section[]] {
   const at = (...stages: Evaluation["stage"][]) => items.filter((i) => stages.includes(i.state.stage));
   if (person.role === "medical_director" || person.role === "committee_chair") {
-    const mine = at("ready").filter((i) => cannotDecide(i.state, person, peopleWhoWorkedOn(i.file)) === null);
+    const mine = toDecide(person, items);
     return [
-      person.role === "committee_chair" ? "Files for the committee" : "Files to sign",
+      person.role === "committee_chair" ? "Files for the committee" : "Files to approve",
       [
-        ["Ready for you", mine, "Nothing is waiting for your signature. Files show up here once every line is done."],
-        ["Ready for someone else", at("ready").filter((i) => !mine.includes(i)), ""],
-        ["Still being worked", at("working", "with_applicant"), ""],
+        ["Ready for your decision", mine, "There are no files waiting for your decision. A file appears here when all of its items are complete."],
+        ["Ready for someone else to decide", at("ready").filter((i) => !mine.includes(i)), ""],
+        ["In progress", at("working", "with_applicant").filter((i) => !mine.includes(i)), ""],
         ["Decided", at("decided"), ""],
       ],
     ];
   }
   if (person.role === "compliance") {
-    return ["Every file", [["Open", at("working", "with_applicant", "ready"), "No open files."], ["Decided", at("decided"), ""]]];
+    return ["All files", [["Open", at("working", "with_applicant", "ready"), "No open files."], ["Decided", at("decided"), ""]]];
   }
   const working = at("working");
   return [
     "Work queue",
     [
-      ["Your files", working.filter((i) => i.file.record.assignedTo === person.id), "Nothing left to do on your files."],
+      ["Your files", working.filter((i) => i.file.record.assignedTo === person.id), "There is no open work on your files."],
       ["Other coordinators' files", working.filter((i) => i.file.record.assignedTo !== person.id), ""],
       ["Waiting for the applicant", at("with_applicant"), ""],
       ["Waiting for a decision", at("ready"), ""],
@@ -81,10 +77,18 @@ function Files({ items, people }: { items: Item[]; people: Person[] }) {
         <thead className="border-b border-line text-soft">
           <tr>
             <th className="w-[26%] px-4 py-2 font-normal">Provider</th>
-            <th className="w-[21%] px-4 py-2 font-normal">Next</th>
-            <th className="w-[11%] px-4 py-2 font-normal">Lines done</th>
-            <th className="w-[28%] px-4 py-2 font-normal">Deadline</th>
-            <th className="w-[14%] px-4 py-2 font-normal">Coordinator</th>
+            <th data-help={COLUMN_HELP.next} className="w-[21%] px-4 py-2 font-normal">
+              Next
+            </th>
+            <th data-help={COLUMN_HELP.progress} className="w-[11%] px-4 py-2 font-normal">
+              Items complete
+            </th>
+            <th data-help={COLUMN_HELP.deadline} className="w-[28%] px-4 py-2 font-normal">
+              Deadline
+            </th>
+            <th data-help={COLUMN_HELP.coordinator} className="w-[14%] px-4 py-2 font-normal">
+              Coordinator
+            </th>
           </tr>
         </thead>
         <tbody>

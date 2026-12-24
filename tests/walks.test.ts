@@ -298,7 +298,7 @@ class Walk {
       const subject = subjectOf(await this.at.load(id))(f);
       for (const q of this.questions) if (q.id === id && q.line === f.lineId) q.open.delete(subject);
       if (isVictor) this.listed.add(VICTOR);
-      if (f.kind === "owner_gone" && outcome === "explained") this.proven.add(f.title.replace(" is not an owner any more", ""));
+      if (f.kind === "owner_gone" && outcome === "explained") this.proven.add(f.title.replace(" is no longer an owner", ""));
       if (!friendly && this.chance(0.15)) return;
     }
   }

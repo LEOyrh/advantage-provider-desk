@@ -34,8 +34,7 @@ export default async function ScansPage() {
     <>
       <h1>Read a scan</h1>
       <p className="mt-2 max-w-[70ch] text-soft">
-        Paperwork arrives crooked, faxed and filled in by hand. Here two AIs from two companies and a plain text reader go over a page, and a person decides what they cannot. You can only
-        use the pages below. This site is open to everyone, and real papers have real people on them.
+        Many documents are faxed, scanned at an angle or filled in by hand. This page shows how two AI models and a text recognition tool read them. A person reviews the values they cannot confirm. You can only use the sample pages below, because this site is public and real documents contain personal information.
       </p>
       <Scans
         samples={samples}

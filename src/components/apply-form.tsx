@@ -51,9 +51,9 @@ function HeldBack({ to }: { to: string | null }) {
   if (!to) return null;
   return (
     <p className="border-l-4 border-flag pl-4">
-      What is marked above is not saved like this. Put it right, or{" "}
+      The answers marked above are not saved. Correct them, or{" "}
       <button type="submit" name="to" value={to} data-anyway className="font-semibold text-pen underline underline-offset-[0.18em]">
-        leave it out and go on
+        skip them and continue
       </button>
       .
     </p>
@@ -297,7 +297,7 @@ function JobFields({ see }: { see: See }) {
 
 const SiteFields = ({ see }: { see: See }) => (
   <>
-    <Field name="siteName" label="Name of the place" hint="As it is on its license" value="" {...see("siteName")} />
+    <Field name="siteName" label="Name of the location" hint="As it appears on its license" value="" {...see("siteName")} />
     <Field name="siteCity" label="City in Oklahoma" value="" {...see("siteCity")} />
   </>
 );
@@ -305,13 +305,13 @@ const SiteFields = ({ see }: { see: See }) => (
 const OwnerFields = ({ see }: { see: See }) => (
   <>
     <Field name="ownerName" label="Name of the person or company" value="" {...see("ownerName")} />
-    <Field name="ownerShare" label="How much of it they own, in percent" hint="For example 35 or 12.5" value="" kind="number" {...see("ownerShare")} />
+    <Field name="ownerShare" label="Ownership share in percent" hint="For example 35 or 12.5" value="" kind="number" {...see("ownerShare")} />
   </>
 );
 
 const ADDED = {
   work: { one: "job", Fields: JobFields },
-  sites: { one: "place", Fields: SiteFields },
+  sites: { one: "location", Fields: SiteFields },
   owners: { one: "owner", Fields: OwnerFields },
 } as const;
 
@@ -340,7 +340,7 @@ export function ListForm({ action, step, today, lists, gap, nobody = false }: { 
       <Fields see={see} />
       <Wrong id={`${field}-wrong`}>{problem(field)}</Wrong>
       <button type="submit" name="add" value={one} disabled={pending} className="btn btn-quiet">
-        {pending ? "Adding it" : `Add this ${one}`}
+        {pending ? "Adding" : `Add this ${one}`}
       </button>
     </div>
   );
@@ -390,15 +390,15 @@ export function SignForm({ action, shown, agrees, signer, password, stopsAt, chi
   const id = useId();
   const error = !pending && state && !state.ok ? state.error : "";
   const matches = sameName(name, signer);
-  const nameWrong = found.typedName ?? (left && name.trim() && !matches ? `Your form says ${signer}. Type it like that.` : undefined);
+  const nameWrong = found.typedName ?? (left && name.trim() && !matches ? `Your form says ${signer}. Type your name the same way.` : undefined);
   useEffect(() => {
     form.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-wrong=true]")?.focus();
   }, [found]);
   const check = (event: FormEvent<HTMLFormElement>) => {
     const data = new FormData(event.currentTarget);
     const wrong: typeof found = {};
-    if (!data.has("agreed")) wrong.agreed = "Tick this first. It says that you agree to sign here.";
-    if (!matches) wrong.typedName = name.trim() ? `Your form says ${signer}. Type it like that.` : "Type your name.";
+    if (!data.has("agreed")) wrong.agreed = "Check this box to agree to sign electronically.";
+    if (!matches) wrong.typedName = name.trim() ? `Your form says ${signer}. Type your name the same way.` : "Type your name.";
     if (password !== "not asked" && !data.get("password")) wrong.password = "Type your password.";
     const stopped = stopsAt?.(data) ?? false;
     setFound(wrong);
@@ -443,11 +443,11 @@ export function SignForm({ action, shown, agrees, signer, password, stopsAt, chi
       </div>
       <div hidden={password === "not asked"}>
         <label className="label" htmlFor={`${id}password`}>
-          Your password, so nobody else can sign for you
+          Your password, to confirm that you are signing
         </label>
         <input id={`${id}password`} name="password" type={visible ? "text" : "password"} autoComplete={password ? "off" : "current-password"} defaultValue={password ?? undefined} onChange={() => settle("password")} aria-invalid={Boolean(found.password)} aria-describedby={`${id}password-wrong ${id}error`} className="field" />
         <Wrong id={`${id}password-wrong`}>{found.password}</Wrong>
-        {password && <p className="mt-2 bg-marker px-3 py-2">You are only looking around, so we filled this in. A provider types their own password here.</p>}
+        {password && <p className="mt-2 bg-marker px-3 py-2">This is filled in automatically for guest accounts. A provider would enter their own password here.</p>}
         <label className="mt-2 flex w-fit items-center gap-2">
           <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
           Show password

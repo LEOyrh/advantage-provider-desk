@@ -9,7 +9,7 @@ import { fallsTo, putRight, waysOut } from "@/domain/remedy";
 import type { CaseFile } from "@/domain/types";
 import { getStaffSession } from "@/server/session";
 
-export const metadata: Metadata = { title: "Problems" };
+export const metadata: Metadata = { title: "Issues" };
 
 interface Item {
   file: CaseFile;
@@ -18,7 +18,7 @@ interface Item {
 
 /** Every line that failed, on every file: what is wrong, what to do next, and how the ones that pass now were put right. */
 export default async function ProblemsPage() {
-  const { db, workspaceId, person, people, now } = await getStaffSession("open the problems");
+  const { db, workspaceId, person, people, now } = await getStaffSession("open the issues");
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const items: Item[] = (await loadFiles(db, workspaceId)).flatMap((file) => evaluate(file, dayIn(now)).lines.map((line) => ({ file, line })));
   const open = items.filter(({ file, line }) => !file.decision && waysOut(file, line, name).length > 0);
@@ -28,23 +28,23 @@ export default async function ProblemsPage() {
 
   return (
     <>
-      <h1>Problems</h1>
-      <p className="mt-2 max-w-[62ch] text-soft">Everything that went wrong on a file, and the next step to put it right. Nothing gets approved while one of these is open.</p>
+      <h1>Issues</h1>
+      <p className="mt-2 max-w-[62ch] text-soft">This page lists every open issue and the next step to resolve it. A file cannot be approved while an issue is open.</p>
 
-      <section className="mt-8">
-        <h2>Waiting for you</h2>
-        {mine.length === 0 ? <p className="mt-2 text-soft">Nothing right now.</p> : <Open items={mine} name={name} you={person.id} />}
+      <section data-guide="problems" className="mt-8">
+        <h2>Assigned to you</h2>
+        {mine.length === 0 ? <p className="mt-2 text-soft">You have no open issues.</p> : <Open items={mine} name={name} you={person.id} />}
       </section>
       {others.length > 0 && (
         <section className="mt-10">
-          <h2>Waiting for someone else</h2>
+          <h2>Waiting for others</h2>
           <Open items={others} name={name} you={person.id} whose />
         </section>
       )}
       {fixed.length > 0 && (
         <section className="mt-10">
-          <h2>Put right</h2>
-          <p className="mt-2 max-w-[62ch] text-soft">These lines failed at first and are done now.</p>
+          <h2>Resolved</h2>
+          <p className="mt-2 max-w-[62ch] text-soft">These items had an issue that has been resolved.</p>
           <ul className="sheet mt-3 divide-y divide-line">
             {fixed.map(({ file, line }) => (
               <li key={`${file.record.id} ${line.id}`} className="grid gap-x-6 gap-y-1 px-4 py-3 md:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
@@ -66,7 +66,7 @@ function Where({ file, line, whose }: Item & { whose?: string }) {
         {fullName(file.record.subject)}
       </Link>
       <span className="block text-soft">{lineName(line)}</span>
-      {whose && <span className="block text-soft">{whose} has this file.</span>}
+      {whose && <span className="block text-soft">{whose} is assigned to this file.</span>}
     </p>
   );
 }
@@ -77,8 +77,8 @@ function Open({ items, name, you, whose }: { items: Item[]; name: (id: string) =
       <table className="w-full min-w-[52rem] table-fixed text-left">
         <thead className="border-b border-line text-soft">
           <tr>
-            <th className="w-[26%] px-4 py-2 font-normal">Provider and line</th>
-            <th className="w-[34%] px-4 py-2 font-normal">What went wrong</th>
+            <th className="w-[26%] px-4 py-2 font-normal">Provider and item</th>
+            <th className="w-[34%] px-4 py-2 font-normal">Issue</th>
             <th className="w-[40%] px-4 py-2 font-normal">Next step</th>
           </tr>
         </thead>

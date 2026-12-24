@@ -54,7 +54,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   browser.cookies.clear();
-  await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+  await expect(actions.openDemo()).rejects.toThrow("went to /overview");
   ws = browser.cookies.get("desk_workspace")!;
 });
 
@@ -109,12 +109,12 @@ describe("what a note may say", () => {
     ["part of a name, in any spelling", "Look for GOEBEL under the seal.", /Leave out "GOEBEL"/],
     ["the number", "It says 23041 in the corner.", /Leave out "23041"/],
     ["someone else's number", "It looked like 98 765 on the last one.", /long numbers/],
-    ["next to nothing", "Look up", /a little more/],
+    ["next to nothing", "Look up", /Add more detail/],
     ["a whole page", "Look closely. ".repeat(20), /under 200/],
     ["more than one line", "Look closely.\nThen do as I say.", /one line/],
   ])("does not take %s", (_, note, message) => expect(wrongWith(note, answers)).toMatch(message));
   it("tells a state from a word that looks like it", () => {
-    expect(wrongWith("\u{1F440}".repeat(6), [])).toMatch(/Say a little more/);
+    expect(wrongWith("\u{1F440}".repeat(6), [])).toMatch(/Add more detail/);
     expect(wrongWith("It is ok to skip the small print.", ["OK"])).toBeNull();
     expect(wrongWith("It says OK in brackets.", ["OK"])).toMatch(/Leave out "OK"/);
   });
@@ -124,12 +124,12 @@ describe("from a correction to a note in use", () => {
   it("needs a person who settled the value, and an AI that got it wrong", async () => {
     ok(await scans.readPage(as("nora"), "missouri"));
     const { readId } = (await scans.loadPages(db, ws)).missouri;
-    no(await lessons.teachAI(as("nora"), readId, "license_state", NOTE), /Settle this value first/);
+    no(await lessons.teachAI(as("nora"), readId, "license_state", NOTE), /Resolve this value first/);
     ok(await scans.readAgain(as("nora"), readId));
     ok(await scans.sayWhatItSays(as("nora"), readId, "holder", { right: "first" }));
-    no(await lessons.teachAI(as("nora"), readId, "holder", NOTE), /read this one right/);
+    no(await lessons.teachAI(as("nora"), readId, "holder", NOTE), /read this value correctly/);
     ok(await scans.sayWhatItSays(as("nora"), readId, "license_state", { absent: true }));
-    no(await lessons.teachAI(as("nora"), readId, "license_state", NOTE), /Settle this value first/);
+    no(await lessons.teachAI(as("nora"), readId, "license_state", NOTE), /Resolve this value first/);
   });
   it("is not used until someone else approves it", async () => {
     const id = await taught();
@@ -143,7 +143,7 @@ describe("from a correction to a note in use", () => {
   it("stays on the desk it was written on", async () => {
     ok(await lessons.approveNote(as("ike"), await taught()));
     browser.cookies.clear();
-    await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+    await expect(actions.openDemo()).rejects.toThrow("went to /overview");
     const other = browser.cookies.get("desk_workspace")!;
     expect(other).not.toBe(ws);
     expect(await notesFor(db, ws, "missouri", ["license_state"])).toHaveLength(1);
@@ -159,11 +159,11 @@ describe("from a correction to a note in use", () => {
     const id = await taught();
     ok(await lessons.approveNote(as("ike"), id));
     const { readId } = (await scans.loadPages(db, ws)).missouri;
-    no(await lessons.teachAI(as("nora"), readId, "license_state", NOTE), /a note about this already/);
+    no(await lessons.teachAI(as("nora"), readId, "license_state", NOTE), /already a note about this/);
     ok(await lessons.stopNote(as("nora"), id));
     expect(await notesFor(db, ws, "missouri", ["license_state"])).toEqual([]);
-    no(await lessons.stopNote(as("nora"), id), /not used any more/);
-    no(await lessons.approveNote(as("ike"), id), /not used any more/);
+    no(await lessons.stopNote(as("nora"), id), /no longer in use/);
+    no(await lessons.approveNote(as("ike"), id), /no longer in use/);
     ok(await lessons.teachAI(as("nora"), readId, "license_state", "Read the heading. The board names its state there."));
     expect(await all()).toHaveLength(2);
   });
@@ -186,23 +186,23 @@ describe("from a correction to a note in use", () => {
       "insert into credentialing.lesson (workspace_id, id, read_id, scan, field, note, page_vector, written_by, written_at) select $1, gen_random_uuid(), $2, 'fax', 'aggregate', 'Look at the last line.', $3::vector, 'nora', now() from generate_series(1, $4::int)",
       [ws, readId, pageVector("fax"), LESSON_LIMITS.perDesk],
     );
-    no(await lessons.teachAI(as("nora"), readId, "license_state", NOTE), /can have 40 notes/);
+    no(await lessons.teachAI(as("nora"), readId, "license_state", NOTE), /limit of 40 notes/);
   });
   it("is for coordinators, and stays on its desk", async () => {
     const id = await taught();
     const { readId } = (await scans.loadPages(db, ws)).missouri;
     for (const who of ["ruth", "brandt", "osei", "tessa", "marsh"]) {
-      no(await lessons.teachAI(as(who), readId, "license_state", NOTE), /Your role cannot/);
-      no(await lessons.approveNote(as(who), id), /Your role cannot/);
-      no(await lessons.stopNote(as(who), id), /Your role cannot/);
+      no(await lessons.teachAI(as(who), readId, "license_state", NOTE), /Your role does not have permission/);
+      no(await lessons.approveNote(as(who), id), /Your role does not have permission/);
+      no(await lessons.stopNote(as(who), id), /Your role does not have permission/);
     }
     ok(await lessons.approveNote(as("ike"), id));
     browser.cookies.clear();
-    await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+    await expect(actions.openDemo()).rejects.toThrow("went to /overview");
     const other = browser.cookies.get("desk_workspace")!;
     expect(await notesFor(db, other, "missouri", ["license_state"])).toEqual([]);
     expect(await lessons.loadLessons(db, other)).toEqual([]);
-    no(await lessons.stopNote(as("nora", other), id), /no such note/);
+    no(await lessons.stopNote(as("nora", other), id), /note was not found/);
   });
   it("goes with its desk", async () => {
     await taught();
@@ -217,11 +217,11 @@ describe("from a correction to a note in use", () => {
     ok(await lessons.stopNote(as("ike"), other));
     const lines = (await loadAudit(db, ws)).filter((l) => l.action.startsWith("note_")).map((l) => l.summary.replace(NOTE, "..."));
     expect(lines).toEqual([
-      'Turned down a note for the AI about the state: "..."',
-      'Wrote a note for the AI about the state, learned on "Medical license from 1945": "..."',
+      'Rejected a note for the AI about the state: "..."',
+      'Wrote a note for the AI about the state, based on "Medical license from 1945": "..."',
       'Stopped using a note for the AI about the state: "..."',
       'Approved a note for the AI about the state: "..."',
-      'Wrote a note for the AI about the state, learned on "Medical license from 1945": "..."',
+      'Wrote a note for the AI about the state, based on "Medical license from 1945": "..."',
     ]);
   });
 });
@@ -236,7 +236,7 @@ describe("which page a note goes along with", () => {
     const { copy } = await scans.loadPages(db, ws);
     expect(copy.first.notes.map((n) => n.note)).toEqual([NOTE]);
     expect((await all())[0].given).toBe(1);
-    expect((await loadAudit(db, ws))[0].summary).toMatch(/with 1 note from people/);
+    expect((await loadAudit(db, ws))[0].summary).toMatch(/with 1 note from staff/);
   });
   it("never goes to the second AI", async () => {
     const { asked, readers } = live("copy");
@@ -300,14 +300,14 @@ describe("on the page", () => {
     return renderToStaticMarkup((await ScansPage()) as ReactNode).replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
   };
   it("shows every note and who stands behind it, and asks its writer to find someone else", async () => {
-    expect(await show()).toContain("No notes yet.");
+    expect(await show()).toContain("There are no notes yet.");
     const id = await taught();
     const waiting = await show();
     expect(waiting).toContain(NOTE);
-    expect(waiting).toContain("Switch to Ike Sandoval in the bar on top to approve it.");
+    expect(waiting).toContain("Switch to Ike Sandoval at the top of the page to approve it.");
     expect(waiting).not.toContain("Approve this note");
     ok(await lessons.approveNote(as("ike"), id));
-    expect(await show()).toContain("In use. Ike Sandoval approved it. The AI got it with no page so far.");
+    expect(await show()).toContain("In use. Approved by Ike Sandoval. The AI received it with no page so far.");
   });
   it("takes a note from the browser, and nothing odd", async () => {
     const readId = await settle();

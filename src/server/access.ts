@@ -41,7 +41,7 @@ export async function noteLook({ db, workspaceId, person, now }: Context, what: 
 export const looksAreFull = async ({ db, workspaceId }: Context): Promise<boolean> =>
   (await db.query("select 1 from credentialing.access_event where workspace_id = $1 offset $2 limit 1", [workspaceId, LIMITS.looks - 1])).length > 0;
 
-export const LOOKS_FULL = `Newer looks are missing. This demo writes down ${LIMITS.looks.toLocaleString("en-US")} of them for each desk, and this one has them all. Changes are still complete.`;
+export const LOOKS_FULL = `Newer views are not listed. The demo records up to ${LIMITS.looks.toLocaleString("en-US")} views in each workspace, and this one has reached that number. The record of changes is still complete.`;
 
 /** What to show. Null means all of it. */
 export interface Wanted {
@@ -90,5 +90,5 @@ export function asCsv(lines: LogLine[], people: Person[], files: Map<string, str
     const role = line.role ?? person?.role;
     return [line.at, line.writtenAt, line.actor === "system" ? "The system" : (person?.name ?? line.actor), role ? ROLE_NAMES[role] : "", line.what, line.caseId ? (files.get(line.caseId) ?? line.caseId) : "", line.summary];
   });
-  return [["Time (UTC)", "Written down (UTC)", "Who", "Role", "What", "File", "Details"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
+  return [["Time (UTC)", "Recorded (UTC)", "Who", "Role", "What", "File", "Details"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }

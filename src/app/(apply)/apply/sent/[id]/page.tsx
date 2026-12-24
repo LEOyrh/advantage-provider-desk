@@ -14,10 +14,10 @@ const time = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeStyle: "s
 /** Every organization goes to the committee. */
 const next = (organization: boolean, real: boolean) =>
   [
-    ...(real ? [] : [[`${organization ? "Its" : "Your"} papers come next`, `${organization ? "The license of each place, the accreditation and the" : "Your license, the letter about your training and your"} insurance, for a start. The file shows all of them, and you can send them right away. Here they are made up.`] as const]),
-    ["The plan checks what you wrote", `${organization ? "The state, Medicare" : "Licensing boards"} and federal lists have the last word. In this prototype their answers are made up, so nobody is asked about a real ${organization ? "one" : "person"}.`],
-    ["It writes when something is missing", "You see what it needs, and by when."],
-    ["People decide", `${organization ? "A" : "A medical director or a"} committee of clinicians, never software. The plan aims for ${CLOCK.decideClean} days once the file is complete.`],
+    ...(real ? [] : [[`${organization ? "Its" : "Your"} documents are the next step`, `${organization ? "Start with the license of each location, the accreditation and the" : "Start with your license, the letter about your training and your"} insurance. Your file lists every document we need, and you can send them right away. This demo uses sample documents.`] as const]),
+    ["The plan verifies your information", `${organization ? "The state, Medicare" : "Licensing boards"} and federal lists are checked. In this prototype their results are simulated, so no real ${organization ? "one" : "person"} is looked up.`],
+    ["The plan contacts you if anything is missing", "You will see what is needed and the due date."],
+    ["People make the decision", `${organization ? "A" : "A medical director or a"} committee of clinicians makes the decision, and AI does not take part in it. The plan aims to decide within ${CLOCK.decideClean} days after the file is complete.`],
   ] as const;
 
 export default async function Sent({ params }: PageProps<"/apply/sent/[id]">) {
@@ -29,8 +29,8 @@ export default async function Sent({ params }: PageProps<"/apply/sent/[id]">) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <section className="sheet p-6 sm:p-8">
-        <h1>Your application is in</h1>
-        <p className="mt-3 text-lg">This is what happens next.</p>
+        <h1>Your application was submitted</h1>
+        <p className="mt-3 text-lg">These are the next steps.</p>
         <ol className="mt-6 space-y-5">
           {next(signed.organization, signed.real).map(([what, how], i) => (
             <li key={what} className="flex gap-4">
@@ -47,13 +47,13 @@ export default async function Sent({ params }: PageProps<"/apply/sent/[id]">) {
         <form action={openFile} className="mt-8 flex flex-wrap gap-3 border-t border-line pt-6">
           <input type="hidden" name="application" value={signed.caseId} />
           <button name="as" value="applicant" className="btn px-6 py-2.5 text-lg">
-            {signed.real ? "See" : "Send"} {signed.organization ? "its" : "your"} {signed.real ? "file" : "papers"}
+            {signed.real ? "See" : "Send"} {signed.organization ? "its" : "your"} {signed.real ? "file" : "documents"}
           </button>
           <button name="as" value="plan" className="btn btn-quiet px-6 py-2.5 text-lg">
-            See it from the plan&rsquo;s side
+            View it as plan staff
           </button>
         </form>
-        <p className="mt-3 text-soft">Because this is a prototype, you can play both parts.</p>
+        <p className="mt-3 text-soft">In this prototype, you can use both the applicant view and the staff view.</p>
       </section>
       <aside aria-label="Your receipt" className="sheet p-6">
         <h2>Your receipt</h2>
@@ -71,9 +71,9 @@ export default async function Sent({ params }: PageProps<"/apply/sent/[id]">) {
           </a>
         </p>
         <details className="mt-5">
-          <summary className={signed.intact ? "text-pen" : "font-semibold text-flag"}>{signed.intact ? "It is still exactly what you signed" : "This is no longer what you signed"}</summary>
+          <summary className={signed.intact ? "text-pen" : "font-semibold text-flag"}>{signed.intact ? "It has not changed since you signed" : "It has changed since you signed"}</summary>
           <p className="mt-2 text-soft">
-            When you signed, we made a fingerprint of the form, the statement, your name and the time. Opening this page made it again and compared the two.
+            When you signed, the app calculated a fingerprint from the form, the statement, your name and the time. When you opened this page, it was calculated again and compared with the original.
           </p>
           <p className="mt-1 font-mono text-sm break-all text-soft">{signed.hash}</p>
         </details>

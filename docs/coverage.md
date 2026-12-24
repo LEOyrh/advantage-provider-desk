@@ -1,83 +1,83 @@
-# What it covers
+# Coverage
 
-Each job of a credentialing platform, where you can watch it here, and what is still missing.
+This page lists the functions of a credentialing platform, where you can see each one in the prototype, and what is still missing.
 
-Everything below works in the sample files, which you open from the home page. The menu at the top right switches who you are.
+Everything below works in the sample files, which you open from the home page. Use the menu at the top right to switch between people.
 
-## Who hands what to whom
+## How information moves
 
 ```mermaid
-%% Practitioners and organizations send applications, papers and lists to the file. The file asks boards, registries and lists, and gets dated answers. Coordinators review and settle. The medical director or the committee decides. The directory and claims hear what follows, and the applicant hears what is needed and what was decided.
+%% Practitioners and organizations send applications, documents and rosters to the file. The app checks boards, registries and lists, and records dated results. Coordinators review items and resolve issues. The medical director or the committee decides. The directory and the claims system are updated after a decision, and the applicant is notified of requests and of the decision.
 flowchart LR
-  P[Doctor or nurse<br/>practitioner] -- application,<br/>papers, signature --> F[(The file)]
-  O[Hospital, clinic or<br/>medical group] -- application, owners,<br/>list of its doctors --> F
-  S[Boards, registries<br/>and lists] -- dated answers --> F
+  P[Doctor or nurse<br/>practitioner] -- application,<br/>documents, signature --> F[(Provider file)]
+  O[Hospital, clinic or<br/>medical group] -- application, owners,<br/>roster of doctors --> F
+  S[Boards, registries<br/>and lists] -- dated results --> F
   T[Coordinators] -- reviews<br/>and reasons --> F
   F -- evidence --> C[Medical director<br/>or committee]
   C -- decision<br/>and reason --> F
-  F -- who is in,<br/>and since when --> M[Member directory<br/>and claims]
-  F -- requests<br/>and news --> P
+  F -- network status<br/>and start date --> M[Member directory<br/>and claims system]
+  F -- requests<br/>and notices --> P
 ```
 
-Every arrow into the file is a new row with a day, and with the person or the source it came from. Nothing in the file is ever written over.
+Everything that enters the file is stored as a new row with its date and the person or source it came from. Existing rows are not overwritten.
 
 ## The goals
 
-| Goal | Watch it | How it works |
+| Goal | Where to see it | How it works |
 |---|---|---|
-| A practitioner gets in faster | **Apply to join**. Eleven short parts, and each box is checked while you type | [Applying](product/applying.md) |
-| So does a hospital or a clinic | The same page, as an organization. For a group that is in already, **Network**, then **Update the roster** | [Hospitals and medical groups](product/organizations.md) |
-| Facts come from the source, and the proof stays | Any line of any file: the paper, the answer of the source and its day, side by side | [How a file moves](product/workflow.md) |
-| AI reads, and shows what does not fit | **Read a scan**, and Renata Kessler-Boyd in the queue | [Reading documents](architecture/reading.md) |
-| People see where a file stands, ask each other, and decide | The queue, **Problems**, and **Ask a colleague** on a line | [Roles and permissions](product/roles.md) |
-| Somebody keeps looking after the approval | The monthly check, as Ruth Adair | [After approval](product/workflow.md#after-approval) |
-| Other systems hear what was decided | **Directory and claims** | [Directory and claims](architecture/feed.md) |
+| Practitioners can join faster | Apply from the home page. The application has eleven short parts, and each box is checked while you type | [Applying](product/applying.md) |
+| Hospitals and clinics can join faster | Use the same page and apply as an organization. For a group that is already in the network, open its page under the network and update its roster | [Hospitals and medical groups](product/organizations.md) |
+| Facts are verified with the source, and the evidence is kept | Open any item in any file to see the document, the result from the source and its date side by side | [Credentialing workflow](product/workflow.md) |
+| AI reads documents and shows what does not match | The **Read a scan** page, and Renata Kessler-Boyd in the queue | [Reading documents](architecture/reading.md) |
+| Staff can see the status of a file, ask each other questions, and decide | The queue, the **Issues** page, and the option to ask a colleague about an item | [Roles and permissions](product/roles.md) |
+| Providers are monitored after approval | Monthly monitoring, as Ruth Adair | [After approval](product/workflow.md#after-approval) |
+| Other systems are updated after a decision | The directory and claims page | [Directory and claims](architecture/feed.md) |
 
 ## The parts
 
-| Part | Here | Not here yet |
+| Part | Available here | Not available yet |
 |---|---|---|
-| A page and a queue for each role | Six roles, each with its own work and its own limits | Staff pick a name from a menu. They do not sign in |
-| Profiles of people, organizations and places | **Network**, then a name | |
-| Applications and checks | From the first question to the decision, also on a desk of your own | Boards and federal lists are simulated. The NPI registry is real |
-| Reading, matching and flagging | Two AIs from two companies, handwriting included. A person's correction [teaches the first one](architecture/learning.md) | Your own uploads |
-| Approval, later reviews and status | The medical director or the committee, the monthly check, and a [full review](product/reviews.md) that opens by itself every three years | Letters to providers |
-| Proof, connections and the record | Each decision keeps its evidence, with a fingerprint. The log shows who did what and who looked | The claims system is a stand-in |
+| A page and a queue for each role | Six roles, each with its own work and its own limits | Staff sign-in. For now, staff pick a name from a menu |
+| Profiles of people, organizations and places | The network page, which has a map by county. Select a name to open the profile | |
+| Applications and checks | The whole process from the first question to the decision, also in a workspace of your own | Boards and federal lists are simulated. The NPI registry is real |
+| Reading, matching and flagging | Two AI models from two companies, which also read handwriting. A person's correction [is used to improve the first model's readings](architecture/learning.md) | Uploading your own documents |
+| Approval, later reviews and status | The medical director or the committee, monthly monitoring, and [recredentialing](product/reviews.md), which the monthly monitoring run opens six months before it is due | Letters to providers |
+| Evidence, connections and the log | Each decision keeps its evidence, with a fingerprint. The log shows who did what and who opened what | The claims system is simulated |
 
-## Who may say what
+## Who is responsible for what
 
-- **AI may** copy a value out of a document, with the words that show it.
-- **A source has to** confirm the license, the training, the certificates and the lists.
-- **A person has to** say whether two records are the same person, what a problem means, and yes or no.
+- **AI may** copy a value from a document, with the words that show it.
+- **A source must** confirm the license, the training, the certificates and the lists.
+- **A person must** decide whether two records are the same person, what an issue means, and whether to approve or decline.
 
-[The full table, and what holds the line](product/ai.md).
+See [the full table and how the limits are enforced](product/ai.md).
 
 ## People and institutions
 
-A person is asked about training, work and discipline. An institution is asked about its license, its inspections and its owners. The committee decides about every facility, and a medical group is reviewed through its doctors. [Side by side](product/workflow.md#individuals-and-facilities).
+A practitioner is asked about training, work and discipline. An institution is asked about its license, its inspections and its owners. The committee decides on every facility, and a medical group is reviewed through its doctors. See [the comparison](product/workflow.md#individuals-and-facilities).
 
-## When something is not right
+## Handling problems
 
-| What | Try it with | How it ends well |
+| Problem | Example | How it is resolved |
 |---|---|---|
-| The application is incomplete | Joel Marsh, or your own file | The plan asks, the paper comes, and the line goes on |
-| Two records disagree | Renata Kessler-Boyd | Somebody explains it, or the committee weighs both |
-| A source does not answer | Owen Tillery | It is asked again. Then two people check by hand, one after the other, and have to find the same |
-| The AI cannot read a page | **Read a scan**, with the bad copy | A second AI tries, then a person reads it. Their note helps with the next page |
-| The answer was no | Your own file | They [apply again](product/applying.md#applying-again), and every check starts over |
-| Something changes after a yes | Lena Hartwell | A file opens, claims holds the bills, and the committee decides |
-| Claims does not hear of it | **Directory and claims**, with claims turned off | It is sent again until there is a receipt |
+| The application is incomplete | Joel Marsh, or your own file | The plan requests the document, the applicant sends it, and work on the item continues |
+| Two records disagree | Renata Kessler-Boyd | A person explains the difference, or the committee considers both records |
+| A source does not respond | Owen Tillery | The source is checked again. If it still does not respond, two people verify the item manually, one after the other, and their results must match |
+| The AI cannot read a page | The **Read a scan** page, with the blurred copy | A second AI model tries, then a person reads it. Their note helps with later pages like it |
+| The application was declined | Your own file | The provider can [apply again](product/applying.md#applying-again), and every check is repeated |
+| Something changes after approval | Lena Hartwell | A file opens, the claims system holds the bills, and the committee decides |
+| The claims system does not receive an update | The directory and claims page, with the claims system turned off | The update is sent again until the claims system returns a receipt |
 
-[Everything that can fail, and the way back](architecture/failures.md).
+See [everything that can fail and how to recover](architecture/failures.md).
 
-## Where the thinking is
+## Design and reasoning
 
 | Question | Page |
 |---|---|
-| How is it built, and why so small? | [System overview](architecture/overview.md) |
-| How do the data belong together? | [Data model](architecture/data-model.md) |
-| What was chosen, and what did it cost? | [Decisions](decisions.md), with the assumptions and what was left out |
+| How is it built, and why is it so small? | [System overview](architecture/overview.md) |
+| How is the data related? | [Data model](architecture/data-model.md) |
+| What was chosen, and what does it cost? | [Decisions](decisions.md), with the assumptions and what was left out |
 | What should a plan build, and what should it buy? | [Build or buy](product/build-or-buy.md) |
-| What does it cost to run? | [What it costs to run](version-2/costs.md) |
-| Which rules does it follow, and does it really? | [Proof for each rule](reference/proof.md) |
-| How did it come about? | [Changelog](changelog.md), and [the mistakes on the way](engineering/agent-log.md) |
+| What does it cost to run? | [Running costs](version-2/costs.md) |
+| Which rules does it follow, and how is that tested? | [Rule safeguards](reference/proof.md) |
+| How was it developed? | [Changelog](changelog.md), and [the mistakes made while building it](engineering/agent-log.md) |

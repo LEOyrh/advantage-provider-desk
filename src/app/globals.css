@@ -409,3 +409,29 @@
     display: none;
   }
 }
+
+/* Help on hover, see src/guide/help.tsx. The first mention of each trade term on a page has a dotted line. */
+[data-help]:not(a, button, summary) {
+  cursor: help;
+}
+th[data-help] {
+  text-decoration: underline dotted #8592a1;
+  text-underline-offset: 0.25em;
+}
+/* A county on the map that opens its providers. */
+.county:hover path,
+.county:focus-visible path {
+  stroke: var(--color-ink);
+}
+.county:focus-visible {
+  outline: none;
+}
+
+::highlight(term) {
+  text-decoration: underline dotted #6b7a8a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .help {
+    animation: rise 0.12s ease-out;
+  }
+}

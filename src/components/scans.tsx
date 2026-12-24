@@ -45,8 +45,8 @@ const LOST = "That did not work. Check your connection, reload the page and try 
 
 /** What it looks like the reader is doing. Shown only while it really is working. */
 const WORK: Record<Step, string[]> = {
-  first: ["Smoothing out the page", "Squinting at the small print", "Following the pen strokes", "Reading between the specks", "Sorting out which date is which", "Copying, not guessing"],
-  second: ["Starting from a clean desk", "Taking its own look", "Reading the hard parts slowly", "Tracing the loops in the handwriting", "Not peeking at the first answer"],
+  first: ["Preparing the page", "Reading the small print", "Reading the handwriting", "Reading around marks on the page", "Matching each date to its label", "Copying the values"],
+  second: ["Starting a second reading", "Reading the page separately", "Checking the unclear parts", "Reading the handwriting", "Working without the first result"],
 };
 
 export function Scans({ samples, pages: before, lessons: known, mayRead, coordinator, me, others }: Props) {
@@ -67,7 +67,7 @@ export function Scans({ samples, pages: before, lessons: known, mayRead, coordin
   const lies = Boolean(page || busy);
   const open = page?.values.filter((v) => v.standing !== "seen" && !v.person).length ?? 0;
   /** For someone who listens to the page. */
-  const news = busy === "first" ? "The first AI is reading the page." : busy === "second" ? "A second AI is reading what is still open." : !page ? "" : page.filed ? "This page is in the file." : open ? `${open} of ${page.values.length} values are still open.` : "Every value is settled.";
+  const news = busy === "first" ? "The first AI is reading the page." : busy === "second" ? "A second AI is reading the remaining values." : !page ? "" : page.filed ? "This page is in the file." : open ? `${open} of ${page.values.length} values still need to be confirmed.` : "All values are confirmed.";
 
   const keep = (answer: PageAnswer): PageState | null => {
     const { page } = answer;
@@ -160,7 +160,7 @@ export function Scans({ samples, pages: before, lessons: known, mayRead, coordin
   return (
     <>
       <fieldset disabled={Boolean(work)} className="mt-6 min-w-0">
-        <legend className="font-bold">Pick a page</legend>
+        <legend className="font-bold">Choose a page</legend>
         <div className="mt-2 flex gap-3 overflow-x-auto pb-3">
           {samples.map((s) => (
             <label
@@ -190,7 +190,7 @@ export function Scans({ samples, pages: before, lessons: known, mayRead, coordin
         </div>
       </fieldset>
 
-      <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <div data-guide="reader" className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
         <div
           ref={bed}
           {...(mayRead ? drop : {})}
@@ -200,11 +200,11 @@ export function Scans({ samples, pages: before, lessons: known, mayRead, coordin
             <ScanPicture scan={sample} spots={busy === "first" ? [] : spots} reading={busy !== null} />
           ) : mayRead ? (
             <p className="pointer-events-none max-w-[32ch] text-lg">
-              <strong className="block">{over ? "Let go to have it read" : "Drop a page here"}</strong>
-              {!over && "Two AIs and a text reader are waiting for it."}
+              <strong className="block">{over ? "Release to read it" : "Drop a page here"}</strong>
+              {!over && "Two AI models and a text recognition tool will read it."}
             </p>
           ) : (
-            <p className="max-w-[32ch] text-soft">A coordinator has pages read. Switch to {coordinator} in the bar on top to try it.</p>
+            <p className="max-w-[32ch] text-soft">Only a coordinator can read pages. Switch to {coordinator} at the top of the page to try it.</p>
           )}
         </div>
 
@@ -237,7 +237,7 @@ export function Scans({ samples, pages: before, lessons: known, mayRead, coordin
               <Source of={sample} />
               {mayRead && (
                 <button type="button" className="btn mt-4" disabled={Boolean(work)} onClick={() => read(sample.id)}>
-                  Have it read
+                  Read this page
                 </button>
               )}
             </>
@@ -258,11 +258,11 @@ const Source = ({ of: { source } }: { of: Sample }) => (
       <>
         {source.who.replace(/\.$/, "")}. {source.rights}.{" "}
         <a href={source.link} target="_blank" rel="noreferrer">
-          See where it is from
+          View the source
         </a>
       </>
     ) : (
-      "Made up for this demo."
+      "Created for this demo."
     )}
   </p>
 );
@@ -306,7 +306,7 @@ function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, o
         <li>{busy === "first" ? <Working key="first" step="first" /> : page && <Told by={page.first} did={`looked for ${sample.asked} values`} />}</li>
         {page && (
           <li>
-            A plain text reader looked for those values on the page, next to their labels. It found {found === values.length ? "all of them" : `${found} of ${values.length}`}.
+            A text recognition tool looked for those values next to their labels on the page. It found {found === values.length ? "all of them" : `${found} of ${values.length}`}.
           </li>
         )}
         {busy === "second" && (
@@ -316,17 +316,17 @@ function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, o
         )}
         {page?.second && !busy && (
           <li>
-            <Told by={page.second} did={`looked for the other ${values.length - found} without being told the first answer`} />
+            <Told by={page.second} did={`read the other ${values.length - found} without seeing the first result`} />
           </li>
         )}
         {page?.second && !busy && (
-          <li>{open.length === 0 ? "A person settled the rest." : <strong className="text-wait">{open.length === 1 ? "One value needs" : `${open.length} values need`} a person to look.</strong>}</li>
+          <li>{open.length === 0 ? "A person confirmed the rest." : <strong className="text-wait">{open.length === 1 ? "One value needs" : `${open.length} values need`} review by a person.</strong>}</li>
         )}
       </ol>
 
       {page?.next === "second" && !busy && mayRead && (
         <button type="button" className="btn mt-4" onClick={onSecond}>
-          Ask a second AI
+          Read with a second AI
         </button>
       )}
 
@@ -354,7 +354,7 @@ function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, o
                       setMoved((n) => n + 1);
                     }}
                   >
-                    {v.person ? "Look again" : "Look at this one"}
+                    {v.person ? "Review again" : "Review this value"}
                   </button>
                   )}
                   {asksPerson && wrongFirst(v) && !lessons.some((l) => l.field === v.field) && <Teach readId={page.readId} field={v.field} label={v.label} missed={!v.first} run={learn} />}
@@ -369,7 +369,7 @@ function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, o
         <div ref={current ? undefined : next} tabIndex={-1} className="outline-none">
           {page.filed ? (
             <p className="mt-4 font-semibold text-stamp">
-              This page is in the file of {sample.file?.name}. {sample.file && <Link href={sample.file.link}>Open the line it fills</Link>}
+              This page is in the file of {sample.file?.name}. {sample.file && <Link href={sample.file.link}>Open the item it belongs to</Link>}
             </p>
           ) : (
             page.next === "file" &&
@@ -386,7 +386,7 @@ function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, o
                   setMoved((n) => n + 1);
                 }}
               >
-                {filing ? "Filing" : `Put it into the file of ${sample.file.name}`}
+                {filing ? "Adding" : `Add it to the file of ${sample.file.name}`}
               </button>
             )
           )}
@@ -411,11 +411,11 @@ const Told = ({ by, did }: { by: Heard; did: string }) => (
     <strong>{by.name}</strong>
     {by.from && ` from ${by.from}`} {did}.{" "}
     <span className="text-soft">
-      {by.how === "live" ? "Live." : "It cannot be asked right now, so this is an answer it gave earlier."} It took {by.seconds.toFixed(1)} seconds and cost ${by.dollars.toFixed(4)}.
+      {by.how === "live" ? "Live." : "The AI model is not available right now, so this is a recorded result."} It took {by.seconds.toFixed(1)} seconds and cost ${by.dollars.toFixed(4)}.
     </span>
     {by.notes.length > 0 && (
       <span className="mt-1 block text-pen">
-        It had {by.notes.length === 1 ? "a note" : `${by.notes.length} notes`} from people: {by.notes.map(({ id, note }) => <q key={id} className="mr-1">{note}</q>)}
+        It had {by.notes.length === 1 ? "a note" : `${by.notes.length} notes`} from staff: {by.notes.map(({ id, note }) => <q key={id} className="mr-1">{note}</q>)}
       </span>
     )}
   </>
@@ -431,7 +431,7 @@ function Working({ step }: { step: Step }) {
   const words = WORK[step];
   return (
     <>
-      <span className="sr-only">{step === "first" ? "The first AI is reading the page." : "A second AI is reading what is still open."}</span>
+      <span className="sr-only">{step === "first" ? "The first AI is reading the page." : "A second AI is reading the remaining values."}</span>
       <span aria-hidden className="flex items-baseline justify-between gap-4">
         <span>
           <strong key={Math.floor(tenths / 14)} className="scan-word">
@@ -454,7 +454,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
       <>
         {name}
         <strong>{person.value === null ? "Not found" : pretty(person.value)}</strong>
-        <span className="block text-pen">{person.value === null ? `${person.by} could not find or read it.` : `${person.by} looked at the page.`}</span>
+        <span className="block text-pen">{person.value === null ? `${person.by} could not find or read this value.` : `${person.by} reviewed the page.`}</span>
       </>
     );
   if (standing === "seen")
@@ -463,7 +463,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
         {name}
         <strong>{pretty(first!.value)}</strong>
         <span className="block text-sm text-soft">
-          The page says <q className="quoted">{`${first!.label} ${first!.quote}`.trim()}</q>
+          Text on the page <q className="quoted">{`${first!.label} ${first!.quote}`.trim()}</q>
         </span>
       </>
     );
@@ -472,7 +472,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
       <>
         {name}
         {first && <strong>{pretty(first.value)}</strong>}
-        <span className="block text-sm text-wait">{waits ? "A second AI is looking." : "The text reader cannot make this out."}</span>
+        <span className="block text-sm text-wait">{waits ? "A second AI is reading it." : "The text recognition tool could not confirm this."}</span>
       </>
     );
   return (
@@ -481,23 +481,23 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
       {standing === "agree" ? (
         <>
           <strong>{pretty(first!.value)}</strong>
-          <span className="block text-sm text-wait">Both AIs say this. The text reader cannot make it out, so a person looks.</span>
+          <span className="block text-sm text-wait">Both AI models have the same value, but the text recognition tool could not confirm it, so a person needs to review it.</span>
         </>
       ) : standing === "none" ? (
-        <span className="block text-wait">Neither AI found this on the page.</span>
+        <span className="block text-wait">Neither AI model found this on the page.</span>
       ) : (
         <>
           {first && (
             <span className="block">
-              <strong>{pretty(first.value)}</strong> says {page.first.name}.
+              <strong>{pretty(first.value)}</strong> according to {page.first.name}.
             </span>
           )}
           {second && (
             <span className="block">
-              <strong>{pretty(second.value)}</strong> says {page.second.name}.
+              <strong>{pretty(second.value)}</strong> according to {page.second.name}.
             </span>
           )}
-          <span className="block text-sm text-flag">{standing === "differ" ? "The two AIs differ." : `${first ? page.second.name : page.first.name} did not find it.`}</span>
+          <span className="block text-sm text-flag">{standing === "differ" ? "The two AI models have different values." : `${first ? page.second.name : page.first.name} did not find it.`}</span>
         </>
       )}
     </>
@@ -516,9 +516,9 @@ function Decide({ ref, sample, value: v, save }: { ref: Ref<HTMLDivElement>; sam
   if (v.first) answers.push(["first", v.first.value]);
   if (v.second && !(v.first && sameValue(v.first.value, v.second.value))) answers.push(["second", v.second.value]);
   return (
-    <div ref={ref} tabIndex={-1} role="group" aria-label={`What does the page say about the ${v.label}?`} className="mt-3 border-l-4 border-pen pl-4 outline-none">
-      {v.place ? <CloseUp sample={sample} box={v.place} /> : <p className="text-soft">No reader could say where it is. Look at the whole page.</p>}
-      <p className="mt-3 font-semibold">What does the page say?</p>
+    <div ref={ref} tabIndex={-1} role="group" aria-label={`What is the ${v.label} on this page?`} className="mt-3 border-l-4 border-pen pl-4 outline-none">
+      {v.place ? <CloseUp sample={sample} box={v.place} /> : <p className="text-soft">The location of this value is not known. Check the whole page.</p>}
+      <p className="mt-3 font-semibold">What is the value on the page?</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {answers.map(([right, said]) => (
           <button key={right} type="button" className="btn btn-quiet" disabled={pending} onClick={() => say({ right })}>
@@ -526,7 +526,7 @@ function Decide({ ref, sample, value: v, save }: { ref: Ref<HTMLDivElement>; sam
           </button>
         ))}
         <button type="button" className="btn btn-quiet" disabled={pending} onClick={() => say({})}>
-          I cannot find it or read it
+          I cannot find or read it
         </button>
       </div>
       <form
@@ -537,7 +537,7 @@ function Decide({ ref, sample, value: v, save }: { ref: Ref<HTMLDivElement>; sam
         }}
       >
         <label className="min-w-48 flex-1">
-          <span className="block font-semibold">Or type it</span>
+          <span className="block font-semibold">Or type the value</span>
           <span className="block text-sm text-soft">{v.ask}</span>
           <input name="written" className="field mt-1" required maxLength={200} autoComplete="off" />
         </label>
@@ -566,7 +566,7 @@ function CloseUp({ sample: { id, title, width, height }, box: [left, top, right,
 function Truth({ sample, values, two }: { sample: Sample; values: ValueState[]; two: boolean }) {
   return (
     <details className="mt-5">
-      <summary className="text-pen">See what the page really says</summary>
+      <summary className="text-pen">Show the correct values</summary>
       <dl className="mt-2">
         {sample.truth.map(({ field, label, value }) => {
           const v = values.find((one) => one.field === field);
@@ -578,7 +578,7 @@ function Truth({ sample, values, two }: { sample: Sample; values: ValueState[]; 
               <dd className="inline">
                 <strong>{value === null ? "not on the page" : pretty(value)}</strong>.{" "}
                 <span className={right[0] && (!asked || right[1]) ? "text-soft" : "font-semibold text-flag"}>
-                  {asked ? (right[0] && right[1] ? "Both AIs were right." : !right[0] && !right[1] ? "Both AIs were wrong." : `Only the ${right[0] ? "first" : "second"} AI was right.`) : right[0] ? "The AI was right." : "The AI was wrong."}
+                  {asked ? (right[0] && right[1] ? "Both AI models were correct." : !right[0] && !right[1] ? "Both AI models were wrong." : `Only the ${right[0] ? "first" : "second"} AI was correct.`) : right[0] ? "The AI was correct." : "The AI was wrong."}
                 </span>
               </dd>
             </div>

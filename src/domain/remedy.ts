@@ -122,30 +122,30 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
   };
   const source = line.source && SOURCE_NAMES[line.source];
   const request = isWaiting(file, line) ? awaitedOn(file, line) : null;
-  const waits = request && `Asked. Waiting for an answer by ${longDate(request.dueOn)}.`;
+  const waits = request && `Requested. A response is due by ${longDate(request.dueOn)}.`;
 
   if (open.some((f) => f.kind === "unreadable")) {
     // Lists are not corrected by hand, and neither is a date nobody can make sense of.
-    if (line.documents.some((doc) => unread(line, doc).some((field) => !isList(field)))) add("read", "Read it yourself");
+    if (line.documents.some((doc) => unread(line, doc).some((field) => !isList(field)))) add("read", "Read it manually");
     if (canRequest(line, file) || request) add("ask_applicant", "Ask the applicant for a clear copy", waits);
   } else if (line.state === "ask_applicant" || line.state === "with_applicant") {
-    add("ask_applicant", "Ask the applicant for it", waits);
+    add("ask_applicant", "Request it from the applicant", waits);
   } else if (line.state === "check" || line.state === "confirm") {
     // Only what was tried since the last answer counts. An old check that ran out is no step on the way to a new one.
     const silent = line.tries.slice(line.tries.findLastIndex((c) => c.outcome === "answered") + 1).length;
     const first = line.state === "confirm" ? (line.repeat ?? line.check!) : null;
-    add("ask_source", `Ask the ${source} again`, silent > 0 ? `It was asked ${times(silent)} and did not answer.` : null, silent >= TRIES || first !== null);
+    add("ask_source", `Check the ${source} again`, silent > 0 ? `We checked ${times(silent)} and got no response.` : null, silent >= TRIES || first !== null);
     if (line.requirement.shape === "credential") {
-      add("by_hand", "Phone them or look it up yourself, and write down what they show", first && `${name(first.checkedBy!)} did, on ${longDate(first.checkedOn)}.`, first !== null);
-      add("repeat", open.some((f) => f.kind === "hands_differ") ? "Look again, because the two checks differ" : "Someone else does the same, without seeing the first answer");
+      add("by_hand", "Verify it manually by phone or on the source's website, and record the result", first && `${name(first.checkedBy!)} did this on ${longDate(first.checkedOn)}.`, first !== null);
+      add("repeat", open.some((f) => f.kind === "hands_differ") ? "Check again, because the two manual checks differ" : "Have a second person verify it without seeing the first result");
     }
   } else if (open.length > 0) {
     const told = !request && toExplain(line).every((f) => isExplained(file, line, f));
-    if (hasPage(file) && canExplain(line)) add("ask_applicant", "Ask the applicant to explain", told ? "They sent a letter." : waits, told);
-    const nobodyIsAsked = hasPage(file) ? null : "The provider has no page for this file. Phone or write to them if you need their side of it.";
-    add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number, and say what you found" : "Decide what it means, and say why", nobodyIsAsked);
+    if (hasPage(file) && canExplain(line)) add("ask_applicant", "Ask the applicant to explain", told ? "The applicant sent a letter." : waits, told);
+    const nobodyIsAsked = hasPage(file) ? null : "The provider cannot see this file online. Contact them by phone or mail if you need an explanation.";
+    add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number and record the result" : "Decide how to resolve it and record the reason", nobodyIsAsked);
     const latest = line.tries.at(-1);
-    if (line.source) add("ask_source", `Ask the ${source} again, if it may have changed`, latest?.outcome === "down" ? `It did not answer on ${longDate(latest.checkedOn)}. What it said on ${longDate(line.check!.checkedOn)} still counts.` : null);
+    if (line.source) add("ask_source", `Check the ${source} again if the record may have changed`, latest?.outcome === "down" ? `It did not respond on ${longDate(latest.checkedOn)}. The result from ${longDate(line.check!.checkedOn)} is still valid.` : null);
   }
   const { escalation } = line;
   add("ask_colleague", "Ask a colleague", escalation && `${name(escalation.to)} was asked on ${longDate(escalation.askedOn)} and has until ${longDate(escalation.dueOn)}.`);
@@ -160,16 +160,16 @@ export function putRight(file: CaseFile, line: Line, name: (id: string) => strin
   const source = line.source && SOURCE_NAMES[line.source];
   // What it was asked after the answer that counts did not go wrong for this line.
   const silent = line.tries.slice(0, line.tries.findIndex((c) => c.id === line.check?.id) + 1).filter((c) => c.outcome === "down").length;
-  if (silent > 0) says.push(`The ${source} was asked ${times(silent)} and did not answer.`);
-  if (line.check?.method === "by_hand") says.push(line.repeat ? `${name(line.repeat.checkedBy!)} and ${name(line.check.checkedBy!)} each checked by hand and wrote down the same.` : `${name(line.check.checkedBy!)} checked by hand.`);
-  else if (silent > 0 && line.check?.outcome === "answered") says.push("Later it did.");
+  if (silent > 0) says.push(`The ${source} was checked ${times(silent)} and did not respond.`);
+  if (line.check?.method === "by_hand") says.push(line.repeat ? `${name(line.repeat.checkedBy!)} and ${name(line.check.checkedBy!)} each verified it manually and recorded the same result.` : `${name(line.check.checkedBy!)} verified it manually.`);
+  else if (silent > 0 && line.check?.outcome === "answered") says.push("A later check succeeded.");
   for (const document of [...line.documents, ...line.letters]) {
     if (document.requestId) says.push(`The applicant sent "${document.title}".`);
     const byHand = line.readings.filter((r) => r.documentId === document.id && r.readBy === "person" && r.reader !== file.record.id);
-    if (byHand.length > 0) says.push(`${name(byHand[0].reader)} read the ${byHand.map((r) => label(r.field)).join(" and the ")} by hand.`);
+    if (byHand.length > 0) says.push(`${name(byHand[0].reader)} read the ${byHand.map((r) => label(r.field)).join(" and the ")} manually.`);
   }
   for (const { reply, to, lineId } of file.escalations) if (lineId === line.id && reply?.kind === "answered") says.push(`${name(to)} answered a question about it.`);
-  for (const { title, resolution } of line.findings) if (resolution) says.push(`${title}: ${name(resolution.resolvedBy)} settled it.`);
+  for (const { title, resolution } of line.findings) if (resolution) says.push(`${title}: resolved by ${name(resolution.resolvedBy)}.`);
   return says;
 }
 
@@ -197,10 +197,10 @@ export function storyOf(line: Line, events: Logged[]): Beat[] {
   const source = line.source && SOURCE_NAMES[line.source];
   const tries = line.tries.map((check, i) => {
     const event = events.find((e) => inside(e).includes(`"${check.id}"`));
-    const says = check.method === "by_hand" ? (line.hidden ? "Checked by hand. How stays hidden until someone else has done the same check." : `Checked by hand. How: ${check.reference}`) : check.outcome === "down" ? `The ${source} did not answer.` : `The ${source} answered.`;
+    const says = check.method === "by_hand" ? (line.hidden ? "Verified manually. The method is hidden until a second person has done the same check." : `Verified manually. Method: ${check.reference}`) : check.outcome === "down" ? `The ${source} did not respond.` : `The ${source} returned a result.`;
     return { seq: event?.seq ?? i - line.tries.length, at: event?.at ?? check.checkedOn, who: check.checkedBy ?? "system", says, went: check.outcome === "down" ? ("wrong" as const) : null };
   });
-  const earlier = line.earlier.map((check, i) => ({ seq: i - line.earlier.length - line.tries.length, at: check.checkedOn, who: check.checkedBy ?? "system", says: "Something was wrong here, on an earlier file that ended with a no.", went: "wrong" as const }));
+  const earlier = line.earlier.map((check, i) => ({ seq: i - line.earlier.length - line.tries.length, at: check.checkedOn, who: check.checkedBy ?? "system", says: "There was an issue here on an earlier file that was declined.", went: "wrong" as const }));
   const papers = [...line.documents, ...line.letters].map((d) => `"${d.id}"`);
   const about = (event: Logged) => {
     const detail = inside(event);

@@ -157,7 +157,7 @@ describe("when the email service does not answer", () => {
     expect(out).toEqual([]);
     expect(await outbox(dana.id)).toMatchObject([{ sent: false, gone: true }]);
     const told = (await loadTray(dana.as("nora"))).filter((n) => n.kind === "email_failed");
-    expect(told).toMatchObject([{ caseId: dana.caseId, says: `We could not send ${dana.file.record.subject.name} an email about this file. Call them.` }]);
+    expect(told).toMatchObject([{ caseId: dana.caseId, says: `We could not send ${dana.file.record.subject.name} an email about this file. Contact them by phone.` }]);
     expect((await loadTray(dana.as(dana.caseId)))[0].email).toBe("failed");
     expect(await run()).toEqual({ sent: 0, failed: 0 });
   });

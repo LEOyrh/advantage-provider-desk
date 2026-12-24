@@ -9,7 +9,7 @@ export async function GET(_: Request, { params }: RouteContext<"/apply/sent/[id]
   const account = await currentAccount();
   const { id } = await params;
   const signed = account && (await loadSigned(await getDb(), account.id)).find((s) => s.caseId === id);
-  if (!signed) return new Response("There is nothing here.", { status: 404 });
+  if (!signed) return new Response("Nothing was found here.", { status: 404 });
   const text = [signed.document, "", "HOW IT WAS SIGNED", `Name typed: ${signed.typedName}`, "Password entered again: yes", `Time: ${signed.signedAt} (UTC)`, `Fingerprint (SHA-256): ${signed.hash}`, ""].join("\n");
   return new Response(text, {
     headers: {

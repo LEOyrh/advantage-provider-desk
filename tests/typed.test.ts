@@ -56,38 +56,38 @@ describe("reading a box", () => {
 
 describe("what is wrong with it", () => {
   it("says it about the box it is in", () => {
-    expect(wrong("work", { ...JOB, place: "", toYear: "2018" })).toEqual(["place: Write where you worked.", "to: It ends before it starts."]);
-    expect(wrong("work", { add: "job" })).toEqual(["place: Write where you worked.", "from: Choose the month and write the year it started.", "to: Choose the month and write the year it ended, or say you still work there."]);
-    expect(wrong("work", { ...JOB, toYear: "2027" })).toEqual(["to: It cannot end in the future. If you still work there, say so below."]);
-    expect(wrong("work", { ...JOB, fromYear: "2027", still: "on" })).toEqual(["from: It cannot start in the future."]);
+    expect(wrong("work", { ...JOB, place: "", toYear: "2018" })).toEqual(["place: Enter where you worked.", "to: The end date is before the start date."]);
+    expect(wrong("work", { add: "job" })).toEqual(["place: Enter where you worked.", "from: Choose the month and enter the year it started.", "to: Choose the month and enter the year it ended, or check the box that says you still work there."]);
+    expect(wrong("work", { ...JOB, toYear: "2027" })).toEqual(["to: The end date cannot be in the future. If you still work there, check the box below."]);
+    expect(wrong("work", { ...JOB, fromYear: "2027", still: "on" })).toEqual(["from: The start date cannot be in the future."]);
     expect(wrong("work", JOB)).toEqual([]);
-    expect(wrong("sites", { siteName: "Main hospital" })).toEqual(["siteCity: Write the city."]);
-    expect(wrong("owners", { ownerName: "Delia Farrow", ownerShare: "sixty" })).toEqual(["ownerShare: Write the share as a number, such as 35."]);
+    expect(wrong("sites", { siteName: "Main hospital" })).toEqual(["siteCity: Enter the city."]);
+    expect(wrong("owners", { ownerName: "Delia Farrow", ownerShare: "sixty" })).toEqual(["ownerShare: Enter the share as a number, such as 35."]);
   });
   it("says it about the list when nothing is on it", () => {
-    expect(wrong("sites", {})).toEqual(["sites: Add at least one place where members are seen."]);
-    expect(wrong("owners", {})).toEqual(["owners: Add everyone who owns 5% or more, or tick that nobody does."]);
+    expect(wrong("sites", {})).toEqual(["sites: Add at least one location where members are seen."]);
+    expect(wrong("owners", {})).toEqual(["owners: Add everyone who owns 5% or more, or check the box that says nobody does."]);
     expect(wrong("owners", { noOwners: "yes" })).toEqual([]);
   });
   it("asks about a gap in the jobs that are there", () => {
-    expect(wrong("work", { gapNote: "" })).toEqual([expect.stringMatching(/^gapNote: Nothing is listed from \w+ \d{4} to \w+ \d{4}/)]);
+    expect(wrong("work", { gapNote: "" })).toEqual([expect.stringMatching(/^gapNote: No job is listed from \w+ \d{4} to \w+ \d{4}/)]);
     expect(wrong("work", { gapNote: "I took leave to care for a parent." })).toEqual([]);
     expect(wrong("work", {}, [{ from: "2015-01", to: "present", place: "A clinic" }])).toEqual([]);
   });
   it("counts the digits of a number", () => {
-    expect(wrong("npi", { npi: "123 456-78" })).toEqual(["npi: An NPI number has 10 digits. This has 8."]);
+    expect(wrong("npi", { npi: "123 456-78" })).toEqual(["npi: An NPI number has 10 digits. This one has 8."]);
     expect(wrong("npi", { npi: "l234567893" })).toEqual(["npi: An NPI number has 10 digits."]);
     expect(wrong("npi", { npi: "123-456-7893" })).toEqual([]);
   });
   it("tells a day that does not exist from a date that is not finished", () => {
     const you = { name: "Dana Whitfield", profession: "MD", specialty: "Surgery" };
-    expect(wrong("you", { ...you, birthDateMonth: "02", birthDateDay: "30", birthDateYear: "1984" })).toEqual(["birthDate: That month does not have such a day."]);
-    expect(wrong("you", { ...you, birthDateMonth: "02", birthDateYear: "1984" })).toEqual(["birthDate: Enter your date of birth, with all four digits of the year."]);
+    expect(wrong("you", { ...you, birthDateMonth: "02", birthDateDay: "30", birthDateYear: "1984" })).toEqual(["birthDate: That date does not exist. Check the day and month."]);
+    expect(wrong("you", { ...you, birthDateMonth: "02", birthDateYear: "1984" })).toEqual(["birthDate: Enter your date of birth with a four-digit year."]);
   });
 });
 
 it("points out a likely slip without holding anyone up", () => {
-  expect(caution("npi", "1990000300")).toContain("nobody has this number");
+  expect(caution("npi", "1990000300")).toContain("This is not a valid NPI number");
   expect(wrong("npi", { npi: "1990000300" })).toEqual([]);
   expect([caution("npi", "1234567893"), caution("npi", "199"), caution("name", "Dana Whitfield"), caution("name", ""), caution("city", "Tulsa")]).toEqual([null, null, null, null, null]);
   expect(caution("name", "Dana")).toContain("one word");

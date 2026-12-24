@@ -58,16 +58,16 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
           <button type="submit" form={PART} name="to" value={at === 0 ? "start" : steps[at - 1].id} className="text-pen underline underline-offset-[0.18em]">
             Back
           </button>
-          <span className="text-soft">Your answers are saved whichever way you go.</span>
+          <span className="text-soft">Your answers are saved.</span>
         </p>
       </div>
-      <aside aria-label="Your form so far" className="lg:sticky lg:top-6">
+      <aside aria-label="Your form" className="lg:sticky lg:top-6">
         <details className="sheet lg:hidden">
-          <summary className="px-4 py-3 font-semibold">Your form so far</summary>
+          <summary className="px-4 py-3 font-semibold">Your form</summary>
           <div className="border-t border-line">{form}</div>
         </details>
         <div className="sheet hidden lg:block">
-          <h2 className="border-b-2 border-ink px-4 py-3">Your form so far</h2>
+          <h2 className="border-b-2 border-ink px-4 py-3">Your form</h2>
           {form}
         </div>
       </aside>
@@ -77,9 +77,9 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
 
 /** What a list asks for. */
 const LIST: Record<ListStep, { title: string; help: string }> = {
-  work: { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: "Add one job at a time, in any order. The month and year are enough." },
-  sites: { title: "Where does it see members?", help: "Add each building where people are treated. Every one of them has to be licensed." },
-  owners: { title: "Who owns it?", help: `Add every person or company that owns ${OWNER_FROM} percent or more, directly or through another company. We look each of them up on the federal exclusion list.` },
+  work: { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: "Add one job at a time in any order. You only need the month and year." },
+  sites: { title: "Where does the organization see members?", help: "Add each building where patients are treated. Each one needs a license." },
+  owners: { title: "Who owns the organization?", help: `Add every person or company that owns ${OWNER_FROM} percent or more, directly or through another company. We check each of them against the federal exclusion list.` },
 };
 
 function ask(step: StepId, draft: Draft, today: string, invited: boolean): { title: string; help: ReactNode; body: ReactNode } {
@@ -108,7 +108,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
             today={today}
             ask={[
               { name: "name", label: "Full legal name", value: a.name, fill: "name" },
-              { name: "otherName", label: "Another name you have worked under", hint: "Leave it empty if there is none. A board may still have the old one.", value: a.otherName },
+              { name: "otherName", label: "Another name you have worked under", hint: "Leave this empty if there is none. A licensing board may still have a record under an earlier name.", value: a.otherName },
               { name: "birthDate", label: "Date of birth", value: a.birthDate, kind: "birthday" },
               { name: "profession", label: "Profession", value: a.profession, kind: "choice", options: PROFESSIONS },
               { name: "specialty", label: "Specialty", value: a.specialty },
@@ -120,7 +120,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
     case "place":
       return {
         title: "Where will you see the plan’s patients?",
-        help: <p>If there is more than one place, start with the main one. The others can be added later.</p>,
+        help: <p>If you work at more than one location, start with the main one. You can add the others later.</p>,
         body: (
           <StepForm
             action={saveAnswers}
@@ -130,7 +130,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
               { name: "clinic", label: "Clinic or hospital", value: a.clinic },
               { name: "city", label: "City in Oklahoma", value: a.city },
               { name: "employed", label: "Are you employed there?", value: a.employed, kind: "choice" },
-              { name: "tribal", label: "Is it run by a tribal health program?", hint: "If it is and you work for it, federal law lets you use a license from another state.", value: a.tribal, kind: "choice" },
+              { name: "tribal", label: "Is it run by a tribal health program?", hint: "If you are employed by a tribal health program, federal law allows you to use a license from another state.", value: a.tribal, kind: "choice" },
             ]}
           />
         ),
@@ -144,9 +144,9 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
         title: "What is the organization’s NPI number?",
         help: (
           <p>
-            Every organization that bills for care has one. It is not the number of a doctor who works there. We look it up in the national registry. Not sure?{" "}
+            Every organization that bills for care has its own NPI number, separate from the numbers of its doctors. We look it up in the national registry. If you are not sure,{" "}
             <a href="https://npiregistry.cms.hhs.gov/search" target="_blank" rel="noreferrer">
-              Find it by the organization’s name
+              search by the organization’s name
             </a>
             .
           </p>
@@ -165,8 +165,8 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
             step={step}
             today={today}
             ask={[
-              { name: "orgName", label: "Legal name", hint: "As it is on the license", value: a.orgName, fill: "organization" },
-              { name: "orgType", label: "What it is", value: a.orgType, kind: "choice", options: FACILITY_TYPES },
+              { name: "orgName", label: "Legal name", hint: "As it appears on the license", value: a.orgName, fill: "organization" },
+              { name: "orgType", label: "Type of organization", value: a.orgType, kind: "choice", options: FACILITY_TYPES },
             ]}
           />
         ),
@@ -174,8 +174,8 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
     }
     case "officer":
       return {
-        title: "Who signs for it?",
-        help: <p>That has to be you, and you need the right to sign contracts for {a.orgName || "the organization"}. At the end you sign with this name.</p>,
+        title: "Who will sign for the organization?",
+        help: <p>This has to be you, because you will sign with this name at the end. You also have to be authorized to sign contracts for {a.orgName || "the organization"}.</p>,
         body: (
           <StepForm
             action={saveAnswers}
@@ -193,9 +193,9 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
         title: "What is your NPI number?",
         help: (
           <p>
-            Every clinician has one. We look it up in the national registry, so you have less to type. Not sure?{" "}
+            We look it up in the national registry to fill in some of your information. If you are not sure,{" "}
             <a href="https://npiregistry.cms.hhs.gov/search" target="_blank" rel="noreferrer">
-              Find it by your name
+              search by your name
             </a>
             .
           </p>
@@ -211,15 +211,15 @@ function lookedUp({ answers, registry }: Draft, invited: boolean): { title: stri
   const { npi } = aboutWhom(answers);
   const title = organization ? "What kind of organization is it?" : "Tell us about you";
   const change = <Link href={organization ? "/apply/number" : "/apply/npi"}>Change the number</Link>;
-  if (!npi) return { title, help: <p>As it is on {organization ? "the" : "your"} license.</p> };
+  if (!npi) return { title, help: <p>As it appears on {organization ? "the" : "your"} license.</p> };
   if (!couldBeReal(npi)) {
-    if (invited) return { title: "Is this you?", help: <p>This came with your invitation. Change whatever is out of date.</p> };
-    return { title, help: <p>{npi} is not a number that anyone can have, so there was nothing to look up. If you made it up to try this out, go on. If it is a real one, check the digits. {change}</p> };
+    if (invited) return { title: "Is this you?", help: <p>This information came with your invitation. Correct anything that is out of date.</p> };
+    return { title, help: <p>{npi} is not a valid NPI number, so we could not look it up. If you made up a number to try the demo, you can continue. If it is your real number, check the digits. {change}</p> };
   }
-  if (!registry) return { title, help: <p>We could not look this number up, so please type this in. The plan can look it up later.</p> };
-  if (registry.outcome !== "answered") return { title, help: <p>The national registry did not answer, so please type this in. The plan can ask it again.</p> };
-  if (!registry.answer?.found) return { title, help: <p>The national registry has nobody with the number {npi}. Please check it. {change}</p> };
-  return { title: organization ? "Is this it?" : "Is this you?", help: <p>We filled this in from the national registry. Change whatever is out of date. {change}</p> };
+  if (!registry) return { title, help: <p>We could not look up this number, so please enter your information. The plan can look it up later.</p> };
+  if (registry.outcome !== "answered") return { title, help: <p>The national registry did not respond, so please enter your information. The plan can check it again later.</p> };
+  if (!registry.answer?.found) return { title, help: <p>The national registry has no provider with the number {npi}. Please check it. {change}</p> };
+  return { title: organization ? "Is this the right organization?" : "Is this you?", help: <p>We filled this in from the national registry. Correct anything that is out of date. {change}</p> };
 }
 
 /** What is on a list so far, each with a way to take it off, and the boxes for the next one. */
@@ -240,7 +240,7 @@ function OnTheList({ step, answers, today }: { step: ListStep; answers: Answers;
           ? {
               name: "gapNote",
               label: `What did you do ${gapText(gaps)}?`,
-              hint: `Gaps are normal. Rules ask for a sentence about any that are longer than ${PLAN.longestUnexplainedGapMonths} months. If it was a job, add it above.`,
+              hint: `Gaps are common, but we are required to ask about any gap longer than ${PLAN.longestUnexplainedGapMonths} months. If you had a job during this time, add it above.`,
               value: answers.gapNote,
               kind: "note",
             }
@@ -270,7 +270,7 @@ function OnTheList({ step, answers, today }: { step: ListStep; answers: Answers;
         ))}
       </ul>
       {shares > 100 && (
-        <p className="mt-3 max-w-[60ch]">Together that is {shares}%. This is right if one of them owns part of another. If not, look at the numbers again.</p>
+        <p className="mt-3 max-w-[60ch]">Together that is {shares}%. This can be correct if one owner owns part of another. If not, please check the numbers.</p>
       )}
       {form}
     </>

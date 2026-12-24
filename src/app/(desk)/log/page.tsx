@@ -23,8 +23,8 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
     <>
       <h1>Log</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        Who did what, when and why, newest first. Each change is saved together with its line, and the database refuses to edit or delete one. Times are Central.
-        {all ? " You also see who opened a file or a profile, who was refused, who acted as someone else, and who downloaded the log." : " Compliance also sees who opened which file, who was refused, who acted as someone else, and who downloaded the log."}
+        This page lists every change with the person, time and reason, newest first. The database does not allow log entries to be edited or deleted. Times are Central.
+        {all ? " You can also see who opened a file or profile, who was refused access, who switched to another role and who downloaded the log." : " Compliance can also see who opened each file, who was refused access, who switched to another role and who downloaded the log."}
       </p>
       {all && (await looksAreFull(session)) && (
         <p className="mt-3 max-w-[66ch] border-l-4 border-flag pl-3">
@@ -35,7 +35,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       <form className="mt-6 flex flex-wrap items-end gap-4">
         <Choice name="who" label="Who" value={wanted.who} all="Everyone" options={[...people.map((p) => [p.id, p.name] as const), ["system", "The system"]]} />
         <Choice name="file" label="File" value={wanted.file} all="Every file" options={[...files]} />
-        {all && <Choice name="kind" label="What" value={wanted.kind} all="Everything" options={[["changes", "Changed something"], ...Object.entries(LOOKS)]} />}
+        {all && <Choice name="kind" label="What" value={wanted.kind} all="Everything" options={[["changes", "Changes only"], ...Object.entries(LOOKS)]} />}
         <button className="btn btn-quiet">Show</button>
         {/* A plain link. Next.js would fetch one of its own ahead of time, and every download is a line in the log. */}
         {all && (
@@ -45,9 +45,9 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
         )}
       </form>
 
-      <div className="mt-6">
-        {lines.length > 0 ? <History events={lines.map((line) => ({ ...line, seq: line.key }))} people={people} files={files} /> : <p>Nothing matches.</p>}
-        {lines.length === SHOWN && <p className="mt-3 text-soft">These are the newest {SHOWN}. Choose a person or a file to see further back.</p>}
+      <div data-guide="log" className="mt-6">
+        {lines.length > 0 ? <History events={lines.map((line) => ({ ...line, seq: line.key }))} people={people} files={files} /> : <p>No entries match these filters.</p>}
+        {lines.length === SHOWN && <p className="mt-3 text-soft">These are the newest {SHOWN}. Choose a person or a file to see older entries.</p>}
       </div>
     </>
   );

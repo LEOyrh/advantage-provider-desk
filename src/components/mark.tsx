@@ -10,7 +10,7 @@ export function Mark({ kind, text, says }: { kind: Kind; text?: string; says: st
   const [first] = useState(kind);
   if (kind === "none") return <span className="sr-only">{says}</span>;
   return (
-    <span title={says}>
+    <span data-help={says}>
       <span aria-hidden key={kind} className={`mark mark-${kind} ${kind !== first ? "mark-new" : ""}`}>
         {text}
       </span>

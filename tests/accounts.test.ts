@@ -86,7 +86,7 @@ describe("signing up", () => {
 
   it("does not let a stranger use your email and your click", async () => {
     ok(await site.visitor().signUp("victim@example.com", OTHER, "A Stranger"));
-    no(await site.visitor().confirm(last(), "what the victim would type"), "not the password this account was made with");
+    no(await site.visitor().confirm(last(), "what the victim would type"), "not the password you chose when you signed up");
     expect(await rows("select email_confirmed as confirmed from credentialing.account where email = 'victim@example.com'")).toEqual([{ confirmed: false }]);
   });
 
@@ -121,7 +121,7 @@ describe("signing up", () => {
     ["Dana", "fourteen chars", "at least 15"],
     ["Dana", "🙂".repeat(8), "at least 15"],
     ["Dana", "x".repeat(129), "at most 128"],
-    ["Dana", LEAKED, "data leak"],
+    ["Dana", LEAKED, "data breach"],
   ])("refuses name %j with password %j", async (name, password, words) => {
     no(await site.visitor().signUp("bad@example.com", password, name), words);
     expect(await rows("select id from credentialing.account where email = 'bad@example.com'")).toEqual([]);
@@ -150,7 +150,7 @@ describe("signing up", () => {
     try {
       const waiting = site.visitor().signUp("down@example.com");
       await vi.advanceTimersByTimeAsync(5000);
-      no(await waiting, "not answering");
+      no(await waiting, "not responding");
     } finally {
       site.leaks.answer = "works";
       vi.useRealTimers();
@@ -284,7 +284,7 @@ describe("a forgotten password", () => {
     expect(site.inbox.at(-1)).toMatchObject({ to: "reset@example.com", subject: "Reset your password", text: expect.stringContaining(`${SITE}/reset#`) });
     expect(JSON.stringify(await rows("select * from credentialing.one_time_code"))).not.toContain(link);
     no(await site.visitor().reset(link, "short"), "at least 15");
-    no(await site.visitor().reset(link, LEAKED), "data leak");
+    no(await site.visitor().reset(link, LEAKED), "data breach");
     ok(await site.visitor().reset(link, OTHER)); // a refused password does not use up the link
     no(await site.visitor().reset(link, PASSWORD), "too old or was already used");
     no(await site.visitor().reset(older, PASSWORD), "too old or was already used"); // and neither does an earlier one work

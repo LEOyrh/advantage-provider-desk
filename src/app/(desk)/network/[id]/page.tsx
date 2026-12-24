@@ -22,7 +22,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   const { db, workspaceId, now } = await getSession();
   const subject = (await loadSubjects(db, workspaceId)).get(id);
   // With the name, or somebody who tries one after the other leaves one line that does not say so.
-  const session = await getStaffSession(subject ? `open the profile of ${subject.name}, NPI ${subject.npi}` : "open a profile that is not here", id);
+  const session = await getStaffSession(subject ? `open the profile of ${subject.name}, NPI ${subject.npi}` : "open a profile that was not found", id);
   if (!subject) notFound();
   const [subjects, memberships, allFiles, runs, lines, last, places, listings] = await Promise.all([
     loadSubjects(db, workspaceId),
@@ -53,7 +53,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
         ] as [string, string][])
       : ([["Type", subject.facilityType]] as [string, string][])),
     ["Status", membership?.status === "active" ? `In network since ${longDate(membership.since)}` : membership ? `Left on ${longDate(membership.endedOn!)}` : "Not in the network"],
-    ...(membership?.status === "active" && membership.nextReviewOn ? ([[group ? "Next contract review" : "Next full review", longDate(membership.nextReviewOn)]] as [string, string][]) : []),
+    ...(membership?.status === "active" && membership.nextReviewOn ? ([[group ? "Next contract review" : "Next recredentialing", longDate(membership.nextReviewOn)]] as [string, string][]) : []),
   ];
 
   return (
@@ -77,13 +77,13 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
 
       {told.length > 0 && (
         <section className="mt-10 max-w-5xl">
-          <h2>What the directory and claims go by</h2>
+          <h2>Directory and claims status</h2>
           <ul className="sheet mt-3 divide-y divide-line">
             {told.map((change) => (
               <li key={change.id} className="grid gap-x-6 gap-y-1 px-4 py-3 md:grid-cols-3">
                 <p>
                   <span className="font-semibold">{change.entry.place.name}</span>
-                  <span className="block text-soft">{change.entry.place.street || "No street yet"}</span>
+                  <span className="block text-soft">{change.entry.place.street || "No street address yet"}</span>
                 </p>
                 <p>
                   <StatusName status={change.entry.status} /> since {longDate(change.entry.since)}
@@ -97,13 +97,13 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
           </ul>
           {mayMendFeed(session.person.role) && (
             <details className="mt-3">
-              <summary>Change what members see</summary>
+              <summary>Edit directory details</summary>
               <div className="mt-4 space-y-6">
                 {!group && <ListingForm subject={subject} listing={listings.get(id)} />}
                 {told.map(({ entry }) => (
                   <div key={entry.place.id}>
                     <h3>{entry.place.name}</h3>
-                    <p className="mb-2 text-soft">Everybody who works there shares this address.</p>
+                    <p className="mb-2 text-soft">This address is used for everyone who works here.</p>
                     <PlaceForm place={places.get(entry.place.id)!} />
                   </div>
                 ))}
@@ -124,7 +124,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
                   {l.city}, {l.state}
                 </p>
                 {l.tribalProgram && <p>Run by a tribal health program.</p>}
-                {subject.kind === "practitioner" && <p>{l.employed ? "Employed here." : "Works here on contract."}</p>}
+                {subject.kind === "practitioner" && <p>{l.employed ? "Employed here." : "Contractor."}</p>}
               </li>
             ))}
           </ul>
@@ -156,7 +156,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
               {subject.owners.map((o) => (
                 <li key={o.id} className="border-t-2 border-ink pt-2">
                   <h3>{o.name}</h3>
-                  <p className="text-soft">{o.share > 0 ? `Owns ${o.share}%` : "Says they have sold. Checked every month until somebody has seen proof."}</p>
+                  <p className="text-soft">{o.share > 0 ? `Owns ${o.share}%` : "Reported that they sold their share. Checked every month until the sale is confirmed."}</p>
                 </li>
               ))}
             </ul>
@@ -166,7 +166,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
           <h2>Files</h2>
           {files.length === 0 && (
             <p className="mt-2 text-soft">
-              {group ? "None. A medical group has a contract, and its people have the files." : "Approved before this system. The old file is on paper."}
+              {group ? "None. A medical group has a contract, and each of its providers has a file." : "Approved before this system was in use. The earlier file is on paper."}
             </p>
           )}
           <ul className="mt-3 space-y-3">
@@ -182,12 +182,12 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
         </section>
         {watched.length > 0 && (
           <section>
-            <h2>Monthly checks</h2>
+            <h2>Monthly monitoring</h2>
             <ul className="mt-3 space-y-3">
               {watched.map((w) => (
                 <li key={w.ranOn}>
                   <strong>{longDate(w.ranOn)}</strong>
-                  <span className={`block ${w.hits.length ? "text-flag" : "text-soft"}`}>{w.hits.length ? w.hits.join(" ") : `${w.asked} questions, nothing new.`}</span>
+                  <span className={`block ${w.hits.length ? "text-flag" : "text-soft"}`}>{w.hits.length ? w.hits.join(" ") : `${w.asked} checks, no new findings.`}</span>
                 </li>
               ))}
             </ul>

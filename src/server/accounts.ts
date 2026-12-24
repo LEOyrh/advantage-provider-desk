@@ -84,13 +84,13 @@ export async function writeEvent(
 
 const refusal = (error: string): Result => ({ ok: false, error });
 const done = (message = ""): Result => ({ ok: true, message });
-const REST = refusal(`Too many tries. Wait ${LIMITS.windowMinutes} minutes, or reset your password.`);
-const LOCKED = refusal("Too many wrong tries. Reset your password to get back in.");
-const BUSY = refusal("Too many emails were asked for from where you are. Try again tomorrow.");
+const REST = refusal(`Too many attempts. Wait ${LIMITS.windowMinutes} minutes or reset your password.`);
+const LOCKED = refusal("Too many failed attempts. Reset your password to sign in.");
+const BUSY = refusal("Too many emails were requested from your location. Try again tomorrow.");
 const BUSY_TODAY = refusal("We cannot send more emails today. Try again tomorrow.");
 /** One answer for a wrong password and for an unconfirmed email. The second alone would say the email was free. */
-const WRONG = refusal("That did not work. Either the email and password do not match, or the email is not confirmed yet. Check your inbox for a link.");
-const NOT_YOURS = refusal("That is not the password this account was made with. Try again, or sign up again to start over.");
+const WRONG = refusal("We could not sign you in. The email and password do not match, or the email is not confirmed yet. Check your inbox for a confirmation link.");
+const NOT_YOURS = refusal("This is not the password you chose when you signed up. Try again, or sign up again.");
 const OLD_LINK = refusal("This link is too old or was already used.");
 
 /** The code the library gives for a refusal, or a rethrow when it was not a refusal at all. */
@@ -247,7 +247,7 @@ export const trialPassword = (secret: string, { email }: { email: string }) => (
  */
 export async function tryOut(desk: Desk): Promise<Result> {
   const { db, auth, secret, addressMark, headers } = desk;
-  if (!(await roomForTrial(desk))) return refusal("Many people are looking around today. Create an account, or try again tomorrow.");
+  if (!(await roomForTrial(desk))) return refusal("The limit for guest visits today has been reached. Create an account or try again tomorrow.");
   await tidy(db);
   const email = `${randomUUID()}${TRIALS}`;
   const password = trialPassword(secret, { email })!;
@@ -289,10 +289,10 @@ async function problemWith(password: string): Promise<string | null> {
   if (password.length > RULES.passwordMax) return `That password is too long. Use at most ${RULES.passwordMax} characters.`;
   const late = new Promise<never>((_, fail) => setTimeout(fail, LIMITS.leakCheckSeconds * 1000, new Error("too slow")).unref());
   try {
-    return (await Promise.race([isPasswordCompromised(password), late])) ? "This password has appeared in a data leak. Choose another one." : null;
+    return (await Promise.race([isPasswordCompromised(password), late])) ? "This password has appeared in a known data breach. Choose another one." : null;
   } catch (error) {
     console.error("Could not look up a password among leaked ones.", error);
-    return "We check new passwords against known leaks, and that check is not answering. Try again in a few minutes.";
+    return "We check new passwords against known data breaches, and that service is not responding. Try again in a few minutes.";
   }
 }
 
@@ -311,7 +311,7 @@ export async function signUp(desk: Desk, input: { name: string; email: string; p
   if (problem) return refusal(problem);
   const mail = await countMail(desk, "sign_up_asked", emailMark(desk.secret, email));
   if (typeof mail === "object") return mail;
-  const answer = done(`Check your inbox at ${email}. The link in it works for ${RULES.linkMinutes} minutes.`);
+  const answer = done(`We sent a link to ${email}. It works for ${RULES.linkMinutes} minutes.`);
   if (mail === "send") desk.later(startAccount(desk, { name, email, password: input.password }));
   return answer;
 }
@@ -404,7 +404,7 @@ export async function askReset(desk: Desk, input: string): Promise<Result> {
   const mail = await countMail(desk, "reset_asked", emailMark(desk.secret, email));
   if (typeof mail === "object") return mail;
   if (mail === "send") desk.later(desk.auth.api.requestPasswordReset({ body: { email } }));
-  return done(`If ${email} has an account, there is a link in its inbox, or there will be in a minute. It works for ${RULES.linkMinutes} minutes.`);
+  return done(`If ${email} has an account, we sent it a link. It may take a minute to arrive and works for ${RULES.linkMinutes} minutes.`);
 }
 
 /** Signs out everywhere else too. The library calls back with whose password it was, and that goes to passwordChanged. */
@@ -495,7 +495,7 @@ export async function passwordToSign(desk: Desk, account: Account, password: str
     "select count(*)::int as signed from credentialing.account_event where account_id = $1 and what = 'password_confirmed' and at > now() - interval '1 day'",
     [account.id],
   );
-  if (signed >= LIMITS.signaturesADay) return { ok: false, error: `You entered your password to sign ${LIMITS.signaturesADay} times today. Try again tomorrow.` };
+  if (signed >= LIMITS.signaturesADay) return { ok: false, error: `You have reached the limit of ${LIMITS.signaturesADay} signing attempts for today. Try again tomorrow.` };
   const { tried, stop } = await checkPassword(desk, account, password);
   if (stop) return stop as Extract<Result, { ok: false }>;
   await writeEvent(desk.db, "password_confirmed", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark, about: tried });

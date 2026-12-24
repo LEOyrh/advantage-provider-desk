@@ -61,7 +61,7 @@ describe("what was wrong before an approval", () => {
     asUsual();
     const second = await at.again(at.id, {}, "2027-01-05");
     await at.work(second, "2027-01-05");
-    expect(problems(await at.state(second, "2027-01-05"))).toMatch(/An answer was yes before[^]*deactivated before/i);
+    expect(problems(await at.state(second, "2027-01-05"))).toMatch(/An answer changed from yes to no[^]*deactivated before/i);
     await at.decline(second, "2027-01-05", "conduct");
     const third = await at.again(second, {}, "2027-01-05");
     await at.work(third, yes);
@@ -104,7 +104,7 @@ describe("a request for a paper that nobody needs any more", () => {
     expect(await waiting()).toEqual(lines.map((line) => line.requirement.id));
     const license = lines.find((line) => line.requirement.id === "license")!;
     ok(await sendPaper(await at.as(at.id, FIRST), at.id, "license", license.target, "wrong"));
-    // Nobody has read it yet, so the line is not fine. But it is for the plan to do something now.
+    // Not read yet, so the line is not fine. But it is for the plan to do something now.
     expect((await at.state(at.id, FIRST)).lines.find((line) => line.id === license.id)).toMatchObject({ state: "read" });
     expect(await waiting()).toEqual(lines.filter((line) => line !== license).map((line) => line.requirement.id));
   });
@@ -140,13 +140,13 @@ describe("a request for a paper that nobody needs any more", () => {
       const line = state.lines.find((one) => one.requirement.id === "application")!;
       return [line.state, state.unfinished, waysOut(await at.load(review), line, String)[0].note];
     };
-    expect(await now("2027-12-17")).toEqual(["settle", false, "Asked. Waiting for an answer by Sep 4, 2027."]);
+    expect(await now("2027-12-17")).toEqual(["settle", false, "Requested. A response is due by Sep 4, 2027."]);
     expect(await now("2027-12-29")).toEqual(["ask_applicant", false, null]);
     expect(await at.decide(review, { outcome: "declined", grounds: "unfinished" }, "2027-12-29")).toMatchObject({ ok: false });
     ok(await cmd.askApplicant(await at.as("nora", "2027-12-29"), review, ["application"], "Please sign your form once more."));
     // The new request takes the place of the old one, and has a day of its own.
     expect((await at.load(review)).requests.map((r) => [r.dueOn, r.endedOn])).toEqual([["2027-09-29", null], ["2027-09-04", "2027-12-29"], ["2028-01-12", null]]);
-    expect(await now("2028-01-12")).toEqual(["with_applicant", false, "Asked. Waiting for an answer by Jan 12, 2028."]);
+    expect(await now("2028-01-12")).toEqual(["with_applicant", false, "Requested. A response is due by Jan 12, 2028."]);
     expect((await at.state(review, "2028-01-13")).unfinished).toBe(true);
     ok(await at.decide(review, { outcome: "declined", grounds: "unfinished" }, "2028-01-13"));
   });
@@ -192,7 +192,7 @@ describe("a request for a paper that nobody needs any more", () => {
     await remind(at.db, at.ws, new Date(`${then}T15:00:00Z`));
 
     const line = await license();
-    expect(line.findings.map((f) => [f.title.split(": ").at(-1), f.resolution?.outcome])).toEqual([...(isSecond ? [["numbers differ", "explained"]] : []), [hides ? "check is too old" : "Names differ", undefined]]);
+    expect(line.findings.map((f) => [f.title.split(": ").at(-1), f.resolution?.outcome])).toEqual([...(isSecond ? [["numbers differ", "explained"]] : []), [hides ? "check has expired" : "Names differ", undefined]]);
     const [file, state] = [await at.load(at.id), await at.state(at.id, then)];
     expect(awaited(file, state).map((r) => r.message)).toEqual([NAMES]);
     expect(renderToStaticMarkup(createElement(ApplicantView, { file, state, owned: true }))).toContain("Your letter");
@@ -230,7 +230,7 @@ describe("a request for a paper that nobody needs any more", () => {
     ok(await ask(NAMES));
     ok(await cmd.writeLetter(await at.as(at.id, FIRST), at.id, "license", (await license()).target, LETTER));
     expect(await ask(NAMES)).toMatchObject({ ok: false });
-    expect(await step()).toMatchObject({ stands: "done", note: "They sent a letter." });
+    expect(await step()).toMatchObject({ stands: "done", note: "The applicant sent a letter." });
     boardHas(OTHER_NUMBER);
     ok(await cmd.runChecks(await at.as("nora", FIRST), at.id, (await license()).id));
     expect((await step())?.stands).not.toBe("done");
@@ -313,10 +313,10 @@ describe("a request for a paper that nobody needs any more", () => {
     const line: Line = (await at.state(file.record.id, "2027-02-01")).lines.find((one) => one.requirement.id === what)!;
     expect([line.state, line.findings.map((f) => f.kind)]).toEqual(["settle", expect.arrayContaining(["mismatch"])]);
     expect(canRequest(line, file)).toBe(false);
-    expect(await cmd.askApplicant(await at.as(who, "2027-02-01"), file.record.id, [line.id], NAMES)).toMatchObject({ ok: false, error: expect.stringContaining("no page") });
+    expect(await cmd.askApplicant(await at.as(who, "2027-02-01"), file.record.id, [line.id], NAMES)).toMatchObject({ ok: false, error: expect.stringContaining("cannot see this file online") });
     const steps = waysOut(file, line, (id) => id);
     expect(steps.map((one) => one.way)).not.toContain("ask_applicant");
-    expect(steps.find((one) => one.way === "settle")).toMatchObject({ stands: "now", note: expect.stringContaining("Phone or write") });
+    expect(steps.find((one) => one.way === "settle")).toMatchObject({ stands: "now", note: expect.stringContaining("by phone or mail") });
   });
 
   it("is not on the page any more once the file is closed", async () => {
@@ -360,10 +360,10 @@ describe("a request for a paper that nobody needs any more", () => {
     const review = await at.review("2027-07-05");
     const write = async () => cmd.writeLetter(await at.as(review, "2027-08-22"), review, "application", null, "The new place is on Main Street in Tulsa, and it opened in June.");
     ok(await at.signReview(review, { stillRight: "no", changed: "I moved to Tulsa in June." }, "2027-08-20"));
-    expect(await write()).toMatchObject({ ok: false, error: "Nobody is waiting for this." });
+    expect(await write()).toMatchObject({ ok: false, error: "This document was not requested." });
     ok(await cmd.askApplicant(await at.as("nora", "2027-08-21"), review, ["application"], "Please tell us where the new place is."));
     await at.settle(review, "2027-08-22", "changed", "explained");
-    expect(await write()).toMatchObject({ ok: false, error: "This question is not open any more, so nobody needs the letter." });
+    expect(await write()).toMatchObject({ ok: false, error: "This question is closed, so a letter is no longer needed." });
   });
 
   it("is over the next day when nothing on its own file has changed", async () => {
@@ -382,7 +382,7 @@ describe("a request for a paper that nobody needs any more", () => {
     await expect(sql("update credentialing.request_end set ended_on = '2028-01-01' where workspace_id = $1", [at.ws])).rejects.toThrow(/cannot be changed/);
   });
 
-  it("is gone from the page, from the papers to send and from the reminders", async () => {
+  it("is gone from the page, from the documents to send and from the reminders", async () => {
     const at = await applied("organization");
     await at.papers(at.id, FIRST);
     sources((q, usual) => (q.requirementId === "accreditation" ? { ...usual, status: "Lapsed" } : null));
@@ -404,7 +404,7 @@ describe("a request for a paper that nobody needs any more", () => {
   });
 });
 
-const BEFORE = "An answer was yes before";
+const BEFORE = "An answer changed from yes to no";
 const FRAUD = { felony: "yes", felonyNote: "Convicted of health care fraud in May 2027." };
 
 describe("an answer that was yes and is a no now", () => {
@@ -438,7 +438,7 @@ describe("an answer that was yes and is a no now", () => {
     ok(await at.signReview(review, FRAUD, "2027-07-06"));
     await at.work(review, "2027-07-06");
     await at.decline(review, "2027-07-07", "conduct");
-    expect([await at.whyNot(review), await at.whyNot(at.id)]).toEqual([expect.stringMatching(/does not ask about earlier jobs/), null]);
+    expect([await at.whyNot(review), await at.whyNot(at.id)]).toEqual([expect.stringMatching(/does not ask about work history/), null]);
 
     const next = await at.again(at.id, { felony: "no" }, "2027-07-08");
     // What they wrote then is on what they sign now, so everybody can read both.
@@ -553,12 +553,12 @@ describe("what a source said that was wrong", () => {
       return { line: html, file: routeWords(state) };
     };
     const before = await said();
-    expect(before.file).toBe("Nothing on this file calls for the committee so far. But something was wrong on an earlier one. It comes up here once the source has answered again.");
-    expect(before.line).toMatch(/Not asked yet\.<\/p><p[^>]*>Something was wrong here on an earlier file\. It comes up again once the source has answered\./);
+    expect(before.file).toBe("So far, this file does not need a committee decision. An earlier file had an issue, which will be shown here after the source is checked again.");
+    expect(before.line).toMatch(/Not checked yet\.<\/p><p[^>]*>There was an issue here on an earlier file\. It will be shown again after the source is checked\./);
     await at.check(next, "2027-01-11");
     const after = await said();
     expect(after.file).toMatch(/suspended before/i);
-    expect(after.line).not.toContain("Not asked yet");
+    expect(after.line).not.toContain("Not checked yet");
   });
 
   it("is announced as well while the source is down", async () => {
@@ -574,9 +574,9 @@ describe("what a source said that was wrong", () => {
     const state = evaluate(file, "2027-01-11");
     const line = state.lines.find((one) => one.requirement.id === "license")!;
     expect(line.check).toMatchObject({ outcome: "down" });
-    expect(routeWords(state)).toContain("something was wrong on an earlier one");
+    expect(routeWords(state)).toContain("An earlier file had an issue");
     const html = renderToStaticMarkup(createElement(Evidence, { file, line, people: [], person: (await at.as("nora", "2027-01-11")).person, open: true, events: [], next: null }));
-    expect(html).toContain("Something was wrong here on an earlier file. It comes up again once the source has answered.");
+    expect(html).toContain("There was an issue here on an earlier file. It will be shown again after the source is checked.");
   });
 
   it("stays in the Data Bank, and keeps nobody from applying again", async () => {
@@ -616,12 +616,12 @@ describe("what a source said that was wrong", () => {
     asUsual();
     const next = await at.again(at.id, {}, "2027-12-30");
     await at.papers(next, "2027-12-30");
-    expect(routeWords(await at.state(next, "2027-12-30"))).toContain("something was wrong on an earlier one");
+    expect(routeWords(await at.state(next, "2027-12-30"))).toContain("An earlier file had an issue");
     await at.check(next, "2027-12-30");
     // Nobody has compared it yet, so the text ends there.
     expect(problems(await at.state(next, "2027-12-30"))).toMatch(/Possible match on the OIG exclusion list$/m);
     // Whether it is them is for a coordinator to say, so the committee has nothing to do with it yet.
-    expect(routeWords(await at.state(next, "2027-12-30"))).toBe("Nothing on this file calls for the committee so far.");
+    expect(routeWords(await at.state(next, "2027-12-30"))).toBe("So far, this file does not need a committee decision.");
   });
 
   const LOST = [
@@ -706,14 +706,14 @@ describe("a hospital that was turned out over a new owner", () => {
     asUsual();
 
     // Its first application does not know about him, so that is no place to start from.
-    expect([await at.whyNot(at.id), await at.whyNot(review)]).toEqual(["There is a newer application already.", null]);
+    expect([await at.whyNot(at.id), await at.whyNot(review)]).toEqual(["There is already a newer application.", null]);
     const next = await at.again(review, {}, "2027-07-20");
     await at.papers(next, "2027-07-20");
     await at.check(next, "2027-07-20");
     const now = await at.state(next, "2027-07-20");
     expect(linesOf(now, VICTOR)).toEqual(["settle"]);
     // Somebody confirmed it on the review. No answer on this file changes that.
-    expect(now.barred).toEqual(compared ? [expect.stringContaining(`${VICTOR} is on the OIG exclusion list, confirmed`)] : []);
+    expect(now.barred).toEqual(compared ? [expect.stringContaining(`${VICTOR} is on the OIG exclusion list. This was confirmed on an earlier file`)] : []);
     expect(await at.decide(next, { outcome: "approved" }, "2027-07-20")).toMatchObject({ ok: false });
     // And from the new one there is one way on again.
     await at.work(next, "2027-07-20");
@@ -770,7 +770,7 @@ describe("an owner who has sold", () => {
     await at.check(third, "2027-02-01");
     // He bars the new file until somebody has looked at the proof there, and there is a place to say so.
     const now = await at.state(third, "2027-02-01");
-    expect([now.barred.length, problems(now)]).toEqual([1, expect.stringContaining(`${VICTOR} is not an owner any more`)]);
+    expect([now.barred.length, problems(now)]).toEqual([1, expect.stringContaining(`${VICTOR} is no longer an owner`)]);
     await at.work(third, "2027-02-01");
     await at.approve(third, "2027-02-02");
     expect([await at.claims(at.id), await at.owners()]).toEqual([["in_network", "2027-02-02"], ["Delia Farrow 35"]]);

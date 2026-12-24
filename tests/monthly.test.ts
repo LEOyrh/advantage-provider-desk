@@ -140,7 +140,7 @@ describe("something new about a provider whose file is already open", () => {
   });
   it("leaves the file alone when a source is only down", async () => {
     answer("calloway", "ok_medical_board", "down");
-    expect((await run())("calloway").hits.join()).toMatch(/did not answer/);
+    expect((await run())("calloway").hits.join()).toMatch(/did not respond/);
     expect((await load("calloway")).state.lines.find((l) => l.id === "license:heartland")!.state).toBe("done");
   });
 });

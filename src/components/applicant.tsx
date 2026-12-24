@@ -46,7 +46,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
   const left = decision?.outcome === "approved" && since.endedOn !== null;
   const wasIn = file.record.reason !== "initial";
   return (
-    <div className="max-w-3xl">
+    <div data-guide="applicant" className="max-w-3xl">
       <p className="text-soft">
         {reasonOf(file.record)}, {review ? "opened" : "received"} {longDate(file.record.receivedOn)}
       </p>
@@ -55,16 +55,16 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
       <section className="sheet mt-6 p-6">
         {decision ? (
           <>
-            <h2>{decision.outcome === "declined" ? (wasIn ? "The plan has ended your place in the network" : "Your application was declined") : left ? "Your place in the network has ended" : file.record.reason === "recredentialing" ? "Your full review is done" : "You are in the network"}</h2>
+            <h2>{decision.outcome === "declined" ? (wasIn ? "The plan has ended your place in the network" : "Your application was declined") : left ? "Your place in the network has ended" : file.record.reason === "recredentialing" ? "Your recredentialing is complete" : "You are in the network"}</h2>
             {left ? (
               <p className="mt-2">
-                Approved on {longDate(decision.decidedOn)}, and ended on {longDate(since.endedOn!)}. You should have a letter with the reason and your right to a hearing.
+                Approved on {longDate(decision.decidedOn)}, and ended on {longDate(since.endedOn!)}. You should have received a letter with the reason and your right to a hearing.
               </p>
             ) : decision.outcome === "approved" ? (
               <p className="mt-2">
                 Approved on {longDate(decision.decidedOn)}.{" "}
                 {wasIn ? "You stay in the network." : `Your claims are paid as in-network from ${longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the latest.`}
-                {file.record.reason !== "monitoring" && ` Your next full review is in ${decision.reviewInMonths} months.`}
+                {file.record.reason !== "monitoring" && ` Your next recredentialing is in ${decision.reviewInMonths} months.`}
               </p>
             ) : (
               <>
@@ -72,7 +72,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
                   <strong>{decision.grounds && GROUNDS_NAMES[decision.grounds]}.</strong> {decision.reason}
                 </p>
                 <p className="mt-3">
-                  You can appeal this decision. You should get a letter with the reason and the steps to appeal by{" "}
+                  You can appeal this decision. You will receive a letter with the reason and the steps to appeal by{" "}
                   {longDate(addDays(decision.decidedOn, CLOCK.denialNotice))}.
                 </p>
               </>
@@ -80,12 +80,12 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
           </>
         ) : review ? (
           <>
-            <h2>{review.before.length > 0 ? "Please sign your full review once more" : "It is time for your full review"}</h2>
+            <h2>{review.before.length > 0 ? "Please sign your recredentialing form again" : "It is time for your recredentialing"}</h2>
             <p className="mt-2 max-w-[62ch]">
               {review.before.length > 0
-                ? `We took too long. You signed on ${longDate(review.before[0].receivedOn)}, and that is too long ago for a decision to rest on it. `
-                : `Every plan has to look at its doctors, hospitals and clinics again at least every three years. Yours is due by ${longDate(review.dueOn)}. `}
-              Read what we have, answer {subject.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network while we work on it.
+                ? `Our review took too long. You signed on ${longDate(review.before[0].receivedOn)}, and that signature is now too old to use for a decision. `
+                : `Every plan has to review its doctors, hospitals and clinics at least every three years. Yours is due by ${longDate(review.dueOn)}. `}
+              Review your information, answer {subject.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network during the review.
             </p>
             {signBy && <p className="mt-2 font-semibold">Please sign by {longDate(signBy)}.</p>}
             <div className="mt-8 max-w-[66ch]">
@@ -94,25 +94,24 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
           </>
         ) : (
           <>
-            <h2>{needed ? "We need something from you" : "Nothing to do right now"}</h2>
+            <h2>{needed ? "We need something from you" : "No action needed right now"}</h2>
             <p className="mt-2">
               {needed
-                ? "Your file keeps moving while you gather these."
+                ? "We continue to review the rest of your file in the meantime."
                 : state.stage === "ready"
                   ? "Your file is complete and waiting for a decision."
-                  : "We are checking your file with licensing boards and other sources. We will write here if we need anything."}
+                  : "We are checking your file with licensing boards and other sources. We will post a message here if we need anything."}
             </p>
             {real && (
               <p className="mt-3 max-w-[62ch]">
-                <strong>This is as far as it goes.</strong> The NPI number on your application can belong to somebody real. This prototype takes no real papers, and makes nothing up
-                about anybody real. To see the rest, apply again with the button that fills everything in.
+                <strong>This application stops here,</strong> because the NPI number on it can belong to a real person. This prototype does not accept real documents or create sample results for real people. To see the next steps, apply again with the button that fills in a sample provider.
               </p>
             )}
           </>
         )}
       </section>
 
-      {since.appliedAgainOn && <p className="mt-6">You applied again on {longDate(since.appliedAgainOn)}. That application has a page of its own.</p>}
+      {since.appliedAgainOn && <p className="mt-6">You applied again on {longDate(since.appliedAgainOn)}. That application has its own page.</p>}
       {again && <ApplyAgain caseId={file.record.id} {...again} />}
       <PapersToSend file={file} wanted={papers} />
 
@@ -139,11 +138,11 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
                 <label className="block">
                   <span className="label">Your letter</span>
                   <textarea name="letter" className="field" rows={5} required minLength={30} maxLength={2000} />
-                  <span className="text-sm text-soft">Say what happened and when. Leave out Social Security numbers.</span>
+                  <span className="text-sm text-soft">Describe what happened and when. Do not include Social Security numbers.</span>
                 </label>
               </ActionForm>
             ) : (
-              <p className="border-t border-line pt-3">{owned ? "This one cannot be sent here." : "The demo has no sample document for this one."}</p>
+              <p className="border-t border-line pt-3">{owned ? "This document cannot be sent here." : "The demo does not have a sample for this document."}</p>
             )}
           </section>
         );
@@ -151,8 +150,8 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
 
       {file.documents.length > 0 && (
       <section className="mt-10">
-        <h2>What we have from you</h2>
-        <p className="mt-1 max-w-[62ch] text-soft">You can check all of it here. If something is wrong, write to the credentialing office and we will fix it.</p>
+        <h2>Information you gave us</h2>
+        <p className="mt-1 max-w-[62ch] text-soft">You can review all of it here. If something is wrong, contact the credentialing office and we will correct it.</p>
         <ul className="sheet mt-3 divide-y divide-line">
           {file.documents.map((document) => (
             <li key={document.id} className="px-5 py-3">

@@ -35,7 +35,7 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
         <p className="mt-2">{taken.message}</p>
         <p className="mt-4">
           <Link href={`/network/${organizationId}`} className="btn">
-            See everybody at {name}
+            See everyone at {name}
           </Link>
         </p>
       </div>
@@ -50,7 +50,7 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
             Their list
           </label>
           <p id={`${id}help`} className="mb-2 max-w-[70ch] text-soft">
-            Copy it out of the spreadsheet with its first row, or choose a CSV file. It needs a column for the NPI and one for the name. Location, role, directory and start date help.
+            Paste the list from the spreadsheet including its first row, or choose a CSV file. It needs a column for the NPI and one for the name. Include location, role, title, directory and start date if you have them.
           </p>
           <textarea id={`${id}text`} name="text" required rows={9} spellCheck={false} aria-describedby={`${id}help`} value={text} onChange={(event) => setText(event.target.value)} className="field overflow-x-auto whitespace-pre [tab-size:28]" />
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -60,17 +60,17 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
             </label>
             {sample && (
               <button type="button" className="btn btn-quiet" onClick={() => setText(sample)}>
-                Use the list they sent for the demo
+                Use the sample list
               </button>
             )}
           </div>
         </div>
         <fieldset>
-          <legend className="label">Is this everybody who works there?</legend>
+          <legend className="label">Is this a complete list of everyone who works there?</legend>
           {(
             [
-              ["yes", "Yes, the whole list. Whoever is missing has left."],
-              ["no", "No, only new people and changes. Nobody has left."],
+              ["yes", "Yes. Anyone who is not on the list has left."],
+              ["no", "No, it only has new people and changes. No one has left."],
             ] as const
           ).map(([value, says]) => (
             <label key={value} className="mt-1 flex items-baseline gap-2">
@@ -83,15 +83,15 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
           <button type="submit" disabled={comparing} className="btn">
             {comparing ? "Comparing" : "Compare with the roster"}
           </button>
-          <span className="text-soft">This changes nothing yet.</span>
+          <span className="text-soft">Nothing is saved yet.</span>
         </div>
       </form>
 
       <div aria-live="polite">
         {answer && !answer.ok && (
           <section className="max-w-4xl border-l-4 border-flag pl-4">
-            <h2>{answer.problems.length === 1 ? "One thing has to be fixed first" : `${answer.problems.length} things have to be fixed first`}</h2>
-            <p className="text-soft">Nothing is taken over while a row cannot be read. A number with a typing mistake would take the right person off the roster.</p>
+            <h2>{answer.problems.length === 1 ? "One error needs to be corrected first" : `${answer.problems.length} errors need to be corrected first`}</h2>
+            <p className="text-soft">The list cannot be saved until every row is valid, because a mistyped number could remove the wrong person from the roster.</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {answer.problems.map((problem) => (
                 <li key={problem}>{problem}</li>
@@ -107,14 +107,14 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
             ))}
             {answer.comparison.look.length > 0 && (
               <div className="max-w-4xl bg-marker p-4">
-                <h3>Look at this first</h3>
+                <h3>Please review this first</h3>
                 <ul className="mt-1 list-disc space-y-1 pl-5">
                   {answer.comparison.look.map((note) => (
                     <li key={note}>{note}</li>
                   ))}
                 </ul>
                 <label className="mt-3 flex items-baseline gap-2 font-semibold">
-                  <input type="checkbox" name="looked" value="yes" required />I asked them about it, and the list is right.
+                  <input type="checkbox" name="looked" value="yes" required />I confirmed with the organization that the list is correct.
                 </label>
               </div>
             )}
@@ -136,11 +136,11 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
 function Changes({ comparison: { added, left, changed, same }, places }: { comparison: Comparison; places: Props["places"] }) {
   const place = (id: string) => places.find((p) => p.id === id)?.name ?? id;
   const letters = ({ name, profession }: { name: string; profession: string }) => (profession ? `${name}, ${profession}` : name);
-  const needs = (row: Row) => (needsOwnReview(row) ? "Needs a review of their own." : `${WORKS_AS[row.worksAs]}. Looked up on the exclusion list right away.`);
+  const needs = (row: Row) => (needsOwnReview(row) ? "Needs a separate review." : `${WORKS_AS[row.worksAs]}. Checked against the exclusion list immediately.`);
   return (
     <section className="max-w-5xl">
-      <h2>What this would change</h2>
-      {added.length + left.length + changed.length === 0 && <p className="mt-2">Nothing. The list says the same as the roster.</p>}
+      <h2>Changes in this list</h2>
+      {added.length + left.length + changed.length === 0 && <p className="mt-2">There are no changes. The list matches the roster.</p>}
       <div className="mt-3 grid gap-x-8 gap-y-6 md:grid-cols-3">
         {added.length > 0 && (
           <Group title="New" count={added.length}>
@@ -178,7 +178,7 @@ function Changes({ comparison: { added, left, changed, same }, places }: { compa
           </Group>
         )}
       </div>
-      {same > 0 && <p className="mt-4 text-soft">{same === 1 ? "One line stays" : `${same} lines stay`} the same.</p>}
+      {same > 0 && <p className="mt-4 text-soft">{same === 1 ? "One entry stays" : `${same} entries stay`} the same.</p>}
     </section>
   );
 }

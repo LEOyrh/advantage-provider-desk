@@ -123,19 +123,19 @@ export function problemsIn(records: DirectoryRecord[], today: string): Problem[]
     const hidden = (code: string, says: string): Problem => ({ code, weight: "hidden", npi, says });
     const remark = (code: string, says: string): Problem => ({ code, weight: "remark", npi, says });
     const found: (Problem | false)[] = [
-      !/^\d{10}$/.test(npi) && hidden("P1001", "There is no NPI number."),
-      record.plans.length === 0 && hidden("P1016", "No plan is named."),
-      record.type === "Individual" && !record.name?.first && remark("P1006", "There is no first name."),
-      record.type === "Individual" && !record.name?.last && remark("P1007", "There is no last name."),
-      record.type === "Facility" && !record.facilityName && remark("P1008", "There is no name for the facility."),
+      !/^\d{10}$/.test(npi) && hidden("P1001", "The NPI number is missing."),
+      record.plans.length === 0 && hidden("P1016", "The plan name is missing."),
+      record.type === "Individual" && !record.name?.first && remark("P1006", "The first name is missing."),
+      record.type === "Individual" && !record.name?.last && remark("P1007", "The last name is missing."),
+      record.type === "Facility" && !record.facilityName && remark("P1008", "The facility name is missing."),
       record.type === "Individual" && !record.sex && remark("P1010", "The provider's sex is missing."),
-      record.type === "Individual" && !record.languages?.length && remark("P1011", "No language is given."),
-      !isDate(record.lastUpdatedOn) && remark("P1013", "The day of the last change is not a date."),
+      record.type === "Individual" && !record.languages?.length && remark("P1011", "The language is missing."),
+      !isDate(record.lastUpdatedOn) && remark("P1013", "The date of the last change is not valid."),
       isDate(record.lastUpdatedOn) && record.lastUpdatedOn > today && remark("P1014", "The last change is in the future."),
       ...record.plans.flatMap((plan) => [
-        plan.addresses.length === 0 && hidden("A2001", "There is no address."),
-        !plan.specialty?.length && remark("P1009", "There is no specialty."),
-        plan.accepting === undefined && remark("P1012", "It does not say whether they take new patients."),
+        plan.addresses.length === 0 && hidden("A2001", "The address is missing."),
+        !plan.specialty?.length && remark("P1009", "The specialty is missing."),
+        plan.accepting === undefined && remark("P1012", "It is not recorded whether they accept new patients."),
         ...plan.addresses.flatMap(({ address, city, state, zip, phone }) => [
           !city && remark("A2002", "A city is missing."),
           !/^[A-Z]{2}$/.test(state) && remark(state ? "A2004" : "A2003", `The state in ${city} is ${state ? "not two letters" : "missing"}.`),

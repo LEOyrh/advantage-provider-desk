@@ -46,7 +46,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   browser.cookies.clear();
-  await expect(openDemo()).rejects.toThrow("went to /queue");
+  await expect(openDemo()).rejects.toThrow("went to /overview");
 });
 
 const form = (fields: Record<string, string>) => {
@@ -92,14 +92,14 @@ describe("looking", () => {
   });
 
   it.each([
-    ["tessa", "case", { id: "marsh" }, "/invitations", "marsh", "Tried to open a file that is not theirs."],
-    ["tessa", "profile", { id: "marsh" }, "/invitations", "marsh", expect.stringMatching(/^Tried to open the profile of Joel Marsh, NPI \d{10}\. Their role cannot\.$/)],
-    ["tessa", "profile", { id: "nobody" }, "/invitations", null, "Tried to open a profile that is not here. Their role cannot."],
-    ["nora", "invitations", {}, "/queue", null, "Tried to open the invitations. Their role cannot."],
-    ["marsh", "invitations", {}, "/cases/marsh", null, "Tried to open the invitations. Their role cannot."],
-    ["tessa", "log", {}, "/invitations", null, "Tried to open the log. Their role cannot."],
+    ["tessa", "case", { id: "marsh" }, "/invitations", "marsh", "Tried to open a file they do not have access to."],
+    ["tessa", "profile", { id: "marsh" }, "/invitations", "marsh", expect.stringMatching(/^Tried to open the profile of Joel Marsh, NPI \d{10}, which their role does not allow\.$/)],
+    ["tessa", "profile", { id: "nobody" }, "/invitations", null, "Tried to open a profile that was not found, which their role does not allow."],
+    ["nora", "invitations", {}, "/queue", null, "Tried to open the invitations, which their role does not allow."],
+    ["marsh", "invitations", {}, "/cases/marsh", null, "Tried to open the invitations, which their role does not allow."],
+    ["tessa", "log", {}, "/invitations", null, "Tried to open the log, which their role does not allow."],
     ["marsh", "profile", { id: "arden" }, "/cases/marsh", "arden", expect.stringMatching(/^Tried to open the profile of Samuel Arden, /)],
-    ["marsh", "log", {}, "/cases/marsh", null, "Tried to open the log. Their role cannot."],
+    ["marsh", "log", {}, "/cases/marsh", null, "Tried to open the log, which their role does not allow."],
   ] as const)("is refused to %s for a %s, and a line", async (who, name, params, to, file, summary) => {
     be(who);
     await expect(page(name, params)).rejects.toThrow(`went to ${to}`);
@@ -153,13 +153,13 @@ it("writes down who acted as whom, and nothing for staying the same", async () =
   await expect(actAs(form({ person: "ruth" }))).rejects.toThrow("went to");
   await expect(openDemo(form({ as: "recruiter" }))).rejects.toThrow("went to /invitations");
   const [recruiter] = await db.query<{ name: string }>("select name from credentialing.person where workspace_id = $1 and id = 'tessa'", [browser.cookies.get("desk_workspace")]);
-  expect(await lines()).toEqual([{ who: "nora", what: "acted_as", file: null, summary: "Went on as Ruth Adair." }, { who: "ruth", what: "acted_as", file: null, summary: `Went on as ${recruiter.name}.` }]);
+  expect(await lines()).toEqual([{ who: "nora", what: "acted_as", file: null, summary: "Switched to Ruth Adair." }, { who: "ruth", what: "acted_as", file: null, summary: `Switched to ${recruiter.name}.` }]);
 });
 
 it("says that someone went on as an applicant, because that name can be a colleague's", async () => {
   be("nora");
   await expect(actAs(form({ person: "marsh" }))).rejects.toThrow("went to /cases/marsh");
-  expect(await lines()).toMatchObject([{ who: "nora", summary: "Went on as Joel Marsh, applicant." }]);
+  expect(await lines()).toMatchObject([{ who: "nora", summary: "Switched to Joel Marsh, applicant." }]);
 });
 
 it("writes nothing for someone who comes in as the recruiter, because they were nobody before", async () => {
@@ -180,8 +180,9 @@ describe("the log page", () => {
     expect(html).toContain('data-ahead="yes"');
     const narrowed = await page("log", {}, { who: "nora", kind: "opened" });
     expect(narrowed).toContain('href="/log/download?who=nora&kind=opened"');
-    expect(narrowed).not.toContain("Asked 9");
-    expect(await page("log", {}, { who: "marsh", kind: "downloaded" })).toContain("Nothing matches.");
+    expect(html).toMatch(/Checked \d+ sources/);
+    expect(narrowed).not.toMatch(/Checked \d+ sources/);
+    expect(await page("log", {}, { who: "marsh", kind: "downloaded" })).toContain("No entries match");
     expect(await page("log", {}, { who: "<script>", kind: "toString", file: "nobody" })).toContain('href="/log/download?"');
   });
 
@@ -191,18 +192,18 @@ describe("the log page", () => {
     const html = await page("log", {}, { kind: "opened" });
     expect(html).not.toContain("Opened the file.");
     expect(html).not.toContain("Download as a spreadsheet");
-    expect(html).toContain("Compliance also sees who opened which file, who was refused,");
+    expect(html).toContain("Compliance can also see who opened each file, who was refused access,");
   });
 
   it("says when a desk has no room for more looks", async () => {
     be("ruth");
     await manyLooks(LIMITS.looks - 2);
-    expect(await page("log")).not.toContain("Newer looks are missing.");
-    expect(await (await get()).text()).not.toContain("Newer looks are missing."); // this copy is the last line but one
-    expect((await (await get()).text()).split("\r\n")[1]).toContain('"The system","","incomplete","","Newer looks are missing.');
-    expect(await page("log")).toContain("Newer looks are missing.");
+    expect(await page("log")).not.toContain("Newer views are not listed.");
+    expect(await (await get()).text()).not.toContain("Newer views are not listed."); // this copy is the last line but one
+    expect((await (await get()).text()).split("\r\n")[1]).toContain('"The system","","incomplete","","Newer views are not listed.');
+    expect(await page("log")).toContain("Newer views are not listed.");
     be("nora");
-    expect(await page("log")).not.toContain("Newer looks are missing.");
+    expect(await page("log")).not.toContain("Newer views are not listed.");
   });
 
   it("shows who is an applicant, because they chose their own name", async () => {
@@ -264,10 +265,10 @@ describe("the alerts", () => {
     be("ruth");
     const html = await page("alerts");
     expect(html).toContain("This page is a mock-up.");
-    expect(html.indexOf("This page is a mock-up.")).toBeLessThan(html.indexOf("Waiting for someone"));
-    expect(html).toContain("Every alert on it is made up, and nothing is watching yet. What you write here is not saved.");
+    expect(html.indexOf("This page is a mock-up.")).toBeLessThan(html.indexOf("Open"));
+    expect(html).toContain("The alerts below are examples, and automatic alerts are not built yet. Anything you enter here is not saved.");
     expect(html).toContain("Ten wrong passwords on one account in 15 minutes");
-    expect(html.split(">Made up</p>")).toHaveLength(html.split("<h3>").length); // on each of them, for whoever sees only one
+    expect(html.split(">Example</p>")).toHaveLength(html.split("<h3>").length); // on each of them, for whoever sees only one
   });
 
   it("are for staff", async () => {

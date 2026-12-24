@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SOURCE_NAMES, type Requirement } from "@/domain/policy";
 import type { Practitioner } from "@/domain/types";
+import { COLUMN_HELP, STRENGTH_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Rules" };
@@ -14,42 +15,36 @@ export default async function RulesPage() {
     <>
       <h1>Rules</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        The two tables are printed from the same list the system applies, so they cannot drift from what it does. &ldquo;Plan choice&rdquo; marks a rule the plan set
-        for itself.
+        These tables come from the same list of rules that the app applies, so they always match how it works. &ldquo;Plan choice&rdquo; marks a rule that the plan set for itself.
       </p>
 
-      <h2 className="mt-10">Who does what</h2>
+      <h2 className="mt-10">Roles of AI, sources and staff</h2>
       <div className="mt-3 grid max-w-5xl gap-x-10 gap-y-6 md:grid-cols-3">
         <Column title="AI reads">
-          It copies named values out of documents, with the exact words. It never sees a source&rsquo;s answer or a Data Bank result, it never settles a problem, and
-          it never recommends a decision.
+          AI copies specific values from documents together with the exact text. It does not have access to source results or Data Bank reports. It cannot resolve an issue or recommend a decision.
         </Column>
-        <Column title="Sources confirm">
-          Boards, registries and federal lists answer for themselves. No answer is not a pass. A name on a list is only a possible match until a person compares the
-          Social Security number.
+        <Column title="Sources verify">
+          Boards, registries and federal lists are checked directly. If a source does not respond, the item stays open. A name on a list is a possible match until a person compares the Social Security number.
         </Column>
         <Column title="People decide">
-          Coordinators review each line and settle problems. The medical director signs clean files. The committee decides everything else, and is the only one that
-          can decline.
+          Coordinators review each item and resolve issues. The medical director approves files that do not need the committee. The committee decides on all other files, and only the committee can decline a provider.
         </Column>
       </div>
 
       <RuleTable title="For each practitioner" track="practitioner" />
       <RuleTable title="For each organization" track="organization" />
 
-      <h2 className="mt-12">What sends a file to the committee</h2>
+      <h2 className="mt-12">When a file goes to the committee</h2>
       <ul className="mt-3 max-w-[66ch] list-disc space-y-1 pl-5">
         {Object.values(NEEDS_COMMITTEE).map((why) => (
           <li key={why}>{why}</li>
         ))}
         <li>Every facility.</li>
-        <li>Anything the monthly check finds.</li>
-        <li>Anything a coordinator would rather not settle alone.</li>
+        <li>Any new finding from monthly monitoring.</li>
+        <li>Any issue a coordinator refers to the committee.</li>
       </ul>
       <p className="mt-3 max-w-[66ch]">
-        A missing paper that arrives, a source that answers on the second try, or a name match that turns out to be someone else keeps a file clean. A person who is
-        excluded, or whose license is not in effect, cannot be approved by anyone. Full reviews happen every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} when
-        the committee wants a closer look.
+        A missing document that was later received, a source that responded on a second try, or a name match with a different person does not send a file to the committee. No one can approve a provider who is excluded or whose license is not in effect. Recredentialing is due every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} when the committee asks for a shorter period.
       </p>
     </>
   );
@@ -64,7 +59,7 @@ function Column({ title, children }: { title: string; children: React.ReactNode 
   );
 }
 
-const age = (r: Requirement) => (r.maxAgeDays !== null ? `${r.maxAgeDays} days` : r.shape === "cover" ? "In force on the day" : "Any age, it does not change");
+const age = (r: Requirement) => (r.maxAgeDays !== null ? `${r.maxAgeDays} days` : r.shape === "cover" ? "Active on the decision date" : "No time limit");
 
 function RuleTable({ title, track }: { title: string; track: Requirement["track"] }) {
   return (
@@ -74,10 +69,14 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
         <table className="w-full min-w-[56rem] text-left">
           <thead className="border-b border-line text-soft">
             <tr>
-              <th className="px-4 py-2 font-normal">What we need</th>
-              <th className="px-4 py-2 font-normal">Who confirms it</th>
-              <th className="px-4 py-2 font-normal">Proof can be this old</th>
-              <th className="px-4 py-2 font-normal">Why</th>
+              <th className="px-4 py-2 font-normal">Requirement</th>
+              <th data-help={COLUMN_HELP.source} className="px-4 py-2 font-normal">
+                Source
+              </th>
+              <th data-help={COLUMN_HELP.validFor} className="px-4 py-2 font-normal">
+                Valid for
+              </th>
+              <th className="px-4 py-2 font-normal">Rule</th>
             </tr>
           </thead>
           <tbody>
@@ -89,19 +88,19 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
                   <span className="block text-soft">{r.asks}</span>
                   {r.facilitiesOnly && <span className="block">Not for a medical group.</span>}
                   {r.only === "initial" && <span className="block">First application only.</span>}
-                  {r.only === "recredentialing" && <span className="block">Three-year review only.</span>}
+                  {r.only === "recredentialing" && <span className="block">Recredentialing only.</span>}
                 </th>
                 <td className="w-52 px-4 py-3">{r.source ? (r.id === "license" ? "The state's licensing board" : r.id === "discipline" ? "Federation of State Medical Boards, or Nursys for nurses" : SOURCE_NAMES[r.source(DOCTOR, "OK")]) : "A person, from the document"}</td>
                 <td className="w-40 px-4 py-3">
                   {age(r)}
-                  {r.monthly && <span className="block text-soft">Asked again every month after approval</span>}
+                  {r.monthly && <span className="block text-soft">Checked every month after approval</span>}
                 </td>
                 <td className="px-4 py-3">
                   {r.rules.map((rule) => (
                     <p key={rule.text} className="mb-1 last:mb-0">
                       {rule.text}{" "}
                       <span className="text-soft">
-                        {rule.cite} ({rule.strength})
+                        {rule.cite} (<span data-help={STRENGTH_HELP[rule.strength]}>{rule.strength}</span>)
                       </span>
                     </p>
                   ))}
