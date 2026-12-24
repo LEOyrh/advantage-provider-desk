@@ -8,6 +8,7 @@ import type { Moment } from "@/domain/notices";
 import type { RosterLine } from "@/domain/roster";
 import type { Subject } from "@/domain/types";
 import { knownBy } from "@/server/colleagues";
+import { MORE_CONTACTS, MORE_LISTINGS } from "./network";
 import { DEMO_DATE } from "./world";
 
 /** What the directory and the claims system had been told before the demo opens. Streets and phone numbers are made up. */
@@ -26,6 +27,7 @@ const CONTACTS: Record<string, Pick<Place, "street" | "zip" | "phone">> = {
   persimmon: at("8000 Sample Creek Parkway", "74014", "9185550199"),
   coweta: at("310 Sample Orchard Street", "74429", "9185550102"),
   henryetta: at("505 Sample Cedar Street", "74437", "9185550103"),
+  ...MORE_CONTACTS,
 };
 
 const listing = (accepting: boolean | null, sex: Listing["sex"], ...languages: string[]): Listing => ({ accepting, sex, languages: languages.length > 0 ? languages : ["english"] });
@@ -44,6 +46,7 @@ const LISTINGS: Record<string, Listing> = {
   cedarfork: listing(true, null),
   redbud: listing(true, null),
   persimmon: listing(true, null, "english", "spanish"),
+  ...MORE_LISTINGS,
 };
 
 /** Left the network years ago, before this system. Nobody told claims, and claims still pays. */

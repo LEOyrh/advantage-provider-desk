@@ -6,6 +6,7 @@ import type { WorksAs } from "@/domain/roster";
 import type { CaseReason, Location, Organization, Person, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";
+import { restOfTheNetwork } from "./network";
 
 /**
  * Everyone and everything in the demo. All of it is made up. The NPI numbers fail the official check digit on
@@ -209,7 +210,7 @@ export const COTTONWOOD: Organization = {
   ],
   staff: [],
 };
-MEMBERS.push({ subject: COTTONWOOD, since: "2025-03-03", nextReviewOn: "2028-03-03" });
+MEMBERS.push({ subject: COTTONWOOD, since: "2025-03-03", nextReviewOn: "2028-03-03" }, ...restOfTheNetwork(DEMO_DATE));
 
 const member = (id: string) => MEMBERS.find((m) => m.subject.id === id)!.subject as Practitioner;
 

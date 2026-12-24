@@ -418,6 +418,15 @@ th[data-help] {
   text-decoration: underline dotted #8592a1;
   text-underline-offset: 0.25em;
 }
+/* A county on the map that opens its providers. */
+.county:hover path,
+.county:focus-visible path {
+  stroke: var(--color-ink);
+}
+.county:focus-visible {
+  outline: none;
+}
+
 ::highlight(term) {
   text-decoration: underline dotted #6b7a8a;
 }

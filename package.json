@@ -20,6 +20,7 @@
     "count": "tsx scripts/count.ts",
     "break": "tsx scripts/break.ts",
     "walk": "tsx scripts/walk.ts",
+    "map": "tsx scripts/map.ts",
     "migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
@@ -56,6 +57,7 @@
     "tesseract.js": "7.0.0",
     "tsx": "^4.23.16",
     "typescript": "^5",
+    "us-atlas": "^3.0.1",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }

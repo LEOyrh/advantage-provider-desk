@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { spawn } from "node:child_process";
 import { SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS } from "../src/domain/application";
+import { STOPS } from "../src/guide/stops";
 import { openBrowser, wait, type Browser } from "./browser";
 import { startStandIn } from "./stand-in";
 
@@ -22,8 +23,8 @@ const SIZES = [
   { name: "phone", width: 390 },
 ];
 
-const STAFF_PAGES = ["/queue", "/problems", "/scans", "/network", "/network/calloway", "/network/cottonwood", "/network/cottonwood/roster", "/monitoring", "/feed", "/rules", "/log", "/alerts", "/notices", "/cases/fenwick", "/cases/persimmon"];
-const OPEN_PAGES = ["/", "/docs", "/docs/coverage", "/docs/architecture/feed", "/docs/reference/proof", "/sign-in", "/sign-up", "/apply"];
+const STAFF_PAGES = ["/overview", "/queue", "/problems", "/scans", "/network", "/network/calloway", "/network/cottonwood", "/network/cottonwood/roster", "/monitoring", "/feed", "/rules", "/log", "/alerts", "/notices", "/cases/fenwick", "/cases/persimmon"];
+const OPEN_PAGES = ["/", "/docs", "/docs/coverage", "/docs/architecture/feed", "/docs/reference/proof", "/docs/reference/glossary", "/sign-in", "/sign-up", "/apply"];
 
 interface Walk {
   b: Browser;
@@ -36,9 +37,18 @@ const fits = async ({ b }: Walk) => {
 };
 
 const actAs = async ({ b }: Walk, name: string) => {
-  await b.click("Acting as", "summary");
+  await b.click("Viewing as", "summary");
   await b.click(name, "header button");
   await b.until(`[...document.querySelectorAll("header summary")].some((s) => s.innerText.includes(${JSON.stringify(name)}))`, `${name} at the top`);
+};
+
+/** The sample files, with a new browser each time. So the welcome is there first, and has to go away when asked. */
+const openDemo = async ({ b, base }: Walk) => {
+  await b.go(base);
+  await b.click("Open the demo");
+  await b.until("location.pathname === '/overview'", "the overview", 60);
+  await b.click("Skip the tour", ".driver-popover button");
+  await b.until("!document.querySelector('.driver-popover, .driver-overlay')", "a page without the welcome");
 };
 
 /** Waits for something to be there and clicks on it. */
@@ -102,7 +112,7 @@ async function sign(walk: Walk, madeUp: string, signer: string) {
   await b.click(madeUp);
   await b.sees("Check your answers");
   await fits(walk);
-  await b.click("Everything is right");
+  await b.click("Everything is correct");
   await b.sees("Type your full name to sign");
   await b.type("typedName", signer);
   await agree(walk);
@@ -116,7 +126,7 @@ async function sign(walk: Walk, madeUp: string, signer: string) {
 async function papers(walk: Walk, button: string, coordinator: string) {
   const { b } = walk;
   await b.click(button);
-  await b.sees("papers to send");
+  await b.sees("documents to send");
   await fits(walk);
   const count = () => b.run<number>(`Number.parseInt(document.querySelector("#papers")?.innerText ?? "0", 10) || document.querySelectorAll("#papers").length`);
   const all = await count();
@@ -128,8 +138,8 @@ async function papers(walk: Walk, button: string, coordinator: string) {
   const file = await b.run<string>("location.href");
   await actAs(walk, coordinator);
   await b.go(file);
-  await b.click("Ask all");
-  await b.until(`![...document.querySelectorAll("main button")].some((e) => /^(Ask all|Asking)/.test(e.innerText))`, "every answer", 60);
+  await b.click("Check all");
+  await b.until(`![...document.querySelectorAll("main button")].some((e) => /^(Check all|Checking)/.test(e.innerText))`, "every result", 60);
   await fits(walk);
   return new URL(file).pathname.split("/").at(-1)!;
 }
@@ -141,9 +151,7 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
       await b.go(base + page);
       await fits(walk);
     }
-    await b.go(base);
-    await b.click("Open the demo");
-    await b.until("location.pathname === '/queue'", "the work queue", 60);
+    await openDemo(walk);
     for (const page of STAFF_PAGES) {
       await b.go(base + page);
       await b.until("!!document.querySelector('main h1')", `a title on ${page}`);
@@ -153,19 +161,17 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
 
   async "a doctor applies and sends papers"(walk) {
     await sign(walk, "Use a sample doctor", SAMPLE_DOCTORS[0].name);
-    await papers(walk, "Send your papers", "Nora Pell");
+    await papers(walk, "Send your documents", "Nora Pell");
   },
 
   async "a hospital applies and sends papers"(walk) {
     await sign(walk, "Use a sample hospital", SAMPLE_ORGANIZATIONS[0].officer!);
-    await papers(walk, "Send its papers", "Ike Sandoval");
+    await papers(walk, "Send its documents", "Ike Sandoval");
   },
 
   async "a no, and applying again"(walk) {
-    const { b, base } = walk;
-    await b.go(base);
-    await b.click("Open the demo");
-    await b.until("location.pathname === '/queue'", "the work queue", 60);
+    const { b } = walk;
+    await openDemo(walk);
     await finish(walk, "kessler", 12);
     await decide(walk, "kessler", "declined", { votesFor: "1", votesAgainst: "4", grounds: "conduct", fairnessReviewer: "lund", reason: "The answer about discipline was wrong, and the committee does not accept the explanation." });
     await actAs(walk, "Dr. Renata Kessler-Boyd");
@@ -186,14 +192,14 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
     await fits(walk);
     await actAs(walk, "Nora Pell");
     await b.click("Renata Kessler-Boyd", "main a");
-    await b.sees("Also about them");
+    await b.sees("Other files for this provider");
     await fits(walk);
   },
 
   async "a hospital applies again with a new owner"(walk) {
     const { b, base } = walk;
     await sign(walk, "Use a sample hospital", "Marian Oakes");
-    const file = await papers(walk, "Send its papers", "Ike Sandoval");
+    const file = await papers(walk, "Send its documents", "Ike Sandoval");
     await finish(walk, file, 20);
     await decide(walk, file, "declined", { votesFor: "2", votesAgainst: "3", grounds: "standards", fairnessReviewer: "lund", reason: "The committee wants to know first who runs the hospital from May on." });
     await actAs(walk, "Marian Oakes");
@@ -218,9 +224,29 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
     await actAs(walk, "Ike Sandoval");
     await b.go(`${base}/cases/${next}`);
     await b.sees("Anders Quist");
-    await b.sees("Also about them");
+    await b.sees("Other files for this provider");
     await fits(walk);
   },
+};
+
+WALKS["the tour, to its last stop"] = async (walk) => {
+  const { b, base } = walk;
+  await b.go(base);
+  await b.click("Open the demo");
+  await b.until("location.pathname === '/overview'", "the overview", 60);
+  await b.click("Take the tour", ".driver-popover button");
+  const last = STOPS.length - 1;
+  for (let i = 1; i <= last; i++) {
+    const { title, at } = STOPS[i];
+    await b.until(`document.querySelector(".driver-popover-title")?.innerText === ${JSON.stringify(title)}`, `the stop “${title}”`, 60);
+    await b.until(`!!document.querySelector('[data-guide="${at}"].driver-active-element')`, `what “${title}” points at`);
+    await b.until("(() => { const { top, bottom, left, right } = document.querySelector('.driver-popover').getBoundingClientRect(); return top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth; })()", "all of the text on the screen");
+    await fits(walk);
+    await b.click(i === last ? "Finish" : "Next", ".driver-popover button");
+  }
+  await b.until("!document.querySelector('.driver-popover, .driver-overlay')", "a page without the tour");
+  await b.click("Take the tour", "header button");
+  await b.until(`document.querySelector(".driver-popover-title")?.innerText === ${JSON.stringify(STOPS[1].title)}`, "the first stop again", 60);
 };
 
 /** Waits for the page after a click that opens another one. */
@@ -228,12 +254,10 @@ const lands = ({ b }: Walk, file: string) => b.until(`location.pathname.startsWi
 
 WALKS["a full review, from the monthly check to three more years"] = async (walk) => {
   const { b, base } = walk;
-  await b.go(base);
-  await b.click("Open the demo");
-  await b.until("location.pathname === '/queue'", "the work queue", 60);
+  await openDemo(walk);
   await b.go(`${base}/monitoring`);
-  await b.click("Run it now");
-  await b.sees("Opened the full reviews of", 60);
+  await b.click("Run now");
+  await b.sees("Opened recredentialing for", 60);
   await fits(walk);
   await actAs(walk, "Grace Lindqvist");
   await lands(walk, "/cases/lindqvist-review-");
@@ -251,14 +275,14 @@ WALKS["a full review, from the monthly check to three more years"] = async (walk
   await choose(walk, "drugs", "no");
   await b.sees("All questions are answered.");
   await b.click("Sign and send");
-  await b.sees("papers to send");
+  await b.sees("documents to send");
   await fits(walk);
   await b.click("Send good copies of all");
   await b.until(`!document.querySelector("#papers")`, "an empty list", 90);
   await actAs(walk, "Nora Pell");
   await b.go(`${base}/cases/${file}`);
-  await b.click("Ask all");
-  await b.until(`![...document.querySelectorAll("main button")].some((e) => /^(Ask all|Asking)/.test(e.innerText))`, "every answer", 60);
+  await b.click("Check all");
+  await b.until(`![...document.querySelectorAll("main button")].some((e) => /^(Check all|Checking)/.test(e.innerText))`, "every result", 60);
   await finish(walk, file, 16);
   await decide(walk, file, "approved", { votesFor: "5", votesAgainst: "0", reason: "The second place is noted, and everything on the file is in order again." });
   await actAs(walk, "Grace Lindqvist");
