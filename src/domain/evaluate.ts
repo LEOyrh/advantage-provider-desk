@@ -877,7 +877,7 @@ function checkDocument({ file, requirement, documents, value, readings, location
         const named = value("facility_name")!;
         if (!same(named, place)) add("mismatch", "The letter is about another facility", `It is about ${named}. This item is for ${place}.`);
         if (!saysItMeetsAll(value("meets_standards")!)) {
-          add("missing", "The letter does not confirm the state's standards", `The letter has to say clearly that ${place} meets all of the state's standards for a license. It says: "${value("meets_standards")}" Request a new letter or the license.`);
+          add("missing", "The letter does not confirm that the standards are met", `The letter has to say clearly that ${place} meets all of the state's standards for a license. It says: "${value("meets_standards")}" Request a new letter or the license.`);
           return;
         }
         add("facility_exemption", "Letter instead of a state license", `Confirm who operates this facility and that it meets the state's standards. Operator on the application: ${OPERATORS[subject.operatedBy!]}. Operator in the letter: ${value("operator")}. The letter also says: "${value("meets_standards")}" Under federal law, a facility like this can count as licensed even if the state has no license on record. It still cannot be approved if the state has suspended or revoked its license.`);

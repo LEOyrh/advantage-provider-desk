@@ -226,7 +226,7 @@ export function licenseLetter(common: Common, a: { facility: string; operator: s
   const body = `
 ${spelled(a.signedOn)}
 
-LETTER IN PLACE OF A STATE LICENSE
+LETTER INSTEAD OF A STATE LICENSE
 
 Facility: ${a.facility}
 Operated by: ${a.operator}
@@ -236,7 +236,7 @@ This letter refers to 25 U.S.C. 1647a.
 
 ${a.officer}
 `;
-  return paper(common, "license_letter", "Letter in place of a state license", body, { facility_name: a.facility, operator: a.operator, meets_standards: meets });
+  return paper(common, "license_letter", "Letter instead of a state license", body, { facility_name: a.facility, operator: a.operator, meets_standards: meets });
 }
 
 /** The same kind of letter as for an employee, for the organization itself. */

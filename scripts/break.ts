@@ -1063,7 +1063,7 @@ const BREAKS: Break[] = [
     ["take a tort letter about another organization", "if (!same(employer, subject.name)) add(", `if (${NEVER}) add(`],
     ["take a letter instead of a license without a review", 'add("facility_exemption", "Letter instead', `if (${NEVER}) add("facility_exemption", "Letter instead`],
     ["call it an error that the state has no record of a facility with a letter", "if (byLetter) return;", ""],
-    ["let a letter take the place of a license that was suspended", "stopsWork(status) && !(byLetter && RAN_OUT.test(status))", "stopsWork(status) && !byLetter"],
+    ["accept a letter instead of a license that was suspended", "stopsWork(status) && !(byLetter && RAN_OUT.test(status))", "stopsWork(status) && !byLetter"],
     ["forget a revoked license once the state has no record any more", "if (takenAway) {", `if (${NEVER}) {`],
     ["forget a revoked license once the state says that it expired", 'answer.found === false || RAN_OUT.test(answer.status ?? "")', "answer.found === false"],
     ["forget a revoked license because of what the state said in between", "c.answer?.status && !RAN_OUT.test(c.answer.status) &&", "c.answer?.status &&"],
@@ -1075,7 +1075,7 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/domain/policy.ts", [
     ["give an urban Indian organization the coverage of a tribe", 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"])', 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"])'],
-    ["keep the letter in place of a license from the committee", '  facility_exemption: "A letter instead of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",\n', ""],
+    ["keep the letter instead of a license from the committee", '  facility_exemption: "A letter instead of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",\n', ""],
   ]),
   ...inFile("src/domain/stops.ts", [
     ["hold the bills of a facility with a letter because an old license ran out", "!byLetter && ended(answer, on)", "ended(answer, on)"],
