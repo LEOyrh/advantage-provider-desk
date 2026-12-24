@@ -103,6 +103,13 @@ describe("the rules, without a database", () => {
     expect(lineOf(file, "facility_license")).toMatchObject({ state: "read", findings: [{ kind: "unreadable" }] });
   });
 
+  it.each(["does not meet all applicable standards.", "doesn’t meet all applicable standards.", "meets all applicable standards except those for fire safety.", "meets most applicable standards.", "will meet all applicable standards once the work is finished."])("asks for a new letter when it says that the facility %s", async (words) => {
+    const file = await fileOf(subject("tribe"), "tribe", { checks: [asked(GONE)] });
+    const reading = file.readings.find((r) => r.field === "meets_standards")!;
+    Object.assign(reading, { value: `This facility ${words}`, quote: `This facility ${words}`, grounded: true });
+    expect(lineOf(file, "facility_license")).toMatchObject({ state: "ask_applicant", findings: [{ kind: "missing", settledBy: [], detail: expect.stringContaining(words) }] });
+  });
+
   it("still reports a missing record for a facility that stands on a license", async () => {
     const file = await fileOf(subject("tribe"), "tribe", { checks: [asked(GONE)] });
     file.documents[0] = { ...file.documents[0], kind: "facility_license" };
@@ -117,6 +124,12 @@ describe("the rules, without a database", () => {
     ["revoked", [license("Revoked")], ["facility_exemption", "not_in_effect"]],
     ["a status nobody knows", [license("Surrendered")], ["facility_exemption", "not_in_effect"]],
     ["revoked, and later without a record", [license("Revoked"), GONE], ["facility_exemption", "not_in_effect"]],
+    ["revoked, and later inactive", [license("Revoked"), license("Inactive")], ["facility_exemption", "not_in_effect", "board_action"]],
+    ["suspended, and later expired", [license("Suspended"), license("Expired", "2026-01-31")], ["facility_exemption", "not_in_effect", "board_action"]],
+    ["revoked, lapsed, and later without a record", [license("Revoked"), license("Lapsed"), GONE], ["facility_exemption", "not_in_effect", "board_action"]],
+    ["revoked, without a record, and later inactive", [license("Revoked"), GONE, license("Inactive")], ["facility_exemption", "not_in_effect", "board_action"]],
+    ["revoked, active again, and later expired", [license("Revoked"), license("Active"), license("Expired")], ["facility_exemption", "board_action", "board_action"]],
+    ["on probation, and later expired", [license("On probation"), license("Expired")], ["facility_exemption", "board_action", "board_action"]],
     ["suspended, active again, and later without a record", [license("Suspended"), license("Active"), GONE], ["facility_exemption", "board_action"]],
     ["expired", [license("Expired")], ["facility_exemption", "board_action"]],
     ["active, with an end date in the past", [license("Active", "2026-01-31")], ["facility_exemption", "board_action"]],
@@ -131,7 +144,7 @@ describe("the rules, without a database", () => {
     const isBarred = expected.includes("not_in_effect");
     expect(lineOf(file, "facility_license").state).toBe(isBarred ? "barred" : "done");
     // The claims system goes by the same thing: a license that was taken away holds the bills, and one that ran out does not.
-    expect(lapseOf(line, TODAY)?.since ?? null).toEqual(isBarred || answers[0].status === "Suspended" ? expect.any(String) : null);
+    expect(lapseOf(line, TODAY)?.since ?? null).toEqual(isBarred || ["Suspended", "Revoked"].includes(answers[0].status!) ? expect.any(String) : null);
   });
 
   it("holds the bills of a facility whose license ran out when it stands on that license", async () => {
@@ -239,6 +252,16 @@ describe("a check by hand", () => {
     expect((await line()).state).toBe("confirm");
     ok(await cmd.checkByHand(await at.as("nora", FIRST), at.id, (await line()).id, input));
     expect(await line()).toMatchObject({ state: "settle", findings: [{ kind: "facility_exemption" }] });
+  });
+
+  it("cannot say that there is no record and describe one", async () => {
+    const at = await applied("organization", run("tribe"));
+    state("down");
+    await at.papers(at.id, FIRST);
+    await at.check(at.id, FIRST);
+    const [line] = await licenses(at, at.id, FIRST);
+    for (const typed of [{ name: PLACE }, { number: "FA-DEMO-3591" }, { expires: "2027-06-30" }])
+      expect(await cmd.checkByHand(await at.as("ike", FIRST), at.id, line.id, { ...input, ...typed })).toMatchObject({ ok: false, error: expect.stringContaining("You entered details of a record") });
   });
 
   it("cannot say that about a facility that needs a license", async () => {

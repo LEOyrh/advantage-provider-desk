@@ -434,7 +434,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const countsAlone = file.record.reason === "recredentialing" || ageless;
   if (source && check && (documentIsGood || countsAlone)) {
     const copy = documentIsGood ? { value, documents } : { value: () => null, documents: [] };
-    const lastSaid = byLetter ? last(everything.slice(0, everything.indexOf(check)).filter((c) => c.answer?.status && (before.includes(c) || itCounts(c, everything)))) : null;
+    const lastSaid = byLetter ? last(everything.slice(0, everything.indexOf(check)).filter((c) => c.answer?.status && !RAN_OUT.test(c.answer.status) && (before.includes(c) || itCounts(c, everything)))) : null;
     checkAnswer({ file, requirement, needed, maxAgeDays, check, before, heard, repeat, inDoubt, targetName, today, byLetter, lastSaid, ...copy }, add);
   }
   const confirmed = confirmedHere(file, id, cleared ?? "");
@@ -736,6 +736,12 @@ const stored = (text: Text) => (typeof text === "string" ? text : text.was);
 type Add = (kind: FindingKind, title: Text, detail: Text, about?: unknown, ownId?: string) => void;
 type Value = (field: string) => string | null;
 
+/**
+ * Does the letter say that the facility meets all of the state's standards? A sentence with "not", "except" and the like can
+ * mean something else, so it does not count as a yes. Then the facility sends a clearer letter, or its license.
+ */
+const saysItMeetsAll = (sentence: string) => /\bmeets\b.*\ball\b.*\bstandards\b/i.test(sentence) && !/n't\b|\b(not|no|never|none|cannot|fails?|failed|except|unless|until|once|if|some|most)\b/i.test(sentence.replaceAll("’", "'"));
+
 /** What a person still has to read in this document. */
 export const unread = (line: Pick<Line, "requirement" | "readings">, doc: CaseDocument) =>
   wantedFields(line.requirement, doc).filter((field) => {
@@ -870,6 +876,10 @@ function checkDocument({ file, requirement, documents, value, readings, location
         }
         const named = value("facility_name")!;
         if (!same(named, place)) add("mismatch", "The letter is about another facility", `It is about ${named}. This item is for ${place}.`);
+        if (!saysItMeetsAll(value("meets_standards")!)) {
+          add("missing", "The letter does not confirm the state's standards", `The letter has to say clearly that ${place} meets all of the state's standards for a license. It says: "${value("meets_standards")}" Request a new letter or the license.`);
+          return;
+        }
         add("facility_exemption", "Letter instead of a state license", `Confirm who operates this facility and that it meets the state's standards. Operator on the application: ${OPERATORS[subject.operatedBy!]}. Operator in the letter: ${value("operator")}. The letter also says: "${value("meets_standards")}" Under federal law, a facility like this can count as licensed even if the state has no license on record. It still cannot be approved if the state has suspended or revoked its license.`);
         return;
       }
@@ -904,7 +914,7 @@ interface AnswerContext {
   today: string;
   /** See `Line.byLetter`. */
   byLetter: boolean;
-  /** With a letter: the last answer before this one that had a status. */
+  /** With a letter: the last answer before this one that said more than that the license ended. */
   lastSaid: SourceCheck | null;
 }
 
@@ -950,14 +960,15 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
     const differ = differAbout(answer, repeat.answer!);
     if (differ.length > 0) return add("hands_differ", `${requirement.title}: the two manual checks differ`, `They have different values for the ${differ.join(" or the ")}. One of the two people has to check again.`);
   }
-  // The state took the license away, and now it has no record at all. A record that is gone gives nothing back.
-  const takenAway = lastSaid && answer.found === false && rulesOut(lastSaid.answer!.status!, byLetter) ? lastSaid : null;
+  // The state took the license away, and now it has no record, or one that says the license ended. Neither gives it back.
+  const saysNothingNew = answer.found === false || RAN_OUT.test(answer.status ?? "");
+  const takenAway = lastSaid && saysNothingNew && rulesOut(lastSaid.answer!.status!, byLetter) ? lastSaid : null;
   if (takenAway) {
     const status = takenAway.answer!.status!;
-    add("not_in_effect", `${requirement.title}: ${status.toLowerCase()}`, `The ${source} showed "${status}" on ${longDate(takenAway.checkedOn)} and had no record on ${longDate(check.checkedOn)}. A letter cannot take the place of a license that the state has suspended or revoked.`, [status, takenAway.checkedOn]);
+    add("not_in_effect", `${requirement.title}: ${status.toLowerCase()}`, `The ${source} showed "${status}" on ${longDate(takenAway.checkedOn)} and ${answer.status ? `"${answer.status}"` : "had no record"} on ${longDate(check.checkedOn)}. A letter cannot replace a license that the state has suspended or revoked, until the state shows it as active again.`, [status, takenAway.checkedOn]);
   }
   // While it is not in effect, that is all there is to say. An answer without a status says nothing about that.
-  for (const earlier of answer.status && stopsWork(answer.status) ? [] : before) {
+  for (const earlier of answer.status && rulesOut(answer.status, byLetter) ? [] : before) {
     const status = earlier.answer!.status!;
     if (plain(status) === plain(answer.status ?? "") || earlier === takenAway) continue;
     const then = `${earlier.method === "by_hand" ? "Two manual checks recorded" : `The ${source} showed`} "${status}" on ${longDate(earlier.checkedOn)}.`;

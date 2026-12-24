@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate } from "./dates";
-import { countsFrom, nameId, namesIn, rulesOut, wrongFrom, type Line } from "./evaluate";
+import { countsFrom, nameId, namesIn, rulesOut, stopsWork, wrongFrom, type Line } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { MUST_BE_IN_EFFECT } from "./policy";
 import type { CaseFile, SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
@@ -106,7 +106,7 @@ export function lapseOf({ requirement, tries, byLetter }: Pick<Line, "requiremen
       // A status counts from the day we heard of it, or from the second of two people, and an end date from the day after.
       if (stopped) takenAway = status.toLowerCase();
       lapse = { since: lapse?.since ?? (stopped ? wrongFrom(check, tries, notInEffect)! : addDays(expires!, 1)), back: null, says: `${requirement.title}: ${takenAway || "expired"}`, source };
-    } else if (lapse && status !== undefined) {
+    } else if (lapse && status !== undefined && !stopsWork(status)) {
       lapse = { ...lapse, since: takenAway ? lapse.since : null, back: lapse.back ?? countsFrom(check, tries) };
     }
   }

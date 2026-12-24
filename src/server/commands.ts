@@ -249,6 +249,7 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
     must(line.requirement.shape === "credential", "This source has to be checked directly.");
     const noRecord = input.status === NO_RECORD;
     must(!noRecord || line.byLetter, "This item cannot be completed without a record at the source. Enter what the source shows, or request a new document.");
+    must(!noRecord || !(input.name.trim() || input.number.trim() || input.expires), `You entered details of a record. Choose the status it shows, or choose "${NO_RECORD}" and leave the other boxes empty.`);
     const answer: SourceAnswer = noRecord
       ? { found: false }
       : {

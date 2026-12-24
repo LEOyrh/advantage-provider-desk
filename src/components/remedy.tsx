@@ -208,7 +208,8 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
         )}
         <label>
           <span className="label">Status</span>
-          <select name="status" className="field">
+          <select name="status" className="field" required defaultValue="">
+            <option value="">Choose the status</option>
             {line.byLetter && <option>{NO_RECORD}</option>}
             <option>Active</option>
             <option>On probation</option>

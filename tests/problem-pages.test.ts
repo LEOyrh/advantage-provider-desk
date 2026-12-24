@@ -89,6 +89,8 @@ describe("a source that never answers", () => {
     const twice = words(waysOut(await file("ike")));
     expect(twice).toMatch(/Done: Check the .* again We checked twice and got no response\./);
     expect(twice).toContain("Verify it manually by phone or on the source's website");
+    // A status that is already chosen would be recorded by whoever forgets the list.
+    expect(await file("ike")).toMatch(/<select name="status"[^>]*required=""[^>]*><option value="" selected="">Choose the status<\/option>/);
 
     await send("ike", actions.recordHandCheck, phoned);
     expect(words(await file("ike"))).toContain("You did the first check, so a colleague has to do this one.");
