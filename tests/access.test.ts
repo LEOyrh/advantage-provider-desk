@@ -35,7 +35,7 @@ describe("being refused", () => {
     await cmd.openRestricted(as("ruth"), "kessler", "claims_history");
     await cmd.decide(as("ruth"), "kessler", DECISION);
     await cmd.decide(as("ruth"), "kessler", DECISION);
-    expect((await looks()).map((l) => l.summary.replace(/ and was told.+/, ""))).toEqual(["Tried to ask the applicant for something", "Tried to open a Data Bank result", "Tried to decide the file"]);
+    expect((await looks()).map((l) => l.summary.replace(/ and was refused.+/, ""))).toEqual(["Tried to ask the applicant for something", "Tried to open a Data Bank result", "Tried to decide the file"]);
   });
 
   it("covers a decision that is not theirs to make, and not one that is badly filled in", async () => {
@@ -93,7 +93,7 @@ describe("one line", () => {
 
   it("is written each time for a copy, and for someone who goes back and forth between people", async () => {
     for (let i = 0; i < 2; i++) await noteLook(as("ruth"), "downloaded", null, "Downloaded the log.");
-    for (const [from, to] of [["nora", "Ruth Adair"], ["ruth", "Nora Pell"], ["nora", "Ruth Adair"]]) await noteLook(as(from), "acted_as", null, `Went on as ${to}.`);
+    for (const [from, to] of [["nora", "Ruth Adair"], ["ruth", "Nora Pell"], ["nora", "Ruth Adair"]]) await noteLook(as(from), "acted_as", null, `Switched to ${to}.`);
     expect(await looks()).toHaveLength(5);
   });
 

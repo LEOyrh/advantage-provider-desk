@@ -53,7 +53,7 @@ describe("where it stands", () => {
     expect(standing(invited({ invitedOn: daysAgo(6) }), TODAY)).toMatchObject({ group: "going", says: "Has not started", help: null });
     expect(standing(invited({ invitedOn: daysAgo(7) }), TODAY)).toMatchObject({ group: "call", help: expect.stringContaining("Call them") });
     expect(standing(started("work", 6), TODAY)).toMatchObject({ group: "going", says: "In progress. Next is their work history", help: null });
-    expect(standing(started("work", 9), TODAY)).toMatchObject({ group: "call", help: expect.stringContaining("go through it on the phone") });
+    expect(standing(started("work", 9), TODAY)).toMatchObject({ group: "call", help: expect.stringContaining("go through it with them on the phone") });
   });
 
   it("counts from the last step forward and not from the invitation", () => {

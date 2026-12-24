@@ -115,7 +115,7 @@ describe("the form of the full review", () => {
     await sign("grace lindqvist");
     await send();
     expect(server.sent.map((form) => Object.fromEntries(form))).toMatchObject([{ button: "review", caseId: "lindqvist-review", shown: "the mark", stillRight: "yes", ...ALL_NO, typedName: "grace lindqvist", agreed: "yes" }]);
-    expect(document.body.textContent).toContain("Read it again.");
+    expect(document.body.textContent).toContain("Please review it again.");
   });
 
   it("asks for the password on somebody's own desk", async () => {
@@ -174,7 +174,7 @@ describe("the form of the full review", () => {
   it("goes to the other button for somebody who applies again, with what they signed before to read", async () => {
     await show({ again: true, before: "Read what you signed on Dec 28, 2026" });
     expect(document.body.textContent).toContain("Read what you signed on Dec 28, 2026");
-    expect(document.body.textContent).toContain("and everything you signed before?");
+    expect(document.body.textContent).toContain("including everything you signed before?");
     await choose({ stillRight: "yes", ...ALL_NO });
     await sign("Grace Lindqvist");
     await send();

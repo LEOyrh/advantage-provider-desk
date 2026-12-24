@@ -128,7 +128,7 @@ describe("taking a list over", () => {
   });
   it("refuses without somebody having looked at the notes, and keeps what they looked at", async () => {
     const text = `${HEAD}\n1990000110,Colleen Hale,NP,Riverside Family Clinic,independent,yes`;
-    expect(await update(text, { whole: false, looked: false })).toMatchObject({ ok: false, error: expect.stringContaining("Look at the notes first") });
+    expect(await update(text, { whole: false, looked: false })).toMatchObject({ ok: false, error: expect.stringContaining("Review the notes first") });
     ok(await update(text, { whole: false }));
     const [{ detail }] = await db.query<{ detail: unknown }>("select detail from credentialing.audit_event where workspace_id = $1 and action = 'roster'", [ws]);
     expect(detail).toMatchObject({ lookedAt: ["NPI 1990000110 belongs to Colleen Rusk here, and the list says Colleen Hale."] });
@@ -156,7 +156,7 @@ describe("taking a list over", () => {
     const numbers = Array.from({ length: 600 }, (_, i) => String(1980000000 + i)).filter((npi) => !couldBeReal(npi)).slice(0, 500);
     const many = numbers.map((npi, i) => `${npi},Doctor Number${i},MD,Riverside Family Clinic,independent,yes`);
     ok(await update([HEAD, ...many].join("\n"), { whole: false }));
-    expect((await loadTray(as("tessa"))).map((n) => n.says).join()).toContain("has 500 people new who have to apply");
+    expect((await loadTray(as("tessa"))).map((n) => n.says).join()).toContain("added 500 people who have to apply");
   });
   it("refuses a list that changes nothing, or that cannot be read", async () => {
     ok(await update());
@@ -203,7 +203,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
     const { file: opened, state } = await file();
     expect(opened.record).toMatchObject({ reason: "monitoring", subject: { id: GROUP } });
     expect(state.lines.map((l) => l.targetName)).toEqual(["Carla Dunmore"]);
-    expect((await loadTray(as("ruth"))).map((n) => n.says)).toContain("A new roster found something new about Cottonwood Bend Medical Group.");
+    expect((await loadTray(as("ruth"))).map((n) => n.says)).toContain("There is a new finding about Cottonwood Bend Medical Group from a new roster.");
 
     const her = async () => (await people(GROUP)).find((p) => p.name === "Carla Dunmore");
     expect(await her()).toMatchObject({ standing: "held", held: { caseId: FILE, confirmed: false } });
@@ -241,7 +241,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
     ok(await cmd.settleFinding(as("nora"), FILE, { findingId: state.findings[0].id, fingerprint: state.findings[0].fingerprint, outcome: "same_person", reason: "The number on the list is hers.", identityCheck: "Compared the Social Security number online." } as never));
     ok(await update(without("Dunmore")));
     ok(await approve());
-    expect(await update(SAMPLE_LIST)).toMatchObject({ ok: true, message: expect.stringContaining("Look at this now") });
+    expect(await update(SAMPLE_LIST)).toMatchObject({ ok: true, message: expect.stringContaining("Needs review now") });
     expect((await loadFiles(db, ws)).map((f) => f.record.id).filter((id) => id.startsWith(GROUP))).toEqual([FILE, `${FILE}-2`]);
   });
 
@@ -270,7 +270,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
     ok(await same(FILE));
     const text = SAMPLE_LIST.replace("1990000219", "1990000850");
     expect((await compare(text)).comparison.look).toEqual(["Carla Dunmore is on the roster here with NPI 1990000219. This row says 1990000850. One of the two may be a typing mistake, or these may be two different people."]);
-    expect(await update(text)).toMatchObject({ ok: true, message: expect.stringContaining("Look at this now") });
+    expect(await update(text)).toMatchObject({ ok: true, message: expect.stringContaining("Needs review now") });
     expect(await at(GROUP, "Carla Dunmore")).toMatchObject({ npi: "1990000850", standing: "held" });
     expect(await approve()).toMatchObject({ ok: false });
   });
@@ -298,7 +298,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
 
   it("lets nobody new see members while the list does not answer, and says so on the file", async () => {
     list.down = true;
-    expect(await update(`${HEAD}\n1990000805,Pat Doe,RN,Riverside Family Clinic,supervised,no`, { whole: false })).toMatchObject({ ok: true, message: expect.stringContaining("did not answer") });
+    expect(await update(`${HEAD}\n1990000805,Pat Doe,RN,Riverside Family Clinic,supervised,no`, { whole: false })).toMatchObject({ ok: true, message: expect.stringContaining("did not respond") });
     // The second one finds a file open, and needs a line on it all the same.
     ok(await update(`${HEAD}\n1990000813,Sam Roe,RN,Riverside Family Clinic,supervised,no`, { whole: false }));
     for (const name of ["Pat Doe", "Sam Roe"]) expect(await at(GROUP, name)).toMatchObject({ standing: "no_answer", may: false });
@@ -343,7 +343,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
       list.names.add("Alice Fenwick");
       ok(await update(`${HEAD}\n1990000011,Alice Fenwick,MD,Riverside Family Clinic,independent,no`, { whole: false }));
       expect(await at(GROUP, "Alice Fenwick")).toMatchObject({ standing: "held", may: false });
-      expect(await state("fenwick")).toMatchObject({ findings: [{ kind: "possible_match", detail: expect.stringContaining("when it was asked for Cottonwood Bend Medical Group") }] });
+      expect(await state("fenwick")).toMatchObject({ findings: [{ kind: "possible_match", detail: expect.stringContaining("during a check for Cottonwood Bend Medical Group") }] });
       ok(await same("fenwick", "not_the_same_person"));
       expect((await state("fenwick")).findings.filter((f) => !f.resolution)).toEqual([]);
     });
@@ -366,7 +366,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
       ok(await same(AMADI));
       expect(await at(GROUP, "Peter Amadi")).toMatchObject({ standing: "held", held: { confirmed: true } });
       expect(await state(FILE)).toMatchObject({ barred: ["Peter Amadi is on the OIG exclusion list. This was confirmed on another file."], lines: [{ targetName: "Peter Amadi" }] });
-      expect((await loadTray(as("ruth"))).map((n) => n.says)).toContain("A look at someone who works there found something new about Cottonwood Bend Medical Group.");
+      expect((await loadTray(as("ruth"))).map((n) => n.says)).toContain("There is a new finding about Cottonwood Bend Medical Group from a check on someone who works there.");
       // Nobody can talk it away on the file of the group.
       ok(await same(FILE, "not_the_same_person"));
       expect(await state(FILE)).toMatchObject({ barred: [expect.stringContaining("Peter Amadi")] });
@@ -725,16 +725,16 @@ describe("on the pages", () => {
 
   it("counts who may see members at each organization", async () => {
     const text = await page("nora", "network");
-    expect(text).toContain("Cottonwood Bend Medical Group Medical group 3 of 7 can see members One has never applied");
-    expect(text).toContain("Persimmon Creek Hospital Hospital 6 people. No one can see members there yet One name is on the exclusion list One has never applied");
+    expect(text).toContain("Cottonwood Bend Medical Group Medical group 3 of 7 can see members One has not applied");
+    expect(text).toContain("Persimmon Creek Hospital Hospital 6 people. No one can see members there yet One name is on the exclusion list One has not applied");
     expect(text).toContain("Cedar Fork Dialysis Center Dialysis facility No roster yet");
   });
   it("shows everybody at a group, and where each one stands", async () => {
     const text = await page("nora", "profile", GROUP);
-    expect(text).toContain("A medical group gets no review as a facility.");
+    expect(text).toContain("A medical group is not reviewed as a facility.");
     expect(text).toMatch(/Quinn Halloran , MD NPI 1990000342 Riverside Family Clinic since Oct 5, 2026 Has not applied/);
     expect(text).toMatch(/Marisol Vega , RN .* No separate review needed Works only under someone's direct supervision\./);
-    expect(text).toMatch(/Alice Fenwick , MD .*? Applying Cannot see members before the decision\./);
+    expect(text).toMatch(/Alice Fenwick , MD .*? Applying Cannot see members until a decision is made\./);
     expect(text).toContain("Update the roster");
     ok(await update());
     expect(await page("nora", "profile", GROUP)).toContain("Peter Amadi, Okmulgee Community Clinic, Feb 5, 2024 to Dec 28, 2026. Left.");
@@ -742,7 +742,7 @@ describe("on the pages", () => {
   it("does not say that hospital staff may see members while the hospital is still applying", async () => {
     const text = await page("nora", "profile", "persimmon");
     expect(text).toContain("No one can see members here while Persimmon Creek Hospital is not in the network.");
-    expect(text).toMatch(/Leon Mabry , MD .*? Their name is on the exclusion list Cannot see members until somebody has compared the Social Security number\. Open the file/);
+    expect(text).toMatch(/Leon Mabry , MD .*? Their name is on the exclusion list Cannot see members until the Social Security number has been compared\. Open the file/);
   });
   it("shows a doctor which rosters they are on", async () => {
     expect(await page("nora", "profile", "kessler")).toMatch(/On the roster of Persimmon Creek Hospital Persimmon Creek main hospital, since Feb 12, 2024/);

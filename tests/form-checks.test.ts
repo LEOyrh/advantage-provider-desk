@@ -130,7 +130,7 @@ describe("going on", () => {
     answer = { problems: [{ field: "npi", text: "You already sent an application with this NPI number." }] };
     await show(createElement(StepForm, { action, step: "npi", today: TODAY, ask: [{ name: "npi", label: "NPI number", value: "", kind: "digits", hint: "10 digits" }] }));
     await type("npi", "1990000300");
-    expect(document.body.textContent).toContain("nobody has this number");
+    expect(document.body.textContent).toContain("This is not a valid NPI number");
     await press("Save and continue");
     expect(sent).toHaveLength(1);
     expect(alerts()).toEqual(["You already sent an application with this NPI number."]);
@@ -216,7 +216,7 @@ describe("going to another part", () => {
     await type("name", "Dana 123-45-6789");
     await goTo("npi");
     expect(sent).toEqual([]);
-    expect(document.body.textContent).toContain("What is marked above is not saved like this.");
+    expect(document.body.textContent).toContain("The answers marked above are not saved.");
     await press("skip them and continue");
     expect(sent[0].get("to")).toBe("npi");
   });

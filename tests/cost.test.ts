@@ -52,7 +52,7 @@ describe("the costs page", () => {
     const expected = Object.entries(networks).flatMap(([name, network]) =>
       (Object.keys(MODELS) as Model[]).map((model) => [name, model, dollars(firstYear(network, model)), dollars(laterYear(network, model)), dollars(laterYear(network, model) / 12)]),
     );
-    expect(table("The bill")).toEqual(expected);
+    expect(table("Estimated reading cost")).toEqual(expected);
   });
 
   it("has the counts that the functions use", () => {
@@ -63,7 +63,7 @@ describe("the costs page", () => {
 
   it("has the pages that the functions use", () => {
     const rows = [["A clinician joins", FIRST_FILE.clinician], ["A clinician, every year", EVERY_YEAR.clinician], ["A facility joins", FIRST_FILE.facility], ["A facility, every year", EVERY_YEAR.facility]] as const;
-    expect(table("What each one sends").map(([who, documents, pages]) => [who, documents, pages])).toEqual(rows.map(([who, papers]) => [who, String(Object.keys(papers).length), String(pagesOf(papers))]));
+    expect(table("Documents per provider").map(([who, documents, pages]) => [who, documents, pages])).toEqual(rows.map(([who, papers]) => [who, String(Object.keys(papers).length), String(pagesOf(papers))]));
   });
 
   it("has the prices that the functions use", () => {

@@ -84,11 +84,11 @@ it("says who decides about a file, and why", async () => {
 
 describe("a source that never answers", () => {
   it("goes from failed to passed on the screen, one step after the other", async () => {
-    expect(words(waysOut(await file("ike")))).toMatch(/How to resolve this .*Ask the Oklahoma Board of Osteopathic Examiners again It was asked once and did not answer\./);
+    expect(words(waysOut(await file("ike")))).toMatch(/How to resolve this .*Check the Oklahoma Board of Osteopathic Examiners again We checked once and got no response\./);
     await send("ike", actions.askSources, line);
     const twice = words(waysOut(await file("ike")));
-    expect(twice).toMatch(/Done: Ask the .* again It was asked twice and did not answer\./);
-    expect(twice).toContain("Phone them or look it up yourself");
+    expect(twice).toMatch(/Done: Check the .* again We checked twice and got no response\./);
+    expect(twice).toContain("Verify it manually by phone or on the source's website");
 
     await send("ike", actions.recordHandCheck, phoned);
     expect(words(await file("ike"))).toContain("You did the first check, so a colleague has to do this one.");
@@ -103,8 +103,8 @@ describe("a source that never answers", () => {
 
     const done = words(await file("nora"));
     expect(done).toContain("How this issue was resolved");
-    const fixed = words(part(await page("nora", "problems"), "Put right"));
-    expect(fixed).toMatch(/Owen Tillery, DO .* was asked twice and did not answer\. Ike Sandoval and Nora Pell each checked by hand and wrote down the same\./);
+    const fixed = words(part(await page("nora", "problems"), "Resolved</h2>"));
+    expect(fixed).toMatch(/Owen Tillery, DO .* was checked twice and did not respond\. Ike Sandoval and Nora Pell each verified it manually and recorded the same result\./);
   });
 });
 
@@ -114,7 +114,7 @@ describe("two checks by hand", () => {
     for (const html of [await file("nora"), await file("ike"), await page("nora", "problems")]) expect(words(html)).not.toContain("Jun 3, 2027");
     await send("nora", actions.recordHandCheck, phoned);
     const html = words(await file("ike"));
-    for (const shown of ["Jun 3, 2027", "Jun 30, 2027", "Check again, because the two manual checks differ", "They do not agree on the end date."]) expect(html).toContain(shown);
+    for (const shown of ["Jun 3, 2027", "Jun 30, 2027", "Check again, because the two manual checks differ", "They have different values for the end date."]) expect(html).toContain(shown);
   });
 });
 
@@ -130,7 +130,7 @@ describe("a question to a colleague", () => {
 
     const html = await kessler("ruth", {});
     expect(words(html)).toContain("Nora Pell asked you Does our policy want her answer in writing?");
-    expect(words(html)).toContain("you cannot decide it afterwards");
+    expect(words(html)).toContain("you will not be able to decide it");
     const escalationId = /name="escalationId" value="([^"]+)"/.exec(html)![1];
     expect(await kessler("ike")).toContain("Withdraw the question");
     expect(await kessler("brandt")).not.toContain("Send my answer");
@@ -144,7 +144,7 @@ describe("a question to a colleague", () => {
     await send("nora", actions.askColleague, { ...question, lineId: "claims_history", to: "brandt", question: "Is a settlement of 210,000 dollars usual here?" });
     expect(words(await kessler("brandt", { line: "claims_history" }))).toContain("210,000");
     const html = words(await kessler("ruth", { line: "claims_history" }));
-    expect(html).toContain("Only the people who review the file can read it.");
+    expect(html).toContain("It is visible only to people who review the file.");
     expect(html).not.toContain("210,000");
   });
 

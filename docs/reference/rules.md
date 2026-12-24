@@ -33,7 +33,7 @@ Medicare Managed Care Manual, chapter 6, section 60.3. A primary source is the b
 | Highest level of education or training | Yes. Verified board certification can stand in |
 | Board certification, if claimed | Yes |
 | Hospital privileges, if the practitioner has them | No. A list or attestation is enough. A practitioner without privileges can still be approved |
-| Malpractice cover that meets the plan's own requirement | No. Carrier, face sheet or attestation |
+| Malpractice coverage that meets the plan's own requirement | No. Carrier, face sheet or attestation |
 | DEA or state controlled drug certificate, unless they do not prescribe | No. A copy of the certificate is enough |
 | Malpractice settlements and judgments | Carrier or the National Practitioner Data Bank |
 | Sanctions or limits on the license | State board or the Federation of State Medical Boards |

@@ -82,7 +82,7 @@ describe("a change on a file", () => {
   it("tells the applicant what is needed and by when, and nobody else", async () => {
     const news = await told(askMarsh);
     expect(heard(news)).toEqual(["marsh asked"]);
-    expect(news[0].says).toBe("We need something from you by Jan 11, 2027: Malpractice cover, Oklahoma drug registration.");
+    expect(news[0].says).toBe("We need something from you by Jan 11, 2027: Malpractice coverage, Oklahoma drug registration.");
   });
 
   it("tells whoever is responsible for the file that an answer came, whoever asked for it", async () => {
@@ -155,7 +155,7 @@ describe("monthly monitoring", () => {
     says.answers["lindqvist/ok_medical_board"] = suspended;
     const news = (await told(async () => ok(await cmd.runMonthly(as("ruth"))))).filter((n) => n.says.includes("Lindqvist"));
     expect(heard(news)).toEqual(["brandt found", "lund found", "nora found", "ruth found"]);
-    expect(new Set(news.map((n) => n.says))).toEqual(new Set(["The monthly check found something new about Grace Lindqvist."]));
+    expect(new Set(news.map((n) => n.says))).toEqual(new Set(["There is a new finding about Grace Lindqvist from monthly monitoring."]));
   });
 
   it("tells the coordinator of the file it was added to", async () => {
@@ -177,8 +177,8 @@ describe("reminders", () => {
     const news = (await rows()).filter((n) => ["source_down", "deadline"].includes(n.kind));
     expect(news.map(({ to, says }) => [to, says])).toEqual([
       ["ike", "Owen Tillery: no response for Dec 16, 2026. Source: Oklahoma Board of Osteopathic Examiners. Check again, or verify it manually."],
-      ["nora", "Joel Marsh: tell the applicant what is missing by Dec 31, 2026."],
-      ["nora", "Samuel Arden: tell the applicant what is missing by Dec 28, 2026."],
+      ["nora", "Joel Marsh: notify the applicant of missing items by Dec 31, 2026."],
+      ["nora", "Samuel Arden: notify the applicant of missing items by Dec 28, 2026."],
     ].sort((a, b) => news.findIndex((n) => n.says === a[1]) - news.findIndex((n) => n.says === b[1])));
   });
 
@@ -186,7 +186,7 @@ describe("reminders", () => {
     ok(await askMarsh());
     expect((await on("2027-01-05")).filter((n) => n.to === "marsh")).toEqual([]); // six days before
     const news = (await on("2027-01-06")).filter((n) => n.to === "marsh");
-    expect(news.map((n) => n.says)).toEqual(["Please send this by Jan 11, 2027: Malpractice cover, Oklahoma drug registration."]);
+    expect(news.map((n) => n.says)).toEqual(["Please send this by Jan 11, 2027: Malpractice coverage, Oklahoma drug registration."]);
     expect(await on("2027-01-06")).toEqual([]);
     expect((await on("2027-01-07")).filter((n) => n.to === "marsh")).toEqual([]);
   });

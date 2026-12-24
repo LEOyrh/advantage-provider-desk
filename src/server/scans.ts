@@ -227,13 +227,13 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
 export const readAgain = (ctx: Context, readId: string, outside: Outside = {}): Promise<Result> =>
   onDesk(ctx, "have a page read again", COORDINATOR, async (change) => {
     const state = await newest(ctx.db, ctx.workspaceId, readId);
-    must(state.next === "second", "This page does not need a second reader.");
+    must(state.next === "second", "This page does not need a second AI model.");
     const scan = scanOf(state.scan)!;
     const open = state.values.filter((v) => v.standing !== "seen").map((v) => v.field);
     const told = await askReader(ctx, scan, "second", open, [], outside);
     return change(async ({ tx, log }) => {
       const again = await newest(tx, ctx.workspaceId, readId);
-      must(again.next === "second", "Someone else already asked the second reader.");
+      must(again.next === "second", "Someone else already ran the second AI model.");
       await save(tx, ctx, readId, scan, "second", told);
       const agreed = open.filter((field) => standing([], state.values.find((v) => v.field === field)!.first ?? undefined, told.said.find((s) => s.field === field)) === "agree").length;
       await log("page_read", `Had a second AI read ${count(open.length, "value")} on "${scan.title}"${told.how === "live" ? "" : " (a recorded answer)"}. The two agree on ${agreed}.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION });

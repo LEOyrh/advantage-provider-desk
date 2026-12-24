@@ -73,7 +73,7 @@ describe("a check by hand", () => {
     const first = await line("tillery", LICENSE);
     expect([first.state, first.findings.map((f) => f.kind)]).toEqual(["confirm", ["second_look"]]);
     no(await review("nora", "tillery", LICENSE), /./);
-    no(await byHand("ike"), /Someone else has to repeat it/);
+    no(await byHand("ike"), /someone else has to repeat it/);
 
     ok(await byHand("nora", { name: "owen tillery", reference: "Looked it up on the board's website" }));
     const both = await line("tillery", LICENSE);
@@ -107,7 +107,7 @@ describe("a check by hand", () => {
     ok(await byHand("ike"));
     for (const [what, word] of [[{ name: "Bob Stranger" }, "name"], [{ number: "DO-DEMO-5521" }, "number"], [{ status: "Inactive" }, "status"]] as const) {
       ok(await byHand("nora", what));
-      expect((await line("tillery", LICENSE)).findings[0].detail).toContain(`agree on the ${word}.`);
+      expect((await line("tillery", LICENSE)).findings[0].detail).toContain(`have different values for the ${word}.`);
     }
   });
 
@@ -149,7 +149,7 @@ describe("a check by hand", () => {
     expect(still).toMatchObject({ state: "settle", check: { answer: { status: "Suspended" } }, findings: [{ kind: "not_in_effect" }] });
     expect(state.route).toBe("committee");
     expect(waysOut(file, still, name).find((s) => s.way === "ask_source")!.note).toBe("It did not respond on Dec 28, 2026. The result from Dec 28, 2026 is still valid.");
-    no(await byHand("ike"), /not waiting for a source/);
+    no(await byHand("ike"), /does not need a source check/);
   });
 
   it("goes to the committee when the source had said something else before it fell silent", async () => {
@@ -163,7 +163,7 @@ describe("a check by hand", () => {
     const { state } = await load("tillery", LATE);
     const now = state.lines.find((l) => l.id === LICENSE)!;
     expect([now.state, now.findings.map((f) => f.kind)]).toEqual(["settle", ["board_action"]]);
-    expect(now.findings[0].detail).toContain('said "Suspended" on Dec 28, 2026');
+    expect(now.findings[0].detail).toContain('showed "Suspended" on Dec 28, 2026');
     expect(state.routeReasons.join(" ")).toContain("suspended before");
   });
 
@@ -209,7 +209,7 @@ describe("a question to a colleague", () => {
     expect(asked).toMatchObject({ lineId: "claims_history", to: "brandt", askedBy: "nora", dueOn: "2026-12-31", reply: null });
     expect((await line("kessler", "claims_history")).state).toBe("with_colleague");
     no(await review("nora", "kessler", "claims_history"), /./);
-    no(await settle("kessler", "claims_history/claims_history", "for_committee"), /Wait for the answer, or take the question back/);
+    no(await settle("kessler", "claims_history/claims_history", "for_committee"), /Wait for the answer or withdraw the question/);
     expect(await heard("escalated")).toEqual([["brandt", "Nora Pell has a question for you about Renata Kessler-Boyd. Please answer by Dec 31, 2026."]]);
     expect(peopleWhoWorkedOn((await load("kessler")).file)).not.toContain("brandt");
 
@@ -234,10 +234,10 @@ describe("a question to a colleague", () => {
 
   it("always leaves one medical director out of the file, to check a decline", async () => {
     ok(await ask("brandt"));
-    no(await ask("lund", "discipline"), /has to stay out of this file/);
+    no(await ask("lund", "discipline"), /has to stay independent of this file/);
     ok(await ask("brandt", "discipline"));
     for (const { id } of (await load("kessler")).file.escalations) ok(await cmd.answerColleague(as("brandt"), "kessler", id, "I would say that this is common."));
-    no(await ask("lund", "discipline"), /has to stay out of this file/);
+    no(await ask("lund", "discipline"), /has to stay independent of this file/);
     ok(await ask("ruth", "discipline"));
     const { file } = await load("kessler");
     expect(canStillDecline(PEOPLE, peopleWhoWorkedOn(file))).toBe(true);
@@ -252,7 +252,7 @@ describe("a question to a colleague", () => {
     expect([state.stage, state.barred.length, cannotDecide(state, person("osei"), new Set())]).toEqual(["ready", 1, null]);
     file.escalations.push({ id: "q", lineId: "discipline", to: "ruth", question: "Is this one ours as well?", askedBy: "ike", askedOn: DEMO_DATE, dueOn: "2026-12-31", reply: null });
     const asked = evaluate(file, DEMO_DATE);
-    expect([asked.stage, cannotDecide(asked, person("osei"), new Set())]).toEqual(["working", expect.stringMatching(/answered or taken back/)]);
+    expect([asked.stage, cannotDecide(asked, person("osei"), new Set())]).toEqual(["working", expect.stringMatching(/answered or withdrawn/)]);
   });
 
   it("is answered only by the person who was asked, in the database too", async () => {
@@ -377,9 +377,9 @@ describe("a letter from the applicant", () => {
   const write = (who = "marsh", text = letter, id = "work_history") => cmd.writeLetter(as(who), who, id, null, text);
 
   it("is taken only for something a person can weigh, and only when we asked", async () => {
-    no(await write("kessler", letter, "discipline"), /Nobody is waiting/);
+    no(await write("kessler", letter, "discipline"), /was not requested/);
     ok(await cmd.askApplicant(as("nora"), "marsh", ["state_drug_registration"], "Please send this so we can finish your file."));
-    no(await write("marsh", letter, "state_drug_registration"), /cannot take the place/);
+    no(await write("marsh", letter, "state_drug_registration"), /cannot replace this document/);
   });
 
   it("goes on the file as what they said, and a person still has to settle it", async () => {
@@ -391,7 +391,7 @@ describe("a letter from the applicant", () => {
     expect([after.state, after.letters.length]).toEqual(["settle", 1]);
     expect(after.letters[0].body).toContain("The probation ended in 2021.");
     expect(after.letters[0].body).toContain("Renata Kessler-Boyd");
-    no(await write("kessler", letter, "discipline"), /Nobody is waiting/);
+    no(await write("kessler", letter, "discipline"), /was not requested/);
   });
 });
 
@@ -422,10 +422,10 @@ describe("the ways out of a line that failed", () => {
     expect(passed.state).toBe("done");
     expect(putRight(file, passed, name)).toEqual(["The Oklahoma Board of Osteopathic Examiners was checked twice and did not respond.", "Ike Sandoval and Nora Pell each verified it manually and recorded the same result."]);
     expect(storyOf(passed, await loadAudit(db, ws, "tillery")).map((b) => [b.who, b.says.split(".")[0], b.went])).toEqual([
-      ["system", "The Oklahoma Board of Osteopathic Examiners did not answer", "wrong"],
-      ["ike", "The Oklahoma Board of Osteopathic Examiners did not answer", "wrong"],
-      ["ike", "Checked by hand", null],
-      ["nora", "Checked by hand", null],
+      ["system", "The Oklahoma Board of Osteopathic Examiners did not respond", "wrong"],
+      ["ike", "The Oklahoma Board of Osteopathic Examiners did not respond", "wrong"],
+      ["ike", "Verified manually", null],
+      ["nora", "Verified manually", null],
       ["nora", expect.stringMatching(/^Reviewed/), "right"],
     ]);
   });

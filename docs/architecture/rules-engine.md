@@ -78,7 +78,7 @@ An item can have several issues, and each one is resolved separately. This way, 
 | License not in effect | For the committee, which can only decline |
 | Board action, or discipline left off the form | For the committee |
 | Report in the Data Bank | For the committee |
-| Malpractice cover below the plan's minimum | For the committee |
+| Malpractice coverage below the plan's minimum | For the committee |
 | Licensed elsewhere, working at a tribal program | Accepted, or for the committee. The file goes to the committee either way |
 | Federal tort cover instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
 | Accreditation lapsed, recent survey on file | Accepted, or for the committee. The file goes to the committee either way |

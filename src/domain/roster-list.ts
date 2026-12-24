@@ -311,7 +311,7 @@ export function compareRoster(roster: RosterLine[], rows: Row[], whole: boolean,
     ].filter((one): one is string => one !== false);
     return what.length > 0 ? [{ was, now, what }] : [];
   });
-  const look = [...new Set([...oddThings({ roster, rows, added, changed, left, knownBy, others }), ...(unread.length > 0 ? [`The app does not use the column ${unread.join(" and ")}. Check whether it says that someone has left.`] : [])])];
+  const look = [...new Set([...oddThings({ roster, rows, added, changed, left, knownBy, others }), ...(unread.length > 0 ? [`The app does not use ${unread.join(" and ")}. Check whether it says that someone has left.`] : [])])];
   if (left.length * 2 > current.size) look.push(`${left.length} of ${current.size} entries would be removed. Confirm that this is the complete list.`);
   return { added, left, changed, same: rows.length - added.length - changed.length, look };
 }

@@ -79,7 +79,7 @@ describe.each(["person", "organization"] as const)("the papers of a made-up %s",
     expect(open.map((line) => [line.id, line.findings.map((f) => f.title)])).toEqual([]);
     // What is left is what the sample application itself tells: time without a job, and a fine.
     expect((await lines()).flatMap((line) => line.findings.map((f) => f.kind))).toEqual([which === "person" ? "gap" : "declared"]);
-    no(await all(), /nothing left to send/);
+    no(await all(), /no more documents to send/);
   });
 
   it.each(PAPERS[which])("with a mistake in it, the %s is noticed, and a right copy puts it right", async (requirement) => {
@@ -93,7 +93,7 @@ describe.each(["person", "organization"] as const)("the papers of a made-up %s",
     expect(["read", "settle"], wrong.id).toContain(wrong.state);
     expect(wrong.findings).toHaveLength(1);
     expect(["unreadable", "mismatch", "low_cover"]).toContain(wrong.findings[0].kind);
-    no(await send(wanted, "right"), /Nobody is waiting/); // until the plan writes
+    no(await send(wanted, "right"), /was not requested/); // until the plan writes
     ok(await cmd.askApplicant(as(plan), caseId, [wrong.id], "Please send us a copy without a mistake."));
     ok(await send(wanted, "right"));
     ok(await read());
@@ -170,7 +170,7 @@ describe("reading what arrived", () => {
     expect(page).toContain("Read with AI");
     ok(await read(reader(), "nora"));
     expect((await line(license.id)).state).toBe("check");
-    no(await read(reader(), "nora"), /nothing left to read/);
+    no(await read(reader(), "nora"), /no more documents to read/);
     heard.mockRestore();
   });
 
@@ -189,7 +189,7 @@ describe("reading what arrived", () => {
     ok(await send(license, "right"));
     const good = reader();
     ok(await read(reader({ read: async (kind, body) => ({ readings: ((await good.read(kind, body)) as { readings: { field: string; value: string; quote: string }[] }).readings.map((r) => (r.field === "license_expires" ? { ...r, value: "2031-01-01" } : r)) }) })));
-    expect(await line(license.id)).toMatchObject({ state: "read", findings: [{ kind: "unreadable", title: expect.stringContaining("not trusted") }] });
+    expect(await line(license.id)).toMatchObject({ state: "read", findings: [{ kind: "unreadable", title: expect.stringContaining("not confirmed") }] });
   });
 
   it("asks about each paper once, and counts it", async () => {
@@ -200,7 +200,7 @@ describe("reading what arrived", () => {
     ok(await read());
     expect(asked).toHaveLength(PAPERS.person.length);
     expect(await calls()).toBe(PAPERS.person.length);
-    no(await read(), /nothing left to read/);
+    no(await read(), /no more documents to read/);
     expect(await calls()).toBe(PAPERS.person.length);
   });
 
@@ -218,7 +218,7 @@ describe("reading what arrived", () => {
         return slow.read(kind, body);
       },
     });
-    no(await read(meanwhile), /nothing left to read/);
+    no(await read(meanwhile), /no more documents to read/);
     const { readings } = await file();
     const values = readings.filter((one) => one.readBy === "ai").map((one) => [one.documentId, one.field].join());
     expect(new Set(values).size).toBe(values.length);
@@ -262,7 +262,7 @@ describe("whoever has nothing to do with it", () => {
     const marsh = (await loadPeople(here.site.db, ws)).find((one) => one.id === "marsh")!;
     const [file] = await loadFiles(here.site.db, ws, "marsh");
     expect(papersToSend(file, evaluate(file, TODAY))).toEqual([]);
-    no(await sendPaper({ db: here.site.db, workspaceId: ws, person: marsh, now: NOW }, "marsh", "state_drug_registration", null, "right"), /has no paper for that/);
+    no(await sendPaper({ db: here.site.db, workspaceId: ws, person: marsh, now: NOW }, "marsh", "state_drug_registration", null, "right"), /has no sample document for that/);
   });
 
   it("gets nothing made up for somebody who can be real", async () => {
@@ -276,7 +276,7 @@ describe("whoever has nothing to do with it", () => {
     const state = evaluate(file, TODAY);
     expect(papersToSend(file, state)).toEqual([]);
     const person = (await loadPeople(here.site.db, workspaceId)).find((one) => one.id === caseId)!;
-    no(await sendPaper({ db: here.site.db, workspaceId, person, now: NOW }, caseId, "dea", null, "right"), /has no paper for that/);
+    no(await sendPaper({ db: here.site.db, workspaceId, person, now: NOW }, caseId, "dea", null, "right"), /has no sample document for that/);
     const page = renderToStaticMarkup(createElement(ApplicantView, { file, state, owned: true }));
     expect(page).toContain("This application stops here.");
     expect(page).not.toMatch(/Send a good copy|papers to send/);
@@ -295,7 +295,7 @@ describe("whoever has nothing to do with it", () => {
     const compared = await compareList(ike, caseId, list, true);
     if (!compared.ok) throw new Error(compared.problems.join(" "));
     // Her name is on the made-up list. Nobody may learn that about somebody at a real place.
-    expect(await updateRoster(ike, caseId, { text: list, whole: true, mark: compared.mark, looked: true })).toEqual({ ok: true, message: expect.stringContaining("Nobody on it was looked up.") });
+    expect(await updateRoster(ike, caseId, { text: list, whole: true, mark: compared.mark, looked: true })).toEqual({ ok: true, message: expect.stringContaining("No one on the list was checked") });
     const [file] = await loadFiles(here.site.db, workspaceId, caseId);
     expect(file.checks.filter((check) => check.requirementId === "staff_exclusion")).toEqual([]);
     expect(await sql("select npi from credentialing.staff_answer where workspace_id = $1 and npi = '1990000805'", [workspaceId])).toEqual([]);
@@ -319,10 +319,10 @@ describe("the applicant's page", () => {
     expect(page).toContain("We need something from you");
     ok(await dana.all());
     const after = await view(dana);
-    expect(after).not.toMatch(/papers? to send|Send a good copy/);
+    expect(after).not.toMatch(/documents? to send|Send a good copy/);
     expect(after).toContain("No action needed right now");
     expect(after.match(/Filled in and signed on this site\./g)).toHaveLength(1);
-    expect(after.match(/Sample\. Made up for this demo\./g)).toHaveLength(6);
+    expect(after.match(/Sample document created for this demo\./g)).toHaveLength(6);
   });
 
   it("shows what the plan wrote, once, and a letter where one can help", async () => {

@@ -77,7 +77,7 @@ These states are not saved while a file is open. The app works them out from the
 | | Practitioner | Facility, such as a hospital | Medical group |
 |---|---|---|---|
 | The question | Is this person qualified and in good standing? | Is this organization licensed, certified and inspected? | Is each of its people qualified and in good standing? |
-| Core evidence | License for each place they work, training, board certification, discipline, claims history | State license, Medicare agreement, accreditation or a recent survey, liability cover | One file for each doctor and nurse practitioner |
+| Core evidence | License for each place they work, training, board certification, discipline, claims history | State license, Medicare agreement, accreditation or a recent survey, liability coverage | One file for each doctor and nurse practitioner |
 | Who else is checked | No one | Every owner on the form or in the profile, and staff without a file of their own | The same |
 | Who decides | The medical director if clean, otherwise the committee | Always the committee | There is no decision on the group as a whole. Anything found about it goes to the committee |
 | Special rule | A license is checked against each location, because a tribal health program can employ someone licensed in another state | If accreditation lapsed, a government survey from the last 36 months can replace it | Being on the group's roster does not by itself allow a person to see members |

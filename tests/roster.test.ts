@@ -52,23 +52,23 @@ describe("reading a list", () => {
   it.each([
     ["a number that is too short", "199000080,Pat Doe,NP,Riverside Family Clinic", "an NPI number has 10 digits, and this one has 9"],
     ["a number that can belong to somebody real", "1234567893,Pat Doe,NP,Riverside Family Clinic", "NPI 1234567893 can belong to a real person"],
-    ["a row without a number", ",Pat Doe,NP,Riverside Family Clinic", "there is no NPI number"],
-    ["a row without a name", "1990000805,,NP,Riverside Family Clinic", "there is no name"],
-    ["a place we do not know", "1990000805,Pat Doe,NP,Somewhere Else", '"Somewhere Else" is not one of its places'],
-    ["no place", "1990000805,Pat Doe,NP,", "does not say where Pat Doe works"],
-    ["a role we do not know", `${PAT},boss`, 'we do not know "boss"'],
+    ["a row without a number", ",Pat Doe,NP,Riverside Family Clinic", "the NPI number is missing"],
+    ["a row without a name", "1990000805,,NP,Riverside Family Clinic", "the name is missing"],
+    ["a place we do not know", "1990000805,Pat Doe,NP,Somewhere Else", '"Somewhere Else" is not one of the organization\'s locations'],
+    ["no place", "1990000805,Pat Doe,NP,", "the location for Pat Doe is missing"],
+    ["a role we do not know", `${PAT},boss`, 'the role "boss" is not recognized'],
     ["a physician listed as supervised, which would skip the review", "1990000805,Pat Doe,MD,Riverside Family Clinic,supervised", "Every physician needs a review"],
     ["hospital staff at a clinic, which would skip it too", `${PAT},hospital,no`, "This is not a hospital"],
     ["a directory column that says maybe", `${PAT},independent,maybe`, 'the directory column says "maybe"'],
-    ["a date in words", `${PAT},independent,yes,last spring`, '"last spring" is not a date'],
-    ["a day that does not exist", `${PAT},independent,yes,2/30/2026`, '"2/30/2026" is not a date'],
+    ["a date in words", `${PAT},independent,yes,last spring`, '"last spring" is not a valid date'],
+    ["a day that does not exist", `${PAT},independent,yes,2/30/2026`, '"2/30/2026" is not a valid date'],
     ["a Social Security number", "1990000805,Pat Doe 123-45-6789,NP,Riverside Family Clinic", "looks like a Social Security number"],
     ["a start date with the year typed wrong", `${PAT},independent,yes,1/5/2062`, "cannot have started on Jan 5, 2062. Check the year."],
     ["a start date from another century", `${PAT},independent,yes,1/5/1026`, "Check the year."],
-    ["supervised staff whom members can find in the directory", `${PAT},supervised,yes`, "members can find Pat Doe in the directory"],
-    ["a resident whom members can find in the directory", `${PAT},resident,yes`, "members can find Pat Doe in the directory"],
+    ["supervised staff whom members can find in the directory", `${PAT},supervised,yes`, "Pat Doe is listed in the directory"],
+    ["a resident whom members can find in the directory", `${PAT},resident,yes`, "Pat Doe is listed in the directory"],
     ["a number that has another name further up", "1990000813,Kim Low,NP,Okmulgee Community Clinic", "NPI 1990000813 is Kim Low here and Sam Roe in row 2"],
-    ["more columns than the first row has", `${PAT},independent,yes,1/5/2026,extra`, "it has more columns than the first row"],
+    ["more columns than the first row has", `${PAT},independent,yes,1/5/2026,extra`, "this row has more columns than the first row"],
     ["a cell nobody would fill like this", `1990000805,"${",".repeat(300)}",NP,Riverside Family Clinic`, "more than 200 characters"],
     ["a title that does not fit", `1990000805,Pat Doe,${"x".repeat(41)},Riverside Family Clinic`, "longer than 40 characters"],
   ])("stops at %s, and takes nothing over", (_, row, says) => {
@@ -95,7 +95,7 @@ describe("reading a list", () => {
     expect(read(`1990000805,Pat Doe,"${title}",Riverside Family Clinic,supervised,no`).rows).toMatchObject([{ worksAs: "supervised", profession }]);
   });
   it.each(["unsupervised", "not supervised", "Independent, no supervision", "works without supervision", "supervisor", "supervising physician", "residential", "hospital owner"])('does not guess what "%s" means', (role) => {
-    expect(read(`1990000805,Pat Doe,NP,Riverside Family Clinic,"${role}",no`).problems[0]).toContain(`we do not know "${role}"`);
+    expect(read(`1990000805,Pat Doe,NP,Riverside Family Clinic,"${role}",no`).problems[0]).toContain(`the role "${role}" is not recognized`);
   });
   it.each(["supervised", "Supervised", "under supervision", "direct supervision", "under direct supervision"])('knows what "%s" means', (role) => {
     expect(read(`${PAT},${role},no`).rows[0].worksAs).toBe("supervised");
@@ -136,7 +136,7 @@ describe("reading a list", () => {
     expect(read("1990000805,Pat Doe,Riverside Family Clinic,12/1/2026,Terminated,,left", GROUP, head).unread).toEqual(['"Termination date"', '"Status"', "one without a name"]);
     expect(read("1,2,Pat Doe", GROUP, "NPI,NPI Number,Name").problems).toEqual(['"NPI" and "NPI Number" could both be the NPI. Remove the column that is not.']);
     expect(read("1,Riverside,Pat Doe", GROUP, "NPI,Provider name,Name").problems[0]).toContain("could both be the name");
-    expect(read("1,Riverside,Pat,Doe", GROUP, "NPI,Provider name,First name,Last name").problems[0]).toContain("one for a part of it");
+    expect(read("1,Riverside,Pat,Doe", GROUP, "NPI,Provider name,First name,Last name").problems[0]).toContain("another for part of it");
   });
   it("reads a file with the invisible mark that Excel puts in front", () => expect(readRoster(`${String.fromCharCode(0xfeff)}"NPI";"Name";"Place"\r\n1990000805;Pat Doe;Riverside Family Clinic\r\n`, GROUP).rows).toHaveLength(1));
 
@@ -145,7 +145,7 @@ describe("reading a list", () => {
   });
 
   it("asks whether hospital staff are in the directory, because then they need a review", () => {
-    expect(read("1990000805,Pat Doe,MD,Persimmon Creek main hospital,hospital,", HOSPITAL).problems[0]).toContain("say whether Pat Doe is in the directory");
+    expect(read("1990000805,Pat Doe,MD,Persimmon Creek main hospital,hospital,", HOSPITAL).problems[0]).toContain("enter whether Pat Doe is in the directory");
     expect(needsOwnReview(read("1990000805,Pat Doe,MD,Persimmon Creek main hospital,hospital,yes", HOSPITAL).rows[0])).toBe(true);
     expect(needsOwnReview(read("1990000805,Pat Doe,MD,Persimmon Creek main hospital,hospital,no", HOSPITAL).rows[0])).toBe(false);
   });
@@ -266,7 +266,7 @@ describe("comparing it with the roster", () => {
   });
   it("asks to look when the only person would be gone, and when there are columns nobody reads", () => {
     expect(compareRoster([line()], [row({ npi: "1990000821", name: "Kim Low" })], true, nobody).look).toEqual(["1 of 1 entries would be removed. Confirm that this is the complete list."]);
-    expect(compareRoster([line()], [row()], true, nobody, { unread: ['"Status"', '"Termination date"'] }).look).toEqual(['Nobody reads "Status" and "Termination date". Look whether it says that someone has left.']);
+    expect(compareRoster([line()], [row()], true, nobody, { unread: ['"Status"', '"Termination date"'] }).look).toEqual(['The app does not use "Status" and "Termination date". Check whether it says that someone has left.']);
   });
   it("asks to look when most of them would be gone", () => {
     const three = [line(), other, line({ npi: "1990000821", name: "Kim Low" })];
@@ -323,7 +323,7 @@ describe("where somebody stands", () => {
     expect(asked(null)).toMatchObject({ standing: "no_answer", may: false, says: "Exclusion check pending" });
     expect(asked({ name: "Kim Low", found: false }), "an answer about the name they had before").toMatchObject({ standing: "no_answer", may: false });
     expect(asked({ name: "PAT DOE", found: false })).toMatchObject({ standing: "no_review", may: true, more: "Works only under someone's direct supervision. Not on the exclusion list on Dec 28, 2026." });
-    expect(asked({ name: "Pat Doe", found: true })).toMatchObject({ standing: "no_review", may: true, more: expect.stringContaining("it is someone else") });
+    expect(asked({ name: "Pat Doe", found: true })).toMatchObject({ standing: "no_review", may: true, more: expect.stringContaining("is a different person") });
   });
   it("lets a license reach only the places in its own state", () => {
     const texas = inNetwork({ places: ["elsewhere"], licensedIn: { TX: "2020-01-01" } });

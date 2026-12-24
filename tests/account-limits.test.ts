@@ -38,7 +38,7 @@ describe("guessing", () => {
     await site.member("guess@example.com");
     await site.past("sign_in_tried", { email: "guess@example.com", minutes: 5, times: 9 });
     no(await site.visitor().signIn("guess@example.com", OTHER), "do not match");
-    no(await site.visitor().signIn("guess@example.com"), "Too many tries");
+    no(await site.visitor().signIn("guess@example.com"), "Too many attempts");
     ok(await site.visitor().askReset("guess@example.com"));
     ok(await site.visitor().reset(last(), OTHER));
     ok(await site.visitor().signIn("guess@example.com", OTHER));
@@ -60,7 +60,7 @@ describe("guessing", () => {
        insert into credentialing.account_event (what, email_mark, about) select 'refused', email_mark, id from old`,
     );
     await site.past("sign_in_tried", { email: "extra@example.com", minutes: 5, times: 10 });
-    no(await site.visitor().signIn("extra@example.com"), "Too many tries");
+    no(await site.visitor().signIn("extra@example.com"), "Too many attempts");
   });
 
   it("counts guesses that arrive together", async () => {
@@ -73,7 +73,7 @@ describe("guessing", () => {
     await site.past("sign_in_tried", { address: "one-address", minutes: 5, times: 49 });
     const stranger = site.visitor("one-address");
     no(await stranger.signIn("person@example.com", OTHER), "do not match");
-    no(await stranger.signIn("person-next@example.com", OTHER), "Too many tries");
+    no(await stranger.signIn("person-next@example.com", OTHER), "Too many attempts");
     no(await site.visitor("another-address").signIn("person-next@example.com", OTHER), "do not match");
   });
 
@@ -93,12 +93,12 @@ describe("guessing", () => {
   it("counts for the link in the email and for deleting too", async () => {
     const dana = await site.member("every-door@example.com");
     await site.past("sign_in_tried", { email: "every-door@example.com", minutes: 5, times: 10 });
-    no(await dana.remove(), "Too many tries");
+    no(await dana.remove(), "Too many attempts");
     // A wrong one gets the same answer. Any other would tell a right guess from a wrong one, and guessing could go on.
-    no(await dana.remove(OTHER), "Too many tries");
+    no(await dana.remove(OTHER), "Too many attempts");
     await site.visitor().signUp("link-door@example.com");
     await site.past("sign_in_tried", { email: "link-door@example.com", minutes: 5, times: 10 });
-    no(await site.visitor().confirm(), "Too many tries");
+    no(await site.visitor().confirm(), "Too many attempts");
   });
 
   it("writes nothing more down for someone who is already over", async () => {
@@ -110,8 +110,8 @@ describe("guessing", () => {
     await site.past("reset_asked", { address: "a-flood", minutes: 5, times: 10 });
     await site.past("reset_asked", { email: "knocked@example.com", minutes: 5, times: 3 });
     const knock = async () => {
-      no(await site.visitor().signIn("knocked@example.com", OTHER), "Too many tries");
-      no(await site.visitor("a-flood").signIn("anyone@example.com", OTHER), "Too many tries");
+      no(await site.visitor().signIn("knocked@example.com", OTHER), "Too many attempts");
+      no(await site.visitor("a-flood").signIn("anyone@example.com", OTHER), "Too many attempts");
       no(await site.visitor().signIn("given-up@example.com", OTHER), "Reset your password");
       no(await site.visitor("a-flood").askReset("anyone@example.com"), "Too many emails");
       ok(await site.visitor().askReset("knocked@example.com"));
@@ -141,7 +141,7 @@ describe("emails", () => {
     for (let i = 0; i < 5; i++) await site.visitor().signUp("besieged@example.com", OTHER);
     for (let i = 0; i < 5; i++) await site.visitor().askReset("besieged@example.com");
     const owner = site.visitor();
-    no(await owner.signIn("besieged@example.com"), "Too many tries");
+    no(await owner.signIn("besieged@example.com"), "Too many attempts");
     ok(await owner.askReset("besieged@example.com")); // no new email, but the ones already there work
     ok(await owner.reset(last(), OTHER));
     ok(await owner.signIn("besieged@example.com", OTHER));

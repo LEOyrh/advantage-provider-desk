@@ -85,7 +85,7 @@ it("does not lock out a class that shares an address, and still stops guesses at
   ok(await site.visitor("class").signIn("teacher@example.com"));
   const visitor = await guest();
   for (let i = 0; i < LIMITS.triesPerAccount; i++) no(await visitor.remove(PASSWORD), "not your password");
-  no(await visitor.remove(trialPassword(SECRET, visitor.account)!), "Too many tries");
+  no(await visitor.remove(trialPassword(SECRET, visitor.account)!), "Too many attempts");
 });
 
 it("is gone after a day with everything in it, and takes nobody along", async () => {

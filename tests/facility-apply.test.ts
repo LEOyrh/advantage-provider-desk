@@ -99,7 +99,7 @@ describe("whoever signs for it", () => {
   it("is refused while a part is open", async () => {
     const dana = await fill();
     await sql("update credentialing.application_draft set answers = answers - 'barred' where account_id = $1", [dana.id]);
-    expect(await dana.sign()).toMatchObject({ ok: false, error: "One question is still open: Convictions and bans." });
+    expect(await dana.sign()).toMatchObject({ ok: false, error: "One question is still open: Convictions and exclusions." });
   });
 
   it("is the applicant on the file, and in its log", async () => {

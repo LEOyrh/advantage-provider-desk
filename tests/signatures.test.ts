@@ -49,7 +49,7 @@ async function signedOften(which: "person" | "organization", signatures: [day: s
 it("each signature on a review is news for the coordinator, also when nobody has asked for it", async () => {
   const { at, review } = await signedOften("person", [["2027-07-06", {}], ["2027-11-08", {}], ["2028-03-12", {}]]);
   const news = await sql("select at::date::text as day, says from credentialing.notice where workspace_id = $1 and case_id = $2 and person_id = 'nora' and kind = 'answered' order by seq", [at.ws, review]);
-  expect(news).toEqual(["2027-07-06", "2027-11-08", "2028-03-12"].map((day) => ({ day, says: 'Robin Ashby sent "Full review".' })));
+  expect(news).toEqual(["2027-07-06", "2027-11-08", "2028-03-12"].map((day) => ({ day, says: 'Robin Ashby sent "Recredentialing form".' })));
 });
 
 describe("a yes on the first signature of a review", () => {

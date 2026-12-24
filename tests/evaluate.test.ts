@@ -352,7 +352,7 @@ describe("who may decide, and what a decision needs", () => {
     expect(cannotDecide(at(files().fenwick), person("brandt"), new Set(["brandt"]))).toMatch(/You worked on this file/);
   });
   it("refuses while anything is open", () => {
-    expect(cannotDecide(at(files().tillery), person("brandt"), nobody)).toBe("1 line is still open.");
+    expect(cannotDecide(at(files().tillery), person("brandt"), nobody)).toBe("1 item is still open.");
   });
 
   const settled = (id: string, outcomes: Record<string, "same_person" | "accepted_alternative">) => {
@@ -374,12 +374,12 @@ describe("who may decide, and what a decision needs", () => {
     const redbud = at(settled("redbud", { "owner_exclusion:stroud/possible_match": "same_person" }));
     const no: DecisionInput = { ...yes, outcome: "declined", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true };
     const decline = (input: Partial<DecisionInput>, worked = nobody) => refuse(redbud, { ...no, ...input }, "osei", worked);
-    expect(decline({})).toMatch(/what the decision rests on/);
+    expect(decline({})).toMatch(/Choose the reason category/);
     expect(decline({ grounds: "board_certification_only", fairnessReviewer: "lund" })).toMatch(/36 O.S. 4405.1/);
     for (const reason of ["", "   ", "No.", "Not a good fit"]) expect(decline({ grounds: "conduct", fairnessReviewer: "lund", reason }), reason).toMatch(/Write the reason in a full sentence/);
     expect(decline({ grounds: "excluded" })).toMatch(/second reviewer/);
-    expect(decline({ grounds: "excluded", fairnessReviewer: "nobody-here" })).toMatch(/Name the second reviewer/);
-    for (const id of ["osei", "nora", "ruth", "kessler"]) expect(decline({ grounds: "excluded", fairnessReviewer: id }), id).toMatch(/has to be a medical director or committee chair who did not decide/);
+    expect(decline({ grounds: "excluded", fairnessReviewer: "nobody-here" })).toMatch(/Choose the second reviewer/);
+    for (const id of ["osei", "nora", "ruth", "kessler"]) expect(decline({ grounds: "excluded", fairnessReviewer: id }), id).toMatch(/must be a medical director or committee chair who did not decide/);
     expect(decline({ grounds: "excluded", fairnessReviewer: "lund" }, new Set(["lund"]))).toMatch(/did not decide/);
     expect(decline({ grounds: "excluded", fairnessReviewer: "lund" })).toBeNull();
   });
@@ -397,7 +397,7 @@ describe("who may decide, and what a decision needs", () => {
     redbud.reviews.push({ id: "v", lineId: "owner_exclusion:stroud", fingerprint: line(redbud, "owner_exclusion:stroud").fingerprint, reviewedBy: "ike", reviewedOn: DEMO_DATE });
     const ready = at(redbud);
     expect(ready.stage).toBe("ready");
-    expect(refuse(ready, yes, "brandt")).toMatch(/goes to the committee/);
+    expect(refuse(ready, yes, "brandt")).toMatch(/needs a committee decision/);
     expect(refuse(ready, yes, "osei")).toMatch(/Record the committee's vote/);
     expect(refuse(ready, { ...yes, votesFor: 2, votesAgainst: 3, noConflicts: true }, "osei")).toMatch(/does not match/);
     expect(refuse(ready, { ...yes, votesFor: 4, votesAgainst: 1 }, "osei")).toMatch(/competes/);
@@ -493,7 +493,7 @@ describe("clocks and dates", () => {
   it("gives nobody more time for asking a source again", () => {
     const { fenwick } = files();
     const due = at(fenwick).clock;
-    expect(due).toMatchObject({ label: "Decide" });
+    expect(due).toMatchObject({ label: "Make a decision" });
     const again = fenwick.checks.find((c) => c.requirementId === "license")!;
     fenwick.checks.push({ ...again, id: "again", checkedOn: DEMO_DATE });
     expect(at(fenwick).clock).toEqual(due);

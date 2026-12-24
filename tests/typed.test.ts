@@ -70,12 +70,12 @@ describe("what is wrong with it", () => {
     expect(wrong("owners", { noOwners: "yes" })).toEqual([]);
   });
   it("asks about a gap in the jobs that are there", () => {
-    expect(wrong("work", { gapNote: "" })).toEqual([expect.stringMatching(/^gapNote: Nothing is listed from \w+ \d{4} to \w+ \d{4}/)]);
+    expect(wrong("work", { gapNote: "" })).toEqual([expect.stringMatching(/^gapNote: No job is listed from \w+ \d{4} to \w+ \d{4}/)]);
     expect(wrong("work", { gapNote: "I took leave to care for a parent." })).toEqual([]);
     expect(wrong("work", {}, [{ from: "2015-01", to: "present", place: "A clinic" }])).toEqual([]);
   });
   it("counts the digits of a number", () => {
-    expect(wrong("npi", { npi: "123 456-78" })).toEqual(["npi: An NPI number has 10 digits. This has 8."]);
+    expect(wrong("npi", { npi: "123 456-78" })).toEqual(["npi: An NPI number has 10 digits. This one has 8."]);
     expect(wrong("npi", { npi: "l234567893" })).toEqual(["npi: An NPI number has 10 digits."]);
     expect(wrong("npi", { npi: "123-456-7893" })).toEqual([]);
   });
@@ -87,7 +87,7 @@ describe("what is wrong with it", () => {
 });
 
 it("points out a likely slip without holding anyone up", () => {
-  expect(caution("npi", "1990000300")).toContain("nobody has this number");
+  expect(caution("npi", "1990000300")).toContain("This is not a valid NPI number");
   expect(wrong("npi", { npi: "1990000300" })).toEqual([]);
   expect([caution("npi", "1234567893"), caution("npi", "199"), caution("name", "Dana Whitfield"), caution("name", ""), caution("city", "Tulsa")]).toEqual([null, null, null, null, null]);
   expect(caution("name", "Dana")).toContain("one word");

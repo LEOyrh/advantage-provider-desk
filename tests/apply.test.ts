@@ -130,7 +130,7 @@ describe("filling it in", () => {
     [{ birthDateMonth: "05", birthDateDay: "7", birthDateYear: "84" }],
   ])("does not make up a date from %j", async (parts) => {
     expect(await save({ step: "you", name: "Dana Whitfield", profession: "MD", specialty: "Surgery", ...(parts as Record<string, string>) })).toEqual({
-      problems: [{ field: "birthDate", text: expect.stringMatching(/^(Enter your date of birth|That month does not have such a day)/) }],
+      problems: [{ field: "birthDate", text: expect.stringMatching(/^(Enter your date of birth|That date does not exist)/) }],
     });
   });
 
@@ -271,10 +271,10 @@ describe("the questions on the screen", () => {
   });
 
   it.each<[string, object | null, string]>([
-    ["1990000300", null, "is not a number that anyone can have"],
-    ["1234567893", null, "We could not look this number up"],
-    ["1234567893", { npi: "1234567893", outcome: "down", answer: null }, "did not answer"],
-    ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: false } }, "has nobody with the number"],
+    ["1990000300", null, "is not a valid NPI number"],
+    ["1234567893", null, "We could not look up this number"],
+    ["1234567893", { npi: "1234567893", outcome: "down", answer: null }, "did not respond"],
+    ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: false } }, "has no provider with the number"],
     ["1234567893", { npi: "1234567893", outcome: "answered", answer: { found: true } }, "Is this you?"],
   ])("says what came of looking up %s: %j", async (npi, registry, words) => {
     await site.db.query("update credentialing.application_draft set registry = $2::text::jsonb, answers = answers || jsonb_build_object('npi', $3::text) where account_id = $1", [id, registry && JSON.stringify(registry), npi]);
@@ -283,7 +283,7 @@ describe("the questions on the screen", () => {
 
   it("shows nothing to sign while a question is open", async () => {
     await site.db.query("update credentialing.application_draft set answers = answers - 'drugs' where account_id = $1", [id]);
-    expect(await page("check/")).toContain("These answers are still missing: Illegal drugs.");
+    expect(await page("check/")).toContain("These answers are still missing: Illegal drug use.");
     expect(await page("check/")).not.toContain('href="/apply/sign"');
     await expect(page("sign/")).rejects.toThrow("went to /apply/check");
     expect(await page("")).toContain("10 of 11 parts for Robin Ashby are done.");
@@ -314,14 +314,14 @@ describe("signing and after", () => {
     const html = await page("sign/");
     const password = trialPassword(SECRET, (await guest.who())!)!;
     expect(field(html)).toContain(`value="${password}"`);
-    expect(html).toContain("You are only looking around, so we filled this in.");
+    expect(html).toContain("This is filled in automatically for guest accounts.");
     const { answers: now } = await loadDraft(site.db, (await guest.who())!.id);
     await expect(actions.signApplication(null, form({ typedName: now.name, password, agreed: "yes", shown: shownMark(now) }))).rejects.toThrow("went to /apply/sent/application-");
   });
 
   it("says what is wrong and keeps the answers", async () => {
     await asDoctor();
-    expect(await actions.signApplication(null, await signForm({ agreed: "" }))).toMatchObject({ ok: false, error: expect.stringContaining("Tick the box") });
+    expect(await actions.signApplication(null, await signForm({ agreed: "" }))).toMatchObject({ ok: false, error: expect.stringContaining("Check the box") });
     expect(await actions.signApplication(null, await signForm({ shown: "x" }))).toMatchObject({ ok: false });
     expect(await loadSigned(site.db, id)).toEqual([]);
   });
@@ -355,7 +355,7 @@ describe("signing and after", () => {
       expect(await findSession()).toMatchObject({ workspaceId, owned: true, person: { id: caseId, role: "applicant" } });
       await expect(actions.openFile(form({ application: caseId, as: "plan" }))).rejects.toThrow(`went to /cases/${caseId}`);
       expect(await findSession()).toMatchObject({ person: { id: "nora" } });
-      expect(await site.db.query("select person_id as who, what, summary from credentialing.access_event where workspace_id = $1", [workspaceId])).toEqual([{ who: caseId, what: "acted_as", summary: "Went on as Nora Pell." }]);
+      expect(await site.db.query("select person_id as who, what, summary from credentialing.access_event where workspace_id = $1", [workspaceId])).toEqual([{ who: caseId, what: "acted_as", summary: "Switched to Nora Pell." }]);
     });
 
     it("stays closed to everyone else, even with the right cookie", async () => {
@@ -466,7 +466,7 @@ describe("an organization", () => {
     expect(await step("owners")).toContain("Delia Farrow, 60%");
     expect(await save({ step: "owners", add: "owner", ownerName: "A cousin", ownerShare: "3" })).toEqual({ problems: [{ field: "owners", part: "ownerShare", text: "Only list owners with 5% or more." }] });
     await expect(actions.removeItem(form({ step: "owners", item: "Delia Farrow, 60%" }))).rejects.toThrow("went to /apply/owners");
-    expect(await save({ step: "owners" })).toMatchObject({ problems: [{ field: "owners", text: expect.stringContaining("tick that nobody does") }] });
+    expect(await save({ step: "owners" })).toMatchObject({ problems: [{ field: "owners", text: expect.stringContaining("check the box that says nobody does") }] });
     await expect(save({ step: "sites", add: "site", siteName: "North clinic", siteCity: "Prague" })).rejects.toThrow("went to /apply/sites");
     await expect(actions.removeItem(form({ step: "sites", item: "North clinic, Prague, Oklahoma" }))).rejects.toThrow("went to /apply/sites");
     expect((await answers()).sites).toHaveLength(2);

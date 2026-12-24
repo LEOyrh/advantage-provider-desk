@@ -32,8 +32,8 @@ You can count the last two rows again with `npm run count`.
 
 | Who | Documents | Pages | Which |
 |---|---|---|---|
-| A clinician joins | 9 | 27 | Application, CV, license, state and federal drug registration, malpractice cover, training or board certificate, supervision agreement, emergency care card |
-| A clinician, every year | 3 | 4 | License, state drug registration, malpractice cover |
+| A clinician joins | 9 | 27 | Application, CV, license, state and federal drug registration, malpractice coverage, training or board certificate, supervision agreement, emergency care card |
+| A clinician, every year | 3 | 4 | License, state drug registration, malpractice coverage |
 | A facility joins | 8 | 43 | Application, liability insurance, licenses and permits, accreditation or survey report, ownership form |
 | A facility, every year | 5 | 6 | Insurance, licenses and permits |
 

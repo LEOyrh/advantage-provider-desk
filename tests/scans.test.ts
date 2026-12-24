@@ -159,7 +159,7 @@ describe("a page the text reader cannot follow", () => {
     const read = await page("photo");
     expect(read.values.map((v) => v.standing)).toEqual(["agree", "agree"]);
     expect(read.next).toBe("person");
-    no(await fileIt("photo"), /still need a person/);
+    no(await fileIt("photo"), /still need to be reviewed/);
   });
   it("goes into the file once a person has settled every value, under their name", async () => {
     const readId = await readPhoto();
@@ -203,18 +203,18 @@ describe("a page the text reader cannot follow", () => {
   it("refuses what cannot be right", async () => {
     ok(await scans.readPage(nora(), "photo"));
     const { readId } = await page("photo");
-    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { right: "first" }), /second reader first/);
+    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { right: "first" }), /second AI model first/);
     ok(await scans.readAgain(nora(), readId));
     no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { written: "October 13" }), /does not look like the expiry date. Type it exactly as it appears on the page, such as October 31, 2027\./);
     no(await scans.sayWhatItSays(nora(), readId, "registration_number", { written: "987-65-4320" }), /Social Security number/);
-    no(await scans.sayWhatItSays(nora(), readId, "salary", { absent: true }), /Nobody asked/);
-    no(await scans.readAgain(nora(), readId), /no second reader/);
+    no(await scans.sayWhatItSays(nora(), readId, "salary", { absent: true }), /not needed for this page/);
+    no(await scans.readAgain(nora(), readId), /not need a second AI model/);
     ok(await scans.readPage(nora(), "fax"));
     no(await scans.sayWhatItSays(nora(), (await page("fax")).readId, "per_claim", { written: "$9" }), /already found this one/);
   });
   it.each([
-    ["photo", "registration_expires", ["Valid until October 31, 2027", "Valid until: 10/31/2027"], "October 31, 2027", /Type the whole line, with the words in front of the expiry date/],
-    ["fax", "policy_expires", ["Policy period 07/01/2026 to 07/01/2027", "policy period to July 1, 2027"], "07/01/2027", /Type the whole line, with the words in front of the end date/],
+    ["photo", "registration_expires", ["Valid until October 31, 2027", "Valid until: 10/31/2027"], "October 31, 2027", /Type the whole line, including the words before the expiry date/],
+    ["fax", "policy_expires", ["Policy period 07/01/2026 to 07/01/2027", "policy period to July 1, 2027"], "07/01/2027", /Type the whole line, including the words before the end date/],
   ])("takes the whole line from a person when neither AI found the value on the %s", async (scan, field, lines, bare, asks) => {
     const readers = { first: reader("One", () => []), second: reader("Two", () => []) };
     ok(await scans.readPage(nora(), scan, { readers }));
@@ -245,13 +245,13 @@ describe("a page the text reader cannot follow", () => {
     const { upTo } = await page("photo");
     ok(await scans.sayWhatItSays(nora(), old, "registration_number", { right: "first" }));
     ok(await scans.sayWhatItSays(nora(), old, "registration_expires", { right: "first" }));
-    no(await scans.fileThePage(as("ike"), "photo", old, upTo), /has changed since you looked/);
+    no(await scans.fileThePage(as("ike"), "photo", old, upTo), /has changed since you opened it/);
     const settled = (await page("photo")).upTo;
     ok(await scans.readPage(as("ike"), "photo"));
-    no(await scans.fileThePage(nora(), "photo", old, settled), /has changed since you looked/);
-    no(await scans.sayWhatItSays(nora(), old, "registration_number", { right: "first" }), /has changed since you looked/);
-    no(await scans.readAgain(nora(), old), /has changed since you looked/);
-    no(await scans.fileThePage(nora(), "fax", old, settled), /has changed since you looked/);
+    no(await scans.fileThePage(nora(), "photo", old, settled), /has changed since you opened it/);
+    no(await scans.sayWhatItSays(nora(), old, "registration_number", { right: "first" }), /has changed since you opened it/);
+    no(await scans.readAgain(nora(), old), /has changed since you opened it/);
+    no(await scans.fileThePage(nora(), "fax", old, settled), /has changed since you opened it/);
   });
   it("cannot bring in a reader that did not answer", async () => {
     const readers = { ...live("missouri"), first: reader("One", () => []) };
@@ -313,7 +313,7 @@ describe("what it may cost", () => {
   it("does not pay for an answer that a used-up desk could not keep", async () => {
     const readers = live("fax");
     await db.query("insert into credentialing.audit_event (workspace_id, at, actor, action, summary) select $1, $2, 'nora', 'filed', 'x' from generate_series(1, $3::int)", [ws, now.toISOString(), LIMITS.changes]);
-    no(await scans.readPage(nora(), "fax", { readers }), /the most it can/);
+    no(await scans.readPage(nora(), "fax", { readers }), /limit of 2000 changes/);
     expect(readers.first.asked).toHaveLength(0);
     expect(await calls()).toBe(0);
   });
@@ -338,17 +338,17 @@ describe("who may, and what stays", () => {
   it("is for a coordinator, and a refusal is in the log for compliance", async () => {
     const readId = await readPhoto();
     for (const who of ["ruth", "brandt", "osei", "tessa", "marsh"]) {
-      no(await scans.readPage(as(who), "fax"), /Your role cannot/);
-      no(await scans.readAgain(as(who), readId), /Your role cannot/);
-      no(await scans.sayWhatItSays(as(who), readId, "registration_number", { right: "first" }), /Your role cannot/);
-      no(await scans.fileThePage(as(who), "photo", readId, 1), /Your role cannot/);
-      no(await scans.fileThePage(as(who), "missouri", readId, 1), /Your role cannot/);
+      no(await scans.readPage(as(who), "fax"), /Your role does not have permission/);
+      no(await scans.readAgain(as(who), readId), /Your role does not have permission/);
+      no(await scans.sayWhatItSays(as(who), readId, "registration_number", { right: "first" }), /Your role does not have permission/);
+      no(await scans.fileThePage(as(who), "photo", readId, 1), /Your role does not have permission/);
+      no(await scans.fileThePage(as(who), "missouri", readId, 1), /Your role does not have permission/);
     }
     const refused = await db.query<{ n: number }>("select count(*)::int as n from credentialing.access_event where workspace_id = $1 and what = 'refused'", [ws]);
     expect(refused[0].n).toBe(25);
   });
   it("reads only the pages of the demo", async () => {
-    for (const other of ["../../package.json", "fax.jpg", "", "constructor"]) no(await scans.readPage(nora(), other), /no such page/);
+    for (const other of ["../../package.json", "fax.jpg", "", "constructor"]) no(await scans.readPage(nora(), other), /page was not found/);
   });
   it("keeps desks apart", async () => {
     const readId = await readPhoto();
@@ -431,7 +431,7 @@ describe("the page itself", () => {
   it("offers every page, and says who made the real ones", async () => {
     const html = await show();
     for (const title of ["Insurance certificate, by fax", "Medical license from 1945", "Pharmacy certificate from 1897"]) expect(html).toContain(title);
-    expect(html).toContain("Have it read");
+    expect(html).toContain("Read this page");
     expect(html).toContain("Created for this demo.");
   });
   it("says that an answer is an earlier one", async () => {
@@ -441,7 +441,7 @@ describe("the page itself", () => {
   it("shows everyone on the staff the pages, and only a coordinator the way to have one read", async () => {
     browser.cookies.set("desk_person", "ruth");
     const html = await show();
-    expect(html).not.toContain("Have it read");
+    expect(html).not.toContain("Read this page");
     expect(html).toContain("Switch to Nora Pell");
     browser.cookies.set("desk_person", "tessa");
     await expect(show()).rejects.toThrow("went to /invitations");

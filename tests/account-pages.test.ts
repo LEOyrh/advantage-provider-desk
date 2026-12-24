@@ -42,7 +42,7 @@ it("shows no form while accounts are closed", async () => {
 });
 
 it("asks people to leave out anything private, where they enter their own details", async () => {
-  expect(await layout(null)).toContain("Leave out anything private");
+  expect(await layout(null)).toContain("Please do not enter private information");
 });
 
 describe("who gets which page", () => {
@@ -73,7 +73,7 @@ describe("the forms", () => {
   ])("%s sends the code from the link along, and offers a way on when it is too old", async (name, way) => {
     const html = await page(name);
     expect(html).toContain('<input type="hidden" name="token" value="the-code"/>');
-    expect(html).toMatch(new RegExp(`Link too old\\? <a href="${way}"`));
+    expect(html).toMatch(new RegExp(`Has the link expired\\? <a href="${way}"`));
   });
 
   it("says that an account was deleted, and nothing else from the address bar", async () => {
@@ -90,7 +90,7 @@ describe("someone who only looks around", () => {
     state.account = GUEST;
     const html = await page("account");
     expect(html).toContain("You are using a guest account");
-    expect(html).toContain("you cannot get back in");
+    expect(html).toContain("you cannot sign in to it again");
     expect(html).not.toContain("trial.invalid");
     expect(html).not.toContain('href="/forgot"');
     expect(html).toContain(`value="${trialPassword("a-secret", GUEST)}"`);

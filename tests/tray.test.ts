@@ -96,13 +96,13 @@ describe("the bar on top", () => {
     expect(html).toMatch(/Notices<span[^>]*>3<span class="sr-only"> new<\/span>/);
     expect(html).toMatch(/Dr\. Helen Brandt<span[^>]*>1<span/);
     expect(html).toMatch(/Dr\. Marcus Osei<\/span>/); // nothing new, so no number at all
-    expect(html).toContain("Joel Marsh: tell the applicant what is missing by Dec 31, 2026.");
+    expect(html).toContain("Joel Marsh: notify the applicant of missing items by Dec 31, 2026.");
   });
 
   it("shows an applicant theirs, and no one else's", async () => {
     await open("marsh");
     const html = await bar();
-    expect(html).toContain("Your application was submitted.");
+    expect(html).toContain("We received your application.");
     expect(html).not.toContain("The file is yours.");
   });
 });
@@ -191,8 +191,8 @@ it("shows on the file who was told, and whether they opened it", async () => {
   await desk.readNotices(form({ shown: (await notices("marsh")).map((n) => n.id).join(",") }));
   browser.cookies.set("desk_person", "nora");
   const html = await page("case", { id: "marsh" });
-  const part = html.slice(html.indexOf("Who was told"));
-  expect(part).toMatch(/Joel Marsh<\/span><span>Your application was submitted\..*?Opened Dec/);
+  const part = html.slice(html.indexOf("Notifications sent"));
+  expect(part).toMatch(/Joel Marsh<\/span><span>We received your application\..*?Opened Dec/);
   expect(part).toMatch(/Nora Pell<\/span><span>Joel Marsh sent an application.*?Not opened yet\./);
 });
 
@@ -221,12 +221,12 @@ describe("the application pages", () => {
     await signed("dana@example.com");
     expect(browser.mail.runs).toBe(1);
     const html = await page("apply");
-    expect(html).toContain("New for you");
-    expect(html).toMatch(/New: <\/span><span[^>]*>Your application was submitted\./);
+    expect(html).toContain("New updates");
+    expect(html).toMatch(/New: <\/span><span[^>]*>We received your application\./);
     const [, id] = /value="([^"]+)"[^>]*name="notice"/.exec(html)!;
     await expect(apply.openNews(form({ notice: id }))).rejects.toThrow(/went to \/cases\/application-/);
     expect(browser.cookies.get("desk_person")).toMatch(/^application-/);
-    expect(await page("apply")).not.toContain("New for you");
+    expect(await page("apply")).not.toContain("New updates");
     expect(await page("notices")).toContain("Yours go to dana@example.com.");
   });
 

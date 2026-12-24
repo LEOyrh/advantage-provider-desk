@@ -470,7 +470,7 @@ A second reviewer compared the statements in these pages with the code. Some of 
 
 - Someone with an old page open could sign evidence that had changed since. A signature now includes a fingerprint of what was on the page.
 - An expired license passed if the board returned "Active" and gave no end date.
-- A coordinator could resolve malpractice cover below the plan's minimum with an explanation. It now goes to the committee.
+- A coordinator could resolve malpractice coverage below the plan's minimum with an explanation. It now goes to the committee.
 - The database accepted the app's statement that a file was clean and finished without checking it. It now reads the evidence saved with the decision, and refuses to approve anyone confirmed on an exclusion list.
 - A signed file stated that its evidence was unchanged after comparing only the documents and the Data Bank results. It now compares all of it.
 - Resetting the demo got around the limit on demo copies.
