@@ -22,7 +22,9 @@ There are six roles. Each role sees different information and [receives differen
 | Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No | No |
 | Approve a clean file | | Yes | Yes | | | |
 | Approve anything else | | | Yes, with a vote | | | |
-| Decline | | | Yes, with a vote | | | |
+| Sign a decline | | | Yes, with a vote | | | |
+| Confirm a decline, or send it back | | If the chair named them | If another chair named them | | | |
+| Withdraw a decline that is not confirmed yet | | | The one who signed it | | | |
 | Update who works at a hospital or medical group | Yes | | | | | |
 | See the data that the directory and the claims system use | Yes | Yes | Yes | Yes | | |
 | Correct an address, send an update again, correct the claims system | Yes | | | | | |
@@ -32,6 +34,7 @@ There are six roles. Each role sees different information and [receives differen
 ## Rules that apply to everyone
 
 - **A person cannot decide a file they worked on.** Reviewing, resolving, correcting, checking a source, asking the applicant and answering a colleague's question all count as work. The same rule applies to the second reviewer on a decline.
+- **A decline needs two people.** It is final when the second reviewer has [confirmed it](workflow.md#when-the-committee-declines). Nobody else can do that for them.
 - **A provider cannot be approved** if they are confirmed to be on an exclusion list, or if their license is not in effect.
 - **A person cannot confirm their own manual check.** A second person has to repeat it.
 - **Evidence cannot be edited or deleted.** A correction is a new row with the name of the person who made it.

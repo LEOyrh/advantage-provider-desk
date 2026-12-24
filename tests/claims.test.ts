@@ -11,6 +11,7 @@ import { doesAnswer, receive, recordsOf, setAnswers, type ToClaims } from "@/pay
 import { restOfTheNetwork } from "@/seed/network";
 import { DEMO_DATE, PEOPLE, SAMPLE_LIST } from "@/seed/world";
 import { createWorkspace, deskOf } from "@/server/workspace";
+import { decideFully } from "./support/decline";
 
 /** From a signed decision to the directory and the claims system, against a real database, on the pages and at the public address. */
 
@@ -85,7 +86,7 @@ const yes = { outcome: "approved" as const, reason: "Everything on this file is 
 const no = { outcome: "declined" as const, reason: "The license is suspended by the board.", grounds: "license" as const, reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, fairnessReviewer: "lund" };
 const sign = async (who: string, id: string, input: object, day = DEMO_DATE) => {
   const [file] = await loadFiles(db, ws, id);
-  return cmd.decide(as(who, day), id, { ...yes, ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
+  return decideFully(as(who, day), id, { ...yes, ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
 };
 const approveHospital = async () => {
   const match = evaluate((await loadFiles(db, ws, "persimmon"))[0], DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;

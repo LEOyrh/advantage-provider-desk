@@ -25,6 +25,7 @@ import { PASSWORD } from "./support/accounts";
 import { NOW, TODAY, applicant, here, openForApplicants, someone, sql } from "./support/applicants";
 import { reader } from "./support/reader";
 import { signingAgain } from "./support/signing";
+import { decideFully, signedTwice } from "./support/decline";
 
 const browser = vi.hoisted(() => ({ db: null as unknown, who: null as unknown, cookies: new Map<string, string>() }));
 const signedIn = () => browser.who as { who(): Promise<unknown>; desk(): unknown } | null;
@@ -71,7 +72,7 @@ function desk(workspaceId: string) {
     lines,
     decide: async (id: string, input: DecisionInput, who = "osei") => {
       const file = await load(id);
-      return cmd.decide(await as(who), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, TODAY))) });
+      return decideFully(await as(who), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, TODAY))) });
     },
     /** Each problem the way that fits it. What somebody has explained does not have to go to the committee. */
     settleAll: async (id: string, who = "nora") => {
@@ -330,12 +331,15 @@ const twin = async (table: string, workspaceId: string, id: string, change: Reco
   await put(table, { ...found.row, ...change });
 };
 /** A decision, a file after a decided one, and the copy of an answer, in the same way. */
-const close = (workspaceId: string, caseId: string, outcome: "approved" | "declined", lines: object[] = [{ id: "facility_application", state: "done" }], on = TODAY) =>
-  put("decision", {
+const close = async (workspaceId: string, caseId: string, outcome: "approved" | "declined", lines: object[] = [{ id: "facility_application", state: "done" }], on = TODAY) => {
+  const row = {
     ...{ workspace_id: workspaceId, case_id: caseId, outcome, route: "committee", decided_by: "osei", decided_on: on, reason: "The committee has read all of it.", no_conflicts: true },
     ...(outcome === "approved" ? { votes_for: 5, votes_against: 0, review_in_months: 36 } : { votes_for: 0, votes_against: 5, grounds: "standards", fairness_reviewer: "lund" }),
     ...{ evidence: { route: "committee", lines }, evidence_hash: "x" },
-  });
+  };
+  if (outcome === "declined") await signedTwice(here.site.db, row);
+  await put("decision", row);
+};
 const follow = (workspaceId: string, caseId: string, id: string) => twin("credential_case", workspaceId, caseId, { id, follows: caseId });
 const copyTo = (workspaceId: string, check: string, caseId: string) => twin("source_check", workspaceId, check, { id: `copy-for-${caseId}`, case_id: caseId, copy_of: check });
 

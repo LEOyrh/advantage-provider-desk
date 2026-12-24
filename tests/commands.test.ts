@@ -11,6 +11,7 @@ import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
 import { LIMITS, addressMark, createWorkspace, demoTime, findWorkspace, hasRoom, mayAskRegistry, mayStartOver, startOver } from "@/server/workspace";
+import { decideFully, signedTwice } from "./support/decline";
 
 /** The whole system against a real Postgres, in memory: commands, constraints and triggers together. */
 
@@ -52,7 +53,7 @@ const refusals = async () => (await db.query<{ summary: string }>("select summar
 /** Opens the file, then signs what is on the page. */
 async function decide(who: string, id: string, input: DecisionInput) {
   const { file, state } = await load(id);
-  return cmd.decide(as(who), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, state)) });
+  return decideFully(as(who), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, state)) });
 }
 
 async function settle(id: string, finding: string, outcome: Outcome, extra: Partial<cmd.Settlement> = {}, who = "ike") {
@@ -540,12 +541,13 @@ describe("the database on its own", () => {
     }
   });
 
-  const decision = (over: Record<string, unknown> = {}) => {
+  const decision = async (over: Record<string, unknown> = {}, second = false) => {
     const row = {
       workspace_id: ws, case_id: "fenwick", outcome: "approved", route: "medical_director", decided_by: "brandt", decided_on: DEMO_DATE,
       reason: "Everything is in order here.", grounds: null, review_in_months: 36, votes_for: null, votes_against: null, no_conflicts: false,
       fairness_reviewer: null, evidence_hash: "x", evidence: { route: "medical_director", lines: [{ id: "license", state: "done" }] }, ...over,
     };
+    if (second) await signedTwice(db, row);
     return sql("insert into credentialing.decision overriding user value select * from jsonb_populate_recordset(null::credentialing.decision, $1::text::jsonb)", [JSON.stringify([row])]);
   };
 
@@ -589,7 +591,7 @@ describe("the database on its own", () => {
     for (const id of ["kessler", "ruth", "nora"]) await expect(decision({ ...declined, grounds: "conduct", fairness_reviewer: id }), id).rejects.toThrow(/cannot check a decision for discrimination/);
     await expect(decision({ ...declined, grounds: "board_certification_only", fairness_reviewer: "lund" })).rejects.toThrow(/check constraint/);
     await expect(decision({ ...declined, grounds: "conduct", fairness_reviewer: "lund", reason: "No.             " })).rejects.toThrow(/check constraint/);
-    await decision({ ...declined, grounds: "conduct", fairness_reviewer: "lund" });
+    await decision({ ...declined, grounds: "conduct", fairness_reviewer: "lund" }, true);
   });
   it("will not take a decision that the evidence inside it does not support", async () => {
     const lines = (...states: string[]) => states.map((state, i) => ({ id: String(i), state }));
@@ -598,7 +600,7 @@ describe("the database on its own", () => {
     for (const state of ["review", "barred", "check"]) await expect(decision({ evidence: { route: "medical_director", lines: lines("done", state) } }), state).rejects.toThrow(/anything open cannot be approved/);
     const committee = { route: "committee", decided_by: "osei", votes_for: 0, votes_against: 5, no_conflicts: true, evidence: { route: "committee", lines: lines("done", "barred") } };
     await expect(decision({ ...committee, votes_for: 5, votes_against: 0 })).rejects.toThrow(/anything open cannot be approved/);
-    await decision({ ...committee, outcome: "declined", review_in_months: null, grounds: "excluded", fairness_reviewer: "lund" });
+    await decision({ ...committee, outcome: "declined", review_in_months: null, grounds: "excluded", fairness_reviewer: "lund" }, true);
   });
   it("will not approve someone confirmed on an exclusion list, whatever the evidence says", async () => {
     await sql(`insert into credentialing.resolution (workspace_id, id, case_id, finding_id, fingerprint, outcome, reason, identity_check, resolved_by, resolved_on)

@@ -93,7 +93,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
             </select>
           </label>
           <label className="block">
-            <span className="label">Second reviewer who checked for discrimination</span>
+            <span className="label">Second reviewer who will check for discrimination</span>
             <select name="fairnessReviewer" className="field" required defaultValue="">
               <option value="" disabled>
                 Choose a second reviewer
@@ -104,6 +104,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
                 </option>
               ))}
             </select>
+            <span className="text-sm text-soft">This person gets a notice. The decision is final when they have confirmed it.</span>
           </label>
         </>
       )}

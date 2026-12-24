@@ -40,7 +40,7 @@ Every requirement is one entry in [policy.ts](../src/domain/policy.ts). The entr
 
 ### 6. The database also enforces the most important rules
 
-The app checks every rule first and explains the result in plain language. The database then checks the most important ones again. Evidence cannot be edited, a person cannot sign a file they worked on, and a decline needs grounds and a second reviewer.
+The app checks every rule first and explains the result in plain language. The database then checks the most important ones again. Evidence cannot be edited, a person cannot sign a file they worked on, and a decline needs grounds and the confirmation of a second reviewer.
 
 **Cost:** some rules exist in two places. Tests bypass the app and write directly to the database, so a difference between the two is noticed.
 
@@ -153,6 +153,14 @@ The first form for applying again asked only what had changed. A felony written 
 A home health agency whose owner is on the exclusion list can sell that share and apply again. It could also leave the name off the form without a sale, and the app cannot tell the difference. So a name that was once on the form stays on the next one, with a share of 0. It is checked like all the others until a coordinator has recorded what proof they saw.
 
 **Cost:** an agency whose owner did sell has to send one more document. The app does not read that document and relies on the person who does.
+
+### 25. The second reviewer of a decline signs too
+
+At first, the chair chose a second reviewer from a list, and that closed the file. The person on the list was never asked, so the record only showed what the chair had entered. Now the chair's signature is a proposal, and the decline is final when the second reviewer has confirmed it under their own name. If the evidence changes in between, the proposal ends, because the two would have signed for different things.
+
+Federal rules forbid discrimination against providers because of their type of license ([42 CFR 422.205](https://www.ecfr.gov/current/title-42/section-422.205)). They do not ask for a second reviewer. That step, and what this person has to look at, is our own choice.
+
+**Cost:** a decline takes longer, and the provider stays in the network until the second person has signed. If a board has suspended the license, the doctor does not stay in the directory during that time, because [the app removes them as soon as monitoring finds it](architecture/feed.md#effects-of-each-event).
 
 ## Assumptions
 

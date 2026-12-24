@@ -74,7 +74,7 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
   const theirs = files.filter((file) => file.record.subject.id === subject.id);
   const month: CaseFile = {
     record: { id: "month", reason: "monitoring", receivedOn: today, assignedTo: "", subject },
-    documents: lettersFor(subject, theirs)?.letters ?? [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], decision: null,
+    documents: lettersFor(subject, theirs)?.letters ?? [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], proposedDeclines: [], decision: null,
   };
   const settled = theirs.flatMap((file) => [
     ...evaluate(file, today).findings.flatMap((f) => (f.resolution ? [{ ...f.resolution, sameAs: f.sameAs, approved: file.decision?.outcome === "approved" }] : [])),

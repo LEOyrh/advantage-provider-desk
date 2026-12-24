@@ -340,19 +340,19 @@ describe("who may decide, and what a decision needs", () => {
     fairnessReviewer: null,
   };
 
-  const refuse = (state: ReturnType<typeof at>, input: DecisionInput, who: string, worked = nobody) => refuseDecision(state, input, person(who), worked, PEOPLE);
+  const refuse = (state: ReturnType<typeof at>, input: DecisionInput, who: string, worked = nobody) => refuseDecision(state, input, person(who), worked, PEOPLE, null);
 
   it("lets the medical director sign a clean file", () => {
     expect(refuse(at(files().fenwick), yes, "brandt", new Set(["nora"]))).toBeNull();
   });
   it("keeps coordinators, compliance and applicants from deciding", () => {
-    for (const id of ["nora", "ruth", "marsh"]) expect(cannotDecide(at(files().fenwick), person(id), nobody)).toMatch(/Only the medical director/);
+    for (const id of ["nora", "ruth", "marsh"]) expect(cannotDecide(at(files().fenwick), person(id), nobody, null)).toMatch(/Only the medical director/);
   });
   it("keeps anyone who worked on the file from deciding it", () => {
-    expect(cannotDecide(at(files().fenwick), person("brandt"), new Set(["brandt"]))).toMatch(/You worked on this file/);
+    expect(cannotDecide(at(files().fenwick), person("brandt"), new Set(["brandt"]), null)).toMatch(/You worked on this file/);
   });
   it("refuses while anything is open", () => {
-    expect(cannotDecide(at(files().tillery), person("brandt"), nobody)).toBe("1 item is still open.");
+    expect(cannotDecide(at(files().tillery), person("brandt"), nobody, null)).toBe("1 item is still open.");
   });
 
   const settled = (id: string, outcomes: Record<string, "same_person" | "accepted_alternative">) => {

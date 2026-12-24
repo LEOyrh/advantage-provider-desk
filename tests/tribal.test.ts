@@ -61,7 +61,7 @@ describe("the rules, without a database", () => {
       const read = checkReadings(paper.kind, paper.body, await reader().read(paper.kind, paper.body));
       readings.push(...read.map((r, i): Reading => ({ ...r, id: `${requirement}-${i}`, documentId: requirement, readBy: "ai", reader: "a-stand-in" })));
     }
-    return { record: { id: "f", reason: "initial", receivedOn: TODAY, assignedTo: "ike", subject: who }, documents, readings, checks, reviews: [], resolutions: [], requests: [], escalations: [], decision: null };
+    return { record: { id: "f", reason: "initial", receivedOn: TODAY, assignedTo: "ike", subject: who }, documents, readings, checks, reviews: [], resolutions: [], requests: [], escalations: [], proposedDeclines: [], decision: null };
   }
   const lineOf = (file: CaseFile, id: string): Line => evaluate(file, TODAY).lines.find((one) => one.requirement.id === id)!;
   const kinds = (line: Line) => line.findings.map((f) => f.kind);

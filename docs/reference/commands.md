@@ -185,15 +185,45 @@ Opens a Data Bank result.
 
 ### decide
 
-Approves or declines the provider, and closes the file.
+Approves the provider and closes the file, or signs a decline. A decline stays open until the second reviewer has confirmed it.
 
 | | |
 |---|---|
 | Who | Medical director for clean practitioner files. Committee chair for any file |
-| Writes | A `decision` with the full evidence and its hash, and the `membership` |
-| Refused when | The evidence changed since the page was opened. An item is open, unless the file cannot be approved and is being declined. The person worked on the file. The file is not clean and the person is not the chair. The reason is too short |
+| Writes | For an approval, a `decision` with the full evidence and its hash, and the `membership`. For a decline, a `proposed_decline` |
+| Refused when | The evidence changed since the page was opened. A decline is waiting for its second review. An item is open, unless the file cannot be approved and is being declined. The person worked on the file. The file is not clean and the person is not the chair. The reason is too short |
 
 A committee decision also needs at least three votes that match the outcome and a statement about conflicts. An approval needs a review date in 12 or 36 months, and is refused when the provider is excluded or a license is not in effect. A decline needs grounds and a second reviewer, who has to be another medical director or committee chair who did not work on the file. Under Oklahoma law, a missing board certification is not enough on its own.
+
+### confirmDecline
+
+Confirms that the second reviewer checked a decline for discrimination, which makes it final and closes the file. The code of this command and the next two is in [declines.ts](../../src/server/declines.ts).
+
+| | |
+|---|---|
+| Who | The second reviewer that the chair named, and nobody else |
+| Writes | A `proposed_decline_end`, a `decision` with the evidence the chair saw and today's date, and the `membership` |
+| Refused when | The evidence changed since the chair signed. The decline was already answered, withdrawn or replaced. The person has worked on the file since |
+
+### sendBackDecline
+
+Returns the decline to the chair, who can then decide again.
+
+| | |
+|---|---|
+| Who | The second reviewer that the chair named, and nobody else |
+| Writes | A `proposed_decline_end` with the reason |
+| Refused when | The reason is too short or contains a Social Security number. Otherwise the same as for `confirmDecline` |
+
+### withdrawDecline
+
+Withdraws a decline before the second reviewer has answered.
+
+| | |
+|---|---|
+| Who | The committee chair who signed it |
+| Writes | A `proposed_decline_end` |
+| Refused when | The decline was already answered, or has ended because the evidence changed |
 
 ## On a scan
 
@@ -348,7 +378,9 @@ Turns the simulated claims system off and on. This is available only in the demo
 | `received`, `applied_again` | A new application, and the old file it follows |
 | `asked_colleague`, `colleague_answered`, `question_taken_back` | A question to a colleague. The text is left out when it is about a Data Bank result |
 | `opened_restricted` | Opening a Data Bank result |
-| `decided` | A decision |
+| `decided` | A decision. For a decline, the second reviewer writes it |
+| `proposed`, `sent_back`, `withdrew` | A decline that the chair signed, and one that did not become final |
+| `lapsed` | A decline that ended because the evidence changed. The app writes this entry |
 | `page_read`, `page_answered`, `filed` | Reading a scan, entering a value from it, and adding it to a file |
 | `note_written`, `note_approved`, `note_stopped` | Notes to the AI |
 | `roster` | A new list, with who is new, who left and who changed |

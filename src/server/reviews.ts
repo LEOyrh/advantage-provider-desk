@@ -67,7 +67,7 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
   return opened;
 }
 
-const EMPTY_FILE = { documents: [], readings: [], checks: [], reviews: [], resolutions: [], requests: [], escalations: [], decision: null };
+const EMPTY_FILE = { documents: [], readings: [], checks: [], reviews: [], resolutions: [], requests: [], escalations: [], proposedDeclines: [], decision: null };
 
 /** Without the form, which gets signed again, and without what is asked once in a lifetime. */
 function papersOf(file: CaseFile) {

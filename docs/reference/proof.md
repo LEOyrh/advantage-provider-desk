@@ -138,7 +138,7 @@ The last column names the safeguards that were removed to test the rule. `npm ru
 | A committee votes on every file that is not clean | NCQA CR 2 | Its chair records at least three votes, and the result has to match the decision. We chose the minimum of three | `accept a committee of one`, `accept a vote that went the other way` |
 | A decline has a written reason | 42 CFR 422.205(a), 36 O.S. 4405.1 | A decline without a reason is refused. The notice is due in 10 days | `decline without a written reason` |
 | A decline is not based on board certification alone | 36 O.S. 4405.1 | This is refused | `decline on board certification alone` |
-| A second person checks each decline for discrimination | Practice | It has to be a medical director or chair who did not work on the file | `take a second reviewer from any role`, `accept the signer as their own second reviewer` |
+| A second person checks each decline for discrimination | Practice. 42 CFR 422.205(a) forbids discrimination by type of license, but it does not ask for a second person | It has to be a medical director or chair who did not work on the file. A decline is final only when this person has confirmed it under their own name, for the evidence the chair signed | `take a second reviewer from any role`, `accept the signer as their own second reviewer`, `let another medical director confirm a decline`, `confirm a decline after its evidence has changed`, `confirm a decline after a check has run out`, `take a decline that nobody has confirmed, in the database`, `take a decline for other evidence than what was confirmed, in the database` |
 
 ## The audit record
 

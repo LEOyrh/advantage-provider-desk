@@ -20,6 +20,7 @@ import { PASSWORD } from "./support/accounts";
 import { NOW, applicant, here, openForApplicants } from "./support/applicants";
 import { reader } from "./support/reader";
 import { signingReview, typedFor } from "./support/signing";
+import { decideFully, signedTwice } from "./support/decline";
 
 /** The full review: it opens by itself, the provider signs it, everything is checked again, and one that nobody finishes can be ended. */
 
@@ -61,7 +62,7 @@ const APPROVE: DecisionInput = { outcome: "approved", reason: "Everything on the
 const END: DecisionInput = { outcome: "declined", reason: "Asked three times, and the signature never came.", grounds: "unfinished", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, fairnessReviewer: "lund" };
 const decide = async (who: string, id: string, input: DecisionInput, day = DEMO_DATE) => {
   const file = await load(id);
-  return cmd.decide(await as(who, day), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
+  return decideFully(await as(who, day), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
 };
 /** Everything a coordinator does between the papers and the decision. */
 async function work(id: string, day = DEMO_DATE, who = "ike") {
@@ -292,12 +293,14 @@ describe("from the signature to the decision", () => {
 });
 
 /** Straight into the database, past every rule of the app. */
-const write = (id: string, day: string, line: { id: string; state: string; findings?: object[]; check?: object | null } = { id: "application", state: "with_applicant" }) =>
-  here.site.db.query(
+const write = async (id: string, day: string, line: { id: string; state: string; findings?: object[]; check?: object | null } = { id: "application", state: "with_applicant" }) => {
+  await signedTwice(here.site.db, { workspace_id: ws, case_id: id, decided_by: "osei", decided_on: day, reason: "It was not finished in time.", grounds: "unfinished", votes_for: 0, votes_against: 5, fairness_reviewer: "lund", evidence_hash: "x" });
+  await here.site.db.query(
     `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, grounds, votes_for, votes_against, no_conflicts, fairness_reviewer, evidence, evidence_hash)
      values ($1, $2, 'declined', 'committee', 'osei', $3::date, 'It was not finished in time.', 'unfinished', 0, 5, true, 'lund', $4::jsonb, 'x')`,
     [ws, id, day, JSON.stringify({ route: "committee", lines: [line] })],
   );
+};
 
 describe("one that nobody finishes", () => {
   const LATE = "2027-03-05";

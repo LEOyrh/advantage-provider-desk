@@ -51,7 +51,7 @@ Between step 2 and going live, the old version runs on the new tables for a few 
 vercel rollback <address of the last good deployment>
 ```
 
-This restores that deployment in seconds. The database keeps its newer tables, which the older code ignores. A password change still writes its email to the database, and that email is sent once the newer version is back. A rollback does not run a build, so it adds no row to the Deployments page. Record it in the changelog.
+This restores that deployment in seconds. The database keeps its newer tables, which the older code ignores. There is one exception. A version from before migration 018 cannot save the second review of a decline, so the database refuses every new decline it sends, and every approval of a file whose decline is waiting. Nothing is saved in either case, and all other decisions work. A password change still writes its email to the database, and that email is sent once the newer version is back. A rollback does not run a build, so it adds no row to the Deployments page. Record it in the changelog.
 
 ## Where things are hosted
 

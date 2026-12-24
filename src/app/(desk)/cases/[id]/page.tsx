@@ -12,6 +12,7 @@ import { Follow } from "@/components/follow";
 import { History } from "@/components/history";
 import { WhoWasTold } from "@/components/notices";
 import { MarkCells } from "@/components/marks";
+import { EndedDeclines, WaitingDecline } from "@/components/proposed";
 import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadChanges, loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
@@ -21,7 +22,8 @@ import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domai
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { waitsFor } from "@/domain/remedy";
 import { reviewStatement, waitsForSignature } from "@/domain/review";
-import type { Person } from "@/domain/types";
+import { waitingDecline } from "@/domain/second-review";
+import type { Person, ProposedDecline } from "@/domain/types";
 import { COLUMN_HELP, LINE_STATE_HELP, STEP_HELP } from "@/guide/texts";
 import { canAsk } from "@/seed/build";
 import { noteLook } from "@/server/access";
@@ -81,7 +83,8 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   const next = person.role === "coordinator" && !needs(person, chosen) ? (state.lines.find((line) => needs(person, line)) ?? null) : null;
   const askable = state.lines.filter(canAsk);
   const worked = peopleWhoWorkedOn(file);
-  const refusal = cannotDecide(state, person, worked);
+  const proposed = waitingDecline(file, state);
+  const refusal = cannotDecide(state, person, worked, proposed);
   const decides = person.role === "medical_director" || person.role === "committee_chair";
   const [events, told, changes] = await Promise.all([loadAudit(db, workspaceId, id), loadToldAbout(db, workspaceId, id), file.decision ? loadChanges(db, workspaceId, 100, id) : []]);
 
@@ -115,15 +118,15 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
         </p>
       )}
 
-      <Standing state={state} />
-      {decides && refusal === null && (
+      <Standing state={state} waiting={proposed && { ...proposed, reviewer: people.find((p) => p.id === proposed.reviewer)!.name }} />
+      {((decides && refusal === null) || proposed?.reviewer === person.id) && (
         <p className="mt-5">
           <a href="#decision" className="btn inline-block no-underline" style={{ color: "white" }}>
-            Go to the decision
+            {proposed ? "Go to the second review" : "Go to the decision"}
           </a>
         </p>
       )}
-      {file.decision && <SignedDecision decision={file.decision} people={people} record={file.record} intact={stillMatches(file)} told={changes} />}
+      {file.decision && <SignedDecision decision={file.decision} confirmed={file.proposedDeclines.find((p) => p.end?.kind === "confirmed") ?? null} people={people} record={file.record} intact={stillMatches(file)} told={changes} />}
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         <section aria-label="Items in this file" data-guide="lines" className="sheet overflow-x-auto">
@@ -164,7 +167,10 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       {!file.decision && (
         <section id="decision" data-guide="decision" className="mt-12 scroll-mt-6">
           <h2>Decision</h2>
-          {decides && refusal === null ? (
+          <EndedDeclines declines={file.proposedDeclines.filter((p) => p !== proposed)} people={people} />
+          {proposed ? (
+            <WaitingDecline proposed={proposed} record={file.record} people={people} person={person} />
+          ) : decides && refusal === null ? (
             <div className="sheet mt-3 p-6">
               <DecisionForm
                 caseId={id}
@@ -208,7 +214,7 @@ const waitingText = (state: Evaluation) =>
     ? `This file is ready for a decision by the ${state.route === "committee" ? "committee" : "medical director"}.`
     : `When all items are complete, this file goes to the ${state.route === "committee" ? "committee" : "medical director"}.`;
 
-function Standing({ state }: { state: Evaluation }) {
+function Standing({ state, waiting }: { state: Evaluation; waiting: ProposedDecline | null }) {
   if (state.stage === "decided") return null;
   return (
     <div className="mt-5 flex flex-wrap gap-x-12 gap-y-4 border-y border-line py-4">
@@ -226,12 +232,21 @@ function Standing({ state }: { state: Evaluation }) {
           </p>
         </div>
       )}
-      <div className="max-w-[60ch]">
-        <p data-help={COLUMN_HELP.route} className="font-bold">
-          {state.route === "committee" ? "Committee decision needed" : "Medical director decision"}
-        </p>
-        <p className="text-soft">{routeWords(state)}</p>
-      </div>
+      {waiting ? (
+        <div className="max-w-[60ch]">
+          <p className="font-bold text-wait">Decline waiting for the second review</p>
+          <p className="text-soft">
+            Signed on {longDate(waiting.on)}. It becomes final when {waiting.reviewer} has confirmed it.
+          </p>
+        </div>
+      ) : (
+        <div className="max-w-[60ch]">
+          <p data-help={COLUMN_HELP.route} className="font-bold">
+            {state.route === "committee" ? "Committee decision needed" : "Medical director decision"}
+          </p>
+          <p className="text-soft">{routeWords(state)}</p>
+        </div>
+      )}
       {state.goodUntil && (
         <div className="max-w-[36ch]">
           <p data-help={COLUMN_HELP.validUntil} className="font-bold">

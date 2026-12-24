@@ -22,7 +22,9 @@ flowchart TD
   H -- needs judgment --> K[Committee votes]
   G --> N[In the network. Monitored<br/>every month, recredentialed<br/>within 36 months]
   K -- approved --> N
-  K -- declined --> X[Written reason and<br/>a check for bias]
+  K -- declined --> S{A second reviewer checks<br/>for discrimination}
+  S -- sent back --> K
+  S -- confirmed --> X[Final. The provider gets<br/>a written reason]
   X -. they apply again .-> A
 ```
 
@@ -102,6 +104,24 @@ See [more about hospitals and medical groups](organizations.md).
 | A name is on an exclusion list | Reports a possible match | Compares the Social Security number and records how. The app does not accept the number itself |
 | The evidence changes after a review | Reopens the item | Reviews it again |
 | A check expires before the decision | Reopens the item | Checks the source again |
+
+## When the committee declines
+
+A decline takes two signatures.
+
+1. **The committee chair signs** the vote, the reason and its category, and names a second reviewer. This has to be another medical director or committee chair who did not work on the file.
+2. **The second reviewer** gets a notice and finds the file at the top of their queue. They read what the chair signed and check it for discrimination. Then they confirm it, or send it back with a reason.
+
+The decline is final on the day it is confirmed. On that day a provider who was in the network leaves it, the directory and the claims system are updated, and the time for the written notice starts. Until then, the applicant and the person who invited them see only that the application is still being reviewed.
+
+While the second review is open:
+
+- Nobody can approve the file or sign another decline.
+- The deadlines still apply, and the file stays in the list with its due date.
+- The chair can withdraw the decline.
+- If the evidence changes, the decline ends by itself and the chair has to decide again. That can be a new document, a finding from monthly monitoring, something confirmed on another file, or a check that has expired. The chair and the second reviewer both get a notice.
+
+Declines from before this step was added stay as they were. Their page names the second reviewer the chair chose, and says that this person's own signature was not required at the time.
 
 ## After approval
 

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Clock, Evaluation, Line, LineState } from "./evaluate";
-import type { CaseReason, CaseRecord, Grounds, Outcome, Person, Role, Subject } from "./types";
+import type { CaseReason, CaseRecord, Grounds, Outcome, Person, ProposedDecline, Role, Subject } from "./types";
 
 /** The words the screens use for things the rules work out. */
 
@@ -61,9 +61,10 @@ export const fullName = (subject: Subject) => (subject.kind === "practitioner" ?
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** What to do next on a file, in the order it should happen. */
-export function nextSteps(state: Evaluation): string[] {
+/** What to do next on a file, in the order it should happen. `waiting` is a decline that waits for its second reviewer. */
+export function nextSteps(state: Evaluation, waiting: ProposedDecline | null): string[] {
   if (state.stage === "decided") return [state.decision!.outcome === "approved" ? "Approved" : "Declined"];
+  if (waiting) return ["Second review of the decline"];
   if (state.stage === "ready") return [state.route === "committee" ? "Committee decision" : "Medical director approval"];
   const count = (wanted: LineState) => state.lines.filter((line) => line.state === wanted).length;
   const down = state.lines.filter((line) => line.state === "check" && line.findings.some((f) => f.kind === "source_down")).length;
