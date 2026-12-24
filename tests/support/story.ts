@@ -13,6 +13,7 @@ import * as cmd from "@/server/commands";
 import { papersToSend, readPapers, sendAll, unreadPapers } from "@/server/papers";
 import { signReview } from "@/server/sign-review";
 import { NOW, here, someone, sql } from "./applicants";
+import { decideFully } from "./decline";
 import { reader } from "./reader";
 import { signingAgain, signingReview } from "./signing";
 
@@ -71,7 +72,7 @@ export function story(ws: string) {
     const now = evaluate(file, day);
     const alone = input.outcome === "approved" && now.route === "medical_director";
     const base = input.outcome === "declined" ? DECLINE : { ...APPROVE, ...(alone && { votesFor: null, votesAgainst: null }) };
-    return cmd.decide(await as(alone ? "brandt" : "osei", day), id, { ...base, ...input, fingerprint: evidenceHash(evidenceRecord(file, now)) });
+    return decideFully(await as(alone ? "brandt" : "osei", day), id, { ...base, ...input, fingerprint: evidenceHash(evidenceRecord(file, now)) });
   };
   return {
     ...{ db, ws, files, load, as, state, start, papers, check, settle, work, decide },

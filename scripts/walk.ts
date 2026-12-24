@@ -59,7 +59,7 @@ const press = async ({ b }: Walk, selector: string) => {
 const choose = (walk: Walk, name: string, value: string) => press(walk, `main [name="${name}"][value="${value}"]`);
 const agree = (walk: Walk) => press(walk, 'main input[name="agreed"]');
 
-/** The committee chair signs. What the form asks besides the outcome comes with it. */
+/** The committee chair signs. What the form asks besides the outcome comes with it. A decline takes a second signature. */
 async function decide(walk: Walk, file: string, outcome: "approved" | "declined", answers: Record<string, string>) {
   const { b, base } = walk;
   await actAs(walk, "Dr. Marcus Osei");
@@ -68,7 +68,16 @@ async function decide(walk: Walk, file: string, outcome: "approved" | "declined"
   for (const [name, value] of Object.entries(answers)) await b.type(name, value);
   await press(walk, '#decision input[name="noConflicts"]');
   await b.click("Sign as", "#decision button");
-  await b.sees(outcome === "approved" ? "Approved" : "Declined");
+  if (outcome === "approved") await b.sees("Approved");
+  else {
+    await b.sees("waiting for the second review");
+    await fits(walk);
+    await actAs(walk, "Dr. Ingrid Lund");
+    await b.go(`${base}/cases/${file}`);
+    await press(walk, '#decision input[name="reviewed"]');
+    await b.click("Confirm as", "#decision button");
+    await b.sees("Reviewed for discrimination and confirmed by");
+  }
   await fits(walk);
 }
 

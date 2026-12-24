@@ -66,7 +66,7 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
   return opened;
 }
 
-const EMPTY_FILE = { documents: [], readings: [], checks: [], reviews: [], resolutions: [], requests: [], escalations: [], decision: null };
+const EMPTY_FILE = { documents: [], readings: [], checks: [], reviews: [], resolutions: [], requests: [], escalations: [], proposedDeclines: [], decision: null };
 
 /** The last time all of it was looked at. A file the monthly check opened holds only what it found. */
 export const lastReview = (files: CaseFile[]) => files.filter((file) => file.decision?.outcome === "approved" && file.record.reason !== "monitoring").at(-1) ?? null;

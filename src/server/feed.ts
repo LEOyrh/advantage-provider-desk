@@ -7,6 +7,7 @@ import { dayIn } from "@/domain/dates";
 import { concernsClaims, concernsMembers, entriesOf, keyOf, momentOf, neverPaid, newsFor, type Entry } from "@/domain/feed";
 import { ClaimsDown, receive } from "@/payer/claims";
 import { knownBy } from "./colleagues";
+import { endLapsed } from "./lapses";
 import { tell } from "./tell";
 import { deskClock } from "./workspace";
 
@@ -34,6 +35,8 @@ export const entriesIn = (last: Map<string, Change>) => new Map([...last].map(([
  * network. Two at once take turns on the row of this desk, which is always the last thing anybody takes.
  */
 export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: string | null = null): Promise<void> {
+  // The same change can take the evidence away under a decline that waits for its second reviewer.
+  await endLapsed(tx, ws, now);
   await tx.query("select 1 from credentialing.feed where workspace_id = $1 for update", [ws]);
   const today = dayIn(now);
   const [subjects, memberships, files, roster, places, listings, changes] = await Promise.all([

@@ -47,7 +47,7 @@ export interface Work {
 /** A file the monthly check opened. Problems are settled the way a person does it, so each has the fingerprint of what was on the page. */
 export function file(subject: Subject, checks: SourceCheck[], { reason = "monitoring", settled = {}, settledOn = "2026-12-20", decision }: Work = {}): CaseFile {
   const record = { id: `${subject.id}-${++made}`, reason, receivedOn: "2026-12-15", assignedTo: "nora", subject };
-  const one: CaseFile = { record, documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], decision: null };
+  const one: CaseFile = { record, documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], proposedDeclines: [], decision: null };
   for (const [findingId, outcome] of Object.entries(settled)) {
     const { fingerprint, sameAs } = evaluate(one, settledOn, { ageless: true }).findings.find((f) => f.id === findingId)!;
     one.resolutions.push({ id: `r-${++made}`, findingId, fingerprint, sameAs, outcome, reason: "Compared it with the source.", identityCheck: "Compared the number.", resolvedBy: "nora", resolvedOn: settledOn });

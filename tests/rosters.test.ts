@@ -12,6 +12,7 @@ import type { Organization, Outcome, SourceAnswer } from "@/domain/types";
 import { DEMO_DATE, PEOPLE, SAMPLE_LIST } from "@/seed/world";
 import { loadColleagues } from "@/server/colleagues";
 import { createWorkspace } from "@/server/workspace";
+import { decideFully } from "./support/decline";
 
 /** Rosters against a real database, and on the pages. From the list a medical group sends to the file it opens and closes. */
 
@@ -185,7 +186,7 @@ describe("somebody on the list is excluded from federal health programs", () => 
   const vote: DecisionInput = { outcome: "approved", reason: "The person has left, and the group sent us what it did about it.", grounds: null, reviewInMonths: 12, votesFor: 4, votesAgainst: 0, noConflicts: true, fairnessReviewer: null };
   const signed = async (id: string, input: DecisionInput) => {
     const [f] = await loadFiles(db, ws, id);
-    return cmd.decide(as("osei"), id, { ...input, fingerprint: evidenceHash(evidenceRecord(f, evaluate(f, DEMO_DATE))) });
+    return decideFully(as("osei"), id, { ...input, fingerprint: evidenceHash(evidenceRecord(f, evaluate(f, DEMO_DATE))) });
   };
   const approve = () => signed(FILE, vote);
   const decline = (id: string) => signed(id, { ...vote, outcome: "declined", reviewInMonths: null, votesFor: 0, votesAgainst: 5, grounds: "excluded", fairnessReviewer: "lund" });
@@ -518,7 +519,7 @@ describe("a decision about one person reaches the places they work at", () => {
     const state = evaluate(file, DEMO_DATE);
     expect(state.barred).toEqual([expect.stringContaining("suspended")]);
     ok(
-      await cmd.decide(as("osei"), id, {
+      await decideFully(as("osei"), id, {
         outcome: "declined", reason: "The license is suspended.", grounds: "license", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, fairnessReviewer: "lund",
         fingerprint: evidenceHash(evidenceRecord(file, state)),
       }),

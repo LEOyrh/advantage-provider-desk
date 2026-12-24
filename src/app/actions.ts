@@ -11,6 +11,7 @@ import type { Person, SourceAnswer } from "@/domain/types";
 import { readersFor } from "@/extraction/readers";
 import * as again from "@/server/again";
 import * as commands from "@/server/commands";
+import * as declines from "@/server/declines";
 import { deliverSoon, getDesk, siteAddress } from "@/server/desk";
 import type { Result } from "@/server/commands";
 import { sendChanges } from "@/server/feed";
@@ -352,6 +353,24 @@ export async function decide(_: FormState, form: FormData): Promise<FormState> {
   if (!input) return { ok: false, error: "Choose approve or decline, and check the numbers." };
   const { caseId, noConflicts, fairnessReviewer, ...rest } = input;
   return finish(commands.decide(await getSession(), caseId, { ...rest, noConflicts: noConflicts === "yes", fairnessReviewer: fairnessReviewer || null }));
+}
+
+export async function confirmDecline(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, proposalId: id, reviewed: z.literal("yes") });
+  if (!input) return { ok: false, error: "Confirm that you reviewed this decision for discrimination." };
+  return finish(declines.confirmDecline(await getSession(), input.caseId, input.proposalId));
+}
+
+export async function sendBackDecline(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, proposalId: id, reason: text });
+  if (!input) return UNREADABLE;
+  return finish(declines.sendBackDecline(await getSession(), input.caseId, input.proposalId, input.reason));
+}
+
+export async function withdrawDecline(_: FormState, form: FormData): Promise<FormState> {
+  const input = read(form, { caseId: id, proposalId: id });
+  if (!input) return UNREADABLE;
+  return finish(declines.withdrawDecline(await getSession(), input.caseId, input.proposalId));
 }
 
 /** What came of looking for someone. `typed` goes back to the form, so nothing has to be typed twice. */

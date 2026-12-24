@@ -90,6 +90,7 @@ export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[
     resolutions: [],
     requests: [],
     escalations: [],
+    proposedDeclines: [],
     decision: null,
   };
   const events: AuditEntry[] = [];

@@ -249,10 +249,10 @@ describe("a question to a colleague", () => {
     const match = calloway.state.findings.find((f) => f.kind === "possible_match")!;
     ok(await cmd.settleFinding(as("ike"), "calloway", { findingId: match.id, fingerprint: match.fingerprint, outcome: "same_person", reason: "The numbers are the same on both.", identityCheck: "Compared on the verify page" }));
     const { file, state } = await load("calloway");
-    expect([state.stage, state.barred.length, cannotDecide(state, person("osei"), new Set())]).toEqual(["ready", 1, null]);
+    expect([state.stage, state.barred.length, cannotDecide(state, person("osei"), new Set(), null)]).toEqual(["ready", 1, null]);
     file.escalations.push({ id: "q", lineId: "discipline", to: "ruth", question: "Is this one ours as well?", askedBy: "ike", askedOn: DEMO_DATE, dueOn: "2026-12-31", reply: null });
     const asked = evaluate(file, DEMO_DATE);
-    expect([asked.stage, cannotDecide(asked, person("osei"), new Set())]).toEqual(["working", expect.stringMatching(/answered or withdrawn/)]);
+    expect([asked.stage, cannotDecide(asked, person("osei"), new Set(), null)]).toEqual(["working", expect.stringMatching(/answered or withdrawn/)]);
   });
 
   it("is answered only by the person who was asked, in the database too", async () => {

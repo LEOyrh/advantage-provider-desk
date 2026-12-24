@@ -9,6 +9,7 @@ import { dayIn, longDate } from "@/domain/dates";
 import { fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { isGroup } from "@/domain/policy";
+import { waitingDecline } from "@/domain/second-review";
 import { noteLook } from "@/server/access";
 import { loadColleagues } from "@/server/colleagues";
 import { mayMendFeed } from "@/server/feed-commands";
@@ -170,12 +171,12 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
             </p>
           )}
           <ul className="mt-3 space-y-3">
-            {files.map((file) => (
+            {files.map((file) => ({ file, state: evaluate(file, dayIn(now)) })).map(({ file, state }) => (
               <li key={file.record.id}>
                 <Link href={`/cases/${file.record.id}`} className="font-bold">
                   {reasonOf(file.record)}, {longDate(file.record.receivedOn)}
                 </Link>
-                <span className="block text-soft">{nextSteps(evaluate(file, dayIn(now))).join(". ")}</span>
+                <span className="block text-soft">{nextSteps(state, waitingDecline(file, state)).join(". ")}</span>
               </li>
             ))}
           </ul>
