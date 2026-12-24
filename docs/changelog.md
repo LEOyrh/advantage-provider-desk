@@ -8,7 +8,7 @@ Not released yet.
 
 **Added**
 
-- **[A second signature for every decline](product/workflow.md#when-the-committee-declines).** When the committee chair declines a provider, the second reviewer now gets a notice and has to confirm the decline under their own name before it is final. They can also send it back with a reason, and the chair can withdraw it. Before, the chair only chose the reviewer's name from a list, and nobody asked that person.
+- **[A second signature for every decline](product/workflow.md#when-the-committee-declines).** When the committee chair declines a provider, the second reviewer now gets a notice and has to confirm the decline under their own name before it is final. They can also send it back with a reason, and the chair can withdraw it. In both cases, only the committee can then decide the file. Before, the chair only chose the reviewer's name from a list, and nobody asked that person.
 - **[Facilities operated by the Indian Health Service, a tribe or an urban Indian organization](reference/rules.md#tribal-health-programs).** Federal law can treat such a facility as licensed when it meets the state's standards, even if it has no state license. The application now asks every organization who operates it, and the plan can accept a letter from these facilities instead of the license. That letter has to say clearly that the facility meets the standards. The Indian Health Service, tribes and tribal organizations can also send a letter about federal tort coverage instead of a liability policy. A coordinator reviews each letter and the committee decides. If the state has suspended or revoked the license, the facility cannot be approved until the state shows it as active again.
 
 **Changed**
@@ -29,6 +29,7 @@ Not released yet.
 - New tests cover what can happen to a decline before it is final, what happens when two people act at the same moment, and a database that already has declines from an earlier version.
 - Other new tests cover which facilities can send a letter, what the letter has to say, and what happens when the state has suspended or revoked the license, or has no record of it.
 - A separate review of the part about these facilities found a serious mistake. After a license was revoked, a facility with a letter could still be approved once the state listed that license as expired. We fixed that before the release and added tests for it.
+- Another review tried to get around the second signature. It found that a medical director could approve a provider alone after the second reviewer had sent the decline back, although the committee had voted against that provider. It also found the open questions described above and three smaller mistakes. We fixed all of them before the release.
 - The AI model that the app uses read 13 sample letters three times each, and every value was correct.
 - In a browser, we tried a decline that was confirmed, one that was sent back and one that was withdrawn. We also took a tribal hospital from the first question of the application to its approval.
 
