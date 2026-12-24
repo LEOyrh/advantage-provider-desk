@@ -25,12 +25,12 @@ When you open the demo you get your own copy of the data, so you can change anyt
 3. **Ike Sandoval, coordinator.** Open Redbud Trail Home Health and look at its second owner. Confirm that he is the person on the exclusion list, and see how the file changes.
 4. **Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason.
 5. **Ruth Adair, compliance.** Run monthly monitoring. A doctor who was approved last year has been suspended since then.
-6. **Nora Pell.** Open the page for reading scans and drag a sample page into the reading area. Two AI models and a text reader process it, and you resolve the values they could not confirm.
+6. **Nora Pell.** Open **Read a scan** and drag a sample page into the reading area. Two AI models and a text reader process it, and you resolve the values they could not confirm.
 7. **Yourself.** Go back to the home page and choose to apply. Answer the questions, or use the button that fills them in for a fictional doctor. Sign, then open the file as the plan.
 
 ## What is real and what is not
 
-- **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, including its mistakes. They were recorded from Claude Haiku 5.5 for the sample files, and they come live from two AI models on the page for reading scans. The database rules.
+- **Real:** the federal and Oklahoma rules, each with a citation, and the database rules. The AI's readings are real too, including its mistakes. They were recorded from Claude Haiku 5.5 for the sample files, and they come live from two AI models on the **Read a scan** page.
 - **Fictional:** every person, clinic and document, apart from [two old documents](docs/architecture/reading.md#the-pages) from public collections. The NPI numbers fail the official check digit, so they cannot belong to anyone.
 - **Simulated:** the results from boards and federal lists. They come from [one function](src/sources/index.ts) that a real connection would replace. The NPI registry is the exception. When an applicant enters a number that can belong to a real person, [the app checks the real registry](docs/product/applying.md#npi-registry-lookup).
 
@@ -60,10 +60,10 @@ This is a prototype. Applicants can create an account and sign an application. S
 ```
 src/domain       The rules. No AI, no database, no clock. Start with evaluate.ts
 src/extraction   What the AI is asked, how its answer is checked, what it said
-src/server       Everything a person can do, each in one transaction with its log line
+src/server       Everything a person can do, each in one transaction with its log entry
 src/sources      Simulated boards and federal lists, and the real NPI registry
 src/db, db       Loading and saving, and the tables with their guards
-src/seed         The made-up people and documents
+src/seed         The fictional people and documents
 src/app          Pages
 src/docs, docs   The documentation site, and the pages it is made from
 ```

@@ -7,6 +7,7 @@ import { cannotDecide } from "@/domain/decide";
 import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn, type Evaluation } from "@/domain/evaluate";
 import type { CaseFile, Person } from "@/domain/types";
+import { COLUMN_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Work queue" };
@@ -81,10 +82,18 @@ function Files({ items, people }: { items: Item[]; people: Person[] }) {
         <thead className="border-b border-line text-soft">
           <tr>
             <th className="w-[26%] px-4 py-2 font-normal">Provider</th>
-            <th className="w-[21%] px-4 py-2 font-normal">Next</th>
-            <th className="w-[11%] px-4 py-2 font-normal">Items complete</th>
-            <th className="w-[28%] px-4 py-2 font-normal">Deadline</th>
-            <th className="w-[14%] px-4 py-2 font-normal">Coordinator</th>
+            <th data-help={COLUMN_HELP.next} className="w-[21%] px-4 py-2 font-normal">
+              Next
+            </th>
+            <th data-help={COLUMN_HELP.progress} className="w-[11%] px-4 py-2 font-normal">
+              Items complete
+            </th>
+            <th data-help={COLUMN_HELP.deadline} className="w-[28%] px-4 py-2 font-normal">
+              Deadline
+            </th>
+            <th data-help={COLUMN_HELP.coordinator} className="w-[14%] px-4 py-2 font-normal">
+              Coordinator
+            </th>
           </tr>
         </thead>
         <tbody>

@@ -270,7 +270,7 @@ export const REQUIREMENTS: Requirement[] = [
     maxAgeDays: null,
     monthly: false,
     rules: [
-      { text: "Current cover that meets the plan's requirement. The certificate is acceptable proof.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
+      { text: "Current coverage that meets the plan's requirement. The certificate is acceptable proof.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
       { text: "Employees of a tribal health program are covered by the Federal Tort Claims Act for work inside its federal contract.", cite: "25 U.S.C. 5321(d)", strength: "Federal" },
     ],
   },

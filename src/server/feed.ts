@@ -109,7 +109,7 @@ export async function sendChanges(db: Db, ws: string): Promise<number> {
     } catch (error) {
       if (!(error instanceof ClaimsDown)) console.error("A message to claims did not go through.", error);
       down = true;
-      await note(db, ws, id, { claims: "waiting", answer: "No answer." });
+      await note(db, ws, id, { claims: "waiting", answer: "No response." });
       if (tries === FEED.tellAfter) await tellCoordinators(db, ws, caseId, `${id} waits`, `The claims system has not responded after ${tries} attempts. It does not have the latest change for ${name} at ${placeName} yet.`);
     }
   }

@@ -36,14 +36,14 @@ export default async function SignUp() {
         }
       />
       <p className="mt-6 border-t border-line pt-5 text-soft">
-        We store your name, your email address and an encrypted form of your password. You can delete them on your account page.
+        We store your name, your email address and a hashed form of your password. You can delete them on your account page.
       </p>
       <p className="mt-3">
         Have an account? <Link href="/sign-in">Sign in</Link>
       </p>
       <div className="mt-6 bg-marker p-4">
         <p className="mb-3">
-          You can also use a guest account without an email address or password. It closes after a day, or after {RULES.idleMinutes} minutes.
+          You can also use a guest account without an email address or password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.
           {invited && " The invitation can be used again after that."}
         </p>
         <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />

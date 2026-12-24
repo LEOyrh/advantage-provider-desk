@@ -47,7 +47,7 @@ const FIELDS: Record<string, Field> = {
   work_limits: { label: "answer about ability to work safely", format: "yes_no", about: /without accommodation\?/i },
   illegal_drugs: { label: "answer about illegal drugs", format: "yes_no", about: /use illegal drugs now\?/i },
   agency_action: { label: "answer about agencies", format: "yes_no", about: /end of an agreement\?/i },
-  barred_people: { label: "answer about convictions and bans", format: "yes_no", about: /barred from a federal health program\?/i },
+  barred_people: { label: "answer about convictions and exclusions", format: "yes_no", about: /barred from a federal health program\?/i },
   npi: { label: "NPI number", format: "text" },
   license_number: { label: "license number", format: "text", beside: /^license (no|number)$/i },
   license_state: { label: "state", format: "state", about: /state of/i },

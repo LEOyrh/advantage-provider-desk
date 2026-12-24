@@ -5,16 +5,16 @@
 ```ts
 const state = evaluate(file, "2026-12-28");
 
-state.lines;        // one for each requirement, with its three marks
-state.findings;     // every problem, and the ways a person may settle it
+state.lines;        // one item for each requirement, with its three steps
+state.findings;     // every issue, and the ways a person may resolve it
 state.stage;        // "with_applicant", "working", "ready" or "decided"
 state.route;        // "medical_director" or "committee"
 state.routeReasons; // why it goes to the committee
-state.barred;       // why nobody can approve it
+state.barred;       // why the file cannot be approved
 state.clock;        // the next deadline
 ```
 
-The code calls an item a `line` and an issue a `finding`. The three marks are the steps Read, Verified and Reviewed.
+The code calls an item a `line` and an issue a `finding`. The three steps are Read, Verified and Reviewed.
 
 ## Requirements as data
 

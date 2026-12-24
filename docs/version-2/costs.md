@@ -22,7 +22,7 @@ Reading is a small part of the total cost. Monitoring the same clinicians in the
 
 **The upper limit is the second and third row together.** The first row includes students, technicians and nurses whom a plan does not review one by one.
 
-Medicare enrollment is used here as an approximation, because it is not a requirement. Today a Medicare Advantage plan may contract with someone who is not enrolled. In November 2026 CMS [proposed to require it](https://www.cms.gov/newsroom/fact-sheets/comprehensive-regulations-uncover-suspicious-healthcare-crush-proposed-rule-cms-6098-p).
+Medicare enrollment is only an approximation here. It is not a requirement. Today a Medicare Advantage plan may contract with someone who is not enrolled. In November 2026 CMS [proposed to require it](https://www.cms.gov/newsroom/fact-sheets/comprehensive-regulations-uncover-suspicious-healthcare-crush-proposed-rule-cms-6098-p).
 
 Two groups are not in the count: clinicians across the state line who treat Oklahomans, and medical groups. A group signs the contract, but each clinician in it has their own file.
 
@@ -191,7 +191,7 @@ Running our own model makes sense only if documents may not leave the plan's own
 
 ## Spending limits for the public demo
 
-Each AI reading in the public demo costs money, so the limits had to be in place before the button was added.
+Each AI reading in the public demo costs money, so the number of readings is limited.
 
 | Limit | AI calls | About |
 |---|---|---|

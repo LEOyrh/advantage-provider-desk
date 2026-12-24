@@ -15,7 +15,7 @@ This page lists the next steps in order. Each step comes after the ones it depen
 | 4. Live reading and uploads | Reading scans live, with two AIs and spending limits, is [done](architecture/reading.md#scans-and-handwriting) for seven sample pages, and so is [learning from corrections](architecture/learning.md). Next: uploads | Uploads need an account to limit and an application to attach to |
 | 5. Notifications | [Done](architecture/notifications.md): a list of notices for everyone and email for applicants. Next: a daily summary for staff, and emails that bounce | The earlier steps create the events that people need to be notified about |
 | 6. Admin log and alerts | The access log is [done](architecture/security.md#the-log). Alerts are [a mock-up](version-2/design.md#logging-and-alerts) in the demo. Next: monitoring that raises real alerts | The earlier steps create the activity to monitor |
-| 7. Background source checks | A slow board no longer delays a page | It ends with a notification, so notifications came first |
+| 7. Background source checks | A slow board would no longer delay a page | It ends with a notification, so notifications came first |
 
 [The design for all seven](version-2/design.md).
 

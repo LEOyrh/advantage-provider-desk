@@ -104,7 +104,7 @@ function formFor(way: Way, { file, line, people, person }: Props): ReactNode {
 }
 
 const CHOICES: Record<Outcome, string> = {
-  explained: "Explained, no effect on the file",
+  explained: "Explained and accepted",
   not_the_same_person: "Not the same person",
   same_person: "The same person. The file cannot be approved",
   accepted_alternative: "Accept this instead of the usual document",

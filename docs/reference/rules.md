@@ -142,7 +142,7 @@ The exemption applies to the job and does not follow the person. The same doctor
 | From plan year 2028, verify directory entries at least every 90 days and remove departed providers within 5 business days | Federal | 42 U.S.C. 1395w-22(c)(3) |
 | Peer review records are private and privileged, with exceptions. Health plans are not named in the statute | State | 63 O.S. 1-1709.1, a question for counsel |
 
-License and training records are generally not patient health information. Two parts of a file can contain it, which are an applicant's own health answers and malpractice documents that name patients. Social Security numbers also make Oklahoma's breach law relevant.
+License and training records are generally not patient health information. An applicant's own health answers can contain it, and so can malpractice documents that name patients. Social Security numbers also make Oklahoma's breach law relevant.
 
 ## AI
 

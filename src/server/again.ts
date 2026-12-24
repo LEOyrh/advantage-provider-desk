@@ -99,7 +99,7 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
 
     const at = ctx.now.toISOString();
     await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at, actor: id, action: "received", caseId: id, summary: `Applied again. ${papers.length === 1 ? "The application was" : `The application and ${papers.length - 1} other documents were`} copied from the earlier file.${wrong.length > 0 ? ` It has ${wrong.length === 1 ? "one source result that was" : `${wrong.length} source results that were`} an issue there.` : ""}`, detail: { follows: caseId, statement: statement.version, earlier: wrong.map((check) => check.copyOf) } }),
+      rows.auditRow(ws, { at, actor: id, action: "received", caseId: id, summary: `Applied again. ${papers.length === 1 ? "The application was" : `The application and ${papers.length - 1} other documents were`} copied from the earlier file.${wrong.length > 0 ? ` ${wrong.length === 1 ? "One source result that raised an issue on that file was" : `${wrong.length} source results that raised an issue on that file were`} copied too.` : ""}`, detail: { follows: caseId, statement: statement.version, earlier: wrong.map((check) => check.copyOf) } }),
     ]);
     await log("applied_again", "Applied again. A new file was opened.", { file: id });
     if (account) {

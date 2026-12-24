@@ -7,6 +7,7 @@ import { dayIn, longDate } from "@/domain/dates";
 import { fullName, what } from "@/domain/describe";
 import type { Colleague } from "@/domain/roster";
 import type { Location, Subject } from "@/domain/types";
+import { COLUMN_HELP } from "@/guide/texts";
 import { loadColleagues } from "@/server/colleagues";
 import { getStaffSession } from "@/server/session";
 
@@ -113,7 +114,9 @@ function Providers({ title, middle, children }: { title: string; middle: string;
               <th className="w-[30%] px-4 py-2 font-normal">Name</th>
               <th className="w-[32%] px-4 py-2 font-normal">{middle}</th>
               <th className="w-[22%] px-4 py-2 font-normal">Status</th>
-              <th className="px-4 py-2 font-normal">Next review</th>
+              <th data-help={COLUMN_HELP.nextReview} className="px-4 py-2 font-normal">
+                Next review
+              </th>
             </tr>
           </thead>
           <tbody>{children}</tbody>

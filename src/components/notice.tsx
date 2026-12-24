@@ -7,7 +7,7 @@ export function Notice({ width, real }: { width: string; real?: boolean }) {
     <footer className={`mx-auto mt-12 flex ${width} flex-wrap gap-x-6 gap-y-1 px-5 pb-8 text-sm text-soft`}>
       <span>{real ? "This is a prototype. Please do not enter private information." : "All people in the demo are fictional. Only the national registry is real."}</span>
       <span>
-        &copy; 2026 Leo Yong. All rights reserved. <Link href="/docs/reference/license">Viewing only, no reuse</Link>.
+        &copy; 2026 Leo Yong. All rights reserved. <Link href="/docs/reference/license">You may view this work but not reuse it</Link>.
       </span>
       <Link href="/docs">Docs</Link>
     </footer>

@@ -236,7 +236,7 @@ describe("which page a note goes along with", () => {
     const { copy } = await scans.loadPages(db, ws);
     expect(copy.first.notes.map((n) => n.note)).toEqual([NOTE]);
     expect((await all())[0].given).toBe(1);
-    expect((await loadAudit(db, ws))[0].summary).toMatch(/with 1 note from people/);
+    expect((await loadAudit(db, ws))[0].summary).toMatch(/with 1 note from staff/);
   });
   it("never goes to the second AI", async () => {
     const { asked, readers } = live("copy");

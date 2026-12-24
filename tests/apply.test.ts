@@ -97,7 +97,7 @@ describe("without an account", () => {
     expect(html).toContain('href="/sign-up"');
     expect(html).toContain("This is a prototype, not a real plan.");
     expect(html).toContain("Look around without an account");
-    expect(html).toContain(`A clinician has ${PERSON_STEPS.length} sections and an organization has ${ORGANIZATION_STEPS.length}.`);
+    expect(html).toContain(`A clinician has ${PERSON_STEPS.length} and an organization has ${ORGANIZATION_STEPS.length}.`);
     expect(html).not.toContain("made-up doctor</button>");
   });
   it.each(["check/", "sign/"] as const)("asks to sign in before %s", async (path) => await expect(page(path)).rejects.toThrow("went to /sign-in?note=ended"));
@@ -171,7 +171,7 @@ describe("filling it in", () => {
     await expect(addJob({ place: "A clinic", fromMonth: "05", fromYear: "2019", still: "on", toMonth: "01", toYear: "2020" })).rejects.toThrow("went to /apply/work");
     await expect(addJob({ place: "Another", fromMonth: "01", fromYear: "2016", toMonth: "04", toYear: "2019" })).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toEqual([{ from: "2019-05", to: "present", place: "A clinic" }, { from: "2016-01", to: "2019-04", place: "Another" }]);
-    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", part: "to", text: "Choose the month and enter the year it ended, or check that you still work there." }] });
+    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", part: "to", text: "Choose the month and enter the year it ended, or check the box that says you still work there." }] });
     await expect(actions.removeItem(form({ step: "work", item: "2016-01 to 2019-04 at Another" }))).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toHaveLength(1);
   });
@@ -283,7 +283,7 @@ describe("the questions on the screen", () => {
 
   it("shows nothing to sign while a question is open", async () => {
     await site.db.query("update credentialing.application_draft set answers = answers - 'drugs' where account_id = $1", [id]);
-    expect(await page("check/")).toContain("These answers are still missing: Illegal drug use.");
+    expect(await page("check/")).toContain("This part is not complete: Illegal drug use.");
     expect(await page("check/")).not.toContain('href="/apply/sign"');
     await expect(page("sign/")).rejects.toThrow("went to /apply/check");
     expect(await page("")).toContain("10 of 11 parts for Robin Ashby are done.");

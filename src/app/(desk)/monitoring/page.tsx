@@ -61,7 +61,7 @@ export default async function MonitoringPage() {
                     {i > 0 && (i === begun.length - 1 ? " and " : ", ")}
                     <Link href={`/cases/${r.reviewId}`}>{name(r.providerId)}</Link>
                   </Fragment>
-                ))}
+                ))}{" "}
                 and requested signatures.
               </p>
             )}

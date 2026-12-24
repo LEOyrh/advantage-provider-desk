@@ -197,7 +197,7 @@ A committee decision also needs at least three votes that match the outcome and 
 
 ## On a scan
 
-These commands are used on the pages under **Read a scan**. The code is in [scans.ts](../../src/server/scans.ts), and [Scans and handwriting](../architecture/reading.md#scans-and-handwriting) explains the approach. All of them are for a coordinator.
+These commands are used on the pages under **Read a scan**. The code is in [scans.ts](../../src/server/scans.ts), and for the three commands about notes in [lessons.ts](../../src/server/lessons.ts). [Scans and handwriting](../architecture/reading.md#scans-and-handwriting) explains the approach. All of them are for a coordinator.
 
 ### readPage
 

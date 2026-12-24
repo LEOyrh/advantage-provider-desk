@@ -57,7 +57,7 @@ describe("reading a box", () => {
 describe("what is wrong with it", () => {
   it("says it about the box it is in", () => {
     expect(wrong("work", { ...JOB, place: "", toYear: "2018" })).toEqual(["place: Enter where you worked.", "to: The end date is before the start date."]);
-    expect(wrong("work", { add: "job" })).toEqual(["place: Enter where you worked.", "from: Choose the month and enter the year it started.", "to: Choose the month and enter the year it ended, or check that you still work there."]);
+    expect(wrong("work", { add: "job" })).toEqual(["place: Enter where you worked.", "from: Choose the month and enter the year it started.", "to: Choose the month and enter the year it ended, or check the box that says you still work there."]);
     expect(wrong("work", { ...JOB, toYear: "2027" })).toEqual(["to: The end date cannot be in the future. If you still work there, check the box below."]);
     expect(wrong("work", { ...JOB, fromYear: "2027", still: "on" })).toEqual(["from: The start date cannot be in the future."]);
     expect(wrong("work", JOB)).toEqual([]);

@@ -19,14 +19,14 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm test` | Tests the rules, commands, accounts, database guards and these docs, against a real Postgres | 30 seconds |
 | `npm run typecheck` | Checks types | 10 seconds |
 | `npm run lint` | Checks style and common mistakes | 10 seconds |
-| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to fail. [Why](engineering/testing.md#testing-the-safeguards) | 20 minutes |
+| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to fail. [Why](engineering/testing.md#testing-the-safeguards) | most of an hour |
 | `npm run walk` | Tests the finished site in Chrome, at desktop and phone size. Needs `npm run build` first. [What it does](engineering/testing.md#browser-tests) | 3 minutes |
 | `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
 | `npm run record` | Has both AIs read the seven scans again, and scores them. Needs access to both AIs, described below. Costs about a cent | 1 minute |
 | `npm run lessons` | Reads two pages with and without a note from a person, and counts the correct values. Needs a Claude key. Costs about five cents | 1 minute |
 | `npm run vectors` | Converts the words of each scan into numbers again, to compare pages. Needs access to the second AI. Only needed after `npm run words` | A few seconds |
 | `npm run words` | Lists the words on each scan again, with Tesseract. Only needed after a scan has changed | 1 minute |
-| `npm run extract` | Runs the model on every sample document again. Needs the Claude command line tool, signed in | |
+| `npm run extract` | Runs the model again on the sample documents whose prompt has changed. Add `-- all` for every document. Needs the Claude command line tool, signed in | |
 | `npm run count` | Counts Oklahoma's Medicare providers again, from CMS. The [costs](version-2/costs.md) start from this count | 10 seconds |
 | `npm run files` | Prints every sample file and its result under the rules | 1 second |
 | `npm run migrate` | Brings a hosted database up to date. Needs `DATABASE_URL` | |
@@ -52,10 +52,10 @@ Vercel adds a few variables of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYM
 ```text
 src/domain       The rules. No AI, no database, no clock. Start with evaluate.ts
 src/extraction   What the AI is asked, how its answer is checked, what it said
-src/server       Everything a person can do, each in one transaction with its log line
+src/server       Everything a person can do, each in one transaction with its log entry
 src/sources      Simulated boards and federal lists, and the real NPI registry
 src/db, db       Loading and saving, and the tables with their guards
-src/seed         The made-up people and documents
+src/seed         The fictional people and documents
 src/app          Pages
 src/docs, docs   This documentation, and the pages it is made from
 ```

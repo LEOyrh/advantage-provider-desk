@@ -52,7 +52,7 @@ What the applicant confirms is still unverified. The source confirms it, and a p
 
 ## Recruiting
 
-[Recruiting is built](../product/recruiting.md), with one change from this plan. The list does not name the question someone stopped at, because that would reveal something about the answer.
+[Recruiting is built](../product/recruiting.md), with two changes from this plan. The list does not name the question someone stopped at, because that would reveal something about the answer. It also does not show whether a provider was approved.
 
 A plan that builds a network has staff who ask providers to join. They need three things, and none of them requires credentialing knowledge.
 

@@ -81,7 +81,7 @@ The last column names the safeguards that were removed to test the rule. `npm ru
 | Earlier problems stay visible | Practice | A suspension, an action or a name that no one has compared is on the new file from the start, even if it comes from a file two or three back | `leave a suspension behind when somebody applies again`, `leave a name behind that nobody has compared`, `look for what was wrong on the last file only` |
 | A yes that becomes a no is detected | Practice | The committee reads both answers, and only the committee can resolve it | `forget a yes from a form that ended with a no`, `forget a yes from the first signature on a review`, `show only the last form to whoever applies again` |
 | A report from the Data Bank is used for one review | 45 CFR 60.20 | It stays on its file, and the Data Bank is checked again. The database enforces this too | `take an answer of the Data Bank along to another review`, `take a report of the Data Bank along to another review, in the database` |
-| Someone who applies again answers and signs again | NCQA CR 3 | They answer every question, and enter the name, the password and the day | `keep the old answers when somebody applies again`, `apply again without being asked for the password` |
+| Someone who applies again answers and signs again | NCQA CR 3 | They answer every question again, and sign with their name and password | `keep the old answers when somebody applies again`, `apply again without being asked for the password` |
 | Leaving an excluded owner off the form does not remove them | Practice | They are checked until a person has seen proof of this sale. The database enforces this too | `take the word of an owner for a sale`, `take the proof of one sale for the sale of somebody else`, `take the proof of a first sale for the second, in the database`, `take an owner for gone on the word of the applicant, in the database` |
 
 ## Recruiting
@@ -120,7 +120,7 @@ The last column names the safeguards that were removed to test the rule. `npm ru
 | Emails contain no private details | Practice | They state only that something is new or needed | `say in an email what it is about` |
 | A decline comes from the plan, with reasons | 42 CFR 422.205(a), 36 O.S. 4405.1 | The applicant's notice states that there is a decision, but not what it is | `tell the applicant how it was decided before the plan does` |
 | An email is not lost, and a second attempt does not send a second copy | Practice | It is sent again under one key. After 20 hours a person is asked to call | `take a failed email for one that was sent`, `use a new key for every try`, `give up on an email without telling anyone` |
-| The record of who was notified cannot be disputed later | NCQA CR 8 | The text of a notice, and the time it was opened, cannot be changed | `change what someone was told`, `change when someone opened it` |
+| The record of who was notified cannot be changed later | NCQA CR 8 | The text of a notice, and the time it was opened, cannot be changed | `change what someone was told`, `change when someone opened it` |
 
 ## Who decides
 

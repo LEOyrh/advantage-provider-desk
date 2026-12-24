@@ -734,7 +734,7 @@ describe("on the pages", () => {
     expect(text).toContain("A medical group is not reviewed as a facility.");
     expect(text).toMatch(/Quinn Halloran , MD NPI 1990000342 Riverside Family Clinic since Oct 5, 2026 Has not applied/);
     expect(text).toMatch(/Marisol Vega , RN .* No separate review needed Works only under someone's direct supervision\./);
-    expect(text).toMatch(/Alice Fenwick , MD .*? Applying Cannot see members until a decision is made\./);
+    expect(text).toMatch(/Alice Fenwick , MD .*? Applying Cannot see members until they are approved\./);
     expect(text).toContain("Update the roster");
     ok(await update());
     expect(await page("nora", "profile", GROUP)).toContain("Peter Amadi, Okmulgee Community Clinic, Feb 5, 2024 to Dec 28, 2026. Left.");

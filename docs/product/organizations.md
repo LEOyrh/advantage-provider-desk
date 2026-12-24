@@ -24,7 +24,7 @@ Not everyone who works there needs a file. Medicare's manual [says who does](../
 | Only under someone's direct supervision | No. A physician cannot be listed this way |
 | Student, resident or fellow | No |
 
-**Being on the roster does not by itself allow a person to see members.** The page of each organization shows everyone with one status: in the network, applying, invited, never applied, declined, needs no review, not looked up yet, or on the exclusion list. While the hospital itself is not in the network, its staff may not see members there.
+**Being on the roster does not by itself allow a person to see members.** The page of each organization shows everyone with one status: in the network, applying, invited, never applied, declined, needs no review, not looked up yet, or on the exclusion list. While the hospital itself is not in the network, no one may see members there.
 
 A person also may not see members at a place in these three cases:
 

@@ -10,6 +10,7 @@ import { ROLE_DOES, ROLE_NAMES, due, fullName, plural, reasonOf, what } from "@/
 import { evaluate } from "@/domain/evaluate";
 import { waitsForPerson, workLeft, type Item } from "@/domain/overview";
 import { countInvited } from "@/server/invitations";
+import { LINE_STATE_HELP, STAGE_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -42,17 +43,17 @@ export default async function OverviewPage() {
       <p className="mt-2 max-w-[66ch] text-soft">This page shows every provider from invitation to monthly monitoring. Each box is one item in a file.</p>
 
       <ol data-guide="path" className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_2.3fr_1fr_1fr]">
-        <Stage name="Invited" count={invited.waiting}>
+        <Stage name="Invited" help={STAGE_HELP.invited} count={invited.waiting}>
           <p>{invited.waiting === 0 ? "There are no open invitations." : "These providers have a link but have not submitted the form yet."}</p>
           {invited.quiet > 0 && <p className="mt-2 font-semibold text-wait">{invited.quiet === 1 ? "One has" : `${invited.quiet} have`} had no activity for a week. A follow-up call is recommended.</p>}
         </Stage>
-        <Stage name="Being checked" count={checking.length}>
+        <Stage name="Being checked" help={STAGE_HELP.checking} count={checking.length}>
           <Files items={checking} empty="No open files." columns />
         </Stage>
-        <Stage name="Ready for a decision" count={ready.length}>
+        <Stage name="Ready for a decision" help={STAGE_HELP.ready} count={ready.length}>
           <Files items={ready} empty="No files are ready. A file moves here when all of its items are complete." />
         </Stage>
-        <Stage name="In the network" count={members.length}>
+        <Stage name="In the network" help={STAGE_HELP.network} count={members.length}>
           <p>
             {plural(members.length - organizations, "person", "people")} and {plural(organizations, "organization")}. Checked every month.
           </p>
@@ -65,7 +66,7 @@ export default async function OverviewPage() {
       <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-soft">
         {(
           [
-            ["done", "done"],
+            ["done", "complete"],
             ["check", "not complete"],
             ["settle", "has an open issue"],
           ] as const
@@ -86,9 +87,11 @@ export default async function OverviewPage() {
               {work.map(({ state, name, lines, files }) => (
                 <div key={state} className="border-b border-line py-2.5">
                   <div className="flex items-baseline justify-between gap-4">
-                    <dt className="font-semibold">{name}</dt>
+                    <dt data-help={LINE_STATE_HELP[state]} className="font-semibold">
+                      {name}
+                    </dt>
                     <dd className="text-soft">
-                      {plural(lines, "line")} in {plural(files, "file")}
+                      {plural(lines, "item")} in {plural(files, "file")}
                     </dd>
                   </div>
                   <dd aria-hidden className="mt-1.5 flex flex-wrap gap-[3px]">
@@ -143,10 +146,10 @@ export default async function OverviewPage() {
 /** "Dr. Brandt" from "Dr. Helen Brandt", and "Nora" from "Nora Pell". */
 const firstName = (name: string) => (name.startsWith("Dr. ") ? `Dr. ${name.split(" ").at(-1)}` : name.split(" ")[0]);
 
-function Stage({ name, count, children }: { name: string; count: number; children: ReactNode }) {
+function Stage({ name, help, count, children }: { name: string; help: string; count: number; children: ReactNode }) {
   return (
     <li className="sheet border-t-4 border-t-ink p-4">
-      <h2 className="flex items-baseline justify-between gap-3 text-lg">
+      <h2 data-help={help} className="flex items-baseline justify-between gap-3 text-lg">
         {name} <span>{count}</span>
       </h2>
       <div className="mt-3">{children}</div>
@@ -171,11 +174,11 @@ function Files({ items, empty, columns }: { items: Item[]; empty: string; column
             <Ticks state={state} />
           </div>
           <p className="text-sm">
-            {state.progress.done} of {state.progress.total} done
+            {state.progress.done} of {state.progress.total} complete
             {state.clock && (
               <>
                 {", "}
-                <span title={`${state.clock.label} by ${longDate(state.clock.dueOn)}`} className={state.clock.daysLeft < 0 ? "font-bold text-flag" : state.clock.daysLeft <= 3 ? "font-bold text-wait" : ""}>
+                <span data-help={`${state.clock.label} by ${longDate(state.clock.dueOn)}`} className={state.clock.daysLeft < 0 ? "font-bold text-flag" : state.clock.daysLeft <= 3 ? "font-bold text-wait" : ""}>
                   {due(state.clock).toLowerCase()}
                 </span>
               </>

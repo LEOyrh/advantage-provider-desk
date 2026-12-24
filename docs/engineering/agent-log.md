@@ -74,7 +74,7 @@ It also broke 18 safeguards that were not on the script's list. The tests did no
 
 **The change.** The agent proposed a fix for yes and no, which was to take the first answer after the question. The same problem existed for dates and amounts, where the day a license was issued could be accepted as the day it ends. So we made the rule wider. A value counts only directly after the words that introduce it, with no other value behind it. The AI's readings go through the same rule.
 
-**How it was checked.** A test with one example would have covered only that example. The new test takes all 50 sample documents and tries every run of lines as a quote, for every date, amount, state, yes and no on the page. The true value has to be accepted, and every other value has to be refused. Nine older tests failed at first. Seven of those had changed a value and left the quote as it was, which the new rule refuses, so their quotes were corrected.
+**How it was checked.** A test with one example would have covered only that example. The new test takes every sample document and tries every run of lines as a quote, for every date, amount, state, yes and no on the page. The true value has to be accepted, and every other value has to be refused. Nine older tests failed at first. Seven of those had changed a value and left the quote as it was, which the new rule refuses, so their quotes were corrected.
 
 ## 5. A fix stopped later emails
 
@@ -114,7 +114,7 @@ Then an agent that had not written the code was given nine claims from the page 
 
 An agent that had not written the code was asked to break it. It confirmed a match and moved the clock 31 days ahead. A check of the list is good for 30 days, so the app set the old result aside and asked for a new one. The confirmed match was dropped with it. After the next change in that workspace, the claims system would have been told to pay the doctor again.
 
-**Cause.** The claims system was sent what the file shows today. That is right for a decision, because a doctor may not be approved on old proof. It is wrong for a payment stop. Old proof means the list has to be checked again, and payment has to stay stopped until then.
+**Cause.** The claims system was sent what the file shows today. That is right for a decision, because a doctor may not be approved on old proof. It is wrong for a payment stop. Old proof means the list has to be checked again. It is not a reason to resume payment.
 
 **What else it found.** There were twenty problems, and most had the same cause. A suspension ended as soon as the board reported "active" again, and the claims system would have paid for the months in between. A suspended license counted at the doctor's clinic, but not at the hospital that relies on the same license. A match that was confirmed on the file of a medical group did not count on the doctor's own file, so the medical director could approve them.
 
@@ -165,7 +165,7 @@ The reviewer also found that one of our tests was wrong. It expected that a name
 
 The name had not been compared yet. Since the first review, a match *confirmed* on the file of a group had also counted on the doctor's own file. A match that was still waiting for a comparison did not. Now the name is on both files, and it can be resolved on either one. A third calculation covers every order of these events, with 19,600 histories.
 
-The smaller findings were about days again. One was in one of our tests. It combined one person's comparison with an older one by someone else, made before the board had responded, and treated them as two people who agree. The app did the same. The test now goes through the comparisons one after the other, as a person would.
+The smaller findings were about days again. One was in one of our tests. It combined one person's manual check with an older one by someone else, made before the board had responded, and treated them as two people who agree. The app did the same. The test now goes through the manual checks one after the other, as a person would.
 
 **Sixth review.** The sixth reviewer got only the fixes from the fifth review and rejected them. All 1,541 tests passed. A doctor was confirmed on the file of a group, came off the exclusion list, and the committee took her back. A month later the app held her bills again, because the group's file still had the old name. The page asked who that was. The correct answer, that it was her, would have blocked her. Only a false answer would have released her.
 

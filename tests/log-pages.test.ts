@@ -265,7 +265,7 @@ describe("the alerts", () => {
     const html = await page("alerts");
     expect(html).toContain("This page is a mock-up.");
     expect(html.indexOf("This page is a mock-up.")).toBeLessThan(html.indexOf("Open"));
-    expect(html).toContain("The alerts below are examples, and automatic monitoring is not built yet. Anything you enter here is not saved.");
+    expect(html).toContain("The alerts below are examples, and automatic alerts are not built yet. Anything you enter here is not saved.");
     expect(html).toContain("Ten wrong passwords on one account in 15 minutes");
     expect(html.split(">Example</p>")).toHaveLength(html.split("<h3>").length); // on each of them, for whoever sees only one
   });

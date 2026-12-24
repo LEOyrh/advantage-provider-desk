@@ -83,7 +83,7 @@ export default async function Apply() {
           {!account && (
             <ol className="mt-4 list-decimal space-y-1 pl-6">
               <li>Create an account, so your answers are saved and only you can sign.</li>
-              <li>Complete the short sections. A clinician has {PERSON_STEPS.length} sections and an organization has {ORGANIZATION_STEPS.length}.</li>
+              <li>Complete the short parts. A clinician has {PERSON_STEPS.length} and an organization has {ORGANIZATION_STEPS.length}.</li>
               <li>Review and sign. The plan’s staff then review your application.</li>
             </ol>
           )}
@@ -138,7 +138,7 @@ export default async function Apply() {
             ) : (
               <div className="mt-3">
                 <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
-                <p className="mt-2">This guest account needs no email or password. It closes after a day, or after {RULES.idleMinutes} minutes.</p>
+                <p className="mt-2">This guest account needs no email or password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.</p>
               </div>
             )}
           </div>

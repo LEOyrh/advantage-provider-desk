@@ -429,7 +429,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   }
 
   if (isOld && !confirmed) {
-    add("out_of_date", `${requirement.title}: a new check is needed`, `An earlier match on this list ended on ${longDate(over)}. This result is from ${longDate(check!.checkedOn)}, which is before that date. Check the list again.`);
+    add("out_of_date", `${requirement.title}: a new check is needed`, `An earlier match on this list ended on ${longDate(over)}. This result is from ${longDate(check!.checkedOn)}, so it does not cover the time after that date. Check the list again.`);
   }
 
   const toFinding = ({ about, ownId, ...p }: (typeof problems)[number], i: number): Finding => {
@@ -748,7 +748,7 @@ function checkDocument({ file, requirement, documents, value, readings, location
       const { subject } = file.record;
       const signed = value("attestation_date")!;
       if (signed > today) {
-        add("missing", `${requirement.title}: the signature date is in the future`, `It is dated ${longDate(signed)}. Request a new copy with the correct date.`);
+        add("missing", `${requirement.title}: the signature date is in the future`, `It is dated ${longDate(signed)}. Request a newly signed form with the correct date.`);
       } else if (daysBetween(signed, today) > requirement.maxAgeDays!) {
         add("out_of_date", `${requirement.title} needs a new signature`, `Signed ${longDate(signed)}, more than ${requirement.maxAgeDays} days ago.`);
       }
@@ -845,7 +845,7 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
   const source = SOURCE_NAMES[check.source];
   const next = requirement.shape === "credential" ? "Check again, or verify it manually and record the method." : "Check again.";
   if (check.outcome === "down" || !check.answer) {
-    add("source_down", `${source} did not respond`, `We checked on ${longDate(check.checkedOn)}. This item stays open until the source responds. ${next}`);
+    add("source_down", `${source} did not respond`, `We checked on ${longDate(check.checkedOn)}. This item stays open because the source did not respond. ${next}`);
     return;
   }
   const age = daysBetween(check.checkedOn, today);
@@ -962,7 +962,7 @@ function compareDisclosure(file: CaseFile, shown: boolean, source: string, add: 
   if (file.record.reason === "recredentialing" && !file.documents.some((doc) => doc.kind === "application")) return;
   const told = last(onForm(file, "discipline_disclosed"));
   const saidYes = told?.value.toLowerCase() === "yes";
-  if (shown && !saidYes) add("not_disclosed", "Undisclosed discipline", `The application says: "${told?.quote ?? "nothing"}" The ${source} shows a record of discipline.`);
+  if (shown && !saidYes) add("not_disclosed", "Discipline not reported on the application", `The application says: "${told?.quote ?? "nothing"}" The ${source} shows a record of discipline.`);
   if (!shown && saidYes) add("disclosed", "Reported discipline not found", `The application says: "${told.quote}" The ${source} has no record of it. Ask the applicant what happened and where.`);
 }
 

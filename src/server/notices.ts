@@ -33,7 +33,7 @@ async function endRequests(tx: Db, ws: string, file: CaseFile, state: Evaluation
 /** The person who invited someone hears that it worked, and later that it was decided. Never how, and only the day. */
 export async function tellInviter(tx: Db, { ws, id }: { ws: string; id: string }, what: "sent" | "decided"): Promise<void> {
   const [found] = await tx.query<{ name: string; invitedBy: string }>(`select name, invited_by as "invitedBy" from credentialing.invitation where workspace_id = $1 and id = $2`, [ws, id]);
-  const says = what === "sent" ? `${found.name} sent the application you invited them to.` : `There is a decision on ${found.name}, who you invited.`;
+  const says = what === "sent" ? `${found.name} sent the application you invited them to.` : `There is a decision on ${found.name}, whom you invited.`;
   await tell(tx, ws, [{ to: found.invitedBy, kind: "invited", caseId: null, about: `${id} ${what}`, says }], new Date(`${dayIn(await deskClock(tx, ws))}T18:00:00Z`)); // noon in Oklahoma, whenever it was
 }
 

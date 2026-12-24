@@ -4,9 +4,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { actAs, openDemo, openNotice, readNotices, startOver } from "@/app/actions";
-import { ROLE_NAMES } from "@/domain/describe";
+import { ROLE_DOES, ROLE_NAMES } from "@/domain/describe";
 import type { Person, Role } from "@/domain/types";
 import { StartGuide } from "@/guide/guide";
+import { BUTTON_HELP, PAGE_HELP } from "@/guide/texts";
 import type { Told } from "@/server/notices";
 import { MarkAsRead, NoticeList } from "./notices";
 
@@ -53,7 +54,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
           {!owned && <StartGuide className="btn btn-quiet px-3 py-1.5 font-normal" />}
           {/* A new key closes it: after a notice is opened, on another page, or for another person. One of the two is open at a time. */}
           <details key={`${person.id} ${path} ${unread[person.id] ?? 0}`} name="bar">
-            <summary className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
+            <summary data-help={BUTTON_HELP.notices} className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
               Notices
               <Count of={unread[person.id]} />
             </summary>
@@ -66,7 +67,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
             </section>
           </details>
           <details key={person.id} name="bar" className="relative">
-            <summary className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
+            <summary data-help={BUTTON_HELP.person} className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
               Viewing as <strong>{person.name}</strong>
               <span aria-hidden className="ml-2 inline-block h-1.5 w-1.5 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-ink" />
             </summary>
@@ -78,6 +79,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
                     key={p.id}
                     name="person"
                     value={p.id}
+                    data-help={ROLE_DOES[p.role]}
                     aria-current={p.id === person.id ? "true" : undefined}
                     className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${p.id === person.id ? "bg-ground" : ""}`}
                   >
@@ -90,7 +92,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
                 ))}
               </form>
               <form action={owned ? openDemo : startOver} className="mt-2 border-t border-line pt-2">
-                <button className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Reset the demo"}</button>
+                <button data-help={owned ? undefined : BUTTON_HELP.reset} className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Reset the demo"}</button>
               </form>
               {owned && (
                 <Link href="/apply" className="block rounded px-3 py-2 text-ink no-underline hover:bg-ground">
@@ -105,7 +107,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
             {pagesFor(person.role).map(([href, name]) => {
               const here = path.startsWith(href) || (href === "/queue" && path.startsWith("/cases"));
               return (
-                <Link key={href} href={href} aria-current={here ? "page" : undefined} className={`py-1 text-ink ${here ? "font-bold underline decoration-2" : "no-underline hover:underline"}`}>
+                <Link key={href} href={href} data-help={PAGE_HELP[href]} aria-current={here ? "page" : undefined} className={`py-1 text-ink ${here ? "font-bold underline decoration-2" : "no-underline hover:underline"}`}>
                   {name}
                 </Link>
               );

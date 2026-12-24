@@ -9,6 +9,7 @@ import { ROLE_NAMES } from "@/domain/describe";
 import type { Person } from "@/domain/types";
 import { goTo, isNew, usePlace } from "./place";
 import { STOPS } from "./stops";
+import { BUTTON_HELP } from "./texts";
 import "driver.js/dist/driver.css";
 import "./guide.css";
 
@@ -111,6 +112,7 @@ export function StartGuide({ className }: { className: string }) {
     <button
       type="button"
       disabled={moving}
+      data-help={BUTTON_HELP.tour}
       className={className}
       onClick={() => {
         goTo({ stop: 1, open: true });

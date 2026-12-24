@@ -34,7 +34,7 @@ The parts above the database add evidence, and the parts below it read evidence.
 | Policy | What the plan requires, with the regulation behind each rule | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Confirms that the value is in the document | [ground.ts](../../src/domain/ground.ts) |
 | Sources | One function that checks outside sources. They are simulated here, apart from [the NPI registry](../../src/sources/registry.ts) | [sources](../../src/sources/index.ts) |
-| Directory and claims | Updates that follow from a decision. Each one is resent until there is a receipt | [feed.ts](../../src/domain/feed.ts), [explained](feed.md) |
+| Directory and claims | Updates that follow from a decision. The latest one is resent until there is a receipt | [feed.ts](../../src/domain/feed.ts), [explained](feed.md) |
 | Database | Stores evidence, and refuses changes that break a rule | [001_init.sql](../../db/migrations/001_init.sql) |
 
 ## Four properties the design protects

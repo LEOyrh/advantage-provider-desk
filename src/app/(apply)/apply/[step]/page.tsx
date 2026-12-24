@@ -174,7 +174,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
     }
     case "officer":
       return {
-        title: "Who signs for it?",
+        title: "Who will sign for the organization?",
         help: <p>This has to be you, and you must be authorized to sign contracts for {a.orgName || "the organization"}. You will sign with this name at the end.</p>,
         body: (
           <StepForm

@@ -125,7 +125,7 @@ describe("a change on a file", () => {
     const news = await told(async () => ok(await decide("brandt", "fenwick", approval)));
     // Alice Fenwick has no person of her own on the sample desk, so nobody hears it as the applicant.
     expect(news.map(({ to, says }) => [to, says])).toEqual([
-      ["tessa", "There is a decision on Alice Fenwick, who you invited."],
+      ["tessa", "There is a decision on Alice Fenwick, whom you invited."],
       ["nora", "Dr. Helen Brandt approved Alice Fenwick."],
     ]);
   });
@@ -176,7 +176,7 @@ describe("reminders", () => {
   it("are on the sample desk from the start", async () => {
     const news = (await rows()).filter((n) => ["source_down", "deadline"].includes(n.kind));
     expect(news.map(({ to, says }) => [to, says])).toEqual([
-      ["ike", "Owen Tillery: no response for Dec 16, 2026. Source: Oklahoma Board of Osteopathic Examiners. Check again, or verify it manually."],
+      ["ike", "Owen Tillery: no response on Dec 16, 2026. Source: Oklahoma Board of Osteopathic Examiners. Check again, or verify it manually."],
       ["nora", "Joel Marsh: notify the applicant of missing items by Dec 31, 2026."],
       ["nora", "Samuel Arden: notify the applicant of missing items by Dec 28, 2026."],
     ].sort((a, b) => news.findIndex((n) => n.says === a[1]) - news.findIndex((n) => n.says === b[1])));

@@ -33,7 +33,7 @@ export default async function ProblemsPage() {
 
       <section data-guide="problems" className="mt-8">
         <h2>Assigned to you</h2>
-        {mine.length === 0 ? <p className="mt-2 text-soft">There are no open issues.</p> : <Open items={mine} name={name} you={person.id} />}
+        {mine.length === 0 ? <p className="mt-2 text-soft">You have no open issues.</p> : <Open items={mine} name={name} you={person.id} />}
       </section>
       {others.length > 0 && (
         <section className="mt-10">

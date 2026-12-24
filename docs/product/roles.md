@@ -47,6 +47,14 @@ Applicants see what is needed from them, what they sent, and the decision. NCQA 
 
 Recruiters have an interest in seeing their providers approved, so they do not take part in credentialing decisions and cannot open files. They can see how far a provider has got in the application, but not the answers. See [how this works](recruiting.md#what-you-do-not-see).
 
+## The guided tour
+
+The demo opens on **Overview**, which shows where every provider stands, what is left to do and which person does it. A short tour starts there. It goes through 15 stops as seven people in different roles, points at one part of a page at a time, and does not change any data. You can skip it, close it and continue later, or start it again with **Take the tour** at the top. It works on the sample files only.
+
+Explanations also appear when you rest the pointer on a menu item, a column heading, a mark or a trade term such as NPI. On a phone you can tap the word. The [glossary](../reference/glossary.md) lists all of these terms.
+
+[driver.js](https://driverjs.com) greys out the page and places the text box. Two other well-known libraries for tours, Shepherd and Intro.js, use the AGPL license, which does not fit the [license of this work](../reference/license.md).
+
 ## In the demo
 
 The sample files need no sign-in. The menu at the top right lets you act as any of ten people, which is a quicker way to show the roles than ten passwords. With [an account](../architecture/accounts.md) you can [apply](applying.md), and then act as the plan's staff on your own file. Every permission above already gets the current person from [one source file](../../src/server/session.ts), so the rules will not change when sign-in replaces the menu.

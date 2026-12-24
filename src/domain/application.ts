@@ -235,7 +235,7 @@ export function jobProblems(job: Job, today: string): { part: Box; text: string 
   const to = !ended
     ? null
     : !isMonth(job.to)
-      ? "Choose the month and enter the year it ended, or check that you still work there."
+      ? "Choose the month and enter the year it ended, or check the box that says you still work there."
       : job.to > month
         ? "The end date cannot be in the future. If you still work there, check the box below."
         : isMonth(job.from) && job.to < job.from
@@ -375,13 +375,13 @@ export interface Statement {
 }
 export const STATEMENT: Statement = {
   version: "2026-12-23",
-  says: "I attest that the information in this application is correct and complete to the best of my knowledge. I understand that leaving out information or giving false information can be a reason to decline it. The plan may contact licensing boards, schools, insurers and other sources to verify this information.",
-  agrees: "I agree to sign this application electronically. My typed name is my signature.",
+  says: "I attest that the information in this application is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to decline it. The plan may contact licensing boards, schools, insurers and other sources to verify this information.",
+  agrees: "I agree to sign this form electronically. My typed name is my signature.",
 };
 /** For someone who signs for an organization. */
 export const ORGANIZATION_STATEMENT: Statement = {
   version: "organization-2026-12-23.2",
-  says: "I am authorized to sign for this organization. I attest that the information in this application is correct and complete to the best of my knowledge. I understand that leaving out information or giving false information can be a reason to decline it. The plan may contact licensing agencies, Medicare, accreditors, insurers and other sources to verify this information, and may check everyone I named against the federal exclusion list.",
+  says: "I am authorized to sign for this organization. I attest that the information in this application is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to decline it. The plan may contact licensing agencies, Medicare, accreditors, insurers and other sources to verify this information, and may check everyone I named against the federal exclusion list.",
   agrees: STATEMENT.agrees,
 };
 export const statementFor = ({ applicant }: Who): Statement => (applicant === "organization" ? ORGANIZATION_STATEMENT : STATEMENT);

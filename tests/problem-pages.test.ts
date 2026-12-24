@@ -78,7 +78,7 @@ const phoned = { ...line, name: "Owen Tillery", number: "DO-DEMO-5512", status: 
 const waysOut = (html: string) => part(html, 'id="ways-out"', "</section>");
 
 it("says who decides about a file, and why", async () => {
-  expect(words(await file("nora"))).toContain("Medical director can approve So far, this file does not need a committee decision. ");
+  expect(words(await file("nora"))).toContain("Medical director decision So far, this file does not need a committee decision. ");
   expect(words(await page("nora", "case", { id: "kessler" }))).toMatch(/Committee decision needed \S/);
 });
 

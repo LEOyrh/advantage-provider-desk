@@ -109,7 +109,7 @@ function standingOf({ held, known, needsReview, answer, invitedOn, how }: About)
   if (held?.confirmed) return { standing: "held", says: "Excluded from federal health programs", more: "Cannot see members, and cannot work there." };
   if (held) return { standing: "held", says: "Their name is on the exclusion list", more: "Cannot see members until the Social Security number has been compared." };
   if (known?.since) return { standing: "in_network", says: `In network since ${longDate(known.since)}`, more: "" };
-  if (known?.openCase) return { standing: "applying", says: "Applying", more: "Cannot see members until a decision is made." };
+  if (known?.openCase) return { standing: "applying", says: "Applying", more: "Cannot see members until they are approved." };
   // Somebody the plan turned down stays out, whatever the list says they do there now.
   if (known?.outSince) return { standing: "out", says: `Not in the network since ${longDate(known.outSince)}`, more: "Cannot see members. Notify the organization." };
   if (needsReview && invitedOn) return { standing: "invited", says: `Invited on ${longDate(invitedOn)}`, more: "Cannot see members yet." };

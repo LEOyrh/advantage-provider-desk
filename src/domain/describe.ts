@@ -18,7 +18,7 @@ export const ROLE_NAMES: Record<Role, string> = {
 /** What each of them does here, in a sentence or two. */
 export const ROLE_DOES: Record<Role, string> = {
   coordinator: "Prepares the file by reviewing documents, checking sources and resolving issues. Cannot approve or decline.",
-  medical_director: "Approves files that have no open issues. Cannot approve a file they worked on.",
+  medical_director: "Approves files that do not need a committee decision. Cannot approve a file they worked on.",
   committee_chair: "Records the committee's decision on all other files. Only the committee can decline a provider.",
   compliance: "Runs monthly monitoring and reviews the activity log. Can view every file but cannot approve or decline.",
   recruiter: "Finds and invites providers. Can see each provider's progress but cannot open their file.",

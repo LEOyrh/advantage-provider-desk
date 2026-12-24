@@ -123,7 +123,7 @@ Your file says what is missing, and you can send it before anyone asks. The site
 | | |
 |---|---|
 | **A good copy** | The simulated board has the same number and the same dates, so it passes |
-| **One with a mistake** | The plan has to find the mistake. The page tells you what it is, but does not tell the plan's staff |
+| **One with an error** | The plan has to find the mistake. The page tells you what it is, but does not tell the plan's staff |
 
 | Mistake | On | How it is found |
 |---|---|---|
@@ -159,7 +159,7 @@ After a decline, or after your place in the network has ended, the file has a fo
 
 **Applying again is not an appeal.** The right to appeal remains, with its own deadlines.
 
-Each application can be followed by one new application, always based on the newest one, because an older form does not include later changes. The app does not open a new application while you are in the network, or while another file about you is open. In this demo a provider can apply at most five times. There is no waiting time. Some plans have one, and this plan would have to decide. Someone who was on the exclusion list can apply on any day, but cannot be approved until they have been removed from the list. If they are approved, they are paid [from that day on](../architecture/feed.md#effects-of-each-event), and not for the days in between.
+Each application can be followed by one new application, always based on the newest one, because an older form does not include later changes. The app does not open a new application while you are in the network, or while another file about you is open. In this demo a provider can apply at most five times. There is no waiting time. Some plans have one, and this plan would have to state its own. Someone who was on the exclusion list can apply on any day, but cannot be approved until they have been removed from the list. If they are approved, they are paid [from that day on](../architecture/feed.md#effects-of-each-event), and not for the days in between.
 
 ## After that
 

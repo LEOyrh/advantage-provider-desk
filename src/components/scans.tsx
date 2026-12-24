@@ -326,7 +326,7 @@ function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, o
 
       {page?.next === "second" && !busy && mayRead && (
         <button type="button" className="btn mt-4" onClick={onSecond}>
-          Ask a second AI
+          Read with a second AI
         </button>
       )}
 
@@ -415,7 +415,7 @@ const Told = ({ by, did }: { by: Heard; did: string }) => (
     </span>
     {by.notes.length > 0 && (
       <span className="mt-1 block text-pen">
-        It had {by.notes.length === 1 ? "a note" : `${by.notes.length} notes`} from people: {by.notes.map(({ id, note }) => <q key={id} className="mr-1">{note}</q>)}
+        It had {by.notes.length === 1 ? "a note" : `${by.notes.length} notes`} from staff: {by.notes.map(({ id, note }) => <q key={id} className="mr-1">{note}</q>)}
       </span>
     )}
   </>
@@ -463,7 +463,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
         {name}
         <strong>{pretty(first!.value)}</strong>
         <span className="block text-sm text-soft">
-          Value on the page <q className="quoted">{`${first!.label} ${first!.quote}`.trim()}</q>
+          Text on the page <q className="quoted">{`${first!.label} ${first!.quote}`.trim()}</q>
         </span>
       </>
     );
@@ -489,12 +489,12 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
         <>
           {first && (
             <span className="block">
-              <strong>{pretty(first.value)}</strong> says {page.first.name}.
+              <strong>{pretty(first.value)}</strong> according to {page.first.name}.
             </span>
           )}
           {second && (
             <span className="block">
-              <strong>{pretty(second.value)}</strong> says {page.second.name}.
+              <strong>{pretty(second.value)}</strong> according to {page.second.name}.
             </span>
           )}
           <span className="block text-sm text-flag">{standing === "differ" ? "The two AI models have different values." : `${first ? page.second.name : page.first.name} did not find it.`}</span>

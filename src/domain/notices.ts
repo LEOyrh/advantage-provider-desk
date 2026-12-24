@@ -121,7 +121,7 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
 
   for (const { check, findings } of state.lines)
     if (check && check.checkedOn < today && findings.some((f) => f.kind === "source_down"))
-      tell([assignedTo], "source_down", `${check.source} ${check.checkedOn}`, `${subject.name}: no response for ${longDate(check.checkedOn)}. Source: ${SOURCE_NAMES[check.source]}. Check again, or verify it manually.`);
+      tell([assignedTo], "source_down", `${check.source} ${check.checkedOn}`, `${subject.name}: no response on ${longDate(check.checkedOn)}. Source: ${SOURCE_NAMES[check.source]}. Check again, or verify it manually.`);
 
   const { clock } = state;
   if (clock && clock.daysLeft <= SOON) {

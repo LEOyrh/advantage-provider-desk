@@ -32,7 +32,7 @@ export const NOT_THEIRS = {
 export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: Set<string>): string | null {
   if (evaluation.decision) return "A decision has already been made on this file.";
   if (person.role !== "medical_director" && person.role !== "committee_chair") {
-    return "Only the medical director or the committee chair can approve or decline a file.";
+    return "Only the medical director or the committee chair can make this decision.";
   }
   if (workedOn.has(person.id)) return NOT_THEIRS.worked;
   if (evaluation.lines.some((line) => line.escalation)) return "A question to a colleague is still open. It has to be answered or withdrawn first.";
@@ -62,7 +62,7 @@ export function refuseDecision(evaluation: Evaluation, input: DecisionInput, per
   const blocked = cannotDecide(evaluation, person, workedOn);
   if (blocked) return blocked;
   if (evaluation.unfinished && (input.outcome !== "declined" || input.grounds !== "unfinished")) return "The file is incomplete. The only decision available now is that recredentialing was not completed in time.";
-  if (input.grounds === "unfinished" && !evaluation.unfinished) return "This reason does not apply, because nothing we requested is overdue.";
+  if (input.grounds === "unfinished" && !evaluation.unfinished) return "This reason applies only when recredentialing is past due and the provider did not send something we requested in time.";
   if (input.reason.trim().length < 15) return "Write the reason in a full sentence. It is kept for audits.";
 
   // Only the committee declines, and the reason has to stand up.

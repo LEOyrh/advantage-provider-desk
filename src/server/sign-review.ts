@@ -53,7 +53,7 @@ export const typedOn = (body: string, documentId: string, reader: string, said: 
 export const signReview = (ctx: Context, caseId: string, input: SigningReview, account: { account: Account; addressMark: string | null } | null = null): Promise<Result> =>
   onFile(ctx, "sign a recredentialing form", caseId, ["applicant"], async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
-    must(waitsForSignature(file, state), "This form is not ready to sign.");
+    must(waitsForSignature(file, state), "There is nothing to sign right now.");
     const { subject } = file.record;
     const organization = subject.kind === "organization";
     const { known, before } = await startOf(tx, ws, file);

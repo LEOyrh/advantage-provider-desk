@@ -41,7 +41,7 @@ An item is not complete until all three steps are done, and a file with an incom
 
 ## What is real
 
-- **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, including its mistakes. They were recorded from Claude Haiku 5.5 for the sample files. They are live from two AI models on the page for reading scans, and live on a file of your own. The database guards on who may decide and what may change.
+- **Real:** the federal and Oklahoma rules, each with a citation, and the database rules on who may decide and what may change. The AI's readings are real too, including its mistakes. They were recorded from Claude Haiku 5.5 for the sample files. They are live on the **Read a scan** page, which uses two AI models, and on a file of your own.
 - **Fictional:** every person, clinic and document, apart from [two old documents](architecture/reading.md#the-pages) from public collections. The NPI numbers fail the official check digit, so they cannot belong to anyone.
 - **Simulated:** the claims system, and the results from boards and federal lists. Each one is behind a single function that a real connection would replace. The NPI registry is the exception. When an applicant enters a number that can belong to a real person, [the app checks the real registry](product/applying.md#npi-registry-lookup).
 

@@ -1,13 +1,13 @@
 # Handling failures
 
-When a check fails, the file stops and cannot move forward until the issue is resolved. The page then shows the steps to resolve it.
+A failed check stops the file and never moves it forward. The page then shows the steps to resolve it.
 
 ## Resolving a failed item
 
 A failed item lists every way to resolve it, in the order to try them. The recommended next step is marked, and its form is shown there. The **Issues** page, in the top menu, lists all issues: those waiting for you, those waiting for someone else, and those already resolved.
 
 ```mermaid
-%% The system checks a source twice. If the source does not respond, one person verifies the item manually, and a second person does the same without seeing the first result. If the two results match, the item passes. If they differ, one of the two checks again. A colleague can be asked for help at any point. If the source responds later, its result replaces both manual checks.
+%% A coordinator checks a source twice. If the source does not respond, one person verifies the item manually, and a second person does the same without seeing the first result. If the two results match, the item passes. If they differ, one of the two checks again. A colleague can be asked for help at any point. If the source responds later, its result replaces both manual checks.
 flowchart TD
   A[Check the source] --> B{Did it respond?}
   B -- yes --> P[The rules evaluate the result,<br/>and a person reviews it]

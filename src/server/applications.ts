@@ -323,7 +323,7 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   if (registry?.npi === npi) {
     const check = { id: randomUUID(), requirementId: organization ? "facility_identity" : "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
     await insert(tx, "source_check", [rows.checkRow(ws, key, check)]);
-    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "No answer." : "It answered."}`, detail: { check: check.id } });
+    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "It did not respond." : "It returned a result."}`, detail: { check: check.id } });
   }
   await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
   await tellNews(tx, ws, key, null, now);

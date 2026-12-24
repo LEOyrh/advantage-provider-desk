@@ -27,9 +27,9 @@ export default async function Check() {
         <div className="border-t-2 border-ink pt-6">
           {open ? (
             <>
-              <p className="mb-4">These answers are still missing: {STEPS.find((s) => s.id === open)!.title}.</p>
+              <p className="mb-4">This part is not complete: {STEPS.find((s) => s.id === open)!.title}.</p>
               <Link href={`/apply/${open}`} className="btn inline-block px-6 py-2.5 text-lg text-white no-underline">
-                Answer it
+                Complete this part
               </Link>
             </>
           ) : (

@@ -269,7 +269,7 @@ describe("when an AI cannot be asked", () => {
     ok(await scans.readPage(nora(), "fax", { readers }));
     quiet.mockRestore();
     expect((await page("fax")).first).toMatchObject({ how: "recorded", name: "Claude Haiku 5.5", from: "Anthropic" });
-    expect((await log())[0]).toMatch(/\(a recorded answer\)/);
+    expect((await log())[0]).toMatch(/\(a recorded result\)/);
   });
   it("says live only for an answer that is", async () => {
     ok(await scans.readPage(nora(), "fax", { readers: live("fax") }));
@@ -367,11 +367,11 @@ describe("who may, and what stays", () => {
     ok(await fileIt("photo"));
     const [file, absent, said, second, first] = await loadAudit(db, ws);
     expect([file.summary, absent.summary, said.summary, second.summary, first.summary]).toEqual([
-      'Added the page "Drug registration, photographed on a desk" to the file. The AI read 0 values, and a person read 1. The 1 could not be read.',
+      'Added the page "Drug registration, photographed on a desk" to the file. The AI read 0 values, and a person read 1. One value could not be read.',
       'Reviewed "Drug registration, photographed on a desk" and could not find or read the expiry date.',
       'Reviewed "Drug registration, photographed on a desk": the registration number is OBN-DEMO-0029.',
-      'Had a second AI read 2 values on "Drug registration, photographed on a desk" (a recorded answer). The two agree on 2.',
-      'Had the AI read the page "Drug registration, photographed on a desk" (a recorded answer). It copied 2 values. The text reader found 0 of them on the page.',
+      'Had a second AI read 2 values on "Drug registration, photographed on a desk" (a recorded result). The two agree on 2.',
+      'Had the AI read the page "Drug registration, photographed on a desk" (a recorded result). It copied 2 values. The text recognition tool found 0 of them on the page.',
     ]);
   });
   it("lets nobody change an answer, or give the same one twice", async () => {

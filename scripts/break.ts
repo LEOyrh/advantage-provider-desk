@@ -127,7 +127,7 @@ const BREAKS: Break[] = [
     ["change an answer about a scan that is in the file", 'must(!state.filed, IN_THE_FILE);', ""],
     ["file a value from a scan that a person could not find", "if (v.person?.value === null) return [];", 'if (v.person?.value === null) return [{ id: `${document.id}/${v.field}`, documentId: document.id, field: v.field, grounded: true, value: v.first?.value ?? "", quote: "", readBy: "ai", reader }];'],
     ["say that the AI read what a person read off a scan", 'readBy: "person", reader: v.person!.id', 'readBy: "ai", reader: v.person!.id'],
-    ["let a person overrule the text reader on a scan", 'must(value.standing !== "seen", "The text reader already found this one on the page.");', ""],
+    ["let a person overrule the text reader on a scan", 'must(value.standing !== "seen", "The text recognition tool already found this one on the page.");', ""],
     ["take a Social Security number off a scan", "const written = noSsn(verdict.written);", "const written = verdict.written;"],
     ["let any role have a scan read", 'onDesk(ctx, "have a page read", COORDINATOR,', 'onDesk(ctx, "have a page read", ["coordinator", "compliance", "medical_director", "committee_chair"],'],
     ["let any role put a scan into a file", 'onFile(ctx, tried, caseId, COORDINATOR,', 'onFile(ctx, tried, caseId, ["coordinator", "compliance", "medical_director", "committee_chair"],'],
@@ -326,7 +326,7 @@ const BREAKS: Break[] = [
     ["give the review of a hospital to the coordinator for doctors", 'subject.kind === "organization" ? "ike" : "nora"', '"nora"'],
   ]),
   ...inFile("src/server/sign-review.ts", [
-    ["sign a recredentialing form twice", 'must(waitsForSignature(file, state), "This form is not ready to sign.");', ""],
+    ["sign a recredentialing form twice", 'must(waitsForSignature(file, state), "There is nothing to sign right now.");', ""],
     ["sign a recredentialing form that changed after it was shown", "must(input.shown === reviewMark(known, before),", "must(input.shown !== null,"],
     ["leave the first signature off the second", "{ again: false, before: before.map((form) => form.body) });\n    const signed", "{ again: false, before: [] });\n    const signed"],
     ["keep the second signature with the words of the first", "reviewStatement(organization, signed > 0)", "reviewStatement(organization, false)"],

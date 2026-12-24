@@ -170,9 +170,9 @@ export function profileOf({ subject, owners, changes }: Known): [label: string, 
     return [
       ["Legal name of organization", subject.name],
       ["National Provider Identifier", subject.npi],
-      ["What it is", subject.facilityType],
-      ...places("Where it sees members"),
-      ...(owners.length > 0 ? owners.map((one): [string, string] => (Number(one.share) > 0 ? ["Owner", ownerLine(one)] : ["Not an owner any more", one.name])) : [["Owners", NOBODY_OWNS] as [string, string]]),
+      ["Type of organization", subject.facilityType],
+      ...places("Locations"),
+      ...(owners.length > 0 ? owners.map((one): [string, string] => (Number(one.share) > 0 ? ["Owner", ownerLine(one)] : ["No longer an owner", one.name])) : [["Owners", NOBODY_OWNS] as [string, string]]),
       ...wrote,
     ];
   }
@@ -191,19 +191,19 @@ export function profileOf({ subject, owners, changes }: Known): [label: string, 
 /** `once more` is for whoever signs the same review again. What they signed before is on the page and under the form. */
 export const reviewStatement = (organization: boolean, onceMore: boolean): Statement => ({
   version: `${organization ? "organization-" : ""}review-${onceMore ? "once-more-" : ""}2026-12-23.2`,
-  says: `${organization ? "I am authorized to sign for this organization. " : ""}I reviewed the information the plan has about ${organization ? "it" : "me"}${onceMore ? " and what I signed before" : ""}, and I answered every question again today. The information is correct and complete to the best of my knowledge. I understand that leaving out information or giving false information can be a reason to end ${organization ? "its" : "my"} place in the network. The plan may verify this information with every source again.`,
+  says: `${organization ? "I am authorized to sign for this organization. " : ""}I reviewed the information the plan has about ${organization ? "it" : "me"}${onceMore ? " and what I signed before" : ""}, and I answered every question again today. The information is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to end ${organization ? "its" : "my"} place in the network. The plan may verify this information with every source again.`,
   agrees: STATEMENT.agrees,
 });
 
 /** For somebody who applies again. What they signed before is under it, so nothing they said then is lost. */
 export const againStatement = (organization: boolean): Statement => ({
   version: `${organization ? "organization-" : ""}again-2026-12-23.4`,
-  says: `${organization ? "I am authorized to sign for this organization. " : ""}I reviewed the information the plan has about ${organization ? "it" : "me"} and what I signed before, and I answered every question again today. With the changes I entered, the information is correct and complete to the best of my knowledge. I understand that leaving out information or giving false information can be a reason to decline it. The plan may verify this information with every source again.`,
+  says: `${organization ? "I am authorized to sign for this organization. " : ""}I reviewed the information the plan has about ${organization ? "it" : "me"} and what I signed before, and I answered every question again today. With the changes I entered, the information is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to decline it. The plan may verify this information with every source again.`,
   agrees: STATEMENT.agrees,
 });
 
 const changedLine = (changed: string) => `What has changed: ${changed}`;
-const goneLine = (name: string) => `Does not own ${OWNER_FROM} percent or more any more: ${name}`;
+const goneLine = (name: string) => `No longer owns ${OWNER_FROM} percent or more: ${name}`;
 const takenBackLine = (question: string) => `The answer was yes before: ${question}`;
 export const BEFORE = "WHAT YOU SIGNED BEFORE THIS";
 

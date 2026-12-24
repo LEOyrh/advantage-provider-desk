@@ -45,7 +45,7 @@ export default async function AccountPage() {
         </form>
       </div>
       <p className="mt-3 text-soft">
-        {trial ? "It closes" : "You are signed out after"} after {RULES.idleMinutes} minutes of inactivity, or after {RULES.sessionHours} hours at most.
+        {trial ? "It closes" : "You are signed out"} after {RULES.idleMinutes} minutes of inactivity, or after {RULES.sessionHours} hours at most.
       </p>
 
       <h2 className="mt-8 border-t border-line pt-6">Recent activity</h2>

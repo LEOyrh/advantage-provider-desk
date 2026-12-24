@@ -11,6 +11,7 @@ import type { CaseFile, Person, SourceAnswer } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
 import { unreadPapers } from "@/server/papers";
 import { REVIEWERS, putRight, waysOut } from "@/domain/remedy";
+import { STRENGTH_HELP } from "@/guide/texts";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
 import { AskColleague, Questions, Remedy, Story } from "./remedy";
@@ -45,7 +46,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
               <li key={rule.text} className="max-w-[62ch]">
                 {rule.text}{" "}
                 <span className="text-soft">
-                  {rule.cite} ({rule.strength})
+                  {rule.cite} (<span data-help={STRENGTH_HELP[rule.strength]}>{rule.strength}</span>)
                 </span>
               </li>
             ))}
@@ -126,7 +127,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
               {line.check && `, ${line.check.outcome === "down" ? "tried" : "checked"} ${longDate(line.check.checkedOn)}`}
               {line.check?.checkedBy && (line.check.method === "by_hand" ? ` by ${[line.repeat?.checkedBy, line.check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : `, requested by ${name(line.check.checkedBy)}`)}
             </p>
-            {line.check?.reference && line.state !== "confirm" && !line.hidden && <p className="mt-1">How: {line.check.reference}</p>}
+            {line.check?.reference && line.state !== "confirm" && !line.hidden && <p className="mt-1">Method: {line.check.reference}</p>}
             <div className="mt-3">
               {requirement.restricted && line.check?.answer ? (
                 <Restricted caseId={caseId} lineId={line.id} allowed={person.role !== "compliance"} />
@@ -179,7 +180,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
             </Link>
           </p>
         )}
-        {!works && open && line.state !== "done" && person.role !== "coordinator" && <p className="text-soft">Next step for a coordinator: {LINE_STATES[line.state].toLowerCase()}.</p>}
+        {!works && open && line.state !== "done" && person.role !== "coordinator" && <p className="text-soft">Current status: {LINE_STATES[line.state].toLowerCase()}.</p>}
       </div>
     </section>
   );

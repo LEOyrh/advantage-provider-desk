@@ -1,12 +1,12 @@
 # Five-minute tour
 
-Choose **Open the sample files** on the home page. You get your own copy of the data, so you can change anything. Use the menu at the top right to switch between people.
+Choose **Open the demo** on the home page. The [guided tour](product/roles.md#the-guided-tour) shows the main steps in a few minutes. This page goes further. You get your own copy of the data, so you can change anything. Use the menu at the top right to switch between people.
 
 ## 1. Correct an AI reading
 
 **As Nora Pell, coordinator.** Open Joel Marsh. The AI's reading of his board certificate was rejected because the words it quoted do not show the value. Read the certificate yourself and copy the words that do. Your reading is stored next to the AI's, and both stay on file.
 
-Then request the missing documents from him and switch to **Joel Marsh**. The button for his notices now shows a number. Choose **Send your documents**, and Nora is notified.
+Then request the missing documents from him and switch to **Joel Marsh**. The **Notices** button now shows a number. Choose **Send the sample document** for each request, and Nora is notified.
 
 ## 2. The application and the board disagree
 
@@ -36,7 +36,7 @@ Open the log, or any decided file. As **Ruth Adair**, the log also shows who ope
 
 On the home page, choose to apply, then **Look around without an account**. Answer the questions, or choose **Use a sample doctor** to have them filled in. You can also have them filled in for a fictional hospital. Enter something wrong, such as a job that ends before it starts, and try to continue. Then correct it and sign.
 
-On your file, send one document with a mistake in it and good copies of the rest. An AI model reads them while you wait. Then open the file **as the plan**, choose **Check all sources**, and see which step finds the mistake. You can also continue until the file is declined and [apply again](product/applying.md#applying-again).
+On your file, choose **Send one with an error** for one document and **Send a good copy** for the rest. An AI model reads them while you wait. Then open the file **as the plan**, choose the button that checks all sources, and see which step finds the mistake. You can also continue until the file is declined and [apply again](product/applying.md#applying-again).
 
 ## 8. Invite someone
 
@@ -44,7 +44,7 @@ On your file, send one document with a mistake in it and good copies of the rest
 
 ## 9. Read a difficult scan
 
-**As Nora Pell.** Open the page for reading scans from the top bar. Drag the photographed drug registration into the reading area. Two AI models agree on it, and you still have to review it. Resolve both values and add the page to Joel Marsh's file.
+**As Nora Pell.** Open **Read a scan** in the top menu. Drag the photographed drug registration into the reading area. Two AI models agree on it, and you still have to review it. Resolve both values and add the page to Joel Marsh's file.
 
 Then try the bad copy of the 1945 license, and open the section that shows the correct text of the page. Both AI models read the same wrong license number.
 
@@ -52,7 +52,7 @@ The first AI model also uses corrections. [Correct it once](architecture/learnin
 
 ## 10. Verify an item manually
 
-**As Ike Sandoval.** Choose **Issues** in the top bar. Owen Tillery's state board did not respond. Open the item and choose **Try again**. The board still does not respond. Take the next step and verify the item manually. For the demo, copy the license number and the date from the document below the form.
+**As Ike Sandoval.** Choose **Issues** in the top menu. Owen Tillery's state board did not respond. Open the item and choose **Try again**. The board still does not respond. Take the next step and verify the item manually. For the demo, copy the license number and the date from the document below the form.
 
 **As Nora Pell.** Open the same item. You can see that Ike verified it, but not the result Ike recorded. Do the same check and sign. The item now shows how it was resolved, and so does the bottom of the **Issues** page.
 
@@ -60,11 +60,11 @@ To see what happens when the two results differ, enter a different date from Ike
 
 ## 11. See what a decision changes
 
-**As Nora Pell.** Open the directory and claims page from the top bar. In the section about the claims system, open the part that shows what happens during an outage, and turn the claims system off.
+**As Nora Pell.** Open **Directory and claims** in the top menu. In the section about the claims system, open the part that shows what happens during an outage, and turn the claims system off.
 
 **As Dr. Helen Brandt, medical director.** Open Alice Fenwick and approve her. She appears in the directory immediately, and the page shows that the claims system has not responded.
 
-**As Nora Pell.** Go back to the directory and claims page. Turn the claims system on and choose **Send again**. The page now shows the receipt. Then correct the other entries. A clinic has no street address, someone has to confirm whether a nurse practitioner takes new patients, and the claims system still pays a doctor who is not in the plan's records.
+**As Nora Pell.** Go back to **Directory and claims**. Turn the claims system on and choose **Send again**. The page now shows the receipt. Then correct the other entries. A clinic has no street address, someone has to confirm whether a nurse practitioner takes new patients, and the claims system still pays a doctor who is not in the plan's records.
 
 Open the file that lists the providers. This is the file Medicare would fetch every night.
 

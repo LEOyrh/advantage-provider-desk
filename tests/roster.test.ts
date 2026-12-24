@@ -266,14 +266,14 @@ describe("comparing it with the roster", () => {
   });
   it("asks to look when the only person would be gone, and when there are columns nobody reads", () => {
     expect(compareRoster([line()], [row({ npi: "1990000821", name: "Kim Low" })], true, nobody).look).toEqual(["1 of 1 entries would be removed. Confirm that this is the complete list."]);
-    expect(compareRoster([line()], [row()], true, nobody, { unread: ['"Status"', '"Termination date"'] }).look).toEqual(['The app does not use "Status" and "Termination date". Check whether it says that someone has left.']);
+    expect(compareRoster([line()], [row()], true, nobody, { unread: ['"Status"', '"Termination date"'] }).look).toEqual(['The list has columns that the app does not use: "Status" and "Termination date". Check whether they say that someone has left.']);
   });
   it("asks to look when most of them would be gone", () => {
     const three = [line(), other, line({ npi: "1990000821", name: "Kim Low" })];
     expect(compareRoster(three, [row()], true, nobody).look).toEqual(["2 of 3 entries would be removed. Confirm that this is the complete list."]);
   });
   it("asks to look when the plan has turned somebody down", () => {
-    expect(compareRoster([], [row()], true, new Map([["1990000805", known({ outSince: "2026-05-05" })]])).look[0]).toContain("not in the network since May 5, 2026");
+    expect(compareRoster([], [row()], true, new Map([["1990000805", known({ outSince: "2026-05-05" })]])).look[0]).toContain("has not been in the network since May 5, 2026");
   });
 
   it("gives another mark once anything is different", () => {

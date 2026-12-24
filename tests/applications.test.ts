@@ -146,7 +146,7 @@ describe("the NPI registry", () => {
     const [{ workspaceId }] = await dana.signed();
     const [file] = await loadFiles(here.site.db, workspaceId, result.caseId);
     expect(file.checks).toMatchObject([{ source: "nppes", checkedOn: "2026-11-03" }]);
-    expect((await loadAudit(here.site.db, workspaceId, result.caseId)).map((e) => e.summary).join()).toContain("Looked up this number in the NPI registry on Nov 3, 2026. It answered.");
+    expect((await loadAudit(here.site.db, workspaceId, result.caseId)).map((e) => e.summary).join()).toContain("Looked up this number in the NPI registry on Nov 3, 2026. It returned a result.");
   });
 
   it("never hears about a made-up number", async () => {

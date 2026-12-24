@@ -50,7 +50,7 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
             Their list
           </label>
           <p id={`${id}help`} className="mb-2 max-w-[70ch] text-soft">
-            Paste the list from the spreadsheet including its first row, or choose a CSV file. It needs a column for the NPI and one for the name. Location, role, directory and start date are optional.
+            Paste the list from the spreadsheet including its first row, or choose a CSV file. It needs a column for the NPI and one for the name. Include location, role, title, directory and start date if you have them.
           </p>
           <textarea id={`${id}text`} name="text" required rows={9} spellCheck={false} aria-describedby={`${id}help`} value={text} onChange={(event) => setText(event.target.value)} className="field overflow-x-auto whitespace-pre [tab-size:28]" />
           <div className="mt-3 flex flex-wrap items-center gap-3">

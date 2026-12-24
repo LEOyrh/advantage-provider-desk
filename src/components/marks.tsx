@@ -39,10 +39,10 @@ function checkedMark(line: Line, name: (id: string) => string) {
   const { check } = line;
   if (!check) return <Mark kind="empty" says={`${SOURCE_NAMES[line.source]} not checked yet`} />;
   const source = SOURCE_NAMES[check.source];
-  if (check.outcome === "down") return <Mark kind="problem" text="No answer" says={`${source} did not respond on ${longDate(check.checkedOn)}`} />;
+  if (check.outcome === "down") return <Mark kind="problem" text="No reply" says={`${source} did not respond on ${longDate(check.checkedOn)}`} />;
   if (line.state === "confirm") return line.repeat ? <Mark kind="problem" text="Differ" says={`${source}: two manual checks have different results`} /> : <Mark kind="problem" text="1 of 2" says={`${source}: one manual check done, second check needed`} />;
   if (line.findings.some((f) => ["out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return <Mark kind="problem" text={shortDate(check.checkedOn)} says={`${source}: this result cannot be used`} />;
-  return <Mark kind="checked" text={shortDate(check.checkedOn)} says={`${source} verified on ${longDate(check.checkedOn)}${check.method === "by_hand" ? `, checked by ${[line.repeat?.checkedBy, check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : ""}`} />;
+  return <Mark kind="checked" text={shortDate(check.checkedOn)} says={`${source} checked on ${longDate(check.checkedOn)}${check.method === "by_hand" ? `, checked by ${[line.repeat?.checkedBy, check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : ""}`} />;
 }
 
 function reviewedMark(line: Line, name: (id: string) => string) {

@@ -218,7 +218,7 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
       await holdFile(tx, ctx.workspaceId, scan);
       must(!(await filedOn(tx, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);
       await save(tx, ctx, randomUUID(), scan, "first", told);
-      await log("page_read", `Had the AI read the page "${scan.title}"${told.how === "live" ? "" : " (a recorded answer)"}${told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from people` : ""}. It copied ${count(told.said.length, "value")}. The text reader found ${seen} of them on the page.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION, notes: told.notes.map((n) => n.id) });
+      await log("page_read", `Had the AI read the page "${scan.title}"${told.how === "live" ? "" : " (a recorded result)"}${told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from staff` : ""}. It copied ${count(told.said.length, "value")}. The text recognition tool found ${seen} of them on the page.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION, notes: told.notes.map((n) => n.id) });
       return "Read.";
     });
   });
@@ -236,7 +236,7 @@ export const readAgain = (ctx: Context, readId: string, outside: Outside = {}): 
       must(again.next === "second", "Someone else already ran the second AI model.");
       await save(tx, ctx, readId, scan, "second", told);
       const agreed = open.filter((field) => standing([], state.values.find((v) => v.field === field)!.first ?? undefined, told.said.find((s) => s.field === field)) === "agree").length;
-      await log("page_read", `Had a second AI read ${count(open.length, "value")} on "${scan.title}"${told.how === "live" ? "" : " (a recorded answer)"}. The two agree on ${agreed}.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION });
+      await log("page_read", `Had a second AI read ${count(open.length, "value")} on "${scan.title}"${told.how === "live" ? "" : " (a recorded result)"}. The two agree on ${agreed}.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION });
       return "Read again.";
     });
   });
@@ -259,7 +259,7 @@ export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdi
       must(!state.filed, IN_THE_FILE);
       const value = state.values.find((v) => v.field === field);
       must(value, "That value is not needed for this page.");
-      must(value.standing !== "seen", "The text reader already found this one on the page.");
+      must(value.standing !== "seen", "The text recognition tool already found this one on the page.");
       must(state.second, "Run the second AI model first.");
       let answer: PersonSaid = { field, value: null, written: "" };
       if ("right" in verdict) {
@@ -314,7 +314,7 @@ export async function fileThePage(ctx: Context, scanId: string, readId: string, 
     await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, caseId, reading)));
     const byHand = readings.filter((r) => r.readBy === "person").length;
     const left = now.values.length - readings.length;
-    await log("filed", `Added the page "${scan.title}" to the file. The AI read ${count(readings.length - byHand, "value")}, and a person read ${byHand}.${left ? ` The ${left} could not be read.` : ""}`, { document: document.id });
+    await log("filed", `Added the page "${scan.title}" to the file. The AI read ${count(readings.length - byHand, "value")}, and a person read ${byHand}.${left ? ` ${left === 1 ? "One value" : `${left} values`} could not be read.` : ""}`, { document: document.id });
     return "Added to the file.";
   });
 }

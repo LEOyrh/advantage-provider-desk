@@ -76,7 +76,7 @@ export default async function FeedPage() {
         <section className="sheet p-5">
           <h2>Claims system</h2>
           <p className="mt-2">
-            {!answers ? <strong className="text-flag">The claims system is not responding.</strong> : stuck.length === 0 ? "All changes have been received." : "It answers."}
+            {!answers ? <strong className="text-flag">The claims system is not responding.</strong> : stuck.length === 0 ? "All changes have been received." : "The claims system is online."}
             {stuck.length > 0 && ` ${stuck.length === 1 ? "One change has" : `${stuck.length} changes have`} not been received yet.`}
           </p>
           <div className="mt-3 space-y-4">

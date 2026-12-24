@@ -49,7 +49,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           </dl>
           <div className="mt-8 border-t border-line pt-5">
             <p className="max-w-[66ch]">
-              A file can be approved only when all three steps are complete for every item. The person who approves it cannot be someone who worked on it.
+              A file can be approved only when every item is complete. The person who approves it cannot be someone who worked on it.
             </p>
           </div>
         </div>
@@ -91,7 +91,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             <strong>Real:</strong> the federal and Oklahoma rules, each with its citation. The AI readings, recorded from {recorded.model} on these documents, including its mistakes. The national registry of providers, when you look someone up. The database rules that limit who can decide and what can change.
           </p>
           <p>
-            <strong>Simulated:</strong> every person, clinic and document in the demo. Their NPI numbers fail the official check digit, so they cannot belong to anyone. The
+            <strong>Simulated:</strong> every person, clinic and document in the sample files. Their NPI numbers fail the official check digit, so they cannot belong to anyone. The
             answers from boards and federal lists are simulated.
           </p>
         </div>

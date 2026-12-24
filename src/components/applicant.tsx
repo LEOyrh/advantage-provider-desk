@@ -58,7 +58,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
             <h2>{decision.outcome === "declined" ? (wasIn ? "The plan has ended your place in the network" : "Your application was declined") : left ? "Your place in the network has ended" : file.record.reason === "recredentialing" ? "Your recredentialing is complete" : "You are in the network"}</h2>
             {left ? (
               <p className="mt-2">
-                Approved on {longDate(decision.decidedOn)}, and ended on {longDate(since.endedOn!)}. We sent you a letter with the reason and your right to a hearing.
+                Approved on {longDate(decision.decidedOn)}, and ended on {longDate(since.endedOn!)}. You should have received a letter with the reason and your right to a hearing.
               </p>
             ) : decision.outcome === "approved" ? (
               <p className="mt-2">

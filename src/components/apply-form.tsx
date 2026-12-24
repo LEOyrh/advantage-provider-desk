@@ -297,7 +297,7 @@ function JobFields({ see }: { see: See }) {
 
 const SiteFields = ({ see }: { see: See }) => (
   <>
-    <Field name="siteName" label="Name of the place" hint="As it appears on its license" value="" {...see("siteName")} />
+    <Field name="siteName" label="Name of the location" hint="As it appears on its license" value="" {...see("siteName")} />
     <Field name="siteCity" label="City in Oklahoma" value="" {...see("siteCity")} />
   </>
 );
@@ -311,7 +311,7 @@ const OwnerFields = ({ see }: { see: See }) => (
 
 const ADDED = {
   work: { one: "job", Fields: JobFields },
-  sites: { one: "place", Fields: SiteFields },
+  sites: { one: "location", Fields: SiteFields },
   owners: { one: "owner", Fields: OwnerFields },
 } as const;
 

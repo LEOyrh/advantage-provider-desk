@@ -25,7 +25,7 @@ This method is retrieval, often called RAG. The model itself does not change. It
 1. As **Nora Pell**, open **Read a scan** and have **Medical license from 1945** read. The first AI usually misses the state.
 2. Enter the state, and choose the option to write a note for the AI. For example: "There is no line for the state. Take it from the name of the board in the printed heading."
 3. Switch to **Ike Sandoval** and approve the note.
-4. Have **The 1945 license, as a bad copy** read. The first AI receives the note, and the page shows it.
+4. Have **Blurred copy of the 1945 license** read. The first AI receives the note, and the page shows it.
 
 ## How notes are matched to a page
 

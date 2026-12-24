@@ -7,7 +7,7 @@ export function Closed() {
     <>
       <h1>Accounts are not open yet</h1>
       <p className="mt-3">
-        For now, you can <Link href="/">try the demo</Link>without an account.
+        For now, you can <Link href="/">try the demo</Link> without an account.
       </p>
     </>
   );

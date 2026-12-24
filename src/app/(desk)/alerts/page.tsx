@@ -14,7 +14,7 @@ export default async function AlertsPage() {
     <>
       <h1>Alerts</h1>
       <p className="mt-4 max-w-[66ch] bg-marker p-4">
-        <strong>This page is a mock-up.</strong> The alerts below are examples, and automatic monitoring is not built yet. Anything you enter here is not saved. The <Link href="/log">log</Link> works.{" "}
+        <strong>This page is a mock-up.</strong> The alerts below are examples, and automatic alerts are not built yet. Anything you enter here is not saved. The <Link href="/log">log</Link> works.{" "}
         <Link href="/docs/version-2/design#logging-and-alerts">The plan for alerts</Link>.
       </p>
       <div className="grid items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_24rem]">

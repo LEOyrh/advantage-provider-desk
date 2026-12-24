@@ -17,7 +17,7 @@ The limit is enforced by the database design. The table that holds readings has 
 
 ## Which model
 
-**For the sample files:** Claude Haiku 5.5, run once over the 50 sample documents. Its exact answers, including its mistakes, are stored in the repository and replayed by the site.
+**For the sample files:** Claude Haiku 5.5, with its answers to the 56 sample documents recorded. Its exact answers, including its mistakes, are stored in the repository and replayed by the site.
 
 **For documents on a file that someone opened here:** Claude Haiku 5.5 as well, live. It gets the same instructions as for the sample files. The documents [are fictional](applying.md#documents) and are generated from the application.
 

@@ -175,7 +175,7 @@ describe("the form", () => {
     expect(now.findings.find((f) => f.kind === "changed")).toMatchObject({ settledBy: ["explained", "for_committee"], detail: expect.stringContaining("Fridays") });
     expect((await loadAudit(here.site.db, ws, GRACE))[0]).toMatchObject({ actor: GRACE, action: "review_signed" });
     expect((await news(GRACE)).at(-1)).toMatchObject({ to: "nora", kind: "answered" });
-    no(await signed(GRACE), /not ready to sign/);
+    no(await signed(GRACE), /nothing to sign right now/);
   });
   it("says that nothing changed when nothing did", async () => {
     ok(await signed(GRACE));
@@ -219,7 +219,7 @@ describe("from the signature to the decision", () => {
     const now = await state(GRACE);
     expect(now).toMatchObject({ stage: "ready", clock: { label: expect.any(String) } });
     expect(now.lines.filter((line) => line.source).every((line) => line.check?.checkedOn === DEMO_DATE)).toBe(true);
-    no(await decide("osei", GRACE, END), /nothing we requested is overdue/);
+    no(await decide("osei", GRACE, END), /only when recredentialing is past due/);
     ok(await decide(now.route === "committee" ? "osei" : "brandt", GRACE, now.route === "committee" ? APPROVE : { ...APPROVE, votesFor: null, votesAgainst: null }));
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", since: "2024-03-05", nextReviewOn: "2029-12-28" });
     const [hers] = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");

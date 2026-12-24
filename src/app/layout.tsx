@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import { Atkinson_Hyperlegible_Next, Mrs_Saint_Delafield } from "next/font/google";
+import { Help } from "@/guide/help";
 import "./globals.css";
 
 /** Drawn by the Braille Institute so that 0 and O, or 1 and l, never look alike. License numbers need that. */
@@ -17,7 +18,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${text.variable} ${signature.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Help />
+      </body>
     </html>
   );
 }

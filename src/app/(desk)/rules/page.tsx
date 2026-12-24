@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SOURCE_NAMES, type Requirement } from "@/domain/policy";
 import type { Practitioner } from "@/domain/types";
+import { COLUMN_HELP, STRENGTH_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Rules" };
@@ -26,7 +27,7 @@ export default async function RulesPage() {
           Boards, registries and federal lists are checked directly. If a source does not respond, the item stays open. A name on a list is a possible match until a person compares the Social Security number.
         </Column>
         <Column title="People decide">
-          Coordinators review each item and resolve issues. The medical director approves files without issues. The committee decides on all other files, and only the committee can decline a provider.
+          Coordinators review each item and resolve issues. The medical director approves files that do not need the committee. The committee decides on all other files, and only the committee can decline a provider.
         </Column>
       </div>
 
@@ -69,8 +70,12 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
           <thead className="border-b border-line text-soft">
             <tr>
               <th className="px-4 py-2 font-normal">Requirement</th>
-              <th className="px-4 py-2 font-normal">Source</th>
-              <th className="px-4 py-2 font-normal">Valid for</th>
+              <th data-help={COLUMN_HELP.source} className="px-4 py-2 font-normal">
+                Source
+              </th>
+              <th data-help={COLUMN_HELP.validFor} className="px-4 py-2 font-normal">
+                Valid for
+              </th>
               <th className="px-4 py-2 font-normal">Rule</th>
             </tr>
           </thead>
@@ -95,7 +100,7 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
                     <p key={rule.text} className="mb-1 last:mb-0">
                       {rule.text}{" "}
                       <span className="text-soft">
-                        {rule.cite} ({rule.strength})
+                        {rule.cite} (<span data-help={STRENGTH_HELP[rule.strength]}>{rule.strength}</span>)
                       </span>
                     </p>
                   ))}

@@ -59,7 +59,7 @@ export const sendAll = (ctx: Context, caseId: string): Promise<Result> =>
     const wanted = papersToSend(desk.file, desk.state);
     must(wanted.length > 0, "There are no more documents to send.");
     for (const { line } of wanted) await put(desk, line, "right");
-    return `Sent ${wanted.length === 1 ? "one document" : `${wanted.length} papers`}. The credentialing team can see them now.`;
+    return `Sent ${wanted.length === 1 ? "one document" : `${wanted.length} documents`}. The credentialing team can see them now.`;
   });
 
 /** Papers nobody has read yet. A letter has no values to copy. */

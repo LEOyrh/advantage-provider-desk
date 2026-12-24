@@ -2,6 +2,27 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.19.0
+
+December 23, 2026.
+
+**Added**
+
+- **[A guided tour](product/roles.md#the-guided-tour).** It shows the whole process in 15 stops, as seven people in different roles. You can skip it, close it and continue later.
+- **An overview page.** The demo now opens there. It shows every provider from invitation to monthly monitoring, what is left to do, and which person does it.
+- **Explanations on every page.** Rest the pointer on a menu item, a column heading, a mark or a trade term, and a short explanation appears. The same terms are in the new [glossary](reference/glossary.md).
+
+**Changed**
+
+- We rewrote the text of the app and of these docs in plain language. Some words changed with it. A line of a file is now an item, "Checked" is now "Verified", a problem is now an issue, and the full review is now recredentialing.
+- The text of the signed statements changed, so they have new version numbers. Statements that were signed before keep their own text.
+- A resolution belongs to the exact description of an issue. Some descriptions have new words, so issues that were already resolved on an open file have to be resolved again. Decisions are not affected.
+
+**How it was checked**
+
+- Two agents that had not written the new text compared it with the old one. They reported 104 points, and we corrected them. Among them were five sentences with a missing space or a repeated word, a sign-up page that called hashed passwords encrypted, and a tour page that named a button the home page does not have.
+- New tests open every stop of the tour as the person it belongs to and look for the part of the page it points at. Another one goes through the staff pages and fails if an abbreviation has no explanation.
+
 ## 0.18.0
 
 December 23, 2026.
@@ -22,7 +43,7 @@ December 23, 2026. It went live together with 0.16.0.
 
 **Added**
 
-- **[Recredentialing opens automatically](product/reviews.md).** Six months before the last review expires, monthly monitoring opens the file and asks the provider to sign.
+- **[Monthly monitoring opens recredentialing](product/reviews.md).** Six months before the last review expires, monthly monitoring opens the file and asks the provider to sign.
 - The provider reads the information the plan has, reports what has changed, answers the questions again and signs. Documents from the last review are copied if the provider applied here.
 - The committee can end the participation of a provider who never finished. No other role can do this, it does not happen automatically, and it is not possible when the plan caused the delay.
 - The monthly monitoring page shows which reviews it opened, and what each one is waiting for.
@@ -179,7 +200,7 @@ December 23, 2026
 
 **Added**
 
-- **[From failed to passed](architecture/failures.md#resolving-a-failed-item).** Every failed item now lists the ways to correct it, in order, with the form for each. Once it passes, it shows what went wrong and what was done about it.
+- **[Resolving a failed item](architecture/failures.md#resolving-a-failed-item).** Every failed item now lists the ways to correct it, in order, with the form for each. Once it passes, it shows what went wrong and what was done about it.
 - **The Issues page** lists every failed item. It shows what is waiting for you, what is waiting for someone else, and what was corrected.
 - [Ask a colleague](architecture/failures.md#ask-a-colleague). A question goes to one person, about one item, with a date. The item waits for the answer. If the answer is late, compliance is notified.
 - Applicants can answer with a letter, typed on their own page.

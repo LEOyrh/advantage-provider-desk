@@ -93,7 +93,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
             </select>
           </label>
           <label className="block">
-            <span className="label">Second reviewer for discrimination</span>
+            <span className="label">Second reviewer who checked for discrimination</span>
             <select name="fairnessReviewer" className="field" required defaultValue="">
               <option value="" disabled>
                 Choose a second reviewer

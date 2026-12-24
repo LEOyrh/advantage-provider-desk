@@ -47,8 +47,8 @@ The list has three groups. The first group is the work for today.
 
 | Group | Who is in it |
 |---|---|
-| Call these first | Providers with no progress for seven days. The list suggests what to offer, such as going through the work history on the phone |
-| On their way | Providers who made progress in the last week. No action is needed |
+| Follow up first | Providers with no progress for seven days. The list suggests what to offer, such as going through the work history on the phone |
+| In progress | Providers who made progress in the last week. No action is needed |
 | Sent | Providers who have signed, and whose application is with credentialing |
 
 You also get a [notice](../architecture/notifications.md) when someone you invited sends their application, and when it is decided.

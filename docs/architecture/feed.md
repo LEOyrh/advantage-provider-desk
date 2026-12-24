@@ -36,7 +36,7 @@ To try it, open the demo and choose **Directory and claims** in the top menu.
 
 A stop is a hold or an end of payment that protects members. It takes effect immediately and does not need a signature. Ending a provider's place in the network permanently requires a decision.
 
-**Check results expire, but stops do not.** A check of an exclusion list is valid for 30 days, and most other checks for 120. After that, the result cannot be used for a decision, and the app checks the source again. What the check found stays in effect, and a stop does not end because its check has expired.
+**Check results expire, but stops do not.** A check of an exclusion list is valid for 30 days, and most other checks for 120. After that, the result cannot be used for a decision, and the source has to be checked again. What the check found stays in effect, and a stop does not end because its check has expired.
 
 **A person decides what a match or a board action means.** A source cannot confirm whether a name on a list is this doctor, or what an action of a board means. The name or the action therefore stays on the file until someone has recorded a conclusion, even if a later result no longer includes it. The hold stays as well, and an incomplete result changes nothing.
 

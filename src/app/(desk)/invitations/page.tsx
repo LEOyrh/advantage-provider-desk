@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Invitations" };
 const GROUPS: [Standing["group"], string, string][] = [
   ["call", "Follow up first", "No progress for a week or more."],
   ["going", "In progress", "No action needed yet."],
-  ["arrived", "Sent", "Credentialing is reviewing these."],
+  ["arrived", "Submitted", "Credentialing is reviewing these."],
 ];
 
 export default async function Invitations() {
@@ -94,7 +94,7 @@ function Row({ invitation: i, state, today }: { invitation: Invitation; state: S
         <p>
           <span className="font-semibold">{state.says}.</span>{" "}
           <span className="text-soft">
-            {i.part === null ? "Invited" : i.sentOn ? "Sent" : "Last activity"} {ago(state.since, today)}.
+            {i.part === null ? "Invited" : i.sentOn ? "Submitted" : "Last activity"} {ago(state.since, today)}.
           </span>
         </p>
         {state.help && <p className="mt-1 border-l-4 border-wait pl-3">{state.help}</p>}

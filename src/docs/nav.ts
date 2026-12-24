@@ -71,6 +71,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
       { path: "reference/rules", title: "Credentialing rules", about: "Every rule with its source, and open questions" },
       { path: "reference/proof", title: "Rule safeguards", about: "How the app enforces each rule, and the test for it" },
       { path: "reference/commands", title: "Commands", about: "Every action a user can take, and when it is refused" },
+      { path: "reference/glossary", title: "Glossary", about: "The trade terms used here, with a short explanation" },
       { path: "reference/license", title: "License", about: "What is allowed under the license" },
     ],
   },

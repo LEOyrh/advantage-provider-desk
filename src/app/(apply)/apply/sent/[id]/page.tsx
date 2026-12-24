@@ -14,10 +14,10 @@ const time = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeStyle: "s
 /** Every organization goes to the committee. */
 const next = (organization: boolean, real: boolean) =>
   [
-    ...(real ? [] : [[`${organization ? "Its" : "Your"} documents are the next step`, `${organization ? "The license of each place, the accreditation and the" : "Your license, the letter about your training and your"} insurance. Your file lists every document we need, and you can send them right away. This demo uses sample documents.`] as const]),
+    ...(real ? [] : [[`${organization ? "Its" : "Your"} documents are the next step`, `${organization ? "Start with the license of each location, the accreditation and the" : "Start with your license, the letter about your training and your"} insurance. Your file lists every document we need, and you can send them right away. This demo uses sample documents.`] as const]),
     ["The plan verifies your information", `${organization ? "The state, Medicare" : "Licensing boards"} and federal lists are checked. In this prototype their results are simulated, so no real ${organization ? "one" : "person"} is looked up.`],
     ["The plan contacts you if anything is missing", "You will see what is needed and the due date."],
-    ["Staff make the decision", `${organization ? "A" : "A medical director or a"} committee of clinicians makes the decision. The plan aims to decide within ${CLOCK.decideClean} days after the file is complete.`],
+    ["People make the decision", `${organization ? "A" : "A medical director or a"} committee of clinicians makes the decision, and AI does not take part in it. The plan aims to decide within ${CLOCK.decideClean} days after the file is complete.`],
   ] as const;
 
 export default async function Sent({ params }: PageProps<"/apply/sent/[id]">) {

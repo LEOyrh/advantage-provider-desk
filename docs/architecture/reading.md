@@ -80,7 +80,7 @@ If the coordinator cannot read the document either, they ask the applicant for a
 
 ## Recorded results for the sample files
 
-The files in the work queue use one recorded run over 50 sample documents ([recorded.json](../../src/extraction/recorded.json)). It is the model's real output, saved without changes. The checks run on it live, each time a workspace is created.
+The files in the work queue use recorded answers for 56 sample documents ([recorded.json](../../src/extraction/recorded.json)). It is the model's real output, saved without changes. The checks run on it live, each time a workspace is created.
 
 An application filled in on this site does not need AI reading. Each typed answer is stored with the line of the form that shows it.
 

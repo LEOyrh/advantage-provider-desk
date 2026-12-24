@@ -35,6 +35,15 @@ A file is a list of items. Each item is one requirement for the person, for one 
 ```mermaid
 %% The states an item can be in, and what moves it from one state to the next
 stateDiagram-v2
+  state "Ask the applicant" as Ask
+  state "With the applicant" as Waiting
+  state "Read manually" as Read
+  state "Check the source" as Check
+  state "Second manual check" as Confirm
+  state "Resolve" as Settle
+  state "With a colleague" as Colleague
+  state "Complete" as Done
+  state "Cannot be approved" as Barred
   [*] --> Ask: document missing
   Ask --> Waiting: requested
   Waiting --> Check: document received
@@ -52,8 +61,6 @@ stateDiagram-v2
   Review --> Done: reviewed
   Done --> Check: check too old
 ```
-
-The diagram uses short names for some states. "Ask" is Ask the applicant in the table, "Waiting" is With the applicant, "Read" is Read manually, "Check" is Check the source, "Confirm" is Second manual check, "Settle" is Resolve, "Colleague" is With a colleague, "Done" is Complete, and "Barred" is Cannot be approved.
 
 | State | Who acts next | What it means |
 |---|---|---|

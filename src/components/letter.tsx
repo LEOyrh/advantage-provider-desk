@@ -76,7 +76,7 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
     ) : (
       <Short title="You have already started">
         <div className="mt-6">
-          <Start code={code} words="Go on" />
+          <Start code={code} words="Continue" />
         </div>
       </Short>
     );

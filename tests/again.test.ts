@@ -451,7 +451,7 @@ describe("what was wrong on the file before", () => {
     const { at, again, caseId } = await refused();
     const id = await again(caseId);
     expect(storyOf(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "There was an issue here on an earlier file that was declined.", went: "wrong" }]);
-    expect((await at.log(id)).at(-1)).toMatchObject({ action: "received", summary: expect.stringMatching(/It has 2 source results that were an issue there\.$/) });
+    expect((await at.log(id)).at(-1)).toMatchObject({ action: "received", summary: expect.stringMatching(/2 source results that raised an issue on that file were copied too\.$/) });
   });
 
   it("is nothing that anybody can make up, or pass off as an answer for today", async () => {
@@ -598,7 +598,7 @@ describe("an owner who has sold", () => {
     ok(await at.decide(id, { ...DECLINE, grounds: "excluded", reason: "An owner is on the federal exclusion list." }));
     const next = (await at.start(id)).known;
     expect(next.owners.find((o) => o.name === "Victor Stroud")).toEqual({ name: "Victor Stroud", share: "0" });
-    expect(profileOf(next)).toContainEqual(["Not an owner any more", "Victor Stroud"]);
+    expect(profileOf(next)).toContainEqual(["No longer an owner", "Victor Stroud"]);
     const third = idOf(await again(id, {}));
     expect((await at.lines(third)).flatMap((line) => line.findings).filter((f) => f.kind === "owner_gone")).toHaveLength(1);
   });
