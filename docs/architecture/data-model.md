@@ -210,7 +210,7 @@ In a file's tables, every key starts with `workspace_id`, and every link include
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on eighteen tables, including signed applications and the access log, raises an error on update and delete. Another trigger prevents the tables from being emptied. Rows are removed only when their whole workspace is removed, either because a demo copy is no longer used or because an account is deleted. The sign-in log has the same guard without that exception.
+**Editing or deleting evidence.** A trigger on twenty tables, including signed applications and the access log, raises an error on update and delete. Another trigger prevents the tables from being emptied. Rows are removed only when their whole workspace is removed, either because a demo copy is no longer used or because an account is deleted. The sign-in log has the same guard without that exception.
 
 **Changing what a file is about.** A file can be reassigned to someone else. Its provider, the reason it was opened and the date it was opened cannot change.
 
@@ -222,7 +222,7 @@ In a file's tables, every key starts with `workspace_id`, and every link include
 
 **Approving your own note to the AI.** A trigger compares the two names.
 
-**Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists. It also closes the tables for questions to colleagues and for proposed declines.
+**Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists. It also closes the tables for questions to colleagues, for proposed declines and for how a request to the provider ended.
 
 **A decision by the wrong person.** A trigger checks the signer's role, the second reviewer's role, and that neither of them worked on the file.
 

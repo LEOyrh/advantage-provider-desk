@@ -183,7 +183,7 @@ Federal rules forbid discrimination against providers because of their type of l
 | Someone who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
 | Federal tort coverage and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
-| The plan can accept a letter instead of a facility's state license when the Indian Health Service, a tribe or an urban Indian organization operates it | 25 U.S.C. 1647a is about taking part in federal health care programs. No rule we read says how a Medicare Advantage plan has to apply it | Counsel |
+| The plan can accept a letter instead of a facility's state license when the Indian Health Service, a tribe or an urban Indian organization operates it | 25 U.S.C. 1647a is about taking part in federal health care programs. No rule we read says how a Medicare Advantage plan has to apply it, and parts of the law speak only of care for Indians | Counsel |
 | The facility's own letter is enough to show that it meets the state's standards | The law requires that it meets them, and does not say how a plan finds out | Compliance, counsel |
 | An expired license does not rule out the letter | The law names suspended and revoked licenses only. The committee sees the expired license | Counsel |
 | An urban Indian organization sends a liability policy | Its federal coverage comes from another law, which the prototype does not check | Counsel, risk |

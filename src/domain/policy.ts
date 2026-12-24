@@ -7,7 +7,7 @@ import type { DocumentKind, FindingKind, Operator, Outcome, Practitioner, Source
  * Sources for every rule: docs/reference/rules.md
  */
 
-export type Strength = "Federal" | "State" | "NCQA" | "Plan choice";
+export type Strength = "Federal" | "Indian health law" | "State" | "NCQA" | "Plan choice";
 
 export interface Citation {
   text: string;
@@ -176,7 +176,7 @@ export const REQUIREMENTS: Requirement[] = [
     rules: [
       PSV,
       { text: "Primary source only. The license must be in effect at the time of the decision.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
-      { text: "A tribal health program may employ someone licensed in any state.", cite: "25 U.S.C. 1621t", strength: "Federal" },
+      { text: "A tribal health program may employ someone licensed in any state.", cite: "25 U.S.C. 1621t", strength: "Indian health law" },
     ],
   },
   {
@@ -271,7 +271,7 @@ export const REQUIREMENTS: Requirement[] = [
     monthly: false,
     rules: [
       { text: "Current coverage that meets the plan's requirement. The certificate is acceptable proof.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
-      { text: "Employees of a tribal health program are covered by the Federal Tort Claims Act for work inside its federal contract.", cite: "25 U.S.C. 5321(d)", strength: "Federal" },
+      { text: "Employees of a tribal health program are covered by the Federal Tort Claims Act for work inside its federal contract.", cite: "25 U.S.C. 5321(d)", strength: "Indian health law" },
     ],
   },
   {
@@ -418,8 +418,8 @@ export const REQUIREMENTS: Requirement[] = [
     monthly: true,
     rules: [
       STANDARDS,
-      { text: "A facility operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization can take part in a federal health care program without a state license if it meets all the standards for one. Whether this also applies to a plan's credentialing is a question for counsel.", cite: "25 U.S.C. 1647a(a)(2)", strength: "Federal" },
-      { text: "This does not apply to a facility that is excluded, or whose license the state has suspended or revoked.", cite: "25 U.S.C. 1647a(b)(1)", strength: "Federal" },
+      { text: "A facility operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization can take part in a federal health care program without a state license if it meets all the standards for one. Whether this also applies to a plan's credentialing is a question for counsel.", cite: "25 U.S.C. 1647a(a)(2)", strength: "Indian health law" },
+      { text: "This does not apply to a facility that is excluded, or whose license the state has suspended or revoked.", cite: "25 U.S.C. 1647a(b)(1)", strength: "Indian health law" },
     ],
   },
   {
@@ -469,7 +469,7 @@ export const REQUIREMENTS: Requirement[] = [
     monthly: false,
     rules: [
       { text: "Current liability insurance.", cite: "Common plan policy", strength: "Plan choice" },
-      { text: "A tribe or tribal organization is covered by the Federal Tort Claims Act for work under its federal contract. The Indian Health Service is covered as a federal agency.", cite: "25 U.S.C. 5321(d), 28 U.S.C. 2671-2680", strength: "Federal" },
+      { text: "A tribe or tribal organization is covered by the Federal Tort Claims Act for work under its federal contract. The Indian Health Service is covered as a federal agency.", cite: "25 U.S.C. 5321(d), 28 U.S.C. 2671-2680", strength: "Indian health law" },
     ],
   },
   {

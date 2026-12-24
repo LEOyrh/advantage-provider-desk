@@ -1065,6 +1065,9 @@ const BREAKS: Break[] = [
     ["call it an error that the state has no record of a facility with a letter", "if (byLetter) return;", ""],
     ["let a letter take the place of a license that was suspended", "stopsWork(status) && !(byLetter && RAN_OUT.test(status))", "stopsWork(status) && !byLetter"],
     ["forget a revoked license once the state has no record any more", "if (takenAway) {", `if (${NEVER}) {`],
+    ["forget a revoked license once the state says that it expired", 'answer.found === false || RAN_OUT.test(answer.status ?? "")', "answer.found === false"],
+    ["forget a revoked license because of what the state said in between", "c.answer?.status && !RAN_OUT.test(c.answer.status) &&", "c.answer?.status &&"],
+    ["take a letter that does not say that the facility meets the standards", 'if (!saysItMeetsAll(value("meets_standards")!)) {', `if (${NEVER}) {`],
     ["decline a facility with a letter because an old license ran out", "const RAN_OUT = /^(expired|lapsed|inactive)$/i;", "const RAN_OUT = /^$/;"],
     ["decline a facility with a letter because of an old end date", 'add(byLetter ? "board_action" : inEffect', "add(inEffect"],
     ["use a letter for the license of a facility that sent the license", 'const byLetter = documents.at(-1)?.kind === "license_letter" && ', "const byLetter = "],
@@ -1077,6 +1080,7 @@ const BREAKS: Break[] = [
   ...inFile("src/domain/stops.ts", [
     ["hold the bills of a facility with a letter because an old license ran out", "!byLetter && ended(answer, on)", "ended(answer, on)"],
     ["pay a facility with a letter while its license is suspended", "status !== undefined && rulesOut(status, byLetter);", "status !== undefined && !byLetter && rulesOut(status, byLetter);"],
+    ["say that a revoked license is back because it expired", "lapse && status !== undefined && !stopsWork(status)", "lapse && status !== undefined"],
   ]),
   ...inFile("src/domain/monitor.ts", [
     ["ask every month for a license that a letter has replaced", "lettersFor(subject, theirs)?.letters ?? []", "[]"],
@@ -1087,7 +1091,8 @@ const BREAKS: Break[] = [
   ...inFile("src/domain/review.ts", [["leave out of recredentialing who operates it", "...(subject.operatedBy ? [[OPERATED", "...(false ? [[OPERATED"]]),
   ...inFile("src/server/applications.ts", [["forget who operates it once the form is signed", "...(isOperator(answers.operatedBy) && ", "...(false && "]]),
   ...inFile("src/server/screening.ts", [["open a monthly file without the letter that replaced the license", "const kept = lettersFor(subject, files);", "const kept = null as ReturnType<typeof lettersFor>;"]]),
-  ...inFile("src/server/commands.ts", [["record by hand that there is no record of a license that is needed", "must(!noRecord || line.byLetter,", "must(true,"]]),
+  ...inFile("src/server/commands.ts", [["record by hand that there is no record of a license that is needed", "must(!noRecord || line.byLetter,", "must(true,"], ["drop what somebody typed about a record and save that there is none", "must(!noRecord || !(input.name.trim()", "must(true || !(input.name.trim()"]]),
+  ...inFile("src/components/remedy.tsx", [["choose a status before anybody has looked", 'className="field" required defaultValue=""', 'className="field"']]),
   ...inFile("src/sources/index.ts", [["make up a state license for a facility with a letter", 'if (paper?.kind === "license_letter") return { found: false };', ""]]),
   ...inFile("db/migrations/019_operator.sql", [["store an operator for a person, or one that nobody knows", " check (operated_by is null or (kind = 'organization' and operated_by in ('ihs', 'tribe', 'urban')))", ""]]),
   ...inFile("src/domain/monitor.ts", [

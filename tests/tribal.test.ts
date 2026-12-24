@@ -144,6 +144,7 @@ describe("the rules, without a database", () => {
     const isBarred = expected.includes("not_in_effect");
     expect(lineOf(file, "facility_license").state).toBe(isBarred ? "barred" : "done");
     // The claims system goes by the same thing: a license that was taken away holds the bills, and one that ran out does not.
+    if (isBarred) expect(lapseOf(line, TODAY)?.back).toBeNull();
     expect(lapseOf(line, TODAY)?.since ?? null).toEqual(isBarred || ["Suspended", "Revoked"].includes(answers[0].status!) ? expect.any(String) : null);
   });
 

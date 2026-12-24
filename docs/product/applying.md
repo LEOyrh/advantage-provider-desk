@@ -172,7 +172,7 @@ You get an [email](../architecture/notifications.md#email-content) when the plan
 
 - Sending documents of your own. See [what that requires](../version-2/design.md#reading-real-documents).
 - Changing an answer after signing, while the file is open. If the signature expires in that time, it still delays the file.
-- Changing a name or a place on the form when you apply again. You write down the change, and someone at the plan has to read it. Only the owners are updated automatically.
+- Changing a name, a place or who operates an organization on the form when you apply again. You write down the change, and someone at the plan has to read it. Only the owners are updated automatically.
 - Education and hospital privileges, which the form does not ask about.
 - The tax number, the board and the managers of an organization, and dialysis centers as a separate type.
 - Applying again for members from the plan's old records, whose first application is not in this app.

@@ -74,7 +74,7 @@ When the due date has passed, and something the provider was asked for in time i
 ## Not built yet
 
 - **A letter 60 days before.** Medicare requires [60 days of written notice](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf) before a plan ends a contract without cause. The app shows its own notice and does not send a letter.
-- **Changing a name or a place from the form.** The provider writes what has changed, and a person makes the change. Only the owners are updated with the approval.
+- **Changing a name, a place or who operates a facility from the form.** The provider writes what has changed, and a person at the plan has to act on it. Until then, the app keeps accepting or refusing [a letter instead of a license](../reference/rules.md#tribal-health-programs) by the first answer. Only the owners are updated with the approval.
 - **The review of a medical group's contract.** A group has no file here. The app shows when the contract is due for review.
 - **An automatic schedule.** Someone presses the button once a month, and the reviews open with it.
 - **Closing a first application that is never finished.** The process above applies only to a provider who is already in the network.

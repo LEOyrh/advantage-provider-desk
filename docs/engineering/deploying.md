@@ -55,6 +55,8 @@ This restores that deployment in seconds. The database keeps its newer tables, w
 
 Versions from before migration 018 cannot save the second review of a decline. If you go back to one of them, the database refuses new declines, and it refuses to approve a file while a decline is waiting. Nothing is saved in either case, and all other decisions work.
 
+The same versions do not know the letters that can replace a facility's license or policy. A facility that was approved with one would have an open item again, so look at those files before you go back.
+
 A password change still writes its email to the database, and that email is sent once the newer version is back. A rollback does not run a build, so it adds no row to the Deployments page. Record it in the changelog.
 
 ## Where things are hosted

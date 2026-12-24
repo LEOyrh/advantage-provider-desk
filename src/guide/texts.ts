@@ -67,6 +67,7 @@ export const LINE_STATE_HELP: Record<LineState, string> = {
 
 export const STRENGTH_HELP: Record<Strength, string> = {
   Federal: "Required by a federal rule for Medicare Advantage plans.",
+  "Indian health law": "A federal law about Indian health programs. Counsel has to confirm how it applies to a Medicare Advantage plan.",
   State: "Oklahoma law. Counsel has to confirm whether it applies to a Medicare Advantage plan.",
   NCQA: "An accreditation standard. It is binding only if the plan is accredited or a contract requires it.",
   "Plan choice": "Set by the plan itself, not by a law or a standard.",
