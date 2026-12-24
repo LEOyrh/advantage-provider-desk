@@ -5,7 +5,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
+import { loadFiles } from "@/db/load";
+import { dayIn } from "@/domain/dates";
 import { initials } from "@/domain/describe";
+import { evaluate } from "@/domain/evaluate";
+import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { TERMS, termAt, termsIn } from "@/guide/glossary";
 import { STOPS } from "@/guide/stops";
 import { PAGE_HELP } from "@/guide/texts";
@@ -39,6 +43,7 @@ vi.mock("next/link", async () => ({ default: ({ prefetch, scroll, ...props }: { 
 vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
 
 const { leaveTour, openDemo, showStop } = await import("@/app/actions");
+const { decide } = await import("@/server/commands");
 const { getSession } = await import("@/server/session");
 const { Shell } = await import("@/components/shell");
 
@@ -84,6 +89,22 @@ describe("the tour", () => {
     const html = await show(stop.page, stop.as);
     if (stop.at) expect(html).toContain(`data-guide="${stop.at}"`);
     if (stop.as) expect((await getSession()).person.id).toBe(stop.as);
+  });
+
+  it("still points at the decision once somebody has signed it", async () => {
+    const stop = STOPS.find((one) => one.at === "decision")!;
+    await show(stop.page, stop.as);
+    const { workspaceId, person, now } = await getSession();
+    const id = stop.page.split("/")[2];
+    const [file] = await loadFiles(db, workspaceId, id);
+    const signed = await decide({ db, workspaceId, person, now }, id, {
+      outcome: "approved", reason: "Every item is complete and reviewed.", grounds: null, reviewInMonths: 36, votesFor: null, votesAgainst: null, noConflicts: true, fairnessReviewer: null,
+      fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, dayIn(now)))),
+    });
+    expect(signed).toMatchObject({ ok: true });
+    const html = await show(stop.page, stop.as);
+    expect(html).toContain("<h2>Approved</h2>");
+    expect(html.match(/data-guide="decision"/g)).toHaveLength(1);
   });
 
   it("shows the desk as every role there is", async () => {

@@ -159,7 +159,8 @@ A home health agency whose owner is on the exclusion list can sell that share an
 | Assumption | Why it matters | Who can confirm it |
 |---|---|---|
 | The plan follows NCQA time limits, whether or not it is accredited | They are stricter than CMS, so they are safe either way | Compliance |
-| License checks and signed applications count for 120 days | Sources disagree on 120 or 180. The prototype uses the stricter one | Compliance |
+| License checks count for 120 days | Sources disagree on 120 or 180. The prototype uses the stricter one | Compliance |
+| A doctor's signed application counts for 120 days | NCQA allows an accredited plan 180. We chose a stricter limit | Compliance |
 | Oklahoma's credentialing clock is a target and not a legal duty | Federal rules may replace it for Medicare Advantage | Counsel |
 | The malpractice minimum is $1 million per claim and $3 million a year | CMS leaves the amount to the plan | Medical director, risk |
 | Owners of 5% or more are checked against the exclusion list | OIG found plans paying providers whose excluded owners were missed | Compliance |
@@ -168,7 +169,7 @@ A home health agency whose owner is on the exclusion list can sell that share an
 | The contract with a medical group is reviewed every three years | We chose this number. No rule read for this sets one | Contracting |
 | The day of the decision is the first day in the network | A contract with the provider can set another day | Contracting |
 | Bills are held while a license is suspended, or while a name on a list has not been compared | The rules state when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
-| Recredentialing opens 180 days before the last review expires | A signature counts for 180 days. Other plans write to their providers at about the same time | Compliance |
+| Recredentialing opens 180 days before the last review expires | A signature counts for 120 days for a doctor and 180 for an organization, so a form that is signed as soon as recredentialing opens may have to be signed again. Other plans write to their providers at about the same time | Compliance |
 | Only the committee can end a provider's participation when a review was not finished | Some plans end it automatically on the due date. No rule read for this requires that | Medical director, counsel |
 | A signed sale is enough proof that an owner has left | No rule read for this defines what counts | Compliance, counsel |
 | Someone who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |

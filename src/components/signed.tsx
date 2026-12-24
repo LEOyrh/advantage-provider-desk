@@ -24,7 +24,7 @@ export function SignedDecision({ decision, people, record, intact, told }: Props
   // Taking someone out of the network carries more rights than turning down an application (42 CFR 422.202).
   const removed = record.reason !== "initial";
   return (
-    <section className="sheet mt-6 max-w-3xl p-6">
+    <section data-guide="decision" className="sheet mt-6 max-w-3xl p-6">
       <h2>{approved ? "Approved" : removed ? "Removed from the network" : "Declined"}</h2>
       <p className="mt-2 max-w-[66ch]">{decision.reason}</p>
       <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">

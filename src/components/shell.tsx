@@ -67,12 +67,12 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
               </div>
             </section>
           </details>
-          <details key={person.id} name="bar" className="relative">
+          <details key={person.id} name="bar" className="sm:relative">
             <summary data-help={BUTTON_HELP.person} className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
               Viewing as <strong>{person.name}</strong>
               <span aria-hidden className="ml-2 inline-block h-1.5 w-1.5 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-ink" />
             </summary>
-            <div className="sheet absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2.5rem)] p-2 shadow-lg">
+            <div className="sheet absolute right-5 top-full z-20 mt-1 w-80 max-w-[calc(100vw-2.5rem)] p-2 shadow-lg sm:right-0 sm:mt-2">
               <form action={actAs}>
                 <input type="hidden" name="from" value={path} />
                 {people.map((p) => (

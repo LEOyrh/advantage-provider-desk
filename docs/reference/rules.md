@@ -42,7 +42,9 @@ Medicare Managed Care Manual, chapter 6, section 60.3. A primary source is the b
 
 Oklahoma also requires a state registration to prescribe controlled drugs, in addition to the federal DEA number. The state Bureau of Narcotics issues it (63 O.S. 2-302).
 
-**Two age limits are unclear.** NCQA's 2025 guide gives 180 days for licenses and for the signed application. For licenses, the credentialing software company [HealthStream](https://www.healthstream.com/resources/ncqas-2025-credentialing-updates) and at least one plan policy use 120. For the application, [a 2024 correction](https://ncqa.org/wp-content/uploads/2025-CRPN-Policy-Updates_11-18-24.pdf) changes a note from 90 days to 120. The prototype uses 120 for both, which is the stricter reading.
+**The age limit for licenses is unclear.** NCQA's 2025 guide gives 180 days. But the credentialing software company [HealthStream](https://www.healthstream.com/resources/ncqas-2025-credentialing-updates) and at least one plan policy use 120. The prototype uses 120, which is the stricter reading.
+
+**The limit for the signed application is stricter than NCQA's.** The guide allows an accredited plan 180 days, and a certified verification company 120. The prototype uses 120 for the application of a doctor or nurse practitioner, and 180 for the application of an organization.
 
 ## Facilities
 
@@ -85,6 +87,7 @@ These four are from Oklahoma's Uniform Electronic Transactions Act, read in the 
 | Practitioners who opted out of Medicare cannot be paid, apart from emergency and urgent care and supplemental benefits | Federal | 42 CFR 422.220 |
 | A name match on the exclusion list is not enough. Confirm it with a Social Security number or EIN in OIG's online search, and keep the record | OIG guidance | oig.hhs.gov/exclusions/tips.asp |
 | Review sanctions, exclusions, license limits and expirations at least every 30 calendar days between cycles | NCQA | CR 5, Element A, July 28 2025 update |
+| Check OIG's exclusion list each time a new version is issued | CMS manual | Chapter 6, section 60.2 |
 
 A facility's owners also need to be checked. In September 2026 OIG reported that plans paid $72 million over three years to providers missing from the Preclusion List, partly because "CMS did not include some organizations on the Preclusion List when their owners were excluded or had felony convictions" (data brief A-02-24-01013).
 
@@ -114,7 +117,7 @@ Title 36, Section 4405.1, last amended effective November 1, 2024.
 
 Under the same section, a denial may not be based solely on a lack of board certification. The section also requires the state's uniform credentialing application.
 
-**Whether it applies to a Medicare Advantage plan.** The section covers "health maintenance organizations" and leaves out Medicare supplement policies, and it does not mention Medicare Advantage. Under federal rule 42 CFR 422.402, Medicare Advantage standards replace state law except for licensing and solvency. Counsel should decide. The prototype tracks the Oklahoma deadlines as the plan's own service target, which is safe in either case.
+**Whether it applies to a Medicare Advantage plan.** The section covers "health maintenance organizations" and leaves out Medicare supplement policies, and it does not mention Medicare Advantage. Under federal rule 42 CFR 422.402, Medicare Advantage standards replace state law except for licensing and solvency. The CMS manual (chapter 6, section 10) says the same about state laws on the inclusion or treatment of providers. Counsel should decide. The prototype tracks the Oklahoma deadlines as the plan's own service target, which is safe in either case.
 
 ## Tribal health programs
 
@@ -148,7 +151,8 @@ License and training records are generally not patient health information. An ap
 
 We found no rule that directly covers AI in credentialing.
 
-- NCQA states that its standards "do not specifically address AI", but that it may look at AI in "activities that require human decision making". It points to the NIST AI Risk Management Framework (July 28 2025 update).
+- NCQA states that its standards "do not specifically address AI", but that it may look at AI in "activities that require human decision making". It expects an organization that uses AI to have a framework and policies that are fair to members, and points to the NIST AI Risk Management Framework (July 28 2025 update).
+- As an example, NCQA says that licensed professionals, not AI, have to make the decision when care is denied as not medically necessary (same update).
 - CMS has stated that an algorithm alone cannot be the basis for a denial (FAQ, Feb 6 2024). That statement is about coverage decisions, not credentialing.
 
 The prototype follows the stricter reading, so AI does not make decisions or clear issues.

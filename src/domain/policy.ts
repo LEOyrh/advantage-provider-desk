@@ -144,7 +144,7 @@ export const REQUIREMENTS: Requirement[] = [
       { text: "A statement about limits on the ability to work, a lost license or felony conviction, and lost privileges or discipline.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
       { text: "A statement about current illegal drug use.", cite: "NCQA CR 3 (secondary sources)", strength: "NCQA" },
       { text: "Information no more than six months old when the decision is made.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
-      { text: "Signed no more than 120 days before the decision. NCQA's public pages give both 120 and 180 days, so the plan uses the stricter limit.", cite: "NCQA CR 3", strength: "NCQA" },
+      { text: "Signed no more than 120 days before the decision. NCQA's 2025 guide allows an accredited plan 180 days, and the plan uses a stricter limit.", cite: "NCQA CR 3", strength: "NCQA" },
     ],
   },
   {
