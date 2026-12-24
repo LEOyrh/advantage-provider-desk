@@ -7,7 +7,7 @@ import {
   FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, answerLine, dateLine, facilityAnswerLine, jobLine, legalNameLine, nameLine, npiLine, ownerLine, printFacilityForm, printForm, siteLine,
   type FacilityForm, type Form, type Job, type Owned, type Site,
 } from "./form";
-import { FACILITY_TYPES, PLAN } from "./policy";
+import { FACILITY_TYPES, OPERATED_BY, OPERATORS, PLAN, isOperator } from "./policy";
 import { hasSsn } from "./ssn";
 
 /**
@@ -52,6 +52,8 @@ export interface Answers {
   orgNpi: string;
   orgName: string;
   orgType: string;
+  /** One of `OPERATED_BY`. */
+  operatedBy: string;
   sites: Site[];
   owners: Owned[];
   /** "yes" once somebody says so. Leaving the list empty says nothing. */
@@ -93,6 +95,7 @@ export const EMPTY: Answers = {
   orgNpi: "",
   orgName: "",
   orgType: "",
+  operatedBy: "",
   sites: [],
   owners: [],
   noOwners: "",
@@ -132,7 +135,7 @@ export const PERSON_STEPS = [
  */
 export const ORGANIZATION_STEPS = [
   { id: "number", title: "NPI number", fields: ["orgNpi"] },
-  { id: "organization", title: "Type of organization", fields: ["orgName", "orgType"] },
+  { id: "organization", title: "Type of organization", fields: ["orgName", "orgType", "operatedBy"] },
   { id: "sites", title: "Locations", fields: ["sites"] },
   { id: "owners", title: "Owners", fields: ["owners", "noOwners"] },
   { id: "officer", title: "Authorized signer", fields: ["officer", "officerTitle"] },
@@ -305,6 +308,8 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
       return line(a.orgName, "Enter the legal name as it appears on the license.");
     case "orgType":
       return Object.hasOwn(FACILITY_TYPES, a.orgType) ? null : "Choose the type of organization.";
+    case "operatedBy":
+      return Object.hasOwn(OPERATED_BY, a.operatedBy) ? null : "Choose who operates the organization.";
     case "sites":
       return listProblem("sites", a, today, "Place", "Add at least one location where members are seen.") ?? twice(a.sites.map(siteLine));
     case "owners":
@@ -446,6 +451,9 @@ export function formOf(a: Answers, signedOn: string | null): Form {
   };
 }
 
+/** The answer about who operates it, in words that say enough without the other choices next to them. */
+export const operatorText = (operatedBy: string) => (isOperator(operatedBy) ? OPERATORS[operatedBy] : operatedBy === "other" ? "None of these (the Indian Health Service, a tribe or tribal organization, an urban Indian organization)" : "");
+
 export function facilityFormOf(a: Answers, signedOn: string | null): FacilityForm {
   const yes: FacilityForm["yes"] = {};
   for (const { answer } of FACILITY_QUESTIONS) if (a[answer] === "yes") yes[answer] = a[`${answer}Note`];
@@ -453,6 +461,7 @@ export function facilityFormOf(a: Answers, signedOn: string | null): FacilityFor
     name: a.orgName,
     npi: a.orgNpi,
     type: FACILITY_TYPES[a.orgType] ?? "",
+    operatedBy: operatorText(a.operatedBy),
     sites: a.sites,
     owners: a.owners,
     yes,
@@ -534,6 +543,7 @@ export const SAMPLE_ORGANIZATIONS: Partial<Answers>[] = [
     orgNpi: "1990000359",
     orgName: "Wren Hollow Community Hospital",
     orgType: "Hospital",
+    operatedBy: "other",
     sites: [{ name: "Wren Hollow main hospital", city: "Shawnee" }, { name: "Wren Hollow outpatient surgery", city: "Tecumseh" }],
     noOwners: "yes",
     officer: "Marian Oakes",
@@ -546,6 +556,7 @@ export const SAMPLE_ORGANIZATIONS: Partial<Answers>[] = [
     orgNpi: "1990000367",
     orgName: "Ashgrove Home Health",
     orgType: "Home health agency",
+    operatedBy: "other",
     sites: [{ name: "Ashgrove Home Health", city: "Ponca City" }],
     owners: [{ name: "Delia Farrow", share: "60" }, { name: "Prairie Lantern Holdings LLC", share: "40" }],
     officer: "Delia Farrow",

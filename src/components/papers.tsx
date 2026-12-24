@@ -23,7 +23,7 @@ export function PapersToSend({ file, wanted }: { file: CaseFile; wanted: Wanted[
         </div>
       )}
       <ul className="sheet mt-4 divide-y divide-line">
-        {wanted.map(({ line, mistake }) => {
+        {wanted.map(({ line, mistake, letter }) => {
           const { requirement, target } = line;
           const request = line.state === "ask_applicant" ? null : awaitedOn(file, line);
           const fields = { caseId, requirementId: requirement.id, target: target ?? "" };
@@ -31,6 +31,7 @@ export function PapersToSend({ file, wanted }: { file: CaseFile; wanted: Wanted[
             <li key={line.id} className="px-5 py-4 sm:px-6">
               <h3>{lineName(line)}</h3>
               <p className="mt-1 max-w-[62ch] text-soft">{request ? `${request.message} Please send it by ${longDate(request.dueOn)}.` : requirement.asks}</p>
+              {letter && <p className="mt-1 max-w-[62ch] text-soft">{letter}</p>}
               <div className="mt-3 flex flex-wrap items-start gap-x-3 gap-y-3">
                 <ActionForm action={sendPaper} fields={{ ...fields, copy: "right" }} submit="Send a good copy" busy="Sending and reading" quiet={wanted.length > 1} />
                 <ActionForm action={sendPaper} fields={{ ...fields, copy: "wrong" }} submit="Send one with an error" busy="Sending and reading" quiet />

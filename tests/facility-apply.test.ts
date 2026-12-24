@@ -28,7 +28,7 @@ describe("the number of an organization", () => {
   it("fills in the legal name and what it is", async () => {
     here.registry = () => organization();
     const dana = await officer();
-    expect(await dana.save("number", { orgNpi: REAL })).toEqual({ ok: true, next: "sites" });
+    expect(await dana.save("number", { orgNpi: REAL })).toEqual({ ok: true, next: "organization" });
     expect(await dana.draft()).toMatchObject({ orgNpi: REAL, orgName: "Red Bed Plains Hospital LLC", orgType: "Hospital", npi: "", name: "" });
   });
 

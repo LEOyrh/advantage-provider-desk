@@ -11,7 +11,7 @@ import {
   LISTS, OWNER_FROM, PROFESSIONS, STEPS, aboutWhom, couldBeReal, gapText, gapsIn, isDone, itemText, sharesOf, stepsFor, type Answers, type Item, type ListStep, type StepId,
 } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
-import { FACILITY_TYPES, PLAN } from "@/domain/policy";
+import { FACILITY_TYPES, OPERATED_BY, PLAN } from "@/domain/policy";
 import { PART } from "@/domain/typed";
 import { loadDraft, type Draft } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
@@ -78,7 +78,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
 /** What a list asks for. */
 const LIST: Record<ListStep, { title: string; help: string }> = {
   work: { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: "Add one job at a time in any order. You only need the month and year." },
-  sites: { title: "Where does the organization see members?", help: "Add each building where patients are treated. Each one needs a license." },
+  sites: { title: "Where does the organization see members?", help: "Add each building where patients are treated. Each one needs its own license, or a letter if federal law allows one." },
   owners: { title: "Who owns the organization?", help: `Add every person or company that owns ${OWNER_FROM} percent or more, directly or through another company. We check each of them against the federal exclusion list.` },
 };
 
@@ -167,6 +167,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
             ask={[
               { name: "orgName", label: "Legal name", hint: "As it appears on the license", value: a.orgName, fill: "organization" },
               { name: "orgType", label: "Type of organization", value: a.orgType, kind: "choice", options: FACILITY_TYPES },
+              { name: "operatedBy", label: "Who operates it?", hint: "We ask because federal law lets some of these facilities send a letter in place of a state license or a liability policy.", value: a.operatedBy, kind: "choice", options: OPERATED_BY },
             ]}
           />
         ),

@@ -79,12 +79,17 @@ export interface Staff {
   leftOn: string | null;
 }
 
+/** The operators of a facility for which federal law has rules of its own (25 U.S.C. 1647a, 5321(d)). */
+export type Operator = "ihs" | "tribe" | "urban";
+
 export interface Organization {
   kind: "organization";
   id: string;
   name: string;
   npi: string;
   facilityType: string;
+  /** What the application says about who operates it. Left out for everybody else, and for whoever was never asked. */
+  operatedBy?: Operator;
   locations: Location[];
   owners: Owner[];
   confirmed?: Elsewhere[];
@@ -119,6 +124,7 @@ export type DocumentKind =
   | "federal_tort_letter"
   | "explanation"
   | "facility_license"
+  | "license_letter"
   | "medicare_agreement"
   | "accreditation"
   | "survey_report"
@@ -241,6 +247,7 @@ export type FindingKind =
   | "claims_history"
   | "possible_match"
   | "license_exemption"
+  | "facility_exemption"
   | "tort_cover"
   | "low_cover"
   | "accreditation_lapsed";

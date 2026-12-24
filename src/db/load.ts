@@ -40,7 +40,7 @@ export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
 export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subject>> {
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
-      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType",
+      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType", operated_by as "operatedBy",
               (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on, 'over', w.over_on) order by w.line) from ${S}.confirmed_about($1, npi) w) as confirmed,
               case when kind = 'practitioner' then (
                 select jsonb_agg(jsonb_build_object('place', o.name, 'on', s.checked_on, 'answer', s.answer, 'ruledOut', (
@@ -83,13 +83,13 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
   const ownedBy = group<Owner, "providerId">(owners, "providerId");
   return new Map(
     providers.map((p) => {
-      const { id, kind, name, npi } = p as Record<string, string>;
+      const { id, kind, name, npi, operatedBy } = p as Record<string, string>;
       const places = at.get(id) ?? [];
       const { confirmed, namedAtWork } = p as Record<string, object | null>;
       const subject =
         kind === "practitioner"
           ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }), ...(namedAtWork && { namedAtWork }) }
-          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
+          : { kind, id, name, npi, facilityType: p.facilityType, ...(operatedBy ? { operatedBy } : {}), locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
       return [id, subject as Subject];
     }),
   );

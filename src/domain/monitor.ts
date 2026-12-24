@@ -3,9 +3,22 @@ import { evaluate, stillRuledOut, type Evaluation, type Finding } from "./evalua
 import { fingerprintOf } from "./hash";
 import { REQUIREMENTS, isFor } from "./policy";
 import { confirmedOn } from "./stops";
-import type { CaseFile, SourceCheck, SourceId, Subject } from "./types";
+import type { CaseDocument, CaseFile, SourceCheck, SourceId, Subject } from "./types";
 
 /** The monthly look at everyone already in the network. */
+
+/** The last time all of it was looked at. A file the monthly check opened holds only what it found. */
+export const lastReview = (files: CaseFile[]) => files.filter((file) => file.decision?.outcome === "approved" && file.record.reason !== "monitoring").at(-1) ?? null;
+
+/**
+ * The letters that take the place of a state license, from the file on which the committee approved them. The monthly check
+ * needs them, because a state that never licensed the facility has no record of it.
+ */
+export function lettersFor(subject: Subject, files: CaseFile[]): { file: CaseFile; letters: CaseDocument[] } | null {
+  const file = lastReview(files.filter((one) => one.record.subject.id === subject.id));
+  const letters = file ? evaluate(file, file.decision!.decidedOn).lines.filter((line) => line.byLetter).flatMap((line) => line.documents) : [];
+  return file && letters.length > 0 ? { file, letters } : null;
+}
 
 export interface MonthlyQuestion {
   requirementId: string;
@@ -61,7 +74,7 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
   const theirs = files.filter((file) => file.record.subject.id === subject.id);
   const month: CaseFile = {
     record: { id: "month", reason: "monitoring", receivedOn: today, assignedTo: "", subject },
-    documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], decision: null,
+    documents: lettersFor(subject, theirs)?.letters ?? [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], decision: null,
   };
   const settled = theirs.flatMap((file) => [
     ...evaluate(file, today).findings.flatMap((f) => (f.resolution ? [{ ...f.resolution, sameAs: f.sameAs, approved: file.decision?.outcome === "approved" }] : [])),

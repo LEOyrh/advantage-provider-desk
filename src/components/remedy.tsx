@@ -6,7 +6,7 @@ import { longDate } from "@/domain/dates";
 import { ROLE_NAMES, lineName } from "@/domain/describe";
 import { unread, type Finding, type Line } from "@/domain/evaluate";
 import { hint, isList, label } from "@/domain/fields";
-import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
+import { CLOCK, NO_RECORD, SOURCE_NAMES } from "@/domain/policy";
 import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, storyOf, waysOut, type Way } from "@/domain/remedy";
 import type { CaseFile, Outcome, Person } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
@@ -191,21 +191,25 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
   const has = (part: RegExp) => line.requirement.fields.some((field) => part.test(field));
   return (
     <ActionForm action={recordHandCheck} fields={{ caseId, lineId: line.id }} submit="Record and sign" busy="Signing">
-      <p className="text-soft">Enter what the {SOURCE_NAMES[line.source!]} shows, even if it differs from the document.</p>
+      <p className="text-soft">
+        Enter what the {SOURCE_NAMES[line.source!]} shows, even if it differs from the document.
+        {line.byLetter && ` If it has no record, choose "${NO_RECORD}" and leave the other boxes empty.`}
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
           <span className="label">Name on the record</span>
-          <input name="name" className="field" required autoComplete="off" />
+          <input name="name" className="field" required={!line.byLetter} autoComplete="off" />
         </label>
         {has(/number|ccn/) && (
           <label>
             <span className="label">Number on the record</span>
-            <input name="number" className="field" required autoComplete="off" />
+            <input name="number" className="field" required={!line.byLetter} autoComplete="off" />
           </label>
         )}
         <label>
           <span className="label">Status</span>
           <select name="status" className="field">
+            {line.byLetter && <option>{NO_RECORD}</option>}
             <option>Active</option>
             <option>On probation</option>
             <option>Inactive</option>
@@ -216,7 +220,7 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
         {has(/expires/) && (
           <label>
             <span className="label">Expires</span>
-            <input name="expires" type="date" className="field" required />
+            <input name="expires" type="date" className="field" required={!line.byLetter} />
           </label>
         )}
       </div>

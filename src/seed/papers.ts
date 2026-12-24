@@ -220,6 +220,41 @@ This license ends on ${spelled(a.expires)} unless renewed.
   return paper(common, "facility_license", "Facility license", body, { license_number: a.number, license_expires: a.expires });
 }
 
+/** For a facility that federal law treats as licensed without a license. */
+export function licenseLetter(common: Common, a: { facility: string; operator: string; signedOn: string; officer: string }): Paper {
+  const meets = `${a.facility} meets all applicable Oklahoma standards for the license of a facility of this type.`;
+  const body = `
+${spelled(a.signedOn)}
+
+LETTER IN PLACE OF A STATE LICENSE
+
+Facility: ${a.facility}
+Operated by: ${a.operator}
+
+This facility does not have a license from the Oklahoma State Department of Health. ${meets}
+We send this letter under 25 U.S.C. 1647a.
+
+${a.officer}
+`;
+  return paper(common, "license_letter", "Letter in place of a state license", body, { facility_name: a.facility, operator: a.operator, meets_standards: meets });
+}
+
+/** The same kind of letter as for an employee, for the organization itself. */
+export function facilityTortLetter(common: Common, a: { name: string; basis: string; signedOn: string; officer: string }): Paper {
+  const body = `
+${spelled(a.signedOn)}
+
+LETTER ON FEDERAL TORT COVERAGE
+
+Covered employer: ${a.name}
+
+${a.basis} Claims about this care are covered under the Federal Tort Claims Act, and the facility does not carry a separate liability policy for it.
+
+${a.officer}
+`;
+  return paper(common, "federal_tort_letter", "Letter on federal tort coverage", body, { covered_employer: a.name, coverage_basis: "Federal Tort Claims Act" });
+}
+
 export function medicareAgreement(common: Common, a: { name: string; ccn: string; from: string }): Paper {
   const body = `
 CENTERS FOR MEDICARE AND MEDICAID SERVICES

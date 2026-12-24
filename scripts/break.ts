@@ -940,7 +940,7 @@ const BREAKS: Break[] = [
     ["let Inactive pass as active", "const ACTIVE = /^active$/i", "const ACTIVE = /active/i"],
     ["pass a license when the source has no record", 'add("not_found",', `if (${NEVER}) add("not_found",`],
     ["pass a record that does not say whether it is in effect", 'unclear("There is a record, but it does not show a status.")', "void 0"],
-    ["pass a license that ran out", "} else if (answer.expires && answer.expires < today) {", `} else if (${NEVER}) {`],
+    ["pass a license that ran out", "} else if (answer.expires && answer.expires < today && !(byLetter && isWrong(check))) {", `} else if (${NEVER}) {`],
     ["pass an expired copy when the source gives no end date", "if (!answer.expires && copyEnds && copyEnds < today)", `if (${NEVER})`],
     ["pass an end date nobody can read", "if (answer.expires && !isDate(answer.expires)) {", `if (${NEVER}) {`],
     ["ignore a different number at the source", "else if (given && !same(given, answer.number!))", `else if (${NEVER})`],
@@ -1008,6 +1008,38 @@ const BREAKS: Break[] = [
     ["take a second reviewer from any role", '(reviewer.role === "medical_director" || reviewer.role === "committee_chair")', "true"],
     ["take a second reviewer who worked on the file", " && !workedOn.has(reviewer.id)", ""],
   ]),
+  // Facilities operated by the Indian Health Service, a tribe or an urban Indian organization.
+  ...inFile("src/domain/evaluate.ts", [
+    ["take a letter for a license from a facility that nobody of that kind operates", "if (subject.kind !== \"organization\" || !mayUseLetter(subject, LETTER_FOR_LICENSE)) {", `if (${NEVER}) {`],
+    ["take a tort letter for a policy from a facility the law does not name", "if (!mayUseLetter(subject, LETTER_FOR_POLICY)) {", `if (${NEVER}) {`],
+    ["take a letter about another facility", "if (!same(named, place)) add(", `if (${NEVER}) add(`],
+    ["take a tort letter about another organization", "if (!same(employer, subject.name)) add(", `if (${NEVER}) add(`],
+    ["take a letter in place of a license without anybody weighing it", 'add("facility_exemption", "Letter instead', `if (${NEVER}) add("facility_exemption", "Letter instead`],
+    ["call it an error that the state has no record of a facility with a letter", "if (byLetter) return;", ""],
+    ["let a letter take the place of a license that was suspended", "stopsWork(status) && !(byLetter && RAN_OUT.test(status))", "stopsWork(status) && !byLetter"],
+    ["forget a revoked license once the state has no record any more", "if (takenAway) {", `if (${NEVER}) {`],
+    ["decline a facility with a letter because an old license ran out", "const RAN_OUT = /^(expired|lapsed|inactive)$/i;", "const RAN_OUT = /^$/;"],
+    ["decline a facility with a letter because of an old end date", 'add(byLetter ? "board_action" : inEffect', "add(inEffect"],
+    ["use a letter for the license of a facility that sent the license", 'const byLetter = documents.at(-1)?.kind === "license_letter" && ', "const byLetter = "],
+    ["weigh an approved letter again every month", 'if (file.record.reason === "monitoring") return;', ""],
+  ]),
+  ...inFile("src/domain/policy.ts", [
+    ["give an urban Indian organization the cover of a tribe", 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"])', 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"])'],
+    ["keep the letter in place of a license from the committee", '  facility_exemption: "A letter in place of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",\n', ""],
+  ]),
+  ...inFile("src/domain/stops.ts", [
+    ["hold the bills of a facility with a letter because an old license ran out", "!byLetter && ended(answer, on)", "ended(answer, on)"],
+    ["pay a facility with a letter while its license is suspended", "status !== undefined && rulesOut(status, byLetter);", "status !== undefined && !byLetter && rulesOut(status, byLetter);"],
+  ]),
+  ...inFile("src/domain/monitor.ts", [["ask every month for a license that a letter has replaced", "lettersFor(subject, theirs)?.letters ?? []", "[]"]]),
+  ...inFile("src/domain/application.ts", [["send an application that does not say who operates it", 'Object.hasOwn(OPERATED_BY, a.operatedBy) ? null : "Choose', 'true ? null : "Choose']]),
+  ...inFile("src/domain/form.ts", [["leave out of the signed form who operates it", "form.operatedBy === undefined ? []", "true ? []"]]),
+  ...inFile("src/domain/review.ts", [["leave out of recredentialing who operates it", "...(subject.operatedBy ? [[OPERATED", "...(false ? [[OPERATED"]]),
+  ...inFile("src/server/applications.ts", [["forget who operates it once the form is signed", "...(isOperator(answers.operatedBy) && ", "...(false && "]]),
+  ...inFile("src/server/screening.ts", [["open a monthly file without the letter that replaced the license", "const kept = lettersFor(subject, files);", "const kept = null as ReturnType<typeof lettersFor>;"]]),
+  ...inFile("src/server/commands.ts", [["record by hand that there is no record of a license that is needed", "must(!noRecord || line.byLetter,", "must(true,"]]),
+  ...inFile("src/sources/index.ts", [["make up a state license for a facility with a letter", 'if (paper?.kind === "license_letter") return { found: false };', ""]]),
+  ...inFile("db/migrations/019_operator.sql", [["store an operator for a person, or one that nobody knows", " check (operated_by is null or (kind = 'organization' and operated_by in ('ihs', 'tribe', 'urban')))", ""]]),
   ...inFile("src/domain/monitor.ts", [
     ["flag old discipline again every month", "settled.some((r) => r.approved && r.sameAs === finding.sameAs)", "false"],
     ["flag nothing in the monthly check", "hits.filter((hit) => !isKnown(hit))", "[] as Hit[]"],
@@ -1574,7 +1606,7 @@ const RULES = ["application", "names", "typed", "cost", "evaluate", "answers", "
 const REMEDY = ["remedy", "problem-pages"];
 const DATABASE = ["actions", "commands", "monthly", "reviews"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
-const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks", "review-form"];
+const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks", "review-form", "tribal"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];

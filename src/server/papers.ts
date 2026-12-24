@@ -4,7 +4,7 @@ import { loadFiles } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { awaitedOn, openRequest, type Evaluation, type Line } from "@/domain/evaluate";
-import type { CaseDocument, CaseFile } from "@/domain/types";
+import type { CaseDocument, CaseFile, DocumentKind } from "@/domain/types";
 import { checkReadings, fieldsFor, promptVersion, type CheckedReading } from "@/extraction/extract";
 import { textReader, type TextReader } from "@/extraction/text";
 import { toDocument } from "@/seed/build";
@@ -24,13 +24,22 @@ export interface Wanted {
   line: Line;
   /** What is wrong with the copy that has a mistake in it. */
   mistake: string;
+  /** What to say when a letter can be sent in place of the usual document. */
+  letter: string | null;
 }
+
+const LETTERS: Partial<Record<DocumentKind, string>> = {
+  license_letter: "You can send a letter in place of the license. It has to say who operates the facility and that it meets the state's standards for a license.",
+  federal_tort_letter: "You can send a letter in place of the policy. It has to say that the Federal Tort Claims Act covers the care you give.",
+};
 
 /** The papers this applicant can send now. Empty for the sample files, which have their own. */
 export const papersToSend = (file: CaseFile, state: Evaluation): Wanted[] =>
   state.lines.flatMap((line) => {
     const wrong = wantsPaper(file, line) && madeUpPaper(file.record.subject, line.requirement.id, line.target, "wrong", file.record.receivedOn);
-    return wrong ? [{ line, mistake: wrong.mistake! }] : [];
+    if (!wrong) return [];
+    const letter = file.record.subject.kind === "organization" ? (LETTERS[wrong.paper.kind] ?? null) : null;
+    return [{ line, mistake: wrong.mistake!, letter }];
   });
 
 /** Puts one paper on the file, as an answer to the request if there is one. */

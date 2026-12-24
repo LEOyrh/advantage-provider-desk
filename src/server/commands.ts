@@ -11,8 +11,8 @@ import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
-import { monthlyQuestions } from "@/domain/monitor";
-import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
+import { lastReview, monthlyQuestions } from "@/domain/monitor";
+import { CLOCK, NO_RECORD, SOURCE_NAMES } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Escalation, Organization, Outcome, Owner, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
@@ -24,7 +24,7 @@ import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
 import { tellNews } from "./notices";
 import { holdFiles, holdOwner } from "./outbox";
-import { lastReview, openReviews } from "./reviews";
+import { openReviews } from "./reviews";
 import { screenWhereTheyWork, takeIn } from "./screening";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
@@ -239,15 +239,19 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
     must(canAsk(line) || line.state === "confirm", "This item does not need a source check right now.");
     must(line.state !== "confirm" || line.repeat || line.check!.checkedBy !== ctx.person.id, "You did the first check, so someone else has to repeat it.");
     must(line.requirement.shape === "credential", "This source has to be checked directly.");
-    const answer: SourceAnswer = {
-      found: true,
-      name: noSsn(input.name),
-      number: noSsn(input.number) || undefined,
-      status: noSsn(input.status),
-      expires: input.expires || undefined,
-    };
-    must(answer.name, "Enter the name shown on the record.");
-    must(answer.status, "Choose the status shown by the source.");
+    const noRecord = input.status === NO_RECORD;
+    must(!noRecord || line.byLetter, "This item needs a record. Record what the source shows, or request a new document.");
+    const answer: SourceAnswer = noRecord
+      ? { found: false }
+      : {
+          found: true,
+          name: noSsn(input.name),
+          number: noSsn(input.number) || undefined,
+          status: noSsn(input.status),
+          expires: input.expires || undefined,
+        };
+    must(noRecord || answer.name, "Enter the name shown on the record.");
+    must(noRecord || answer.status, "Choose the status shown by the source.");
     must(!answer.expires || isDate(answer.expires), "Enter the end date in this format: 2027-06-30.");
     const check: SourceCheck = {
       id: randomUUID(),

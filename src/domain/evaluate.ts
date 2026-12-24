@@ -5,7 +5,7 @@ import { isList, label, money, readOwner, usable } from "./fields";
 import { findGaps } from "./gaps";
 import { fingerprintOf } from "./hash";
 import { person, plain } from "./names";
-import { CLOCK, DECLARED, DECLARED_BY_ORGANIZATION, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, isFor, type Requirement } from "./policy";
+import { CLOCK, DECLARED, DECLARED_BY_ORGANIZATION, LETTER_FOR_LICENSE, LETTER_FOR_POLICY, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, OPERATORS, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, isFor, type Requirement } from "./policy";
 import type {
   ApplicantRequest,
   CaseDocument,
@@ -61,6 +61,8 @@ export interface Line {
   /** False if they say that they do without it. Then it is only here because of what a source said about it. */
   needed: boolean;
   documents: CaseDocument[];
+  /** A letter takes the place of the state license here, so the state does not have to have a record. */
+  byLetter: boolean;
   /** Letters in which the applicant explains something on this line. */
   letters: CaseDocument[];
   readings: Reading[];
@@ -123,6 +125,14 @@ const ACTIVE = /^active$/i;
 /** Still allowed to work, with strings attached. The committee can weigh these. Anything else rules out approval. */
 const LIMITED = /^(on probation|probation|restricted|conditional)$/i;
 export const stopsWork = (status: string) => !ACTIVE.test(status) && !LIMITED.test(status);
+/** The license ended, and the state did not take it away. */
+const RAN_OUT = /^(expired|lapsed|inactive)$/i;
+/**
+ * Does this status rule out approval? A facility with a letter in place of a license does not need one, so a license that
+ * ran out does not count against it. One that the state suspended or revoked does (25 U.S.C. 1647a(b)(1)), and so does any
+ * status we do not know.
+ */
+export const rulesOut = (status: string, byLetter: boolean) => stopsWork(status) && !(byLetter && RAN_OUT.test(status));
 /** The source has the record, and something is wrong with it. */
 const isWrong = ({ answer }: SourceCheck) => Boolean(answer?.status) && !ACTIVE.test(answer!.status!);
 
@@ -371,6 +381,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const readings = documents.flatMap((doc) => latestReadings(file, doc, requirement));
   const value = (field: string) => readings.find((r) => r.field === field && usable(r))?.value ?? null;
 
+  const byLetter = documents.at(-1)?.kind === "license_letter" && mayUseLetter(file.record.subject, LETTER_FOR_LICENSE);
   const about = file.checks.filter((c) => c.requirementId === requirement.id && c.target === target);
   const checks = about.filter((c) => !c.copyOf);
   // An earlier file ended with a no. What was wrong then is still something to weigh, and it says nothing about today.
@@ -423,7 +434,8 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const countsAlone = file.record.reason === "recredentialing" || ageless;
   if (source && check && (documentIsGood || countsAlone)) {
     const copy = documentIsGood ? { value, documents } : { value: () => null, documents: [] };
-    checkAnswer({ file, requirement, needed, maxAgeDays, check, before, heard, repeat, inDoubt, targetName, today, ...copy }, add);
+    const lastSaid = byLetter ? last(everything.slice(0, everything.indexOf(check)).filter((c) => c.answer?.status && (before.includes(c) || itCounts(c, everything)))) : null;
+    checkAnswer({ file, requirement, needed, maxAgeDays, check, before, heard, repeat, inDoubt, targetName, today, byLetter, lastSaid, ...copy }, add);
   }
   const confirmed = confirmedHere(file, id, cleared ?? "");
   if (elsewhere && check?.answer && check.checkedOn <= elsewhere.on && !confirmed) {
@@ -471,6 +483,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     gone,
     needed,
     documents,
+    byLetter,
     letters,
     readings,
     source,
@@ -707,6 +720,7 @@ function latestReadings(file: CaseFile, doc: CaseDocument, requirement: Requirem
 export function wantedFields(requirement: Requirement, doc: Pick<CaseDocument, "kind">): string[] {
   if (doc.kind === "survey_report") return ["survey_date", "survey_result"];
   if (doc.kind === "federal_tort_letter") return ["covered_employer", "coverage_basis"];
+  if (doc.kind === "license_letter") return ["facility_name", "operator", "meets_standards"];
   return requirement.fields;
 }
 
@@ -741,6 +755,9 @@ function checkReadings(requirement: Requirement, documents: CaseDocument[], read
     return;
   }
 }
+
+/** Is the facility operated by somebody for whom the law lets a letter take the place of the usual document? */
+const mayUseLetter = (subject: Subject, operators: ReadonlySet<string>) => subject.kind === "organization" && operators.has(subject.operatedBy ?? "");
 
 interface DocumentContext {
   file: CaseFile;
@@ -805,6 +822,20 @@ function checkDocument({ file, requirement, documents, value, readings, location
     case "cover": {
       if (documents[0]?.kind === "federal_tort_letter") {
         const employer = value("covered_employer")!;
+        const { subject } = file.record;
+        if (subject.kind === "organization") {
+          if (!mayUseLetter(subject, LETTER_FOR_POLICY)) {
+            const why =
+              subject.operatedBy === "urban"
+                ? "The law that covers tribes and tribal organizations does not name urban Indian organizations. They can be covered under a different law, and this app has no rule for that yet."
+                : "Nothing on file says that the Indian Health Service, a tribe or a tribal organization operates it.";
+            add("missing", `No liability policy for ${subject.name}`, `There is a letter about federal tort coverage. ${why} Request the liability policy.`);
+            return;
+          }
+          if (!same(employer, subject.name)) add("mismatch", "The letter is about another organization", `It covers work at ${employer}. This file is for ${subject.name}.`);
+          add("tort_cover", { now: "Federal tort coverage instead of a policy", was: "Federal tort cover instead of a policy" }, `The application says who operates ${subject.name}: ${OPERATORS[subject.operatedBy!]}. The letter says that the Federal Tort Claims Act covers its care. For a tribe or tribal organization, that is only care under its federal contract. The plan has to accept the letter in place of a policy.`);
+          return;
+        }
         if (location && !same(employer, location.name)) {
           add("mismatch", "The letter is from another employer", { now: `It covers work at ${employer}. This item is for ${location.name}.`, was: `It covers work at ${employer}. This line is about ${location.name}.` });
         }
@@ -828,6 +859,20 @@ function checkDocument({ file, requirement, documents, value, readings, location
       return;
     }
     case "credential": {
+      if (documents[0]?.kind === "license_letter") {
+        // On a file of the monthly check the letter only says why the state does not have to have a record. The committee has weighed it.
+        if (file.record.reason === "monitoring") return;
+        const { subject } = file.record;
+        const place = location?.name ?? subject.name;
+        if (subject.kind !== "organization" || !mayUseLetter(subject, LETTER_FOR_LICENSE)) {
+          add("missing", `No state license for ${place}`, "There is a letter in place of the license. Nothing on file says that the Indian Health Service, a tribe, a tribal organization or an urban Indian organization operates this facility, so the letter cannot replace the license.");
+          return;
+        }
+        const named = value("facility_name")!;
+        if (!same(named, place)) add("mismatch", "The letter is about another facility", `It is about ${named}. This item is for ${place}.`);
+        add("facility_exemption", "Letter instead of a state license", `The application says who operates it: ${OPERATORS[subject.operatedBy!]}. The letter names ${value("operator")} and says: "${value("meets_standards")}" Federal law can treat such a facility as licensed if it meets the state's standards. The state does not need to have a record of it, but a suspended or revoked license still rules out approval. Confirm who operates it and that it meets the standards.`);
+        return;
+      }
       const state = value("license_state");
       if (requirement.id !== "license" || !location || !state || state === location.state) return;
       if (location.tribalProgram && location.employed) {
@@ -857,10 +902,14 @@ interface AnswerContext {
   documents: CaseDocument[];
   targetName: string | null;
   today: string;
+  /** See `Line.byLetter`. */
+  byLetter: boolean;
+  /** With a letter: the last answer before this one that had a status. */
+  lastSaid: SourceCheck | null;
 }
 
 /** Goes through the whole answer and raises everything, so that settling one problem can never hide another. */
-function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, heard, repeat, inDoubt, value, documents, targetName, today }: AnswerContext, add: Add) {
+function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, heard, repeat, inDoubt, value, documents, targetName, today, byLetter, lastSaid }: AnswerContext, add: Add) {
   const source = SOURCE_NAMES[check.source];
   const next = requirement.shape === "credential" ? "Check again, or verify it manually and record the method." : "Check again.";
   if (check.outcome === "down" || !check.answer) {
@@ -901,10 +950,16 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
     const differ = differAbout(answer, repeat.answer!);
     if (differ.length > 0) return add("hands_differ", `${requirement.title}: the two manual checks differ`, `They have different values for the ${differ.join(" or the ")}. One of the two people has to check again.`);
   }
+  // The state took the license away, and now it has no record at all. A record that is gone gives nothing back.
+  const takenAway = lastSaid && answer.found === false && rulesOut(lastSaid.answer!.status!, byLetter) ? lastSaid : null;
+  if (takenAway) {
+    const status = takenAway.answer!.status!;
+    add("not_in_effect", `${requirement.title}: ${status.toLowerCase()}`, `The ${source} showed "${status}" on ${longDate(takenAway.checkedOn)} and had no record on ${longDate(check.checkedOn)}. A letter cannot take the place of a license that the state has suspended or revoked.`, [status, takenAway.checkedOn]);
+  }
   // While it is not in effect, that is all there is to say. An answer without a status says nothing about that.
   for (const earlier of answer.status && stopsWork(answer.status) ? [] : before) {
     const status = earlier.answer!.status!;
-    if (plain(status) === plain(answer.status ?? "")) continue;
+    if (plain(status) === plain(answer.status ?? "") || earlier === takenAway) continue;
     const then = `${earlier.method === "by_hand" ? "Two manual checks recorded" : `The ${source} showed`} "${status}" on ${longDate(earlier.checkedOn)}.`;
     const on = longDate(check.checkedOn);
     const now = !answer.status ? `The result from ${on} does not show a status.` : check.method === "by_hand" ? `The manual checks from ${on} show "${answer.status}".` : `On ${on} it shows "${answer.status}"${ACTIVE.test(answer.status) ? " again" : ""}.`;
@@ -927,6 +982,7 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
     return;
   }
   if (!answer.found) {
+    if (byLetter) return;
     add("not_found", `${source} has no record`, `No record was found for ${who}.${answer.detail ? ` ${answer.detail}` : ""} Confirm the name and number first. ${next}`);
     return;
   }
@@ -934,14 +990,14 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
   // Is it in effect? A board can also put a status on a discipline record.
   const inEffect = MUST_BE_IN_EFFECT.has(requirement.id);
   if (isWrong(check)) {
-    notActive(inEffect && stopsWork(answer.status!) ? "not_in_effect" : "board_action");
+    notActive(inEffect && rulesOut(answer.status!, byLetter) ? "not_in_effect" : "board_action");
   } else if (!answer.status && (requirement.shape === "credential" || requirement.shape === "identity")) {
     unclear("There is a record, but it does not show a status.");
   }
   if (answer.expires && !isDate(answer.expires)) {
     unclear(`The end date is "${answer.expires}", which is not a valid date.`);
-  } else if (answer.expires && answer.expires < today) {
-    add(inEffect ? "not_in_effect" : "expired", `${requirement.title} has expired`, { now: `The ${source} shows an end date of ${longDate(answer.expires)}. If it was renewed, check again.`, was: `The ${source} shows it ended ${longDate(answer.expires)}. If it was renewed, ask again.` });
+  } else if (answer.expires && answer.expires < today && !(byLetter && isWrong(check))) {
+    add(byLetter ? "board_action" : inEffect ? "not_in_effect" : "expired", `${requirement.title} has expired`, { now: `The ${source} shows an end date of ${longDate(answer.expires)}. If it was renewed, check again.`, was: `The ${source} shows it ended ${longDate(answer.expires)}. If it was renewed, ask again.` });
   }
   const copyEnds = value(requirement.fields.find((f) => f.endsWith("_expires")) ?? "");
   if (!answer.expires && copyEnds && copyEnds < today) unclear(`The result has no end date, and the copy on file ended ${longDate(copyEnds)}.`);
