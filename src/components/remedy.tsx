@@ -4,7 +4,7 @@ import { answerColleague, askApplicant, askColleague, askSources, recordHandChec
 import type { AuditEvent } from "@/db/load";
 import { longDate } from "@/domain/dates";
 import { ROLE_NAMES, lineName } from "@/domain/describe";
-import { unread, type Finding, type Line } from "@/domain/evaluate";
+import { targetNameOf, unread, type Finding, type Line } from "@/domain/evaluate";
 import { hint, isList, label } from "@/domain/fields";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, storyOf, waysOut, type Way } from "@/domain/remedy";
@@ -302,7 +302,10 @@ export function LeftoverQuestions({ file, leftover, person, name }: { file: Case
       <p className="max-w-[62ch]">These items are no longer part of the file. Before anyone can decide it, each question has to be answered or withdrawn.</p>
       {leftover.map((e) => (
         <div key={e.id} className="space-y-3 [&>.border-l-4]:pl-4">
-          <p className="font-semibold">{requirementOf(e.lineId).title}</p>
+          <p className="font-semibold">
+            {requirementOf(e.lineId).title}
+            {targetNameOf(file, e.lineId) && <span className="block text-sm font-normal text-soft">{targetNameOf(file, e.lineId)}</span>}
+          </p>
           <Questions file={{ ...file, escalations: [e] }} line={{ id: e.lineId, requirement: requirementOf(e.lineId) }} person={person} open name={name} />
           {person.role === "coordinator" && <ActionForm action={takeBackQuestion} fields={{ caseId: file.record.id, escalationId: e.id }} submit="Withdraw the question" busy="Withdrawing" quiet />}
         </div>

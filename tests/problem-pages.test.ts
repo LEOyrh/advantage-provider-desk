@@ -167,6 +167,18 @@ describe("a question to a colleague", () => {
     expect(words(await fenwick("lund"))).not.toContain("A question to a colleague is still open.");
   });
 
+  it("still says who it was about when they are not an item of the file any more", async () => {
+    const [desk] = await db.query<{ id: string }>("select id from credentialing.workspace order by created_at desc limit 1");
+    // This member of the network works there and is checked elsewhere, so the file of the hospital has no item for them.
+    const [them] = await db.query<{ npi: string; name: string }>("select npi, name from credentialing.provider where workspace_id = $1 and id = 'lindqvist'", [desk.id]);
+    await db.query("insert into credentialing.escalation (workspace_id, id, case_id, line_id, to_person, question, asked_by, asked_on, due_on) values ($1, gen_random_uuid(), 'persimmon', $2, 'ruth', 'Did they leave this hospital?', 'nora', '2026-12-28', '2026-12-31')", [desk.id, `staff_exclusion:${them.npi}`]);
+    const hers = await page("ruth", "case", { id: "persimmon" });
+    expect(words(hers)).toContain(`Exclusion list, each person on the roster ${them.name} Nora Pell asked you Did they leave this hospital?`);
+    await send("ruth", actions.answerColleague, { caseId: "persimmon", escalationId: /name="escalationId" value="([^"]+)"/.exec(hers)![1], answer: "No, they still work there two days a week." });
+    const [said] = await db.query<{ summary: string }>("select summary from credentialing.audit_event where workspace_id = $1 and action = 'colleague_answered'", [desk.id]);
+    expect(said.summary).toContain(them.name);
+  });
+
   it("about a Data Bank result is not shown to compliance", async () => {
     await send("nora", actions.askColleague, { ...question, lineId: "claims_history", to: "brandt", question: "Is a settlement of 210,000 dollars usual here?" });
     expect(words(await kessler("brandt", { line: "claims_history" }))).toContain("210,000");

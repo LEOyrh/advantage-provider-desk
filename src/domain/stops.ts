@@ -91,8 +91,8 @@ const ended = ({ expires }: SourceAnswer, on: string) => expires !== undefined &
 export function lapseOf({ requirement, tries, byLetter }: Pick<Line, "requirement" | "tries" | "byLetter">, today: string): Lapse | null {
   if (!MUST_BE_IN_EFFECT.has(requirement.id)) return null;
   const ranOut = (answer: SourceAnswer, on: string) => !byLetter && ended(answer, on);
-  const notInEffect = ({ answer, checkedOn }: SourceCheck) => rulesOut(answer!.status ?? "", byLetter) || ranOut(answer!, checkedOn);
-  // "No record" says nothing about how long the last license was good for.
+  // "No record" says nothing about how long the last license was good for, and it confirms nobody who wrote down "Revoked".
+  const notInEffect = ({ answer, checkedOn }: SourceCheck) => (answer!.status !== undefined && rulesOut(answer!.status, byLetter)) || ranOut(answer!, checkedOn);
   const answers = tries.filter((c) => (countsFrom(c, tries) !== null || wrongFrom(c, tries, notInEffect) !== null) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
   let lapse = null as Lapse | null;
   let takenAway = "";

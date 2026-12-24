@@ -828,6 +828,8 @@ const BREAKS: Break[] = [
     ["let a medical director undo the committee's vote alone", " || state.voted;", ";"],
     ["lose a question to a colleague when its item leaves the file", ", ...state.leftover];", "];"],
   ]),
+  ...inFile("src/server/commands.ts", [["leave out of the log who a question about a removed item was about", "targetName: targetNameOf(file, lineId) }", "targetName: null }"]]),
+  ...inFile("src/components/remedy.tsx", [["leave out of the page who a question about a removed item was about", "{targetNameOf(file, e.lineId) && ", "{false && "]]),
   ...inFile("src/app/(desk)/cases/[id]/page.tsx", [["hide a question whose item has left the file", "state.leftover.length > 0 && ", "false && "]]),
   ...inFile("src/domain/second-review.ts", [
     ["confirm a decline after its evidence has changed", "evidenceHash(evidenceRecord(file, then)) === proposed.evidenceHash && ", ""],
@@ -1077,7 +1079,11 @@ const BREAKS: Break[] = [
     ["forget a revoked license once the state has no record any more", "if (takenAway) {", `if (${NEVER}) {`],
     ["forget a revoked license once the state says that it expired", 'answer.found === false || RAN_OUT.test(answer.status ?? "")', "answer.found === false"],
     ["forget a revoked license because of what the state said in between", "c.answer?.status && !RAN_OUT.test(c.answer.status) &&", "c.answer?.status &&"],
-    ["take a letter that does not say that the facility meets the standards", 'if (!saysItMeetsAll(value("meets_standards")!)) {', `if (${NEVER}) {`],
+    ["let an inactive license confirm that it was revoked, next to a letter", "(wrongFrom(c, everything, isTakenAway) !== null || itCounts", "(before.includes(c) || itCounts"],
+    ["take a letter that says that the facility meets nearly all standards", "|nearly|almost|", "|"],
+    ["take a letter that leaves out some of the standards", "|except(ion|ions|ing)?|excluding|other than|apart from|", "|except|"],
+    ["refuse the letter of a hospital because of its name", 'names.reduce((text, name) => text.replaceAll(name, ""), sentence)', "sentence"],
+    ["take a letter that does not say that the facility meets the standards", 'if (!saysItMeetsAll(value("meets_standards")!, [place, subject.name, named])) {', `if (${NEVER}) {`],
     ["decline a facility with a letter because an old license ran out", "const RAN_OUT = /^(expired|lapsed|inactive)$/i;", "const RAN_OUT = /^$/;"],
     ["decline a facility with a letter because of an old end date", 'add(byLetter ? "board_action" : inEffect', "add(inEffect"],
     ["use a letter for the license of a facility that sent the license", 'const byLetter = documents.at(-1)?.kind === "license_letter" && ', "const byLetter = "],
@@ -1090,6 +1096,7 @@ const BREAKS: Break[] = [
   ...inFile("src/domain/stops.ts", [
     ["hold the bills of a facility with a letter because an old license ran out", "!byLetter && ended(answer, on)", "ended(answer, on)"],
     ["pay a facility with a letter while its license is suspended", "status !== undefined && rulesOut(status, byLetter);", "status !== undefined && !byLetter && rulesOut(status, byLetter);"],
+    ["hold the bills because one person wrote that a license was revoked and the other found no record", "(answer!.status !== undefined && rulesOut(answer!.status, byLetter))", 'rulesOut(answer!.status ?? "", byLetter)'],
     ["say that a revoked license is back because it expired", "lapse && status !== undefined && !stopsWork(status)", "lapse && status !== undefined"],
   ]),
   ...inFile("src/domain/monitor.ts", [

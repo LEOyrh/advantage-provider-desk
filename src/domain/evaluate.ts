@@ -358,6 +358,12 @@ function everyOwner(file: CaseFile): Owner[] {
   return [...subject.owners, ...new Map(added.map((o) => [o.id, o])).values()];
 }
 
+/** The person or the place that an item is about, also when a newer form or a newer list has taken it off the file. */
+export function targetNameOf(file: CaseFile, lineId: string): string | null {
+  const target = lineId.slice(lineId.indexOf(":") + 1);
+  return [...everyOwner(file), ...staffOf(file), ...file.record.subject.locations].find(({ id }) => id === target)?.name ?? null;
+}
+
 /** All of them are checked. Somebody who has sold their part is too, until a person has seen proof of it. */
 export function ownersOf(file: CaseFile): Owner[] {
   const former = formerOwners(file);
@@ -447,7 +453,9 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const countsAlone = file.record.reason === "recredentialing" || ageless;
   if (source && check && (documentIsGood || countsAlone)) {
     const copy = documentIsGood ? { value, documents } : { value: () => null, documents: [] };
-    const lastSaid = byLetter ? last(everything.slice(0, everything.indexOf(check)).filter((c) => c.answer?.status && !RAN_OUT.test(c.answer.status) && (before.includes(c) || itCounts(c, everything)))) : null;
+    // Next to a letter it is fine that a license has ended, so "Inactive" from a second person does not confirm "Revoked".
+    const isTakenAway = ({ answer }: SourceCheck) => answer?.status !== undefined && rulesOut(answer.status, byLetter);
+    const lastSaid = byLetter ? last(everything.slice(0, everything.indexOf(check)).filter((c) => c.answer?.status && !RAN_OUT.test(c.answer.status) && (wrongFrom(c, everything, isTakenAway) !== null || itCounts(c, everything)))) : null;
     checkAnswer({ file, requirement, needed, maxAgeDays, check, before, heard, repeat, inDoubt, targetName, today, byLetter, lastSaid, ...copy }, add);
   }
   const confirmed = confirmedHere(file, id, cleared ?? "");
@@ -749,11 +757,16 @@ const stored = (text: Text) => (typeof text === "string" ? text : text.was);
 type Add = (kind: FindingKind, title: Text, detail: Text, about?: unknown, ownId?: string) => void;
 type Value = (field: string) => string | null;
 
+const LIMITS = /n't\b|\b(not|no|never|none|cannot|fails?|failed|except(ion|ions|ing)?|excluding|other than|apart from|aside from|besides|but|unless|until|once|if|pending|some|most|nearly|almost|doubt|doubtful)\b/i;
 /**
  * Does the letter say that the facility meets all of the state's standards? A sentence with "not", "except" and the like can
- * mean something else, so it does not count as a yes. Then the facility sends a clearer letter, or its license.
+ * mean something else, so it does not count as a yes. Then the facility sends a clearer letter, or its license. The names in
+ * it are left out, because a hospital can be called "Not-for-Profit".
  */
-const saysItMeetsAll = (sentence: string) => /\bmeets\b.*\ball\b.*\bstandards\b/i.test(sentence) && !/n't\b|\b(not|no|never|none|cannot|fails?|failed|except|unless|until|once|if|some|most)\b/i.test(sentence.replaceAll("’", "'"));
+const saysItMeetsAll = (sentence: string, names: string[]) => {
+  const says = names.reduce((text, name) => text.replaceAll(name, ""), sentence).replaceAll("’", "'");
+  return /\bmeets\b.*\b(all\b.*\bstandards|every\b.*\bstandard)\b/i.test(says) && !LIMITS.test(says);
+};
 
 /** What a person still has to read in this document. */
 export const unread = (line: Pick<Line, "requirement" | "readings">, doc: CaseDocument) =>
@@ -889,7 +902,7 @@ function checkDocument({ file, requirement, documents, value, readings, location
         }
         const named = value("facility_name")!;
         if (!same(named, place)) add("mismatch", "The letter is about another facility", `It is about ${named}. This item is for ${place}.`);
-        if (!saysItMeetsAll(value("meets_standards")!)) {
+        if (!saysItMeetsAll(value("meets_standards")!, [place, subject.name, named])) {
           add("missing", "The letter does not confirm that the standards are met", `The letter has to say clearly that ${place} meets all of the state's standards for a license. It says: "${value("meets_standards")}" Request a new letter or the license.`);
           return;
         }

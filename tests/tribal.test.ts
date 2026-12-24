@@ -103,11 +103,18 @@ describe("the rules, without a database", () => {
     expect(lineOf(file, "facility_license")).toMatchObject({ state: "read", findings: [{ kind: "unreadable" }] });
   });
 
-  it.each(["does not meet all applicable standards.", "doesn’t meet all applicable standards.", "meets all applicable standards except those for fire safety.", "meets most applicable standards.", "will meet all applicable standards once the work is finished."])("asks for a new letter when it says that the facility %s", async (words) => {
+  it.each(["does not meet all applicable standards.", "doesn’t meet all applicable standards.", "meets all applicable standards except those for fire safety.", "meets most applicable standards.", "meets nearly all applicable standards.", "meets all applicable standards, with the exception of fire safety.", "meets all applicable standards other than those for fire safety.", "meets all applicable standards apart from fire safety.", "will meet all applicable standards once the work is finished."])("asks for a new letter when it says that the facility %s", async (words) => {
     const file = await fileOf(subject("tribe"), "tribe", { checks: [asked(GONE)] });
     const reading = file.readings.find((r) => r.field === "meets_standards")!;
     Object.assign(reading, { value: `This facility ${words}`, quote: `This facility ${words}`, grounded: true });
     expect(lineOf(file, "facility_license")).toMatchObject({ state: "ask_applicant", findings: [{ kind: "missing", settledBy: [], detail: expect.stringContaining(words) }] });
+  });
+
+  it.each([`${NAME} meets every applicable standard for a license.`, `${PLACE} meets or exceeds all applicable standards.`, "The Wren Hollow Not-for-Profit Hospital meets all applicable standards."])("takes a clear sentence: %s", async (words) => {
+    const file = await fileOf(subject("tribe"), "tribe", { checks: [asked(GONE)] });
+    Object.assign(file.readings.find((r) => r.field === "meets_standards")!, { value: words, quote: words, grounded: true });
+    Object.assign(file.readings.find((r) => r.field === "facility_name")!, words.includes("Profit") && { value: "The Wren Hollow Not-for-Profit Hospital" });
+    expect(kinds(lineOf(file, "facility_license"))).toContain("facility_exemption");
   });
 
   it("still reports a missing record for a facility that stands on a license", async () => {
@@ -146,6 +153,50 @@ describe("the rules, without a database", () => {
     // The claims system goes by the same thing: a license that was taken away holds the bills, and one that ran out does not.
     if (isBarred) expect(lapseOf(line, TODAY)?.back).toBeNull();
     expect(lapseOf(line, TODAY)?.since ?? null).toEqual(isBarred || ["Suspended", "Revoked"].includes(answers[0].status!) ? expect.any(String) : null);
+  });
+
+  /** "R" is the state itself, "iR" is Ike by hand and "nR" is Nora by hand. "G" is no record, and "D" is no response. */
+  const STATUS: Record<string, string> = { A: "Active", R: "Revoked", I: "Inactive" };
+  const answers = (steps: string[]) => steps.map((step, i) => {
+    const what = step.slice(-1);
+    return said("facility_license", what === "D" ? null : what === "G" ? GONE : license(STATUS[what]), { source: "ok_health_department", target: "main", on: `2026-12-${10 + i}`, ...(step.length > 1 && { by: step[0] === "i" ? "ike" : "nora" }) });
+  });
+  /** The state said so itself, or two people wrote down the same after its last answer. Only "Active" ends it. */
+  function isTakenAway(steps: string[]) {
+    let away = false;
+    let byHand: Record<string, string> = {};
+    for (const step of steps) {
+      const what = step.slice(-1);
+      if (step === "D") continue;
+      byHand = step.length === 1 ? {} : { ...byHand, [step[0]]: what };
+      if (step.length === 1 || byHand.i === byHand.n) away = what === "R" || (away && what !== "A");
+    }
+    return away;
+  }
+
+  it("counts a license as taken away only if the state or two people said so, in every order of up to three answers", async () => {
+    const steps = ["A", "R", "I", "G", "D", "iA", "iR", "iI", "iG", "nA", "nR", "nI", "nG"];
+    const orders = [1, 2, 3].flatMap((n) => Array.from({ length: n }).reduce<string[][]>((all) => all.flatMap((one) => steps.map((step) => [...one, step])), [[]]));
+    const file = await fileOf(subject("tribe"), "tribe");
+    const seen = { away: 0, not: 0 };
+    for (const order of orders) {
+      const line = lineOf({ ...file, checks: answers(order) }, "facility_license");
+      const away = isTakenAway(order);
+      seen[away ? "away" : "not"] += 1;
+      // While one person has written down something else, nobody can approve it either, because a second one has to look.
+      const isOpen = line.findings.some((f) => f.settledBy.length === 0 && f.kind !== "not_in_effect");
+      expect([order.join(" "), kinds(line).includes("not_in_effect") || (away && isOpen), lapseOf(line, TODAY)?.back === null]).toEqual([order.join(" "), away, away]);
+    }
+    expect(seen).toEqual({ away: expect.any(Number), not: expect.any(Number) });
+    expect(seen.away).toBeGreaterThan(200);
+  });
+
+  it("does not hold the bills because one person wrote down the wrong status and corrected it", async () => {
+    const file = await fileOf(subject("tribe"), "tribe");
+    for (const order of ["iR nG iG", "iR nG iG G", "iR nI iI", "iR nI iI G"]) {
+      const line = lineOf({ ...file, checks: answers(order.split(" ")) }, "facility_license");
+      expect([order, kinds(line).includes("not_in_effect"), lapseOf(line, TODAY)]).toEqual([order, false, null]);
+    }
   });
 
   it("holds the bills of a facility whose license ran out when it stands on that license", async () => {

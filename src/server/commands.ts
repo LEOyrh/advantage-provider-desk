@@ -6,7 +6,7 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, targetNameOf, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { waitingDecline } from "@/domain/second-review";
@@ -157,8 +157,8 @@ function lineOf(state: Evaluation, lineId: string): Line {
 
 /** What a question is about. A newer form may have taken the item off the file since, and the question still has to be closed. */
 type Asked = Pick<Line, "requirement" | "targetName">;
-const askedAbout = (state: Evaluation, { lineId }: Escalation): Asked =>
-  state.lines.find((line) => line.id === lineId) ?? { requirement: requirementOf(lineId), targetName: null };
+const askedAbout = (file: CaseFile, state: Evaluation, { lineId }: Escalation): Asked =>
+  state.lines.find((line) => line.id === lineId) ?? { requirement: requirementOf(lineId), targetName: targetNameOf(file, lineId) };
 
 const nameOf = (line: Asked) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
@@ -424,7 +424,7 @@ export const answerColleague = (ctx: Context, caseId: string, escalationId: stri
     const says = safeText(answer, 15, "The answer");
     must(says.length <= 1000, "Keep the answer under 1,000 characters.");
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "answered", says, by: ctx.person.id, on: today })]);
-    const line = askedAbout(state, asked);
+    const line = askedAbout(file, state, asked);
     await log("colleague_answered", `Answered the question about "${nameOf(line)}"${inTheLog(line, says)}`, { line: asked.lineId, escalation: asked.id });
     return "Sent. The coordinator can now see your answer.";
   });
@@ -434,7 +434,7 @@ export const takeBackQuestion = (ctx: Context, caseId: string, escalationId: str
     openFile(file);
     const asked = openQuestion(file, escalationId);
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "taken_back", says: null, by: ctx.person.id, on: today })]);
-    await log("question_taken_back", `Withdrew the question about "${nameOf(askedAbout(state, asked))}".`, { line: asked.lineId, escalation: asked.id });
+    await log("question_taken_back", `Withdrew the question about "${nameOf(askedAbout(file, state, asked))}".`, { line: asked.lineId, escalation: asked.id });
     return "Question withdrawn.";
   });
 
