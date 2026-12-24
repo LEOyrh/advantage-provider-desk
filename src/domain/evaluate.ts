@@ -892,7 +892,7 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
   if (requirement.shape === "claims" && actions.length > 0) {
     const reports = actions.length;
     // The content stays inside the result, where every opening is logged. A finding is copied into the log, so it only says there is something.
-    add("claims_history", reports === 1 ? "Report in the Data Bank" : `${reports} reports in the Data Bank`, { now: `Open the result to read the details.${actions.some((one) => one.lastOn) ? " Some of it is missing from the latest result." : ""}`, was: "Open the result to read what it says." }, actions.map((one) => fingerprintOf(one.what)).sort());
+    add("claims_history", reports === 1 ? { now: "Data Bank report", was: "Report in the Data Bank" } : { now: `${reports} Data Bank reports`, was: `${reports} reports in the Data Bank` }, { now: `Open the result to read the details.${actions.some((one) => one.lastOn) ? " Some of it is missing from the latest result." : ""}`, was: "Open the result to read what it says." }, actions.map((one) => fingerprintOf(one.what)).sort());
   }
 
   if (inDoubt) {
@@ -1005,7 +1005,7 @@ function checkWhose(answer: SourceAnswer, { requirement, subject, source, unclea
 const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => person(known) === person(name) && person(name) !== "");
 
 function checkName(name: string, subject: Subject, source: string, add: Add) {
-  if (!knownAs(name, subject)) add("mismatch", "Names differ", { now: `The ${source} shows ${name}. This file is for ${subject.name}. Confirm that they are the same.`, was: `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.` });
+  if (!knownAs(name, subject)) add("mismatch", "Names differ", { now: `The ${source} shows ${name}. This file is for ${subject.name}. Confirm that they are the same person.`, was: `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.` });
 }
 
 function goodUntil(requirement: Requirement, check: SourceCheck | null, signedOn: string | null, today: string): string | null {

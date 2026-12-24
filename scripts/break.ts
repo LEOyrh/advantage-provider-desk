@@ -255,6 +255,7 @@ const BREAKS: Break[] = [
     ["ask for every name again that was there before it was confirmed on another file", "(c === check && !isOld) || isNew(c.checkedOn)", "c !== null"],
     ["forget a name or an action once the source leaves it out", "for (const c of checks.slice(0, checks.indexOf(check) + 1).reverse())", "for (const c of [check])"],
     ["ask again about a name because something else has changed", "(r.sameAs && STAYS.includes(p.kind) ? r.sameAs === sameAs : ", "("],
+    ["forget the first name of an issue about the Data Bank", "was: `${reports} reports in the Data Bank` }", "was: `${reports} Data Bank reports` }"],
     ["overlook a new report in the Data Bank", ", actions.map((one) => fingerprintOf(one.what)).sort());", ");"],
     ["ask one board about a license from another", "(licenseState === null && last(checks)?.source) || ", ""],
     ["forget a suspension that two people saw", "check.answer !== null && wrong(check) ? countsFrom(", "check.answer !== null && check.method === \"automatic\" && wrong(check) ? countsFrom("],
@@ -704,6 +705,9 @@ const BREAKS: Break[] = [
     ["put news about somebody on the file of somebody else", "about !== undefined && (providerId === about.id ||", "about !== undefined && (providerId !== \"\" ||"],
     ["leave out of a hospital's file what it changes for its doctors", "(about.staff ?? []).some((one) => one.id === npi)", "Date.now() < 0"],
   ]),
+  ...inFile("src/seed/world.ts", [["open the demo with a recredentialing that the last run should have opened", 'nextReviewOn: "2027-06-04"', 'nextReviewOn: "2027-05-04"']]),
+  ...inFile("src/app/(desk)/overview/page.tsx", [["call a new finding recredentialing on the overview", "due === again ? ", "due > 0 ? "]]),
+  ...inFile("src/app/(desk)/rules/page.tsx", [["say twice that a rule is for each owner", 'r.per === "location" && ', '(r.per === "location" || r.per === "owner") && '], ["leave out that a license is for each location", 'r.per === "location" && ', 'r.per === "subject" && ']]),
   ...inFile("src/seed/build.ts", [
     ["leave nobody a way to ask an accreditor again", "line.requirement.shape === \"accreditation\" && ", "line.requirement.shape === \"accreditation\" && false && "],
     ["leave nobody a way to ask the board again before the committee meets", "line.state === \"barred\" ? !line.confirmed :", "line.state === \"barred\" ? false :"],

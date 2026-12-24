@@ -111,6 +111,15 @@ describe("the tour", () => {
   });
 });
 
+describe("the rules page", () => {
+  it("says once that a rule is for each location or each owner", async () => {
+    const text = words(await show("/rules", "nora")).replace(/\s+/g, " ");
+    expect(text).toContain("State license for each location");
+    expect(text).toContain("Exclusion list, each owner");
+    expect(text).not.toMatch(/each \w+ for each/);
+  });
+});
+
 describe("help on hover", () => {
   it("finds a term at a place in a text, with its plural and a capital letter", () => {
     const text = "Its NPI number, two primary sources and a DEA registration.";

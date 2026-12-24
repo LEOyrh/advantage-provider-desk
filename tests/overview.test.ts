@@ -95,8 +95,9 @@ describe("what waits for one person", () => {
 describe("a review that was never finished", () => {
   const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   it("is for the chair to end, on the overview and in the queue", async () => {
+    await db.query("update credentialing.membership set next_review_on = '2027-03-05' where workspace_id = $1 and provider_id = 'lindqvist'", [ws]);
     await runMonthly({ db, workspaceId: ws, person: person("ruth"), now: new Date(`${DEMO_DATE}T18:00:00Z`) });
-    // Her review was due on March 5.
+    // 68 days later it is past March 5.
     await db.query("update credentialing.workspace set created_at = created_at - interval '68 days' where id = $1", [ws]);
     browser.cookies.set("desk_person", "osei");
     const overview = text(renderToStaticMarkup((await OverviewPage()) as ReactNode));
@@ -111,6 +112,16 @@ describe("a review that was never finished", () => {
     browser.cookies.set("desk_person", "brandt");
     const [, theirs, ...rest] = renderToStaticMarkup((await QueuePage()) as ReactNode).split(/<h2[^>]*>/);
     expect([theirs.includes("Grace Lindqvist"), rest.join("").includes("Grace Lindqvist")]).toEqual([false, true]);
+  });
+});
+
+describe("a provider in the network with an open file", () => {
+  const said = async () => /(?:One of them has|\d+ of them have) an open file ([^.]*)\./.exec(renderToStaticMarkup((await OverviewPage()) as ReactNode).replace(/<!-- -->/g, ""))?.[1];
+  it("is listed with the reason, whichever it is", async () => {
+    browser.cookies.set("desk_person", "ruth");
+    expect(await said()).toBe("for recredentialing");
+    await runMonthly({ db, workspaceId: ws, person: person("ruth"), now: new Date(`${DEMO_DATE}T18:00:00Z`) });
+    expect(await said()).toBe("for recredentialing or because of a new finding");
   });
 });
 

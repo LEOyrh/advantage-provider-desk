@@ -164,15 +164,15 @@ export const MEMBERS: Member[] = [
     subject: practitioner("lindqvist", "Grace Lindqvist", "MD", "Cardiology", "1969-06-14", "1990000094", [
       place("heartland", "Heartland Cardiology", "Tulsa"),
     ]),
-    since: "2024-03-05",
-    nextReviewOn: "2027-03-05",
+    since: "2024-06-04",
+    nextReviewOn: "2027-06-04", // The run of December 28 is the first one inside its 180 days.
   },
   {
     subject: practitioner("amadi", "Peter Amadi", "DO", "Family medicine", "1981-01-22", "1990000102", [
       place("okmulgee", "Okmulgee Community Clinic", "Okmulgee"),
     ]),
-    since: "2024-02-02",
-    nextReviewOn: "2027-02-02",
+    since: "2024-06-18",
+    nextReviewOn: "2027-06-18",
   },
   {
     subject: practitioner("rusk", "Colleen Rusk", "NP", "Geriatrics", "1984-11-03", "1990000110", [
@@ -219,7 +219,7 @@ export const ROSTERS: Record<string, OnRoster[]> = {
   persimmon: [
     works(KESSLER, "persimmon", "2024-02-12"),
     works(KESSLER, "coweta", "2024-02-12"),
-    works(member("lindqvist"), "persimmon", "2024-03-11"),
+    works(member("lindqvist"), "persimmon", "2024-06-10"),
     works(HARTWELL, "coweta", "2025-09-02"),
     works(COLBERT, "persimmon", "2025-06-02", "hospital"), // hospital staff, and in the directory all the same
     works(MABRY, "persimmon", "2023-01-09", "hospital", false),
@@ -230,7 +230,7 @@ export const ROSTERS: Record<string, OnRoster[]> = {
     works(member("rusk"), "riverside", "2026-01-26"),
     works(member("rusk"), "okmulgee", "2026-01-26"),
     works(MARSH, "okmulgee", "2026-11-16"),
-    works(member("amadi"), "okmulgee", "2024-02-05"),
+    works(member("amadi"), "okmulgee", "2024-06-24"),
     works(TILLERY, "muskogee", "2021-08-02"),
     works(HALLORAN, "riverside", "2026-10-05"),
     works(VEGA, "riverside", "2022-05-16", "supervised", false),
@@ -520,7 +520,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-11-23",
     assignedTo: "ike",
     subject: REDBUD,
-    shows: "A facility with lapsed accreditation and an owner whose name is on the exclusion list.",
+    shows: "A facility with lapsed accreditation. One of its owners has the same name as a person on the exclusion list.",
     papers: [
       p.ownership({ key: "redbud/ownership", receivedOn: "2026-11-23" }, REDBUD, { signedOn: "2026-11-19", officer: "Carol Winslow, Administrator" }),
       p.facilityLicense({ key: "redbud/license", receivedOn: "2026-11-23" }, { name: REDBUD.name, number: "HH-DEMO-0391", expires: "2027-07-31", type: "Home care agency" }),
@@ -539,7 +539,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-12-07",
     assignedTo: "ike",
     subject: PERSIMMON,
-    shows: "A hospital with two licenses, and a name on the exclusion list among its staff.",
+    shows: "A hospital with two licenses. Someone on its staff has the same name as a person on the exclusion list.",
     papers: [
       p.ownership({ key: "persimmon/ownership", receivedOn: "2026-12-07" }, PERSIMMON, { signedOn: "2026-12-03", officer: "Judith Albrecht, Chief Executive Officer" }),
       p.facilityLicense({ key: "persimmon/license", receivedOn: "2026-12-07", target: "persimmon" }, { name: PERSIMMON.name, number: "HO-DEMO-0127", expires: "2027-06-30", type: "General medical surgical hospital" }),

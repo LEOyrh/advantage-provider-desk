@@ -22,7 +22,7 @@ export default async function SignUp() {
       </p>
       <AccountForm
         action={signUp}
-        submit="Sign up"
+        submit="Create account"
         busy="Signing you up"
         fields={[
           { name: "name", label: "Your name", fill: "name", value: invited?.letter.name },
@@ -43,7 +43,7 @@ export default async function SignUp() {
       </p>
       <div className="mt-6 bg-marker p-4">
         <p className="mb-3">
-          You can also use a guest account without an email address or password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.
+          You can also look around first, without an email address or a password. Your application then closes after a day, or after {RULES.idleMinutes} minutes of inactivity.
           {invited && " The invitation can be used again after that."}
         </p>
         <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />

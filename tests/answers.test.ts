@@ -168,7 +168,8 @@ describe("several problems on one line", () => {
     const { kessler } = files();
     answerTo(kessler, "claims_history", { actions: [{ on: "2019-09-20", text: "one" }, { on: "2021-01-01", text: "two" }] });
     const [finding] = line(kessler, "claims_history").findings;
-    expect(finding.title).toBe("2 reports in the Data Bank");
+    expect(finding.title).toBe("2 Data Bank reports");
+    expect(finding.storedAs).toBe("2 reports in the Data Bank"); // An answer given under the first name still counts.
     expect(JSON.stringify(finding)).not.toMatch(/2019|2021|one"|two"/);
   });
 

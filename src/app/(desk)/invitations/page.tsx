@@ -58,7 +58,7 @@ export default async function Invitations() {
           <div>
             <h2>What to tell providers</h2>
             <ul className="mt-2 list-disc space-y-2 pl-5">
-              <li>The form takes about ten minutes, and they can save it and return later.</li>
+              <li>The form should take about ten minutes, and they can save it and return later.</li>
               <li>They need their work history for the last five years, with months. Documents are requested later.</li>
               <li>We ask everyone about discipline, felonies and health limits. Answering yes does not automatically lead to a decline.</li>
             </ul>

@@ -32,7 +32,10 @@ export default async function OverviewPage() {
   const members = memberships.filter((m) => m.status === "active").map((m) => subjects.get(m.providerId)!);
   const organizations = members.filter((s) => s.kind === "organization").length;
   const watched = new Set(members.map((s) => s.id));
-  const again = [...checking, ...ready].filter(({ file }) => watched.has(file.record.subject.id)).length;
+  const underReview = [...checking, ...ready].filter(({ file }) => watched.has(file.record.subject.id));
+  const again = underReview.length;
+  const due = underReview.filter(({ file }) => file.record.reason === "recredentialing").length;
+  const why = due === again ? "for recredentialing" : due === 0 ? "because of a new finding" : "for recredentialing or because of a new finding";
   const work = workLeft(items);
   const nextRun = runs[0] ? addDays(runs[0].ranOn, 30) : today;
   const monthly = { dueOn: nextRun, daysLeft: daysBetween(today, nextRun) };
@@ -40,12 +43,12 @@ export default async function OverviewPage() {
   return (
     <>
       <h1>Overview</h1>
-      <p className="mt-2 max-w-[66ch] text-soft">This page shows every provider from invitation to monthly monitoring. Each box is one item in a file.</p>
+      <p className="mt-2 max-w-[66ch] text-soft">Every provider goes through these stages, from the invitation to monthly monitoring. Each box is one item in a file.</p>
 
       <ol data-guide="path" className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_2.3fr_1fr_1fr]">
         <Stage name="Invited" help={STAGE_HELP.invited} count={invited.waiting}>
           <p>{invited.waiting === 0 ? "There are no open invitations." : "These providers have a link but have not submitted the form yet."}</p>
-          {invited.quiet > 0 && <p className="mt-2 font-semibold text-wait">{invited.quiet === 1 ? "One has" : `${invited.quiet} have`} had no activity for a week. A follow-up call is recommended.</p>}
+          {invited.quiet > 0 && <p className="mt-2 font-semibold text-wait">{invited.quiet === 1 ? "One has" : `${invited.quiet} have`} had no activity for a week. Call them to follow up.</p>}
         </Stage>
         <Stage name="Being checked" help={STAGE_HELP.checking} count={checking.length}>
           <Files items={checking} empty="No open files." columns />
@@ -55,9 +58,9 @@ export default async function OverviewPage() {
         </Stage>
         <Stage name="In the network" help={STAGE_HELP.network} count={members.length}>
           <p>
-            {plural(members.length - organizations, "person", "people")} and {plural(organizations, "organization")}. Checked every month.
+            {plural(members.length - organizations, "person", "people")} and {plural(organizations, "organization")}, checked every month.
           </p>
-          {again > 0 && <p className="mt-2">{again === 1 ? "One of them has" : `${again} of them have`} an open file because of a new finding or recredentialing.</p>}
+          {again > 0 && <p className="mt-2">{again === 1 ? "One of them has" : `${again} of them have`} an open file {why}.</p>}
           <p className="mt-2">
             <Link href="/network">See the network</Link>
           </p>

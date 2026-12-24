@@ -64,7 +64,7 @@ function queueFor(person: Person, items: Item[]): [string, Section[]] {
       ["Your files", working.filter((i) => i.file.record.assignedTo === person.id), "There is no open work on your files."],
       ["Other coordinators' files", working.filter((i) => i.file.record.assignedTo !== person.id), ""],
       ["Waiting for the applicant", at("with_applicant"), ""],
-      ["Waiting for a decision", at("ready"), ""],
+      ["Ready for a decision", at("ready"), ""],
       ["Decided", at("decided"), ""],
     ],
   ];

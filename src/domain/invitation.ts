@@ -82,4 +82,4 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0];
 
 /** A message to paste into an email or a text. The app sends nothing by itself. */
 export const messageFor = (name: string, from: string, link: string) =>
-  `Hi ${firstName(name)}, this is ${from}. We would like to invite you to join our network. You can apply here:\n\n${link}\n\nIt takes about ten minutes, and you can stop and come back. Please have your work history for the last five years ready. Call me if you have any questions.`;
+  `Hi ${firstName(name)}, this is ${from}. We would like to invite you to join our network. You can apply here:\n\n${link}\n\nIt should take about ten minutes, and you can stop and come back. Please have your work history for the last five years ready. Call me if you have any questions.`;

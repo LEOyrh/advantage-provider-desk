@@ -2,9 +2,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles, loadMemberships, loadRuns } from "@/db/load";
+import { longDate } from "@/domain/dates";
 import type { DecisionInput } from "@/domain/decide";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
+import { opensOn } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
@@ -65,6 +67,16 @@ async function work(id: string, day = DEMO_DATE) {
   }
 }
 const suspended: SourceAnswer = { found: true, name: "James Calloway", number: "OK-DEMO-27750", status: "Suspended", expires: "2027-09-30" };
+
+describe("the sample network", () => {
+  it("has nobody whose recredentialing an earlier run should have opened, and somebody for the next one", async () => {
+    const last = (await loadRuns(db, ws)).map((run) => run.ranOn).sort().at(-1)!;
+    const underReview = new Set((await loadFiles(db, ws)).filter((file) => file.record.reason === "recredentialing" && !file.decision).map((file) => file.record.subject.id));
+    const waiting = (await loadMemberships(db, ws)).filter((one) => one.status === "active" && !underReview.has(one.providerId));
+    expect(waiting.filter((one) => opensOn(one.nextReviewOn!) <= last).map((one) => `${one.providerId}, due ${longDate(one.nextReviewOn!)}`)).toEqual([]);
+    expect(waiting.filter((one) => opensOn(one.nextReviewOn!) <= DEMO_DATE).map((one) => one.providerId).sort()).toEqual(["amadi", "lindqvist"]);
+  });
+});
 
 describe("something new about a provider whose file is already open", () => {
   it("goes onto that file, so nobody can approve it without seeing it", async () => {

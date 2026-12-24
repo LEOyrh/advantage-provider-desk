@@ -90,7 +90,7 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
         </p>
         <h1 className="text-4xl">You are invited to join our network</h1>
         <p className="mt-5 max-w-[56ch] text-lg">
-          {letter.name}, this is your invitation to apply. The application takes about ten minutes. Each answer is saved, so you can stop at any point and return later.
+          {letter.name}, this is your invitation to apply. The application should take about ten minutes. Each answer is saved, so you can stop at any point and return later.
         </p>
         <h2 className="mt-8">Information we already have</h2>
         <dl className="mt-3 max-w-md divide-y divide-line border-y border-line">

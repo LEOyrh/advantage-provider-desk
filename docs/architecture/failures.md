@@ -73,7 +73,7 @@ A coordinator who needs help can send a question about one item to one person: s
 | Monthly monitoring runs twice in a day | The second run is refused | Nothing |
 | Monthly monitoring finds something while someone signs | One waits until the other is finished, so each takes the other's result into account | Nothing |
 | A deadline is close and no one has acted | Whoever has the next step gets a notice five days before | The next step |
-| The claims system does not respond | The decision stands and the directory is updated. The message is sent again after 1, 5, 15 and then every 60 minutes, and a coordinator is notified after the third time | Nothing, or **Send again** |
+| The claims system does not respond | The decision stands and the directory is updated. The message is kept and [sent again](feed.md#how-updates-are-sent), with at least 1, 5, 15 and then 60 minutes between tries. A coordinator is notified after the third | Nothing, or **Send again** |
 | The claims system refuses a change | It returns a reason, and a coordinator gets a notice at once | [Corrects the cause](feed.md#how-updates-are-sent). The change is then sent again automatically |
 | The claims system has a wrong record that this app did not send | The comparison shows it | Sends the correct record from the comparison |
 | An email about a file cannot be sent | It is tried again for 20 hours, with a key that prevents a second copy. Then the coordinator gets a notice | Calls the applicant |

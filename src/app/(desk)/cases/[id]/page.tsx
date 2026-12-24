@@ -235,9 +235,9 @@ function Standing({ state }: { state: Evaluation }) {
       {state.goodUntil && (
         <div className="max-w-[36ch]">
           <p data-help={COLUMN_HELP.validUntil} className="font-bold">
-            Valid until {longDate(state.goodUntil.on)}
+            Checks valid until {longDate(state.goodUntil.on)}
           </p>
-          <p className="text-soft">The oldest check expires on that date: {state.goodUntil.line}.</p>
+          <p className="text-soft">First to expire: {state.goodUntil.line}.</p>
         </div>
       )}
     </div>

@@ -496,7 +496,7 @@ export const REQUIREMENTS: Requirement[] = [
   {
     id: "owner_exclusion",
     title: "Exclusion list, each owner",
-    asks: "No owner of the facility is excluded. The Preclusion List has missed excluded owners before, so each one is checked separately.",
+    asks: "No owner of the facility is excluded. The Preclusion List has missed excluded owners before, so each owner is checked separately.",
     track: "organization",
     per: "owner",
     shape: "list",
@@ -603,7 +603,7 @@ export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   disclosed: "An action the applicant reported that no board has on record.",
   declared: "Action against a license, lost privileges, a felony conviction, a limit on the ability to work or illegal drug use, reported by the applicant.",
   taken_back: "An answer that was yes on an earlier form and is no on this one.",
-  owner_gone: "An owner who no longer owns part of the facility, according to its form.",
+  owner_gone: "An earlier owner who no longer owns part of the facility, according to the new form.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
   tort_cover: "Federal tort coverage in place of a policy.",

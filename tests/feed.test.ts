@@ -405,7 +405,7 @@ describe("comparing with claims", () => {
     const [wrong, elsewhere] = [{ name: "Dana Reyes" }, { placeName: "Clinic z" }].map((change) => differences(last, [{ ...record, ...change }], free));
     expect([wrong.length, elsewhere.length]).toEqual([1, 1]);
     expect(sayDifference(wrong[0])).toBe("The claims system has the name Dana Reyes, Clinic a. It should be Dana Q Reyes, Clinic a.");
-    expect(sayDifference(differences(last, [{ ...record, status: "out" }], free)[0])).toBe("The claims system has: Out of network from Jan 1, 2024 on. It should have: Pays for care from Jan 1, 2024 on.");
+    expect(sayDifference(differences(last, [{ ...record, status: "out" }], free)[0])).toBe("Claims system: Out of network starting Jan 1, 2024. Should be: Pays for care starting Jan 1, 2024.");
   });
   it("finds somebody whom only claims has, unless it pays them nothing", () => {
     const stranger = { ...record, npi: "1990000934", name: "Someone Else" };
@@ -420,7 +420,7 @@ describe("comparing with claims", () => {
   it("does not miss a line for someone who is out", () => expect(differences(new Map([[keyOf(entry), { ...entry, status: "out" }]]), [], free)).toEqual([]));
   it("says in words what claims does with a bill", () => {
     expect((["in_network", "on_hold", "do_not_pay", "out"] as const).map((status) => inWords({ status, since: "2025-03-20" }))).toEqual([
-      "Pays for care from Mar 20, 2025 on", "Holds bills for care from Mar 20, 2025 on", "Does not pay for care from Mar 20, 2025 on", "Out of network from Mar 20, 2025 on",
+      "Pays for care starting Mar 20, 2025", "Holds bills for care starting Mar 20, 2025", "Does not pay for care starting Mar 20, 2025", "Out of network starting Mar 20, 2025",
     ]);
   });
 });

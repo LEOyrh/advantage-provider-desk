@@ -60,7 +60,7 @@ export function Lessons({ lessons, me, others, run }: { lessons: Lesson[]; me: s
     <section aria-labelledby="taught" className="mt-10 max-w-[80ch]">
       <h2 id="taught">Notes for the AI from staff</h2>
       <p className="mt-1 text-soft">
-        When staff correct a value that the first AI misread, they can write a note for it. After a second person approves the note, the first AI receives it with similar pages. The second AI does not receive notes, and all checks stay the same.
+        When staff correct a value that the first AI misread, they can write a note for it. After a second person approves the note, the first AI receives it with similar pages. The second AI does not receive notes, and a note does not change any of the checks.
       </p>
       {lessons.length === 0 ? (
         <p className="mt-3">There are no notes yet. You can try this with the 1945 medical license, where the first AI usually misses the state.</p>

@@ -114,7 +114,7 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
               </p>
             )}
             <p className="mt-4 text-soft">
-              Medicare sets how many providers a plan needs, and the longest travel time and distance for members, by specialty and type of county (<a href={TIMES_AND_DISTANCES}>42 CFR 422.116</a>). This page only counts providers, and for a medical group it counts the doctors.
+              For each specialty and type of county, Medicare sets how many providers a plan needs and how far members may have to travel (<a href={TIMES_AND_DISTANCES}>42 CFR 422.116</a>). This page does not check those limits. It shows how many providers there are, and for a medical group it counts the doctors.
             </p>
             {notPlaced.length > 0 && <p className="mt-4 text-wait">Not on the map: {notPlaced.join("; ")}.</p>}
           </div>
@@ -200,9 +200,9 @@ function Staffing({ people, open }: { people: Colleague[]; open: boolean }) {
   return (
     <>
       {open ? `${people.filter((p) => p.may).length} of ${people.length} can see members` : `${people.length} people. No one can see members there yet`}
-      {held > 0 && <span className="block text-flag">{held === 1 ? "One name is" : `${held} names are`} on the exclusion list</span>}
-      {never > 0 && <span className="block text-wait">{never === 1 ? "One has" : `${never} have`} not applied</span>}
-      {out > 0 && <span className="block text-flag">{out === 1 ? "One is" : `${out} are`} out of the network</span>}
+      {held > 0 && <span className="block text-flag">{held === 1 ? "One person has" : `${held} people have`} the same name as someone on the exclusion list</span>}
+      {never > 0 && <span className="block text-wait">{never === 1 ? "One person has" : `${never} people have`} not applied</span>}
+      {out > 0 && <span className="block text-flag">{out === 1 ? "One person is" : `${out} people are`} out of the network</span>}
     </>
   );
 }

@@ -62,7 +62,7 @@ Federal law limits these reports to the review they were requested for. The page
 
 ### 10. One Next.js app and one Postgres
 
-There is no message broker, workflow engine or set of microservices. Emails wait in [a table](architecture/notifications.md#how-emails-are-sent). Actions, rules and pages are in one codebase that one person can read in an afternoon. Tests run the same SQL on a real Postgres inside the test process.
+There is no message broker, workflow engine or set of microservices. Emails wait in [a table](architecture/notifications.md#how-emails-are-sent). Actions, rules and pages are in one codebase of about 14,000 lines. Tests run the same SQL on a real Postgres inside the test process.
 
 **Cost:** source checks run while the user waits. Real sources are slow, so a real version needs background jobs. They are part of [version 2](version-2/design.md#order-of-work).
 

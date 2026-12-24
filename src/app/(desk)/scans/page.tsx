@@ -34,7 +34,7 @@ export default async function ScansPage() {
     <>
       <h1>Read a scan</h1>
       <p className="mt-2 max-w-[70ch] text-soft">
-        Many documents are faxed, scanned at an angle or filled in by hand. This page shows how two AI models and a text recognition tool read them. A person reviews the values they cannot confirm. You can only use the sample pages below, because this site is public and real documents contain personal information.
+        Many documents are faxed, scanned at an angle or filled in by hand. This page shows how two AI models and a text recognition tool read them. If they cannot confirm a value, a person reviews it. You can only use the sample pages below, because this site is public and real documents contain personal information.
       </p>
       <Scans
         samples={samples}

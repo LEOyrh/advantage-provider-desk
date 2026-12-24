@@ -143,7 +143,7 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
     const told = !request && toExplain(line).every((f) => isExplained(file, line, f));
     if (hasPage(file) && canExplain(line)) add("ask_applicant", "Ask the applicant to explain", told ? "The applicant sent a letter." : waits, told);
     const nobodyIsAsked = hasPage(file) ? null : "The provider cannot see this file online. Contact them by phone or mail if you need an explanation.";
-    add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number and record the result" : "Decide how to resolve it and record the reason", nobodyIsAsked);
+    add("settle", open.some((f) => f.kind === "possible_match") ? "Compare the Social Security number and record the result" : "Resolve the issue or refer it to the committee, and record the reason", nobodyIsAsked);
     const latest = line.tries.at(-1);
     if (line.source) add("ask_source", `Check the ${source} again if the record may have changed`, latest?.outcome === "down" ? `It did not respond on ${longDate(latest.checkedOn)}. The result from ${longDate(line.check!.checkedOn)} is still valid.` : null);
   }
