@@ -46,7 +46,7 @@ The design follows tax software: one question on a screen, answers saved as you 
 
 The questions come from Oklahoma's [uniform application](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), which has 14 sections. It has no questions about discipline, health or malpractice. CMS requires some of those, so the plan adds a short supplement.
 
-**Built so far:** the NPI lookup, eleven parts, one at a time, the check at the end and the signature, for doctors and nurse practitioners. Documents, the plan's own form and the deadlines come next.
+**Built so far:** the NPI lookup, eleven parts that are filled in one at a time, the check at the end and the signature, for doctors and nurse practitioners. Documents, the plan's own form and the deadlines come next.
 
 What the applicant confirms is still unverified. The source confirms it, and a person reviews both, as today.
 
@@ -79,7 +79,7 @@ Federal guidance ([NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.
 
 **Built so far:** applicants sign up and sign in with a password. See [how it works](../architecture/accounts.md). Passkeys, authenticator codes and everything for staff come next.
 
-We have to write and test two parts ourselves. Better Auth documents no limit on idle time, and by default its second step covers password sign-ins only. The first is done.
+We have to write and test two parts ourselves. Better Auth documents no limit on idle time, and by default its second step covers password sign-ins only. The limit on idle time is done.
 
 A plan with its own sign-in for staff would connect it here instead.
 
@@ -96,7 +96,7 @@ Each signature stores:
 - the time, from the server
 - a hash of all of it
 
-This proves who controls the account. It does not prove who they are, so the photo ID that Oklahoma's form asks for is still required, and a person compares it.
+This proves who controls the account but not who they are, so the photo ID that Oklahoma's form asks for is still required, and a person compares it.
 
 **Built so far:** all of it apart from paper as an option. The photo ID and signing again come with uploads.
 
@@ -127,7 +127,7 @@ flowchart TD
 | Says where on the page | Not reliably | Yes | Yes |
 | Has an independent check | No, there is only its own answer | No, and it cannot say which date is the expiry date | Each checks the other |
 
-It is important to turn each page into an image first. A PDF can carry hidden text, and a model given the PDF would read it. The image contains only what a person would see.
+It is important to turn each page into an image first, because a PDF can carry hidden text, and a model given the PDF would read it. The image contains only what a person would see.
 
 Text recognition runs first, on our own server, so Social Security numbers can be blacked out before the page goes to anyone else. It will miss some on a bad scan, so the form also asks people not to send them.
 

@@ -15,7 +15,7 @@ This page lists the main threats, the controls against them, and what is not pro
 | The AI invents a value | The quote check. A reading cannot set a status |
 | Two AI models make the same mistake on a scan | Their agreement does not count as verification. A person reviews the value, and then the board is checked. [This happened in our test](reading.md#test-results-for-the-two-ai-models) |
 | Someone runs up the AI bill | Limits for each workspace, each address and everyone together. A call is counted before it is made. Resetting the demo does not reset the count for an address or for everyone. Above the limit, the site shows recorded answers |
-| A document contains instructions for the AI | The model only returns values, and none of them can approve. Some decide which items apply, so a person reviews the application too. [More](../product/ai.md#instructions-hidden-in-a-document) |
+| A document contains instructions for the AI | The model only returns values, and none of them can approve a provider. Some values decide which items apply, so a person reviews the application too. [More](../product/ai.md#instructions-hidden-in-a-document) |
 | Someone uses a [note to the AI](learning.md) to mislead it | A second person approves each note. Notes stay in their workspace, and only the first AI receives them. All the usual checks follow |
 | A coordinator approves their own work | Refused by the command and by a database trigger |
 | Someone changes evidence after a decision | Updates and deletes are blocked, the file is closed, and the hash is computed again each time the file is opened. [What the hash proves](#what-the-hash-proves) |
@@ -64,7 +64,7 @@ This page lists the main threats, the controls against them, and what is not pro
 
 **Pages for the AI.** Only [seven sample pages](reading.md#the-pages) can be read. The browser sends the name of a page and never an image. Two kinds of text from a visitor can reach an AI: the name and the places on a sample document, and a note for the first AI that a second person has approved. The second AI is reached through Vercel, which is told to use only a host that [does not keep the page](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr). There is no permanent key that could leak, because Vercel gives each request a sign-in that expires after a few hours.
 
-**Visitors.** The app stores no IP address. To limit abuse it keeps a hash with each demo workspace, which is deleted with the workspace. The log of sign-ins and the count of AI calls keep such a hash too, and those stay. The same address gives a different hash the next day, so around midnight UTC one address can use up two days' share of new workspaces.
+**Visitors.** The app stores no IP address. To limit abuse, it keeps a hash of the address with each demo workspace, which is deleted with the workspace. The log of sign-ins and the count of AI calls keep such a hash too, and those stay. The same address gives a different hash the next day, so around midnight UTC one address can use up two days' share of new workspaces.
 
 ## Where each rule is enforced
 
@@ -132,7 +132,7 @@ Pages send a content security policy, `nosniff`, a same-origin referrer policy, 
 | Gap | Why it is open | Before real data |
 |---|---|---|
 | Staff cannot sign in | Only applicants can sign in. The demo lets you act as anyone | [Invitations](../version-2/design.md#accounts), always with a second step |
-| A password is the only step | It is the first version | A passkey or a code from an app |
+| A password is the only step | This is the first version | A passkey or a code from an app |
 | No alerts, only a mock-up of them | A demo has no one on call | [Admin log and alerts](../version-2/design.md#logging-and-alerts) |
 | The database owner can switch off triggers | One database login does everything | A second login for the app that cannot change tables |
 | The log can be deleted with the database | There is one copy | Copy it to separate storage that only accepts new entries |

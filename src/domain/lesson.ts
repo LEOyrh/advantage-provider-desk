@@ -16,7 +16,7 @@ const key = (word: string) => (word.length <= 2 ? word : word.toLowerCase());
 export function wrongWith(note: string, answers: string[]): string | null {
   // Counted the way the database counts, where one emoji is one character.
   if ([...note].length < NOTE_LENGTH.min) return "Add more detail so that the note helps with similar pages.";
-  if (note.length > NOTE_LENGTH.max) return `Keep it under ${NOTE_LENGTH.max} letters.`;
+  if (note.length > NOTE_LENGTH.max) return `Keep it under ${NOTE_LENGTH.max} characters.`;
   if (/[\p{Cc}\u2028\u2029]/u.test(note)) return "Write it on one line.";
   const read = new Set(answers.flatMap(wordsIn).map(key));
   const told = wordsIn(note).find((word) => read.has(key(word)) && !(word.length === 1));

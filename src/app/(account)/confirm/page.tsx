@@ -23,7 +23,7 @@ export default function Confirm() {
           Has the link expired? <Link href="/sign-in">Sign in</Link> with the same password, and we will send a new one.
         </p>
         <p>
-          If you did not sign up, close this page and the account cannot be used. To use your email address for your own account, <Link href="/sign-up">sign up</Link> yourself.
+          If you did not sign up, you can close this page, and the account cannot be used. If you want your own account with this email address, you can <Link href="/sign-up">sign up</Link> yourself.
         </p>
       </div>
     </>

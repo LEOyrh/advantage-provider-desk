@@ -448,7 +448,7 @@ export const REQUIREMENTS: Requirement[] = [
     monthly: false,
     rules: [
       { text: "Approved by an accrediting body, or meets standards the plan sets itself.", cite: "42 CFR 422.204(b)(1)(ii)", strength: "Federal" },
-      { text: "Without accreditation, an on-site assessment. A recent government survey can stand in.", cite: "NCQA CR 7", strength: "NCQA" },
+      { text: "Without accreditation, an on-site assessment. A recent government survey can be used instead.", cite: "NCQA CR 7", strength: "NCQA" },
     ],
   },
   {

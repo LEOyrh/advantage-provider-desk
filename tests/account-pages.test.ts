@@ -42,7 +42,7 @@ it("shows no form while accounts are closed", async () => {
 });
 
 it("asks people to leave out anything private, where they enter their own details", async () => {
-  expect(await layout(null)).toContain("Please do not enter private information");
+  expect(await layout(null)).toContain("please do not enter private information");
 });
 
 describe("who gets which page", () => {

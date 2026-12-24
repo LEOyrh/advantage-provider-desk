@@ -481,7 +481,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
       {standing === "agree" ? (
         <>
           <strong>{pretty(first!.value)}</strong>
-          <span className="block text-sm text-wait">Both AI models have the same value, but the text recognition tool could not confirm it. A person needs to review it.</span>
+          <span className="block text-sm text-wait">Both AI models have the same value, but the text recognition tool could not confirm it, so a person needs to review it.</span>
         </>
       ) : standing === "none" ? (
         <span className="block text-wait">Neither AI model found this on the page.</span>

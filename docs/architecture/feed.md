@@ -36,7 +36,7 @@ To try it, open the demo and choose **Directory and claims** in the top menu.
 
 A stop is a hold or an end of payment that protects members. It takes effect immediately and does not need a signature. Ending a provider's place in the network permanently requires a decision.
 
-**Check results expire, but stops do not.** A check of an exclusion list is valid for 30 days, and most other checks for 120. After that, the result cannot be used for a decision, and the source has to be checked again. What the check found stays in effect, and a stop does not end because its check has expired.
+**Check results expire, but stops do not.** A check of an exclusion list is valid for 30 days, and most other checks for 120. After that, the result cannot be used for a decision, and the source has to be checked again. What the check found stays in effect, so a stop does not end when its check expires.
 
 **A person decides what a match or a board action means.** A source cannot confirm whether a name on a list is this doctor, or what an action of a board means. The name or the action therefore stays on the file until someone has recorded a conclusion, even if a later result no longer includes it. The hold stays as well, and an incomplete result changes nothing.
 
@@ -116,7 +116,7 @@ They have the layout that plans use for plan year 2027, from [Medicare's guide o
 
 **Medicare's checks run on the page first.** Medicare [publishes what it checks](https://www.cms.gov/files/document/ma-provider-directory-testing-memo-05082026-final-pdf.pdf), with a code for each check. The page runs those checks on your file and shows what is missing, with a form to correct it. The demo starts with one finding: P1012, because no one has recorded whether Colleen Rusk takes new patients.
 
-**Last names may need a manual answer.** Medicare wants the parts of a name in separate fields, and the application has one field for the whole name. No rule can split it reliably, because "Maria de la Cruz" and "Maria del Carmen Reyes" have the same form to a program. If a name has more than two words, the page asks a person once and offers every possible last name. Until someone answers, the file uses the last word, and the question stays open. A middle initial does not cause a question.
+**Last names may need a manual answer.** Medicare wants the parts of a name in separate fields, and the application has one field for the whole name. No rule can split it reliably, because "Maria de la Cruz" and "Maria del Carmen Reyes" look the same to a program. If a name has more than two words, the page asks a person once and offers every possible last name. Until someone answers, the file uses the last word, and the question stays open. The page does not ask about a middle initial.
 
 ## Simulated parts and known limits
 
@@ -125,19 +125,19 @@ They have the layout that plans use for plan year 2027, from [Medicare's guide o
 - **Members from the old records cannot apply again here.** Their first application is not in this app, so there is nothing to sign again. They would have to fill in a new one, and that opens a separate workspace.
 - **A confirmed match cannot be undone.** Someone who confirmed the wrong person can only decline the file. A real version needs a correction that two people sign.
 - **An incorrect list can leave days unpaid.** If a group leaves someone out by mistake and adds them back a week later, that week stays unpaid. The app cannot know which of the two lists was wrong, so a person has to contact claims.
-- **A message has one status and one day.** It states what applies from that day on. What claims received about the days before does not change. Someone who left a place in June and is on the exclusion list since October therefore has two messages. If claims was unavailable in between, it receives only the second. A real one would receive every period.
+- **A message has one status and one day.** It states what applies from that day on. What claims received about the days before does not change. Someone who left a place in June and is on the exclusion list since October therefore has two messages. If claims was unavailable in between, it receives only the second. A real claims system would receive every period.
 - **Two people can record two different problems.** One records a suspension manually, and the other records that the license has ended. Both saw that it is not in effect, so claims holds the bills. The page gives the suspension as the reason, although only one of them saw it, and the hold ends with a decision.
 - **The letter from the Inspector General is not on the file.** The app relies on the list. If an exclusion is overturned from its first day on, someone has to tell claims to pay for the time in between.
 - **A confirmed nurse who shares a name with someone else on the list** stays on hold after they come off it themselves, because the list always returns a result for that name. A person has to resolve that outside the app.
-- **Someone without a file who is excluded a second time** is unpaid since the first time, although they were off the list in between. No one in the claims system is in this situation today.
+- **Someone without a file who is excluded a second time** is unpaid from the first time on, although they were off the list in between. No one in the claims system is in this situation today.
 - **A nurse who was confirmed twice, under two names,** can cause one more question about the older name after both exclusions are over. The app stores the end of only the last one.
 - **A nurse who applies later** starts with a new file, and an exclusion that had already ended for them needs a decision there. An application opens a separate workspace today, so this case does not occur yet.
 - **A second license that names no place** does not count at a hospital in that state yet. The review has to state which place it is for.
 - **A license that expires after an approval** is noticed by the next monthly monitoring run, so up to a month later. The hold then counts from its last day.
-- **The contract is assumed to be signed.** Approval means that someone is qualified. A plan also needs a contract with them before it pays in-network rates. Here the day of the decision is the first day.
+- **The contract is assumed to be signed.** Approval means that someone is qualified, but a plan also needs a contract with them before it pays in-network rates. Here the day of the decision is the first day in the network.
 - **Medicare will ask whether a date older than 30 days is right** (C4010). The file gives the day of the last real change, so most providers will get that remark at some point, and the page does not show it. The guide also accepts the day someone last confirmed that nothing has changed. This app does not ask providers for that yet.
 - **FHIR is not built.** Medicare takes plain JSON for 2027, and expects FHIR in a later year.
-- **One header is missing.** Medicare would like to know the length of the file in advance, and Next.js removes that header. It counts as a remark (C4007). A real version would write the file to storage and serve it from there, which also suits a bigger file.
+- **One header is missing.** Medicare would like to know the length of the file in advance, and Next.js removes that header. It counts as a remark (C4007). A real version would write the file to storage and serve it from there, which would also work better for a larger file.
 - **Members are not notified.** When their doctor leaves, a plan writes to them ([42 CFR 422.111(e)](https://www.ecfr.gov/current/title-42/section-422.111)). That requires a list of members, which this app does not have.
 - **A title without a comma is treated as a last name.** The application refuses "Ana Ruiz, MD". It cannot tell that "Ana Ruiz MD" has a title, because MD could be a name.
 - **The yearly statement is not included.** The plan's chief executive, or its head of finance or operations, has to sign that the directory is right. The app also does not ask each provider every 90 days whether their entry is still right. That second requirement [starts with plan year 2028](../reference/rules.md#records-privacy-and-vendors).

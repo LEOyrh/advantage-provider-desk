@@ -95,9 +95,9 @@ A file is clean when nothing on it needed judgment. A medical director may sign 
 
 ## Dates and expiry
 
-- The date is passed in as a value. Tests can use any date, and an old file can be shown as it was at the time.
+- The date is passed in as a value, so tests can use any date and an old file can be shown as it was at the time.
 - A decided file is always evaluated on the day it was signed, so its approval does not change as the checks get older.
-- Every item has a date on which its proof becomes too old. The file shows the earliest one.
+- Every item has a date on which its proof becomes too old, and the file shows the earliest one.
 
 ## Speed
 

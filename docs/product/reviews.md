@@ -26,10 +26,10 @@ The provider stays in the network and is paid during the review.
 | What | When | Why |
 |---|---|---|
 | The file opens | With the first monthly monitoring run in the last 180 days | This leaves time for documents, sources and a committee |
-| The provider is asked to sign | By 90 days before the last day, and at least two weeks from now | The other three months are for the plan. A signature is good for [120 days, or 180 from an organization](../reference/rules.md) |
+| The provider is asked to sign | By 90 days before the last day, and at least two weeks from now | The other three months are for the plan. A signature is valid for [120 days, or 180 from an organization](../reference/rules.md) |
 | It has to be decided | By the day the last review expires | The rule allows no more than three years |
 
-Other plans start at about the same time. One writes to its providers [six months before, and again at three](https://sunshinehealth.com/newsroom/caqh.html).
+Other plans start at about the same time. One writes to its providers [six months before, and again three months before](https://sunshinehealth.com/newsroom/caqh.html).
 
 If a provider has another file open, recredentialing waits. The next monthly monitoring run after that file is closed opens it. The **Monthly monitoring** page lists who is due soon, and what each of them is waiting for.
 
@@ -37,9 +37,9 @@ If a provider has another file open, recredentialing waits. The next monthly mon
 
 The provider completes one page:
 
-1. **Read what the plan has:** name, number, profession, specialty and places. For an organization, its places and owners. The provider does not type this again. If something is out of date, they write what has changed. An organization also corrects the share of each owner there, and adds new ones.
+1. **Read what the plan has:** name, number, profession, specialty and places, or the places and owners of an organization. The provider does not type this again, but if something is out of date, they write what has changed. An organization also corrects the share of each owner there, and adds new ones.
 2. **Answer the questions again.** There are seven for a doctor or nurse practitioner and two for an organization, plus the name of the officer who signs. The old answers are not reused, because a "no" from three years ago may no longer be true. If an answer was yes on any form since the last approval and is now no, the committee reads both.
-3. **Sign,** as on [the first application](applying.md#signing). The button does not send anything while an answer is missing. It goes to the first missing answer instead.
+3. **Sign,** as on [the first application](applying.md#signing). While an answer is missing, the button does not send anything and goes to the first missing answer instead.
 
 The form does not ask about school or earlier jobs again, because they do not change.
 
@@ -57,7 +57,7 @@ The file works like any other, with three differences:
 
 ## Unfinished reviews
 
-Some plans end a contract automatically on the due date. [One manual says so](https://www.ambetterhealth.com/content/dam/centene/ambetter-of-oklahoma/pdf/2027-ok-provider-manual.pdf): a provider whose review is not complete by the due date is no longer in the network. This app does not do that. Ending a provider's place because a form is late takes doctors away from their patients, so a person should make that decision.
+Some plans end a contract automatically on the due date. For example, [one manual says](https://www.ambetterhealth.com/content/dam/centene/ambetter-of-oklahoma/pdf/2027-ok-provider-manual.pdf) that a provider whose review is not complete by the due date is no longer in the network. This app does not do that. Ending a provider's place because a form is late takes doctors away from their patients, so a person should make that decision.
 
 When the due date has passed, and something the provider was asked for in time is still missing:
 
@@ -69,7 +69,7 @@ When the due date has passed, and something the provider was asked for in time i
 
 **Delays by the plan.** If the provider has sent everything and the plan is late, the chair cannot end their place. This also applies when the plan never asked, or when the due date it gave them has not passed yet. The database rejects such a decision even if the app would allow it.
 
-**A request counts only for its own subject.** A provider cannot lose their place over a document when the plan asked them about a name. One request can cover two things, such as a move and a yes on the form. In that case the provider sees it until both are resolved, even if its words are only about the first. All gaps in a work history are one request. If a source leaves something out, the request stays until there is a full answer. Asking for a clear copy counts as asking for a document, so a coordinator should try to read the first one before asking. The app does not check this.
+**A request counts only for its own subject.** A provider cannot lose their place over a document when the plan asked them about a name. One request can cover two things, such as a move and a yes on the form. In that case the provider sees it until both are resolved, even if its wording is only about the first. All gaps in a work history are one request. If a source leaves something out, the request stays open until there is a full answer. Asking for a clear copy counts as asking for a document, so a coordinator should try to read the first one before asking. The app does not check this.
 
 ## Not built yet
 

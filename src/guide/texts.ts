@@ -46,10 +46,10 @@ export const COLUMN_HELP = {
   coordinator: "The person who prepares this file. Coordinators cannot approve or decline.",
   canSee: "Whether a provider may treat members of this health plan.",
   nextReview: "Every provider and organization is reviewed again at least every three years.",
-  validFor: "How old a result can be on the day of the decision. After that the source has to be checked again.",
+  validFor: "How old a result can be on the day of the decision. If it is older, the source has to be checked again.",
   source: "The organization that can confirm this item. In this prototype most sources are simulated.",
   route: "The medical director can approve a file on their own if no rule sends it to the committee.",
-  validUntil: "Results expire. After this date at least one source has to be checked again before a decision.",
+  validUntil: "Results expire, so after this date at least one source has to be checked again before a decision.",
 } as const;
 
 export const LINE_STATE_HELP: Record<LineState, string> = {

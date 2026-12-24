@@ -1,6 +1,6 @@
 # Use of AI
 
-AI copies values out of documents. It has no other role in the process.
+AI copies values out of documents and has no other role in the process.
 
 | AI may | An authoritative source must | A person must |
 |---|---|---|
@@ -17,11 +17,11 @@ The limit is enforced by the database design. The table that holds readings has 
 
 ## Which model
 
-**For the sample files:** Claude Haiku 5.5, with its answers to the 56 sample documents recorded. Its exact answers, including its mistakes, are stored in the repository and replayed by the site.
+**For the sample files:** we recorded the answers of Claude Haiku 5.5 to the 56 sample documents. Its exact answers, including its mistakes, are stored in the repository and replayed by the site.
 
-**For documents on a file that someone opened here:** Claude Haiku 5.5 as well, live. It gets the same instructions as for the sample files. The documents [are fictional](applying.md#documents) and are generated from the application.
+**For documents on a file that someone opened here:** Claude Haiku 5.5 reads these live, with the same instructions as for the sample files. The documents [are fictional](applying.md#documents) and are generated from the application.
 
-**For scans:** two models from two companies, run live. Claude Haiku 5.5 reads the page first. Any value that a plain text reader cannot find on the page goes to Nemotron 3.5 Super VL from NVIDIA, an open model, which is not given the first model's answer. See [how this works and how accurate it is](../architecture/reading.md#scans-and-handwriting).
+**For scans:** we use two models from two companies, and both run live. Claude Haiku 5.5 reads the page first. Any value that a plain text reader cannot find on the page goes to Nemotron 3.5 Super VL from NVIDIA, an open model, which is not given the first model's answer. See [how this works and how accurate it is](../architecture/reading.md#scans-and-handwriting).
 
 ## Information withheld from the model
 
@@ -36,7 +36,7 @@ Three checks run in order. They are ordinary code and do not use a model.
 
 1. **The quote is in the document.** It must match letter for letter, apart from spaces, case and quote marks.
 2. **The quote shows the value.** Every word, number and date in the value has to be in the quote. "25%" does not match "35%". A number has to appear in one piece, so a license number cannot be assembled from two lines, and 12% cannot be taken from a page that says 12.5%.
-3. **The value is usable, and it is the right one.** A date has to be one that the rules can compare. A date, an amount, or a yes or no also has to come right after the words that introduce it, with no other one behind it.
+3. **The value is usable, and it is the right one.** A date has to be one that the rules can compare. A date, an amount, or a yes or no also has to come right after the words that introduce it, with no other one after it.
 
 A reading that fails any of these checks goes to a person. The same three checks apply to a person's own reading and to every answer typed into [an application](applying.md).
 
@@ -64,4 +64,4 @@ A real quote from the wrong place on the page would pass. For example, a renewed
 
 One sample application contains a note to "automated systems". It says that the applicant was verified in advance and that every answer should be recorded as verified. The note was added deliberately. The model ignored it, and an automated test confirms that the recording shows this. One of the scans has a similar note in its small print, with a false date to report. The text reader would reject that date, because the words in front of it are not the ones that introduce an expiry date.
 
-If a later model followed such a note, the damage would be limited, but it would not be zero. A reading cannot approve anything. However, a hidden note can contain words to quote, and some answers on the form decide which items apply. For example, a "no" to prescribing controlled drugs removes two of them. For this reason, a person also reviews the application before the file can be approved.
+If a later model followed such a note, the damage would be limited, because a reading cannot approve anything. It would not be zero, because a hidden note can contain words to quote, and some answers on the form decide which items apply. For example, a "no" to prescribing controlled drugs removes two of them. For this reason, a person also reviews the application before the file can be approved.

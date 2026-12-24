@@ -57,4 +57,4 @@ Explanations also appear when you rest the pointer on a menu item, a column head
 
 ## In the demo
 
-The sample files need no sign-in. The menu at the top right lets you act as any of ten people, which is a quicker way to show the roles than ten passwords. With [an account](../architecture/accounts.md) you can [apply](applying.md), and then act as the plan's staff on your own file. Every permission above already gets the current person from [one source file](../../src/server/session.ts), so the rules will not change when sign-in replaces the menu.
+The sample files need no sign-in. The menu at the top right lets you act as any of ten people, which is a quicker way to show the roles than signing in with ten passwords. With [an account](../architecture/accounts.md) you can [apply](applying.md), and then act as the plan's staff on your own file. Every permission above already gets the current person from [one source file](../../src/server/session.ts), so the rules will not change when sign-in replaces the menu.

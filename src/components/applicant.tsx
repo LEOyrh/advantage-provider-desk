@@ -104,7 +104,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
             </p>
             {real && (
               <p className="mt-3 max-w-[62ch]">
-                <strong>This application stops here.</strong> The NPI number on your application can belong to a real person. This prototype does not accept real documents or create sample results for real people. To see the next steps, apply again with the button that fills in a sample provider.
+                <strong>This application stops here,</strong> because the NPI number on it can belong to a real person. This prototype does not accept real documents or create sample results for real people. To see the next steps, apply again with the button that fills in a sample provider.
               </p>
             )}
           </>

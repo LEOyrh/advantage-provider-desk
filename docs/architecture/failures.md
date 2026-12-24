@@ -1,6 +1,6 @@
 # Handling failures
 
-A failed check stops the file and never moves it forward. The page then shows the steps to resolve it.
+When a check fails, the file cannot move forward, and the page shows the steps to resolve it.
 
 ## Resolving a failed item
 
@@ -41,7 +41,7 @@ The source's last result stays valid until it expires, even if the source does n
 
 After the item passes, its history stays on file: what failed, what was tried, by whom and when. The limits of two tries, two people and three days are our choice, in [policy.ts](../../src/domain/policy.ts). No rule we read sets a number for any of them.
 
-**Try it.** Open Owen Tillery as Ike Sandoval and choose the state license. Check the board again, which still does not respond. Then verify the license manually. Switch to Nora Pell, do the same check, and sign. The item now shows how it was resolved.
+**Try it.** Open Owen Tillery as Ike Sandoval and choose the state license. Check the board again. It still does not respond, so verify the license manually. Switch to Nora Pell, do the same check, and sign. The item now shows how it was resolved.
 
 ### Ask a colleague
 
@@ -64,7 +64,7 @@ A coordinator who needs help can send a question about one item to one person: s
 | Someone tries to repeat their own check | Refused | A colleague does it |
 | A colleague does not answer in time | Compliance and the person who asked get a notice | Withdraws the question and asks someone else |
 | The AI leaves a value out | The item asks for a person to read it | Reads the document |
-| The AI gets a value wrong | The quote check refuses it. If a real quote came from the wrong place, a wrong name or number will differ from the source's. A date or amount is refused unless it comes directly after its own words | Reads the document |
+| The AI gets a value wrong | The quote check refuses it. If a real quote came from the wrong place, a wrong name or number will differ from the source's. A date or amount is refused unless it comes directly after the words that introduce it | Reads the document |
 | An AI model is unavailable, or takes longer than 25 seconds | The page shows the same model's earlier answer, and states this. The log records it too | Continues, or has the page read again later |
 | Two AI models read a scan differently, or neither can read it | The value stays open, and the page cannot be added to a file | Looks at that part of the page and enters what it says |
 | Someone else has a page read again, or decides a value, while you look at it | Your next step is refused, and you see the current state of the page | Reviews it again |

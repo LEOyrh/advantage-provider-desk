@@ -1,10 +1,10 @@
 # Build or buy
 
-**Recommendation: buy the verification service. Build the provider file, the handling of exceptions, the decision process and the record.**
+**Recommendation: buy the verification service, and build the provider file, the handling of exceptions, the decision process and the record.**
 
 ## Why buy verification
 
-Checking a license with a state board is the same job for every plan in the country. Credentials verification organizations (CVOs) specialize in it, and NCQA certifies them. According to [NCQA's 2025 guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), a plan that uses a certified one can skip several reviews it would otherwise owe on that vendor.
+Checking a license with a state board is the same job for every plan in the country. Credentials verification organizations (CVOs) specialize in it, and NCQA certifies them. According to [NCQA's 2025 guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), a plan that uses a certified one can skip several reviews it would otherwise have to do on that vendor.
 
 Building it requires a contract, a login and a parser for each source, and someone on call when one of them changes. The table shows what this involves for the sources in this prototype:
 
@@ -15,7 +15,7 @@ Building it requires a contract, a login and a parser for each source, and someo
 | SAM.gov | Free API with a key and a daily limit |
 | National Practitioner Data Bank | Paid query, for registered organizations only |
 | Oklahoma medical board | Paid subscription |
-| Oklahoma osteopathic board | A separate board, so a separate arrangement |
+| Oklahoma osteopathic board | This is a separate board, so it needs a separate arrangement |
 | Training programs | Each program's own office |
 
 ## Why build the rest
@@ -31,7 +31,7 @@ The steps after the facts are received are particular to each plan:
 
 This prototype builds that part.
 
-The claims system and the plan's website are bought, or already belong to someone else. The connection to them has to be built. It is small and easy to overlook: it [sends them each decision](../architecture/feed.md) and detects when an update was not received.
+The claims system and the plan's website are bought, or already belong to someone else, but the connection to them has to be built. It [sends them each decision](../architecture/feed.md) and detects when an update was not received. This part is small and easy to overlook.
 
 ## Keeping the choice open
 
@@ -51,4 +51,4 @@ Every result has the same structure, whether it came from a vendor, an API or a 
 
 If the plan has a few dozen providers, a full credentialing product is the cheaper choice, and this prototype is most useful as a list of what to look for in one. Building becomes worthwhile when the plan's own rules, its tribal providers and its audit trail do not fit the product.
 
-This page does not include vendor prices. Vendors give them by quote, and I did not ask for any.
+This page does not include vendor prices, because vendors give them by quote and I did not ask for any.

@@ -4,7 +4,7 @@ This page lists the design choices, the assumptions behind them, and what was le
 
 ## Choices
 
-Each choice had a real alternative. The entries below give the reason for the choice and what it costs.
+Each choice had a real alternative, and the entries below give the reason for the choice and what it costs.
 
 ### 1. Status is calculated from the evidence
 
@@ -16,7 +16,7 @@ The database has no "verified" column. Each time a page loads, `evaluate` reads 
 
 The model copies values from a document and must quote the words they came from. It cannot set a status, resolve an issue or suggest a decision, because the table it writes to has no field for any of these. It is never shown the results from the sources, so they cannot influence how it reads a document.
 
-**Cost:** people do more reviewing than they would with an "AI recommends approval" button. An auditor will ask who approved a provider and on what evidence, and "the model suggested it" is a poor answer.
+**Cost:** people do more reviewing than they would with an "AI recommends approval" button. An auditor will ask who approved a provider and on what evidence, and "the model suggested it" would not be a good answer.
 
 ### 3. Code and people check the AI readings
 
@@ -48,11 +48,11 @@ The app checks every rule first and explains the result in plain language. The d
 
 A name match can only be resolved as "same person" or "not the same person". A coordinator cannot resolve a license that is not in effect with an explanation. A new check can clear it, or the coordinator can pass it to the committee, which can then only decline. The list is in `SETTLED_BY`.
 
-**Cost:** someone will meet a case the list did not foresee. Judgment calls can be left for the committee. Anything beyond that needs a policy change.
+**Cost:** a case will come up that the list does not cover. Judgment calls can be left for the committee. Anything beyond that needs a policy change.
 
 ### 8. A source that does not respond has its own status
 
-If the medical board does not respond, the check counts as neither a pass nor a fail. The file waits, and the coordinator can try again or phone the board and record who they spoke to. That manual check carries the coordinator's name, and they can no longer decide the file.
+If the medical board does not respond, the check counts as neither a pass nor a fail. The file stays open, and the coordinator can try again or phone the board and record who they spoke to. That manual check carries the coordinator's name, and they can no longer decide the file.
 
 ### 9. Data Bank results are kept separate
 
@@ -68,7 +68,7 @@ There is no message broker, workflow engine or set of microservices. Emails wait
 
 ### 11. Accounts are stored in our own database
 
-A [library](https://better-auth.com) inside the app hashes passwords and creates sessions. The users are stored in the same Postgres as everything else, so no other company holds the list and there is no second bill.
+A [library](https://better-auth.com) inside the app hashes passwords and creates sessions. The users are stored in the same Postgres as everything else, so no other company holds the list and there is no second service to pay for.
 
 **Cost:** we have to write and maintain the limits on guesses, the idle sign-out and the log. A hosted service includes them. A plan with its own sign-in would use that for staff.
 
@@ -82,7 +82,7 @@ A signed application goes into a workspace that belongs to the applicant's accou
 
 NVIDIA publishes Nemotron 3.5 Super VL for anyone to run, so a plan could keep it inside its own systems. It cost about three times as much for each page as Claude Haiku 5.5, so we did not choose it for the price. It comes from another company, so it is less likely to fail in the same places. On our pages it found a value that Haiku left out.
 
-**Cost:** one more company sees the page. The demo reaches the model through Vercel, which passes a page only to a host that agreed not to keep it. Before real documents are used, the plan has to decide [who may see them](version-2/costs.md#choosing-a-provider).
+**Cost:** one more company receives the page. The demo reaches the model through Vercel, which passes a page only to a host that agreed not to keep it. Before real documents are used, the plan has to decide [who may see them](version-2/costs.md#choosing-a-provider).
 
 ### 14. Corrections are given to the AI as notes, without training
 
@@ -100,7 +100,7 @@ A manual check can replace a missing response. It cannot overrule a result the s
 
 ### 16. Questions to colleagues are part of the file
 
-Questions between colleagues often end up in email, where they are hard to find later. Here a question belongs to one item and has one name and one date on it. The item stays open until the question is answered. The question and the answer are signed with the decision.
+Questions between colleagues often end up in email, where they are hard to find later. Here a question belongs to one item and is addressed to one person, with one due date. The item stays open until the question is answered. The question and the answer are signed with the decision.
 
 **Cost:** a medical director who answers a question cannot decide that file, so a plan needs two of them. The form says so before the question is sent.
 
@@ -126,7 +126,7 @@ A hospital has its own license, Medicare agreement and inspections, so the plan 
 
 In many plans someone reads the decision and types it into the claims system and the directory. As a result, a removed doctor can stay in the directory and an excluded one can still be paid. Here [the updates](architecture/feed.md) are calculated from the files and saved in the same transaction as the change. They are then sent repeatedly until there is a receipt. The alternative is to send the update when the button is pressed. If the claims system is unavailable at that moment, either the decision is delayed or the update is lost.
 
-**Cost:** after each change the app calculates the status of everyone in the workspace. With ten providers that takes a twentieth of a second. With thousands it would have to look only at those the change can affect.
+**Cost:** after each change the app calculates the status of everyone in the workspace. With ten providers that takes a twentieth of a second, but with thousands it would have to look only at those the change can affect.
 
 ### 21. An unconfirmed exclusion match holds payment but not the directory listing
 
@@ -136,9 +136,9 @@ Most matches with the exclusion list are a different person with the same name. 
 
 ### 22. Applying again creates a new file
 
-After a decline, the old file could have been opened again. The decision would then no longer be the end of a file, and what the committee saw that day would change after it was signed. So the app creates a new file that names the old one. The documents are copied to it, because a license is still valid evidence when it is submitted again. Source results and reviews are not copied, because they apply to an earlier date.
+After a decline, the old file could have been opened again. The decision would then no longer close the file, and the evidence the committee saw that day would change after it was signed. So the app creates a new file that names the old one. The documents are copied to it, because a license is still valid evidence when it is submitted again. Source results and reviews are not copied, because they apply to an earlier date.
 
-The exception is a source result that showed a problem. Our first version did not copy these either, so someone with a suspended license could have been approved on a new file in a week when the board did not respond. Now the new file has a copy of the result with its original date. A copy never counts as a current result. It can only raise an issue.
+The exception is a source result that showed a problem. Our first version did not copy these either, so someone with a suspended license could have been approved on a new file in a week when the board did not respond. Now the new file has a copy of the result with its original date. A copy can raise an issue, but it never counts as a current result.
 
 **Cost:** the coordinator reviews every item again, including those where nothing has changed. Someone who was declined for a reason that ended long ago needs to have it resolved once more.
 
@@ -152,7 +152,7 @@ The first form for applying again asked only what had changed. A felony written 
 
 A home health agency whose owner is on the exclusion list can sell that share and apply again. It could also leave the name off the form without a sale, and the app cannot tell the difference. So a name that was once on the form stays on the next one, with a share of 0. It is checked like all the others until a coordinator has recorded what proof they saw.
 
-**Cost:** an honest seller sends one more document. The app does not read that document and relies on the person who does.
+**Cost:** an agency whose owner did sell has to send one more document. The app does not read that document and relies on the person who does.
 
 ## Assumptions
 
@@ -164,7 +164,7 @@ A home health agency whose owner is on the exclusion list can sell that share an
 | The malpractice minimum is $1 million per claim and $3 million a year | CMS leaves the amount to the plan | Medical director, risk |
 | Owners of 5% or more are checked against the exclusion list | OIG found plans paying providers whose excluded owners were missed | Compliance |
 | Every facility goes to the committee | This is common practice and not a rule | Medical director |
-| Staff who need no review are checked against the exclusion list too | The rule is about places that employ an excluded person. It does not state how a plan finds out | Compliance |
+| Staff who need no review are checked against the exclusion list too | The rule is about places that employ an excluded person, and it does not state how a plan finds out | Compliance |
 | The contract with a medical group is reviewed every three years | We chose this number. No rule read for this sets one | Contracting |
 | The day of the decision is the first day in the network | A contract with the provider can set another day | Contracting |
 | Bills are held while a license is suspended, or while a name on a list has not been compared | The rules state when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
@@ -182,9 +182,9 @@ A home health agency whose owner is on the exclusion list can sell that share an
 | Site visits by the plan | They can replace a lapsed accreditation, and need their own form and visitor | One more kind of evidence on the accreditation item |
 | Closing a first application that is never finished | An applicant who never answers, or withdraws, stays in the queue. [Recredentialing](product/reviews.md#unfinished-reviews) can be ended, because the provider is already in the network and can be removed | An end state that is not a decision, with its own notice |
 | The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
-| Sign-in for staff | You can act as anyone, which shows the roles better. Real use needs it first | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
+| Sign-in for staff | In the demo you can act as anyone, which shows the roles better. Staff sign-in is needed before real use | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
 | Live source checks, apart from the NPI registry | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
-| Reading your own document live | The site is open to everyone, and a real license has a real person on it. The [seven pages](architecture/reading.md#the-pages) are read live | [Uploads](version-2/design.md#reading-real-documents), with a virus scan and an account behind each one |
+| Reading your own document live | The site is open to everyone, and a real license has a real person's details on it. The [seven pages](architecture/reading.md#the-pages) are read live | [Uploads](version-2/design.md#reading-real-documents), with a virus scan and an account behind each one |
 | Sending letters | The deadlines are tracked, but the letters are not sent | Templates approved by Compliance, and certified mail for some of them |
 | Appeals and hearings | They start after a decision and have their own rules | A second kind of file |
 | Delegated credentialing | It is mainly oversight work, with little work on individual files | Audits of the delegate, in its own section |

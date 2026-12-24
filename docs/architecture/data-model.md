@@ -147,7 +147,7 @@ While a file is open, no table stores whether an item is verified, reviewed or d
 | `place_contact` | The street, ZIP code and phone number of one location, for everyone who works there |
 | `listing` | Details that members ask about a provider, such as new patients, languages and sex. Also which part of the name is the last name, once someone has entered it |
 | `network_change` | One complete update sent to the [directory and claims system](feed.md) about one provider at one location, with its progress in the claims system and its receipt. Both systems use the latest update, so the database assigns the number. The row also records whether members could see a difference, because the directory's date for each provider depends on it |
-| `feed` | The address of a workspace's public directory. The process that works out new changes locks this row, so two processes take turns |
+| `feed` | The address of a workspace's public directory. The process that works out new changes locks this row, so only one process can do this at a time |
 | `monitoring_run` | One monthly monitoring run, with what was checked and the results |
 | `invitation` | Someone the plan invited, and a hash of their link |
 | `invitation_progress` | The next part of the application for an invited person, and the day they moved on to it. It [does not contain answers](../product/recruiting.md#what-you-do-not-see). It belongs to their account and is deleted with it |
@@ -160,7 +160,7 @@ While a file is open, no table stores whether an item is verified, reviewed or d
 | `model_call` | One call to an AI, counted before it is made. The row stays when the workspace is deleted, without the workspace's number |
 | `deployment` | One production release. Belongs to the site, not to a visitor |
 
-## The stand-in for the claims system
+## The simulated claims system
 
 These three tables belong to the simulated claims system. The app accesses them only through [claims.ts](../../src/payer/claims.ts), in the same way it would use the interface of a real one.
 
@@ -181,9 +181,9 @@ These three tables belong to the simulated claims system. The app accesses them 
 | `account_event` | An attempt, a request for an email, or the result of one, with a pointer from the result to the request. It is kept after the account is deleted |
 | `outbox` | An email that is waiting or was sent, with the recipient, which of three types it is, and the number of attempts. It holds [no address and no text](notifications.md#what-is-kept) |
 | `application_draft` | The answers so far, one row for each account. Deleted once the application is signed |
-| `signed_application` | What was signed: the form, the statement, the answers, the typed name, the time and a hash of them all. A recredentialing that took the plan too long has two |
+| `signed_application` | What was signed: the form, the statement, the answers, the typed name, the time and a hash of them all. If the plan took so long that the first signature expired, a recredentialing has two |
 
-See [how accounts work](accounts.md) and [what signing does](../product/applying.md#signing). A workspace points to the account it belongs to. A copy of the demo does not point to an account.
+See [how accounts work](accounts.md) and [what signing does](../product/applying.md#signing). A workspace points to the account it belongs to, but a copy of the demo does not point to an account.
 
 ## Keys
 
@@ -209,9 +209,9 @@ In a file's tables, every key starts with `workspace_id`, and every link include
 
 **An incomplete decision.** Constraints require grounds and a second reviewer for a decline, and a review date for an approval. A committee decision requires at least three votes that match the outcome.
 
-**A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. It refuses a signature that ignores an open item or an issue that needs the committee. A provider confirmed on an exclusion list cannot be approved, whatever the copy says. If the match was confirmed on another file, either the list has to be clear on a later day, or someone has to have compared the number again since.
+**A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. It refuses a signature that ignores an open item or an issue that needs the committee. A provider confirmed on an exclusion list cannot be approved, even if the copy shows otherwise. If the match was confirmed on another file, either the list has to be clear on a later day, or someone has to have compared the number again since.
 
-**Ending a recredentialing that the provider has completed.** The due date has to have passed, and something requested in time has to be still missing. The trigger looks at the request, the documents and the item in the evidence.
+**Ending a recredentialing that the provider has completed.** The due date must have passed, and something that was requested in time must still be missing. The trigger looks at the request, the documents and the item in the evidence.
 
 **A name match resolved without recording how the numbers were compared.** A manual check without a name or a method is also refused.
 

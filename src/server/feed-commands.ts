@@ -23,7 +23,7 @@ export const sendAgain = (ctx: Context): Promise<Result> =>
     });
     const taken = await sendChanges(ctx.db, ctx.workspaceId);
     const [{ left }] = await ctx.db.query<{ left: number }>("select count(*)::int as left from credentialing.network_change where workspace_id = $1 and claims in ('waiting', 'refused')", [ctx.workspaceId]);
-    return `${taken === 0 ? "The claims system accepted no changes." : `The claims system accepted ${taken}.`}${left > 0 ? ` ${left} still ${left === 1 ? "waits" : "wait"}.` : ""}`;
+    return `${taken === 0 ? "The claims system did not accept any changes." : `The claims system accepted ${taken === 1 ? "one change" : `${taken} changes`}.`}${left > 0 ? ` ${left === 1 ? "One change is" : `${left} changes are`} still waiting.` : ""}`;
   });
 
 /** `onItsWay` when claims has not taken the last change yet. Then there is nothing to correct. */
@@ -79,7 +79,7 @@ export const savePlace = (ctx: Context, placeId: string, input: { street: string
     const street = input.street.trim().replace(/\s+/g, " ");
     const [zip, phone] = [input.zip.trim(), input.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")];
     // Medicare's site cannot find a box on a map, and neither can a member.
-    must(!/^p\.?\s*o\.?\s*box/i.test(street), "Enter the street address that members visit. A mailbox is not accepted.");
+    must(!/^p\.?\s*o\.?\s*box/i.test(street), "Enter the street address that members visit. A PO box is not accepted.");
     must(/^\d+\w?\s+\S.{2,}$/.test(street) && street.length <= 120, "Enter the number and street, such as 1200 East 15th Street.");
     must(/^\d{5}$/.test(zip), "A ZIP code has five digits.");
     must(/^[2-9]\d{2}[2-9]\d{6}$/.test(phone), "Enter the ten-digit phone number with its area code.");

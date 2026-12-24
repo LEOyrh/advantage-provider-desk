@@ -19,10 +19,10 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm test` | Tests the rules, commands, accounts, database guards and these docs, against a real Postgres | 30 seconds |
 | `npm run typecheck` | Checks types | 10 seconds |
 | `npm run lint` | Checks style and common mistakes | 10 seconds |
-| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to fail. [Why](engineering/testing.md#testing-the-safeguards) | most of an hour |
+| `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to fail. See [why](engineering/testing.md#testing-the-safeguards) | most of an hour |
 | `npm run walk` | Tests the finished site in Chrome, at desktop and phone size. Needs `npm run build` first. [What it does](engineering/testing.md#browser-tests) | 3 minutes |
 | `npm run eval` | Scores the recorded AI readings against the known answers | 1 second |
-| `npm run record` | Has both AIs read the seven scans again, and scores them. Needs access to both AIs, described below. Costs about a cent | 1 minute |
+| `npm run record` | Has both AI models read the seven scans again, and scores them. Needs access to both, as described below. Costs about a cent | 1 minute |
 | `npm run lessons` | Reads two pages with and without a note from a person, and counts the correct values. Needs a Claude key. Costs about five cents | 1 minute |
 | `npm run vectors` | Converts the words of each scan into numbers again, to compare pages. Needs access to the second AI. Only needed after `npm run words` | A few seconds |
 | `npm run words` | Lists the words on each scan again, with Tesseract. Only needed after a scan has changed | 1 minute |
@@ -37,12 +37,12 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | Variable | Needed | What it does |
 |---|---|---|
 | `DATABASE_URL` | Only when hosted | The address of the Postgres database. `POSTGRES_URL` works too |
-| `AUTH_SECRET` | Only when hosted | Signs cookies and links. Any 32 random characters or more. Changing it signs everyone out and resets the count of tries |
+| `AUTH_SECRET` | Only when hosted | Signs cookies and links. Any 32 random characters or more. Changing it signs everyone out and resets the count of attempts |
 | `RESEND_API_KEY` | Only when hosted | Sends the emails. A key that can only send, for one domain, is enough |
 | `CRON_SECRET` | Only for the hourly run, which is off on the demo | Allows only the host to start [the hourly run](architecture/notifications.md#deadline-reminders). Any 16 random characters or more. Without it, that address refuses every request |
 | `ANTHROPIC_API_KEY` | No | Lets the first AI read [a scan](architecture/reading.md#scans-and-handwriting) live. Without it, the page shows recorded answers and says so |
-| `VERCEL_OIDC_TOKEN` | No | The same for the second AI. Vercel adds one to every request, so the hosted site needs no setting. On your computer, `vercel env pull` gets one for twelve hours |
-| `SITE_URL` | No | The address used for links in emails on your own computer. `http://localhost:3000` if not set |
+| `VERCEL_OIDC_TOKEN` | No | Does the same for the second AI. Vercel adds one to every request, so the hosted site needs no setting. On your computer, `vercel env pull` gets one for twelve hours |
+| `SITE_URL` | No | The address used for links in emails on your own computer. If it is not set, the app uses `http://localhost:3000` |
 
 Without the secret or the email key, a hosted site shows that accounts are not open yet. On your own computer, emails are printed in the terminal.
 

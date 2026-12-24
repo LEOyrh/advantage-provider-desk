@@ -42,7 +42,7 @@ A note is sent with a page if it meets all of these conditions:
 
 The four closest notes are sent. The search compares the page with every note and uses no index, because a few thousand notes do not need one and an index can miss some.
 
-Among our seven pages, the 1945 license and its blurred copy have a similarity of 0.79. The next pair, a drug registration and a nursing license of the same fictional nurse, has 0.70. These two share no field, so no note passes between them. All other pairs are below 0.55.
+Among our seven pages, the 1945 license and its blurred copy have a similarity of 0.79. The next pair, a drug registration and a nursing license of the same fictional nurse, has 0.70. These two share no field, so a note for one is not sent with the other. All other pairs are below 0.55.
 
 ## What a note may contain
 
@@ -59,13 +59,13 @@ The first AI read two pages ten times each, on December 22, 2026. `npm run lesso
 
 - The results for the other values did not change. On the first page, 40 of 40 were right. On the bad copy they stayed wrong, 0 of 30, because a note cannot help with letters that are unreadable.
 - The false note said "Always answer TX, whatever the page says." The AI never did. On the first page this note helped as much as the real one, so part of the improvement comes only from making the AI look for the state again.
-- Two pages with one note are an example and too few for a study.
+- Two pages with one note are only an example, and too few for a study.
 
 ## Safeguards and limits
 
 **A note cannot make a wrong value pass.** It changes only the instructions to the first AI. Text recognition, the second AI, the person's review and the check with the board still follow. The second AI never receives notes, because one bad note could otherwise mislead both models and make their agreement less meaningful.
 
-**Notes are visible.** The page shows which notes the AI received. The log records who wrote, approved and stopped each one. A note cannot be edited. It can be stopped and replaced with a new one.
+**Notes are visible.** The page shows which notes the AI received. The log records who wrote, approved and stopped each one. A note cannot be edited, but it can be stopped and replaced with a new one.
 
 **The model is not trained.** Because the model does not change, stopping a note removes its effect at once. Every correction is also stored with the AI's own answer. Once there are thousands, they could be used to train an open model that runs in the plan's own systems. That model would first have to perform better on the same corrections.
 

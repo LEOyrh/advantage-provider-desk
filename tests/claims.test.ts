@@ -810,8 +810,8 @@ describe("what people can put right", () => {
     expect((await loadTray(as("ike"))).filter((n) => n.kind === "feed").map((n) => n.says)).toEqual(["The claims system rejected Cottonwood Bend Medical Group at Three Rivers Internal Medicine. The address of Three Rivers Internal Medicine has no street."]);
   });
   it.each([
-    [{ street: "PO Box 12" }, "A mailbox is not accepted"],
-    [{ street: "P.O. Box 12" }, "A mailbox is not accepted"],
+    [{ street: "PO Box 12" }, "A PO box is not accepted"],
+    [{ street: "P.O. Box 12" }, "A PO box is not accepted"],
     [{ street: "Azalea Road" }, "Enter the number and street"],
     [{ zip: "7440" }, "five digits"],
     [{ phone: "555-0123" }, "ten-digit phone number"],
@@ -1107,7 +1107,7 @@ describe("on the pages", () => {
     expect(says).toContain("The claims system has not responded. Tried once.");
     expect(says).toContain("the records cannot be compared right now");
     ok((await actions.switchClaims(null, form({ on: "yes" })))!);
-    expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system accepted 3. 1 still waits." });
+    expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system accepted 3 changes. One change is still waiting." });
     expect(await actions.switchClaims(null, form({ on: "perhaps" }))).toMatchObject({ ok: false });
   });
   it("says under a decision what followed from it, and on the profile where they stand", async () => {

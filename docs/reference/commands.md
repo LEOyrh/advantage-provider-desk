@@ -299,7 +299,7 @@ Saves the address and phone number of a location, for everyone who works there.
 | | |
 |---|---|
 | Writes | The `place_contact`, and a `network_change` for everyone at that location |
-| Refused when | The address is a mailbox, or has no number and street. The ZIP code or phone number is not valid. The same details are already saved |
+| Refused when | The address is a PO box, or has no number and street. The ZIP code or phone number is not valid. The same details are already saved |
 
 ### saveListing
 
@@ -330,7 +330,7 @@ Resends one record that is wrong in the claims system, or removes a person who i
 
 ### switchClaims
 
-Turns the stand-in for the claims system off and on. This is available only in the demo.
+Turns the simulated claims system off and on. This is available only in the demo.
 
 | | |
 |---|---|

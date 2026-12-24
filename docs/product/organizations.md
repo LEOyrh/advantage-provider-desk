@@ -10,7 +10,7 @@ To try it, open the demo, go to the network page, open **Cottonwood Bend Medical
 |---|---|---|
 | A doctor or nurse practitioner | The person, with a license for each place they work | Samuel Arden |
 | A hospital, home health agency or other facility | The organization: license, Medicare agreement, accreditation, insurance, owners. The people in the next table are reviewed in addition | Persimmon Creek Hospital |
-| A medical group | Each of its doctors and nurse practitioners. [Not the group](../decisions.md#19-doctors-in-a-medical-group-are-reviewed-individually) | Cottonwood Bend Medical Group |
+| A medical group | Each of its doctors and nurse practitioners, [but not the group](../decisions.md#19-doctors-in-a-medical-group-are-reviewed-individually) | Cottonwood Bend Medical Group |
 
 A hospital, a home health agency or a group [applies on this site](applying.md#what-it-asks-a-hospital-or-another-organization), like a doctor does.
 
@@ -55,7 +55,7 @@ flowchart TD
 
 **The whole roster is accepted or rejected.** A number with a typing mistake would remove the right person from the roster and add a stranger. For this reason, one row that cannot be read stops the whole roster. The page shows which row it is and what is wrong with it.
 
-**Full roster or changes only.** You choose which one it is. A missing name means that someone left only when you send a full roster.
+**Full roster or changes only.** You choose which of the two you are sending. A missing name is treated as someone who left only when you send a full roster.
 
 **A short list of accepted titles.** Someone who is supervised needs a title such as RN, LPN or PA. A physician can be written in a dozen ways, such as "M.D.", "Surgeon" or "Dr." before the name, so looking for physicians alone is not enough. The app stops at every title it does not recognize, and so does the database.
 
@@ -67,25 +67,25 @@ flowchart TD
 - A physician on an earlier roster is supervised staff on this one.
 - The plan declined this person before.
 - More than half of the entries would end.
-- The roster has a column that the app does not read. It may say that someone has left.
+- The roster has a column that the app does not read, which may say that someone has left.
 
 **Changes during approval.** If the current roster or the submitted one changes between the comparison and the approval, the app stops and you compare again.
 
-The app reads rows copied from a spreadsheet, and CSV files, up to 500 rows. The columns can be in any order and have the usual names. "Rusk, Colleen, NP" and "Colleen Rusk" are recognized as the same person. These stop the roster: Social Security numbers, two columns that could be the same one, one number for two names, and a start date more than half a year ahead.
+The app reads rows copied from a spreadsheet, and CSV files, up to 500 rows. The columns can be in any order and have the usual names. "Rusk, Colleen, NP" and "Colleen Rusk" are recognized as the same person. Any of these stops the roster: Social Security numbers, two columns that could be the same one, one number for two names, and a start date more than half a year ahead.
 
 ## Someone on the roster is excluded
 
 A plan can be penalized for a contract with a place that employs a person excluded from federal health programs ([42 CFR 422.752(a)(8)](https://www.ecfr.gov/current/title-42/section-422.752)). Everyone on a roster is therefore looked up, in one of two ways. Every month the plan checks each person who is in the network themselves. Everyone else is checked on behalf of the place that lists them. This includes staff who need no review, people who are applying, and people the plan declined.
 
 1. **Immediate check.** The app checks the list when the new roster is applied, and again when a name on it changes. It does not wait for monthly monitoring.
-2. **Possible match.** A name alone is not proof. A file opens, and someone compares the Social Security number. Until then this person may not see members.
+2. **Possible match.** A name alone is not proof, so a file opens and someone compares the Social Security number. Until then this person may not see members.
 3. **Confirmed match.** The place cannot be approved while the person works there. Both the app and the database enforce this.
 4. **The person leaves.** The group sends a new roster without them. The file goes to the committee, which decides whether the place stays in the network.
 5. **The person returns.** This opens a new file, even if someone resolved the last one. A new number does not avoid the check, because the list is searched by name.
 
-**A doctor with a file of their own** can be found to be excluded there. On the day someone confirms it, every place that lists them also gets a file, and none of these places can be approved. For the place this ends when the doctor leaves. For the doctor it ends when a later review approves them.
+**A doctor with a file of their own** can be found to be excluded there. On the day someone confirms it, every place that lists them also gets a file, and none of these places can be approved. For the place this ends when the doctor leaves, and for the doctor it ends when a later review approves them.
 
-**A match at a place also applies to the doctor.** If the list has a name that matches someone at one place, the match is also on the doctor's own file, and the doctor cannot be approved until someone has compared the numbers. If someone confirms it on the file of one place, it applies to the doctor everywhere. If the doctor is in the network, a file of their own opens immediately, because the committee has to decide about their place too. That file cannot be approved until the list has been checked again on a later day. By then the list must have no match, or someone has to compare the numbers and find that it refers to other people. A nurse has no file of their own. For a nurse the match ends once the list has no match on a later day, under the same name.
+**A match at a place also applies to the doctor.** If the list has a name that matches someone at one place, the match is also on the doctor's own file, and the doctor cannot be approved until someone has compared the numbers. If someone confirms it on the file of one place, it applies to the doctor everywhere. If the doctor is in the network, a file of their own opens immediately, because the committee has to decide about their place too. That file cannot be approved until the list has been checked again on a later day. By then the list must have no match, or someone has to compare the numbers and find that it refers to other people. A nurse has no file of their own, and their match ends once the list has no match on a later day, under the same name.
 
 **A doctor who loses their place in the network** is no longer checked individually. From that day on, they are checked on behalf of the places that list them.
 
@@ -101,7 +101,7 @@ The app stores one entry for each person at each place, with the day it began an
 
 The result from the exclusion list for each person is kept too, including when there was no match.
 
-A signed file keeps the staff as they were that day.
+A signed file keeps the list of staff as it was that day.
 
 ## Not built yet
 

@@ -175,7 +175,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
     case "officer":
       return {
         title: "Who will sign for the organization?",
-        help: <p>This has to be you, and you must be authorized to sign contracts for {a.orgName || "the organization"}. You will sign with this name at the end.</p>,
+        help: <p>This has to be you, because you will sign with this name at the end. You also have to be authorized to sign contracts for {a.orgName || "the organization"}.</p>,
         body: (
           <StepForm
             action={saveAnswers}
@@ -240,7 +240,7 @@ function OnTheList({ step, answers, today }: { step: ListStep; answers: Answers;
           ? {
               name: "gapNote",
               label: `What did you do ${gapText(gaps)}?`,
-              hint: `Gaps are common. We are required to ask about any gap longer than ${PLAN.longestUnexplainedGapMonths} months. If you had a job during this time, add it above.`,
+              hint: `Gaps are common, but we are required to ask about any gap longer than ${PLAN.longestUnexplainedGapMonths} months. If you had a job during this time, add it above.`,
               value: answers.gapNote,
               kind: "note",
             }

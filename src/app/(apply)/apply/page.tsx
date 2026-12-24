@@ -124,7 +124,7 @@ export default async function Apply() {
           )}
           <div className="mt-8 bg-marker p-4">
             <p>
-              <strong>This is a prototype, not a real plan.</strong> Nothing you submit is used for credentialing. Please do not enter private information. You can also fill in the form with a sample doctor or hospital.{done > 0 && " That replaces your answers."}
+              <strong>This is a prototype, not a real plan,</strong> so nothing you submit is used for credentialing. Please do not enter private information. You can also fill in the form with a sample doctor or hospital.{done > 0 && " That replaces your answers."}
             </p>
             {account ? (
               <form action={fillIn} className="mt-3 flex flex-wrap gap-3">

@@ -44,8 +44,8 @@ The code has no way to bypass the sign-in. A bypass for demonstrations would nee
 |---|---|---|
 | Password length | 15 to 128 characters, any characters | [NIST](https://pages.nist.gov/800-63-4/sp800-63b.html) asks for 15 when a password is the only step, and advises against rules about symbols |
 | Leaked passwords | Refused | Looked up at [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords). It receives the first five characters of a hash, never the password |
-| Wrong guesses at one account | 10 in any 15 minutes | Enough for a person, too few for a program |
-| Tries from one address | 50 in any 15 minutes | An office shares an address |
+| Wrong guesses at one account | 10 in any 15 minutes | This is enough for a person, but too few for a program that guesses passwords |
+| Tries from one address | 50 in any 15 minutes | People in the same office can share an address |
 | Wrong guesses in a row | 100, then the password has to be reset | NIST's limit |
 | Passwords entered to sign something | 20 a day for each account | Each one creates a log entry that cannot be deleted, so the number has to be limited |
 | Emails to one person | 3 of a kind in an hour | Prevents someone from using the site to fill an inbox |
@@ -82,10 +82,10 @@ The code in a link comes after a `#`. A browser does not send that part to the s
 |---|---|---|
 | `account` | Name and email | Until deleted, or 7 days if never confirmed. An account for looking around is deleted after 24 hours |
 | `credential` | A slow hash of the password (scrypt) | As long as the account |
-| `account_session` | One row for each place someone is signed in. No address, no browser | Stops working after 30 minutes idle or 24 hours. The row is deleted when the next person signs in |
+| `account_session` | One row for each place someone is signed in, without the address or the browser | Stops working after 30 minutes idle or 24 hours. The row is deleted when the next person signs in |
 | `one_time_code` | Links for a new password, with the code stored as a hash | Works for 60 minutes. The row is deleted when used, or when the next person signs in after that |
 | `account_event` | What happened and when, with marks in place of the email and address | Not decided yet |
-| `outbox` | Which of three emails you were sent, and when. No address, no text | Until the account is deleted |
+| `outbox` | Which of three emails you were sent, and when, without the address or the text | Until the account is deleted |
 | `application_draft` | Your answers so far, and what the NPI registry returned | Until you sign, or the account is deleted |
 | `signed_application` | What you signed, each time, and the files in your workspace | Until the account is deleted. A real plan has to keep it |
 | `invitation_progress` | If the plan invited you: which part you are at, and the day you moved on | Until the account is deleted. The record that you were invited stays |

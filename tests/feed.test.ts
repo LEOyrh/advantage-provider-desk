@@ -420,7 +420,7 @@ describe("comparing with claims", () => {
   it("does not miss a line for someone who is out", () => expect(differences(new Map([[keyOf(entry), { ...entry, status: "out" }]]), [], free)).toEqual([]));
   it("says in words what claims does with a bill", () => {
     expect((["in_network", "on_hold", "do_not_pay", "out"] as const).map((status) => inWords({ status, since: "2025-03-20" }))).toEqual([
-      "Pays for care from Mar 20, 2025 on", "Holds bills for care from Mar 20, 2025 on", "Pays nothing for care from Mar 20, 2025 on", "Out of network from Mar 20, 2025 on",
+      "Pays for care from Mar 20, 2025 on", "Holds bills for care from Mar 20, 2025 on", "Does not pay for care from Mar 20, 2025 on", "Out of network from Mar 20, 2025 on",
     ]);
   });
 });

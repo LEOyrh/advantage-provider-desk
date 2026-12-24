@@ -2,7 +2,7 @@
 
 You may look at this work and try it. You may not reuse it.
 
-This page is a summary. The [license itself](../../LICENSE) is what counts.
+This page is a summary, and the [license itself](../../LICENSE) is what counts.
 
 | You may | You may not, without written permission |
 |---|---|
@@ -18,18 +18,18 @@ It covers everything: browser code, server code, database, tests, visual design,
 
 - The `LICENSE` file, and `UNLICENSED` in `package.json`
 - One line at the top of every source file, with a test that fails if one is missing
-- The foot of every page on this site
+- The footer of every page on this site
 
 ## Other people's work
 
 The packages this project uses keep their own licenses. Most are MIT. The database driver is in the public domain (Unlicense), and the database that runs inside tests is Apache 2.0. The fonts, Atkinson Hyperlegible Next and Mrs Saint Delafield, are under the SIL Open Font License.
 
-Laws and regulations are public. Nobody owns the rules this prototype follows, including me.
+Laws and regulations are public, so nobody owns the rules this prototype follows, including me.
 
 ## What a license cannot do
 
-It does not stop someone from reading. GitHub's [terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users) let any GitHub user view and fork a public repository inside GitHub. Copyright protects this code, this text and these screens. It does not protect the idea of a file with three marks.
+A license does not stop someone from reading. GitHub's [terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users) let any GitHub user view and fork a public repository inside GitHub. Copyright protects this code, this text and these screens, but it does not protect the idea of a file with three marks.
 
 ## Asking
 
-Want to use something here? [Open an issue](https://github.com/LEOyrh/advantage-provider-desk/issues).
+If you want to use something here, [open an issue](https://github.com/LEOyrh/advantage-provider-desk/issues).

@@ -96,7 +96,7 @@ describe("without an account", () => {
   it("shows what to expect, and how to start", async () => {
     const html = await page("");
     expect(html).toContain('href="/sign-up"');
-    expect(html).toContain("This is a prototype, not a real plan.");
+    expect(html).toContain("This is a prototype, not a real plan,");
     expect(html).toContain("Look around without an account");
     expect(html).toContain(`A clinician has ${PERSON_STEPS.length} and an organization has ${ORGANIZATION_STEPS.length}.`);
     expect(html).not.toContain("made-up doctor</button>");

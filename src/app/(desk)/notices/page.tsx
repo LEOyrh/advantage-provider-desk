@@ -33,7 +33,7 @@ export default async function Notices() {
       </section>
       <aside className="lg:pt-2">
         <h2>Email notifications</h2>
-        <p className="mt-2">Emails are sent for signatures, questions, decisions, upcoming deadlines and new monitoring findings. They do not include any details. This is an example of an email to an applicant:</p>
+        <p className="mt-2">The app sends emails about signatures, questions, decisions, upcoming deadlines and new monitoring findings. They do not include any details, because emails can be forwarded. This is an example of an email to an applicant:</p>
         <div className="sheet mt-4 p-4">
           <p className="font-bold">{email.subject}</p>
           {email.text.split("\n\n").map((part) => (

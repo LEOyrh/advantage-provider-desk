@@ -56,7 +56,7 @@ export default async function FeedPage() {
         <section className="sheet p-5">
           <h2>Member directory</h2>
           <p className="mt-2">
-            {records.length} providers at {new Set(last.filter(({ entry }) => entry.listed).map(({ entry }) => entry.place.id)).size} locations. Changes appear immediately. The rule allows{" "}
+            {records.length} providers at {new Set(last.filter(({ entry }) => entry.listed).map(({ entry }) => entry.place.id)).size} locations. Changes appear immediately, and the rule allows{" "}
             {DAYS_TO_PUBLISH} days.
           </p>
           {owned ? (

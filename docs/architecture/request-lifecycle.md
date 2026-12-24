@@ -30,7 +30,7 @@ sequenceDiagram
 | Step | What it prevents |
 |---|---|
 | 1. Check the form | Missing fields, oversized text, and values that are not on the list |
-| 2. Take the user from the session | A browser that claims to be someone else |
+| 2. Take the user from the session | Someone sending a request as another user |
 | 3. Check the role | A coordinator making a decision, or an applicant opening another file |
 | 4. Lock the file | Two people changing it at the same time |
 | 5. Evaluate it again | Acting on information that was current when the page loaded and has since changed |

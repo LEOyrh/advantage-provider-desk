@@ -86,7 +86,7 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <article className="sheet p-6 sm:p-10">
         <p className="mb-6 bg-marker p-4">
-          <strong>This is a prototype, not a real plan.</strong> Nothing you submit is used for credentialing. Please do not enter private information.
+          <strong>This is a prototype, not a real plan,</strong> so nothing you submit is used for credentialing. Please do not enter private information.
         </p>
         <h1 className="text-4xl">You are invited to join our network</h1>
         <p className="mt-5 max-w-[56ch] text-lg">

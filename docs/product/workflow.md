@@ -98,15 +98,15 @@ See [more about hospitals and medical groups](organizations.md).
 | The application is incomplete | Lists what is missing and starts a 10-day clock | Asks the applicant for each document. Every request has a due date |
 | Two records disagree | Raises an issue that quotes both records | Explains it, or leaves it for the committee. The policy lists which issues allow which response |
 | A source does not respond | Records that there was no response, and does not count it as a pass | Tries again. For a license or certificate, two people can verify manually, one after the other. See [the steps](../architecture/failures.md#resolving-a-failed-item) |
-| The people on the file do not know how to interpret something | Keeps the item open, and it cannot be signed | Asks a colleague by name, who has three days to answer |
+| The people working on the file do not know how to interpret something | Keeps the item open, and it cannot be signed | Asks a colleague by name, who has three days to answer |
 | A name is on an exclusion list | Reports a possible match | Compares the Social Security number and records how. The app does not accept the number itself |
 | The evidence changes after a review | Reopens the item | Reviews it again |
-| A check gets too old before the decision | Reopens the item | Checks the source again |
+| A check expires before the decision | Reopens the item | Checks the source again |
 
 ## After approval
 
 - **Immediately after approval,** the provider is in the member directory, and the claims system pays them from that day. See [what each decision changes](../architecture/feed.md#effects-of-each-event).
 - **Every month,** a person presses one button, and the lists and boards are checked again for everyone in the network. The results go through the same rules as a file. The prototype does not start this automatically.
-- A new finding is added to the provider's open file, or opens a new one. A file opened this way goes to the committee, unless a source was only unavailable and now returns a clean result. The provider has no page for such a file, so the app does not send them a question. The coordinator phones or writes, and includes the provider's response in the reason.
+- A new finding is added to the provider's open file, or opens a new one. A file opened this way goes to the committee, unless a source was only unavailable and now returns a clean result. The provider has no page for such a file, so the app does not send them a question. The coordinator calls or writes, and includes the provider's response in the reason.
 - Issues that were already resolved are not raised again. For example, a name that turned out to be someone else stays resolved until the record changes.
 - **Every 36 months**, or every 12 if the signer chose closer monitoring, recredentialing is due. Monthly monitoring opens the file six months before, and the provider signs again. Training and work history are skipped because they do not change. The plan's own quality and complaint record is added. See [how recredentialing works](reviews.md).

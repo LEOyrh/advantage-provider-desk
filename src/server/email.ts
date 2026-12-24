@@ -21,7 +21,7 @@ export const isTrial = ({ email }: { email: string }) => email.endsWith(TRIALS);
 
 const FROM = "Advantage Provider Desk <no-reply@leoyrh.com>";
 const within = `The link works for ${RULES.linkMinutes} minutes.`;
-const PROTOTYPE = "This is a prototype. Please leave out anything private.";
+const PROTOTYPE = "This is a prototype, so please do not enter private information.";
 
 const BUTTONS: Record<string, string> = { confirm: "Confirm your email", reset: "Choose a new password", "sign-in": "Sign in", forgot: "Reset your password" };
 const escaped = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -60,7 +60,7 @@ export function letter(site: string, says: Says): { subject: string; text: strin
   if (says === "password")
     return {
       subject: "Your password was changed",
-      text: `The password for this address on Advantage Provider Desk was changed.\n\nIf it was you, you do not need to do anything.\n\nIf it was not you, someone may be able to read your email. Change the password of your email first. Then take this account back:\n${site}/forgot`,
+      text: `The password for this address on Advantage Provider Desk was changed.\n\nIf it was you, you do not need to do anything.\n\nIf it was not you, someone may be able to read your email. Change your email password first, and then reset the password for this account:\n${site}/forgot`,
     };
   const [subject, first] = says === "asks" ? ["We need something from you", "We need something from you for your application."] : ["There is an update on your application", "There is an update on your application."];
   return { subject, text: `${first}\n\nSign in to see it:\n${site}/sign-in\n\nWe do not include details in emails, because emails can be forwarded.\n\n${PROTOTYPE}` };

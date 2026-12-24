@@ -354,6 +354,6 @@ export const inWords = ({ status, since }: Pick<Entry, "status" | "since">) =>
   ({
     in_network: `Pays for care from ${longDate(since)} on`,
     on_hold: `Holds bills for care from ${longDate(since)} on`,
-    do_not_pay: `Pays nothing for care from ${longDate(since)} on`,
+    do_not_pay: `Does not pay for care from ${longDate(since)} on`,
     out: `Out of network from ${longDate(since)} on`,
   })[status];

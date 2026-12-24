@@ -24,7 +24,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           </nav>
         </div>
         <h1 className="mt-6 text-4xl sm:text-5xl">
-          <span className="block">AI reads the documents.</span> <span className="block">Sources verify the data.</span> <span className="block">People make the decisions.</span>
+          <span className="block">AI reads the documents,</span> <span className="block">sources verify the data,</span> <span className="block">and people make the decisions.</span>
         </h1>
         <p className="mt-5 max-w-[62ch] text-lg text-soft">
           A prototype for credentialing at a small Medicare Advantage plan in Oklahoma. Each item in a provider&rsquo;s file shows its source, the date it was verified and who reviewed it.
@@ -88,11 +88,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <h2 className="mt-16 text-2xl">What is real and what is simulated</h2>
         <div className="mt-4 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-2">
           <p>
-            <strong>Real:</strong> the federal and Oklahoma rules, each with its citation. The AI readings, recorded from {recorded.model} on these documents, including its mistakes. The national registry of providers, when you look someone up. The database rules that limit who can decide and what can change.
+            <strong>Real:</strong> The app applies the actual federal and Oklahoma rules and cites each one. The AI readings were recorded from {recorded.model} on these documents, including its mistakes. When you look someone up, the app searches the national registry of providers. The database enforces the limits on who can decide and what can change.
           </p>
           <p>
-            <strong>Simulated:</strong> every person, clinic and document in the sample files. Their NPI numbers fail the official check digit, so they cannot belong to anyone. The
-            answers from boards and federal lists are simulated.
+            <strong>Simulated:</strong> Every person, clinic and document in the sample files is fictional. Their NPI numbers fail the official check digit, so they cannot belong to anyone. The app also simulates the results from boards and federal lists.
           </p>
         </div>
         <p className="mt-6">

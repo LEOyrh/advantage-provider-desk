@@ -102,7 +102,7 @@ npm run build
 npm run walk
 ```
 
-The other tests check whether the rules are right. This one checks whether a user can complete each process. It opens the built site in Chrome, once at desktop width and once at phone width, and follows six paths:
+The other tests check whether the rules are right, and this one checks whether a user can complete each process. It opens the built site in Chrome, once at desktop width and once at phone width, and follows six paths:
 
 - every page, for staff and for visitors
 - a doctor who applies, sends one document with a mistake and good copies of the rest, and then the plan, which checks every source

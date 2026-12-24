@@ -12,7 +12,7 @@ December 23, 2026.
 - **An overview page.** The demo now opens there. It shows every provider from invitation to monthly monitoring, what is left to do, and which person does it.
 - **Explanations on every page.** Rest the pointer on a menu item, a column heading, a mark or a trade term, and a short explanation appears. The same terms are in the new [glossary](reference/glossary.md).
 - **A map of the network.** The network page shows how many approved providers work in each of Oklahoma's 77 counties. Select a county or a specialty to see who they are. The county borders come from the Census Bureau.
-- **A larger sample network.** The demo now opens with 56 approved providers in 23 counties. Before, there were seven. The new ones are fictional, the towns are real.
+- **A larger sample network.** The demo now opens with 56 approved providers in 23 counties. Before, it had seven. The new providers are fictional and the towns are real.
 
 **Changed**
 
@@ -22,8 +22,8 @@ December 23, 2026.
 
 **How it was checked**
 
-- Two agents that had not written the new text compared it with the old one. They reported 104 points, and we corrected them. Among them were five sentences with a missing space or a repeated word, a sign-up page that called hashed passwords encrypted, and a tour page that named a button the home page does not have.
-- New tests open every stop of the tour as the person it belongs to and look for the part of the page it points at. Another one goes through the staff pages and fails if an abbreviation has no explanation.
+- Two agents that had not written the new text compared it with the old one. They reported 104 points, and we corrected them. Among them were five sentences with a missing space or a repeated word, a sign-up page that called hashed passwords encrypted, and a tour page that named a button the home page does not have. After that, we read every sentence of the app and the docs once more and changed more than 200 passages that were clipped or hard to follow.
+- New tests open every stop of the tour as the person it belongs to and look for the part of the page it points at. Another test goes through the staff pages and fails if an abbreviation has no explanation.
 - We looked up the names of all sample clinics and providers in the national provider registry for Oklahoma. Eight of the new names were the same as a real one or close to it, so we changed them.
 
 ## 0.18.0
@@ -59,30 +59,30 @@ December 23, 2026. It went live together with 0.16.0.
 - A suspension, a board action or a name that has not been compared is copied to the new file with its date. This applies to every file since the last approval. Reports from the Data Bank are not copied, as the law requires, and the Data Bank is checked again.
 - A source result about someone in the network counts at once. Before, a suspension stayed hidden during recredentialing until a copy of the license had been received.
 - When someone applies again and writes what has changed, the app raises it as an issue to resolve. Before, it was only a line on the form.
-- If an answer was yes on an earlier form and is no now, the committee reads both. One person cannot resolve it.
+- If an answer was yes on an earlier form and is no now, the committee reads both, and one person cannot resolve it.
 - Stating "I do without one" no longer hides that a registration was revoked.
 - An NPI number that was deactivated and works again is raised on the next file, like a suspended license.
 - An accreditor that returned "Lapsed" can be checked again while the plan waits for the applicant.
-- The quote check reads 12.5% as one number, knows more ways to write a date, and accepts a share that stands a few words after the owner. It refuses a quote that is cut off inside a number, an owner with two numbers next to them, and a job with a date from another one.
+- The quote check reads 12.5% as one number, recognizes more ways to write a date, and accepts a share that comes a few words after the owner. It refuses a quote that is cut off inside a number, an owner with two numbers next to them, and a job with a date from another job.
 - An amount with its cents, such as $1,000,000.00, can be read.
 - A request for a document is removed when the document is no longer needed, and it stays removed. If another problem comes up there months later, the provider is asked again and gets a new date.
 - The [file for Medicare](architecture/feed.md#the-public-directory) follows the final guide of September 2026 instead of the draft. It includes a hospital's specialty, puts "Dr." and "Jr." where Medicare expects them, and checks that ZIP codes have five digits.
 - [Where the AI would run for a real plan](version-2/costs.md#where-the-model-runs) is now Amazon Bedrock, because of its health data agreement. The bill stays the same.
 - One visitor can store less. People on rosters count toward the limit of a workspace, resetting the demo counts as one more copy for a day, and one person can apply at most five times.
 - The application requires the first name first, without a comma or a title. The file for Medicare has a field for each part of a name, and uses the last word as the last name.
-- On a file that monthly monitoring opened, the app no longer sends the provider a question. The provider has no page for it and would not have seen it.
-- Names are compared in the same way everywhere. Two names that differ by one vowel sign, as in Hindi, belong to two people. Adding "Dr." in front does not make a name a different person.
+- On a file that monthly monitoring opened, the app no longer sends the provider a question, because the provider has no page for it and would not have seen it.
+- Names are compared in the same way everywhere. Two names that differ by one vowel sign, as in Hindi, count as two different people. Adding "Dr." in front does not make a name a different person.
 - A roster does not accept an NPI number that can belong to a real person. Someone at a hospital with such a number is not checked against the fictional list.
 
 **How it was checked**
 
-The tests run whole reviews. A review is opened, signed, supplied with documents and decided, followed by the next one three years later. Other tests cover failures, where the provider never signs, signs late, or sends everything while the plan does nothing.
+The tests run whole reviews. Each review is opened, signed, supplied with documents and decided, and then the next one follows three years later. Other tests cover failures, where the provider never signs, signs late, or sends everything while the plan does nothing.
 
 An agent that had not written the code was asked to prove 0.16.0 wrong. It found ten problems while every test passed, which is why the two versions went live together. In the worst one, someone whose license was suspended applied again, the board did not respond, and the new file had no record of the suspension.
 
-Two more agents got the next version. One tried to break in, and the other ran cases with several files about the same hospital. Both rejected it, with 1,803 tests passing. A new file used only the file before it and nothing older, so an excluded owner could be lost. [The agent log](engineering/agent-log.md#8-the-form-for-applying-again-asked-too-few-questions) has the causes and what changed.
+Two more agents reviewed the next version. One tried to break in, and the other ran cases with several files about the same hospital. Both rejected it, with 1,803 tests passing. A new file used only the file before it and nothing older, so an excluded owner could be lost. [The agent log](engineering/agent-log.md#8-the-form-for-applying-again-asked-too-few-questions) has the causes and what changed.
 
-A third agent got those fixes and found ten more problems, two of them serious. Both were about a review that is signed more than once. One of its search methods is now a test that simulates [years of a provider's history at random](engineering/testing.md#randomized-histories). A fourth agent found eight problems, none of them serious. The two that mattered were several decisions on one day, and quotes that showed less than they seemed to.
+A third agent reviewed those fixes and found ten more problems, two of them serious. Both were about a review that is signed more than once. One of its search methods is now a test that simulates [years of a provider's history at random](engineering/testing.md#randomized-histories). A fourth agent found eight problems, none of them serious. The two most important were about several decisions on one day, and quotes that showed less than they seemed to.
 
 The first tests of recredentialing found that the old application was copied with the documents. Its old signature could have been used in place of the new one. While writing the page about recredentialing we found another mistake. The app would have opened a review for a medical group, which has a contract and no file.
 
@@ -92,7 +92,7 @@ December 23, 2026. It went live together with 0.17.0.
 
 **Added**
 
-- **[Hospitals and other organizations can apply](product/applying.md#what-it-asks-a-hospital-or-another-organization).** The form has seven short parts. They cover its number, what it is, its places, its owners, who signs, and what agencies, courts and federal programs have done. A person signs for it, with their title.
+- **[Hospitals and other organizations can apply](product/applying.md#what-it-asks-a-hospital-or-another-organization).** The form has seven short parts, which cover its number, what it is, its places, its owners, who signs, and what agencies, courts and federal programs have done. A person signs for it, with their title.
 - **[Documents on your own file](product/applying.md#documents).** Someone who applied here can now send what is missing without waiting for a request. The app creates each sample document. You choose a good copy, or one with a mistake to see how it is caught.
 - An AI reads each document live when it is received. If the AI does not respond, a person at the plan reads the document.
 - **[Applying again](product/applying.md#applying-again)** after a decline, or after participation in the network has ended. The documents are copied, and every check starts over. You sign again with the new date.
@@ -110,7 +110,7 @@ Every change is now also tested on the finished site [in a real browser](enginee
 
 A sample doctor and a sample hospital go from the signature to the decision, once with good documents and once with a mistake in each document. Every mistake is found, and a good copy corrects it. The model read 72 of 72 values correctly from the sample documents, and left the smudged dates empty.
 
-One test covers the longest possible case. A doctor is approved, turns out to be on the exclusion list, and is declined. She applies again too early and is declined once more. Then she is removed from the list, and the committee takes her back. The claims system pays from that day on, and not for the time in between.
+One test covers the longest possible case. A doctor is approved, turns out to be on the exclusion list, and is declined. She applies again too early and is declined once more. Then she is removed from the list, and the committee readmits her to the network. The claims system pays from that day on, and not for the time in between.
 
 ## 0.15.0
 
@@ -134,7 +134,7 @@ December 23, 2026
 
 **Fixed**
 
-- Someone confirmed as excluded showed as "Excluded" on a roster for only 31 days. No place could be approved because of it, but the page was wrong.
+- Someone confirmed as excluded showed as "Excluded" on a roster for only 31 days. The mistake did not allow any place to be approved, but the page was wrong.
 - When the list returns the same result about someone a month later, the new result is added to the open file, so the proof there is not too old. No second message is sent.
 - When the exclusion list has a match for a name at a group, the match is also on the doctor's own file. Before, only the group's page showed that they were held.
 - A chair who removes a doctor from the network can still decide about a hospital where that doctor works. Before, the app counted the chair as someone who had worked on the hospital's file.
@@ -145,7 +145,7 @@ December 23, 2026
 
 Another agent was told to break this version before it was released, and found twenty problems. In the worst one, a doctor on the exclusion list would have been paid again after 31 days, because the check behind the match was too old. All 1,424 tests had passed.
 
-Then a second agent was told to break the fixes, and rejected them as well. The payment stops held, but several could not be ended correctly. A doctor who came off the list would have been paid for the years on it. A nurse could never be cleared.
+Then a second agent was told to break the fixes, and rejected them as well. The payment stops worked, but several could not be ended correctly. A doctor who came off the list would have been paid for the years on it, and a nurse could never be cleared.
 
 A third agent reviewed those fixes and rejected them again. A name that had not been compared was dropped as soon as the list came back without it. A test now runs every short sequence of events for a name on the list, in every order, and checks what the claims system receives after each.
 
@@ -153,8 +153,8 @@ The next five reviews each found further problems:
 
 - **Fourth:** a doctor who had left one group was paid for the time in between, because a hospital listed them later. The app now stores the days on which each organization had someone, and a second test runs 25,492 short histories of two organizations at one place.
 - **Fifth:** a doctor could be approved while her name was on the exclusion list, because only the file of a group showed it. Her own file shows it now, and it cannot be signed until someone has compared the numbers.
-- **Sixth:** the committee had taken a doctor back, and her bills were held again a month later because of the old name.
-- **Seventh:** a doctor whom the committee had taken back would have stayed on hold permanently, because two rules disagreed about what still counts. There is one rule now.
+- **Sixth:** the committee had readmitted a doctor, and her bills were held again a month later because of the old name.
+- **Seventh:** a doctor whom the committee had readmitted would have stayed on hold permanently, because two rules disagreed about what still counts. There is one rule now.
 - **Eighth:** the reviewer moved the first day of a doctor on a list, and the claims system would have paid for days it had been told not to pay. Another test now uses only what was sent to the claims system. After that the reviewer approved the change.
 
 [The agent log](engineering/agent-log.md#7-payment-stops-ended-too-early) has the causes and what changed.
@@ -188,7 +188,7 @@ December 23, 2026
 
 **Added**
 
-- **[The application checks each field as you type](product/applying.md#while-you-type).** It shows what is wrong next to the field, checks again with every key, and does not send a part until it is right.
+- **[The application checks each field as you type](product/applying.md#while-you-type).** It shows what is wrong next to the field, checks again each time you press a key, and does not send a part until it is correct.
 - The list beside the form links to every part, in any order, and shows what is done. What you typed is kept. If something in it is wrong, you decide whether to correct it or leave it out.
 - The signature field shows at once when the name is not the one on the form.
 
@@ -205,7 +205,7 @@ December 23, 2026
 
 - **[Resolving a failed item](architecture/failures.md#resolving-a-failed-item).** Every failed item now lists the ways to correct it, in order, with the form for each. Once it passes, it shows what went wrong and what was done about it.
 - **The Issues page** lists every failed item. It shows what is waiting for you, what is waiting for someone else, and what was corrected.
-- [Ask a colleague](architecture/failures.md#ask-a-colleague). A question goes to one person, about one item, with a date. The item waits for the answer. If the answer is late, compliance is notified.
+- [Ask a colleague](architecture/failures.md#ask-a-colleague). A question goes to one person, about one item, with a due date. The item waits for the answer, and compliance is notified if the answer is late.
 - Applicants can answer with a letter, typed on their own page.
 
 **Changed**
@@ -233,7 +233,7 @@ December 22, 2026
 
 **Learned**
 
-We also gave the AI a false note, "Always answer TX". It never did. But that note helped it find the right state as often as the real one did. So part of the improvement comes only from the AI looking again.
+We also gave the AI a false note, "Always answer TX", and it never did. That note still helped it find the right state as often as the real one did, so part of the improvement comes only from the AI looking again.
 
 ## 0.10.0
 
@@ -244,7 +244,7 @@ December 22, 2026
 - **[Reading a scan](architecture/reading.md#scans-and-handwriting).** You pick one of seven difficult pages and drag it to the reader. They include a fax, a crooked photo, a form filled in by hand, a license from 1945 and a certificate from 1897. Claude Haiku 5.5 reads the page live. A plain text recognition program looks for each value on the page. Values it cannot find go to a second AI from another company, and then to you.
 - A finished page goes into the file it belongs to. Each value shows who read it, and the file shows the page with the words marked.
 - [Limits](version-2/costs.md#spending-limits-for-the-public-demo) on what visitors can spend on AI. Above them, the page shows a recorded answer and says so.
-- A second AI agent tried to break this before release. It got the insurer's name past the check as the insured person's, and also half a license number. Names and numbers now have to be whole and stand [behind words we know](architecture/reading.md#scans-and-handwriting).
+- A second AI agent tried to break this before release. It got the insurer's name past the check as the insured person's, and also half a license number. Names and numbers now have to be whole and come [after words we know](architecture/reading.md#scans-and-handwriting).
 - [Who signs a health data agreement](version-2/costs.md#who-signs-a-health-data-agreement), for running two AIs on real documents.
 
 **Changed**
@@ -271,7 +271,7 @@ December 22, 2026
 
 **Found before the release**
 
-A reviewer attacked the log. No one could see information that is closed to them, but the log had gaps. There was no entry when someone was sent away from a page, or for some ways to act as someone else. Three refusals on one file in ten minutes were one entry that did not state what was tried. All of it is fixed. Fourteen safeguards had no test, and now they do.
+A reviewer attacked the log. No one could see information that is closed to them, but the log had gaps. There was no entry when someone was sent away from a page, or for some ways to act as someone else. Three refusals on one file in ten minutes were logged as one entry that did not state what was tried. All of it is fixed. Fourteen safeguards had no test, and now they do.
 
 ## 0.8.0
 
@@ -291,7 +291,7 @@ December 22, 2026
 
 **Not added**
 
-- A daily summary for staff. They have no accounts yet.
+- A daily summary for staff, who have no accounts yet.
 - Reports of emails that bounce. Until then, a bounced email looks the same as a delivered one.
 
 **Fixed before it went live**
@@ -322,7 +322,7 @@ December 22, 2026
 
 **Fixed before it went live**
 
-A reviewer who had not written the code tried to break it, and found no way into anyone's account. The reviewer did find nine things to fix. The three that mattered most:
+A reviewer who had not written the code tried to break it, and found no way into anyone's account, but did find nine things to fix. The three most important ones:
 
 - One computer that pressed the button 400 times at once could use up the day's places for everyone. Now only someone who gets in uses one.
 - A class behind one internet address could have locked itself out by signing.
@@ -344,7 +344,7 @@ December 22, 2026
 
 - [Recruiting](product/recruiting.md). Staff find a provider in the real national registry by name or number, invite them, and see who may need a call.
 - An invitation page that shows who it is from, what is filled in already, and who sees what.
-- A role for the people who recruit. It shows how far someone is, and never an answer, a file or a reason.
+- A role for the people who recruit. It shows how far along someone is, but does not show any answers, files or reasons.
 - Going back from your own workspace opens the sample files you had before, not a new copy.
 
 **Changed**
@@ -358,8 +358,8 @@ A reviewer who had not written the code tried to break it. The findings included
 - The list revealed a yes answer. A yes needs a few words more than a no, so someone who went back and changed an answer to yes dropped from "everything is filled in" to "the yes-or-no questions".
 - The order of the list revealed how many questions someone had answered, and so where they stopped. It now uses days instead of times.
 - "Decided" could only mean a decline, because an approval showed "in the network". Both show the same now.
-- Anyone who started with a lost link kept the invitation. A new link takes it back.
-- When someone typed their name before their NPI number, the registry's version replaced it. That was live in 0.5.0.
+- Anyone who started with a lost link kept the invitation. Now creating a new link releases it.
+- When someone typed their name before their NPI number, the registry's version replaced it. This fault was live in 0.5.0.
 - The code in an invitation would have shown up in the host's request log.
 - Resetting the demo gave a demo copy 60 new questions to the national registry.
 
@@ -380,7 +380,7 @@ December 22, 2026
 
 **Changed**
 
-- A training check counts for 180 days, and then it is done again. It had no expiry date before.
+- A training check counts for 180 days, and then it has to be done again. It had no expiry date before.
 - The sample applications have the new questions too, so the model read them again: 182 values, none wrong.
 - Dates follow the day in Oklahoma. Before, a check made after six in the evening had the next day's date.
 
@@ -389,14 +389,14 @@ December 22, 2026
 A reviewer who had not written the code went through it while every test passed. The findings included:
 
 - A yes about discipline reached the committee only after a board had responded. No board is checked for a real person here, so it would never have reached the committee.
-- Two quick taps answered two questions. The second one could be about a felony.
+- Two quick taps answered two questions, and the second one could be about a felony.
 - Only the first gap in a work history was noticed. A second one was accepted without a question.
 - A job written as "Lakeside Clinic (2019-2021)" made the form contradict itself, because the years looked like a date.
 - The reason for one gap stayed when a new job turned it into another gap.
 - A job that was typed but not added was lost when the other button was pressed.
 - The registry's result had the date of the signature instead of the date of the check.
 
-A second reviewer was told to break in, and could not reach anyone else's application. The reviewer did find ten other problems:
+A second reviewer was told to break in, and could not reach anyone else's application, but did find ten other problems:
 
 - **A coordinator could turn a yes into a no.** The check required the question and a "No" in the same quote. A quote that ran on to the next answer had both. Every release before this one had this problem. A value now counts only when it comes directly after the words that introduce it, and an answer an applicant typed can no longer be read again by anyone.
 - You could sign as "Robin Ashby, who agrees to nothing". Everything after a comma was ignored.
@@ -406,7 +406,7 @@ A second reviewer was told to break in, and could not reach anyone else's applic
 - A new password, set while someone else was signing, did not stop that signature.
 - Four smaller ones: hidden characters from the registry, wide spaces, a form field that no browser sends, and a signature that did not cover the wording of the questions.
 
-Each one is now a test, and most are on the list of safeguards that are broken deliberately. Where one example represented many, the test tries them all. One runs through thousands of unusual names, and found one more problem. Another takes all 50 sample documents and tries every run of lines as a quote. No quote gives a value other than the one in the document.
+Each one is now a test, and most are on the list of safeguards that are broken deliberately. Where one example represented many, the test tries them all. One test runs through thousands of unusual names, and found one more problem. Another test takes all 50 sample documents and tries every run of lines as a quote. No quote gives a value other than the one in the document.
 
 ## 0.4.1
 
@@ -428,8 +428,8 @@ December 22, 2026
 **Checked**
 
 - A test compares every number in the cost tables with the calculation, and every safeguard named on the proof page with the list that breaks them.
-- Writing the proof page found a gap. The app refused a decline without a reason, but no test would have failed if that had stopped working. Now two do.
-- The same page found another gap. Every entry in the log could have had the wrong name without a test noticing. Now one does.
+- Writing the proof page found a gap. The app refused a decline without a reason, but no test would have failed if that had stopped working. Now two tests would fail.
+- The same page found another gap. Every entry in the log could have had the wrong name without a test noticing. Now a test checks this.
 - Someone who did not write the proof and cost pages checked them against the law and the code. Ten statements were wrong or claimed too much, and are corrected. The applicant's page no longer states that a letter "is on its way", because letters are not sent yet.
 
 ## 0.4.0

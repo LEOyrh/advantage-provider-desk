@@ -6,14 +6,14 @@ This page lists the next steps in order. Each step comes after the ones it depen
 
 | Step | What it adds | Why in this place |
 |---|---|---|
-| 1. Accounts | Sign up and sign in are [done](architecture/accounts.md). Next: invitations for staff, and a second step | Everything after it needs to know who the user is |
+| 1. Accounts | Sign up and sign in are [done](architecture/accounts.md). Next: invitations for staff, and a second step at sign-in | Every later step needs to know who the user is |
 | 2. Guided application | [Done](product/applying.md) for doctors, nurse practitioners and organizations: one question at a time, NPI registry, signing, documents, and applying again. Next: changing an answer while the file is open | It creates the files that the rest of the system works on |
 | 3. Recruiting | [Done](product/recruiting.md): staff look a provider up, invite them, and see who is stuck. Next: checking the exclusion list first, and reminders | An invitation needs an application to open |
-| Rosters | [Done](product/organizations.md): who works at a hospital or medical group, and what a new list changes. Next: groups that send it on their own account | It was not in the first plan. Without it, the plan does not know about a group's new doctor until a claim is submitted |
+| Rosters | [Done](product/organizations.md): who works at a hospital or medical group, and what a new list changes. Next: groups that send it on their own account | This was not on the first version of this roadmap. Without it, the plan does not know about a group's new doctor until a claim is submitted |
 | Recredentialing | [Done](product/reviews.md): monthly monitoring opens the reviews, the provider signs again, and the committee can end one that was not finished. Next: letters | It needs monthly monitoring, and documents that can be copied from the last file |
 | Directory and claims | [Done](architecture/feed.md): both are updated when a change is saved, and the directory is in Medicare's format. Next: the plan's own claims system | It needs decisions, rosters and monthly monitoring, because each of them changes who may be paid |
-| 4. Live reading and uploads | Reading scans live, with two AIs and spending limits, is [done](architecture/reading.md#scans-and-handwriting) for seven sample pages, and so is [learning from corrections](architecture/learning.md). Next: uploads | Uploads need an account to limit and an application to attach to |
-| 5. Notifications | [Done](architecture/notifications.md): a list of notices for everyone and email for applicants. Next: a daily summary for staff, and emails that bounce | The earlier steps create the events that people need to be notified about |
+| 4. Live reading and uploads | Reading scans live, with two AI models and spending limits, is [done](architecture/reading.md#scans-and-handwriting) for seven sample pages, and so is [learning from corrections](architecture/learning.md). Next: uploads | Uploads need an account to limit and an application to attach to |
+| 5. Notifications | [Done](architecture/notifications.md): a list of notices for everyone and email for applicants. Next: a daily summary for staff, and handling emails that bounce | The earlier steps create the events that people need to be notified about |
 | 6. Admin log and alerts | The access log is [done](architecture/security.md#the-log). Alerts are [a mock-up](version-2/design.md#logging-and-alerts) in the demo. Next: monitoring that raises real alerts | The earlier steps create the activity to monitor |
 | 7. Background source checks | A slow board would no longer delay a page | It ends with a notification, so notifications came first |
 

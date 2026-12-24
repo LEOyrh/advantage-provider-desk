@@ -57,7 +57,7 @@ Fields that were not requested are dropped before these checks run.
 
 **Some layouts are refused even when the value is correct.** Examples are "Delia Farrow, 25% Victor Stroud, 35%" on one line, a job whose dates are on the next line, and "Victor Stroud, 35%, since 2019", which has two numbers next to a name. The check cannot tell which number belongs to which person, so the plan asks for a clearer copy.
 
-**The check compares words and does not understand their meaning.** It accepts "Victor Stroud, 100 shares" as 100%, and "Victor Stroud sold 35%" as an owner of 35%. It notices a "not" earlier in the same sentence, even if that "not" refers to something else. It notices a "not" on the line above if the next line begins with a small letter or with the value itself. It does not notice other forms of negation. A person sees the quote next to the value before they sign the item.
+**The check compares words and does not understand their meaning.** It accepts "Victor Stroud, 100 shares" as 100%, and "Victor Stroud sold 35%" as an owner of 35%. It notices a "not" earlier in the same sentence, even if that "not" refers to something else. It also notices one on the line above if the next line begins with a small letter or with the value itself. It does not notice other forms of negation. A person sees the quote next to the value before they sign the item.
 
 **Part of a number can be accepted.** The check accepts "12345" from "12345/678", and "DEMO-00300" from "OK-DEMO-00300", because a slash or a hyphen can also separate two different things. For a license, a registration or an agreement, the source has the whole number, and a mismatch becomes an issue on the file.
 
@@ -80,7 +80,7 @@ If the coordinator cannot read the document either, they ask the applicant for a
 
 ## Recorded results for the sample files
 
-The files in the work queue use recorded answers for 56 sample documents ([recorded.json](../../src/extraction/recorded.json)). It is the model's real output, saved without changes. The checks run on it live, each time a workspace is created.
+The files in the work queue use recorded answers for 56 sample documents ([recorded.json](../../src/extraction/recorded.json)). These are the model's real output, saved without changes, and the checks run on them live each time a workspace is created.
 
 An application filled in on this site does not need AI reading. Each typed answer is stored with the line of the form that shows it.
 
@@ -135,7 +135,7 @@ Both models read seven pages with 26 values once each on December 22, 2026. The 
 
 The last row shows why a person reviews the value even when both models agree. The copy is a real license from 1945 that we blurred. Two models from two companies read "Joan" as "Jean" and 23041 as 23691. If agreement had counted as verification, a wrong license number would have been added to the file.
 
-Seven pages are too few for a study. Before real use, this needs a test with a few hundred of the plan's own documents.
+Seven pages are too few for a study, so before real use this needs a test with a few hundred of the plan's own documents.
 
 ### Notes for the AI
 

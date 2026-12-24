@@ -69,7 +69,7 @@ sequenceDiagram
 
 **Each row has one sender at a time.** Reserving a row moves its next try five minutes ahead. If the site stops during sending, the reservation expires and another sender takes over.
 
-**A repeated try does not send a second email.** The key consists of the row's id and a mark of the email's wording. [Resend drops a copy with the same key for 24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys). If a new version of the site changes the wording, the key changes too. A second copy can then be delivered, but no email is lost.
+**A repeated try does not send a second email.** The key consists of the row's id and a hash of the email's wording. [Resend drops a copy with the same key for 24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys). If a new version of the site changes the wording, the key changes too. A second copy can then be delivered, but no email is lost.
 
 **Sending stops after 20 hours.** The wait doubles after each try, up to four hours. After 20 hours the key is close to expiring at the email service, so the sender stops and the coordinator is asked to call. The same happens when the daily limits have held an email back for two days.
 
@@ -110,6 +110,6 @@ The outbox stores no address and no text. It stores whose account the email is f
 - **A response that takes over ten seconds counts as a failure**, although that email may have been delivered. It then does not count toward a daily limit.
 - **A bounced email is recorded as delivered.** The service accepts it first and finds out later. It can report bounces, but the app does not receive those reports yet.
 - **There is no daily summary.** Staff would want one email a day instead of twenty. This depends on staff accounts.
-- **People cannot choose which notices they get.** It should not be possible to switch off a decision or a legal deadline. The others could be optional.
+- **People cannot choose which notices they get.** It should not be possible to switch off notices about a decision or a legal deadline, but the others could be optional.
 - **The emails come from an address that is not monitored.** A real plan would include a phone number and a contact person.
-- **There are no text messages.** They cost money per message and need consent first.
+- **There are no text messages.** Each message costs money, and the person has to give consent first.

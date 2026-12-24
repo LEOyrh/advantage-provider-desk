@@ -54,7 +54,7 @@ The parts above the database add evidence, and the parts below it read evidence.
 | User identity | A menu, in the demo | [Accounts](accounts.md), or the plan's sign-in | [session.ts](../../src/server/session.ts) |
 | Reading | A recorded run for the sample files. Live for [scans](reading.md#scans-and-handwriting), and for documents on a file that someone opened here | Live for every document, with other models | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
 | A source | Simulated results | An API, a monthly file, a vendor or a person | One adapter behind [ask](../../src/sources/index.ts) |
-| Claims system | A stand-in with its own tables | The plan's claims system | [claims.ts](../../src/payer/claims.ts) |
+| Claims system | A simulated system with its own tables | The plan's claims system | [claims.ts](../../src/payer/claims.ts) |
 | Database | Neon | Any hosted Postgres | A connection string |
 
 A vendor, an API and a phone call all produce the same kind of record, which holds the source, the result, the date and the method. The plan can switch between them without changing the rules or the screens.

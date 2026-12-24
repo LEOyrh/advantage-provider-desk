@@ -30,7 +30,7 @@ Medicare Managed Care Manual, chapter 6, section 60.3. A primary source is the b
 | Item | Must come from the primary source? |
 |---|---|
 | Current license, in effect on the decision date | Yes, no substitute |
-| Highest level of education or training | Yes. Verified board certification can stand in |
+| Highest level of education or training | Yes. Verified board certification can be used instead |
 | Board certification, if claimed | Yes |
 | Hospital privileges, if the practitioner has them | No. A list or attestation is enough. A practitioner without privileges can still be approved |
 | Malpractice coverage that meets the plan's own requirement | No. Carrier, face sheet or attestation |
@@ -64,7 +64,7 @@ Oklahoma also requires a state registration to prescribe controlled drugs, in ad
 | CMS can penalize a plan that contracts with an entity that employs or contracts with an excluded person | Federal | 42 CFR 422.752(a)(8) |
 | A contracted group notifies the plan about new and departed practitioners, and practitioners do not see members before their own approval | Practice | [Kaiser Permanente letter to groups, 2024](https://healthy.kaiserpermanente.org/content/dam/kporg/final/documents/community-providers/ncal/2024/practitioner-roster-maintenance-by-professional-group-contractors-en.pdf) |
 
-The manual defines who needs a review. It does not explain how to maintain the list, so we designed the steps in [Hospitals and medical groups](../product/organizations.md) ourselves. Some plans also choose to review large group practices as organizations. This prototype does not.
+The manual defines who needs a review but does not explain how to maintain the list, so we designed the steps in [Hospitals and medical groups](../product/organizations.md) ourselves. Some plans also choose to review large group practices as organizations. This prototype does not.
 
 ## Electronic signatures
 
@@ -72,7 +72,7 @@ The manual defines who needs a review. It does not explain how to maintain the l
 |---|---|---|
 | An electronic signature is valid where a law requires a signature | State | 12A O.S. 15-107 |
 | It is valid only when both sides agreed to do it electronically | State | 12A O.S. 15-105(b) |
-| It is attributed to the person who made it. The strength of the sign-in is one way to show that | State | 12A O.S. 15-109 |
+| It is attributed to the person who made it, and the strength of the sign-in is one way to show that | State | 12A O.S. 15-109 |
 | A record that the signer cannot store or print cannot be enforced against them | State | 12A O.S. 15-108(c) |
 
 These four are from Oklahoma's Uniform Electronic Transactions Act, read in the [legislature's text of Title 12A](https://oklegislature.gov/OK_Statutes/CompleteTitles/os12A.pdf) in December 2026. Counsel should decide whether this act or the federal law on electronic signatures governs here.
@@ -123,7 +123,7 @@ Under the same section, a denial may not be based solely on a lack of board cert
 | A professional employed by a tribal health program and licensed in any state is exempt from the licensing rules of the state where the program works, for services under its self-determination contract or compact | Federal | 25 U.S.C. 1621t |
 | A tribal program's employees are covered by the Federal Tort Claims Act for work inside that contract | Federal | 25 U.S.C. 5321(d) |
 
-The exemption applies to the job and does not follow the person. The same doctor needs an Oklahoma license for a second, non-tribal practice, so the prototype checks a license against each location. The CMS manual leaves open whether federal tort coverage can replace a malpractice policy. That is a plan decision, so the prototype sends it to a person.
+The exemption applies to the job, so the same doctor needs an Oklahoma license for a second, non-tribal practice. For this reason the prototype checks a license against each location. The CMS manual leaves open whether federal tort coverage can replace a malpractice policy. That is a plan decision, so the prototype sends it to a person.
 
 ## Records, privacy and vendors
 

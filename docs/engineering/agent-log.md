@@ -31,7 +31,7 @@ Claude Code wrote most of this code. This page records the mistakes found during
 - After that, the model was run again with the new instructions. It returned 158 values, none wrong. The check refused one correct value, and a person has to read that one.
 - The mistake is now a test: "catches the mistake the model made in the first run".
 
-The check was fixed before the instructions for a reason. With the instructions fixed first, the model would have returned the right value and the fault in the check would have gone unnoticed.
+We fixed the check before the instructions, because in the other order the model would have returned the right value and the fault in the check would have gone unnoticed.
 
 ## 2. A license reported as "Inactive" was accepted
 
@@ -72,7 +72,7 @@ It also broke 18 safeguards that were not on the script's list. The tests did no
 
 **How it was found.** An agent that had not written the code was told to break in. All tests passed at the time. The list of safeguards to break included a yes taken from the wrong question, but not a quote with two answers.
 
-**The change.** The agent proposed a fix for yes and no, which was to take the first answer after the question. The same problem existed for dates and amounts, where the day a license was issued could be accepted as the day it ends. So we made the rule wider. A value counts only directly after the words that introduce it, with no other value behind it. The AI's readings go through the same rule.
+**The change.** The agent proposed a fix for yes and no, which was to take the first answer after the question. The same problem existed for dates and amounts, where the day a license was issued could be accepted as the day it ends. So we made the rule wider. A value counts only directly after the words that introduce it, with no other value after it. The AI's readings go through the same rule.
 
 **How it was checked.** A test with one example would have covered only that example. The new test takes every sample document and tries every run of lines as a quote, for every date, amount, state, yes and no on the page. The true value has to be accepted, and every other value has to be refused. Nine older tests failed at first. Seven of those had changed a value and left the quote as it was, which the new rule refuses, so their quotes were corrected.
 
@@ -86,15 +86,15 @@ The fix had a fault. A new notice is added to an email that is still waiting, so
 
 **Why the tests missed it.** The test for the fix covered only the original finding. It checked that someone is asked to call, and did not check what happens the day after.
 
-**The change.** We added two conditions to one statement. An email that was given up takes no more notices, and the next notice starts a new email.
+**The change.** We added two conditions to one statement. No more notices are added to an email the app has given up on, and the next notice starts a new email.
 
 **How it was checked.** The test now continues for one more day and expects the new email. Then 130 safeguards were broken again, and one was missed. The app must not give up on an email that is being sent at that moment, and the test only covered one that was already sent. It now covers both. The second agent reviewed the new version too, and it was released after that.
 
 ## 6. A physician listed as "M.D." was accepted without a review
 
-**What happened.** In version 0.14 a group can send its list of staff. A nurse who works under supervision needs no review. A physician always does, so the app and the database refused a list that called an "MD" or "DO" supervised. All 1,190 tests passed, and 42 of 42 broken safeguards were caught.
+**What happened.** In version 0.14 a group can send its list of staff. A nurse who works under supervision needs no review, but a physician always does. So the app and the database refused a list that called an "MD" or "DO" supervised. All 1,190 tests passed, and 42 of 42 broken safeguards were caught.
 
-Then an agent that had not written the code was given nine claims from the page about this feature, and told to prove them wrong. Six were wrong. The first list it tried used "M.D.", with dots, and a physician was accepted without a review. The same happened with "Physician", "Surgeon" and "MD, FACP". The word "unsupervised" was read as supervised, because it contains it.
+Then an agent that had not written the code was given nine claims from the page about this feature, and told to prove them wrong. Six were wrong. The first list it tried used "M.D.", with dots, and a physician was accepted without a review. The same happened with "Physician", "Surgeon" and "MD, FACP". The word "unsupervised" was read as supervised, because it contains that word.
 
 **What else it found.** There were seventeen findings in all, and most had one of three causes:
 
@@ -114,13 +114,13 @@ Then an agent that had not written the code was given nine claims from the page 
 
 An agent that had not written the code was asked to break it. It confirmed a match and moved the clock 31 days ahead. A check of the list is good for 30 days, so the app set the old result aside and asked for a new one. The confirmed match was dropped with it. After the next change in that workspace, the claims system would have been told to pay the doctor again.
 
-**Cause.** The claims system was sent what the file shows today. That is right for a decision, because a doctor may not be approved on old proof. It is wrong for a payment stop. Old proof means the list has to be checked again. It is not a reason to resume payment.
+**Cause.** The claims system was sent what the file shows today. That is right for a decision, because a doctor may not be approved on old proof. It is wrong for a payment stop, because old proof means that the list has to be checked again and is not a reason to resume payment.
 
 **What else it found.** There were twenty problems, and most had the same cause. A suspension ended as soon as the board reported "active" again, and the claims system would have paid for the months in between. A suspended license counted at the doctor's clinic, but not at the hospital that relies on the same license. A match that was confirmed on the file of a medical group did not count on the doctor's own file, so the medical director could approve them.
 
 **The change.** The rules that stop payment are now in [a separate module](../../src/domain/stops.ts). It reads the findings of people and sources, regardless of their age. The rest of the app uses its results. The rule about the doctor's own file was added to the database as well.
 
-**How it was checked.** Each finding became a test. Every kind of stop has one that moves the clock a month, four months and a year. Then more than fifty safeguards were added to the list of things to break.
+**How it was checked.** Each finding became a test. Every kind of stop has a test that moves the clock a month, four months and a year. Then more than fifty safeguards were added to the list of things to break.
 
 One of the fixes was wrong at first. The page told the user to check the list again, but there was no button for it, because the item counted as done. This was found by the test that follows the case to its end, until the doctor is off the list and paid again.
 
@@ -128,10 +128,10 @@ One of the fixes was wrong at first. The page told the user to check the list ag
 
 **Second review.** A second agent was given only the fixes and the claims about them. It rejected them with four serious findings. The first review had found stops that end too early. These findings were about how a stop ends:
 
-- Once the committee took a doctor back, the claims system was told to pay from their first day in the network. That includes the years on the exclusion list.
-- A nurse who was confirmed once could never be released, because it takes an approval on a file of their own, and a nurse has none.
-- A doctor who was confirmed at a clinic had no file on which anyone could decide. Three clean months changed nothing.
-- A doctor with two clinics in Oklahoma lost the suspended license at one and stayed in the directory at the other. A test asserted that this was right.
+- Once the committee readmitted a doctor, the claims system was told to pay from their first day in the network. That includes the years on the exclusion list.
+- A nurse who was confirmed once could never be released, because that takes an approval on a file of their own, and a nurse has no file.
+- A doctor who was confirmed at a clinic had no file on which anyone could decide. Three months of clean results did not change that.
+- A doctor worked at two clinics in Oklahoma when the license was suspended. The app applied the suspension at one clinic, and the doctor stayed in the directory at the other. A test asserted that this was right.
 
 So we extended the rule. **A stop does not expire with age, and there is a defined way to end it.** Each kind of stop now has a test that follows it to its end and then checks what the claims system receives, including the first day it pays from. Those tests found two more problems. The claims system refused a "do not pay" because the clinic had no street on file, and a nurse who was put back on the list stayed cleared.
 
@@ -139,13 +139,13 @@ So we extended the rule. **A stop does not expire with age, and there is a defin
 
 - A name was on the list and had not been compared. The month after, the list returned no match, and the hold ended without a review. The claims system would have paid back to 2018.
 - A clinic took a doctor off its list. A month later it sent a list that included the doctor again, with the old first day. The claims system would have paid for the month in between.
-- The page offered to check the board again about a suspended license from Texas. It checked the board in Oklahoma.
+- The page offered to check the board again about a suspended license from Texas, but it checked the board in Oklahoma.
 
 After each of the three reviews we had written a test for each case that was found. This time we worked on the cause, and on cases that had not been found yet.
 
 The cause was that a source could close a question that a person was supposed to answer. Now a name or an action stays on the file until someone has resolved it.
 
-The new test runs [every short sequence of events](../../tests/histories.test.ts). The list has the doctor, someone with the same name, both or neither. Someone compares the numbers. A clinic confirms the match. The committee approves. A night passes, or two months. The test puts these events in every order, which gives about 3,900 different histories, and works out from the events alone what the claims system has to receive. Then it compares that with the app. Licenses, actions of boards and rosters are tested the same way. All of it takes about fifteen seconds.
+The new test runs [every short sequence of events](../../tests/histories.test.ts). The list can have the doctor, someone with the same name, both or neither. Someone compares the numbers, a clinic confirms the match, the committee approves, and a night or two months pass. The test puts these events in every order, which gives about 3,900 different histories, and works out from the events alone what the claims system has to receive. Then it compares that with the app. Licenses, actions of boards and rosters are tested the same way. All of it takes about fifteen seconds.
 
 While it was being written, this test found two more problems. When reports from the Data Bank came in another order, the app raised them a second time. A doctor whom someone had ruled out was held again when the same name came back.
 
@@ -157,9 +157,9 @@ While it was being written, this test found two more problems. When reports from
 
 Two of the three have one cause, and the smaller findings share it. The app worked out the past from current data: the newest result, the entries on a list, and the organizations that are in the network now. Anything that had been removed since was missing from the past too.
 
-The app now stores the days themselves, in [a separate module](../../src/domain/presence.ts), and a new test covers them. In it, a group and a hospital list a doctor or report that she left. They have had her "for years", lose their place in the network, get one, or are declined. The plan reviews her. That gives 25,492 histories at two places. For each one the test keeps its own calendar, day by day, and compares it with the app.
+The app now stores the days themselves, in [a separate module](../../src/domain/presence.ts), and a new test covers them. In it, a group and a hospital list a doctor or report that she left. They have had her "for years", lose their place in the network, get one, or are declined, and the plan reviews her. That gives 25,492 histories at two places. For each one the test keeps its own calendar, day by day, and compares it with the app.
 
-The reviewer also found that one of our tests was wrong. It expected that a name someone had ruled out holds payment again on the next file, because the app did that. A test copied from the code repeats the code's mistakes.
+The reviewer also found that one of our tests was wrong. It expected that a name someone had ruled out holds payment again on the next file, because the app did that.
 
 **Fifth review.** All 1,528 tests passed. The fifth reviewer found one more serious problem. A group sent a new list and the app checked everyone on it. The exclusion list had the name of a doctor who was still applying. The group's page showed that she was held, but her own file did not show the match and its status was still "ready". So the medical director could sign, and the claims system would have paid her.
 
@@ -167,13 +167,13 @@ The name had not been compared yet. Since the first review, a match *confirmed* 
 
 The smaller findings were about days again. One was in one of our tests. It combined one person's manual check with an older one by someone else, made before the board had responded, and treated them as two people who agree. The app did the same. The test now goes through the manual checks one after the other, as a person would.
 
-**Sixth review.** The sixth reviewer got only the fixes from the fifth review and rejected them. All 1,541 tests passed. A doctor was confirmed on the file of a group, came off the exclusion list, and the committee took her back. A month later the app held her bills again, because the group's file still had the old name. The page asked who that was. The correct answer, that it was her, would have blocked her. Only a false answer would have released her.
+**Sixth review.** The sixth reviewer got only the fixes from the fifth review and rejected them. All 1,541 tests passed. A doctor was confirmed on the file of a group, came off the exclusion list, and the committee readmitted her. A month later the app held her bills again, because the group's file still had the old name. The page asked who that was. The correct answer, that it was her, would have blocked her, and only a false answer would have released her.
 
-The group's file had been linked to hers for only a few hours, and we had not considered what happens to the old name once the exclusion is over. Two of our tests came close. One covered approvals but only her own file. The other covered both files but no approvals. Now one test covers all of it, and before it passed it had found two more mistakes. A clean result was not added to a file that was waiting for it, and a file lost what someone had resolved on it.
+The group's file had been linked to hers for only a few hours, and we had not considered what happens to the old name once the exclusion is over. Two of our tests came close. One covered approvals but only her own file, and the other covered both files but no approvals. Now one test covers all of it, and before it passed it had found two more mistakes. A clean result was not added to a file that was waiting for it, and a file lost what someone had resolved on it.
 
 The other findings were smaller. If a doctor had no open file, a name found at a group did not hold their bills until the next monthly monitoring. And when a group corrected someone's first day, the claims system would have paid for days it had already been told not to pay. The calendar in the roster test now covers corrections, and first days that are in the future.
 
-**Seventh review.** The seventh reviewer got only the fixes from the sixth and rejected them. All 1,545 tests passed. A doctor was confirmed on the file of a group. While she waited for the committee, the list had another person with the same name, and a coordinator recorded that it is someone else. The committee took her back. When the same name came up at the group again, her bills were held. This time no file opened, and no page asked anyone to resolve it. She would have stayed on hold permanently.
+**Seventh review.** The seventh reviewer got only the fixes from the sixth and rejected them. All 1,545 tests passed. A doctor was confirmed on the file of a group. While she waited for the committee, the list had another person with the same name, and a coordinator recorded that it is someone else. The committee readmitted her. When the same name came up at the group again, her bills were held. This time no file opened, and no page asked anyone to resolve it. She would have stayed on hold permanently.
 
 Two rules decided whether the earlier finding "that is someone else" still counts, and they disagreed. The file did not count it, because it was made before she was back in the network. Monthly monitoring counted it, because it was made after she was confirmed. So the file held her, and monthly monitoring, which should have opened a file, found nothing to ask. The second rule was right. Now there is one function for it, and the file, monthly monitoring and the claims update all call it.
 
@@ -202,13 +202,13 @@ The test had the same condition as the code, because we had written both on the 
 - A doctor was declined because the board had suspended the license. The second file had no record of it. If the board's site was unavailable that day, the people deciding would not have seen the suspension.
 - Someone on the exclusion list had the same name, and the numbers had not been compared yet. The second file did not ask about it either.
 - Someone wrote "I was convicted of a felony in March" under "What has changed". Every question on the file still had the answer no.
-- A hospital was declined because an owner was excluded. The owner sold. The hospital could apply as often as it liked, and the old owner was on every file.
+- A hospital was declined because an owner was excluded. The owner sold. The hospital could apply as often as it liked, but the old owner was still on every file.
 
 These had one cause. The short form treated old answers as new ones, so we removed it. Applying again now uses the recredentialing form, which was being built at the time. It asks every question again, prints the old application under the new answers, and lets an organization change its owners. Problems a source reported earlier are copied and marked as copies, and they never count as a current result. An owner who has sold stays checked until someone at the plan has seen proof of the sale.
 
 Then the safeguards were broken again. Ninety-two of the breaks were new or had changed. Some went unnoticed, and most of those only needed a test. Two showed code that nothing depended on, and we removed that code.
 
-Going through the site in a real browser found two problems that the tests could not. A long name was cut off in the signature field on a phone. A doctor could not sign with her own name, because the app expected "Dr." in front of it.
+Going through the site in a real browser found two problems that the tests could not find. A long name was cut off in the signature field on a phone. A doctor could not sign with her own name, because the app expected "Dr." in front of it.
 
 **Second round: a reviewer and an attacker.** Both rejected the next version. All 1,803 tests passed. The attacker tried to get around the rules, and found that an answer that had changed from yes to no raised no issue. The reviewer ran complete cases, with several files about the same person or hospital. Eight of its twelve findings were serious.
 
@@ -227,7 +227,7 @@ Turning the reviewer's cases into tests found two more mistakes that had not bee
 
 The second one was found by a program the reviewer had written. The program signs, sells and changes answers at random, and keeps its own list of every yes answer. We adopted the idea, and [every test run now does this](testing.md#randomized-histories).
 
-**The first version of that test did not work.** It passed even with both mistakes put back, because it rarely reached a third signature. The simulated people now change their answers more often, and the test counts how often it reaches each case. The first thing that count showed was that our claim that the test worked was wrong.
+**The first version of that test did not work.** It passed even with both mistakes put back, because it rarely reached a third signature. The simulated people now change their answers more often, and the test counts how often it reaches each case. The first thing this count showed was that we had been wrong to say the test worked.
 
 **Fourth reviewer.** The fourth reviewer found nothing serious but still rejected the change. All 1,946 tests passed. It had eight findings, two of them of medium severity.
 
@@ -240,7 +240,7 @@ The test that simulates years at random also relied too much on the app. It read
 
 Meanwhile GitHub had broken the safeguards of the third version, and seven breaks went unnoticed. One was a condition that seemed to make no difference, and that is the one we had to put back. One test had a name that promised more than it checked. The others needed a line or two each.
 
-**Fifth reviewer.** The fifth reviewer looked seven times. It began with eight small findings. After that, each look found something that our last fix had left open.
+**Fifth reviewer.** The fifth reviewer went through the change seven times. The first time it had eight small findings, and each time after that it found something that our last fix had left open.
 
 - A question about a name also counted for the document next to it, which had not been read.
 - A question was linked to its issue by position in the list. When another issue moved up, the question closed, and the page refused the letter it had asked for.

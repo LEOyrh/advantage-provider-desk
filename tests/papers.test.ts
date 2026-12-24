@@ -278,7 +278,7 @@ describe("whoever has nothing to do with it", () => {
     const person = (await loadPeople(here.site.db, workspaceId)).find((one) => one.id === caseId)!;
     no(await sendPaper({ db: here.site.db, workspaceId, person, now: NOW }, caseId, "dea", null, "right"), /has no sample document for that/);
     const page = renderToStaticMarkup(createElement(ApplicantView, { file, state, owned: true }));
-    expect(page).toContain("This application stops here.");
+    expect(page).toContain("This application stops here,");
     expect(page).not.toMatch(/Send a good copy|papers to send/);
   });
 

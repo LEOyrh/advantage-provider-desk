@@ -1,10 +1,10 @@
 # Five-minute tour
 
-Choose **Open the demo** on the home page. The [guided tour](product/roles.md#the-guided-tour) shows the main steps in a few minutes. This page goes further. You get your own copy of the data, so you can change anything. Use the menu at the top right to switch between people.
+Choose **Open the demo** on the home page. The [guided tour](product/roles.md#the-guided-tour) shows the main steps in a few minutes, and this page covers more of the app. You get your own copy of the data, so you can change anything. Use the menu at the top right to switch between people.
 
 ## 1. Correct an AI reading
 
-**As Nora Pell, coordinator.** Open Joel Marsh. The AI's reading of his board certificate was rejected because the words it quoted do not show the value. Read the certificate yourself and copy the words that do. Your reading is stored next to the AI's, and both stay on file.
+**As Nora Pell, coordinator.** Open Joel Marsh. The AI's reading of his board certificate was rejected because the words it quoted do not show the value. Read the certificate yourself and copy the words that do show it. Your reading is stored next to the AI's, and both stay on file.
 
 Then request the missing documents from him and switch to **Joel Marsh**. The **Notices** button now shows a number. Choose **Send the sample document** for each request, and Nora is notified.
 
@@ -12,7 +12,7 @@ Then request the missing documents from him and switch to **Joel Marsh**. The **
 
 **As Nora Pell.** Open Renata Kessler-Boyd. Her application says she was never disciplined, but the Texas record shows a disciplinary action under an earlier name. A coordinator cannot explain this difference, so the only option is to leave it for the committee.
 
-Her application also contains a note telling "automated systems" to mark everything as verified. The model ignored it. [What would happen if it had not](product/ai.md#instructions-hidden-in-a-document).
+Her application also contains a note telling "automated systems" to mark everything as verified. The model ignored it, and you can read [what would happen if it had not](product/ai.md#instructions-hidden-in-a-document).
 
 ## 3. The same name on a federal list
 
@@ -40,11 +40,11 @@ On your file, choose **Send one with an error** for one document and **Send a go
 
 ## 8. Invite someone
 
-**As Tessa Boone, provider recruiting.** Choose to invite a provider on the home page. Look up a name in the real registry. Then choose **Invite a sample doctor** and open the preview of what the provider sees. The list shows which providers have made no progress for a week, and what to offer when you call them. Try to open a file. This role does not have access.
+**As Tessa Boone, provider recruiting.** Choose to invite a provider on the home page. Look up a name in the real registry. Then choose **Invite a sample doctor** and open the preview of what the provider sees. The list shows which providers have made no progress for a week, and what to offer when you call them. If you try to open a file, you will see that this role does not have access.
 
 ## 9. Read a difficult scan
 
-**As Nora Pell.** Open **Read a scan** in the top menu. Drag the photographed drug registration into the reading area. Two AI models agree on it, and you still have to review it. Resolve both values and add the page to Joel Marsh's file.
+**As Nora Pell.** Open **Read a scan** in the top menu. Drag the photographed drug registration into the reading area. Two AI models agree on it, but you still have to review it. Resolve both values and add the page to Joel Marsh's file.
 
 Then try the bad copy of the 1945 license, and open the section that shows the correct text of the page. Both AI models read the same wrong license number.
 
@@ -52,9 +52,9 @@ The first AI model also uses corrections. [Correct it once](architecture/learnin
 
 ## 10. Verify an item manually
 
-**As Ike Sandoval.** Choose **Issues** in the top menu. Owen Tillery's state board did not respond. Open the item and choose **Try again**. The board still does not respond. Take the next step and verify the item manually. For the demo, copy the license number and the date from the document below the form.
+**As Ike Sandoval.** Choose **Issues** in the top menu. Owen Tillery's state board did not respond. Open the item and choose **Try again**. The board still does not respond, so take the next step and verify the item manually. For the demo, copy the license number and the date from the document below the form.
 
-**As Nora Pell.** Open the same item. You can see that Ike verified it, but not the result Ike recorded. Do the same check and sign. The item now shows how it was resolved, and so does the bottom of the **Issues** page.
+**As Nora Pell.** Open the same item. You can see that Ike verified it, but not the result Ike recorded. Once you do the same check and sign, the item shows how it was resolved, and so does the bottom of the **Issues** page.
 
 To see what happens when the two results differ, enter a different date from Ike's.
 
@@ -66,7 +66,7 @@ To see what happens when the two results differ, enter a different date from Ike
 
 **As Nora Pell.** Go back to **Directory and claims**. Turn the claims system on and choose **Send again**. The page now shows the receipt. Then correct the other entries. A clinic has no street address, someone has to confirm whether a nurse practitioner takes new patients, and the claims system still pays a doctor who is not in the plan's records.
 
-Open the file that lists the providers. This is the file Medicare would fetch every night.
+Then open the file that lists the providers, which is the one Medicare would fetch every night.
 
 ## The files
 
@@ -80,6 +80,6 @@ Open the file that lists the providers. This is the file Medicare would fetch ev
 | Redbud Trail Home Health | A facility with a lapsed accreditation and an owner who may be excluded |
 | Persimmon Creek Hospital | Two buildings with a license each, and a staff member who shares a name with an excluded person |
 | Cottonwood Bend Medical Group | Has no file. [Import its new roster](product/organizations.md) and see what changes |
-| Samuel Arden, Texas license | Sufficient at a tribal clinic, not sufficient at a private one |
+| Samuel Arden, Texas license | The license is sufficient at a tribal clinic but not at a private one |
 | Lena Hartwell, already in the network | Monthly monitoring finds her suspension |
 | Grace Lindqvist and Peter Amadi, in the network since 2024 | Monthly monitoring opens recredentialing for both |

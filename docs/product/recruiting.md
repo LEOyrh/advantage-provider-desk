@@ -59,7 +59,7 @@ When a hospital or medical group [sends its roster](organizations.md), some of t
 
 ## What you do not see
 
-**Answers.** The list says which part comes next: number, details, place, work history, questions, signature. For the yes-or-no questions it does not say which one is next. If someone stops at the question about felonies, that alone reveals something about them. The database has no column where an answer could be stored, and rejects the name of a question.
+**Answers.** The list says which part comes next: number, details, place, work history, questions, signature. For the yes-or-no questions it does not say which one is next, because if someone stops at the question about felonies, that alone reveals something about them. The database has no column where an answer could be stored, and rejects the name of a question.
 
 Two smaller details would also reveal answers. A yes needs a few more words than a no, so someone who goes back and answers yes has a question open again. The list does not move back a step in that case. The list also shows days and not times, because with the times you could count the answers as they are saved.
 
@@ -73,7 +73,7 @@ The invitation explains the same limits to the provider before they start.
 
 The app stores the name, number, profession, specialty and city from the public registry, who invited the provider and when, and their progress. Each invitation and each new link is an entry in the [log](../reference/commands.md#what-is-logged). When a provider deletes their account, the record of what they did with the invitation is deleted too.
 
-A workspace can check the registry 60 times and have 40 invitations. Resetting the demo does not reset the number of registry checks. This is enough for a demo, and too little to copy the registry through this site.
+A workspace can check the registry 60 times and have 40 invitations. Resetting the demo does not reset the number of registry checks. This is enough for a demo, but too little to copy the registry through this site.
 
 ## Not built yet
 

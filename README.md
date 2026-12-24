@@ -1,6 +1,6 @@
 # Advantage Provider Desk
 
-A credentialing prototype for a small Medicare Advantage plan in Oklahoma. Credentialing is the work of verifying the identity and qualifications of doctors, nurses and facilities before the plan pays them.
+This is a credentialing prototype for a small Medicare Advantage plan in Oklahoma. Credentialing is the work of verifying the identity and qualifications of doctors, nurses and facilities before the plan pays them.
 
 AI reads the documents, primary sources verify the information, and a named person reviews each item and signs for it.
 
@@ -70,7 +70,7 @@ src/docs, docs   The documentation site, and the pages it is made from
 
 ## Run it
 
-You need Node 24 and nothing else. Without a `DATABASE_URL`, the app runs a real Postgres database inside the process, and the data is deleted when you stop it.
+The only requirement is Node 24. Without a `DATABASE_URL`, the app runs a real Postgres database inside the process, and the data is deleted when you stop it.
 
 ```
 npm install

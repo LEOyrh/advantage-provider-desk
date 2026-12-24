@@ -22,7 +22,7 @@ Reading is a small part of the total cost. Monitoring the same clinicians in the
 
 **The upper limit is the second and third row together.** The first row includes students, technicians and nurses whom a plan does not review one by one.
 
-Medicare enrollment is only an approximation here. It is not a requirement. Today a Medicare Advantage plan may contract with someone who is not enrolled. In November 2026 CMS [proposed to require it](https://www.cms.gov/newsroom/fact-sheets/comprehensive-regulations-uncover-suspicious-healthcare-crush-proposed-rule-cms-6098-p).
+Medicare enrollment is only an approximation here, because it is not a requirement. Today a Medicare Advantage plan may contract with someone who is not enrolled. In November 2026 CMS [proposed to require it](https://www.cms.gov/newsroom/fact-sheets/comprehensive-regulations-uncover-suspicious-healthcare-crush-proposed-rule-cms-6098-p).
 
 Two groups are not in the count: clinicians across the state line who treat Oklahomans, and medical groups. A group signs the contract, but each clinician in it has their own file.
 
@@ -174,7 +174,7 @@ Using two AI models from two companies does not have to mean two contracts, beca
 
 **For a real plan, the choice is Amazon Bedrock**, with Claude first and an open model such as [Qwen3-VL](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-vl-235b-a22b.md) second. This gives the plan models from two companies with one contract and one bill. If the plan is already on Google Cloud, Claude and Gemini would do the same there, once Google confirms Claude in writing.
 
-Qwen3-VL was not tried through Bedrock. It costs $0.53 and $2.66 there for a million tokens in and out, and Bedrock cannot hold it to a fixed form of answer. Amazon promised to keep it only until September 23, 2026, so a newer model may have to replace it. Any replacement would have to read our pages as well as Nemotron does before we use it.
+Qwen3-VL was not tried through Bedrock. It costs $0.53 and $2.66 there for a million tokens in and out, and Bedrock cannot make it answer in a fixed format. Amazon promised to keep it only until September 23, 2026, so a newer model may have to replace it. Any replacement would have to read our pages as well as Nemotron does before we use it.
 
 ## Running our own model
 
@@ -201,6 +201,6 @@ Each AI reading in the public demo costs money, so the number of readings is lim
 
 A page takes one call or two. The cost is what our seven pages cost on average, with half of the calls to each model. If every answer were as long as we allow, the last row would be about $4.50.
 
-Each call is counted before it is made, and is not made if the counter cannot be reached. A day for one address starts at midnight UTC. For everyone together it is the last 24 hours. Resetting the demo does not reset these two limits. Above a limit, the page shows a recorded answer and says so.
+Each call is counted before it is made, and is not made if the counter cannot be reached. A day for one address starts at midnight UTC, and for everyone together it is the last 24 hours. Resetting the demo does not reset these two limits. Above a limit, the page shows a recorded answer and says so.
 
 Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second safeguard. The second model runs on [a free monthly credit](https://vercel.com/docs/ai-gateway/pricing) of $5, and stops when that is used up. Visitors may only use the sample pages, so they cannot upload a real license to the demo.
