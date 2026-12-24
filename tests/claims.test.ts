@@ -1058,7 +1058,7 @@ describe("on the pages", () => {
     expect(says).toContain("Three Rivers Internal Medicine in Muskogee has no street address");
     expect(says).toContain("Due by Dec 30, 2026");
     expect(says).toContain("There is no record of whether they accept new patients (Medicare code P1012).");
-    expect(says).toContain("This provider is not in the network at this location, but the claims system lists them as “In network” from May 2, 2016.");
+    expect(says).toContain("This provider is not in the network at this location, but the claims system lists them as “In network” with a start date of May 2, 2016.");
     expect(html.match(/name="street"/g)).toHaveLength(1);
     expect(html.match(/name="accepting"/g)).toHaveLength(1);
     expect(html).toContain(`/directory/${await directoryId(db, ws)}/index.json`);

@@ -12,7 +12,7 @@ Most of that work is reading and comparing, and a small part requires judgment. 
 
 ## The idea
 
-Most items in a file go through three steps. Some need fewer steps. A federal list has no document to read, for example, and for work history the application itself is the proof.
+Most items in a file go through three steps, but some need fewer. For example, a federal list has no document to read, and for work history the application itself is the proof.
 
 | Step | Who does it | What it records | What it cannot do |
 |---|---|---|---|

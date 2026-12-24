@@ -30,7 +30,7 @@ Commands run `evaluate` before each change, so they use the current state of the
 | Application | Asks for one part at a time, then takes a signature that turns the answers into a file | [applications.ts](../../src/server/applications.ts), [explained](../product/applying.md) |
 | Commands | Every change to a file, whether it comes from a person, an AI reading or a source. Each command is one transaction and includes its log entry | [commands.ts](../../src/server/commands.ts) |
 | Notices | Decide who needs to know about a change, and send the matching email | [notices.ts](../../src/domain/notices.ts), [outbox.ts](../../src/server/outbox.ts), [explained](notifications.md) |
-| Evaluate | Takes evidence and a date, and returns items, issues and next steps | [evaluate.ts](../../src/domain/evaluate.ts) |
+| Evaluate | Applies the policy to the evidence on a given date, and returns items, issues and next steps | [evaluate.ts](../../src/domain/evaluate.ts) |
 | Policy | What the plan requires, with the regulation behind each rule | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Confirms that the value is in the document | [ground.ts](../../src/domain/ground.ts) |
 | Sources | One function that checks outside sources. The sources are simulated here, apart from [the NPI registry](../../src/sources/registry.ts) | [sources](../../src/sources/index.ts) |
@@ -45,7 +45,7 @@ Commands run `evaluate` before each change, so they use the current state of the
 
 **3. Evidence is added and never edited.** When someone corrects a value, the correction is stored next to the original. See [Data model](data-model.md).
 
-**4. The rules about who may sign and what may change are enforced twice.** The app refuses the action and explains why, and the database refuses it too. So even if the app has a bug, the database refuses changes to past records, and decisions signed by someone who worked on the file. See [Security](security.md#where-each-rule-is-enforced).
+**4. The rules about who may sign and what may change are enforced twice.** The app refuses the action and explains why, and the database refuses it too. So even if the app has a bug, the database refuses any change to past records and any decision signed by someone who worked on the file. See [Security](security.md#where-each-rule-is-enforced).
 
 ## What is replaceable
 

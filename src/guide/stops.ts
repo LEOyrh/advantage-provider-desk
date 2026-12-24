@@ -27,7 +27,7 @@ export const STOPS: Stop[] = [
     page: "/overview",
     at: "path",
     title: "From application to approval",
-    words: "Each box is one item in a provider’s file, such as a license or an insurance policy. Green items are complete, red items have an open issue, and the others are not complete yet.",
+    words: "Each box is one item in a provider’s file, such as a license or an insurance policy. Green items are complete, red items have an open issue, and the others still have steps to finish.",
   },
   {
     as: "tessa",
@@ -83,7 +83,7 @@ export const STOPS: Stop[] = [
     page: "/cases/kessler?line=discipline",
     at: "evidence",
     title: "Conflicting records",
-    words: "Dr. Kessler-Boyd reported no past discipline, but the Texas board has a reprimand under her former name. The app shows both records. The coordinator can ask her for an explanation, and the committee makes the decision.",
+    words: "Dr. Kessler-Boyd reported no past discipline, but the Texas board has a reprimand under the name Renata Kessler. The app shows both records. The coordinator can ask her for an explanation, and the committee makes the decision.",
   },
   {
     as: "brandt",

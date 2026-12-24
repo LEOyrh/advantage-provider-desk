@@ -44,10 +44,10 @@ export default async function RulesPage() {
         <li>Any issue a coordinator refers to the committee.</li>
       </ul>
       <p className="mt-3 max-w-[66ch]">
-        A file does not go to the committee because of a missing document that was later received, a source that responded on a second try, or a name match with a different person. No one can approve a provider who is excluded or whose license is not in effect.
+        These do not send a file to the committee: a missing document that was later received, a source that responded on a second try, or a name match with a different person. No one can approve a provider who is excluded or whose license is not in effect.
       </p>
       <p className="mt-3 max-w-[66ch]">
-        Recredentialing is due every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} months when the committee asks for a shorter period.
+        Recredentialing is due every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} months if the medical director or the committee chooses the shorter period.
       </p>
     </>
   );

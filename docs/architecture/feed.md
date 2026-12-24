@@ -70,7 +70,7 @@ Two federal rules are mandatory. No one on the exclusion list or the preclusion 
 ## How updates are sent
 
 ```mermaid
-%% A change in the workspace and the updates about it are saved in one transaction. The directory reads the updates directly. Each update is sent to the claims system until it returns a receipt. If it does not respond, the update is saved and sent again later. If it refuses the update, a coordinator is notified.
+%% A change in the workspace and the updates about it are saved in one transaction. The directory reads the updates directly. Each update is sent to the claims system, which returns a receipt. If it does not respond, the update is saved and sent again later. If it refuses the update, a coordinator is notified.
 flowchart TD
   D[Decision, roster,<br/>monitoring or address] --> W[Work out the status<br/>of each provider]
   W --> N{Has anything<br/>changed?}
