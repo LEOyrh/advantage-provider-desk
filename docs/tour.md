@@ -20,7 +20,7 @@ Her application also contains a note telling "automated systems" to mark everyth
 
 ## 4. Rules for declining
 
-**As Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason, or without a second reviewer.
+**As Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason, or without a second reviewer. Then decline it for a reason that fits and name Dr. Ingrid Lund. **As Dr. Lund,** open the file from your queue and confirm the decline, or send it back.
 
 ## 5. Changes after approval
 

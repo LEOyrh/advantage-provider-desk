@@ -53,6 +53,7 @@ npm test
 | [lessons.test.ts](../../tests/lessons.test.ts) | Notes for the AI: what a note may contain, who approves it, and which pages it is sent with |
 | [monthly.test.ts](../../tests/monthly.test.ts) | Monthly monitoring: what it finds, and what it does not report again |
 | [reviews.test.ts](../../tests/reviews.test.ts) | Recredentialing: when it opens, what gets signed, the full process up to three more years, and how one ends that is not finished |
+| [second-review.test.ts](../../tests/second-review.test.ts) | A decline between its two signatures: who can confirm, return or withdraw it, what ends it by itself, who hears about it, and the guards in the database |
 | [review-form.test.ts](../../tests/review-form.test.ts) | The recredentialing form in a browser: what it counts, when it stops, and what it sends |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows the results of the calculation |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is documented |

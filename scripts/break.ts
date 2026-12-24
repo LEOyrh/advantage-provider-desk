@@ -434,7 +434,7 @@ const BREAKS: Break[] = [
     ["give a full review the days of a first application", 'endsOn ? clock("Complete recredentialing", endsOn) :', `endsOn && ${NEVER} ? clock("Complete recredentialing", endsOn) :`],
   ]),
   ...inFile("src/domain/notices.ts", [
-    ["tell nobody that a review ran out unfinished", "  if (state.unfinished)\n", `  if (${NEVER})\n`],
+    ["tell nobody that a review ran out unfinished", "  if (state.unfinished && !waiting)\n", `  if (${NEVER})\n`],
     ["ask for a full review with the words for a missing paper", 'if (opened) tell(applicant, "asked"', `if (${NEVER}) tell(applicant, "asked"`],
     ["keep it from the coordinator that somebody has signed once more", " || signed.includes(d)", ""],
     ["not tell the coordinator that a full review is open", 'if (opened) tell([assignedTo], "review"', `if (${NEVER}) tell([assignedTo], "review"`],
@@ -814,7 +814,7 @@ const BREAKS: Break[] = [
     ["take a decline with other words than what was confirmed, in the database", "p.evidence_hash, p.reason, p.grounds,", "p.evidence_hash, new.reason, new.grounds,"],
     ["take a decline by an older proposal than the last one, in the database", "order by seq desc limit 1", "order by seq limit 1"],
     ["approve a file while a decline is waiting, in the database", "    if waiting_decline(new.workspace_id, new.case_id) then", "    if false then"],
-    ["let two proposed declines wait at once", "  if waiting_decline(new.workspace_id, new.case_id) then", "  if false then"],
+    ["let two proposed declines wait at once", "end if;\n  if waiting_decline(new.workspace_id, new.case_id) then", "end if;\n  if false then"],
     ["let anyone propose a decline, in the database", "id = new.proposed_by and role = 'committee_chair'", "id = new.proposed_by"],
     ["let anyone be named as the second reviewer", "id = new.reviewer and role in ('medical_director', 'committee_chair')", "id = new.reviewer"],
     ["let anyone answer a proposed decline, in the database", "new.ended_by = case new.kind when 'withdrawn' then p.proposed_by else p.reviewer end", "new.ended_by is not null"],

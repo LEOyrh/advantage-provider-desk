@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db } from "@/db/client";
-import { loadFiles, loadPeople } from "@/db/load";
+import { loadFiles } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
@@ -22,7 +22,6 @@ export async function endLapsed(tx: Db, ws: string, now: Date): Promise<void> {
   );
   if (waiting.length === 0) return;
   const today = dayIn(now);
-  const people = await loadPeople(tx, ws);
   for (const { caseId } of waiting) {
     const [file] = await loadFiles(tx, ws, caseId);
     const proposed = openDecline(file);

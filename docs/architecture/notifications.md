@@ -12,8 +12,12 @@ Everyone has a **Notices** button at the top of the page, which shows a number w
 | The plan asks for something | The applicant, with the list and the date | Yes |
 | The applicant sends it, or signs a review once more | The coordinator responsible for the file | |
 | A file is ready to be signed | Whoever can sign it: the committee chair, or the medical directors if the file is clean | |
-| A decision is signed | The applicant, and the coordinator responsible | Yes |
-| A deadline is five days away | Whoever has the next step: applicant, coordinator, or the people who can sign | Yes |
+| The chair signs a decline | The second reviewer | |
+| The second reviewer sends it back | The chair | |
+| The chair withdraws it | The second reviewer | |
+| The evidence changes before the second review | The chair and the second reviewer | |
+| A decision is final | The applicant, and the coordinator responsible. After a decline, the chair too | Yes |
+| A deadline is five days away | Whoever has the next step: applicant, coordinator, or the people who can sign. If a decline is waiting, the second reviewer and the chair | Yes |
 | A source did not respond, and the day is over | The coordinator responsible | |
 | Someone verified an item manually | The other coordinators, because a second person has to do the same | |
 | A coordinator asks a colleague | The colleague, with the date | Yes |
