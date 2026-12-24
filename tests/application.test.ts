@@ -145,7 +145,7 @@ describe("a gap in the work history", () => {
     expect(withJobs(answers, [...answers.jobs, { from: "2023-01", to: "2023-05", place: "Between" }], TODAY).gapNote).toBe("");
     expect(withJobs(answers, answers.jobs.slice(0, 1), TODAY).gapNote).toBe("");
   });
-  it("waits until the jobs themselves are right", () => expect(says("work", { jobs: [{ from: "2023-01", to: "", place: "A clinic" }] })).not.toContain("Nothing is listed"));
+  it("waits until the jobs themselves are right", () => expect(says("work", { jobs: [{ from: "2023-01", to: "", place: "A clinic" }] })).not.toContain("No job is listed"));
 });
 
 it("can sign every made-up doctor on any day", () => {

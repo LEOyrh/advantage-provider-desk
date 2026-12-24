@@ -180,7 +180,8 @@ describe("the log page", () => {
     expect(html).toContain('data-ahead="yes"');
     const narrowed = await page("log", {}, { who: "nora", kind: "opened" });
     expect(narrowed).toContain('href="/log/download?who=nora&kind=opened"');
-    expect(narrowed).not.toContain("Asked 9");
+    expect(html).toMatch(/Checked \d+ sources/);
+    expect(narrowed).not.toMatch(/Checked \d+ sources/);
     expect(await page("log", {}, { who: "marsh", kind: "downloaded" })).toContain("No entries match");
     expect(await page("log", {}, { who: "<script>", kind: "toString", file: "nobody" })).toContain('href="/log/download?"');
   });

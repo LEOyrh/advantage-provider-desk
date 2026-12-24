@@ -101,7 +101,7 @@ describe("someone who only looks around", () => {
     const html = await page("account");
     expect(html).toContain("dana@example.com");
     expect(html).toContain('href="/forgot"');
-    expect(html).not.toContain("looking around");
+    expect(html).not.toContain("guest account");
     expect(html).not.toMatch(/name="password"[^>]* value="[^"]/);
   });
 

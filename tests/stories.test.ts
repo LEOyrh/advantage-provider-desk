@@ -558,7 +558,7 @@ describe("what a source said that was wrong", () => {
     await at.check(next, "2027-01-11");
     const after = await said();
     expect(after.file).toMatch(/suspended before/i);
-    expect(after.line).not.toContain("Not asked yet");
+    expect(after.line).not.toContain("Not checked yet");
   });
 
   it("is announced as well while the source is down", async () => {

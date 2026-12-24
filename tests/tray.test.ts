@@ -103,7 +103,9 @@ describe("the bar on top", () => {
     await open("marsh");
     const html = await bar();
     expect(html).toContain("We received your application.");
-    expect(html).not.toContain("The file is yours.");
+    const [{ says }] = await site.db.query<{ says: string }>("select says from credentialing.notice where workspace_id = $1 and person_id = 'nora' and kind = 'signed' limit 1", [ws()]);
+    expect(says).toContain("The file is assigned to you.");
+    expect(html).not.toContain("The file is assigned to you.");
   });
 });
 

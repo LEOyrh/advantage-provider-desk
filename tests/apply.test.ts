@@ -99,7 +99,7 @@ describe("without an account", () => {
     expect(html).toContain("This is a prototype, not a real plan,");
     expect(html).toContain("Look around without an account");
     expect(html).toContain(`A clinician has ${PERSON_STEPS.length} and an organization has ${ORGANIZATION_STEPS.length}.`);
-    expect(html).not.toContain("made-up doctor</button>");
+    expect(html).not.toContain("Use a sample doctor");
   });
   it.each(["check/", "sign/"] as const)("asks to sign in before %s", async (path) => await expect(page(path)).rejects.toThrow("went to /sign-in?note=ended"));
   it("asks to sign in before a question or a receipt", async () => {
@@ -120,6 +120,7 @@ describe("without an account", () => {
 });
 
 describe("filling it in", () => {
+  it("can start with a sample doctor", async () => expect(await page("")).toContain("Use a sample doctor"));
   it("puts a date together from its parts, and goes on to the next open question", async () => {
     await expect(save({ step: "npi", npi: "1990000300" })).rejects.toThrow("went to /apply/you");
     await expect(save({ step: "you", name: " Dana Whitfield ", birthDateMonth: "05", birthDateDay: "7", birthDateYear: "1984", profession: "MD", specialty: "Surgery" })).rejects.toThrow("went to /apply/place");
@@ -307,7 +308,7 @@ describe("signing and after", () => {
     await asDoctor();
     const own = await page("sign/");
     expect(field(own)).not.toContain("value=");
-    expect(own).not.toContain("only looking around");
+    expect(own).not.toContain("guest accounts");
     const guest = site.visitor();
     await guest.tryOut();
     browser.visitor = guest;
@@ -421,7 +422,7 @@ describe("signing and after", () => {
       expect(html).toContain("Please send a copy of your license.");
       expect(html).toContain("Send a good copy");
       expect(html).toContain("Filled in and signed on this site.");
-      expect(html).not.toMatch(/Send the sample document|Sample\. Made up/);
+      expect(html).not.toMatch(/Send the sample document|Sample document created/);
     });
   });
 });
