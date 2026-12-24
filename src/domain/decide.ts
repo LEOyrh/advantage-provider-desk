@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { needsCommittee, type Evaluation } from "./evaluate";
+import { needsCommittee, openQuestions, type Evaluation } from "./evaluate";
 import { PLAN } from "./policy";
 import type { Grounds, Person, ProposedDecline } from "./types";
 
@@ -38,7 +38,7 @@ export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: S
   }
   if (workedOn.has(person.id)) return NOT_THEIRS.worked;
   if (waiting) return "The committee chair signed a decline that is waiting for the second review. No other decision can be made until then.";
-  if (evaluation.lines.some((line) => line.escalation)) return "A question to a colleague is still open. It has to be answered or withdrawn first.";
+  if (openQuestions(evaluation).length > 0) return "A question to a colleague is still open. It has to be answered or withdrawn first.";
   if (evaluation.stage !== "ready" && !(evaluation.unfinished && person.role === "committee_chair")) {
     const left = evaluation.progress.total - evaluation.progress.done;
     return `${left} ${left === 1 ? "item is" : "items are"} still open.`;

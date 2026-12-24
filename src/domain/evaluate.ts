@@ -112,6 +112,8 @@ export interface Evaluation {
   routeReasons: string[];
   /** The committee has voted to decline this file before. It is not evidence, so it has no part in the route that people sign. */
   voted: boolean;
+  /** Open questions to a colleague about an item that is not on the file any more, as when a newer form took it off. */
+  leftover: Escalation[];
   clock: Clock | null;
   goodUntil: { on: string; line: string } | null;
   progress: { done: number; total: number };
@@ -122,6 +124,9 @@ export interface Evaluation {
 
 /** A medical director cannot undo a vote of the committee alone, also when the decline was sent back, withdrawn or canceled. */
 export const needsCommittee = (state: Evaluation) => state.route === "committee" || state.voted;
+
+/** The questions to a colleague that nobody has answered or withdrawn. */
+export const openQuestions = (state: Evaluation): Escalation[] => [...state.lines.flatMap((line) => line.escalation ?? []), ...state.leftover];
 
 const same = (a: string, b: string) => plain(a) === plain(b) && plain(a) !== "";
 const last = <T>(items: T[]): T | null => items[items.length - 1] ?? null;
@@ -180,7 +185,8 @@ export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {})
   ];
 
   const done = lines.filter((line) => line.state === "done" || line.state === "barred").length;
-  const asked = lines.some((line) => line.escalation);
+  const leftover = file.escalations.filter((e) => !e.reply && !lines.some((line) => line.id === e.lineId));
+  const asked = leftover.length > 0 || lines.some((line) => line.escalation);
   const stage: Stage = file.decision
     ? "decided"
     : !asked && (barred.length > 0 || done === lines.length)
@@ -202,6 +208,7 @@ export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {})
     route: routeReasons.length > 0 ? "committee" : "medical_director",
     routeReasons,
     voted: file.proposedDeclines.length > 0,
+    leftover,
     clock: file.decision ? null : clockFor(file, lines, today),
     goodUntil: aging[0] ?? null,
     progress: { done, total: lines.length },

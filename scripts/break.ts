@@ -824,7 +824,11 @@ const BREAKS: Break[] = [
     ["let a proposed decline end without anybody's name", "  check ((kind = 'lapsed') = (ended_by is null)),\n", ""],
     ["send a decline back without a reason, in the database", "  check ((kind = 'sent_back') = (reason is not null)),\n", ""],
   ]),
-  ...inFile("src/domain/evaluate.ts", [["let a medical director undo the committee's vote alone", " || state.voted;", ";"]]),
+  ...inFile("src/domain/evaluate.ts", [
+    ["let a medical director undo the committee's vote alone", " || state.voted;", ";"],
+    ["lose a question to a colleague when its item leaves the file", ", ...state.leftover];", "];"],
+  ]),
+  ...inFile("src/app/(desk)/cases/[id]/page.tsx", [["hide a question whose item has left the file", "state.leftover.length > 0 && ", "false && "]]),
   ...inFile("src/domain/second-review.ts", [
     ["confirm a decline after its evidence has changed", "evidenceHash(evidenceRecord(file, then)) === proposed.evidenceHash && ", ""],
     ["confirm a decline after a check has expired", " && standing(then) === standing(now)", ""],

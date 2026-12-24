@@ -125,6 +125,9 @@ export const licensingBoard = (subject: Subject, state: string): SourceId => {
 };
 const from = (id: SourceId) => () => id;
 
+/** The requirement of an item, from the id of the item. */
+export const requirementOf = (lineId: string): Requirement => REQUIREMENTS.find((r) => r.id === lineId.split(":")[0])!;
+
 export const REQUIREMENTS: Requirement[] = [
   {
     id: "application",

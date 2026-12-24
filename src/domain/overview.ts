@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { cannotDecide } from "./decide";
 import { due, fullName, plural } from "./describe";
-import { awaited, peopleWhoWorkedOn, type Evaluation, type LineState } from "./evaluate";
+import { awaited, openQuestions, peopleWhoWorkedOn, type Evaluation, type LineState } from "./evaluate";
 import { waitingDecline } from "./second-review";
 import type { CaseFile, Person } from "./types";
 
@@ -44,7 +44,7 @@ export const toConfirm = (person: Person, items: Item[]) => items.filter(({ file
 
 /** What waits for one person, in a sentence. Null when nothing does. */
 export function waitsForPerson(person: Person, items: Item[], monthly: { dueOn: string; daysLeft: number }): string | null {
-  const asked = open(items).filter(({ state }) => state.lines.some((line) => line.escalation?.to === person.id)).length;
+  const asked = open(items).filter(({ state }) => openQuestions(state).some((e) => e.to === person.id)).length;
   const question = asked > 0 && `${plural(asked, "question")} from a colleague`;
   const say = (...parts: (string | false)[]) => parts.filter(Boolean).join(". ") || null;
 

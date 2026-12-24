@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { needsCommittee, type Clock, type Evaluation, type Line, type LineState } from "./evaluate";
+import { needsCommittee, openQuestions, type Clock, type Evaluation, type Line, type LineState } from "./evaluate";
 import type { CaseReason, CaseRecord, Grounds, Outcome, Person, ProposedDecline, Role, Subject } from "./types";
 
 /** The words the screens use for things the rules work out. */
@@ -68,7 +68,7 @@ export function nextSteps(state: Evaluation, waiting: ProposedDecline | null): s
   if (state.stage === "ready") return [needsCommittee(state) ? "Committee decision" : "Medical director approval"];
   const count = (wanted: LineState) => state.lines.filter((line) => line.state === wanted).length;
   const down = state.lines.filter((line) => line.state === "check" && line.findings.some((f) => f.kind === "source_down")).length;
-  const asked = state.lines.filter((line) => line.escalation).length;
+  const asked = openQuestions(state).length;
   const steps = [
     state.unfinished && "Not completed in time, committee decision needed",
     count("ask_applicant") && `Request ${plural(count("ask_applicant"), "document")}`,

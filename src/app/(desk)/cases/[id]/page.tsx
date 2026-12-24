@@ -8,6 +8,7 @@ import { ActionForm } from "@/components/action-form";
 import { ApplicantView } from "@/components/applicant";
 import { DecisionForm } from "@/components/decision";
 import { Evidence } from "@/components/evidence";
+import { LeftoverQuestions } from "@/components/remedy";
 import { Follow } from "@/components/follow";
 import { History } from "@/components/history";
 import { WhoWasTold } from "@/components/notices";
@@ -163,6 +164,8 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
           <Evidence key={`${chosen.id}-${person.id}`} file={file} line={chosen} people={people} person={person} open={!file.decision} events={events} next={next && { id: next.id, name: lineName(next) }} />
         </Follow>
       </div>
+
+      {!file.decision && state.leftover.length > 0 && <LeftoverQuestions file={file} leftover={state.leftover} person={person} name={(one) => people.find((p) => p.id === one)?.name ?? one} />}
 
       {!file.decision && (
         <section id="decision" data-guide="decision" className="mt-12 scroll-mt-6">

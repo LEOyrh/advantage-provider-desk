@@ -4,7 +4,7 @@ import Link from "next/link";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
-import { evaluate, type Evaluation } from "@/domain/evaluate";
+import { evaluate, openQuestions, type Evaluation } from "@/domain/evaluate";
 import { toConfirm, toDecide, type Item } from "@/domain/overview";
 import { waitingDecline } from "@/domain/second-review";
 import type { Person } from "@/domain/types";
@@ -30,7 +30,7 @@ export default async function QueuePage() {
     ["Waiting for the second review of a decline", second.filter((i) => !toReview.includes(i)), ""],
     ...lists.slice(-1),
   ];
-  const asked = items.filter((i) => i.state.lines.some((line) => line.escalation?.to === person.id) && !i.file.decision);
+  const asked = items.filter((i) => openQuestions(i.state).some((e) => e.to === person.id) && !i.file.decision);
   const sections: Section[] = asked.length > 0 ? [["Questions for you", asked, ""], ...rest] : rest;
   return (
     <>

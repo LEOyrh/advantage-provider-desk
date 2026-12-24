@@ -6,9 +6,9 @@ import { longDate } from "@/domain/dates";
 import { ROLE_NAMES, lineName } from "@/domain/describe";
 import { unread, type Finding, type Line } from "@/domain/evaluate";
 import { hint, isList, label } from "@/domain/fields";
-import { CLOCK, NO_RECORD, SOURCE_NAMES } from "@/domain/policy";
+import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, storyOf, waysOut, type Way } from "@/domain/remedy";
-import type { CaseFile, Outcome, Person } from "@/domain/types";
+import type { CaseFile, Escalation, Outcome, Person } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
 import { ActionForm } from "./action-form";
 import { when } from "./history";
@@ -259,7 +259,7 @@ export function AskColleague({ file, line, people, person }: { file: CaseFile; l
 }
 
 /** Questions about this line and what came back. Whoever was asked can answer right here. */
-export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Line; person: Person; open: boolean; name: (id: string) => string }) {
+export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Pick<Line, "id" | "requirement">; person: Person; open: boolean; name: (id: string) => string }) {
   const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
   if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>A question was asked about this result. It is visible only to people who review the file.</p>;
   return asked.map((e) => (
@@ -292,6 +292,23 @@ export function Questions({ file, line, person, open, name }: { file: CaseFile; 
       )}
     </div>
   ));
+}
+
+/** Questions about items that are not on the file any more. Nobody can decide the file before they are closed, so they have to be somewhere. */
+export function LeftoverQuestions({ file, leftover, person, name }: { file: CaseFile; leftover: Escalation[]; person: Person; name: (id: string) => string }) {
+  return (
+    <section className="sheet mt-8 space-y-5 p-6">
+      <h2>Open questions about removed items</h2>
+      <p className="max-w-[62ch]">These items are no longer part of the file. Before anyone can decide it, each question has to be answered or withdrawn.</p>
+      {leftover.map((e) => (
+        <div key={e.id} className="space-y-3">
+          <p className="font-semibold">{requirementOf(e.lineId).title}</p>
+          <Questions file={{ ...file, escalations: [e] }} line={{ id: e.lineId, requirement: requirementOf(e.lineId) }} person={person} open name={name} />
+          {person.role === "coordinator" && <ActionForm action={takeBackQuestion} fields={{ caseId: file.record.id, escalationId: e.id }} submit="Withdraw the question" busy="Withdrawing" quiet />}
+        </div>
+      ))}
+    </section>
+  );
 }
 
 /** Everything that was tried on a line that failed at some point, in order. */

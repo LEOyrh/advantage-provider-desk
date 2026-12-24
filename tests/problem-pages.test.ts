@@ -142,6 +142,31 @@ describe("a question to a colleague", () => {
     expect(words(await page("ruth", "queue"))).not.toContain("Questions for you");
   });
 
+  it("stays on the page when its item is not on the file any more, until somebody closes it", async () => {
+    const [desk] = await db.query<{ id: string }>("select id from credentialing.workspace order by created_at desc limit 1");
+    const ask = (to: string, lineId: string, says: string) =>
+      db.query("insert into credentialing.escalation (workspace_id, id, case_id, line_id, to_person, question, asked_by, asked_on, due_on) values ($1, gen_random_uuid(), 'fenwick', $2, $3, $4, 'nora', '2026-12-28', '2026-12-31')", [desk.id, lineId, to, says]);
+    const fenwick = (who: string) => page(who, "case", { id: "fenwick" });
+    expect(await fenwick("nora")).not.toContain("Open questions about removed items");
+    await ask("ruth", "license:closed", "Did they ever work at this address?");
+    await ask("brandt", "claims_history:old", "Is a settlement of 90,000 dollars usual here?");
+
+    const hers = await fenwick("ruth");
+    expect(words(hers)).toMatch(/Open questions about removed items .*State license Nora Pell asked you Did they ever work at this address\?/);
+    expect(words(hers)).not.toContain("90,000");
+    expect(hers).not.toContain("Withdraw the question");
+    expect(words(await page("ruth", "queue"))).toMatch(/Questions for you .*Alice Fenwick/);
+    expect(words(await fenwick("lund"))).toContain("A question to a colleague is still open.");
+
+    const escalationId = /name="escalationId" value="([^"]+)"/.exec(hers)![1];
+    await send("ruth", actions.answerColleague, { caseId: "fenwick", escalationId, answer: "No, they moved before they applied." });
+    const left = await fenwick("nora");
+    expect(words(left)).not.toContain("Did they ever work at this address?");
+    await send("nora", actions.takeBackQuestion, { caseId: "fenwick", escalationId: /name="escalationId" value="([^"]+)"/.exec(left)![1] });
+    expect(await fenwick("nora")).not.toContain("Open questions about removed items");
+    expect(words(await fenwick("lund"))).not.toContain("A question to a colleague is still open.");
+  });
+
   it("about a Data Bank result is not shown to compliance", async () => {
     await send("nora", actions.askColleague, { ...question, lineId: "claims_history", to: "brandt", question: "Is a settlement of 210,000 dollars usual here?" });
     expect(words(await kessler("brandt", { line: "claims_history" }))).toContain("210,000");

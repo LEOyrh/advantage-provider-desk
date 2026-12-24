@@ -13,7 +13,7 @@ import { waitingDecline } from "@/domain/second-review";
 import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { lastReview, monthlyQuestions } from "@/domain/monitor";
-import { CLOCK, NO_RECORD, SOURCE_NAMES } from "@/domain/policy";
+import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Escalation, Grounds, Organization, Outcome, Owner, Person, ProposedDecline, Role, SourceAnswer, SourceCheck } from "@/domain/types";
@@ -155,7 +155,12 @@ function lineOf(state: Evaluation, lineId: string): Line {
   return line;
 }
 
-const nameOf = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
+/** What a question is about. A newer form may have taken the item off the file since, and the question still has to be closed. */
+type Asked = Pick<Line, "requirement" | "targetName">;
+const askedAbout = (state: Evaluation, { lineId }: Escalation): Asked =>
+  state.lines.find((line) => line.id === lineId) ?? { requirement: requirementOf(lineId), targetName: null };
+
+const nameOf = (line: Asked) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
 /** They record that they compared a Social Security number, not the number itself. */
 export function noSsn(text: string): string {
@@ -381,7 +386,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
   });
 
 /** Compliance reads the log, and may not see what the Data Bank says. */
-const inTheLog = (line: Line, words: string) => (line.requirement.restricted ? "." : `: ${words}`);
+const inTheLog = (line: Asked, words: string) => (line.requirement.restricted ? "." : `: ${words}`);
 
 /** The usual steps did not help, or it takes someone who knows more. One named person gets the question, and a day to answer by. */
 export const askColleague = (ctx: Context, caseId: string, lineId: string, input: { to: string; question: string }) =>
@@ -419,7 +424,7 @@ export const answerColleague = (ctx: Context, caseId: string, escalationId: stri
     const says = safeText(answer, 15, "The answer");
     must(says.length <= 1000, "Keep the answer under 1,000 characters.");
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "answered", says, by: ctx.person.id, on: today })]);
-    const line = lineOf(state, asked.lineId);
+    const line = askedAbout(state, asked);
     await log("colleague_answered", `Answered the question about "${nameOf(line)}"${inTheLog(line, says)}`, { line: asked.lineId, escalation: asked.id });
     return "Sent. The coordinator can now see your answer.";
   });
@@ -429,7 +434,7 @@ export const takeBackQuestion = (ctx: Context, caseId: string, escalationId: str
     openFile(file);
     const asked = openQuestion(file, escalationId);
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "taken_back", says: null, by: ctx.person.id, on: today })]);
-    await log("question_taken_back", `Withdrew the question about "${nameOf(lineOf(state, asked.lineId))}".`, { line: asked.lineId, escalation: asked.id });
+    await log("question_taken_back", `Withdrew the question about "${nameOf(askedAbout(state, asked))}".`, { line: asked.lineId, escalation: asked.id });
     return "Question withdrawn.";
   });
 

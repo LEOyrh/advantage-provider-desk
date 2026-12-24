@@ -17,6 +17,7 @@ Not released yet.
 - Declines that were signed in an earlier version stay as they were. Their page now says that the second reviewer's own signature was not required at the time.
 - The form for a manual check no longer has a status selected in advance. Before, "Active" was selected, so somebody who forgot that box could record it by accident.
 - Laws about Indian health programs now have their own label on the Rules page. Before, they were marked as rules for Medicare Advantage plans, but counsel has to confirm how they apply to such a plan.
+- If a new form removed an item from a file while a colleague still had a question about it, nobody could close that question or decide the file. The file now shows such questions, and they can be answered or withdrawn.
 - On a phone, the menu for switching between people now fits on the screen. Before, part of it was cut off.
 - The guided tour now also points at the decision after somebody has signed it. Before, it pointed only at the form, which is gone by then.
 - We corrected how the app and the docs describe the age limit for the signed application of a doctor or nurse practitioner. We chose 120 days, although NCQA allows an accredited plan 180. Before, the app said that NCQA's pages give both numbers, but it left out that the 120 days are for companies that verify credentials.
