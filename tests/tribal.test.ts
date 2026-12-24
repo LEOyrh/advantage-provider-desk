@@ -184,6 +184,8 @@ describe("a visitor who tries it", () => {
     await at.papers(at.id, FIRST);
     expect(await letters(at, at.id)).toEqual(["federal_tort_letter", "license_letter", "license_letter"]);
     await at.check(at.id, FIRST);
+    const asked = (await at.load(at.id)).checks.filter((check) => check.requirementId === "facility_license");
+    expect(asked.map((check) => check.answer)).toEqual([{ found: false }, { found: false }]);
     const now = await at.state(at.id, FIRST);
     expect(now.findings.map((f) => f.kind).sort()).toEqual(["declared", "facility_exemption", "facility_exemption", "tort_cover"]);
     expect(now.routeReasons).toEqual(expect.arrayContaining(["Letter instead of a state license.", "Federal tort coverage instead of a policy."]));
