@@ -120,7 +120,7 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
           </div>
         </div>
         <h3 className="mt-6 border-t border-line pt-4">{county === null ? "Specialties" : `Specialties in ${county} County`}</h3>
-        {perKind.length === 0 && <p className="mt-2 text-soft">There are no providers in this county yet.</p>}
+        {perKind.length === 0 && <p className="mt-2 text-soft">{county === null ? "There are no providers in the network yet." : "There are no providers in this county yet."}</p>}
         <ul className="mt-2 gap-x-8 sm:columns-2 lg:columns-4">
           {perKind.map(([name, count]) => (
             <li key={name} className={`flex break-inside-avoid justify-between gap-4 px-2 py-0.5 ${name === kind ? "rounded bg-ground font-bold" : ""}`}>

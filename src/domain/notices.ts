@@ -111,6 +111,15 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   return news;
 }
 
+/** A reminder is stored under the name its deadline had first. A better name must not send it a second time. */
+const STORED_AS: Record<string, string> = {
+  "Complete recredentialing": "Finish the review",
+  "Complete the file": "Finish the whole file",
+  "Notify the applicant of missing items": "Tell the applicant what is missing",
+  "Start all source checks": "Start every source check",
+  "Make a decision": "Decide",
+};
+
 /** What nobody did yet, and who could. Asked once a day for each file. */
 export function remindersOn(now: Moment, today: string, people: Person[]): Notice[] {
   const { file, state } = now;
@@ -127,7 +136,7 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
   if (clock && clock.daysLeft <= SOON) {
     const ready = state.stage === "ready";
     const what = clock.label === "Make a decision" && !ready ? "some items are open, and the decision is due" : clock.label.toLowerCase();
-    tell(ready ? decidersOf(now, people) : [assignedTo], "deadline", `${clock.label} ${clock.dueOn}`, `${subject.name}: ${what} by ${longDate(clock.dueOn)}.`);
+    tell(ready ? decidersOf(now, people) : [assignedTo], "deadline", `${STORED_AS[clock.label] ?? clock.label} ${clock.dueOn}`, `${subject.name}: ${what} by ${longDate(clock.dueOn)}.`);
   }
 
   if (state.unfinished)

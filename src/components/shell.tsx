@@ -7,6 +7,7 @@ import { actAs, openDemo, openNotice, readNotices, startOver } from "@/app/actio
 import { ROLE_DOES, ROLE_NAMES } from "@/domain/describe";
 import type { Person, Role } from "@/domain/types";
 import { StartGuide } from "@/guide/guide";
+import { goTo } from "@/guide/place";
 import { BUTTON_HELP, PAGE_HELP } from "@/guide/texts";
 import type { Told } from "@/server/notices";
 import { MarkAsRead, NoticeList } from "./notices";
@@ -51,7 +52,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
         </Link>
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="hidden text-soft sm:inline">{today}</span>
-          {!owned && <StartGuide className="btn btn-quiet px-3 py-1.5 font-normal" />}
+          {!owned && <StartGuide person={person} className="btn btn-quiet px-3 py-1.5 font-normal" />}
           {/* A new key closes it: after a notice is opened, on another page, or for another person. One of the two is open at a time. */}
           <details key={`${person.id} ${path} ${unread[person.id] ?? 0}`} name="bar">
             <summary data-help={BUTTON_HELP.notices} className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
@@ -92,7 +93,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
                 ))}
               </form>
               <form action={owned ? openDemo : startOver} className="mt-2 border-t border-line pt-2">
-                <button data-help={owned ? undefined : BUTTON_HELP.reset} className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Reset the demo"}</button>
+                <button onClick={() => goTo(null)} data-help={owned ? undefined : BUTTON_HELP.reset} className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Reset the demo"}</button>
               </form>
               {owned && (
                 <Link href="/apply" className="block rounded px-3 py-2 text-ink no-underline hover:bg-ground">

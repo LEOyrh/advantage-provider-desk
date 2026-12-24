@@ -54,7 +54,7 @@ export const canCheckFairness = (reviewer: Person, decider: Person, workedOn: Se
 export const canStillDecline = (people: Person[], workedOn: Set<string>) =>
   people.some((chair) => chair.role === "committee_chair" && !workedOn.has(chair.id) && people.some((p) => canCheckFairness(p, chair, workedOn)));
 
-/** A decitem is always the committee's, so it needs a vote even when the file is clean. */
+/** A decline is always the committee's, so it needs a vote even when the file is clean. */
 export const needsVote = (evaluation: Evaluation, outcome: DecisionInput["outcome"]) => evaluation.route === "committee" || outcome === "declined";
 
 /** Is this decision complete and allowed? Returns the reason if not. */

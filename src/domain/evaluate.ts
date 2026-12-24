@@ -37,6 +37,8 @@ export interface Finding {
   kind: FindingKind;
   title: string;
   detail: string;
+  /** The title it is stored under, see `Text`. */
+  storedAs: string;
   /** Ways a person may settle it. Empty means only new evidence can fix it. */
   settledBy: Outcome[];
   fingerprint: string;
@@ -404,8 +406,8 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     readings: readings.map((r) => [r.id, r.field, r.value]),
     answer: check ? [check.outcome, check.answer] : null,
   };
-  const problems: { kind: FindingKind; title: string; detail: string; about: unknown; ownId?: string }[] = [];
-  const add: Add = (kind, title, detail, about = detail, ownId) => problems.push({ kind, title, detail, about, ownId });
+  const problems: { kind: FindingKind; title: string; detail: string; storedAs: string; stored: string; about: unknown; ownId?: string }[] = [];
+  const add: Add = (kind, title, detail, about = stored(detail), ownId) => problems.push({ kind, title: shown(title), detail: shown(detail), storedAs: stored(title), stored: stored(detail), about, ownId });
 
   if (needsDocument && documents.length === 0) {
     add("missing", `${requirement.title} is missing`, `We do not have this yet. ${requirement.asks}`);
@@ -432,13 +434,13 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     add("out_of_date", `${requirement.title}: a new check is needed`, `An earlier match on this list ended on ${longDate(over)}. This result is from ${longDate(check!.checkedOn)}, so it does not cover the time after that date. Check the list again.`);
   }
 
-  const toFinding = ({ about, ownId, ...p }: (typeof problems)[number], i: number): Finding => {
+  const toFinding = ({ about, ownId, stored, ...p }: (typeof problems)[number], i: number): Finding => {
     // Two problems of the same kind on one line are settled one by one, so each has its own id.
     const nth = problems.slice(0, i).filter((other) => other.kind === p.kind).length + 1;
     const findingId = ownId ?? (nth === 1 ? `${id}/${p.kind}` : `${id}/${nth}/${p.kind}`);
     // The quote is the question with its yes or no, so it is the same whatever they report. On a form they signed since, it can be something else.
     const form = FROM_THE_FORM.includes(p.kind) ? formsOn(file).slice(1).at(-1)?.id : undefined;
-    const fingerprint = fingerprintOf([evidence, p.kind, p.detail, ...(form ? [form] : [])]);
+    const fingerprint = fingerprintOf([evidence, p.kind, stored, ...(form ? [form] : [])]);
     const sameAs = fingerprintOf([id, p.kind, about]);
     // A name or an action is the same whatever else changes on the file, so nobody has to say twice what it was.
     const isAbout = (r: Resolution) => (r.sameAs && STAYS.includes(p.kind) ? r.sameAs === sameAs : r.findingId === findingId && r.fingerprint === fingerprint);
@@ -595,7 +597,7 @@ export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>
  * the id is right. The rest goes by its title: a name that differs, cover that is too low or a gap is the same question
  * whatever name, amount or month comes next. A yes about discipline on a newer form can be about something else.
  */
-export const problemOf = (f: Finding) => (f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${SEVERAL.includes(f.kind) ? f.sameAs : f.title}${f.form ? `/${f.form}` : ""}` : f.id);
+export const problemOf = (f: Finding) => (f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${SEVERAL.includes(f.kind) ? f.sameAs : f.storedAs}${f.form ? `/${f.form}` : ""}` : f.id);
 /** More than one of these can have the same title, and each is a question of its own. */
 const SEVERAL: FindingKind[] = ["changed", "taken_back", "owner_gone"];
 export const isAbout = (request: ApplicantRequest, finding: Finding) => !request.about || request.about.includes(problemOf(finding));
@@ -708,8 +710,16 @@ export function wantedFields(requirement: Requirement, doc: Pick<CaseDocument, "
   return requirement.fields;
 }
 
+/**
+ * What people settled, and what they asked an applicant, is stored under the words a problem had that day. So when it gets
+ * better words, the ones it is stored under stay here in `was`. Without them, a new version would forget both.
+ */
+type Text = string | { now: string; was: string };
+const shown = (text: Text) => (typeof text === "string" ? text : text.now);
+const stored = (text: Text) => (typeof text === "string" ? text : text.was);
+
 /** `about` is what the problem is about, when that is more than its text says. `ownId` is for one that has to be found by its id. */
-type Add = (kind: FindingKind, title: string, detail: string, about?: unknown, ownId?: string) => void;
+type Add = (kind: FindingKind, title: Text, detail: Text, about?: unknown, ownId?: string) => void;
 type Value = (field: string) => string | null;
 
 /** What a person still has to read in this document. */
@@ -755,7 +765,8 @@ function checkDocument({ file, requirement, documents, value, readings, location
       checkName(value(subject.kind === "practitioner" ? "full_name" : "legal_name")!, subject, "application", add);
       for (const [field, what] of Object.entries({ ...DECLARED, ...DECLARED_BY_ORGANIZATION })) {
         const said = readings.find((r) => r.field === field && r.value.toLowerCase() === "yes");
-        if (said) add("declared", `The applicant reports ${what}`, `The application says: "${said.quote}" The applicant's explanation is on the form.`);
+        const was = field === "work_limits" ? "a limit on doing the work" : what;
+        if (said) add("declared", { now: `The applicant reports ${what}`, was: `The applicant reports ${was}` }, { now: `The application says: "${said.quote}" The applicant's explanation is on the form.`, was: `The application says: "${said.quote}" What they wrote about it is on the form.` });
       }
       // Most forms have nothing here, so it is not one of the values that have to be read.
       for (const { value: changes } of alsoSaid(file, documents, "changes")) add("changed", "The provider reported a change", `The provider wrote: "${changes}" Record how this was handled.`, changes);
@@ -771,39 +782,47 @@ function checkDocument({ file, requirement, documents, value, readings, location
         }
         const named = readings.filter((r) => r.field === "owner");
         const listed = listedOwners(file);
-        const differences = [
-          ...(listed.length > 0 && listed.length < named.length ? ["The form lists owners but also says that nobody owns 5% or more."] : []),
-          ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => `${o.name} is on the form with ${o.share}% but is not in the profile.`),
-          ...subject.owners.flatMap((known) => {
+        const differences: Text[] = [
+          ...(listed.length > 0 && listed.length < named.length ? [{ now: "The form lists owners but also says that nobody owns 5% or more.", was: "The form names owners, and also says that nobody owns 5% or more." }] : []),
+          ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => ({ now: `${o.name} is on the form with ${o.share}% but is not in the profile.`, was: `${o.name} is on the form with ${o.share}%, and not in the profile.` })),
+          ...subject.owners.flatMap((known): Text[] => {
             const form = listed.find((o) => same(o.name, known.name));
             if (former.some((name) => same(name, known.name))) return [];
-            if (!form) return [`${known.name} is in the profile but is not on the form.`];
+            if (!form) return [{ now: `${known.name} is in the profile but is not on the form.`, was: `${known.name} is in the profile and not on the form.` }];
             return form.share === known.share ? [] : [`${known.name} has ${form.share}% on the form and ${known.share}% in the profile.`];
           }),
         ];
-        if (differences.length > 0) add("mismatch", "Owners differ", `${differences.join(" ")} We check everyone on both lists against the exclusion list.`);
+        if (differences.length > 0) add("mismatch", "Owners differ", { now: `${differences.map(shown).join(" ")} We check everyone on both lists against the exclusion list.`, was: `${differences.map(stored).join(" ")} Everyone on either list is checked against the exclusion list.` });
       }
       return;
     }
     case "work_history": {
       const gaps = findGaps(readings.filter((r) => r.field === "job").map((r) => r.value), file.record.receivedOn);
       if (gaps === "unreadable") add("unreadable", "Work history: missing dates", "One of the jobs has no clear start or end month. A person needs to read it.");
-      else for (const gap of gaps) add("gap", "Gap in work history", `No job is listed from ${monthName(gap.from)} to ${monthName(gap.to)}, which is ${gap.months} months.`);
+      else for (const gap of gaps) add("gap", "Gap in work history", { now: `No job is listed from ${monthName(gap.from)} to ${monthName(gap.to)}, which is ${gap.months} months.`, was: `Nothing listed from ${monthName(gap.from)} to ${monthName(gap.to)}, ${gap.months} months.` });
       return;
     }
     case "cover": {
       if (documents[0]?.kind === "federal_tort_letter") {
         const employer = value("covered_employer")!;
         if (location && !same(employer, location.name)) {
-          add("mismatch", "The letter is from another employer", `It covers work at ${employer}. This item is for ${location.name}.`);
+          add("mismatch", "The letter is from another employer", { now: `It covers work at ${employer}. This item is for ${location.name}.`, was: `It covers work at ${employer}. This line is about ${location.name}.` });
         }
-        add("tort_cover", "Federal tort coverage instead of a policy", `${location?.name ?? "This employer"} relies on the Federal Tort Claims Act, which covers employees for work under the program's federal contract. The plan has to accept it in place of a policy.`);
+        const who = location?.name ?? "This employer";
+        add(
+          "tort_cover",
+          { now: "Federal tort coverage instead of a policy", was: "Federal tort cover instead of a policy" },
+          {
+            now: `${who} relies on the Federal Tort Claims Act, which covers employees for work under the program's federal contract. The plan has to accept it in place of a policy.`,
+            was: `${who} relies on the Federal Tort Claims Act. It covers employees for work inside the program's federal contract. The plan has to accept it in place of a policy.`,
+          },
+        );
         return;
       }
       const expires = value("policy_expires")!;
       if (expires < today) add("expired", `${requirement.title} has ended`, `The document shows an end date of ${longDate(expires)}.`);
       if (money(value("per_claim")!) < PLAN.minimumCover.perClaim || money(value("aggregate")!) < PLAN.minimumCover.aggregate) {
-        add("low_cover", `${requirement.title} is below the plan's minimum`, `The document shows ${value("per_claim")} per claim and ${value("aggregate")} a year.`);
+        add("low_cover", { now: `${requirement.title} is below the plan's minimum`, was: `${requirement.title.replace("coverage", "cover")} is below the plan's minimum` }, `The document shows ${value("per_claim")} per claim and ${value("aggregate")} a year.`);
       }
       checkName(value("insured_name")!, file.record.subject, "certificate", add);
       return;
@@ -862,16 +881,18 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
   if (requirement.shape === "list") {
     for (const { what: match, lastOn, place } of names) {
       const heardAt = place ? ` This came up on ${longDate(lastOn!)} during a check for ${place}.` : gone(lastOn);
-      add("possible_match", `Possible match on the ${source}`, `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${heardAt} A matching name does not confirm identity, so a person has to compare the Social Security number.`.replace(/\s+/g, " "), match);
+      const now = `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${heardAt} A matching name does not confirm identity, so a person has to compare the Social Security number.`;
+      const was = `The list has ${match.name}. ${match.text} A name is not proof. Someone has to compare the Social Security number.`;
+      add("possible_match", `Possible match on the ${source}`, { now: now.replace(/\s+/g, " "), was: was.replace(/\s+/g, " ") }, match);
     }
   }
   if (requirement.shape === "discipline") {
-    for (const { what: action, lastOn } of actions) add("board_action", "Board action against a license", `${longDate(action.on)}: ${action.text}${gone(lastOn)}`, action);
+    for (const { what: action, lastOn } of actions) add("board_action", { now: "Board action against a license", was: "A board has acted on a license" }, `${longDate(action.on)}: ${action.text}${gone(lastOn)}`, action);
   }
   if (requirement.shape === "claims" && actions.length > 0) {
     const reports = actions.length;
     // The content stays inside the result, where every opening is logged. A finding is copied into the log, so it only says there is something.
-    add("claims_history", reports === 1 ? "Report in the Data Bank" : `${reports} reports in the Data Bank`, `Open the result to read the details.${actions.some((one) => one.lastOn) ? " Some of it is missing from the latest result." : ""}`, actions.map((one) => fingerprintOf(one.what)).sort());
+    add("claims_history", reports === 1 ? "Report in the Data Bank" : `${reports} reports in the Data Bank`, { now: `Open the result to read the details.${actions.some((one) => one.lastOn) ? " Some of it is missing from the latest result." : ""}`, was: "Open the result to read what it says." }, actions.map((one) => fingerprintOf(one.what)).sort());
   }
 
   if (inDoubt) {
@@ -920,7 +941,7 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
   if (answer.expires && !isDate(answer.expires)) {
     unclear(`The end date is "${answer.expires}", which is not a valid date.`);
   } else if (answer.expires && answer.expires < today) {
-    add(inEffect ? "not_in_effect" : "expired", `${requirement.title} has expired`, `The ${source} shows an end date of ${longDate(answer.expires)}. If it was renewed, check again.`);
+    add(inEffect ? "not_in_effect" : "expired", `${requirement.title} has expired`, { now: `The ${source} shows an end date of ${longDate(answer.expires)}. If it was renewed, check again.`, was: `The ${source} shows it ended ${longDate(answer.expires)}. If it was renewed, ask again.` });
   }
   const copyEnds = value(requirement.fields.find((f) => f.endsWith("_expires")) ?? "");
   if (!answer.expires && copyEnds && copyEnds < today) unclear(`The result has no end date, and the copy on file ended ${longDate(copyEnds)}.`);
@@ -935,7 +956,7 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
 
   const given = documents.length > 0 ? value(requirement.fields.find((f) => /number|npi|ccn/.test(f)) ?? "") : null;
   if (given && !answer.number) unclear("The result has no number, so it cannot be matched to the document.");
-  else if (given && !same(given, answer.number!)) add("mismatch", `${requirement.title}: numbers differ`, `The document shows ${given}. The ${source} shows ${answer.number}.`);
+  else if (given && !same(given, answer.number!)) add("mismatch", `${requirement.title}: numbers differ`, { now: `The document shows ${given}. The ${source} shows ${answer.number}.`, was: `The document says ${given}. The ${source} says ${answer.number}.` });
   checkWhose(answer, { requirement, subject, source, unclear, add });
 }
 
@@ -950,7 +971,11 @@ function checkAccreditation(answer: SourceAnswer, { source, value, today, unclea
   const says = answer.detail ?? (answer.found ? "It is not current." : `The ${source} has no record.`);
   const surveyed = value("survey_date");
   if (surveyed && surveyed <= today && addMonths(surveyed, PLAN.surveyAcceptedForMonths) >= today) {
-    add("accreditation_lapsed", title, `${says} A government survey was completed on ${longDate(surveyed)}, which is within the ${PLAN.surveyAcceptedForMonths}-month limit. The result was: "${value("survey_result")}."`);
+    const limit = `${PLAN.surveyAcceptedForMonths}-month limit`;
+    add("accreditation_lapsed", title, {
+      now: `${says} A government survey was completed on ${longDate(surveyed)}, which is within the ${limit}. The result was: "${value("survey_result")}."`,
+      was: `${says} A government survey finished ${longDate(surveyed)}, inside the ${limit}. It says: "${value("survey_result")}."`,
+    });
   } else {
     add("missing", `${title}, and there is no recent survey`, `${says} Request a government survey report from the last ${PLAN.surveyAcceptedForMonths} months.`);
   }
@@ -962,8 +987,10 @@ function compareDisclosure(file: CaseFile, shown: boolean, source: string, add: 
   if (file.record.reason === "recredentialing" && !file.documents.some((doc) => doc.kind === "application")) return;
   const told = last(onForm(file, "discipline_disclosed"));
   const saidYes = told?.value.toLowerCase() === "yes";
-  if (shown && !saidYes) add("not_disclosed", "Discipline not reported on the application", `The application says: "${told?.quote ?? "nothing"}" The ${source} shows a record of discipline.`);
-  if (!shown && saidYes) add("disclosed", "Reported discipline not found", `The application says: "${told.quote}" The ${source} has no record of it. Ask the applicant what happened and where.`);
+  const says = `The application says: "${told?.quote ?? "nothing"}" The ${source}`;
+  if (shown && !saidYes) add("not_disclosed", { now: "Discipline not reported on the application", was: "The application says there was no discipline" }, { now: `${says} shows a record of discipline.`, was: `${says} shows otherwise.` });
+  if (!shown && saidYes)
+    add("disclosed", { now: "Reported discipline not found", was: "The applicant reports discipline that no board shows" }, { now: `${says} has no record of it. Ask the applicant what happened and where.`, was: `${says} has nothing. Ask what happened, and where.` });
 }
 
 /** Is this record about the person or facility on this file? */
@@ -971,14 +998,14 @@ function checkWhose(answer: SourceAnswer, { requirement, subject, source, unclea
   if (!answer.name) unclear("The result does not show whose record it is.");
   else if (requirement.restricted) {
     // The name is part of a restricted result, so it stays there too.
-    if (!knownAs(answer.name, subject)) add("mismatch", "Names differ", `The ${source} shows a different name. Open the result to compare it with ${subject.name}.`, answer.name);
+    if (!knownAs(answer.name, subject)) add("mismatch", "Names differ", { now: `The ${source} shows a different name. Open the result to compare it with ${subject.name}.`, was: `The ${source} has another name. Open the result to compare it with ${subject.name}.` }, answer.name);
   } else checkName(answer.name, subject, source, add);
 }
 
 const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => person(known) === person(name) && person(name) !== "");
 
 function checkName(name: string, subject: Subject, source: string, add: Add) {
-  if (!knownAs(name, subject)) add("mismatch", "Names differ", `The ${source} shows ${name}. This file is for ${subject.name}. Confirm that they are the same.`);
+  if (!knownAs(name, subject)) add("mismatch", "Names differ", { now: `The ${source} shows ${name}. This file is for ${subject.name}. Confirm that they are the same.`, was: `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.` });
 }
 
 function goodUntil(requirement: Requirement, check: SourceCheck | null, signedOn: string | null, today: string): string | null {

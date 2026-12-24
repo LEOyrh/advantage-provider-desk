@@ -38,7 +38,7 @@ vi.mock("next/headers", () => ({
 vi.mock("next/link", async () => ({ default: ({ prefetch, scroll, ...props }: { prefetch?: boolean; scroll?: boolean }) => (void prefetch, void scroll, createElement("a", props)) }));
 vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
 
-const { openDemo, showStop } = await import("@/app/actions");
+const { leaveTour, openDemo, showStop } = await import("@/app/actions");
 const { getSession } = await import("@/server/session");
 const { Shell } = await import("@/components/shell");
 
@@ -97,8 +97,17 @@ describe("the tour", () => {
     const brandt = STOPS.findIndex((stop) => stop.as === "brandt");
     await expect(showStop(brandt)).rejects.toThrow(`went to ${STOPS[brandt].page}`);
     expect(browser.cookies.get("desk_person")).toBe("brandt");
-    for (const none of [-1, STOPS.length, 0.5, NaN]) await expect(showStop(none)).resolves.toBeUndefined();
+    // A browser can send anything, also the name of something that every list has.
+    for (const none of [-1, STOPS.length, 0.5, NaN, "map", "length"]) await expect(showStop(none as number)).resolves.toBeUndefined();
     expect(browser.cookies.get("desk_person")).toBe("brandt");
+  });
+
+  it.each([["osei", "/overview"], ["tessa", "/invitations"], ["marsh", "/cases/marsh"]])("ends as %s, if that is who took it, on a page they can open", async (before, page) => {
+    await expect(showStop(1)).rejects.toThrow("went to /overview");
+    await expect(leaveTour(before)).rejects.toThrow(`went to ${page}`);
+    expect((await getSession()).person.id).toBe(before);
+    await expect(leaveTour("nobody")).resolves.toBeUndefined();
+    expect((await getSession()).person.id).toBe(before);
   });
 });
 

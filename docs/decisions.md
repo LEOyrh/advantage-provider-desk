@@ -173,7 +173,7 @@ A home health agency whose owner is on the exclusion list can sell that share an
 | A signed sale is enough proof that an owner has left | No rule read for this defines what counts | Compliance, counsel |
 | Someone who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
-| Federal tort cover and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
+| Federal tort coverage and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
 
 ## Left out, and why
 

@@ -35,6 +35,9 @@ export function workLeft(items: Item[]): { state: LineState; name: string; lines
 
 const byDeadline = (a: Item, b: Item) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999");
 
+/** The files this person can decide today. The chair can also end a review that was never finished, and that one is not ready. */
+export const toDecide = (person: Person, items: Item[]) => items.filter(({ file, state }) => cannotDecide(state, person, peopleWhoWorkedOn(file)) === null);
+
 /** What waits for one person, in a sentence. Null when nothing does. */
 export function waitsForPerson(person: Person, items: Item[], monthly: { dueOn: string; daysLeft: number }): string | null {
   const asked = open(items).filter(({ state }) => state.lines.some((line) => line.escalation?.to === person.id)).length;
@@ -47,7 +50,7 @@ export function waitsForPerson(person: Person, items: Item[], monthly: { dueOn: 
     return say(first !== undefined && `${plural(mine.length, "file")}. Next is ${fullName(first.file.record.subject)}${first.state.clock ? `, ${due(first.state.clock).toLowerCase()}` : ""}`, question);
   }
   if (person.role === "medical_director" || person.role === "committee_chair") {
-    const mine = items.filter(({ file, state }) => cannotDecide(state, person, peopleWhoWorkedOn(file)) === null);
+    const mine = toDecide(person, items);
     return say(mine.length > 0 && `${plural(mine.length, "file")} to decide. Next is ${fullName(mine.sort(byDeadline)[0].file.record.subject)}`, question);
   }
   if (person.role === "compliance") return say(`Monthly monitoring, ${due({ label: "", ...monthly }).toLowerCase()}`, question);

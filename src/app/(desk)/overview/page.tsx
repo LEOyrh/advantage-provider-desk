@@ -81,7 +81,7 @@ export default async function OverviewPage() {
         <section data-guide="work">
           <h2>Open work</h2>
           {work.length === 0 ? (
-            <p className="mt-2 text-soft">There is no open work. All open files are waiting for a decision.</p>
+            <p className="mt-2 text-soft">There is no open work.{ready.length > 0 && " All open files are waiting for a decision."}</p>
           ) : (
             <dl className="mt-3 border-t border-line">
               {work.map(({ state, name, lines, files }) => (

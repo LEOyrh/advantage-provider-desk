@@ -4,7 +4,7 @@
 import { driver } from "driver.js";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useTransition } from "react";
-import { showStop } from "@/app/actions";
+import { leaveTour, showStop } from "@/app/actions";
 import { ROLE_NAMES } from "@/domain/describe";
 import type { Person } from "@/domain/types";
 import { goTo, isNew, usePlace } from "./place";
@@ -28,11 +28,31 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
   const [page, line] = stop ? stop.page.split("?line=") : [];
   const here = stop !== undefined && page === path && (stop.as ?? person.id) === person.id && (line === undefined || decodeURIComponent(line) === search.get("line"));
   const open = place?.open === true && here && !moving;
+  const now = `${path} ${person.id}`;
 
   const go = (next: number) => {
-    goTo({ stop: next, open: true });
+    goTo({ stop: next, open: true, before: place?.before ?? person.id, leaving: now });
     move(() => showStop(next));
   };
+  const end = () => {
+    const before = place?.before;
+    goTo(null);
+    // Whoever has switched to somebody else in the meantime meant to be that person.
+    if (before && before !== person.id && (stop?.as ?? person.id) === person.id) move(() => leaveTour(before));
+  };
+
+  // They went to another page or switched to somebody else. The tour waits for them, and after its last stop it is over.
+  const left = place?.open === true && !here && !moving && place.leaving !== now;
+  useEffect(() => {
+    if (!left) return;
+    const wait = setTimeout(() => goTo(at === 0 || at === STOPS.length - 1 ? null : { ...place!, open: false }), 300);
+    return () => clearTimeout(wait);
+  }, [left, at, place]);
+
+  // They have arrived. If they now go back to the page before, they have left the tour.
+  useEffect(() => {
+    if (open && place?.leaving) goTo({ ...place, leaving: undefined });
+  }, [open, place]);
 
   // The first time somebody is here, the welcome comes up by itself.
   useEffect(() => {
@@ -42,7 +62,7 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
   useEffect(() => {
     if (!open) return;
     let leaving = false;
-    const close = () => goTo(at === 0 ? null : { stop: at, open: false });
+    const close = () => (at === 0 ? end() : goTo({ ...place, stop: at, open: false }));
     const tour = driver({
       steps: STOPS.map((one, i) => ({
         element: one.at ? `[data-guide="${one.at}"]` : undefined,
@@ -61,8 +81,8 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
       prevBtnText: at === 0 ? "Skip the tour" : "Back",
       doneBtnText: "Finish",
       closeBtnLabel: "Close the tour",
-      onNextClick: () => (at + 1 < STOPS.length ? go(at + 1) : goTo(null)),
-      onPrevClick: () => (at === 0 ? goTo(null) : go(at - 1)),
+      onNextClick: () => (at + 1 < STOPS.length ? go(at + 1) : end()),
+      onPrevClick: () => (at === 0 ? end() : go(at - 1)),
       onPopoverRender: ({ previousButton }) => {
         // On the first stop there is nothing to go back to, and the library switches the button off. Here it says no.
         previousButton.disabled = false;
@@ -77,7 +97,7 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
       leaving = true;
       tour.destroy();
     };
-    // `go` and `people` are made again on each render and mean the same.
+    // `go`, `end`, `place` and `people` are made again on each render and mean the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, at]);
 
@@ -90,7 +110,7 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
           <button type="button" onClick={() => go(at)} className="font-bold underline underline-offset-4">
             Continue
           </button>
-          <button type="button" onClick={() => goTo(null)} className="underline underline-offset-4">
+          <button type="button" onClick={end} className="underline underline-offset-4">
             End tour
           </button>
         </>
@@ -106,7 +126,9 @@ function who(people: Person[], id: string | null): string {
 }
 
 /** Starts the tour from the beginning, wherever somebody is. */
-export function StartGuide({ className }: { className: string }) {
+export function StartGuide({ person, className }: { person: Person; className: string }) {
+  const path = usePathname();
+  const place = usePlace();
   const [moving, move] = useTransition();
   return (
     <button
@@ -115,7 +137,7 @@ export function StartGuide({ className }: { className: string }) {
       data-help={BUTTON_HELP.tour}
       className={className}
       onClick={() => {
-        goTo({ stop: 1, open: true });
+        goTo({ stop: 1, open: true, before: place?.before ?? person.id, leaving: `${path} ${person.id}` });
         move(() => showStop(1));
       }}
     >

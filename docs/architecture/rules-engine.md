@@ -80,7 +80,7 @@ An item can have several issues, and each one is resolved separately. This way, 
 | Report in the Data Bank | For the committee |
 | Malpractice coverage below the plan's minimum | For the committee |
 | Licensed elsewhere, working at a tribal program | Accepted, or for the committee. The file goes to the committee either way |
-| Federal tort cover instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
+| Federal tort coverage instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
 | Accreditation lapsed, recent survey on file | Accepted, or for the committee. The file goes to the committee either way |
 | Something has changed since last time | Explained, or for the committee |
 | An answer was yes on an earlier form and is now no | For the committee, which reads both |

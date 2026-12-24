@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
+import { randomUUID } from "node:crypto";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadFiles, loadMemberships, loadSubjects } from "@/db/load";
+import { insert, personRow } from "@/db/rows";
 import { evaluate } from "@/domain/evaluate";
 import { waitsForPerson, workLeft, WORK, type Item } from "@/domain/overview";
 import type { Location, Subject } from "@/domain/types";
@@ -33,6 +35,9 @@ vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: asyn
 const { createWorkspace } = await import("@/server/workspace");
 const { countInvited } = await import("@/server/invitations");
 const { default: NetworkPage } = await import("@/app/(desk)/network/page");
+const { default: OverviewPage } = await import("@/app/(desk)/overview/page");
+const { default: QueuePage } = await import("@/app/(desk)/queue/page");
+const { runMonthly } = await import("@/server/commands");
 
 let db: Db;
 let ws: string;
@@ -84,6 +89,43 @@ describe("what waits for one person", () => {
 
   it("is the monthly run for compliance", () => {
     expect(waitsForPerson(person("ruth"), [], MONTHLY)).toMatch(/^Monthly monitoring, /);
+  });
+});
+
+describe("a review that was never finished", () => {
+  const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  it("is for the chair to end, on the overview and in the queue", async () => {
+    await runMonthly({ db, workspaceId: ws, person: person("ruth"), now: new Date(`${DEMO_DATE}T18:00:00Z`) });
+    // Her review was due on March 5.
+    await db.query("update credentialing.workspace set created_at = created_at - interval '68 days' where id = $1", [ws]);
+    browser.cookies.set("desk_person", "osei");
+    const overview = text(renderToStaticMarkup((await OverviewPage()) as ReactNode));
+    const said = Number(/(\d+) files? to decide/.exec(overview)![1]);
+    const [, ready, ...others] = renderToStaticMarkup((await QueuePage()) as ReactNode).split(/<h2[^>]*>/);
+    expect(ready).toMatch(/^Ready for your decision/);
+    expect(ready).toContain("Grace Lindqvist");
+    expect(new Set([...ready.matchAll(/href="\/cases\/([\w-]+)"/g)].map(([, id]) => id)).size).toBe(said);
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.join("")).not.toContain("Grace Lindqvist");
+    // The medical director cannot end it, so for them it is still in progress.
+    browser.cookies.set("desk_person", "brandt");
+    const [, theirs, ...rest] = renderToStaticMarkup((await QueuePage()) as ReactNode).split(/<h2[^>]*>/);
+    expect([theirs.includes("Grace Lindqvist"), rest.join("").includes("Grace Lindqvist")]).toEqual([false, true]);
+  });
+});
+
+describe("a workspace without files", () => {
+  it("does not say that files are waiting, or name a county", async () => {
+    ws = randomUUID();
+    await db.query("insert into credentialing.workspace (id) values ($1)", [ws]);
+    await insert(db, "person", PEOPLE.filter(({ role }) => role !== "applicant").map((one) => personRow(ws, one)));
+    browser.cookies.set("desk_workspace", ws);
+    browser.cookies.set("desk_person", "nora");
+    const overview = renderToStaticMarkup((await OverviewPage()) as ReactNode);
+    expect(overview).toContain("There is no open work.");
+    expect(overview).not.toContain("waiting for a decision");
+    const network = renderToStaticMarkup((await NetworkPage({ searchParams: Promise.resolve({}) })) as ReactNode);
+    expect(network).toContain("There are no providers in the network yet.");
   });
 });
 

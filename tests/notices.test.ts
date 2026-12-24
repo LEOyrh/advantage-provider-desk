@@ -191,6 +191,18 @@ describe("reminders", () => {
     expect((await on("2027-01-07")).filter((n) => n.to === "marsh")).toEqual([]);
   });
 
+  it.each([
+    ["Complete recredentialing", "Finish the review"],
+    ["Complete the file", "Finish the whole file"],
+    ["Notify the applicant of missing items", "Tell the applicant what is missing"],
+    ["Start all source checks", "Start every source check"],
+    ["Make a decision", "Decide"],
+  ])("are not sent again because %s has a better name than %s", async (label, stored) => {
+    const { file, state } = await load("marsh");
+    const news = remindersOn({ file, state: { ...state, clock: { label, dueOn: "2026-12-31", daysLeft: 3 } } }, DEMO_DATE, PEOPLE);
+    expect(news.map((n) => n.about)).toContain(`marsh ${stored} 2026-12-31`);
+  });
+
   it("stop once the applicant has sent it", async () => {
     ok(await askMarsh());
     ok(await cmd.sendDocument(as("marsh"), "marsh", "malpractice_cover", "okmulgee"));

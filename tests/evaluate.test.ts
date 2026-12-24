@@ -210,7 +210,7 @@ describe("problems", () => {
     const { marsh } = files();
     const at = line(marsh, "board_certification");
     const shows = (kind: FindingKind, title: string = kind, sameAs = title) =>
-      ({ id: `board_certification/${kind}`, lineId: "board_certification", kind, title, sameAs, settledBy: SETTLED_BY[kind] ?? [], resolution: null }) as unknown as Finding;
+      ({ id: `board_certification/${kind}`, lineId: "board_certification", kind, title, storedAs: title, sameAs, settledBy: SETTLED_BY[kind] ?? [], resolution: null }) as unknown as Finding;
     const settled = (finding: Finding) => ({ ...finding, resolution: {} }) as Finding;
     const waits = (about: Finding, ...findings: Finding[]) => {
       marsh.requests = [{ id: "r", requirementId: "board_certification", target: null, message: "", sentBy: "nora", sentOn: DEMO_DATE, dueOn: DEMO_DATE, about: [problemOf(about)] }];

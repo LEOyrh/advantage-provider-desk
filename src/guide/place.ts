@@ -8,6 +8,10 @@ export interface Place {
   stop: number;
   /** False after they closed it. They can go on from the same stop. */
   open: boolean;
+  /** Who they were before the tour. */
+  before?: string;
+  /** The page and the person they had when they pressed the last button. Until that changes, the next page is on its way. */
+  leaving?: string;
 }
 
 const KEY = "desk-tour";

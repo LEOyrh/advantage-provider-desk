@@ -381,6 +381,7 @@ describe("signing and after", () => {
       // The tour is about the sample files. Here it goes nowhere and switches to nobody.
       const before = browser.cookies.get("desk_person");
       for (const [i] of STOPS.entries()) await expect(demo.showStop(i)).resolves.toBeUndefined();
+      for (const { id: someone } of (await findSession())!.people) await expect(demo.leaveTour(someone)).resolves.toBeUndefined();
       expect(browser.cookies.get("desk_person")).toBe(before);
       await expect(demo.openDemo()).rejects.toThrow("went to /overview");
       expect(browser.cookies.get("desk_workspace")).not.toBe(workspaceId);

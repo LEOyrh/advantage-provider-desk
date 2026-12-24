@@ -3,19 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
-import { cannotDecide } from "@/domain/decide";
 import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
-import { evaluate, peopleWhoWorkedOn, type Evaluation } from "@/domain/evaluate";
-import type { CaseFile, Person } from "@/domain/types";
+import { evaluate, type Evaluation } from "@/domain/evaluate";
+import { toDecide, type Item } from "@/domain/overview";
+import type { Person } from "@/domain/types";
 import { COLUMN_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Work queue" };
-
-interface Item {
-  file: CaseFile;
-  state: Evaluation;
-}
 
 export default async function QueuePage() {
   const { db, workspaceId, person, people, now } = await getStaffSession();
@@ -48,13 +43,13 @@ type Section = [title: string, items: Item[], empty: string];
 function queueFor(person: Person, items: Item[]): [string, Section[]] {
   const at = (...stages: Evaluation["stage"][]) => items.filter((i) => stages.includes(i.state.stage));
   if (person.role === "medical_director" || person.role === "committee_chair") {
-    const mine = at("ready").filter((i) => cannotDecide(i.state, person, peopleWhoWorkedOn(i.file)) === null);
+    const mine = toDecide(person, items);
     return [
       person.role === "committee_chair" ? "Files for the committee" : "Files to approve",
       [
         ["Ready for your decision", mine, "There are no files waiting for your decision. A file appears here when all of its items are complete."],
         ["Ready for someone else to decide", at("ready").filter((i) => !mine.includes(i)), ""],
-        ["In progress", at("working", "with_applicant"), ""],
+        ["In progress", at("working", "with_applicant").filter((i) => !mine.includes(i)), ""],
         ["Decided", at("decided"), ""],
       ],
     ];

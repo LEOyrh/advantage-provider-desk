@@ -69,7 +69,7 @@ When the due date has passed, and something the provider was asked for in time i
 
 **Delays by the plan.** If the provider has sent everything and the plan is late, the chair cannot end their place. This also applies when the plan never asked, or when the due date it gave them has not passed yet. The database rejects such a decision even if the app would allow it.
 
-**A request counts only for its own subject.** A provider cannot lose their place over a document when the plan asked them about a name. One request can cover two things, such as a move and a yes on the form. In that case the provider sees it until both are resolved, even if its wording is only about the first. All gaps in a work history are one request. If a source leaves something out, the request stays open until there is a full answer. Asking for a clear copy counts as asking for a document, so a coordinator should try to read the first one before asking. The app does not check this.
+**A request counts only for its own subject.** A provider cannot lose their place over a document when the plan asked them about a name. One request can cover two things, such as a move and a yes on the form. In that case the provider sees it until both are resolved, even if its wording is only about the first. All gaps in a work history are one request. If a source leaves something out, the request stays open until there is a full answer. Asking for a clear copy counts as asking for a document, so a coordinator should try to read the first one before asking. The app does not check whether they did.
 
 ## Not built yet
 

@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { BOXES } from "@/domain/review";
-import type { SourceAnswer } from "@/domain/types";
+import type { Person, SourceAnswer } from "@/domain/types";
 import { readersFor } from "@/extraction/readers";
 import * as again from "@/server/again";
 import * as commands from "@/server/commands";
@@ -98,19 +98,31 @@ export async function startOver(): Promise<void> {
 /** The next page of the tour, as the person it belongs to. The tour is about the sample files, so there is none on a desk of someone's own. */
 export async function showStop(index: number): Promise<void> {
   const session = await getSession();
-  const stop = STOPS[index];
+  const stop = Number.isInteger(index) ? STOPS[index] : undefined;
   if (!stop || session.owned) return;
   if (stop.as) await rememberPerson(stop.as);
   redirect(stop.page);
 }
+
+/** After the tour, people are who they were before it. The tour can end as an applicant, who sees one file and no menu. */
+export async function leaveTour(before: string): Promise<void> {
+  const session = await getSession();
+  const person = session.people.find((p) => p.id === before);
+  if (!person || session.owned) return;
+  await rememberPerson(person.id);
+  redirect(onlyPageOf(person) ?? "/overview");
+}
+
+/** Applicants and recruiters have one page. Everybody else can open the rest. */
+const onlyPageOf = (person: Person) => (person.role === "applicant" ? `/cases/${person.caseId}` : person.role === "recruiter" ? "/invitations" : null);
 
 export async function actAs(form: FormData): Promise<void> {
   const session = await getSession();
   const person = session.people.find((p) => p.id === form.get("person"));
   if (!person) return;
   await rememberPerson(person.id);
-  if (person.role === "applicant") redirect(`/cases/${person.caseId}`);
-  if (person.role === "recruiter") redirect("/invitations");
+  const only = onlyPageOf(person);
+  if (only) redirect(only);
   const from = String(form.get("from") ?? "");
   if (from === "/invitations" && mayInvite(person.role)) redirect(from);
   redirect(/^\/(overview|cases|problems|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");

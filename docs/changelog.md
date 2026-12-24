@@ -12,17 +12,19 @@ December 23, 2026.
 - **An overview page.** The demo now opens there. It shows every provider from invitation to monthly monitoring, what is left to do, and which person does it.
 - **Explanations on every page.** Rest the pointer on a menu item, a column heading, a mark or a trade term, and a short explanation appears. The same terms are in the new [glossary](reference/glossary.md).
 - **A map of the network.** The network page shows how many approved providers work in each of Oklahoma's 77 counties. Select a county or a specialty to see who they are. The county borders come from the Census Bureau.
-- **A larger sample network.** The demo now opens with 56 approved providers in 23 counties. Before, it had seven. The new providers are fictional and the towns are real.
+- **A larger sample network.** The demo now opens with 56 approved providers in 23 counties. Before, it had seven. The new providers are fictional and the towns are real. The map shows 55, because it counts the doctors of a medical group and not the group itself.
 
 **Changed**
 
 - We rewrote the text of the app and of these docs in plain language. Some words changed with it. A line of a file is now an item, "Checked" is now "Verified", a problem is now an issue, and the full review is now recredentialing.
 - The text of the signed statements changed, so they have new version numbers. Statements that were signed before keep their own text.
-- A resolution belongs to the exact description of an issue. Some descriptions have new words, so issues that were already resolved on an open file have to be resolved again. Decisions are not affected.
+- The descriptions of many issues have new words. Issues that were already resolved stay resolved, and questions to applicants stay open, because the app also keeps the wording they were saved under.
+- The work queue of the committee chair now lists a recredentialing that was not completed in time, because the chair can end it.
 
 **How it was checked**
 
 - Two agents that had not written the new text compared it with the old one. They reported 104 points, and we corrected them. Among them were five sentences with a missing space or a repeated word, a sign-up page that called hashed passwords encrypted, and a tour page that named a button the home page does not have. After that, we read every sentence of the app and the docs once more and changed more than 200 passages that were clipped or hard to follow.
+- Another agent then tried the new version on a workspace from version 0.18.0 and found that the new wording had closed a question an applicant still had to answer. We fixed that for every issue a person can resolve. Then we ran all tests with the rules of both versions side by side and compared how every issue is saved, and there was no difference.
 - New tests open every stop of the tour as the person it belongs to and look for the part of the page it points at. Another test goes through the staff pages and fails if an abbreviation has no explanation.
 - We looked up the names of all sample clinics and providers in the national provider registry for Oklahoma. Eight of the new names were the same as a real one or close to it, so we changed them.
 

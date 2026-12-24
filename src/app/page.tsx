@@ -15,7 +15,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   return (
     <>
       <main className="mx-auto max-w-5xl px-5 pt-14 sm:pt-20">
-        <div className="flex items-baseline justify-between text-lg">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-lg">
           <p className="font-bold">Advantage Provider Desk</p>
           <nav aria-label="Site" className="flex gap-5">
             <Link href="/docs">Docs</Link>
@@ -69,7 +69,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                 : "You get your own copy, so you can change anything."}</p>
         </form>
 
-        <h2 className="mt-16 text-2xl">Seven sample files</h2>
+        <h2 className="mt-16 text-2xl">Sample files</h2>
         <ul className="mt-4 border-t border-line">
           {CASES.map((c) => (
             <li key={c.id} className="grid gap-x-6 border-b border-line py-3 sm:grid-cols-[17rem_1fr]">
