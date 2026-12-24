@@ -81,7 +81,7 @@ describe("guessing", () => {
     await site.member("long@example.com");
     await site.past("sign_in_tried", { email: "long@example.com", minutes: 3000, times: 99 });
     no(await site.visitor().signIn("long@example.com", OTHER), "do not match");
-    no(await site.visitor().signIn("long@example.com"), "Reset your password to get back in");
+    no(await site.visitor().signIn("long@example.com"), "Reset your password to sign in");
   });
 
   it("does not let refused tries lock an account for good", async () => {
@@ -160,7 +160,7 @@ describe("emails", () => {
 
   it("does not count a refused password", async () => {
     const dana = site.visitor();
-    for (let i = 0; i < 5; i++) no(await dana.signUp("picky@example.com", LEAKED), "data leak");
+    for (let i = 0; i < 5; i++) no(await dana.signUp("picky@example.com", LEAKED), "data breach");
     ok(await dana.signUp("picky@example.com"));
     expect(await site.events("picky@example.com")).toEqual(["sign_up_asked", "mail_sent"]);
   });
@@ -169,7 +169,7 @@ describe("emails", () => {
     const office = site.visitor("an-office");
     await site.past("reset_asked", { address: "an-office", minutes: 1400, times: 9 });
     ok(await office.askReset("many1@example.com"));
-    no(await office.askReset("many2@example.com"), "from where you are");
+    no(await office.askReset("many2@example.com"), "from your location");
     ok(await office.signUp("many3@example.com"));
   });
 
