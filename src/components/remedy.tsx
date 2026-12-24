@@ -301,7 +301,7 @@ export function LeftoverQuestions({ file, leftover, person, name }: { file: Case
       <h2>Open questions about removed items</h2>
       <p className="max-w-[62ch]">These items are no longer part of the file. Before anyone can decide it, each question has to be answered or withdrawn.</p>
       {leftover.map((e) => (
-        <div key={e.id} className="space-y-3">
+        <div key={e.id} className="space-y-3 [&>.border-l-4]:pl-4">
           <p className="font-semibold">{requirementOf(e.lineId).title}</p>
           <Questions file={{ ...file, escalations: [e] }} line={{ id: e.lineId, requirement: requirementOf(e.lineId) }} person={person} open name={name} />
           {person.role === "coordinator" && <ActionForm action={takeBackQuestion} fields={{ caseId: file.record.id, escalationId: e.id }} submit="Withdraw the question" busy="Withdrawing" quiet />}

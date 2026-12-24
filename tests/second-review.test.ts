@@ -118,7 +118,7 @@ describe("after the committee chair has signed a decline", () => {
     expect(file.proposedDeclines).toEqual([
       { id: expect.any(String), by: "osei", on: DEMO_DATE, reason: WHY, grounds: "conduct", votesFor: 1, votesAgainst: 4, reviewer: "lund", evidenceHash: evidenceHash(evidenceRecord(file, evaluate(file, DEMO_DATE))), end: null },
     ]);
-    expect((await news("kessler")).slice(before)).toEqual([{ to: "lund", kind: "second_review", says: "Dr. Marcus Osei signed a decline of Renata Kessler-Boyd and asks you to review it for discrimination." }]);
+    expect((await news("kessler")).slice(before)).toEqual([{ to: "lund", kind: "second_review", says: "Dr. Marcus Osei signed a decision to decline Renata Kessler-Boyd and asks you to review it for discrimination." }]);
     expect((await logged("kessler")).filter(([who]) => who === "osei")).toEqual([["osei", "proposed"]]);
   });
 
@@ -140,7 +140,7 @@ describe("after the committee chair has signed a decline", () => {
     // The hospital where she works hears of it as well, as it always has.
     expect((await state("persimmon", NEXT)).lines.find((l) => l.targetName === "Lena Hartwell")).toMatchObject({ check: { answer: { found: false } } });
     const [final] = (await loadAudit(db, ws, HARTWELL)).filter((e) => e.action === "decided");
-    expect(final).toMatchObject({ actor: "lund", summary: `Reviewed the decline of Lena Hartwell for discrimination and confirmed it, so it is final. Dr. Marcus Osei gave this reason: ${WHY}`, detail: { noticeDueOn: "2027-01-08" } });
+    expect(final).toMatchObject({ actor: "lund", summary: `Reviewed the decision to decline Lena Hartwell for discrimination and confirmed it, so it is final. Dr. Marcus Osei gave this reason: ${WHY}`, detail: { noticeDueOn: "2027-01-08" } });
   });
 
   it("tells the applicant, the coordinator and the chair once it is final", async () => {
@@ -151,7 +151,7 @@ describe("after the committee chair has signed a decline", () => {
     expect((await news("kessler")).slice(before)).toEqual([
       { to: "kessler", kind: "decided", says: "There is a decision on your application." },
       { to: "nora", kind: "decided", says: "Dr. Marcus Osei declined Renata Kessler-Boyd, and Dr. Ingrid Lund confirmed it. The written notice is due by Jan 7, 2027." },
-      { to: "osei", kind: "decided", says: "Dr. Ingrid Lund confirmed your decline of Renata Kessler-Boyd. The written notice is due by Jan 7, 2027." },
+      { to: "osei", kind: "decided", says: "Dr. Ingrid Lund confirmed your decision to decline Renata Kessler-Boyd. The written notice is due by Jan 7, 2027." },
     ]);
   });
 
@@ -210,7 +210,7 @@ describe("the ways back to the chair", () => {
     no(await sendBackDecline(as("lund"), "fenwick", id, "Their number is 123-45-6789, please check."), /Leave out the Social Security number/);
     expect(await sendBackDecline(as("lund", NEXT), "fenwick", id, "The reason does not match the evidence on the file.")).toEqual({ ok: true, message: "Sent back to Dr. Marcus Osei." });
     expect(await last("fenwick")).toMatchObject({ end: { kind: "sent_back", by: "lund", on: NEXT, reason: "The reason does not match the evidence on the file." } });
-    expect((await news("fenwick")).at(-1)).toEqual({ to: "osei", kind: "returned", says: "Dr. Ingrid Lund sent the decline of Alice Fenwick back to you. You can read why on the file." });
+    expect((await news("fenwick")).at(-1)).toEqual({ to: "osei", kind: "returned", says: "Dr. Ingrid Lund sent the decision to decline Alice Fenwick back to you. You can read why on the file." });
     expect((await logged("fenwick")).slice(0, 2)).toEqual([["lund", "sent_back"], ["osei", "proposed"]]);
     ok(await decide("osei", "fenwick", APPROVE, NEXT));
     expect((await load("fenwick")).decision).toMatchObject({ outcome: "approved", fairnessReviewer: null });
@@ -226,7 +226,7 @@ describe("the ways back to the chair", () => {
     no(await decide("osei", "fenwick", alone), /Record the committee's vote/);
     const now = await state("fenwick");
     expect(nextSteps(now, null)).toEqual(["Committee decision"]);
-    expect(routeWords(now)).toBe("The committee chair has signed a decline of this file before, so the committee has to decide again.");
+    expect(routeWords(now)).toBe("The committee chair has signed a decision to decline this provider before, so the committee has to decide again.");
     ok(await decide("osei", "fenwick", APPROVE));
     expect((await load("fenwick")).decision).toMatchObject({ outcome: "approved", route: "committee", votesFor: 4, votesAgainst: 1 });
   });
@@ -241,7 +241,7 @@ describe("the ways back to the chair", () => {
   it("lets the chair withdraw it and sign another one, for another reviewer", async () => {
     const id = await propose();
     ok(await withdrawDecline(as("osei"), "fenwick", id));
-    expect((await news("fenwick")).at(-1)).toEqual({ to: "lund", kind: "returned", says: "Dr. Marcus Osei withdrew the decline of Alice Fenwick, so you don't have to review it." });
+    expect((await news("fenwick")).at(-1)).toEqual({ to: "lund", kind: "returned", says: "Dr. Marcus Osei withdrew the decision to decline Alice Fenwick, so you don't have to review it." });
     no(await confirmDecline(as("lund"), "fenwick", id), /no longer waiting for a review/);
     const next = await propose("fenwick", { fairnessReviewer: "brandt" });
     no(await confirmDecline(as("lund"), "fenwick", next), /Only the second reviewer named/);

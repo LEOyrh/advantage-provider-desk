@@ -16,20 +16,20 @@ Not released yet.
 - If the evidence changes while a decline waits for the second reviewer, the app cancels the decline and the file needs a new decision. The chair and the second reviewer both get a notice.
 - Declines that were signed in an earlier version stay as they were. Their page now says that the second reviewer's own signature was not required at the time.
 - The form for a manual check no longer has a status selected in advance. Before, "Active" was selected, so somebody who forgot that box could record it by accident.
-- Laws about Indian health programs now have their own label on the Rules page. Before, they were marked as rules for Medicare Advantage plans, but counsel has to confirm how they apply to such a plan.
+- Laws about Indian health programs were marked as rules for Medicare Advantage plans, but counsel has to confirm how they apply to such a plan. They now have their own label on the Rules page.
 - If a new form removed an item from a file while a colleague still had a question about it, nobody could close that question or decide the file. The file now shows such questions, and they can be answered or withdrawn.
-- On a phone, the menu for switching between people now fits on the screen. Before, part of it was cut off.
+- On a phone, part of the menu for switching between people was cut off. It now fits on the screen.
 - The guided tour now also points at the decision after somebody has signed it. Before, it pointed only at the form, which is gone by then.
 - We corrected how the app and the docs describe the age limit for the signed application of a doctor or nurse practitioner. We chose 120 days, although NCQA allows an accredited plan 180. Before, the app said that NCQA's pages give both numbers, but it left out that the 120 days are for companies that verify credentials.
-- The docs said that the claims system stops paying a nurse or an assistant who is on an exclusion list. It has no entry for them, because it only gets providers whom the plan has reviewed. If it lists one of them anyway, the comparison on the Directory and claims page shows it.
+- We corrected what the docs say about a nurse or an assistant who is on an exclusion list. They said that the claims system stops paying this person, but it has no entry for them, because it only gets providers whom the plan has reviewed. If it lists one of them anyway, the comparison on the Directory and claims page shows it.
 - The page on building or buying now says that the prototype does not check SAM.gov yet.
 
 **How it was checked**
 
 - New tests cover what can happen to a decline before it is final, what happens when two people act at the same moment, and a database that already has declines from an earlier version.
 - Other new tests cover which facilities can send a letter, what the letter has to say, and what happens when the state has suspended or revoked the license, or has no record of it.
-- A separate review of the part about these facilities found a serious mistake. After a license was revoked, a facility with a letter could still be approved once the state listed that license as expired. We fixed that before the release and added tests for it.
-- Another review tried to get around the second signature. It found that a medical director could approve a provider alone after the second reviewer had sent the decline back, although the committee had voted against that provider. It also found the open questions described above and three smaller mistakes. We fixed all of them before the release.
+- An AI agent that had not written the part about these facilities reviewed it and found a serious mistake. After a license was revoked, a facility with a letter could still be approved once the state listed that license as expired. We fixed that before the release and added tests for it.
+- Another reviewer, also an AI agent that had not written the code, tried to get around the second signature. It found that a medical director could approve a provider alone after the second reviewer had sent the decline back, although the committee had voted against that provider. It also found the open questions described above and three smaller mistakes. We fixed all of them before the release.
 - The AI model that the app uses read 13 sample letters three times each, and every value was correct.
 - In a browser, we tried a decline that was confirmed, one that was sent back and one that was withdrawn. We also took a tribal hospital from the first question of the application to its approval.
 

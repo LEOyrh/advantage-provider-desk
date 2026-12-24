@@ -56,7 +56,7 @@ export const confirmDecline = (ctx: Context, caseId: string, proposalId: string)
     await noteDecision(tx, ws, subject.npi);
     const noticeDueOn = addDays(today, CLOCK.denialNotice);
     const chair = people.find((p) => p.id === proposed.by)!.name;
-    await log("decided", `Reviewed the decline of ${subject.name} for discrimination and confirmed it, so it is final. ${chair} gave this reason: ${proposed.reason}`, {
+    await log("decided", `Reviewed the decision to decline ${subject.name} for discrimination and confirmed it, so it is final. ${chair} gave this reason: ${proposed.reason}`, {
       proposal: proposed.id,
       evidenceHash: proposed.evidenceHash,
       votes: [proposed.votesFor, proposed.votesAgainst],

@@ -68,6 +68,6 @@ Signing a decision follows the same path, with three additions:
 
 A decline takes this path twice. The chair's signature saves the reason, the vote and the hash of the evidence. When the second reviewer confirms it, the app evaluates the file again as of the day the chair signed, and the hash has to be the same. It also compares that day with today, so a check that has expired since then counts as a change. Text that only gives an age, such as "121 days ago", is left out of the comparison. After every change in the workspace, and once a day, the app does the same comparison for each decline that is waiting and cancels those that no longer match. See [what the two people do](../product/workflow.md#when-the-committee-declines).
 
-These steps lock every file in the workspace, as monthly monitoring does. If the reviewer confirms while the chair withdraws, or while monitoring adds a suspension, the later action waits, reads the file again and is refused.
+These steps lock every file in the workspace, as monthly monitoring does, so the second of two actions waits and then reads the files again. If the chair has withdrawn the decline in the meantime, the reviewer's confirmation is refused. The same happens if monitoring has added a suspension, because the app then cancels the decline.
 
 When someone opens a decided file, the page calculates the hash again from the stored record and shows whether it still matches. See [what the hash proves](security.md#what-the-hash-proves).

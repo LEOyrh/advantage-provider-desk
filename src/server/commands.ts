@@ -503,7 +503,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     const hash = evidenceHash(evidence);
     must(input.fingerprint === hash, "The evidence changed while this page was open. Reload the page and review it again.");
     // Why a decline came back is not evidence, so the hash is the same on a page from before.
-    must((input.declines ?? 0) === file.proposedDeclines.length, "Someone signed a decline of this file after you opened this page. Reload the page to see what happened to it.");
+    must((input.declines ?? 0) === file.proposedDeclines.length, "Someone signed a decision to decline this provider after you opened this page. Reload the page to see what happened to it.");
     // One that waits and no longer fits its evidence is over, and the database has to know that before it takes another.
     await endLapsed(tx, ws, ctx.now);
     if (input.outcome === "declined") {
@@ -512,7 +512,7 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
         id: randomUUID(), by: ctx.person.id, on: today, reason, grounds: input.grounds as Grounds, votesFor: input.votesFor!, votesAgainst: input.votesAgainst!, reviewer: reviewer.id, evidenceHash: hash, end: null,
       };
       await insert(tx, "proposed_decline", [rows.proposedRow(ws, caseId, proposed)]);
-      await log("proposed", `Signed a decline of ${subject.name}, which is waiting for ${reviewer.name} to review it for discrimination. ${reason}`, {
+      await log("proposed", `Signed a decision to decline ${subject.name}. It is final when ${reviewer.name} has reviewed it for discrimination and confirmed it. ${reason}`, {
         proposal: proposed.id,
         evidenceHash: hash,
         votes: [input.votesFor, input.votesAgainst],

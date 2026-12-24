@@ -108,9 +108,9 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   // Only the two of them. Nobody else hears of a decline before it is final.
   for (const proposed of file.proposedDeclines) {
     const was = before?.file.proposedDeclines.find((p) => p.id === proposed.id);
-    if (!was) tell([proposed.reviewer], "second_review", proposed.id, `${name(proposed.by)} signed a decline of ${subject.name} and asks you to review it for discrimination.`);
-    else if (!was.end && proposed.end?.kind === "sent_back") tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent the decline of ${subject.name} back to you. You can read why on the file.`);
-    else if (!was.end && proposed.end?.kind === "withdrawn") tell([proposed.reviewer], "returned", proposed.id, `${name(proposed.by)} withdrew the decline of ${subject.name}, so you don't have to review it.`);
+    if (!was) tell([proposed.reviewer], "second_review", proposed.id, `${name(proposed.by)} signed a decision to decline ${subject.name} and asks you to review it for discrimination.`);
+    else if (!was.end && proposed.end?.kind === "sent_back") tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent the decision to decline ${subject.name} back to you. You can read why on the file.`);
+    else if (!was.end && proposed.end?.kind === "withdrawn") tell([proposed.reviewer], "returned", proposed.id, `${name(proposed.by)} withdrew the decision to decline ${subject.name}, so you don't have to review it.`);
   }
 
   const { decision } = file;
@@ -122,7 +122,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
       const second = name(decision.fairnessReviewer!);
       const notice = `The written notice is due by ${longDate(addDays(decision.decidedOn, CLOCK.denialNotice))}.`;
       tell([assignedTo], "decided", id, `${by} declined ${subject.name}, and ${second} confirmed it. ${notice}`);
-      tell([decision.decidedBy], "decided", id, `${second} confirmed your decline of ${subject.name}. ${notice}`);
+      tell([decision.decidedBy], "decided", id, `${second} confirmed your decision to decline ${subject.name}. ${notice}`);
     }
   }
   return news;

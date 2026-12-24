@@ -452,7 +452,7 @@ export function formOf(a: Answers, signedOn: string | null): Form {
 }
 
 /** The answer about who operates it, in words that say enough without the other choices next to them. */
-export const operatorText = (operatedBy: string) => (isOperator(operatedBy) ? OPERATORS[operatedBy] : operatedBy === "other" ? "None of these (the Indian Health Service, a tribe or tribal organization, an urban Indian organization)" : "");
+export const operatorText = (operatedBy: string) => (isOperator(operatedBy) ? OPERATORS[operatedBy] : operatedBy === "other" ? "Someone other than the Indian Health Service, a tribe or tribal organization, or an urban Indian organization" : "");
 
 export function facilityFormOf(a: Answers, signedOn: string | null): FacilityForm {
   const yes: FacilityForm["yes"] = {};

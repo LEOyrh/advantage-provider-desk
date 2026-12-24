@@ -173,7 +173,7 @@ describe("the question on the application", () => {
   });
 
   it("is on the signed form and in the profile, and only the three with a rule of their own are kept there", async () => {
-    for (const [answer, kept, says] of [["tribe", "tribe", "Operated by: A tribe or tribal organization"], ["other", undefined, "Operated by: None of these ("]] as const) {
+    for (const [answer, kept, says] of [["tribe", "tribe", "Operated by: A tribe or tribal organization"], ["other", undefined, "Operated by: Someone other than the Indian Health Service"]] as const) {
       const at = await applied("organization", run(answer));
       const file = await at.load(at.id);
       expect(file.documents[0].body).toContain(says);

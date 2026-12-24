@@ -117,10 +117,10 @@ describe("a change on a file", () => {
     await settleKessler();
     const news = await told(async () => ok(await decide("osei", "kessler", { ...approval, outcome: "declined", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, grounds: "conduct", fairnessReviewer: "lund" })));
     expect(news.map(({ to, says }) => [to, says])).toEqual([
-      ["lund", "Dr. Marcus Osei signed a decline of Renata Kessler-Boyd and asks you to review it for discrimination."],
+      ["lund", "Dr. Marcus Osei signed a decision to decline Renata Kessler-Boyd and asks you to review it for discrimination."],
       ["kessler", "There is a decision on your application."],
       ["nora", "Dr. Marcus Osei declined Renata Kessler-Boyd, and Dr. Ingrid Lund confirmed it. The written notice is due by Jan 7, 2027."],
-      ["osei", "Dr. Ingrid Lund confirmed your decline of Renata Kessler-Boyd. The written notice is due by Jan 7, 2027."],
+      ["osei", "Dr. Ingrid Lund confirmed your decision to decline Renata Kessler-Boyd. The written notice is due by Jan 7, 2027."],
     ]);
   });
 
