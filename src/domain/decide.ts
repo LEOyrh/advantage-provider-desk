@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Evaluation } from "./evaluate";
+import { needsCommittee, type Evaluation } from "./evaluate";
 import { PLAN } from "./policy";
 import type { Grounds, Person, ProposedDecline } from "./types";
 
@@ -43,7 +43,7 @@ export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: S
     const left = evaluation.progress.total - evaluation.progress.done;
     return `${left} ${left === 1 ? "item is" : "items are"} still open.`;
   }
-  if (evaluation.route === "committee" && person.role !== "committee_chair") {
+  if (needsCommittee(evaluation) && person.role !== "committee_chair") {
     return NOT_THEIRS.committee;
   }
   return null;
@@ -58,7 +58,7 @@ export const canStillDecline = (people: Person[], workedOn: Set<string>) =>
   people.some((chair) => chair.role === "committee_chair" && !workedOn.has(chair.id) && people.some((p) => canCheckFairness(p, chair, workedOn)));
 
 /** A decline is always the committee's, so it needs a vote even when the file is clean. */
-export const needsVote = (evaluation: Evaluation, outcome: DecisionInput["outcome"]) => evaluation.route === "committee" || outcome === "declined";
+export const needsVote = (evaluation: Evaluation, outcome: DecisionInput["outcome"]) => needsCommittee(evaluation) || outcome === "declined";
 
 /** Is this decision complete and allowed? Returns the reason if not. */
 export function refuseDecision(evaluation: Evaluation, input: DecisionInput, person: Person, workedOn: Set<string>, people: Person[], waiting: ProposedDecline | null): string | null {

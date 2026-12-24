@@ -37,7 +37,7 @@ export const DECLINE_LAPSED = "The evidence changed after the committee chair si
 /** Can this person confirm the decline, or send it back? Returns the reason if not. `id` is the one that was on their page. */
 export function cannotAnswer(file: CaseFile, now: Evaluation, id: string, person: Person, people: Person[]): string | null {
   const proposed = openDecline(file);
-  if (proposed?.id !== id) return "This decline is not waiting for a review any more. Reload the page to see what changed.";
+  if (!proposed || proposed.id !== id) return "This decline is no longer waiting for a review. Reload the page to see what changed.";
   if (proposed.reviewer !== person.id) return NOT_THEIRS.reviewer;
   if (!canCheckFairness(person, people.find((p) => p.id === proposed.by)!, peopleWhoWorkedOn(file))) return NOT_THEIRS.worked;
   return stillStands(file, now, proposed) ? null : DECLINE_LAPSED;
@@ -46,6 +46,6 @@ export function cannotAnswer(file: CaseFile, now: Evaluation, id: string, person
 /** Whoever signed it can withdraw it, for as long as nobody has answered. */
 export function cannotWithdraw(file: CaseFile, id: string, person: Person): string | null {
   const proposed = openDecline(file);
-  if (proposed?.id !== id) return "This decline is not waiting for a review any more. Reload the page to see what changed.";
+  if (!proposed || proposed.id !== id) return "This decline is no longer waiting for a review. Reload the page to see what changed.";
   return proposed.by === person.id ? null : NOT_THEIRS.signer;
 }

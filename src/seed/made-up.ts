@@ -125,7 +125,7 @@ const LICENSED_AS: Record<string, string> = {
 /** Why the law covers the care. Only for the two in `LETTER_FOR_POLICY`. */
 const COVERED_AS: Partial<Record<Operator, string>> = {
   ihs: "The Indian Health Service operates this facility, and its staff are federal employees.",
-  tribe: "This facility gives care under a self-determination contract with the Indian Health Service.",
+  tribe: "This facility provides care under a self-determination contract with the Indian Health Service.",
 };
 
 function forOrganization(of: Organization, place: Location | null, on: string): Record<string, Maker> {

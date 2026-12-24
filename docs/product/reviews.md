@@ -62,7 +62,7 @@ Some plans end a contract automatically on the due date. For example, [one manua
 When the due date has passed, and something the provider was asked for in time is still missing:
 
 - The committee chair is notified once.
-- The chair can remove the provider from the network, with a vote and a written reason. As for every decline, [a second reviewer has to confirm it](workflow.md#when-the-committee-declines). The only reason that can be given is that the review was not finished, and approving is not possible.
+- The chair can remove the provider from the network, with a vote and a written reason. As for every decline, [a second reviewer has to confirm it](workflow.md#when-the-committee-declines). The chair cannot approve the provider at this point, and the only reason they can give for the removal is that the review was not finished.
 - If the chair takes no action, nothing changes. The provider can still sign, and the file continues. This is also possible while the second review is open, and the app then cancels the decline.
 
 **Signing once more.** If the plan takes so long that a decision can no longer rest on the signature, the page asks for another one. What the provider signed before is printed under it, so the committee can read both, and both are kept. A yes on either one goes to the committee. The provider gets at least two weeks to sign. If those have passed, and the last day of the review too, the missing signature counts like anything else they did not send.
@@ -74,7 +74,7 @@ When the due date has passed, and something the provider was asked for in time i
 ## Not built yet
 
 - **A letter 60 days before.** Medicare requires [60 days of written notice](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf) before a plan ends a contract without cause. The app shows its own notice and does not send a letter.
-- **Changing a name, a place or who operates a facility from the form.** The provider writes what has changed, and a person at the plan has to act on it. Until then, the app keeps accepting or refusing [a letter instead of a license](../reference/rules.md#tribal-health-programs) by the first answer. Only the owners are updated with the approval.
+- **Changing a name, a place or who operates a facility from the form.** The provider writes what has changed, and a person at the plan has to act on it. Until then, the app uses the operator from the first application to decide whether it can accept [a letter instead of a license](../reference/rules.md#tribal-health-programs). Only the owners are updated with the approval.
 - **The review of a medical group's contract.** A group has no file here. The app shows when the contract is due for review.
 - **An automatic schedule.** Someone presses the button once a month, and the reviews open with it.
 - **Closing a first application that is never finished.** The process above applies only to a provider who is already in the network.

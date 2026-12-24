@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Clock, Evaluation, Line, LineState } from "./evaluate";
+import { needsCommittee, type Clock, type Evaluation, type Line, type LineState } from "./evaluate";
 import type { CaseReason, CaseRecord, Grounds, Outcome, Person, ProposedDecline, Role, Subject } from "./types";
 
 /** The words the screens use for things the rules work out. */
@@ -65,7 +65,7 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 export function nextSteps(state: Evaluation, waiting: ProposedDecline | null): string[] {
   if (state.stage === "decided") return [state.decision!.outcome === "approved" ? "Approved" : "Declined"];
   if (waiting) return ["Second review of the decline"];
-  if (state.stage === "ready") return [state.route === "committee" ? "Committee decision" : "Medical director approval"];
+  if (state.stage === "ready") return [needsCommittee(state) ? "Committee decision" : "Medical director approval"];
   const count = (wanted: LineState) => state.lines.filter((line) => line.state === wanted).length;
   const down = state.lines.filter((line) => line.state === "check" && line.findings.some((f) => f.kind === "source_down")).length;
   const asked = state.lines.filter((line) => line.escalation).length;
@@ -105,7 +105,8 @@ export const WRONG_BEFORE = "There was an issue here on an earlier file. It will
 
 /** Why this goes to the committee, or that nothing calls for it. */
 export function routeWords(state: Evaluation): string {
-  if (state.routeReasons.length > 0) return [...new Set(state.routeReasons)].join(" ");
+  const reasons = state.voted ? [...state.routeReasons, "The committee chair has signed a decline of this file before, so the committee has to decide again."] : state.routeReasons;
+  if (reasons.length > 0) return [...new Set(reasons)].join(" ");
   if (state.stage === "ready") return "This file does not need a committee decision.";
   return `So far, this file does not need a committee decision.${state.lines.some(comesUpAgain) ? " An earlier file had an issue, which will be shown here after the source is checked again." : ""}`;
 }

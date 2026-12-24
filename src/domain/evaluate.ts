@@ -110,6 +110,8 @@ export interface Evaluation {
   barred: string[];
   route: "medical_director" | "committee";
   routeReasons: string[];
+  /** The committee has voted to decline this file before. It is not evidence, so it has no part in the route that people sign. */
+  voted: boolean;
   clock: Clock | null;
   goodUntil: { on: string; line: string } | null;
   progress: { done: number; total: number };
@@ -117,6 +119,9 @@ export interface Evaluation {
   unfinished: boolean;
   decision: Decision | null;
 }
+
+/** A medical director cannot undo a vote of the committee alone, also when the decline was sent back, withdrawn or canceled. */
+export const needsCommittee = (state: Evaluation) => state.route === "committee" || state.voted;
 
 const same = (a: string, b: string) => plain(a) === plain(b) && plain(a) !== "";
 const last = <T>(items: T[]): T | null => items[items.length - 1] ?? null;
@@ -196,6 +201,7 @@ export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {})
     barred,
     route: routeReasons.length > 0 ? "committee" : "medical_director",
     routeReasons,
+    voted: file.proposedDeclines.length > 0,
     clock: file.decision ? null : clockFor(file, lines, today),
     goodUntil: aging[0] ?? null,
     progress: { done, total: lines.length },
@@ -965,7 +971,7 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
   const takenAway = lastSaid && saysNothingNew && rulesOut(lastSaid.answer!.status!, byLetter) ? lastSaid : null;
   if (takenAway) {
     const status = takenAway.answer!.status!;
-    add("not_in_effect", `${requirement.title}: ${status.toLowerCase()}`, `The ${source} showed "${status}" on ${longDate(takenAway.checkedOn)} and ${answer.status ? `"${answer.status}"` : "had no record"} on ${longDate(check.checkedOn)}. A letter cannot replace a license that the state has suspended or revoked, until the state shows it as active again.`, [status, takenAway.checkedOn]);
+    add("not_in_effect", `${requirement.title}: ${status.toLowerCase()}`, `The ${source} showed "${status}" on ${longDate(takenAway.checkedOn)} and ${answer.status ? `"${answer.status}"` : "had no record"} on ${longDate(check.checkedOn)}. The facility cannot be approved with a letter until the state shows the license as active again.`, [status, takenAway.checkedOn]);
   }
   // While it is not in effect, that is all there is to say. An answer without a status says nothing about that.
   for (const earlier of answer.status && rulesOut(answer.status, byLetter) ? [] : before) {

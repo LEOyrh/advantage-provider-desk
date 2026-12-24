@@ -11,7 +11,7 @@ import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadAudit, loadFiles, loadLastChanges, loadMemberships } from "@/db/load";
 import { addDays } from "@/domain/dates";
 import { cannotDecide, type DecisionInput } from "@/domain/decide";
-import { nextSteps } from "@/domain/describe";
+import { nextSteps, routeWords } from "@/domain/describe";
 import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { remindersOn } from "@/domain/notices";
@@ -83,7 +83,7 @@ const DECLINE: DecisionInput = { outcome: "declined", reason: WHY, grounds: "con
 const APPROVE: DecisionInput = { outcome: "approved", reason: "Everything was checked and nothing is open.", grounds: null, reviewInMonths: 12, votesFor: 4, votesAgainst: 1, noConflicts: true, fairnessReviewer: null };
 const decide = async (who: string, id: string, input: DecisionInput, day = DEMO_DATE) => {
   const file = await load(id);
-  return cmd.decide(as(who, day), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
+  return cmd.decide(as(who, day), id, { ...input, declines: file.proposedDeclines.length, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
 };
 const settle = async (id: string, finding: string, outcome: string, day = DEMO_DATE) => {
   const { fingerprint } = (await state(id, day)).findings.find((f) => f.id === finding)!;
@@ -193,13 +193,13 @@ describe("who can answer it", () => {
   it("takes an answer once, and only to the decline that was on the page", async () => {
     const first = await propose();
     ok(await sendBackDecline(as("lund"), "fenwick", first, "The vote was counted before everybody was there."));
-    no(await confirmDecline(as("lund"), "fenwick", first), /not waiting for a review any more/);
+    no(await confirmDecline(as("lund"), "fenwick", first), /no longer waiting for a review/);
     const second = await propose();
-    no(await confirmDecline(as("lund"), "fenwick", first), /not waiting for a review any more/);
-    no(await withdrawDecline(as("osei"), "fenwick", first), /not waiting for a review any more/);
+    no(await confirmDecline(as("lund"), "fenwick", first), /no longer waiting for a review/);
+    no(await withdrawDecline(as("osei"), "fenwick", first), /no longer waiting for a review/);
     ok(await confirmDecline(as("lund"), "fenwick", second));
-    no(await confirmDecline(as("lund"), "fenwick", second), /not waiting for a review any more/);
-    no(await withdrawDecline(as("osei"), "fenwick", second), /not waiting for a review any more/);
+    no(await confirmDecline(as("lund"), "fenwick", second), /no longer waiting for a review/);
+    no(await withdrawDecline(as("osei"), "fenwick", second), /no longer waiting for a review/);
   });
 });
 
@@ -215,11 +215,34 @@ describe("the ways back to the chair", () => {
     ok(await decide("osei", "fenwick", APPROVE, NEXT));
     expect((await load("fenwick")).decision).toMatchObject({ outcome: "approved", fairnessReviewer: null });
   });
+  it.each([
+    ["sent it back", (id: string) => sendBackDecline(as("lund"), "fenwick", id, "The reason does not match the evidence on the file.")],
+    ["withdrew it", (id: string) => withdrawDecline(as("osei"), "fenwick", id)],
+  ])("leaves the file to the committee after somebody %s", async (_, over) => {
+    const alone = { ...APPROVE, votesFor: null, votesAgainst: null };
+    expect(nextSteps(await state("fenwick"), null)).toEqual(["Medical director approval"]);
+    ok(await over(await propose()));
+    for (const director of ["lund", "brandt"]) no(await decide(director, "fenwick", alone), /needs a committee decision/);
+    no(await decide("osei", "fenwick", alone), /Record the committee's vote/);
+    const now = await state("fenwick");
+    expect(nextSteps(now, null)).toEqual(["Committee decision"]);
+    expect(routeWords(now)).toBe("The committee chair has signed a decline of this file before, so the committee has to decide again.");
+    ok(await decide("osei", "fenwick", APPROVE));
+    expect((await load("fenwick")).decision).toMatchObject({ outcome: "approved", route: "committee", votesFor: 4, votesAgainst: 1 });
+  });
+  it("takes no signature from a page that was opened before the decline came back", async () => {
+    const file = await load("fenwick");
+    const old = { fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, DEMO_DATE))) };
+    ok(await sendBackDecline(as("lund"), "fenwick", await propose(), "The reason does not match the evidence on the file."));
+    for (const input of [DECLINE, APPROVE]) no(await cmd.decide(as("osei"), "fenwick", { ...input, ...old }), /after you opened this page/);
+    expect((await load("fenwick")).proposedDeclines).toHaveLength(1);
+    ok(await cmd.decide(as("osei"), "fenwick", { ...DECLINE, ...old, declines: 1 }));
+  });
   it("lets the chair withdraw it and sign another one, for another reviewer", async () => {
     const id = await propose();
     ok(await withdrawDecline(as("osei"), "fenwick", id));
-    expect((await news("fenwick")).at(-1)).toEqual({ to: "lund", kind: "returned", says: "Dr. Marcus Osei withdrew the decline of Alice Fenwick. You do not have to review it." });
-    no(await confirmDecline(as("lund"), "fenwick", id), /not waiting for a review any more/);
+    expect((await news("fenwick")).at(-1)).toEqual({ to: "lund", kind: "returned", says: "Dr. Marcus Osei withdrew the decline of Alice Fenwick, so you don't have to review it." });
+    no(await confirmDecline(as("lund"), "fenwick", id), /no longer waiting for a review/);
     const next = await propose("fenwick", { fairnessReviewer: "brandt" });
     no(await confirmDecline(as("lund"), "fenwick", next), /Only the second reviewer named/);
     ok(await confirmDecline(as("brandt"), "fenwick", next));
@@ -241,12 +264,12 @@ describe("the ways back to the chair", () => {
 describe("evidence that changes before the second review", () => {
   const isOver = async (id: string, proposal: string, day = DEMO_DATE) => {
     expect((await last(id)).end).toEqual({ kind: "lapsed", by: null, reason: null, on: day });
-    no(await confirmDecline(as("lund", day), id, proposal), /not waiting for a review any more/);
+    no(await confirmDecline(as("lund", day), id, proposal), /no longer waiting for a review/);
     expect((await load(id)).decision).toBeNull();
     const { name } = (await load(id)).record.subject;
     expect((await news(id)).filter((n) => n.kind === "returned")).toEqual([
       { to: "osei", kind: "returned", says: `The evidence for ${name} changed before the second review, so your decline was canceled. The file needs a new decision.` },
-      { to: "lund", kind: "returned", says: `The evidence for ${name} changed, so the decline was canceled. You do not have to review it.` },
+      { to: "lund", kind: "returned", says: `The evidence for ${name} changed, so the decline was canceled and you don't have to review it.` },
     ]);
     expect((await logged(id)).filter(([, what]) => what === "lapsed")).toEqual([["system", "lapsed"]]);
   };
@@ -263,7 +286,7 @@ describe("evidence that changes before the second review", () => {
     says.answers["hartwell/oig_exclusions"] = { outcome: "answered", answer: { found: true, matches: [{ name: "Lena Hartwell", text: "Nurse, Reno.", since: "2026-12-30" }] } };
     const [run, confirmation] = await Promise.all([cmd.runMonthly(as("ruth", "2027-01-04")), confirmDecline(as("lund", "2027-01-04"), HARTWELL, id)]);
     ok(run);
-    no(confirmation, /not waiting for a review any more/);
+    no(confirmation, /no longer waiting for a review/);
     await isOver(HARTWELL, id, "2027-01-04");
     expect(await place("hartwell")).toMatchObject({ status: "active" });
   });
@@ -290,11 +313,12 @@ describe("evidence that changes before the second review", () => {
     ok(await decide("osei", "fenwick", DECLINE));
     expect((await load("fenwick")).proposedDeclines.map((p) => p.end?.kind ?? null)).toEqual(["lapsed", null]);
   });
-  it("lets a medical director approve the file in the same case", async () => {
+  it("leaves the file to the committee in the same case", async () => {
     await propose();
     await db.query("insert into credentialing.document (workspace_id, id, case_id, kind, title, body, received_on) values ($1, 'late', 'fenwick', 'explanation', 'A letter', 'Something new.', $2::date)", [ws, DEMO_DATE]);
-    ok(await decide("brandt", "fenwick", { ...APPROVE, votesFor: null, votesAgainst: null }));
-    expect(await load("fenwick")).toMatchObject({ decision: { outcome: "approved" }, proposedDeclines: [{ end: { kind: "lapsed" } }] });
+    no(await decide("brandt", "fenwick", { ...APPROVE, votesFor: null, votesAgainst: null }), /needs a committee decision/);
+    ok(await decide("osei", "fenwick", APPROVE));
+    expect(await load("fenwick")).toMatchObject({ decision: { outcome: "approved", route: "committee", votesFor: 4 }, proposedDeclines: [{ end: { kind: "lapsed" } }] });
   });
   it("ends it on the day a check runs out, and not before", async () => {
     const id = await propose();
@@ -410,6 +434,7 @@ describe("the database", () => {
     await expect(decision(approval)).rejects.toThrow(/waiting for its second reviewer/);
     await expect(propose({ id: "00000000-0000-4000-8000-000000000002" })).rejects.toThrow(/is waiting already/);
     await end({ kind: "withdrawn", ended_by: "osei" });
+    await expect(decision({ ...approval, route: "medical_director", decided_by: "lund", votes_for: null, votes_against: null, evidence: { route: "medical_director", lines: [{ id: "license", state: "done" }] } })).rejects.toThrow(/only the committee can decide it/);
     await decision(approval);
   });
   it("lets only the chair propose, to somebody who could decide files", async () => {
@@ -432,6 +457,11 @@ describe("the database", () => {
     await expect(end({ kind: "sent_back" })).rejects.toThrow(/check constraint/);
     await end();
     await expect(end({ kind: "withdrawn", ended_by: "osei" })).rejects.toThrow(/duplicate key/);
+  });
+  it("takes no end from before the day it was signed", async () => {
+    await propose();
+    for (const over of [{}, { kind: "withdrawn", ended_by: "osei" }, { kind: "lapsed", ended_by: null }]) await expect(end({ ...over, ended_on: addDays(DEMO_DATE, -1) })).rejects.toThrow(/cannot end before the day it was signed/);
+    await end({ ended_on: NEXT });
   });
   it("does not take a confirmation from somebody who worked on the file", async () => {
     await propose();
@@ -515,10 +545,14 @@ describe("the pages", () => {
   };
   const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   const file = (who: string) => page(who, "case", { id: "kessler" });
+  /** The hidden fields of the form for the decision. */
+  const hidden = (html: string) => {
+    const [, fingerprint, declines] = /name="fingerprint" value="([0-9a-f]+)"[^>]*><input type="hidden" name="declines" value="(\d+)"/.exec(html)!;
+    return { fingerprint, declines };
+  };
   const sign = async () => {
     await prepare();
-    const fingerprint = /name="fingerprint" value="([0-9a-f]+)"[^>]*>(?=(?:(?!name="fingerprint").)*Sign as Dr\. Marcus Osei)/.exec(await file("osei"))![1];
-    ok((await send("osei", actions.decide, { caseId: "kessler", fingerprint, outcome: "declined", reason: WHY, grounds: "conduct", votesFor: "1", votesAgainst: "4", noConflicts: "yes", fairnessReviewer: "lund" }))!);
+    ok((await send("osei", actions.decide, { caseId: "kessler", ...hidden(await file("osei")), outcome: "declined", reason: WHY, grounds: "conduct", votesFor: "1", votesAgainst: "4", noConflicts: "yes", fairnessReviewer: "lund" }))!);
     return /name="proposalId" value="([^"]+)"/.exec(await file("lund"))![1];
   };
 
@@ -560,10 +594,13 @@ describe("the pages", () => {
   });
   it("shows the chair why it came back, above the form", async () => {
     const proposalId = await sign();
+    const old = { fingerprint: (await last("kessler")).evidenceHash, declines: "0" };
     ok((await send("lund", actions.sendBackDecline, { caseId: "kessler", proposalId, reason: "The reason does not match the evidence." }))!);
     const back = words(await file("osei"));
     expect(back).toMatch(/Dr\. Ingrid Lund sent a decline back to Dr\. Marcus Osei on Dec 28, 2026\. Reason: The reason does not match the evidence\. .*Sign as Dr\. Marcus Osei/);
-    ok((await send("osei", actions.decide, { caseId: "kessler", fingerprint: /name="fingerprint" value="([0-9a-f]+)"[^>]*>(?=(?:(?!name="fingerprint").)*Sign as)/.exec(await file("osei"))![1], outcome: "declined", reason: WHY, grounds: "conduct", votesFor: "1", votesAgainst: "4", noConflicts: "yes", fairnessReviewer: "brandt" }))!);
+    const again = { caseId: "kessler", outcome: "declined", reason: WHY, grounds: "conduct", votesFor: "1", votesAgainst: "4", noConflicts: "yes", fairnessReviewer: "brandt" };
+    no((await send("osei", actions.decide, { ...again, ...old }))!, /after you opened this page/);
+    ok((await send("osei", actions.decide, { ...again, ...hidden(await file("osei")) }))!);
     ok((await send("osei", actions.withdrawDecline, { caseId: "kessler", proposalId: (await last("kessler")).id }))!);
     expect(words(await file("osei"))).toContain("Dr. Marcus Osei withdrew a decline on Dec 28, 2026, before the second review.");
   });

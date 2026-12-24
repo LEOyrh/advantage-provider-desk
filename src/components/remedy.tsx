@@ -193,7 +193,7 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
     <ActionForm action={recordHandCheck} fields={{ caseId, lineId: line.id }} submit="Record and sign" busy="Signing">
       <p className="text-soft">
         Enter what the {SOURCE_NAMES[line.source!]} shows, even if it differs from the document.
-        {line.byLetter && ` If it has no record, choose "${NO_RECORD}" and leave the other boxes empty.`}
+        {line.byLetter && ` If the source has no record of the facility, choose "${NO_RECORD}" and leave the other boxes empty.`}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>

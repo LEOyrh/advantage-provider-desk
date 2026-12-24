@@ -18,7 +18,7 @@ import { loadAudit, loadChanges, loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { canCheckFairness, cannotDecide } from "@/domain/decide";
 import { LINE_STATES, due, fullName, lineName, reasonOf, routeWords, what } from "@/domain/describe";
-import { evaluate, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, needsCommittee, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { waitsFor } from "@/domain/remedy";
 import { reviewStatement, waitsForSignature } from "@/domain/review";
@@ -175,7 +175,8 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
               <DecisionForm
                 caseId={id}
                 fingerprint={evidenceHash(evidenceRecord(file, state))}
-                committee={state.route === "committee"}
+                declines={file.proposedDeclines.length}
+                committee={needsCommittee(state)}
                 chair={person.role === "committee_chair"}
                 monitoring={reason === "monitoring"}
                 barred={state.barred[0] ?? null}
@@ -211,8 +212,8 @@ const needs = (person: Person, line: Line) =>
 
 const waitingText = (state: Evaluation) =>
   state.stage === "ready"
-    ? `This file is ready for a decision by the ${state.route === "committee" ? "committee" : "medical director"}.`
-    : `When all items are complete, this file goes to the ${state.route === "committee" ? "committee" : "medical director"}.`;
+    ? `This file is ready for a decision by the ${needsCommittee(state) ? "committee" : "medical director"}.`
+    : `When all items are complete, this file goes to the ${needsCommittee(state) ? "committee" : "medical director"}.`;
 
 function Standing({ state, waiting }: { state: Evaluation; waiting: ProposedDecline | null }) {
   if (state.stage === "decided") return null;
@@ -242,7 +243,7 @@ function Standing({ state, waiting }: { state: Evaluation; waiting: ProposedDecl
       ) : (
         <div className="max-w-[60ch]">
           <p data-help={COLUMN_HELP.route} className="font-bold">
-            {state.route === "committee" ? "Committee decision needed" : "Medical director decision"}
+            {needsCommittee(state) ? "Committee decision needed" : "Medical director decision"}
           </p>
           <p className="text-soft">{routeWords(state)}</p>
         </div>

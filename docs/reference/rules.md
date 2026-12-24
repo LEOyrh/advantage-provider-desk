@@ -43,7 +43,7 @@ Medicare Managed Care Manual, chapter 6, section 60.3. A primary source is the b
 
 Oklahoma also requires a state registration to prescribe controlled drugs, in addition to the federal DEA number. The state Bureau of Narcotics issues it (63 O.S. 2-302).
 
-**The age limit for licenses is unclear.** NCQA's 2025 guide gives 180 days. But the credentialing software company [HealthStream](https://www.healthstream.com/resources/ncqas-2025-credentialing-updates) and at least one plan policy use 120. The prototype uses 120, which is the stricter reading.
+**The age limit for licenses is unclear.** NCQA's 2025 guide gives 180 days. But the credentialing software company [HealthStream](https://www.healthstream.com/resources/ncqas-2025-credentialing-updates) says that NCQA reduced it to 120, and at least one plan policy uses 120. The prototype uses 120, which is the stricter reading.
 
 **The limit for the signed application is stricter than NCQA's.** The guide allows an accredited plan 180 days, and a certified verification company 120. The prototype uses 120 for the application of a doctor or nurse practitioner, and 180 for the application of an organization.
 
@@ -144,7 +144,7 @@ The exemption applies to the job, so the same doctor needs an Oklahoma license f
 
 Section 5321(d) does not name urban Indian organizations. Section 7(c) of the same CMS terms says that they are covered only as far as section 224 of the Public Health Service Act (42 U.S.C. 233) allows. The prototype does not check that, so it asks them for a policy.
 
-A coordinator accepts each letter or refers it to the committee, and the committee decides about every facility. The app still checks the license with the state. If the state has no record, that is fine for a facility with a letter. If the license is suspended or was revoked, the facility cannot be approved until the state shows it as active again, even if a later check finds an expired license or no record. Then the committee sees what happened and decides. A license that only expired goes to the committee too, because section 1647a does not mention that case.
+A coordinator accepts each letter or refers it to the committee, and the committee decides about every facility. The app still checks the license with the state. If the state has no record, that is fine for a facility with a letter. If the license is suspended or was revoked, the facility cannot be approved until the state shows it as active again, even if a later check finds an expired license or no record. Once the license is active again, the committee sees what happened and decides. A license that only expired goes to the committee too, because section 1647a does not mention that case.
 
 **Open questions.** Counsel would have to answer these three:
 

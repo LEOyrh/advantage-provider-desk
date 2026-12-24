@@ -51,7 +51,7 @@ erDiagram
   }
 ```
 
-Practitioners and organizations share the `provider` table, and a constraint defines what each kind must have. A practitioner has a birth date, a profession and a specialty. An organization has a facility type, and `operated_by` if the Indian Health Service, a tribe or an urban Indian organization operates it. With one table, a file, a membership and a monthly check all refer to a provider in the same way.
+Practitioners and organizations share the `provider` table, and a constraint defines what each kind must have. A practitioner has a birth date, a profession and a specialty. An organization has a facility type, and `operated_by` if the Indian Health Service, a tribe or an urban Indian organization operates it. Because they share it, files, memberships and monthly checks refer to a person and an organization in the same way.
 
 `provider_location` records whether the person is employed there. The tribal license exemption depends on it.
 

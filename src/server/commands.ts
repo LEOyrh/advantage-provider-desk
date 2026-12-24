@@ -471,6 +471,8 @@ export const writeLetter = (ctx: Context, caseId: string, requirementId: string,
 export interface Signature extends DecisionInput {
   /** Hash of all the evidence on the page the person is signing. */
   fingerprint: string;
+  /** How many earlier declines of this file the page showed. Without it, none. */
+  declines?: number;
 }
 
 async function keepOwners(tx: Db, ws: string, { id, owners }: Organization, now: Owner[]) {
@@ -495,6 +497,8 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     const evidence = evidenceRecord(file, state);
     const hash = evidenceHash(evidence);
     must(input.fingerprint === hash, "The evidence changed while this page was open. Reload the page and review it again.");
+    // Why a decline came back is not evidence, so the hash is the same on a page from before.
+    must((input.declines ?? 0) === file.proposedDeclines.length, "Someone signed a decline of this file after you opened this page. Reload the page to see what happened to it.");
     // One that waits and no longer fits its evidence is over, and the database has to know that before it takes another.
     await endLapsed(tx, ws, ctx.now);
     if (input.outcome === "declined") {

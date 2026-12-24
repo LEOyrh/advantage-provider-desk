@@ -89,6 +89,9 @@ begin
   ) then
     raise exception 'only the second reviewer can answer a proposed decline, and only its chair can withdraw it' using errcode = 'insufficient_privilege';
   end if;
+  if exists (select from proposed_decline p where p.workspace_id = new.workspace_id and p.id = new.proposal_id and new.ended_on < p.proposed_on) then
+    raise exception 'a proposed decline cannot end before the day it was signed' using errcode = 'check_violation';
+  end if;
   return new;
 end $$;
 create trigger guard_proposal_end before insert on proposed_decline_end for each row execute function guard_proposal_end();
@@ -101,6 +104,9 @@ begin
   if new.outcome = 'approved' then
     if waiting_decline(new.workspace_id, new.case_id) then
       raise exception 'a proposed decline of this file is waiting for its second reviewer' using errcode = 'restrict_violation';
+    end if;
+    if new.route <> 'committee' and exists (select from proposed_decline where workspace_id = new.workspace_id and case_id = new.case_id) then
+      raise exception 'the committee has voted on this file, so only the committee can decide it' using errcode = 'insufficient_privilege';
     end if;
   elsif not exists (
     select from (select * from proposed_decline where workspace_id = new.workspace_id and case_id = new.case_id order by seq desc limit 1) p

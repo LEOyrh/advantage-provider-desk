@@ -341,6 +341,7 @@ export async function decide(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, {
     caseId: id,
     fingerprint: id,
+    declines: z.coerce.number().int().min(0).catch(0),
     outcome: z.enum(["approved", "declined"]),
     reason: text,
     grounds: z.union([z.literal("").transform(() => null), z.enum(["excluded", "license", "conduct", "standards", "unfinished", "board_certification_only"])]),

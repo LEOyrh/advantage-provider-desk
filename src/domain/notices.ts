@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, daysBetween, longDate } from "./dates";
 import { cannotDecide } from "./decide";
-import { awaited, formsOn, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
+import { awaited, formsOn, needsCommittee, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
 import { evidenceHash, evidenceRecord } from "./evidence";
 import { CLOCK, REQUIREMENTS, SOURCE_NAMES } from "./policy";
 import { waitsForSignature } from "./review";
@@ -62,7 +62,7 @@ const applicantOf = ({ file }: Moment, people: Person[]) => people.filter((p) =>
 
 /** Whoever could sign this file today: the chair for the committee, or a medical director when the file is clean. */
 const decidersOf = ({ file, state }: Moment, people: Person[]) =>
-  people.filter((p) => p.role === (state.route === "committee" ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file), waitingDecline(file, state)) === null).map((p) => p.id);
+  people.filter((p) => p.role === (needsCommittee(state) ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file), waitingDecline(file, state)) === null).map((p) => p.id);
 
 const about = (caseId: string, news: Notice[]) => (to: string[], kind: NoticeKind, what: string, says: string) =>
   void news.push(...to.map((one) => ({ to: one, kind, caseId, about: `${caseId} ${what}`, says })));
@@ -103,14 +103,14 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
 
   // New evidence can open a finished file again. Once it is finished for the second time, that is news again.
   if (state.stage === "ready" && before?.state.stage !== "ready")
-    tell(decidersOf(after, people), "ready", evidenceHash(evidenceRecord(file, state)), `${subject.name}: the file is ready for ${state.route === "committee" ? "the committee" : "a medical director"}.`);
+    tell(decidersOf(after, people), "ready", evidenceHash(evidenceRecord(file, state)), `${subject.name}: the file is ready for ${needsCommittee(state) ? "the committee" : "a medical director"}.`);
 
   // Only the two of them. Nobody else hears of a decline before it is final.
   for (const proposed of file.proposedDeclines) {
     const was = before?.file.proposedDeclines.find((p) => p.id === proposed.id);
     if (!was) tell([proposed.reviewer], "second_review", proposed.id, `${name(proposed.by)} signed a decline of ${subject.name} and asks you to review it for discrimination.`);
     else if (!was.end && proposed.end?.kind === "sent_back") tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent the decline of ${subject.name} back to you. You can read why on the file.`);
-    else if (!was.end && proposed.end?.kind === "withdrawn") tell([proposed.reviewer], "returned", proposed.id, `${name(proposed.by)} withdrew the decline of ${subject.name}. You do not have to review it.`);
+    else if (!was.end && proposed.end?.kind === "withdrawn") tell([proposed.reviewer], "returned", proposed.id, `${name(proposed.by)} withdrew the decline of ${subject.name}, so you don't have to review it.`);
   }
 
   const { decision } = file;
@@ -134,7 +134,7 @@ export function lapsedNews(file: CaseFile, proposed: ProposedDecline): Notice[] 
   const news: Notice[] = [];
   const tell = about(id, news);
   tell([proposed.by], "returned", proposed.id, `The evidence for ${subject.name} changed before the second review, so your decline was canceled. The file needs a new decision.`);
-  tell([proposed.reviewer], "returned", proposed.id, `The evidence for ${subject.name} changed, so the decline was canceled. You do not have to review it.`);
+  tell([proposed.reviewer], "returned", proposed.id, `The evidence for ${subject.name} changed, so the decline was canceled and you don't have to review it.`);
   return news;
 }
 

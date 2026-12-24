@@ -78,7 +78,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
 /** What a list asks for. */
 const LIST: Record<ListStep, { title: string; help: string }> = {
   work: { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: "Add one job at a time in any order. You only need the month and year." },
-  sites: { title: "Where does the organization see members?", help: "Add each building where patients are treated. Each one needs its own license, unless the plan accepts a letter instead." },
+  sites: { title: "Where does the organization see members?", help: "Add each building where you see members. Each one needs its own license, unless the plan accepts a letter instead." },
   owners: { title: "Who owns the organization?", help: `Add every person or company that owns ${OWNER_FROM} percent or more, directly or through another company. We check each of them against the federal exclusion list.` },
 };
 
