@@ -1,6 +1,6 @@
 # Data model
 
-Most of these tables hold what is on a desk. Six hold accounts, and one lists [deployments](../engineering/deploying.md). They live in a private `credentialing` schema that no public API exposes.
+Most of these tables hold the data of a workspace. Six hold accounts, and one lists [deployments](../engineering/deploying.md). They are in a private `credentialing` schema that no public API exposes.
 
 ## Profiles
 
@@ -8,7 +8,7 @@ Most of these tables hold what is on a desk. Six hold accounts, and one lists [d
 %% A provider is a practitioner or an organization. It works at locations, may have owners, and has a membership once approved.
 erDiagram
   provider ||--o{ provider_location : "works at"
-  location ||--o{ provider_location : "hosts"
+  location ||--o{ provider_location : "has"
   provider ||--o{ owner : "discloses"
   provider ||--o| membership : "in network"
   provider ||--o{ credential_case : "is reviewed in"
@@ -50,11 +50,11 @@ erDiagram
   }
 ```
 
-Practitioners and organizations share the `provider` table, and a constraint says what each kind must have. A practitioner has a birth date, a profession and a specialty. An organization has a facility type. One table means a file, a membership and a monthly check each point to one place.
+Practitioners and organizations share the `provider` table, and a constraint defines what each kind must have. A practitioner has a birth date, a profession and a specialty. An organization has a facility type. With one table, a file, a membership and a monthly check all refer to a provider in the same way.
 
 `provider_location` records whether the person is employed there. The tribal license exemption depends on it.
 
-An `owner` with a share of 0 has said that they sold, and nobody has seen proof. They stay, so that the monthly check goes on asking about them.
+An `owner` with a share of 0 has reported a sale that no one has seen proof of. The owner stays in the table so that monthly monitoring continues to check them.
 
 ## A file and its evidence
 
@@ -63,9 +63,9 @@ An `owner` with a share of 0 has said that they sold, and nobody has seen proof.
 erDiagram
   credential_case ||--o{ document : "holds"
   document ||--o{ reading : "is read into"
-  credential_case ||--o{ source_check : "asks"
+  credential_case ||--o{ source_check : "includes"
   credential_case ||--o{ line_review : "is reviewed in"
-  credential_case ||--o{ resolution : "settles"
+  credential_case ||--o{ resolution : "includes"
   credential_case ||--o{ applicant_request : "requests"
   credential_case ||--o| decision : "ends in"
   credential_case {
@@ -117,89 +117,89 @@ erDiagram
   }
 ```
 
-The diagrams show the columns that matter most. The [SQL](../../db/migrations/001_init.sql) has all of them.
+The diagrams show the most important columns. The [SQL](../../db/migrations/001_init.sql) has all of them.
 
-| Table | One row is | Worth knowing |
+| Table | One row is | Details |
 |---|---|---|
-| `credential_case` | One review of one provider | First application, three-year review, or a monthly finding. When somebody applies again, `follows` names the file before it. A full review keeps the day it is `due_on` |
-| `document` | A paper the applicant sent | Points to the request it answers |
-| `reading` | One value from one document | Value, quote, who read it, whether the quote held up |
-| `source_check` | One question to one source | Answered or down. A check by hand needs a name and a method. When somebody applies again, what was wrong is copied, and `copy_of` names the answer it comes from. A report of the Data Bank is never copied |
-| `line_review` | A person signed for a line | Carries the fingerprint of what they saw |
-| `resolution` | A person settled a problem | Carries a fingerprint, a reason, and an identity check for name matches. Also which name or action it was, so that nobody is asked about the same one twice |
-| `applicant_request` | One thing asked of the applicant | With a due date, and the problems it was `about`. It counts for no other |
-| `request_end` | The day a request was over without a paper | Because all of that was settled or is gone, or a newer request took its place. A problem that is only hidden, as when an answer is too old, keeps it open. Once it is over it stays over, so a problem that comes later needs a new request with a new date |
-| `escalation` | One question to one colleague | About one line, with a due date |
-| `escalation_reply` | Their answer, or that the question was taken back | One for each question |
-| `decision` | The end of a file | One for each file, with the full evidence and its hash. They are numbered too, because a day can have more than one about the same person |
+| `credential_case` | One review of one provider | A first application, a recredentialing or a monthly finding. When someone applies again, `follows` names the previous file. A recredentialing file stores the day it is `due_on` |
+| `document` | A document the applicant sent | Points to the request it answers |
+| `reading` | One value from one document | The value, the quote, who read it, and whether the quote was confirmed |
+| `source_check` | One check of one source | Records whether the source responded or was unavailable. A manual check needs a name and a method. When someone applies again, any problem a source reported is copied, and `copy_of` names the original result. A Data Bank report is never copied |
+| `line_review` | A person's signature for an item | Stores the fingerprint of the evidence they saw |
+| `resolution` | A person's resolution of an issue | Stores a fingerprint, a reason, and an identity check for name matches. It also stores which name or action it was, so the same one does not have to be resolved twice |
+| `applicant_request` | One thing requested from the applicant | Has a due date and lists the issues it was `about`. It does not count for any other issue |
+| `request_end` | The day a request ended without a document | A request ends when all of its issues are resolved or no longer exist, or when a newer request replaces it. It stays open if an issue is only hidden, for example because a source's result is too old. An ended request does not reopen, so a later issue needs a new request with a new date |
+| `escalation` | One question to one colleague | About one item, with a due date |
+| `escalation_reply` | Their answer, or a record that the question was withdrawn | One for each question |
+| `decision` | The final decision on a file | One for each file, with the full evidence and its hash. Decisions are also numbered, because there can be more than one about the same person on the same day |
 
-No table stores whether a line is checked, reviewed or done while a file is open. [Why](../decisions.md#1-status-is-worked-out-never-stored). The copy of the evidence inside a decision keeps each line's state as it was that day, and `membership` says whether a provider is in the network.
+While a file is open, no table stores whether an item is verified, reviewed or done. The [decision record](../decisions.md#1-status-is-calculated-from-the-evidence) explains why. The copy of the evidence inside a decision keeps the state of each item on that day, and `membership` records whether a provider is in the network.
 
-## Everything else
+## Other tables
 
 | Table | One row is |
 |---|---|
-| `workspace` | One desk: a visitor's private copy of the demo, or the desk of an account. It counts its questions to the real registry, and keeps the times at which it and the copies before it were opened |
-| `person` | Someone who can act on that desk |
+| `workspace` | One workspace, which is either a visitor's private copy of the demo or the workspace of an account. It counts its requests to the real registry, and stores the times at which it and the copies before it were opened |
+| `person` | Someone who can act in that workspace |
 | `membership` | A provider's place in the network, and when their next review is due |
-| `roster_line` | One person at one place of a hospital or medical group, from one day to another, and the day the plan heard of it. A line can be ended once, and nothing else about it changes |
-| `staff_answer` | What the exclusion list said about one person on a roster, on one day and under one name. Also when it did not answer. Never edited |
-| `place_contact` | The street, ZIP code and phone number of one place, for everybody who works there |
-| `listing` | What members ask about a provider: new patients, languages, sex. Also which part of the name is the last name, once somebody has said it |
-| `network_change` | One thing the [directory and claims](feed.md) were told about one provider at one place, all of it, with how far claims is and its receipt. The last one is what both go by, so the database gives out the number. It also says whether members could see a difference, because the directory dates each provider by that |
-| `feed` | The address of a desk's public directory. Whoever works out what is new holds this row, so two at once take turns |
-| `monitoring_run` | One monthly check, with what was asked and what came back |
+| `roster_line` | One person at one location of a hospital or medical group, with a start date, an end date and the day the plan was notified. A row can be ended once, and nothing else about it changes |
+| `staff_answer` | The exclusion list result for one person on a roster, on one day and under one name. Also recorded when the list did not respond. Never edited |
+| `place_contact` | The street, ZIP code and phone number of one location, for everyone who works there |
+| `listing` | Details that members ask about a provider, such as new patients, languages and sex. Also which part of the name is the last name, once someone has entered it |
+| `network_change` | One complete update sent to the [directory and claims system](feed.md) about one provider at one location, with its progress in the claims system and its receipt. Both systems use the latest update, so the database assigns the number. The row also records whether members could see a difference, because the directory's date for each provider depends on it |
+| `feed` | The address of a workspace's public directory. The process that works out new changes locks this row, so two processes take turns |
+| `monitoring_run` | One monthly monitoring run, with what was checked and the results |
 | `invitation` | Someone the plan invited, and a hash of their link |
-| `invitation_progress` | Which part of the application comes next for them, and on which day they moved on. [Never an answer](../product/recruiting.md#what-you-do-not-see). It belongs to their account and goes with it |
-| `notice` | One thing one person was told, when, and when they opened it. Points to the email that went with it |
+| `invitation_progress` | The next part of the application for an invited person, and the day they moved on to it. It [does not contain answers](../product/recruiting.md#what-you-do-not-see). It belongs to their account and is deleted with it |
+| `notice` | One notice to one person, when it was sent, and when they opened it. Points to the email that went with it |
 | `audit_event` | Who did what, when and why |
-| `access_event` | Who looked: a file or profile opened, a refusal, acting as someone else, a download of the log |
-| `page_answer` | What one reader said about one [scan](reading.md#scans-and-handwriting): the first AI, the second, or a person. Never edited |
-| `lesson` | One [note to the AI](learning.md), with the page it was written for as numbers. Never edited |
-| `lesson_step` | Someone approved a note, or stopped it |
-| `model_call` | One call to an AI, counted before it is made. It stays when the desk goes, without its number |
+| `access_event` | An access record, such as a file or profile opened, a refusal, acting as someone else, or a download of the log |
+| `page_answer` | The result of one reading of one [scan](reading.md#scans-and-handwriting), by the first AI, the second AI or a person. Never edited |
+| `lesson` | One [note to the AI](learning.md), with the page it was written for stored as numbers. Never edited |
+| `lesson_step` | A record that someone approved or stopped a note |
+| `model_call` | One call to an AI, counted before it is made. The row stays when the workspace is deleted, without the workspace's number |
 | `deployment` | One production release. Belongs to the site, not to a visitor |
 
-## The stand-in for claims
+## The stand-in for the claims system
 
-These three belong to the other system. The app reaches them only through [claims.ts](../../src/payer/claims.ts), as it would reach a real one through its interface.
+These three tables belong to the simulated claims system. The app accesses them only through [claims.ts](../../src/payer/claims.ts), in the same way it would use the interface of a real one.
 
 | Table | One row is |
 |---|---|
-| `claims_system` | Whether it answers, and how many receipts it gave |
-| `claims_record` | What it pays by: one provider at one place |
-| `claims_message` | A message it took, so that the same one a second time brings the same receipt |
+| `claims_system` | Whether the system responds, and how many receipts it has issued |
+| `claims_record` | The record used for payment, for one provider at one location |
+| `claims_message` | A message it accepted, so that a repeat of the same message returns the same receipt |
 
 ## Accounts
 
 | Table | One row is |
 |---|---|
-| `account` | Someone who signed up, or who looks around for a day |
-| `credential` | How they prove it is them. Today that is the hash of a password |
+| `account` | Someone who signed up, or who is looking around for a day |
+| `credential` | How they prove their identity. Today that is the hash of a password |
 | `account_session` | One place where they are signed in |
-| `one_time_code` | A link for a new password that was not used yet. Links that confirm an email are signed, and need no row |
-| `account_event` | A try, a request for an email, or what came of one, with a pointer from the second to the first. It outlives the account |
-| `outbox` | An email that has to go out, or did: for whom, which of three, and how often it was tried. [No address, no text](notifications.md#what-is-kept) |
-| `application_draft` | The answers so far, one row for each account. Gone once it is signed |
-| `signed_application` | What was signed: the form, the statement, the answers, the typed name, the time and a hash of them all. A full review that took the plan too long has two |
+| `one_time_code` | An unused link for setting a new password. Links that confirm an email are signed, and need no row |
+| `account_event` | An attempt, a request for an email, or the result of one, with a pointer from the result to the request. It is kept after the account is deleted |
+| `outbox` | An email that is waiting or was sent, with the recipient, which of three types it is, and the number of attempts. It holds [no address and no text](notifications.md#what-is-kept) |
+| `application_draft` | The answers so far, one row for each account. Deleted once the application is signed |
+| `signed_application` | What was signed: the form, the statement, the answers, the typed name, the time and a hash of them all. A recredentialing that took the plan too long has two |
 
-[How they work together](accounts.md), and [what signing does](../product/applying.md#signing). A desk points to the account it belongs to. A copy of the demo points to none.
+See [how accounts work](accounts.md) and [what signing does](../product/applying.md#signing). A workspace points to the account it belongs to. A copy of the demo does not point to an account.
 
 ## Keys
 
-In a file's tables every key starts with `workspace_id`, and every link carries it too. A row on one desk cannot point at a row on another, even if the code has a bug. A real version would use the same column for the plan.
+In a file's tables, every key starts with `workspace_id`, and every link includes it. A row in one workspace therefore cannot point to a row in another, even if the code has a bug. A real version would use the same column for the plan.
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on sixteen tables, signed applications and the list of who looked included, raises an error on update and delete, and another refuses to empty them. The only way rows go away is with their whole desk: a demo copy nobody uses, or an account that is deleted. The log of sign-ins has the same guard and no such exception.
+**Editing or deleting evidence.** A trigger on sixteen tables, including signed applications and the access log, raises an error on update and delete. Another trigger prevents the tables from being emptied. Rows are removed only when their whole workspace is removed, either because a demo copy is no longer used or because an account is deleted. The sign-in log has the same guard without that exception.
 
-**Changing what a file is about.** Somebody else can take a file over. Whom it is about, why it was opened and when can never change.
+**Changing what a file is about.** A file can be reassigned to someone else. Its provider, the reason it was opened and the date it was opened cannot change.
 
-**Changing what someone was told.** A notice can be opened once, and linked to its email. Nothing else about it can change, and it goes only with its desk.
+**Changing a notice.** A notice can be marked as opened once, and linked to its email. Nothing else about it can change, and it is removed only with its workspace.
 
-**Changing what the directory and claims were told.** What was sent stays, and so does its receipt. Nobody whom the plan may not pay can be in the directory.
+**Changing an update to the directory and claims system.** The update and its receipt are both kept. A provider whom the plan may not pay cannot be in the directory.
 
-**Ending a place in the network in silence.** When everything of one change is in, a trigger looks at the last thing both systems were told about this provider. If it still says that they are in the network, nothing is saved.
+**Ending network membership without updating other systems.** At the end of a change, a trigger checks the last update sent to both systems about the provider. If that update still lists the provider as in the network, nothing is saved.
 
 **Approving your own note to the AI.** A trigger compares the two names.
 
@@ -207,27 +207,27 @@ In a file's tables every key starts with `workspace_id`, and every link carries 
 
 **A decision by the wrong person.** A trigger checks the signer's role, the second reviewer's role, and that neither of them worked on the file.
 
-**An incomplete decision.** Constraints require grounds and a second reviewer for a decline, a review date for an approval, and at least three votes that match the outcome for the committee.
+**An incomplete decision.** Constraints require grounds and a second reviewer for a decline, and a review date for an approval. A committee decision requires at least three votes that match the outcome.
 
-**A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. With a line open, or a problem that needs the committee, it refuses a signature that ignores it. Nobody confirmed on an exclusion list can be approved, whatever the copy says. If it was confirmed on another file, the list has to be clear on a later day, or somebody has to have compared the number again since.
+**A decision its evidence does not support.** A trigger reads the copy of the evidence inside the decision. It refuses a signature that ignores an open item or an issue that needs the committee. A provider confirmed on an exclusion list cannot be approved, whatever the copy says. If the match was confirmed on another file, either the list has to be clear on a later day, or someone has to have compared the number again since.
 
-**Ending a full review that the provider has finished.** The day has to have come, and something they were asked for in time has to be missing still. The trigger looks at the request, at the papers and at the line in the evidence.
+**Ending a recredentialing that the provider has completed.** The due date has to have passed, and something requested in time has to be still missing. The trigger looks at the request, the documents and the item in the evidence.
 
-**A name match settled without saying how the numbers were compared.** A check by hand without a name or a method is refused too.
+**A name match resolved without recording how the numbers were compared.** A manual check without a name or a method is also refused.
 
-**A decision that rests on one person's check by hand.** A trigger looks for a second person's check of the same thing. It also refuses any decision while a colleague has an open question, and a signature by someone who answered one.
+**A decision that relies on one person's manual check.** A trigger looks for a second person's check of the same thing. It also refuses any decision while a colleague has an open question, and a signature by someone who answered one.
 
-Tests talk to the database directly, around the app, to prove each of these.
+Tests connect to the database directly, without going through the app, to prove each of these.
 
 ## Changing the tables
 
-Migrations are plain SQL files in [db/migrations](../../db/migrations), run once each and in order. The SQL in a file that has run is never changed. A new file is added. Each runs in a transaction, so half a migration is not possible.
+Migrations are plain SQL files in [db/migrations](../../db/migrations). Each one runs once, in order. The SQL in a file that has run is never changed, and a new file is added instead. Each file runs in a transaction, so a migration cannot be applied in part.
 
-## Growing
+## Scaling
 
 | When | What to do |
 |---|---|
 | Hundreds of providers | Nothing. The queue loads every open file and evaluates it |
 | Thousands of open files | Save each file's evaluation next to it, and replace it whenever evidence is added |
 | Ten years of records | Split evidence by year. Federal rules require keeping it that long |
-| Several plans | The workspace column becomes the plan, with row-level security as a second fence |
+| Several plans | The workspace column becomes the plan, with row-level security as a second layer of protection |

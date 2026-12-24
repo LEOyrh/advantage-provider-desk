@@ -45,7 +45,7 @@ export function rowsOf(step: StepId, a: Answers): Row[] {
     case "organization":
       return [
         ["Legal name", a.orgName],
-        ["What it is", FACILITY_TYPES[a.orgType] ?? ""],
+        ["Type of organization", FACILITY_TYPES[a.orgType] ?? ""],
       ];
     case "sites":
       return a.sites.length === 0 ? [["Places", ""]] : listed(step, a);
@@ -59,7 +59,7 @@ export function rowsOf(step: StepId, a: Answers): Row[] {
     default: {
       const question = [...QUESTIONS, ...FACILITY_QUESTIONS].find((q) => (STEPS.find((s) => s.id === step)!.fields as readonly string[]).includes(q.answer))!;
       const note = question.answer === "boardCertified" || question.answer === "controlledDrugs" ? "" : a[`${question.answer}Note`];
-      return [[question.text, said(a[question.answer])], ...(note ? [["What you wrote about it", note] as Row] : [])];
+      return [[question.text, said(a[question.answer])], ...(note ? [["Your explanation", note] as Row] : [])];
     }
   }
 }
@@ -128,7 +128,7 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
       ))}
       <p className="px-4 py-3">
         <button type="submit" form={PART} name="to" value="check" className="font-semibold text-pen underline underline-offset-[0.18em]">
-          {openStep(answers, today) ? "See all your answers" : "Check it all and sign"}
+          {openStep(answers, today) ? "See all your answers" : "Review and sign"}
         </button>
       </p>
     </div>

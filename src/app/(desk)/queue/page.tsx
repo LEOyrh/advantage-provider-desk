@@ -25,7 +25,7 @@ export default async function QueuePage() {
 
   const [heading, rest] = queueFor(person, items);
   const asked = items.filter((i) => i.state.lines.some((line) => line.escalation?.to === person.id) && !i.file.decision);
-  const sections: Section[] = asked.length > 0 ? [["Someone asked you", asked, ""], ...rest] : rest;
+  const sections: Section[] = asked.length > 0 ? [["Questions for you", asked, ""], ...rest] : rest;
   return (
     <>
       <h1>{heading}</h1>
@@ -49,23 +49,23 @@ function queueFor(person: Person, items: Item[]): [string, Section[]] {
   if (person.role === "medical_director" || person.role === "committee_chair") {
     const mine = at("ready").filter((i) => cannotDecide(i.state, person, peopleWhoWorkedOn(i.file)) === null);
     return [
-      person.role === "committee_chair" ? "Files for the committee" : "Files to sign",
+      person.role === "committee_chair" ? "Files for the committee" : "Files to approve",
       [
-        ["Ready for you", mine, "Nothing is waiting for your signature. Files show up here once every line is done."],
-        ["Ready for someone else", at("ready").filter((i) => !mine.includes(i)), ""],
-        ["Still being worked", at("working", "with_applicant"), ""],
+        ["Ready for your decision", mine, "There are no files waiting for your decision. A file appears here when all of its items are complete."],
+        ["Ready for someone else to decide", at("ready").filter((i) => !mine.includes(i)), ""],
+        ["In progress", at("working", "with_applicant"), ""],
         ["Decided", at("decided"), ""],
       ],
     ];
   }
   if (person.role === "compliance") {
-    return ["Every file", [["Open", at("working", "with_applicant", "ready"), "No open files."], ["Decided", at("decided"), ""]]];
+    return ["All files", [["Open", at("working", "with_applicant", "ready"), "No open files."], ["Decided", at("decided"), ""]]];
   }
   const working = at("working");
   return [
     "Work queue",
     [
-      ["Your files", working.filter((i) => i.file.record.assignedTo === person.id), "Nothing left to do on your files."],
+      ["Your files", working.filter((i) => i.file.record.assignedTo === person.id), "There is no open work on your files."],
       ["Other coordinators' files", working.filter((i) => i.file.record.assignedTo !== person.id), ""],
       ["Waiting for the applicant", at("with_applicant"), ""],
       ["Waiting for a decision", at("ready"), ""],
@@ -82,7 +82,7 @@ function Files({ items, people }: { items: Item[]; people: Person[] }) {
           <tr>
             <th className="w-[26%] px-4 py-2 font-normal">Provider</th>
             <th className="w-[21%] px-4 py-2 font-normal">Next</th>
-            <th className="w-[11%] px-4 py-2 font-normal">Lines done</th>
+            <th className="w-[11%] px-4 py-2 font-normal">Items complete</th>
             <th className="w-[28%] px-4 py-2 font-normal">Deadline</th>
             <th className="w-[14%] px-4 py-2 font-normal">Coordinator</th>
           </tr>

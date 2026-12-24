@@ -103,14 +103,14 @@ export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[
     "14:03",
     "system",
     "read",
-    `Read ${file.readings.length} values from ${file.documents.length} documents (${recorded.model}).${refused ? ` ${refused} not trusted, because the quote does not show the value.` : ""}`,
+    `Read ${file.readings.length} values from ${file.documents.length} documents (${recorded.model}).${refused ? ` ${refused} not confirmed, because the quoted text does not contain the value.` : ""}`,
   );
 
   const checkedOn = seed.checkedOn;
   if (checkedOn) {
     file.checks = evaluate(file, checkedOn).lines.filter(canAsk).map((line, i) => askSource(file, line, checkedOn, `${seed.id}-c${i + 1}`, null));
     const down = file.checks.filter((c) => c.outcome === "down").length;
-    log(checkedOn, "15:10", "system", "checked", `Asked ${file.checks.length} sources.${down ? ` ${down} did not answer.` : ""}`);
+    log(checkedOn, "15:10", "system", "checked", `Checked ${file.checks.length} sources.${down ? ` ${down} did not respond.` : ""}`);
   }
 
   const reviewedOn = checkedOn ? addDays(checkedOn, 1) : seed.receivedOn;
@@ -118,7 +118,7 @@ export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[
     .lines.filter((line) => line.state === "review" && !seed.leaveUnreviewed.includes(line.id))
     .map((line, i) => ({ id: `${seed.id}-v${i + 1}`, lineId: line.id, fingerprint: line.fingerprint, reviewedBy: seed.assignedTo, reviewedOn }));
   if (file.reviews.length > 0) {
-    log(reviewedOn, "16:25", seed.assignedTo, "reviewed", `Reviewed ${file.reviews.length} lines against their documents and source answers.`);
+    log(reviewedOn, "16:25", seed.assignedTo, "reviewed", `Reviewed ${file.reviews.length} items against their documents and source results.`);
   }
   return { file, events };
 }

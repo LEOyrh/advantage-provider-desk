@@ -133,12 +133,12 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
   const { never, owner, ended, lastOn } = confirmedAbout(files.map(({ file }) => file), atWork);
 
   // Payment ends on the first day on the list, which can be long before anybody here noticed (42 CFR 1001.1901(b)).
-  if (never) return { status: "do_not_pay", since: never.since, listed: false, why: `Confirmed on the ${SOURCE_NAMES[never.source]}.` };
-  if (member.status === "ended") return { status: "out", since: member.endedOn!, listed: false, why: "The committee ended their place in the network." };
+  if (never) return { status: "do_not_pay", since: never.since, listed: false, why: `There is a confirmed match on the ${SOURCE_NAMES[never.source]}.` };
+  if (member.status === "ended") return { status: "out", since: member.endedOn!, listed: false, why: "The committee removed them from the network." };
 
   if (owner) {
     const who = files.flatMap(({ state }) => state.lines).find((line) => line.requirement.id === "owner_exclusion" && line.target === owner.target)?.targetName ?? "Someone who";
-    return { status: "on_hold", since: later(member.since, owner.seenOn), listed: false, why: `${who} owns part of it and is on the ${SOURCE_NAMES[owner.source]}.` };
+    return { status: "on_hold", since: later(member.since, owner.seenOn), listed: false, why: `${who} is an owner and is on the ${SOURCE_NAMES[owner.source]}.` };
   }
 
   // Their license for another place counts here as well when the same board gave it out. Which board that is, the file says
@@ -153,7 +153,7 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
     }),
   );
   const [lapse] = lapses.filter((one) => one.since && !one.decision).sort((a, b) => a.since!.localeCompare(b.since!));
-  if (lapse) return { status: "on_hold", since: later(member.since, lapse.since!), listed: false, why: `${lapse.says}, according to the ${SOURCE_NAMES[lapse.source]}.${lapse.back ? " It is in effect again, and nobody has decided the file yet." : ""}` };
+  if (lapse) return { status: "on_hold", since: later(member.since, lapse.since!), listed: false, why: `${lapse.says}, according to the ${SOURCE_NAMES[lapse.source]}.${lapse.back ? " It is active again, and the file still needs a decision." : ""}` };
 
   // Members can still find them. A name alone has nothing to do with their care, and most such matches are someone else.
   const listed = !isGroup(subject);
@@ -168,11 +168,11 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
     .map((line) => ({ source: line.check!.source, since: namedSince(line, subject.name) }));
   // What the list said about them for a place where they work counts as well, with or without a file of their own.
   const [named] = [...onFile, ...namedAtWork(subject).map(({ on }) => ({ source: "oig_exclusions" as const, since: on }))].sort((a, b) => a.since.localeCompare(b.since));
-  if (named) return { status: "on_hold", since: later(member.since, named.since), listed, why: `Their name is on the ${SOURCE_NAMES[named.source]}. Nobody has compared the number yet.` };
+  if (named) return { status: "on_hold", since: later(member.since, named.since), listed, why: `Their name matches an entry on the ${SOURCE_NAMES[named.source]}. The Social Security number has not been compared yet.` };
 
   // Nobody pays for the days of a stop once it is over. They are back from the day the board or a decision says so.
   const back = lapses.flatMap((one) => (one.since === null ? [one.back!] : one.decision?.outcome === "approved" ? [one.decision.decidedOn] : []));
-  return { status: "in_network", since: [member.since, ...ended, ...back].reduce(later), listed, why: listed ? "In the network." : "In the network. Members look for its doctors, not for the group." };
+  return { status: "in_network", since: [member.since, ...ended, ...back].reduce(later), listed, why: listed ? "In the network." : "In the network. The directory lists its doctors instead of the group." };
 }
 
 /** The days on which people could work for the plan at this organization. The table only has its last place in the network. The decisions have the ones before. */
@@ -265,7 +265,7 @@ type Never = (npi: string) => Confirmed | null;
 
 /** Where somebody stands who has no place here. Out could still be paid as a visit outside the network, so a list goes on counting. */
 export const outside = (stop: Confirmed | null, today: string, why: string): Standing =>
-  stop ? { status: "do_not_pay", since: stop.since, listed: false, why: `Not in the network, and confirmed on the ${SOURCE_NAMES[stop.source]}.` } : { status: "out", since: today, listed: false, why };
+  stop ? { status: "do_not_pay", since: stop.since, listed: false, why: `Not in the network, with a confirmed match on the ${SOURCE_NAMES[stop.source]}.` } : { status: "out", since: today, listed: false, why };
 
 /** What the two systems have not been told yet. `told` is the last thing they were told, by `keyOf`. */
 export function newsFor(told: Map<string, Entry>, now: Entry[], today: string, never: Never): Entry[] {
@@ -279,7 +279,7 @@ export function newsFor(told: Map<string, Entry>, now: Entry[], today: string, n
   const others = [...told].flatMap(([key, entry]) => {
     if (keys.has(key)) return [];
     const stop = never(entry.npi);
-    const stands = outside(stop, today, entry.status === "do_not_pay" ? "Off the list again, and not in the network." : `Does not work at ${entry.place.name} for this plan any more.`);
+    const stands = outside(stop, today, entry.status === "do_not_pay" ? "No longer on the list, and not in the network." : `No longer works at ${entry.place.name} for this plan.`);
     const same = stands.status === entry.status && (stop === null || stands.since === entry.since);
     return same ? [] : [{ ...entry, ...stands }];
   });
@@ -341,10 +341,10 @@ export function differences(told: Map<string, Entry>, records: ClaimsRecord[], n
 
 /** The difference in words, for whoever has to correct it. */
 export function sayDifference({ claims, ours }: Pick<Difference, "claims" | "ours">): string {
-  if (!claims) return `Claims has nothing. It should have: ${inWords(ours!)}.`;
-  if (!ours) return `Claims has: ${inWords(claims)}. Nobody by that number has a place in this network.`;
-  if (claims.status !== ours.status || claims.since !== ours.since) return `Claims has: ${inWords(claims)}. It should have: ${inWords(ours)}.`;
-  return `Claims has the name ${claims.name}, ${claims.placeName}. It should be ${ours.name}, ${ours.placeName}.`;
+  if (!claims) return `The claims system has no record. It should have: ${inWords(ours!)}.`;
+  if (!ours) return `The claims system has: ${inWords(claims)}. That number is not in this network.`;
+  if (claims.status !== ours.status || claims.since !== ours.since) return `The claims system has: ${inWords(claims)}. It should have: ${inWords(ours)}.`;
+  return `The claims system has the name ${claims.name}, ${claims.placeName}. It should be ${ours.name}, ${ours.placeName}.`;
 }
 
 export const STATUS_NAMES: Record<Status, string> = { in_network: "In network", on_hold: "On hold", do_not_pay: "Do not pay", out: "Out of network" };

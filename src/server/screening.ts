@@ -21,7 +21,7 @@ interface Look {
   questions: MonthlyQuestion[];
   people: Person[];
   /** What made us ask, for the log. */
-  because: "the monthly check" | "a new roster" | "a look at someone who works there";
+  because: "monthly monitoring" | "a new roster" | "a check on someone who works there";
 }
 
 /**
@@ -33,7 +33,7 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
   const today = dayIn(ctx.now);
   // Somebody confirmed or decided something, and the app asked further on its own. Whoever that was has not worked on the file
   // where the answer goes. The chair who takes out a doctor can still decide about the hospital.
-  const askedBy = because === "a look at someone who works there" ? null : ctx.person.id;
+  const askedBy = because === "a check on someone who works there" ? null : ctx.person.id;
   const checks = questions.map((q): SourceCheck => {
     const reply = ask({ ...q, subject, attempt: 0, on: today });
     return {
@@ -55,7 +55,7 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
   const taken = files.filter((f) => f.record.subject.id === subject.id && f.record.id.startsWith(`${subject.id}-${today}`)).length;
   const caseId = open?.record.id ?? `${subject.id}-${today}${taken > 0 ? `-${taken + 1}` : ""}`;
   const news = [
-    ...(owedFor ? [`Confirmed on the exclusion list on the file of ${owedFor.place}, on ${longDate(owedFor.on)}. Somebody has to decide about their place in the network.`] : []),
+    ...(owedFor ? [`A match on the exclusion list was confirmed on the file of ${owedFor.place} on ${longDate(owedFor.on)}. A decision about their place in the network is needed.`] : []),
     ...fresh.filter((hit) => add.includes(hit.check) && (!says || isNews(hit.check, says))).map(sayHit),
   ];
   if (add.length > 0) {
@@ -68,7 +68,7 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
       rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? `${Because} added to this file` : `Opened a file because of ${because}`}: ${news.join(" ")}` }),
     ]);
     const told = new Set([open?.record.assignedTo ?? "nora", ...people.filter((p) => ["compliance", "medical_director"].includes(p.role)).map((p) => p.id)]);
-    await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `${Because} found something new about ${subject.name}.` })), ctx.now);
+    await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `There is a new finding about ${subject.name} from ${because}.` })), ctx.now);
   }
   await keepAnswers(tx, ws, subject, checks.filter((check) => !add.includes(check)));
   // What the file says already is no news, and it is still something that needs a person.
@@ -103,11 +103,11 @@ async function screen(tx: Db, ctx: Context, { subjects, files, memberships, peop
 /** After a new list. Returns what to say about it. The exclusion list is made up, so nobody at a real place is asked about. */
 export async function screenNew(tx: Db, ctx: Context, organizationId: string, npis: string[]): Promise<string | null> {
   const all = await loadAll(tx, ctx.workspaceId);
-  if (couldBeReal(all.subjects.get(organizationId)!.npi)) return "Nobody on it was looked up. The number of this organization can be a real one, and the exclusion list in this demo is made up.";
+  if (couldBeReal(all.subjects.get(organizationId)!.npi)) return "No one on the list was checked, because this organization's number can be a real one and the exclusion list in this demo is simulated.";
   const result = await screen(tx, ctx, all, organizationId, new Set(npis), "a new roster");
   if (!result) return null;
-  if (result.hits.length > 0) return `Look at this now: ${result.hits.join(" ")}`;
-  return result.asked === 1 ? "The person we looked up is not on the exclusion list." : `We looked up ${result.asked} people, and none of them is on the exclusion list.`;
+  if (result.hits.length > 0) return `Needs review now: ${result.hits.join(" ")}`;
+  return result.asked === 1 ? "The person we checked is not on the exclusion list." : `We checked ${result.asked} people, and none of them are on the exclusion list.`;
 }
 
 /**
@@ -119,8 +119,8 @@ export async function screenWhereTheyWork(tx: Db, ctx: Context, npi: string) {
   const all = await loadAll(tx, ctx.workspaceId);
   const self = [...all.subjects.values()].find((s) => s.kind === "practitioner" && s.npi === npi);
   if (self?.confirmed?.some((one) => one.line === "exclusion" && one.place !== null && one.over === null) && all.memberships.some((m) => m.providerId === self.id && m.status === "active")) {
-    await takeIn(tx, ctx, { subject: self, files: all.files, people: all.people, questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }], because: "a look at someone who works there" });
+    await takeIn(tx, ctx, { subject: self, files: all.files, people: all.people, questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }], because: "a check on someone who works there" });
   }
   for (const subject of all.subjects.values())
-    if (subject.kind === "organization" && subject.staff.some((s) => s.id === npi)) await screen(tx, ctx, all, subject.id, new Set([npi]), "a look at someone who works there");
+    if (subject.kind === "organization" && subject.staff.some((s) => s.id === npi)) await screen(tx, ctx, all, subject.id, new Set([npi]), "a check on someone who works there");
 }

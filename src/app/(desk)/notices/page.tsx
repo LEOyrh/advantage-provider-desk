@@ -22,18 +22,18 @@ export default async function Notices() {
           <h1>Notices</h1>
           <MarkAsRead notices={notices} action={readNotices} look="btn btn-quiet" />
         </div>
-        <p className="mt-2 text-soft">What {person.name} was told, newest first.</p>
+        <p className="mt-2 text-soft">What {person.name} was notified about, newest first.</p>
         {notices.length > 0 ? (
           <div className="sheet mt-5">
             <NoticeList notices={notices} action={openNotice} />
           </div>
         ) : (
-          <p className="mt-6">Nothing yet. When a file needs you, you hear it here.</p>
+          <p className="mt-6">There are no notices yet. You will be notified here when a file needs you.</p>
         )}
       </section>
       <aside className="lg:pt-2">
-        <h2>What goes out by email</h2>
-        <p className="mt-2">Signatures, questions, decisions, close deadlines and finds of the monthly check. The email never says what it is about. This is one that an applicant gets:</p>
+        <h2>Email notifications</h2>
+        <p className="mt-2">Emails are sent for signatures, questions, decisions, upcoming deadlines and new monitoring findings. They do not include any details. This is an example of an email to an applicant:</p>
         <div className="sheet mt-4 p-4">
           <p className="font-bold">{email.subject}</p>
           {email.text.split("\n\n").map((part) => (
@@ -43,7 +43,7 @@ export default async function Notices() {
           ))}
         </div>
         <p className="mt-3 text-soft">
-          {account && !isTrial(account) ? `Yours go to ${account.email}.` : account ? "You are looking around without an email, so none are sent to you." : `${person.name} is made up, so no email is sent to them.`}
+          {account && !isTrial(account) ? `Yours go to ${account.email}.` : account ? "You are using a guest account without an email address, so no emails are sent to you." : `${person.name} is a sample person, so no emails are sent.`}
         </p>
       </aside>
     </div>

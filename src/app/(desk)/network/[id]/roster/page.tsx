@@ -23,7 +23,7 @@ export default async function RosterPage({ params }: PageProps<"/network/[id]/ro
       </p>
       <h1 className="mt-1">Update the roster</h1>
       <p className="mt-2 mb-6 max-w-[66ch] text-soft">
-        When people start, leave or move, the organization sends a new list. Here you see what is different before anything changes. Being on the list does not let anyone see members.
+        When staff start, leave or move, the organization sends a new list. You can review the differences here before they are saved. Being on the list does not approve anyone to see members.
       </p>
       <RosterForm organizationId={id} name={organization.name} places={organization.locations.map(({ id, name }) => ({ id, name }))} sample={id === COTTONWOOD.id ? SAMPLE_LIST : null} />
     </>

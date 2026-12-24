@@ -136,7 +136,7 @@ function ownersWrong(known: Known, typed: Typed): { field: string; text: string 
   if (!asksForOwners(known, typed)) return [];
   const added = newOnes(typed);
   const shares = known.owners.slice(0, 2 * MOST).flatMap((_, i) => {
-    const text = numberProblem(shareIn(typed[shareBox(i)]), "Write the share as a number, and 0 for somebody who has sold theirs.");
+    const text = numberProblem(shareIn(typed[shareBox(i)]), "Write the share as a number. Use 0 for an owner who has sold their share.");
     return text ? [{ field: shareBox(i), text }] : [];
   });
   const names = added.flatMap(({ box, name, share }, i) => {
@@ -152,7 +152,7 @@ function ownersWrong(known: Known, typed: Typed): { field: string; text: string 
 /** Everything that is still missing or wrong. The browser and the server both go by this. */
 export function reviewProblems(known: Known, typed: Typed, today: string): { field: string; text: string }[] {
   const answers = answersOf(known, typed, today);
-  const first = { stillRight: yesNo(answers.stillRight), changed: answers.stillRight === "no" ? note(answers.changed, "Say in a sentence what has changed, and since when.") : null };
+  const first = { stillRight: yesNo(answers.stillRight), changed: answers.stillRight === "no" ? note(answers.changed, "Describe in a sentence what has changed and when.") : null };
   return [
     ...Object.entries(first).flatMap(([field, text]) => (text ? [{ field, text }] : [])),
     ...ownersWrong(known, typed),
@@ -190,15 +190,15 @@ export function profileOf({ subject, owners, changes }: Known): [label: string, 
 
 /** `once more` is for whoever signs the same review again. What they signed before is on the page and under the form. */
 export const reviewStatement = (organization: boolean, onceMore: boolean): Statement => ({
-  version: `${organization ? "organization-" : ""}review-${onceMore ? "once-more-" : ""}2026-12-23`,
-  says: `${organization ? "I may sign for this organization. " : ""}I read what the plan has about ${organization ? "it" : "me"}${onceMore ? " and what I signed before" : ""}, and I answered every question again today. Everything here is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to end ${organization ? "its" : "my"} place in the network. The plan may ask every source about it again.`,
+  version: `${organization ? "organization-" : ""}review-${onceMore ? "once-more-" : ""}2026-12-23.2`,
+  says: `${organization ? "I am authorized to sign for this organization. " : ""}I reviewed the information the plan has about ${organization ? "it" : "me"}${onceMore ? " and what I signed before" : ""}, and I answered every question again today. The information is correct and complete to the best of my knowledge. I understand that leaving out information or giving false information can be a reason to end ${organization ? "its" : "my"} place in the network. The plan may verify this information with every source again.`,
   agrees: STATEMENT.agrees,
 });
 
 /** For somebody who applies again. What they signed before is under it, so nothing they said then is lost. */
 export const againStatement = (organization: boolean): Statement => ({
-  version: `${organization ? "organization-" : ""}again-2026-12-23.3`,
-  says: `${organization ? "I may sign for this organization. " : ""}I read what the plan has about ${organization ? "it" : "me"} and what I signed before, and I answered every question again today. With the changes I wrote down, everything is correct and complete, to the best of my knowledge. I know that leaving something out, or getting it wrong on purpose, can be a reason to decline it. The plan may ask every source about it again.`,
+  version: `${organization ? "organization-" : ""}again-2026-12-23.4`,
+  says: `${organization ? "I am authorized to sign for this organization. " : ""}I reviewed the information the plan has about ${organization ? "it" : "me"} and what I signed before, and I answered every question again today. With the changes I entered, the information is correct and complete to the best of my knowledge. I understand that leaving out information or giving false information can be a reason to decline it. The plan may verify this information with every source again.`,
   agrees: STATEMENT.agrees,
 });
 
@@ -220,7 +220,7 @@ export function printReview(known: Known, a: ReviewAnswers, signedOn: string, { 
   const { says, agrees } = again ? againStatement(organization) : reviewStatement(organization, before.length > 0);
   const owners = a.owners.length > 0 ? a.owners.map((owner) => `Owner now: ${ownerLine(owner)}`) : [NOBODY_OWNS];
   return [
-    again ? "APPLICATION FOR A PLACE IN THE NETWORK, SENT AGAIN" : "FULL REVIEW OF A PLACE IN THE NETWORK",
+    again ? "APPLICATION FOR A PLACE IN THE NETWORK, SENT AGAIN" : "RECREDENTIALING FORM",
     "Filled in on screen. A prototype, not a real plan.",
     "",
     organization ? "SECTION 1. WHAT THE PLAN HAS ABOUT THE ORGANIZATION" : "SECTION 1. WHAT THE PLAN HAS ABOUT YOU",

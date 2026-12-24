@@ -33,7 +33,7 @@ export function DocFrame({ page, headings, children }: { page: DocPage; headings
         </nav>
         {!page.live && (
           <p className="mt-5 text-sm">
-            <a href={`${REPOSITORY}/blob/main/docs/${page.path}.md`}>See this page in the repository</a>
+            <a href={`${REPOSITORY}/blob/main/docs/${page.path}.md`}>View this page in the repository</a>
           </p>
         )}
       </main>

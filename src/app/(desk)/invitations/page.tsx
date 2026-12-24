@@ -10,9 +10,9 @@ import { getRecruitingSession } from "@/server/session";
 export const metadata: Metadata = { title: "Invitations" };
 
 const GROUPS: [Standing["group"], string, string][] = [
-  ["call", "Call these first", "Nothing has moved for a week or more."],
-  ["going", "On their way", "No need to do anything yet."],
-  ["arrived", "Sent", "These are with credentialing now."],
+  ["call", "Follow up first", "No progress for a week or more."],
+  ["going", "In progress", "No action needed yet."],
+  ["arrived", "Sent", "Credentialing is reviewing these."],
 ];
 
 export default async function Invitations() {
@@ -24,15 +24,15 @@ export default async function Invitations() {
   return (
     <>
       <h1>Invitations</h1>
-      <p className="mt-2 max-w-[66ch] text-soft">Find a provider, send them a link, and see who could use a call.</p>
+      <p className="mt-2 max-w-[66ch] text-soft">Find a provider, send them a link and see who needs a follow-up call.</p>
       <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="space-y-10">
           <section className="sheet p-6">
             <h2 className="mb-4">Find a provider</h2>
             <FindForm />
             <div className="mt-6 border-t border-line pt-5">
-              <p className="mb-3 max-w-[62ch] text-soft">This looks in the national registry, and the people in it are real. To try things out, invite someone who does not exist.</p>
-              <InviteButton label="Invite a made-up doctor" />
+              <p className="mb-3 max-w-[62ch] text-soft">This searches the national registry, which lists real people. To try the demo, invite a sample doctor instead.</p>
+              <InviteButton label="Invite a sample doctor" />
             </div>
           </section>
           <FromRosters people={uninvited} />
@@ -56,17 +56,17 @@ export default async function Invitations() {
         </div>
         <aside className="space-y-6">
           <div>
-            <h2>What you can tell them</h2>
+            <h2>What to tell providers</h2>
             <ul className="mt-2 list-disc space-y-2 pl-5">
-              <li>It takes about ten minutes. They can stop and come back.</li>
-              <li>They need the last five years of jobs, with the months. Papers come later.</li>
-              <li>We ask everyone about discipline, felonies and health limits. A yes does not decide anything by itself.</li>
+              <li>The form takes about ten minutes, and they can save it and return later.</li>
+              <li>They need their work history for the last five years, with months. Documents are requested later.</li>
+              <li>We ask everyone about discipline, felonies and health limits. Answering yes does not automatically lead to a decline.</li>
             </ul>
           </div>
           <div>
-            <h2>What you see</h2>
+            <h2>What you can see</h2>
             <p className="mt-2 text-soft">
-              How far someone is, and never what they answered. Files and decisions are not here either: whoever brings a provider in should not be the one to judge them.
+              You can see each provider&rsquo;s progress but not their answers. Files and decisions are also hidden, because recruiting should stay separate from credentialing decisions.
             </p>
           </div>
         </aside>
@@ -94,7 +94,7 @@ function Row({ invitation: i, state, today }: { invitation: Invitation; state: S
         <p>
           <span className="font-semibold">{state.says}.</span>{" "}
           <span className="text-soft">
-            {i.part === null ? "Invited" : i.sentOn ? "Sent" : "Last step"} {ago(state.since, today)}.
+            {i.part === null ? "Invited" : i.sentOn ? "Sent" : "Last activity"} {ago(state.since, today)}.
           </span>
         </p>
         {state.help && <p className="mt-1 border-l-4 border-wait pl-3">{state.help}</p>}

@@ -167,7 +167,7 @@ describe("reading what arrived", () => {
     const page = renderToStaticMarkup(
       createElement(Evidence, { file: now, line: evaluate(now, TODAY).lines.find((one) => one.id === license.id)!, people: await loadPeople(here.site.db, as("nora").workspaceId), person: as("nora").person, open: true, events: [], next: null }),
     );
-    expect(page).toContain("Have the AI read it");
+    expect(page).toContain("Read with AI");
     ok(await read(reader(), "nora"));
     expect((await line(license.id)).state).toBe("check");
     no(await read(reader(), "nora"), /nothing left to read/);
@@ -278,7 +278,7 @@ describe("whoever has nothing to do with it", () => {
     const person = (await loadPeople(here.site.db, workspaceId)).find((one) => one.id === caseId)!;
     no(await sendPaper({ db: here.site.db, workspaceId, person, now: NOW }, caseId, "dea", null, "right"), /has no paper for that/);
     const page = renderToStaticMarkup(createElement(ApplicantView, { file, state, owned: true }));
-    expect(page).toContain("This is as far as it goes.");
+    expect(page).toContain("This application stops here.");
     expect(page).not.toMatch(/Send a good copy|papers to send/);
   });
 
@@ -311,16 +311,16 @@ describe("the applicant's page", () => {
   it("lists every paper with both copies, and says what the mistake is", async () => {
     const dana = await openFor();
     const page = await view(dana);
-    expect(page).toContain("6 papers to send");
+    expect(page).toContain("6 documents to send");
     expect(page).toContain("Send good copies of all 6");
     expect(page.match(/>Send a good copy</g)).toHaveLength(6);
-    expect(page.match(/>Send one with a mistake</g)).toHaveLength(6);
+    expect(page.match(/>Send one with an error</g)).toHaveLength(6);
     expect(page).toContain("One digit of the number is wrong.");
     expect(page).toContain("We need something from you");
     ok(await dana.all());
     const after = await view(dana);
     expect(after).not.toMatch(/papers? to send|Send a good copy/);
-    expect(after).toContain("Nothing to do right now");
+    expect(after).toContain("No action needed right now");
     expect(after.match(/Filled in and signed on this site\./g)).toHaveLength(1);
     expect(after.match(/Sample\. Made up for this demo\./g)).toHaveLength(6);
   });
@@ -371,7 +371,7 @@ describe("making a paper up", () => {
       const { truth, body } = madeUpPaper(subject, requirement, place.id, "right", sent)!.paper;
       const until = Object.entries(truth).filter(([field]) => /_expires$/.test(field)).map(([, value]) => value as string);
       for (const end of until) expect(end >= addDays(sent, 60), `${requirement} ends ${end}`).toBe(true);
-      // What the source says later has the same number, and never an end before the one on the paper.
+      // From the source later has the same number, and never an end before the one on the paper.
       const later = ask({ source: "dea", requirementId: requirement, subject, target: place.id, attempt: 0, on: addDays(sent, 45) });
       const answer = later.outcome === "answered" ? later.answer : null;
       if (requirement.endsWith("cover")) expect(body, "the policy has begun").not.toMatch(new RegExp(`Policy period:\\s+\\d\\d/\\d\\d/${Number(sent.slice(0, 4)) + 1}`));

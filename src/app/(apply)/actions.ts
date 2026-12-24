@@ -95,7 +95,7 @@ export async function acceptInvitation(_: FormState, form: FormData): Promise<Fo
   const db = await getDb();
   const account = await currentAccount();
   if (!account) {
-    if (!(await findByCode(db, code))) return { ok: false, error: "This link does not work any more. Ask the person who sent it for a new one." };
+    if (!(await findByCode(db, code))) return { ok: false, error: "This link is no longer valid. Ask the person who sent it for a new one." };
     await rememberInvitation(code);
     redirect("/sign-up");
   }

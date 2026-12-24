@@ -54,7 +54,7 @@ export type Compared = { ok: false; problems: string[] } | { ok: true; organizat
 async function compareOn(db: Db, ws: string, organizationId: string, text: string, whole: boolean, today: string): Promise<Compared> {
   const [subjects, memberships, files, lines] = await Promise.all([loadSubjects(db, ws), loadMemberships(db, ws), loadFiles(db, ws), loadRoster(db, ws)]);
   const organization = subjects.get(organizationId);
-  if (organization?.kind !== "organization") return { ok: false, problems: ["This organization is not here."] };
+  if (organization?.kind !== "organization") return { ok: false, problems: ["This organization was not found."] };
   const all = [...subjects.values()];
   const roster = lines.filter((l) => l.organizationId === organizationId);
   const others = lines.filter((l) => l.organizationId !== organizationId).map((l) => ({ ...l, of: subjects.get(l.organizationId)!.name }));
@@ -70,8 +70,8 @@ async function compareOn(db: Db, ws: string, organizationId: string, text: strin
 /** Changes nothing. The same role may ask as may say yes. */
 export async function compareList(ctx: Context, organizationId: string, text: string, whole: boolean): Promise<Compared> {
   if (mayUpdateRoster(ctx.person.role)) return compareOn(ctx.db, ctx.workspaceId, organizationId, text, whole, dayIn(ctx.now));
-  await noteLook(ctx, "refused", null, "Tried to compare a roster. Their role cannot.");
-  return { ok: false, problems: ["Your role cannot do this."] };
+  await noteLook(ctx, "refused", null, "Tried to compare a roster, which their role does not allow.");
+  return { ok: false, problems: ["Your role does not have permission to do this."] };
 }
 
 /** The first ten. A list can have hundreds. */
@@ -91,8 +91,8 @@ export const updateRoster = (ctx: Context, organizationId: string, input: { text
       must(compared.ok, compared.ok ? "" : compared.problems[0]);
       const { organization, comparison, mark } = compared;
       must(mark === input.mark, "The roster has changed since you compared. Compare again.");
-      must(comparison.added.length + comparison.left.length + comparison.changed.length > 0, "The list says the same as the roster.");
-      must(comparison.look.length === 0 || input.looked, "Look at the notes first, and tick that you did.");
+      must(comparison.added.length + comparison.left.length + comparison.changed.length > 0, "The list matches the roster.");
+      must(comparison.look.length === 0 || input.looked, "Review the notes first and check the box to confirm.");
 
       const ended = [...comparison.left.map((line) => ({ line, why: "left" })), ...comparison.changed.map(({ was }) => ({ line: was, why: "changed" }))];
       for (const why of ["left", "changed"])
@@ -124,6 +124,6 @@ async function tellRecruiters(tx: Db, ctx: Context, organization: Organization, 
   const fresh = wanted.filter((one) => nowNeeds.some((row) => row.npi === one.npi));
   if (fresh.length === 0) return;
   const recruiters = (await loadPeople(tx, ctx.workspaceId)).filter((p) => p.role === "recruiter");
-  const says = `${organization.name} has ${fresh.length === 1 ? "someone" : `${fresh.length} people`} new who ${fresh.length === 1 ? "has" : "have"} to apply: ${some(fresh.map((one) => one.name))}.`;
+  const says = `${organization.name} added ${fresh.length === 1 ? "someone" : `${fresh.length} people`} who ${fresh.length === 1 ? "has" : "have"} to apply: ${some(fresh.map((one) => one.name))}.`;
   await tell(tx, ctx.workspaceId, recruiters.map((p) => ({ to: p.id, kind: "roster", caseId: null, about: `${organization.id} ${sha256(fresh.map((one) => one.npi))}`, says })), ctx.now);
 }

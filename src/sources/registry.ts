@@ -97,7 +97,7 @@ function factsOf(entry: Entry): Facts {
 /** Throws when it is too slow, unreachable, or in a shape we do not know. None of those says anything about a person. */
 async function ask(question: Record<string, string>): Promise<unknown[]> {
   const response = await fetch(`https://npiregistry.cms.hhs.gov/api/?${new URLSearchParams({ version: "2.1", ...question })}`, { signal: AbortSignal.timeout(WAIT_MS), cache: "no-store" });
-  if (!response.ok) throw new Error("The registry did not answer.");
+  if (!response.ok) throw new Error("The registry did not respond.");
   return Answer.parse(await response.json()).results;
 }
 

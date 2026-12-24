@@ -36,7 +36,7 @@ export const papersToSend = (file: CaseFile, state: Evaluation): Wanted[] =>
 /** Puts one paper on the file, as an answer to the request if there is one. */
 async function put({ tx, ws, today, file, log }: Desk, { requirement, target }: Line, copy: Copy): Promise<void> {
   const made = madeUpPaper(file.record.subject, requirement.id, target, copy, today);
-  must(made, "This prototype has no paper for that, and it takes none.");
+  must(made, "This prototype has no sample document for that, and it does not accept uploads.");
   const document: CaseDocument = { ...toDocument(made.paper), id: `paper-${randomUUID()}`, receivedOn: today, requestId: openRequest(file, requirement.id, target)?.id ?? null };
   await insert(tx, "document", [rows.documentRow(ws, file.record.id, document)]);
   await log("sent", `Sent "${document.title}".`, { document: document.id });
@@ -46,8 +46,8 @@ export const sendPaper = (ctx: Context, caseId: string, requirementId: string, t
   onFile(ctx, "send a document", caseId, ["applicant"], async (desk) => {
     openFile(desk.file);
     const line = desk.state.lines.find((l) => l.requirement.id === requirementId && l.target === target);
-    must(line, "This line is not part of the file.");
-    must(wantsPaper(desk.file, line), "Nobody is waiting for this.");
+    must(line, "This item is not part of the file.");
+    must(wantsPaper(desk.file, line), "This document was not requested.");
     await put(desk, line, copy);
     return "Sent. The credentialing team can see it now.";
   });
@@ -57,9 +57,9 @@ export const sendAll = (ctx: Context, caseId: string): Promise<Result> =>
   onFile(ctx, "send documents", caseId, ["applicant"], async (desk) => {
     openFile(desk.file);
     const wanted = papersToSend(desk.file, desk.state);
-    must(wanted.length > 0, "There is nothing left to send.");
+    must(wanted.length > 0, "There are no more documents to send.");
     for (const { line } of wanted) await put(desk, line, "right");
-    return `Sent ${wanted.length === 1 ? "one paper" : `${wanted.length} papers`}. The credentialing team can see them now.`;
+    return `Sent ${wanted.length === 1 ? "one document" : `${wanted.length} papers`}. The credentialing team can see them now.`;
   });
 
 /** Papers nobody has read yet. A letter has no values to copy. */
@@ -91,19 +91,19 @@ export async function readPapers(ctx: Context, caseId: string, { reader = textRe
       }),
     );
   }
-  return onFile(ctx, "have a paper read", caseId, ["applicant", "coordinator"], async ({ tx, ws, file, log }) => {
+  return onFile(ctx, "have a document read", caseId, ["applicant", "coordinator"], async ({ tx, ws, file, log }) => {
     openFile(file);
     // Someone else may have read it in the meantime.
     const now = unreadPapers(file);
-    must(now.length > 0, "There is nothing left to read.");
+    must(now.length > 0, "There are no more documents to read.");
     const done = now.filter((doc) => (read.get(doc.id) ?? []).length > 0);
-    must(done.length > 0, "The AI did not answer, so a person has to read it.");
+    must(done.length > 0, "The AI did not respond, so a person has to read it.");
     for (const { id: documentId, kind, title } of done) {
       const readings = read.get(documentId)!;
       await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, caseId, { ...reading, id: randomUUID(), documentId, readBy: "ai", reader: `${reader.model}, prompt ${promptVersion(kind)}` })));
       const refused = readings.filter((r) => !r.grounded).length;
-      await log("read", `The AI read ${readings.length} ${readings.length === 1 ? "value" : "values"} from "${title}".${refused ? ` ${refused} not trusted, because the quote does not show the value.` : ""}`, { document: documentId, model: reader.model, prompt: promptVersion(kind) }, "system");
+      await log("read", `The AI read ${readings.length} ${readings.length === 1 ? "value" : "values"} from "${title}".${refused ? ` ${refused} not confirmed, because the quoted text does not contain the value.` : ""}`, { document: documentId, model: reader.model, prompt: promptVersion(kind) }, "system");
     }
-    return done.length === now.length ? "Read. Compare it with the paper." : "The AI read some of them. A person has to read the others.";
+    return done.length === now.length ? "The AI read it. Compare the values with the document." : "The AI read some of the documents. A person has to read the others.";
   });
 }

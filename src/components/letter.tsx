@@ -40,14 +40,14 @@ export function OpenLetter() {
 export function Letter({ code, opened }: { code: string; opened: Opened | null }) {
   if (!opened) {
     return (
-      <Short title="Your invitation did not open">
-        <p className="mt-3">The connection may be down. Load this page again in a minute.</p>
+      <Short title="Your invitation could not be opened">
+        <p className="mt-3">There may be a connection problem. Reload this page in a minute.</p>
       </Short>
     );
   }
   if (opened.state === "gone") {
     return (
-      <Short title="This link does not work any more">
+      <Short title="This link is no longer valid">
         <p className="mt-3">It may have been replaced by a newer one. Ask the person who sent it.</p>
         <p className="mt-4">
           You can also <Link href="/apply">apply without an invitation</Link>.
@@ -59,7 +59,7 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
     return (
       <Short title="This invitation is in use">
         <p className="mt-3">
-          Somebody has started an application with it. If that was you, <Link href="/sign-in">sign in</Link> to go on. If not, ask {opened.from} for a new link.
+          Someone has started an application with it. If that was you, <Link href="/sign-in">sign in</Link> to continue. If not, ask {opened.from} for a new link.
         </p>
       </Short>
     );
@@ -69,12 +69,12 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
       <Short title="You have sent your application">
         <p className="mt-6">
           <Link href="/apply" className="btn inline-block px-6 py-3 text-lg text-white no-underline">
-            See where it stands
+            View its status
           </Link>
         </p>
       </Short>
     ) : (
-      <Short title="You have started already">
+      <Short title="You have already started">
         <div className="mt-6">
           <Start code={code} words="Go on" />
         </div>
@@ -86,13 +86,13 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <article className="sheet p-6 sm:p-10">
         <p className="mb-6 bg-marker p-4">
-          <strong>This is a prototype, not a real plan.</strong> Nothing you send is used to credential anyone. Leave out anything private.
+          <strong>This is a prototype, not a real plan.</strong> Nothing you submit is used for credentialing. Please do not enter private information.
         </p>
-        <h1 className="text-4xl">We would like you in our network</h1>
+        <h1 className="text-4xl">You are invited to join our network</h1>
         <p className="mt-5 max-w-[56ch] text-lg">
-          {letter.name}, this is your invitation to apply. It takes about ten minutes. We ask one thing at a time and save each answer, so you can stop at any point and come back.
+          {letter.name}, this is your invitation to apply. The application takes about ten minutes. Each answer is saved, so you can stop at any point and return later.
         </p>
-        <h2 className="mt-8">We have already filled this in</h2>
+        <h2 className="mt-8">Information we already have</h2>
         <dl className="mt-3 max-w-md divide-y divide-line border-y border-line">
           {[
             ["Name", withLetters(letter)],
@@ -109,7 +109,7 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
               ),
           )}
         </dl>
-        <p className="mt-2 text-soft">It comes from the public national registry. You can change it in the next step.</p>
+        <p className="mt-2 text-soft">This comes from the public national registry. You can change it in the next step.</p>
         <p aria-hidden className="mt-8 overflow-hidden font-signature text-5xl leading-tight text-pen">
           {letter.from}
         </p>
@@ -120,18 +120,18 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
       </article>
       <aside className="space-y-6 lg:pt-2">
         <div>
-          <h2>What to have at hand</h2>
-          <p className="mt-2">Where you worked in the last {PLAN.workHistoryYears} years, with the months. Your license and other papers come later.</p>
+          <h2>What you will need</h2>
+          <p className="mt-2">Your work history for the last {PLAN.workHistoryYears} years, with months. We will ask for your license and other documents later.</p>
         </div>
         <div>
-          <h2>Who sees what</h2>
+          <h2>Privacy</h2>
           <p className="mt-2 text-soft">
-            {letter.from} sees how far you are, and never what you answer. Your answers go to the credentialing team when you sign, and not before.
+            {letter.from} can see your progress but not your answers. The credentialing team receives your answers only after you sign.
           </p>
         </div>
         <div>
           <h2>Not you?</h2>
-          <p className="mt-2 text-soft">Then close this page. Nothing starts until you press the button.</p>
+          <p className="mt-2 text-soft">Close this page. No application is started until you select the button.</p>
         </div>
       </aside>
     </div>

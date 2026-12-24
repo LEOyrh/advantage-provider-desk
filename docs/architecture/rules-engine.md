@@ -1,6 +1,6 @@
 # Rules engine
 
-`evaluate(file, date)` reads the evidence on a file and says what is true about it on that date. It has no AI, no database and no clock of its own.
+`evaluate(file, date)` reads the evidence on a file and returns its status on that date. It does not use AI, a database or a clock of its own.
 
 ```ts
 const state = evaluate(file, "2026-12-28");
@@ -14,11 +14,13 @@ state.barred;       // why nobody can approve it
 state.clock;        // the next deadline
 ```
 
-## A requirement is data
+The code calls an item a `line` and an issue a `finding`. The three marks are the steps Read, Verified and Reviewed.
 
-Each of the 25 requirements is one entry in [policy.ts](../../src/domain/policy.ts). The Rules page in the app prints the same list, so what Compliance reads is what the system does.
+## Requirements as data
 
-| Field | What it says | For a state license |
+Each of the 25 requirements is one entry in [policy.ts](../../src/domain/policy.ts). The Rules page in the app prints the same list, so Compliance reads the same rules that the system applies.
+
+| Field | What it defines | For a state license |
 |---|---|---|
 | `track` | Practitioner or facility | Practitioner |
 | `per` | Once, or for each location or owner | Each location |
@@ -26,49 +28,49 @@ Each of the 25 requirements is one entry in [policy.ts](../../src/domain/policy.
 | `fields` | What to read from it | Number, state, expiry date |
 | `source` | Who confirms it | The board for that state and profession |
 | `maxAgeDays` | How old the check may be at the decision | 120 |
-| `monthly` | Ask again every month after approval | Yes |
-| `restricted` | Keep the answer away from the model and the applicant | No |
+| `monthly` | Check again every month after approval | Yes |
+| `restricted` | Hide the result from the model and the applicant | No |
 | `rules` | The regulation behind it | 42 CFR 422.204(b)(2)(i) |
 
 ## From evidence to state
 
 ```mermaid
-%% For each line the engine finds the documents, checks the readings, checks what the document says, checks the source's answer, and then works out the state
+%% For each item the engine finds the documents, checks the readings, checks what the document contains, checks the source's result, and then determines the state
 flowchart TD
-  A[Find the documents<br/>for this line] --> B{Every value read<br/>and usable?}
+  A[Find the documents<br/>for this item] --> B{Every value read<br/>and usable?}
   B -- no --> R[A person reads it]
-  B -- yes --> C[Check what<br/>the document says]
+  B -- yes --> C[Check the content<br/>of the document]
   C --> D{Document good?}
   D -- no --> S[Ask the applicant]
-  D -- yes --> E[Check everything<br/>in the source's answer]
-  E --> F{Problems?}
-  F -- yes --> G[A person settles<br/>each one]
+  D -- yes --> E[Check everything<br/>in the source's result]
+  E --> F{Issues?}
+  F -- yes --> G[A person resolves<br/>each one]
   F -- no --> H[A person reviews]
   G --> Z[Done]
   H --> Z
 ```
 
-A source is not asked until the document side is in order. Asking a board about the wrong license number wastes a day.
+A source is not checked until the document is in order, because asking a board about the wrong license number wastes a day.
 
-## An answer has to be complete
+## Requirements for a source result
 
-Early versions looked for bad answers. That let an answer through if it was bad in a way nobody had listed. Now an answer has to say everything the rule needs, and a missing or unclear one stops the line.
+Early versions looked for bad results, so a result could pass if it was bad in a way that was not on the list. A result now has to contain everything the rule needs. If anything is missing or unclear, the item stays open.
 
-- Only "Active" passes, or "Accredited" from an accrediting body. "Inactive", "Pending" and a word nobody has seen before all go to a person.
-- No status, no name, no number, or an end date that is not a date: each stops the line.
-- No end date is allowed only while the copy on file is still in date.
-- No answer is not a pass.
-- What one person wrote down by hand is not an answer yet. A second person has to write down the same.
-- A source that is silent takes nothing back. What it said last holds until it is too old.
-- A name on a list, or an action of a board, stays a problem until a person has settled it. A later answer without it does not.
-- What a source said on an [earlier file](../product/applying.md#applying-again) can raise a problem, and never passes a line.
-- A "no" on a form takes a line away, unless a source has said that something is wrong there. If a drug registration was revoked, saying "I do without one" does not make that go away. What does go away is a name or a number on the old certificate that differs from the source, because nobody goes by that paper any more.
+- Only "Active" passes, or "Accredited" from an accrediting body. "Inactive", "Pending" and any unknown status go to a person.
+- The item stays open if the result has no status, name or number, or if its end date is not a valid date.
+- A result without an end date is allowed only while the copy on file is still in date.
+- If a source does not respond, the item does not pass.
+- A manual check by one person does not count yet. A second person has to record the same result.
+- If a source does not respond to a later check, its last result stays valid until it is too old.
+- A name on a list or an action by a board stays an issue until a person has resolved it. A later result that leaves it out does not resolve it.
+- A source's result on an [earlier file](../product/applying.md#applying-again) can raise an issue, but it cannot pass an item.
+- If the applicant answers "no" to a question on the form, the matching item is removed, unless a source has reported a problem with it. For example, if a drug registration was revoked, the item stays even if the applicant says they practice without one. A name or number on the old certificate that differs from the source is no longer an issue, because the certificate is no longer used.
 
-## Every problem is raised
+## Types of issues
 
-A line can have several problems, and each is settled on its own. Clearing a spelling difference must not hide an expired license behind it.
+An item can have several issues, and each one is resolved separately. This way, clearing a spelling difference cannot hide an expired license.
 
-| Problem | How a person may settle it |
+| Issue | How a person may resolve it |
 |---|---|
 | Names or numbers differ | Explained, or for the committee |
 | Gap in work history | Explained, or for the committee |
@@ -81,22 +83,22 @@ A line can have several problems, and each is settled on its own. Clearing a spe
 | Federal tort cover instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
 | Accreditation lapsed, recent survey on file | Accepted, or for the committee. The file goes to the committee either way |
 | Something has changed since last time | Explained, or for the committee |
-| An answer was yes on an earlier form, and is a no now | For the committee, which reads both |
-| An owner who says they have sold | Explained once somebody has seen proof, or for the committee |
-| Missing, unreadable, too old, source down | Only new evidence settles it |
+| An answer was yes on an earlier form and is now no | For the committee, which reads both |
+| An owner who reports a sale | Explained once someone has seen proof, or for the committee |
+| Missing, unreadable, too old, or source unavailable | Only new evidence resolves it |
 
-The list is `SETTLED_BY` in the policy. A command refuses any answer that is not on it.
+The list is `SETTLED_BY` in the policy. A command refuses any resolution that is not on it.
 
 ## Who decides
 
-A file is clean when nothing on it needed judgment. A medical director may sign a clean practitioner file. The committee gets everything else: every facility, every file the monthly check opened that still shows a problem, and any problem a coordinator would rather not settle alone.
+A file is clean when nothing on it needed judgment. A medical director may sign a clean practitioner file. Everything else goes to the committee. That includes every facility, every file opened by monthly monitoring that still shows an issue, and any issue a coordinator prefers not to resolve alone.
 
-## Time
+## Dates and expiry
 
-- The date is passed in. Tests use any day they like, and an old file can be read as it was.
-- A decided file is always evaluated on the day it was signed. An approval does not fall apart as its checks age.
-- Every line knows the day its proof becomes too old. The file shows the earliest one.
+- The date is passed in as a value. Tests can use any date, and an old file can be shown as it was at the time.
+- A decided file is always evaluated on the day it was signed, so its approval does not change as the checks get older.
+- Every item has a date on which its proof becomes too old. The file shows the earliest one.
 
 ## Speed
 
-Evaluating a file takes a few milliseconds, and pages do it on every load. A queue of thousands of files would need a cache. For a plan with hundreds of providers it does not. [The tradeoff](../decisions.md#1-status-is-worked-out-never-stored).
+Evaluating a file takes a few milliseconds, and pages do it on every load. This is fast enough for a plan with hundreds of providers. A queue of thousands of files would need a cache. The [decision record](../decisions.md#1-status-is-calculated-from-the-evidence) explains the tradeoff.

@@ -27,14 +27,14 @@ export const MOST_INVITATIONS = 40;
 
 type No = { ok: false; error: string };
 const no = (error: string): No => ({ ok: false, error });
-const NOT_YOURS = no("Your role cannot do this.");
+const NOT_YOURS = no("Your role does not have permission to do this.");
 async function notYours(ctx: Context, tried: string): Promise<typeof NOT_YOURS> {
-  await noteLook(ctx, "refused", null, `Tried to ${tried}. Their role cannot.`);
+  await noteLook(ctx, "refused", null, `Tried to ${tried}, which their role does not allow.`);
   return NOT_YOURS;
 }
-const NO_ANSWER = no("The national registry did not answer. Try again in a minute.");
+const NO_ANSWER = no("The national registry did not respond. Try again in a minute.");
 
-const ASKED_ENOUGH = no(`This desk has asked the registry ${LIMITS.lookups} times, and that is the most it can.`);
+const ASKED_ENOUGH = no(`This workspace has reached its limit of ${LIMITS.lookups} registry lookups.`);
 const CHANGED_ENOUGH = no(FULL);
 
 export type Found = Listed & { here: "invited" | "file" | null };
@@ -51,7 +51,7 @@ export async function find(ctx: Context, typed: { last: string; first: string; c
 }
 
 async function findByNumber(ctx: Context, npi: string): Promise<No | { ok: true; people: Found[]; more: boolean }> {
-  if (!couldBeReal(npi)) return no("That is not an NPI number. It has 10 digits, and one of them does not fit.");
+  if (!couldBeReal(npi)) return no("This is not a valid NPI number. Check the digits for a typo.");
   const who = await lookUp(ctx, npi);
   if (!who.ok) return who;
   return { ok: true, people: await markKnown(ctx, [{ ...who.facts, npi, fits: true, alsoKnownAs: null }]), more: false };
@@ -61,10 +61,10 @@ async function lookUp(ctx: Context, npi: string): Promise<No | { ok: true; npi: 
   if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;
   const reply = await askRegistry(npi);
   if (reply.outcome === "down") return NO_ANSWER;
-  if (reply.outcome === "organization") return no("This number belongs to an organization. Whoever signs for it can apply on this site. Invitations are for doctors and nurse practitioners.");
-  if (!reply.facts) return no("The national registry has nobody with this number.");
-  if (reply.answer.status !== "Active") return no("The national registry says this number is no longer active.");
-  if (!reply.fits) return no(`${reply.facts.name} is registered as something else than a doctor or nurse practitioner. The form for other professions is not built yet.`);
+  if (reply.outcome === "organization") return no("This number belongs to an organization. Invitations are for doctors and nurse practitioners. An authorized signer can apply for the organization on this site.");
+  if (!reply.facts) return no("The national registry has no provider with this number.");
+  if (reply.answer.status !== "Active") return no("This number is no longer active in the national registry.");
+  if (!reply.fits) return no(`${reply.facts.name} is not registered as a doctor or nurse practitioner. The form does not support other professions yet.`);
   return { ok: true, npi, facts: reply.facts };
 }
 
@@ -86,14 +86,14 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
   if (!mayInvite(ctx.person.role)) return notYours(ctx, "invite a provider");
   const { db, workspaceId: ws, person } = ctx;
   const sample = SAMPLE_DOCTORS.find((d) => d.npi === npi);
-  if (npi !== null && !sample && !couldBeReal(npi)) return no("That is not an NPI number.");
+  if (npi !== null && !sample && !couldBeReal(npi)) return no("This is not a valid NPI number.");
   const who = sample ? madeUpAs(ctx, sample) : npi === null ? await madeUp(ctx) : await lookUp(ctx, npi);
   if (!who.ok) return who;
   const { facts, npi: number } = who;
   // The same rules as for something the applicant types. A field that breaks one is left for them to fill in.
   const answers = tidy({ ...EMPTY, name: facts.name, specialty: facts.specialty, city: facts.city }, dayIn(ctx.now));
   const bad = new Set([...problemsIn("you", answers, dayIn(ctx.now)), ...problemsIn("place", answers, dayIn(ctx.now))].map((p) => p.field));
-  if (bad.has("name")) return no("The registry has no name we can use for this number.");
+  if (bad.has("name")) return no("The registry does not have a usable name for this number.");
   const code = newCode();
   return db.transaction(async (tx) => {
     await tx.query("select 1 from credentialing.workspace where id = $1 for no key update", [ws]);
@@ -102,15 +102,15 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
               exists (select 1 from credentialing.provider where workspace_id = $1 and npi = $2) as file`,
       [ws, number],
     );
-    if (file) return no(`${answers.name} already has a file here. Ask credentialing about it.`);
-    if (sent >= MOST_INVITATIONS) return no(`This desk has ${MOST_INVITATIONS} invitations, and that is the most it can have.`);
+    if (file) return no(`${answers.name} already has a file here. Contact credentialing for details.`);
+    if (sent >= MOST_INVITATIONS) return no(`This workspace has reached its limit of ${MOST_INVITATIONS} invitations.`);
     if (!(await mayChange(tx, ws))) return CHANGED_ENOUGH;
     const added = await tx.query(
       `insert into credentialing.invitation (workspace_id, id, npi, name, profession, specialty, city, invited_by, code_hash, invited_on) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        on conflict (workspace_id, npi) do nothing returning id`,
       [ws, randomUUID(), number, answers.name, facts.profession, bad.has("specialty") ? "" : answers.specialty, bad.has("city") ? "" : answers.city, person.id, sha256(code), dayIn(new Date())],
     );
-    if (added.length === 0) return no(`${answers.name} was invited before. Make a new link in the list below.`);
+    if (added.length === 0) return no(`${answers.name} was already invited. Create a new link in the list below.`);
     await writeDown(tx, ctx, `Invited ${answers.name}, NPI ${number}, to apply.`);
     return { ok: true, name: answers.name, code };
   });
@@ -122,7 +122,7 @@ const writeDown = (tx: Db, { workspaceId, person, now }: Context, summary: strin
 async function madeUp({ db, workspaceId, now }: Context): Promise<No | { ok: true; facts: Facts; npi: string }> {
   const used = await db.query<{ npi: string }>("select npi from credentialing.invitation where workspace_id = $1", [workspaceId]);
   const doctor = SAMPLE_DOCTORS.find((d) => !used.some((u) => u.npi === d.npi));
-  return doctor ? madeUpAs({ now }, doctor) : no("You have invited all of our made-up doctors.");
+  return doctor ? madeUpAs({ now }, doctor) : no("You have invited all of the sample doctors.");
 }
 
 function madeUpAs({ now }: Pick<Context, "now">, doctor: (typeof SAMPLE_DOCTORS)[number]): { ok: true; facts: Facts; npi: string } {
@@ -142,8 +142,8 @@ export async function renew(ctx: Context, id: string): Promise<Invited> {
          and not exists (select from credentialing.invitation_progress p where p.workspace_id = $1 and p.invitation_id = i.id and p.sent_on is not null) returning name`,
       [ctx.workspaceId, id, sha256(code)],
     );
-    if (!found) return no("This person does not need a link any more.");
-    await writeDown(tx, ctx, `Made a new link for ${found.name}. The old one stopped working.`);
+    if (!found) return no("This person no longer needs a link.");
+    await writeDown(tx, ctx, `Created a new link for ${found.name}. The old link no longer works.`);
     return { ok: true, name: found.name, code };
   });
 }

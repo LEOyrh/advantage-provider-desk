@@ -201,7 +201,7 @@ describe("the file that arrives", () => {
     expect([...lines].filter(([, state]) => state === "ask_applicant").map(([id]) => id.split(":")[0])).toEqual(["license", "training", "board_certification", "dea", "state_drug_registration", "malpractice_cover"]);
   });
 
-  it.each([["discipline", "action against a license"], ["privileges", "lost or limited privileges"], ["felony", "a felony conviction"], ["limits", "a limit on doing the work"], ["drugs", "current illegal drug use"]] as const)("sends a yes about %s to the committee", async (field, words) => {
+  it.each([["discipline", "action against a license"], ["privileges", "lost or limited privileges"], ["felony", "a felony conviction"], ["limits", "a limit on their ability to work"], ["drugs", "current illegal drug use"]] as const)("sends a yes about %s to the committee", async (field, words) => {
     const dana = await someone();
     await fillInSample(here.site.db, dana.id, NOW);
     await dana.save(field, { [field]: "yes", [`${field}Note`]: "It was a long time ago, in Texas." });
@@ -339,7 +339,7 @@ describe("asking sources about someone who applied", () => {
     const answers = await Promise.all(Array.from({ length: 5 }, () => runChecks(ctx, caseId, "identity")));
     expect(here.asked).toHaveLength(2);
     expect(answers.filter((a) => !a.ok)).toHaveLength(3);
-    expect(answers.find((a) => !a.ok)).toMatchObject({ error: "This desk has asked the registry 60 times, and that is the most it can." });
+    expect(answers.find((a) => !a.ok)).toMatchObject({ error: "This workspace has reached its limit of 60 registry lookups." });
     expect((await file()).checks).toHaveLength(3);
   });
 

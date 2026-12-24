@@ -23,22 +23,22 @@ export interface DecisionInput {
 
 /** Said to someone who may not make this decision, however well the form is filled in. */
 export const NOT_THEIRS = {
-  worked: "You worked on this file, so someone else has to decide it.",
-  committee: "This file is not clean, so it goes to the committee.",
+  worked: "You worked on this file, so someone else has to make the decision.",
+  committee: "This file needs a committee decision.",
   decline: "Only the committee can decline a provider.",
 } as const;
 
 /** Can this person decide this file at all? Returns the reason if not. */
 export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: Set<string>): string | null {
-  if (evaluation.decision) return "This file already has a decision.";
+  if (evaluation.decision) return "A decision has already been made on this file.";
   if (person.role !== "medical_director" && person.role !== "committee_chair") {
-    return "Only the medical director or the committee chair can decide a file.";
+    return "Only the medical director or the committee chair can approve or decline a file.";
   }
   if (workedOn.has(person.id)) return NOT_THEIRS.worked;
-  if (evaluation.lines.some((line) => line.escalation)) return "A colleague was asked about this file. First the question has to be answered or taken back.";
+  if (evaluation.lines.some((line) => line.escalation)) return "A question to a colleague is still open. It has to be answered or withdrawn first.";
   if (evaluation.stage !== "ready" && !(evaluation.unfinished && person.role === "committee_chair")) {
     const left = evaluation.progress.total - evaluation.progress.done;
-    return `${left} ${left === 1 ? "line is" : "lines are"} still open.`;
+    return `${left} ${left === 1 ? "item is" : "items are"} still open.`;
   }
   if (evaluation.route === "committee" && person.role !== "committee_chair") {
     return NOT_THEIRS.committee;
@@ -54,35 +54,35 @@ export const canCheckFairness = (reviewer: Person, decider: Person, workedOn: Se
 export const canStillDecline = (people: Person[], workedOn: Set<string>) =>
   people.some((chair) => chair.role === "committee_chair" && !workedOn.has(chair.id) && people.some((p) => canCheckFairness(p, chair, workedOn)));
 
-/** A decline is always the committee's, so it needs a vote even when the file is clean. */
+/** A decitem is always the committee's, so it needs a vote even when the file is clean. */
 export const needsVote = (evaluation: Evaluation, outcome: DecisionInput["outcome"]) => evaluation.route === "committee" || outcome === "declined";
 
 /** Is this decision complete and allowed? Returns the reason if not. */
 export function refuseDecision(evaluation: Evaluation, input: DecisionInput, person: Person, workedOn: Set<string>, people: Person[]): string | null {
   const blocked = cannotDecide(evaluation, person, workedOn);
   if (blocked) return blocked;
-  if (evaluation.unfinished && (input.outcome !== "declined" || input.grounds !== "unfinished")) return "Something is still missing. All that can be decided now is that the review was not finished in time.";
-  if (input.grounds === "unfinished" && !evaluation.unfinished) return "Nothing is missing here that they were asked for in time.";
-  if (input.reason.trim().length < 15) return "Write the reason in a full sentence. An auditor will read it.";
+  if (evaluation.unfinished && (input.outcome !== "declined" || input.grounds !== "unfinished")) return "The file is incomplete. The only decision available now is that recredentialing was not completed in time.";
+  if (input.grounds === "unfinished" && !evaluation.unfinished) return "This reason does not apply, because nothing we requested is overdue.";
+  if (input.reason.trim().length < 15) return "Write the reason in a full sentence. It is kept for audits.";
 
   // Only the committee declines, and the reason has to stand up.
   if (input.outcome === "declined" && person.role !== "committee_chair") return NOT_THEIRS.decline;
   if (needsVote(evaluation, input.outcome)) {
     const { votesFor, votesAgainst } = input;
-    if (votesFor === null || votesAgainst === null || votesFor + votesAgainst < 3) return "Record the committee's vote. At least three members have to vote.";
+    if (votesFor === null || votesAgainst === null || votesFor + votesAgainst < 3) return "Record the committee's vote. At least three members must vote.";
     if (input.outcome === "approved" ? votesFor <= votesAgainst : votesAgainst <= votesFor) return "The vote does not match the decision.";
-    if (!input.noConflicts) return "Confirm that nobody who voted competes with this provider.";
+    if (!input.noConflicts) return "Confirm that no voting member competes with this provider.";
   }
 
   if (input.outcome === "approved") {
     if (evaluation.barred.length > 0) return `This file cannot be approved. ${evaluation.barred[0]}`;
-    if (input.reviewInMonths !== PLAN.reviewMonths && input.reviewInMonths !== PLAN.closerReviewMonths) return "Choose when the next full review is due.";
+    if (input.reviewInMonths !== PLAN.reviewMonths && input.reviewInMonths !== PLAN.closerReviewMonths) return "Choose when recredentialing is due.";
     return null;
   }
-  if (!input.grounds) return "Choose what the decision rests on.";
-  if (input.grounds === "board_certification_only") return "Oklahoma law does not allow a denial that rests only on board certification (36 O.S. 4405.1).";
+  if (!input.grounds) return "Choose the reason category for this decision.";
+  if (input.grounds === "board_certification_only") return "Oklahoma law does not allow a plan to decline a provider only for lack of board certification (36 O.S. 4405.1).";
   const reviewer = people.find((p) => p.id === input.fairnessReviewer);
-  if (!reviewer) return "Name the second reviewer who checked this decision for discrimination.";
-  if (!canCheckFairness(reviewer, person, workedOn)) return "The second reviewer has to be a medical director or committee chair who did not decide or work on this file.";
+  if (!reviewer) return "Choose the second reviewer who checked this decision for discrimination.";
+  if (!canCheckFairness(reviewer, person, workedOn)) return "The second reviewer must be a medical director or committee chair who did not decide or work on this file.";
   return null;
 }

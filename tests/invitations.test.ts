@@ -105,7 +105,7 @@ describe("who may", () => {
     // A new command has to be added here, so nobody forgets to think about this role.
     expect(Object.keys(tries).sort()).toEqual(COMMANDS);
     const before = await loadAudit(here.site.db, ws);
-    for (const [name, attempt] of Object.entries(tries)) expect(await attempt(), name).toEqual({ ok: false, error: "Your role cannot do this." });
+    for (const [name, attempt] of Object.entries(tries)) expect(await attempt(), name).toEqual({ ok: false, error: "Your role does not have permission to do this." });
     expect(await loadAudit(here.site.db, ws)).toEqual(before);
   });
 });
@@ -277,7 +277,7 @@ describe("inviting", () => {
     expect(second).toMatchObject({ ok: true, name: first.name });
     expect(await invitations.findByCode(here.site.db, first.code)).toBeNull();
     expect(await invitations.findByCode(here.site.db, (second as { code: string }).code)).toMatchObject({ id });
-    expect((await log()).map((e) => e.summary)).toContain(`Made a new link for ${first.name}. The old one stopped working.`);
+    expect((await log()).map((e) => e.summary)).toContain(`Created a new link for ${first.name}. The old link no longer works.`);
   });
 
   it("has no new link for someone who has sent theirs, or for another desk", async () => {

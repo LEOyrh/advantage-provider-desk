@@ -13,14 +13,14 @@ export interface Item {
 
 /** In the order somebody would pick it up. */
 export const WORK: [LineState, string][] = [
-  ["settle", "Settle a problem"],
-  ["confirm", "Repeat a check by hand"],
-  ["read", "Read a value by hand"],
-  ["check", "Ask a source"],
+  ["settle", "Resolve an issue"],
+  ["confirm", "Repeat a manual check"],
+  ["read", "Read a value manually"],
+  ["check", "Check a source"],
   ["ask_applicant", "Ask the applicant"],
-  ["review", "Review a line"],
-  ["with_colleague", "Wait for a colleague"],
-  ["with_applicant", "Wait for the applicant"],
+  ["review", "Review an item"],
+  ["with_colleague", "Waiting for a colleague"],
+  ["with_applicant", "Waiting for the applicant"],
 ];
 
 const open = (items: Item[]) => items.filter(({ state }) => state.stage !== "decided");
@@ -44,17 +44,17 @@ export function waitsForPerson(person: Person, items: Item[], monthly: { dueOn: 
   if (person.role === "coordinator") {
     const mine = open(items).filter(({ file, state }) => state.stage === "working" && file.record.assignedTo === person.id).sort(byDeadline);
     const [first] = mine;
-    return say(first !== undefined && `${plural(mine.length, "file")}. First ${fullName(first.file.record.subject)}${first.state.clock ? `, ${due(first.state.clock).toLowerCase()}` : ""}`, question);
+    return say(first !== undefined && `${plural(mine.length, "file")}. Next is ${fullName(first.file.record.subject)}${first.state.clock ? `, ${due(first.state.clock).toLowerCase()}` : ""}`, question);
   }
   if (person.role === "medical_director" || person.role === "committee_chair") {
     const mine = items.filter(({ file, state }) => cannotDecide(state, person, peopleWhoWorkedOn(file)) === null);
-    return say(mine.length > 0 && `${plural(mine.length, "file")} to decide. First ${fullName(mine.sort(byDeadline)[0].file.record.subject)}`, question);
+    return say(mine.length > 0 && `${plural(mine.length, "file")} to decide. Next is ${fullName(mine.sort(byDeadline)[0].file.record.subject)}`, question);
   }
-  if (person.role === "compliance") return say(`The monthly check, ${due({ label: "", ...monthly }).toLowerCase()}`, question);
+  if (person.role === "compliance") return say(`Monthly monitoring, ${due({ label: "", ...monthly }).toLowerCase()}`, question);
   if (person.role === "applicant") {
     const theirs = items.find(({ file }) => file.record.id === person.caseId);
     const wanted = theirs && theirs.state.stage !== "decided" ? awaited(theirs.file, theirs.state).length : 0;
-    return wanted > 0 ? `${plural(wanted, "thing")} to send` : null;
+    return wanted > 0 ? `${plural(wanted, "document")} to send` : null;
   }
   return null;
 }

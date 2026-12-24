@@ -67,12 +67,12 @@ export default async function NetworkPage() {
   return (
     <>
       <h1>Network</h1>
-      <p className="mt-2 max-w-[62ch] text-soft">People, organizations and places are kept apart, because a doctor can work at three clinics and each one can need something different.</p>
+      <p className="mt-2 max-w-[62ch] text-soft">Providers, organizations and locations are separate records, because a doctor can work at several clinics with different requirements.</p>
 
-      <Providers title="Hospitals, medical groups and other organizations" middle="People there">
+      <Providers title="Hospitals, medical groups and other organizations" middle="Staff">
         {organizations.map((subject) => row(subject, <Staffing people={rosters.get(subject.id) ?? []} open={member.get(subject.id)?.status === "active"} />))}
       </Providers>
-      <Providers title="Doctors and nurse practitioners" middle="Where">
+      <Providers title="Doctors and nurse practitioners" middle="Location">
         {people.map((subject) =>
           row(
             subject,
@@ -85,7 +85,7 @@ export default async function NetworkPage() {
         )}
       </Providers>
 
-      <h2 className="mt-12">Places</h2>
+      <h2 className="mt-12">Locations</h2>
       <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[...places.values()].map(({ place, who }) => (
           <li key={place.id} className="border-t-2 border-ink pt-2">
@@ -132,9 +132,9 @@ function Staffing({ people, open }: { people: Colleague[]; open: boolean }) {
   const held = count("held");
   return (
     <>
-      {open ? `${people.filter((p) => p.may).length} of ${people.length} may see members` : `${people.length} people. Nobody may see members there yet`}
+      {open ? `${people.filter((p) => p.may).length} of ${people.length} can see members` : `${people.length} people. No one can see members there yet`}
       {held > 0 && <span className="block text-flag">{held === 1 ? "One name is" : `${held} names are`} on the exclusion list</span>}
-      {never > 0 && <span className="block text-wait">{never === 1 ? "One has" : `${never} have`} never applied</span>}
+      {never > 0 && <span className="block text-wait">{never === 1 ? "One has" : `${never} have`} not applied</span>}
       {out > 0 && <span className="block text-flag">{out === 1 ? "One is" : `${out} are`} out of the network</span>}
     </>
   );

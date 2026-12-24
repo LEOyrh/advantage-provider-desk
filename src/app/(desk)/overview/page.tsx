@@ -39,24 +39,24 @@ export default async function OverviewPage() {
   return (
     <>
       <h1>Overview</h1>
-      <p className="mt-2 max-w-[66ch] text-soft">Every provider on the way in, from the invitation to the monthly check after the yes. Each box is one line of a file.</p>
+      <p className="mt-2 max-w-[66ch] text-soft">This page shows every provider from invitation to monthly monitoring. Each box is one item in a file.</p>
 
       <ol data-guide="path" className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_2.3fr_1fr_1fr]">
         <Stage name="Invited" count={invited.waiting}>
-          <p>{invited.waiting === 0 ? "Nobody is filling in the form right now." : "They have a link and have not sent the form yet."}</p>
-          {invited.quiet > 0 && <p className="mt-2 font-semibold text-wait">{invited.quiet === 1 ? "One has" : `${invited.quiet} have`} been quiet for a week. Somebody should call.</p>}
+          <p>{invited.waiting === 0 ? "There are no open invitations." : "These providers have a link but have not submitted the form yet."}</p>
+          {invited.quiet > 0 && <p className="mt-2 font-semibold text-wait">{invited.quiet === 1 ? "One has" : `${invited.quiet} have`} had no activity for a week. A follow-up call is recommended.</p>}
         </Stage>
         <Stage name="Being checked" count={checking.length}>
           <Files items={checking} empty="No open files." columns />
         </Stage>
         <Stage name="Ready for a decision" count={ready.length}>
-          <Files items={ready} empty="Nothing is ready. A file comes here once every line is done." />
+          <Files items={ready} empty="No files are ready. A file moves here when all of its items are complete." />
         </Stage>
         <Stage name="In the network" count={members.length}>
           <p>
-            {plural(members.length - organizations, "person", "people")} and {plural(organizations, "organization")}. Asked about every month.
+            {plural(members.length - organizations, "person", "people")} and {plural(organizations, "organization")}. Checked every month.
           </p>
-          {again > 0 && <p className="mt-2">{again === 1 ? "One of them has" : `${again} of them have`} an open file, because something came up or the full review is due.</p>}
+          {again > 0 && <p className="mt-2">{again === 1 ? "One of them has" : `${again} of them have`} an open file because of a new finding or recredentialing.</p>}
           <p className="mt-2">
             <Link href="/network">See the network</Link>
           </p>
@@ -66,8 +66,8 @@ export default async function OverviewPage() {
         {(
           [
             ["done", "done"],
-            ["check", "still to do"],
-            ["settle", "something does not match"],
+            ["check", "not complete"],
+            ["settle", "has an open issue"],
           ] as const
         ).map(([state, says]) => (
           <span key={state} className="flex items-center gap-2">
@@ -78,9 +78,9 @@ export default async function OverviewPage() {
 
       <div className="mt-12 grid items-start gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
         <section data-guide="work">
-          <h2>What is left to do</h2>
+          <h2>Open work</h2>
           {work.length === 0 ? (
-            <p className="mt-2 text-soft">Nothing. Every open file is waiting for a decision.</p>
+            <p className="mt-2 text-soft">There is no open work. All open files are waiting for a decision.</p>
           ) : (
             <dl className="mt-3 border-t border-line">
               {work.map(({ state, name, lines, files }) => (
@@ -101,13 +101,13 @@ export default async function OverviewPage() {
             </dl>
           )}
           <p className="mt-3">
-            <Link href="/problems">Go to the problems</Link>
+            <Link href="/problems">Go to issues</Link>
           </p>
         </section>
 
         <section data-guide="people">
-          <h2>Who does it</h2>
-          {!owned && <p className="text-soft">In this demo you can be any of them. In a real one, each signs in as themselves.</p>}
+          <h2>People and roles</h2>
+          {!owned && <p className="text-soft">In this demo you can switch to any of these people. In a real system, each person would sign in with their own account.</p>}
           <ul className="sheet mt-3 divide-y divide-line">
             {people.map((one) => {
               const waits = waitsForPerson(one, items, monthly);
@@ -118,15 +118,15 @@ export default async function OverviewPage() {
                     <p className="text-sm text-soft">{ROLE_NAMES[one.role]}</p>
                   </div>
                   <div>
-                    <p>{waits ?? <span className="text-soft">Nothing waits for them.</span>}</p>
+                    <p>{waits ?? <span className="text-soft">No open work.</span>}</p>
                     <p className="text-sm text-soft">{ROLE_DOES[one.role]}</p>
                   </div>
                   {one.id === person.id ? (
-                    <p className="min-w-24 text-soft">This is you</p>
+                    <p className="min-w-24 text-soft">Current role</p>
                   ) : (
                     <form action={actAs} className="min-w-24">
                       <button name="person" value={one.id} className="btn btn-quiet px-3 py-1.5">
-                        Be {firstName(one.name)}
+                        Switch to {firstName(one.name)}
                       </button>
                     </form>
                   )}

@@ -34,7 +34,7 @@ const asUsual = () => void (says.next = null);
 openForApplicants();
 beforeEach(asUsual);
 
-const YES_BEFORE = "An answer was yes before";
+const YES_BEFORE = "An answer changed from yes to no";
 const FRAUD = { felony: "yes", felonyNote: "Convicted of health care fraud in May 2027." };
 type At = Awaited<ReturnType<typeof applied>>;
 
@@ -137,11 +137,11 @@ describe("the second signature", () => {
       return renderToStaticMarkup(createElement(ApplicantView, { file, state: await at.state(review, day), owned: false, review: shown }));
     };
     const first = await page("2027-07-06");
-    expect(first).toContain("It is time for your full review");
+    expect(first).toContain("It is time for your recredentialing");
     expect(first).not.toMatch(/what I signed before|Read what you signed on/);
     ok(await at.signReview(review, FRAUD, "2027-07-06"));
     const second = await page("2027-11-08");
-    for (const words of ["Please sign your full review once more", "You signed on Jul 6, 2027", "Read what you signed on Jul 6, 2027", "health care fraud", "and what I signed before"]) expect(second).toContain(words);
+    for (const words of ["Please sign your recredentialing form again", "You signed on Jul 6, 2027", "Read what you signed on Jul 6, 2027", "health care fraud", "and what I signed before"]) expect(second).toContain(words);
     expect(reviewStatement(false, true).version).not.toBe(reviewStatement(false, false).version);
   });
 

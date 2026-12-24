@@ -1,29 +1,29 @@
 # Deploying
 
-How a change gets to the live site, and how to take it back.
+This page describes how a change gets to the live site, and how to undo a release.
 
-## The path
+## Release process
 
 ```mermaid
-%% A branch becomes a pull request, passes the checks and is merged. A person starts the release. The build runs first, then migrations, then the deployment is recorded, then it goes live.
+%% A branch becomes a pull request, passes the checks and is merged. A person starts the release. The build runs first, then the migrations. The deployment is recorded, the version goes live, and a person checks the live site.
 flowchart TD
   A[Branch] --> B[Pull request]
-  B --> C{Types, lint, tests,<br/>build, a walk in<br/>a browser}
-  C -- red --> A
-  C -- green --> D[Merge]
+  B --> C{Types, lint, tests,<br/>build, browser<br/>test}
+  C -- failed --> A
+  C -- passed --> D[Merge]
   D --> R[A person starts<br/>the release]
   R --> E[Build on Vercel]
   E --> F[Update the database]
   F --> G[Record the deployment]
   G --> H[Goes live]
-  H --> I[Look at it, live]
+  H --> I[Check the live site]
 ```
 
 ## Before a release
 
 1. Set the new version in `package.json`.
-2. Add it to the top of the [changelog](../changelog.md): what changed, why, and how it was checked. A test fails if the two versions differ.
-3. Update the pages the change made untrue.
+2. Add it to the top of the [changelog](../changelog.md), with what changed, why, and how it was checked. A test fails if the two versions differ.
+3. Update the pages that the change made incorrect.
 
 ## Releasing
 
@@ -31,29 +31,29 @@ flowchart TD
 vercel deploy --prod
 ```
 
-It uploads the folder you run it from, so run it from an up-to-date `main`.
+The command uploads the folder you run it from, so run it from an up-to-date `main`.
 
-Vercel runs [release.ts](../../scripts/release.ts) instead of a plain build. It does three things in order:
+Vercel runs [release.ts](../../scripts/release.ts) instead of a plain build. The script does three things in order:
 
-1. **Builds.** If that fails, nothing else happens.
+1. **Builds.** If the build fails, the script stops.
 2. **Runs new migrations**, each in a transaction.
-3. **Records the deployment**: its id, version, commit and message. They appear on the Deployments page. The row is written moments before the version goes live, so in the rare case that Vercel fails after that, the page shows a release that never served anyone.
+3. **Records the deployment** with its id, version, commit and message, which appear on the Deployments page. The row is written moments before the version goes live. In the rare case that Vercel fails after that, the page shows a release that was never live.
 
-If any step fails, the last version stays live. Previews only build. They never touch the live database.
+If any step fails, the last version stays live. Previews only build and never change the live database.
 
 ## Migrations and old code
 
-Between step 2 and going live, the old version runs on the new tables for a few seconds. After going back to an older version, it does so for longer. So a migration only adds. Removing a column takes two releases: one that stops using it, and a later one that drops it.
+Between step 2 and going live, the old version runs on the new tables for a few seconds. After a rollback to an older version, it does so for longer. For this reason a migration only adds. Removing a column takes two releases, one that stops using it and a later one that drops it.
 
-## Going back
+## Rolling back
 
 ```bash
 vercel rollback <address of the last good deployment>
 ```
 
-This puts that deployment back in seconds. The database keeps its newer tables, which the older code ignores. One thing goes on: a new password still writes its email, and that goes out once the newer version is back. Going back builds nothing, so it adds no row to the Deployments page. Write it in the changelog.
+This restores that deployment in seconds. The database keeps its newer tables, which the older code ignores. A password change still writes its email to the database, and that email is sent once the newer version is back. A rollback does not run a build, so it adds no row to the Deployments page. Record it in the changelog.
 
-## Where things live
+## Where things are hosted
 
 | What | Where |
 |---|---|
@@ -65,7 +65,7 @@ This puts that deployment back in seconds. The database keeps its newer tables, 
 
 ## The hourly run
 
-[What it does](../architecture/notifications.md#deadlines-and-silence) is safe to repeat. To switch it on:
+The [hourly run](../architecture/notifications.md#deadline-reminders) is safe to repeat. To switch it on:
 
 1. Set `CRON_SECRET` in Vercel to 16 random characters or more.
 2. Add `"crons": [{ "path": "/api/sweep", "schedule": "7 * * * *" }]` to [vercel.json](../../vercel.json).
@@ -73,13 +73,13 @@ This puts that deployment back in seconds. The database keeps its newer tables, 
 
 On Vercel's free plan [a job can run once a day at most](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing), and a deployment with an hourly one fails. The same page says that Schedules will replace cron jobs.
 
-## If something is wrong
+## Troubleshooting
 
-| You see | Look at | Then |
+| Problem | What to check | What to do |
 |---|---|---|
-| The demo shows an error, the docs load | Neon's status page, then the runtime logs | If the database is fine, go back one version |
+| The demo shows an error, but the docs load | Neon's status page, then the runtime logs | If the database is fine, go back one version |
 | The build failed | The build log | Fix it. Nothing changed for visitors |
-| "Too many people are opening it" | The limits in [workspace.ts](../../src/server/workspace.ts) | Wait a minute, or up to a day for one address. Or raise them |
-| Emails do not arrive | The spam folder, then `failed_because` in the `outbox` table | Fix the cause. Whatever was first tried less than 20 hours ago goes out with a change after its wait, which is four hours at most |
-| The hourly run answers 401 | `CRON_SECRET` in Vercel's settings | Set it and deploy again |
-| A decided file says its evidence no longer matches | That file's log | Treat it as an incident. Somebody changed the decision or its evidence around the app |
+| The demo reports that too many people are opening it | The limits in [workspace.ts](../../src/server/workspace.ts) | Wait a minute, or up to a day for one address. You can also raise the limits |
+| Emails are not delivered | The spam folder, then `failed_because` in the `outbox` table | Fix the cause. Any email first tried less than 20 hours ago is sent with a change after its wait, which is four hours at most |
+| The hourly run returns 401 | `CRON_SECRET` in Vercel's settings | Set it and deploy again |
+| A decided file reports that its evidence no longer matches | That file's log | Treat it as an incident. Someone changed the decision or its evidence without using the app |

@@ -125,7 +125,7 @@ describe("a change on a file", () => {
     const news = await told(async () => ok(await decide("brandt", "fenwick", approval)));
     // Alice Fenwick has no person of her own on the sample desk, so nobody hears it as the applicant.
     expect(news.map(({ to, says }) => [to, says])).toEqual([
-      ["tessa", "There is a decision on Alice Fenwick, whom you invited."],
+      ["tessa", "There is a decision on Alice Fenwick, who you invited."],
       ["nora", "Dr. Helen Brandt approved Alice Fenwick."],
     ]);
   });
@@ -148,7 +148,7 @@ describe("a change on a file", () => {
   });
 });
 
-describe("the monthly check", () => {
+describe("monthly monitoring", () => {
   const suspended = { outcome: "answered", answer: { found: true, name: "Grace Lindqvist", status: "Suspended" } };
 
   it("tells compliance, the medical directors and the coordinator, and does not say what it found", async () => {
@@ -176,7 +176,7 @@ describe("reminders", () => {
   it("are on the sample desk from the start", async () => {
     const news = (await rows()).filter((n) => ["source_down", "deadline"].includes(n.kind));
     expect(news.map(({ to, says }) => [to, says])).toEqual([
-      ["ike", "Owen Tillery: no answer on Dec 16, 2026. Source: Oklahoma Board of Osteopathic Examiners. Ask again, or check by hand."],
+      ["ike", "Owen Tillery: no response for Dec 16, 2026. Source: Oklahoma Board of Osteopathic Examiners. Check again, or verify it manually."],
       ["nora", "Joel Marsh: tell the applicant what is missing by Dec 31, 2026."],
       ["nora", "Samuel Arden: tell the applicant what is missing by Dec 28, 2026."],
     ].sort((a, b) => news.findIndex((n) => n.says === a[1]) - news.findIndex((n) => n.says === b[1])));
@@ -208,7 +208,7 @@ describe("reminders", () => {
     // By January some of the checks are too old to decide on. That is work for the coordinator, who cannot decide.
     expect((await on("2027-01-22")).filter((n) => n.says.startsWith("Alice Fenwick"))).toEqual([]);
     const late = (await on("2027-01-23")).filter((n) => n.says.startsWith("Alice Fenwick"));
-    expect(late.map(({ to, says }) => [to, says])).toEqual([["nora", "Alice Fenwick: some lines are open, and the decision is due by Jan 28, 2027."]]);
+    expect(late.map(({ to, says }) => [to, says])).toEqual([["nora", "Alice Fenwick: some items are open, and the decision is due by Jan 28, 2027."]]);
   });
 
   it("are over once a file is decided, whatever is still open on it", async () => {

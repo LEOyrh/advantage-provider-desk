@@ -74,14 +74,14 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   const added = <T extends { id: string }>(rows: T[], old: T[] = []) => rows.filter((row) => !old.some((o) => o.id === row.id));
 
   const opened = !before && waitsForSignature(file, state);
-  if (opened) tell([assignedTo], "review", id, `The full review of ${subject.name} is open and waits for their signature. It has to be decided by ${longDate(file.record.dueOn!)}.`);
+  if (opened) tell([assignedTo], "review", id, `Recredentialing for ${subject.name} is open and needs their signature. The decision is due by ${longDate(file.record.dueOn!)}.`);
   else if (!before) {
-    tell(applicant, "signed", id, "Your application is in. Your file shows what comes next.");
-    tell([assignedTo], "signed", id, `${subject.name} sent an application. The file is yours.`);
+    tell(applicant, "signed", id, "We received your application. Your file shows the next step.");
+    tell([assignedTo], "signed", id, `${subject.name} sent an application. The file is assigned to you.`);
   }
 
   const asked = added(file.requests, before?.file.requests);
-  if (opened) tell(applicant, "asked", asked[0].id, `It is time for your full review. Check what we have, answer the questions and sign by ${longDate(asked[0].dueOn)}.`);
+  if (opened) tell(applicant, "asked", asked[0].id, `Your recredentialing is due. Please review your information, answer the questions and sign by ${longDate(asked[0].dueOn)}.`);
   else if (asked.length > 0) tell(applicant, "asked", asked[0].id, `We need something from you by ${longDate(asked[0].dueOn)}: ${listed(asked)}.`);
 
   // Somebody can sign a review once more before anybody has asked them to.
@@ -95,7 +95,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
 
   for (const { check, findings } of state.lines) {
     if (!check || !findings.some((f) => f.kind === "second_look") || before?.file.checks.some((c) => c.id === check.id)) continue;
-    tell(people.filter((p) => p.role === "coordinator" && p.id !== check.checkedBy).map((p) => p.id), "second_look", check.id, `${subject.name}: ${name(check.checkedBy!)} checked something by hand. Someone else has to do the same check.`);
+    tell(people.filter((p) => p.role === "coordinator" && p.id !== check.checkedBy).map((p) => p.id), "second_look", check.id, `${subject.name}: ${name(check.checkedBy!)} verified an item manually. A second person has to repeat the check.`);
   }
 
   // New evidence can open a finished file again. Once it is finished for the second time, that is news again.
@@ -105,7 +105,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   const { decision } = file;
   if (decision && !before?.file.decision) {
     const by = people.find((p) => p.id === decision.decidedBy)!.name;
-    tell(applicant, "decided", id, file.record.reason === "recredentialing" ? "There is a decision on your full review." : "There is a decision on your application.");
+    tell(applicant, "decided", id, file.record.reason === "recredentialing" ? "There is a decision on your recredentialing." : "There is a decision on your application.");
     tell([assignedTo], "decided", id, decision.outcome === "approved" ? `${by} approved ${subject.name}.` : `${by} declined ${subject.name}. The written notice is due within ${CLOCK.denialNotice} days.`);
   }
   return news;
@@ -121,23 +121,23 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
 
   for (const { check, findings } of state.lines)
     if (check && check.checkedOn < today && findings.some((f) => f.kind === "source_down"))
-      tell([assignedTo], "source_down", `${check.source} ${check.checkedOn}`, `${subject.name}: no answer on ${longDate(check.checkedOn)}. Source: ${SOURCE_NAMES[check.source]}. Ask again, or check by hand.`);
+      tell([assignedTo], "source_down", `${check.source} ${check.checkedOn}`, `${subject.name}: no response for ${longDate(check.checkedOn)}. Source: ${SOURCE_NAMES[check.source]}. Check again, or verify it manually.`);
 
   const { clock } = state;
   if (clock && clock.daysLeft <= SOON) {
     const ready = state.stage === "ready";
-    const what = clock.label === "Decide" && !ready ? "some lines are open, and the decision is due" : clock.label.toLowerCase();
+    const what = clock.label === "Make a decision" && !ready ? "some items are open, and the decision is due" : clock.label.toLowerCase();
     tell(ready ? decidersOf(now, people) : [assignedTo], "deadline", `${clock.label} ${clock.dueOn}`, `${subject.name}: ${what} by ${longDate(clock.dueOn)}.`);
   }
 
   if (state.unfinished)
-    tell(people.filter((p) => p.role === "committee_chair").map((p) => p.id), "deadline", `Unfinished ${file.record.dueOn}`, `${subject.name} did not finish the full review that was due ${longDate(file.record.dueOn!)}. The committee can end their place in the network.`);
+    tell(people.filter((p) => p.role === "committee_chair").map((p) => p.id), "deadline", `Unfinished ${file.record.dueOn}`, `${subject.name} did not complete the recredentialing that was due ${longDate(file.record.dueOn!)}. The committee can remove them from the network.`);
 
   for (const e of file.escalations) {
     if (e.reply || e.dueOn > today) continue;
-    tell([e.to], "deadline", `Answer ${e.id}`, `${subject.name}: a question is waiting for your answer. It was due ${longDate(e.dueOn)}.`);
+    tell([e.to], "deadline", `Answer ${e.id}`, `${subject.name}: a question needs your answer. It was due ${longDate(e.dueOn)}.`);
     // Late, so it does not stay between the two of them.
-    if (e.dueOn < today) tell([...new Set([e.askedBy, ...people.filter((p) => p.role === "compliance").map((p) => p.id)])].filter((who) => who !== e.to), "deadline", `Late ${e.id}`, `${subject.name}: a question to ${people.find((p) => p.id === e.to)?.name} has had no answer since ${longDate(e.askedOn)}.`);
+    if (e.dueOn < today) tell([...new Set([e.askedBy, ...people.filter((p) => p.role === "compliance").map((p) => p.id)])].filter((who) => who !== e.to), "deadline", `Late ${e.id}`, `${subject.name}: a question to ${people.find((p) => p.id === e.to)?.name} has not been answered since ${longDate(e.askedOn)}.`);
   }
 
   const waiting = awaited(file, state).filter((r) => daysBetween(today, r.dueOn) <= SOON);

@@ -39,7 +39,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         <h2 id="line-title">{lineName(line)}</h2>
         <p className="mt-1 max-w-[62ch] text-soft">{requirement.asks}</p>
         <details className="mt-2">
-          <summary className="text-pen">Where this rule comes from</summary>
+          <summary className="text-pen">Source of this rule</summary>
           <ul className="mt-2 space-y-2">
             {requirement.rules.map((rule) => (
               <li key={rule.text} className="max-w-[62ch]">
@@ -57,7 +57,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         {line.findings.map((finding) => (
           <Problem key={finding.fingerprint} finding={finding} name={name} reads={!requirement.restricted || REVIEWERS.includes(person.role)} />
         ))}
-        {!line.needed && <p className="max-w-[62ch] text-soft">They say that they do without this now. The line is here because of what the source said about it.</p>}
+        {!line.needed && <p className="max-w-[62ch] text-soft">The provider reported that they no longer need this. The item is still listed because of what the source showed.</p>}
         <Questions file={file} line={line} person={person} open={open} name={name} />
         {failed && <Remedy file={file} line={line} people={people} person={person} works={works} name={name} />}
         {(failed || putRight(file, line, name).length > 0) && <Story line={line} events={events} name={name} />}
@@ -65,7 +65,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         {line.letters.map((letter) => (
           <div key={letter.id}>
             <h3>{letter.title}</h3>
-            <p className="mb-2 text-soft">Received {longDate(letter.receivedOn)}. This is what they told us. It is not proof.</p>
+            <p className="mb-2 text-soft">Received {longDate(letter.receivedOn)}. This is the applicant&rsquo;s statement and does not count as verification.</p>
             <Paper document={letter} readings={[]} typed={false} />
           </div>
         ))}
@@ -75,22 +75,22 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
           const missing = unread(line, document);
           return (
             <div key={document.id}>
-              <h3>What the document says</h3>
+              <h3>From the document</h3>
               <p className="text-soft">
                 {document.title}, received {longDate(document.receivedOn)}
               </p>
               {works && unreadPapers(file).includes(document) && (
                 <div className="mt-3">
-                  <p className="mb-2 max-w-[62ch]">Nobody has read this yet. The AI did not answer when it arrived.</p>
-                  <ActionForm action={readPapers} fields={{ caseId }} submit="Have the AI read it" busy="Reading" />
+                  <p className="mb-2 max-w-[62ch]">This document has not been read yet, because the AI did not respond when it was received.</p>
+                  <ActionForm action={readPapers} fields={{ caseId }} submit="Read with AI" busy="Reading" />
                 </div>
               )}
               <table className="mt-3 w-full text-left">
                 <thead className="sr-only">
                   <tr>
-                    <th>What</th>
+                    <th>Field</th>
                     <th>Value</th>
-                    <th>Words it came from</th>
+                    <th>Text in the document</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -120,11 +120,11 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
 
         {line.source && (
           <div>
-            <h3>What the source says</h3>
+            <h3>From the source</h3>
             <p className="text-soft">
               {SOURCE_NAMES[line.source]}
               {line.check && `, ${line.check.outcome === "down" ? "tried" : "checked"} ${longDate(line.check.checkedOn)}`}
-              {line.check?.checkedBy && (line.check.method === "by_hand" ? ` by ${[line.repeat?.checkedBy, line.check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : `, asked by ${name(line.check.checkedBy)}`)}
+              {line.check?.checkedBy && (line.check.method === "by_hand" ? ` by ${[line.repeat?.checkedBy, line.check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : `, requested by ${name(line.check.checkedBy)}`)}
             </p>
             {line.check?.reference && line.state !== "confirm" && !line.hidden && <p className="mt-1">How: {line.check.reference}</p>}
             <div className="mt-3">
@@ -133,21 +133,21 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
               ) : line.check ? (
                 <Said line={line} name={name} />
               ) : (
-                <p className="text-soft">{`Not asked yet.${line.state === "check" ? "" : " The document side comes first."}`}</p>
+                <p className="text-soft">{`Not checked yet.${line.state === "check" ? "" : " The document has to be complete first."}`}</p>
               )}
               {comesUpAgain(line) && <p className="mt-1 text-soft">{WRONG_BEFORE}</p>}
             </div>
             {works && !failed && canAsk(line) && (
               <div className="mt-4">
-                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask the source" busy="Asking" />
+                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Check the source" busy="Checking" />
               </div>
             )}
             {works && !failed && canAskAgain(line) && (
               <div className="mt-4">
                 <p className="mb-2 max-w-[62ch] text-soft">
-                  {line.check!.method === "by_hand" ? "A check by hand stands in for the source. Once the source answers for itself, that answer takes its place." : "This can change before the committee meets. If it does, the committee sees both."}
+                  {line.check!.method === "by_hand" ? "A manual check is used until the source responds. The source's own result then replaces it." : "This can change before the committee meets. If it does, the committee will see both results."}
                 </p>
-                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Ask the source again" busy="Asking" quiet />
+                <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Check the source again" busy="Checking" quiet />
               </div>
             )}
           </div>
@@ -160,7 +160,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         )}
         {works && line.state === "review" && (
           <div>
-            <h3>Do these agree?</h3>
+            <h3>Do these match?</h3>
             <p className="mt-1 mb-3 max-w-[62ch]">{question(line)}</p>
             <ActionForm action={review} fields={{ caseId, lineId: line.id, fingerprint: line.fingerprint }} submit="Mark as reviewed" busy="Signing" />
             <details className="mt-4">
@@ -179,7 +179,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
             </Link>
           </p>
         )}
-        {!works && open && line.state !== "done" && person.role !== "coordinator" && <p className="text-soft">Next for a coordinator: {LINE_STATES[line.state].toLowerCase()}.</p>}
+        {!works && open && line.state !== "done" && person.role !== "coordinator" && <p className="text-soft">Next step for a coordinator: {LINE_STATES[line.state].toLowerCase()}.</p>}
       </div>
     </section>
   );
@@ -191,9 +191,9 @@ const pretty = (value: string) =>
     : value.replace(/^(yes|no)$/, (word) => word[0].toUpperCase() + word.slice(1)).replace(/\b\d{4}-\d{2}\b/g, (month) => monthName(month));
 
 function question(line: Line): string {
-  if (line.documents.length > 0 && line.source) return "Compare the document with the source. Your name goes on this line, so take the look you would want someone to take.";
-  if (line.documents.length > 0) return "There is no outside source for this one. Check the values above against the page itself.";
-  return "Read what the source sent back and confirm it is about this provider.";
+  if (line.documents.length > 0 && line.source) return "Compare the document with the source. Your name is recorded as the reviewer of this item.";
+  if (line.documents.length > 0) return "This item has no outside source. Compare the values above with the document.";
+  return "Review the source result and confirm that it is about this provider.";
 }
 
 /** Why a Data Bank finding was settled the way it was stays with the people who may open the result. */
@@ -205,7 +205,7 @@ function Problem({ finding, name, reads }: { finding: Finding; name: (id: string
       <p className="mt-1 max-w-[66ch]">{finding.detail}</p>
       {resolution && (
         <p className="mt-2 max-w-[66ch] border-l-4 border-pen pl-3">
-          <strong>{OUTCOME_NAMES[resolution.outcome]}.</strong> {reads ? resolution.reason : "Only the people who review the file can read why."}
+          <strong>{OUTCOME_NAMES[resolution.outcome]}.</strong> {reads ? resolution.reason : "The reason is visible only to people who review the file."}
           {resolution.identityCheck && ` ${resolution.identityCheck}`}
           <span className="block text-pen">
             {name(resolution.resolvedBy)}, {longDate(resolution.resolvedOn)}
@@ -219,8 +219,8 @@ function Problem({ finding, name, reads }: { finding: Finding; name: (id: string
 /** What the source said. After a check by hand it stays hidden until a second person has done the same. */
 function Said({ line, name }: { line: Line; name: (id: string) => string }) {
   const { check, repeat, requirement } = line;
-  if (!check?.answer) return <p className="font-semibold text-flag">No answer. That says something about the source and nothing about the provider.</p>;
-  if (line.hidden) return <p>{name(check.checkedBy!)} wrote down what it shows. That stays hidden until someone else has done the same check.</p>;
+  if (!check?.answer) return <p className="font-semibold text-flag">The source did not respond. This does not reflect on the provider.</p>;
+  if (line.hidden) return <p>{name(check.checkedBy!)} recorded the result. It is hidden until a second person has done the same check.</p>;
   if (line.state !== "confirm" || !repeat?.answer) return <Answer answer={check.answer} shape={requirement.shape} />;
   return (
     <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -236,7 +236,7 @@ function Said({ line, name }: { line: Line; name: (id: string) => string }) {
 }
 
 function Answer({ answer, shape }: { answer: SourceAnswer; shape: string }) {
-  if (!answer.found) return <p className="font-semibold">{answer.found === undefined ? "The answer is empty." : shape === "list" ? "Not on the list." : "No record found."}</p>;
+  if (!answer.found) return <p className="font-semibold">{answer.found === undefined ? "The result is empty." : shape === "list" ? "Not on the list." : "No record found."}</p>;
   const rows: [string, string | undefined][] = [
     ["Name", answer.name],
     ["Number", answer.number],

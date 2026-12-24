@@ -198,14 +198,14 @@ describe("rules people cannot get around", () => {
   it("sends a file with discipline to the committee and not the medical director", async () => {
     await settleKessler();
     no(await decide("brandt", "kessler", approval), /goes to the committee/);
-    expect(await refusals()).toEqual(['Tried to decide the file and was told: "This file is not clean, so it goes to the committee."']);
+    expect(await refusals()).toEqual(['Tried to decide the file and was refused. Message: "This file needs a committee decision."']);
     ok(await decide("osei", "kessler", { ...approval, ...vote, reviewInMonths: 12 }));
     expect((await loadMemberships(db, ws)).find((m) => m.providerId === "kessler")?.nextReviewOn).toBe("2027-12-28");
   });
   it("keeps someone who worked on a file from deciding it, and writes down that they tried", async () => {
     await db.query("insert into credentialing.line_review (workspace_id, id, case_id, line_id, fingerprint, reviewed_by, reviewed_on) values ($1, 'x', 'fenwick', 'dea', 'f', 'brandt', $2::date)", [ws, DEMO_DATE]);
     no(await decide("brandt", "fenwick", approval), /You worked on this file/);
-    expect(await refusals()).toEqual(['Tried to decide the file and was told: "You worked on this file, so someone else has to decide it."']);
+    expect(await refusals()).toEqual(['Tried to decide the file and was refused. Message: "You worked on this file, so someone else has to make the decision."']);
   });
   it("closes the file once it is decided", async () => {
     ok(await decide("brandt", "fenwick", approval));
@@ -288,7 +288,7 @@ describe("what a separate review of the code found", () => {
     const check = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board at 10:40" };
     for (const field of ["name", "number", "status", "reference"]) no(await cmd.checkByHand(as("ike"), "tillery", "license:muskogee", { ...check, [field]: `Active ${number}` }), /Leave out the Social Security number/);
   });
-  it("does not settle a problem whose evidence changed since the page was opened", async () => {
+  it("does not resolve an issue whose evidence changed since the page was opened", async () => {
     no(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { fingerprint: "the page from this morning" }), /evidence changed while you were looking/);
     ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person"));
   });
@@ -458,7 +458,7 @@ describe("room for every visitor", () => {
   });
 });
 
-describe("the monthly check", () => {
+describe("monthly monitoring", () => {
   it("opens a file for the new suspension and for nothing else", async () => {
     ok(await cmd.runMonthly(as("ruth")));
     const [run] = await loadRuns(db, ws);

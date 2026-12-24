@@ -1,80 +1,80 @@
-# The full review
+# Recredentialing
 
-A place in the network is not for life. Medicare wants a plan to look at everybody again [at least every three years](https://www.ecfr.gov/current/title-42/section-422.204), with updated information, a new signature and every check done again. The [monthly check](workflow.md#after-approval) watches for bad news in between. This is the other half.
+Recredentialing is the full review of a provider who is already in the network. Medicare requires a plan to review every provider again [at least every three years](https://www.ecfr.gov/current/title-42/section-422.204), with updated information, a new signature and every check repeated. Between these reviews, [monthly monitoring](workflow.md#after-approval) looks for new problems.
 
 ```mermaid
-%% The monthly check opens a review six months before the last one runs out. The provider signs, the sources are asked again, and somebody decides. If the provider never finishes, only the committee can end their place
+%% Monthly monitoring opens a review six months before the last one expires. The provider signs, the sources are checked again, and the plan decides. If the provider does not finish, only the committee can end their place in the network
 flowchart TD
-  A[Monthly check: the last review<br/>runs out within six months] --> B[A file opens, with the papers<br/>from last time if there are any]
+  A[Monthly monitoring: the last review<br/>expires within six months] --> B[A file opens, with the documents<br/>from last time if there are any]
   B --> C[The provider reads what we have,<br/>answers the questions and signs]
-  C --> D[Missing papers come in, and<br/>every source is asked again]
-  D --> E{Any problem?}
+  C --> D[Missing documents are received, and<br/>every source is checked again]
+  D --> E{Any issue?}
   E -- no --> F[Medical director signs]
   E -- yes --> G[Committee votes]
   F --> H[Three more years]
   G -- approved --> H
   G -- declined --> X[Their place ends]
-  B -. "the day comes, and something<br/>we asked for is late" .-> U[The chair is told]
+  B -. "the due date passes, and something<br/>we requested is late" .-> U[The chair is notified]
   U -. they still finish .-> C
   U -- the committee ends it --> X
 ```
 
-They stay in the network and get paid all the while.
+The provider stays in the network and is paid during the review.
 
 ## When it opens
 
 | What | When | Why |
 |---|---|---|
-| The file opens | With the first monthly check in the last 180 days | That leaves time for papers, sources and a committee |
-| They are asked to sign | By 90 days before the last day, and never less than two weeks from now | The other three months are for the plan. A signature is good for [120 days, or 180 from an organization](../reference/rules.md) |
-| It has to be decided | By the day the last one runs out | The rule says three years, not three years and a bit |
+| The file opens | With the first monthly monitoring run in the last 180 days | This leaves time for documents, sources and a committee |
+| The provider is asked to sign | By 90 days before the last day, and at least two weeks from now | The other three months are for the plan. A signature is good for [120 days, or 180 from an organization](../reference/rules.md) |
+| It has to be decided | By the day the last review expires | The rule allows no more than three years |
 
 Other plans start at about the same time. One writes to its providers [six months before, and again at three](https://sunshinehealth.com/newsroom/caqh.html).
 
-Whoever has another file open waits. The next monthly check after that one is closed opens theirs. The **Monthly check** page lists who is coming up, and what each of them waits for.
+If a provider has another file open, recredentialing waits. The next monthly monitoring run after that file is closed opens it. The **Monthly monitoring** page lists who is due soon, and what each of them is waiting for.
 
 ## What the provider does
 
-One page:
+The provider completes one page:
 
-1. **Read what the plan has:** name, number, profession, specialty and places. For an organization, its places and owners. Nobody types it again. If something is out of date, they write what has changed. An organization also corrects the share of each owner there, and adds new ones.
-2. **Answer the questions again.** Seven for a doctor or nurse practitioner, two for an organization, plus the name of the officer who signs. These are asked fresh, because an old "no" is worth nothing three years later. If an answer was yes on any form since the last approval and is a no now, the committee reads both.
-3. **Sign,** as on [the first application](applying.md#signing). The button does not send anything while an answer is missing. It goes to the first one instead.
+1. **Read what the plan has:** name, number, profession, specialty and places. For an organization, its places and owners. The provider does not type this again. If something is out of date, they write what has changed. An organization also corrects the share of each owner there, and adds new ones.
+2. **Answer the questions again.** There are seven for a doctor or nurse practitioner and two for an organization, plus the name of the officer who signs. The old answers are not reused, because a "no" from three years ago may no longer be true. If an answer was yes on any form since the last approval and is now no, the committee reads both.
+3. **Sign,** as on [the first application](applying.md#signing). The button does not send anything while an answer is missing. It goes to the first missing answer instead.
 
-Nobody asks about school or earlier jobs a second time. They do not change.
+The form does not ask about school or earlier jobs again, because they do not change.
 
-[Applying again](applying.md#applying-again) after a no uses the same form.
+[Applying again](applying.md#applying-again) after a decline uses the same form.
 
-If they applied on this site, their papers from last time are already on the file. The ones that have run out are asked for again.
+If the provider applied on this site, their documents from last time are already on the file. The ones that have expired are requested again.
 
 ## What the plan does
 
-It is a file like any other, with three differences:
+The file works like any other, with three differences:
 
-- **What a source says counts at once.** On a first application, the app waits for a readable copy of the license before it looks at the board's answer. Here the plan is already paying this person. If the board has suspended them, that is the first thing on the file, signed or not, and the committee can act on it the same day.
-- **What has changed needs an answer.** Whatever they wrote shows up as a problem on the first line. A coordinator says what was done about it, or leaves it for the committee. An owner who has sold [stays on the file](applying.md#applying-again) until somebody has seen proof.
-- **What the monthly check finds goes onto this file** while it is open, instead of opening another.
+- **A result from a source counts immediately.** On a first application, the app waits for a readable copy of the license before it looks at the board's result. In recredentialing the plan is already paying this person. If the board has suspended them, that is shown first on the file, whether or not it is signed, and the committee can act on it the same day.
+- **Reported changes need a response.** Whatever the provider wrote is shown as an issue on the first item. A coordinator records what was done about it, or leaves it for the committee. An owner who has sold [stays on the file](applying.md#applying-again) until someone has seen proof.
+- **New findings from monthly monitoring are added to this file** while it is open, instead of opening another.
 
-## If they never finish
+## Unfinished reviews
 
-Some plans end a contract by themselves when the day comes. [One manual says so](https://www.ambetterhealth.com/content/dam/centene/ambetter-of-oklahoma/pdf/2027-ok-provider-manual.pdf): not complete by the due date, no longer in the network. This app does not. A program that takes doctors away from their patients because a form is late should have a person in front of it.
+Some plans end a contract automatically on the due date. [One manual says so](https://www.ambetterhealth.com/content/dam/centene/ambetter-of-oklahoma/pdf/2027-ok-provider-manual.pdf): a provider whose review is not complete by the due date is no longer in the network. This app does not do that. Ending a provider's place because a form is late takes doctors away from their patients, so a person should make that decision.
 
-So when the day has come, and something they were asked for in time is still missing:
+When the due date has passed, and something the provider was asked for in time is still missing:
 
-- The committee chair is told, once.
-- The chair can end their place, with a vote, a written reason and a second reviewer, like every decline. "The full review was not finished" is the only reason that can be given, and approving is not possible.
-- Nothing happens if nobody does anything. The provider can still sign, and the file goes on.
+- The committee chair is notified once.
+- The chair can end the provider's place, with a vote, a written reason and a second reviewer, as for every decline. The only reason that can be given is that the review was not finished, and approving is not possible.
+- If the chair takes no action, nothing changes. The provider can still sign, and the file continues.
 
-**Signing once more.** If the plan takes so long that a decision can no longer rest on the signature, the page asks for another one. What they signed before is printed under it, so the committee can read both, and both stay. A yes on either one goes to the committee. They get at least two weeks to sign. If those have passed, and the last day of the review too, the missing signature counts like anything else they never sent.
+**Signing once more.** If the plan takes so long that a decision can no longer rest on the signature, the page asks for another one. What the provider signed before is printed under it, so the committee can read both, and both are kept. A yes on either one goes to the committee. The provider gets at least two weeks to sign. If those have passed, and the last day of the review too, the missing signature counts like anything else they did not send.
 
-**A slow plan is not their fault.** If they have sent everything and the plan is late, the chair cannot end anything. That holds too when the plan never asked, or when the day it gave them has not passed yet. The database refuses such a decision even if the app would let it through.
+**Delays by the plan.** If the provider has sent everything and the plan is late, the chair cannot end their place. This also applies when the plan never asked, or when the due date it gave them has not passed yet. The database rejects such a decision even if the app would allow it.
 
-**A question counts only for what it was about.** Nobody loses their place over a paper because they were asked about a name. One question can be about two things, such as a move and a yes on the form. Then they see it until both are settled, even if its words are only about the first. All gaps in a work history are one question. If a source leaves something out, the question stays until there is a full answer. Asking for a clear copy counts as asking for a paper, so a coordinator should try to read the first one before. The app does not check that.
+**A request counts only for its own subject.** A provider cannot lose their place over a document when the plan asked them about a name. One request can cover two things, such as a move and a yes on the form. In that case the provider sees it until both are resolved, even if its words are only about the first. All gaps in a work history are one request. If a source leaves something out, the request stays until there is a full answer. Asking for a clear copy counts as asking for a document, so a coordinator should try to read the first one before asking. The app does not check this.
 
-## What is missing
+## Not built yet
 
-- **A letter 60 days before.** Medicare wants [60 days of written notice](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf) before a plan ends a contract without cause. The app shows its own notice and sends no letter.
-- **Changing a name or a place from the form.** They write what has changed, and a person takes care of it. Only the owners change with the approval.
-- **The review of a medical group's contract.** A group has no file here. The app shows when the contract is due for a look.
-- **Its own clock.** Somebody presses the button once a month, and the reviews open with it.
-- **Closing a first application that nobody finishes.** This is only for somebody who has a place to lose.
+- **A letter 60 days before.** Medicare requires [60 days of written notice](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf) before a plan ends a contract without cause. The app shows its own notice and does not send a letter.
+- **Changing a name or a place from the form.** The provider writes what has changed, and a person makes the change. Only the owners are updated with the approval.
+- **The review of a medical group's contract.** A group has no file here. The app shows when the contract is due for review.
+- **An automatic schedule.** Someone presses the button once a month, and the reviews open with it.
+- **Closing a first application that is never finished.** The process above applies only to a provider who is already in the network.

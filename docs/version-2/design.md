@@ -1,8 +1,8 @@
 # Version 2 design
 
-> Partly built. [Accounts](../architecture/accounts.md) for applicants, [the guided application](../product/applying.md), [recruiting](../product/recruiting.md) and [notifications](../architecture/notifications.md) are done. This page is the plan for taking the prototype to something a plan could pilot. The [changelog](../changelog.md) says what has shipped.
+> Partly built. [Accounts](../architecture/accounts.md) for applicants, [the guided application](../product/applying.md), [recruiting](../product/recruiting.md) and [notifications](../architecture/notifications.md) are done. This page is the plan for turning the prototype into something a plan could pilot. The [changelog](../changelog.md) lists what has shipped.
 
-Version 1 answers one question: can AI do the reading while people keep the decisions? Version 2 answers the next one: would a doctor and a coordinator use it on a normal Tuesday?
+Version 1 tests whether AI can do the reading while people keep the decisions. Version 2 tests whether doctors and coordinators would use the system in their normal work.
 
 ## What it adds
 
@@ -14,72 +14,72 @@ Version 1 answers one question: can AI do the reading while people keep the deci
 | A signature is a date in a sample | A signature tied to an account, a time and the exact statement |
 | Sample documents | Upload a file, see what the AI read, confirm it |
 | You look to find out what changed | A notification tray and email |
-| A log you can read | A log that raises an alarm |
+| A log you can read | A log that sends alerts |
 
-What does not change: the rules engine, the three marks, the decision, and the database guards.
+The rules engine, the three steps, the decision and the database guards do not change.
 
 ## The applicant's path
 
 ```mermaid
-%% An applicant creates an account, finds their NPI record, answers questions, uploads documents, confirms what was read, signs, and lands in a coordinator's queue
+%% An applicant creates an account, finds their NPI record, answers questions, uploads documents, confirms what was read and signs. The application then goes to a coordinator's queue
 flowchart TD
   A[Create an account] --> B[Enter NPI number]
   B --> C[Name, address and specialty<br/>filled in. Confirm each]
   C --> D[Answer one question<br/>at a time]
   D --> E[Add each document]
   E --> F[AI reads it]
-  F --> G[Right? Confirm or fix]
+  F --> G[Confirm or correct<br/>each value]
   G --> H{Anything missing?}
   H -- yes --> D
   H -- no --> I[Review everything]
   I --> J[Sign]
-  J --> K[Receipt, and into<br/>the coordinator's queue]
+  J --> K[Receipt, then<br/>the coordinator's queue]
 ```
 
-It borrows what tax software got right: one question on a screen, saved as you go, and the next question depends on the last answer.
+The design follows tax software: one question on a screen, answers saved as you go, and a next question that depends on the last answer.
 
-- **Start with the NPI number.** The [public registry](https://npiregistry.cms.hhs.gov/api-page) is free and fills in name, address, phone, specialty and often the license number. It can be years out of date, so the applicant confirms each value. It is a starting point, not verification.
-- **Ask only what applies.** Someone who does not prescribe is never asked for a DEA number.
-- **Find problems while they can still be fixed.** A seven-month gap in work history is explained on the spot, not in a letter ten days later. An expired certificate is caught at upload.
+- **Start with the NPI number.** The [public registry](https://npiregistry.cms.hhs.gov/api-page) is free and fills in name, address, phone, specialty and often the license number. It can be years out of date, so the applicant confirms each value. It is a starting point and does not count as verification.
+- **Ask only what applies.** For example, someone who does not prescribe is not asked for a DEA number.
+- **Find problems while they can still be fixed.** The applicant explains a seven-month gap in work history while filling in the form, instead of in reply to a letter ten days later. An expired certificate is found at upload.
 - **Leave and come back.** Every answer is saved. The home page says what is left.
-- **A deadline you can see.** The applicant hears about an expiring paper before it lapses. Vendors and trade articles call this a common complaint about existing portals. I found no doctors saying it first-hand.
+- **Visible deadlines.** The applicant is notified about an expiring document before it lapses. Vendors and trade articles say that a lack of such notice is a common complaint about existing portals. I found no doctors saying it first-hand.
 
 The questions come from Oklahoma's [uniform application](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), which has 14 sections. It has no questions about discipline, health or malpractice. CMS requires some of those, so the plan adds a short supplement.
 
 **Built so far:** the NPI lookup, eleven parts, one at a time, the check at the end and the signature, for doctors and nurse practitioners. Documents, the plan's own form and the deadlines come next.
 
-What the applicant confirms is still only a claim. The source confirms it, and a person reviews both, as today.
+What the applicant confirms is still unverified. The source confirms it, and a person reviews both, as today.
 
 ## Recruiting
 
-[Built](../product/recruiting.md), with one change: the list does not name the question someone stopped at. That would say something about the answer.
+[Recruiting is built](../product/recruiting.md), with one change from this plan. The list does not name the question someone stopped at, because that would reveal something about the answer.
 
-A plan that builds a network has people who go out and ask providers to join. They need three things, and none of them is a credentialing term.
+A plan that builds a network has staff who ask providers to join. They need three things, and none of them requires credentialing knowledge.
 
-1. **Look someone up.** Type a name or an NPI number. The public registry fills in the rest, so nobody retypes it.
-2. **Invite them.** A personal link that opens the application with those answers already in it, for the provider to confirm.
-3. **See where each one is.** Invited, started, stuck, sent, approved. "Stuck" names the part, so the call is short: "The work history is next. Shall we go through it together?"
+1. **Look someone up.** Type a name or an NPI number. The public registry fills in the rest, so staff do not retype it.
+2. **Invite them.** A personal link opens the application with those answers already in it, for the provider to confirm.
+3. **See where each one is.** The statuses are invited, started, stuck, sent and approved. "Stuck" names the part, so the call can be short: "The work history is next. Shall we go through it together?"
 
-What they do not see: discipline, Data Bank results, or anything a source answered. Recruiting needs to know that a file is waiting, not why a doctor was sued.
+Recruiters do not see discipline, Data Bank results, or any result from a source. They need to know that a file is waiting, but not the reason, such as a lawsuit against a doctor.
 
-The person who recruited a provider does not work on or decide that provider's file. They have a reason to want a yes.
+The person who recruited a provider does not work on or decide that provider's file, because they have an interest in seeing it approved.
 
 ## Accounts
 
-**Choice: [Better Auth](https://better-auth.com), with users in our own database.** It is free, handles passkeys, authenticator codes and invitations, and leaves no second company holding the user list.
+**Choice: [Better Auth](https://better-auth.com), with users in our own database.** It is free, handles passkeys, authenticator codes and invitations, and does not require a second company to hold the user list.
 
 | | Applicants | Staff |
 |---|---|---|
 | How they get in | Sign up, confirm their email | Invited by an administrator, for one role |
 | Sign in with | A passkey, or a password and an authenticator code | The same, and always both steps |
 | Signed out after | 30 minutes idle, 24 hours at most | 15 minutes idle, 12 hours at most |
-| Again before | Signing the application | Deciding a file, opening a Data Bank result |
+| Sign in again before | Signing the application | Deciding a file, opening a Data Bank result |
 
-Federal guidance ([NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)) says a code sent by email does not count as a second step, so email is used to confirm an address and to recover an account, and not as the second step.
+Federal guidance ([NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)) says a code sent by email does not count as a second step. Email is therefore used only to confirm an address and to recover an account.
 
-**Built so far:** applicants sign up and sign in with a password. [How it works](../architecture/accounts.md). Passkeys, authenticator codes and everything for staff come next.
+**Built so far:** applicants sign up and sign in with a password. See [how it works](../architecture/accounts.md). Passkeys, authenticator codes and everything for staff come next.
 
-Two parts are ours to write and test. Better Auth documents no limit on idle time, and by default its second step covers password sign-ins only. The first is done.
+We have to write and test two parts ourselves. Better Auth documents no limit on idle time, and by default its second step covers password sign-ins only. The first is done.
 
 A plan with its own sign-in for staff would connect it here instead.
 
@@ -96,20 +96,20 @@ Each signature stores:
 - the time, from the server
 - a hash of all of it
 
-This proves who controls the account. It does not prove who they are, so the photo ID that Oklahoma's form asks for stays, and a person compares it.
+This proves who controls the account. It does not prove who they are, so the photo ID that Oklahoma's form asks for is still required, and a person compares it.
 
 **Built so far:** all of it apart from paper as an option. The photo ID and signing again come with uploads.
 
-The signer gets a copy. The stored copy cannot be changed. An application has to be signed again before it is too old, and the applicant hears about it in time.
+The signer gets a copy. The stored copy cannot be changed. An application has to be signed again before it is too old, and the applicant is notified in time.
 
 ## Reading real documents
 
-> Partly built. **Read a scan** does the reading and the checking [live, on seven pages](../architecture/reading.md#scans-and-handwriting), and adds a second AI. Uploads, the scan for viruses and the black bars are not built.
+> Partly built. The page for reading scans does the reading and the checking [live, on seven pages](../architecture/reading.md#scans-and-handwriting), and adds a second AI model. Uploads, the scan for viruses and the blacking out of Social Security numbers are not built.
 
-**Vision model or text recognition? Both, for different jobs.**
+**The design uses both a vision model and text recognition, for different jobs.**
 
 ```mermaid
-%% Each uploaded page becomes an image. Text recognition on our own server finds the words, and Social Security numbers are blacked out. The model reads what is left. Its quote is checked against the recognized words. Agreement makes a reading, disagreement goes to a person.
+%% Each uploaded page is converted to an image. Text recognition on our own server finds the words, and Social Security numbers are blacked out. The model reads what is left. Its quote is checked against the recognized words. If they match, the reading is accepted. If they do not, a person reads the page.
 flowchart TD
   U[Upload] --> S[Scan for viruses]
   S --> I[Page as an image]
@@ -117,7 +117,7 @@ flowchart TD
   O --> B[Black out Social<br/>Security numbers]
   B --> V[Vision model:<br/>value and quote]
   V --> C{Quote found in the<br/>recognized words?}
-  C -- yes --> R[Reading, with the<br/>spot highlighted]
+  C -- yes --> R[Reading, with its<br/>location highlighted]
   C -- no --> P[A person reads it]
 ```
 
@@ -125,43 +125,43 @@ flowchart TD
 |---|---|---|---|
 | Understands layout, stamps, checkboxes | Yes | Poorly | Yes |
 | Says where on the page | Not reliably | Yes | Yes |
-| Something checks it | No, it vouches for itself | No, and it cannot say which date is the expiry date | Each checks the other |
+| Has an independent check | No, there is only its own answer | No, and it cannot say which date is the expiry date | Each checks the other |
 
-Turning each page into an image first matters. A PDF can carry hidden text, and a model given the PDF would read it. Rendering leaves only what a person would see.
+It is important to turn each page into an image first. A PDF can carry hidden text, and a model given the PDF would read it. The image contains only what a person would see.
 
-Text recognition runs on our own server and goes first, so Social Security numbers can be blacked out before the page goes to anyone else. It will miss some on a bad scan, so the form also asks people not to send them.
+Text recognition runs first, on our own server, so Social Security numbers can be blacked out before the page goes to anyone else. It will miss some on a bad scan, so the form also asks people not to send them.
 
-The first AI is Claude Haiku 5.5, and the second is [an open model from another company](../decisions.md#13-the-second-reader-is-an-open-model). Each sits behind one function, so it can be changed. The demo calls the first with a key. A plan would run it [inside its own cloud account](costs.md#where-the-model-runs), without one. [Prices and the alternatives](costs.md).
+The first model is Claude Haiku 5.5, and the second is [an open model from another company](../decisions.md#13-the-second-ai-is-an-open-model). Each is behind one function, so it can be changed. The demo calls the first with a key. A plan would run it [inside its own cloud account](costs.md#where-the-model-runs), without one. See [prices and the alternatives](costs.md).
 
 ## Notifications
 
-**Built.** [How it works](../architecture/notifications.md), with who hears what.
+**Built.** See [how it works](../architecture/notifications.md), including who is notified of what.
 
 Three things are still open:
 
 - **A daily summary for staff**, instead of an email for each file. It needs staff accounts.
 - **Emails that bounce.** The email service finds out later and can report it. The report has to be checked, so that a stranger cannot send one.
-- **Who sends them.** [Resend](https://resend.com/pricing) is free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function. I could not confirm that SES drops duplicates, so that would need its own check.
+- **The email vendor.** [Resend](https://resend.com/pricing) is free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function. I could not confirm that SES drops duplicates, so that would need its own check.
 
 ## Logging and alerts
 
-> Alerts are a mock-up for now: open **Alerts (mock-up)** in the bar on top. It shows the page with made-up alerts, and nothing watches for them yet. The log works.
+> Alerts are a mock-up for now. A page in the top bar, labeled as a mock-up, shows fictional alerts, and the app does not monitor for them yet. The log works.
 
-Two logs, because two people read them.
+There are two logs, because they have different users.
 
 - **The file history** is for auditors. It has every change, and since 0.9.0 also who opened a file, who was refused, who acted as someone else, and who downloaded the log. Sign-ins have [their own log](../architecture/accounts.md#what-is-kept). Role changes come with staff accounts.
-- **The system log** is for whoever runs it: errors, slow sources, failed emails, model spending. Not built.
+- **The system log** is for whoever runs the system. It covers errors, slow sources, failed emails and model spending. It is not built.
 
 | Alert | When | Who |
 |---|---|---|
-| A signed file no longer matches its hash | Once | Administrator and compliance, at once |
+| A signed file no longer matches its hash | Once | Administrator and compliance, immediately |
 | Many failed sign-ins on one account | 10 in 15 minutes | Administrator |
 | Someone opens far more Data Bank results than usual | 20 in an hour | Compliance |
-| A source has been down | 24 hours | Coordinators |
+| A source has been unavailable | 24 hours | Coordinators |
 | Emails are failing | 5 in an hour | Administrator |
 | Model spending is near its limit | 80% | Administrator |
 | A legal deadline will be missed | 2 days before | Coordinator and compliance |
-| The monthly check has not run | Day 28 | Compliance |
+| Monthly monitoring has not run | Day 28 | Compliance |
 
 The numbers are starting points. The admin page shows each alert, who saw it and what they did about it.
 
@@ -230,7 +230,7 @@ erDiagram
 
 ## Order of work
 
-Each step ships on its own, with its tests, its changelog entry and its deployment.
+Each step ships separately, with its tests, its changelog entry and its deployment.
 
 1. **Accounts.** Sign up, sign in, invitations, sessions. The demo menu stays, in its own area.
 2. **Guided application**, with the NPI registry and signing. Done for individuals.
@@ -240,7 +240,7 @@ Each step ships on its own, with its tests, its changelog entry and its deployme
 6. **Admin log and alerts.**
 7. **Background source checks**, starting with the one real source that is free.
 
-Accounts come first because everything else needs to know who is asking.
+Accounts come first because every other step needs to know who the user is.
 
 ## Questions for the plan
 

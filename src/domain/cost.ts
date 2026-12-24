@@ -16,12 +16,12 @@ export type Network = typeof OKLAHOMA;
 
 /** Pages in each document the model reads. The W-9 and the photo ID are missing on purpose: it never gets those. */
 export const FIRST_FILE = {
-  clinician: { application: 13, "curriculum vitae": 4, license: 1, "state drug registration": 1, "federal DEA certificate": 1, "malpractice cover": 2, "training or board certificate": 1, "supervision agreement": 3, "emergency care card": 1 },
+  clinician: { application: 13, "curriculum vitae": 4, license: 1, "state drug registration": 1, "federal DEA certificate": 1, "malpractice coverage": 2, "training or board certificate": 1, "supervision agreement": 3, "emergency care card": 1 },
   facility: { application: 13, "liability insurance": 2, "state license": 1, "laboratory certificate": 1, "DEA certificate": 1, "pharmacy permit": 1, "accreditation or survey report": 20, "ownership form": 4 },
 };
 /** What runs out and comes back every year. */
 export const EVERY_YEAR = {
-  clinician: { license: 1, "state drug registration": 1, "malpractice cover": 2 },
+  clinician: { license: 1, "state drug registration": 1, "malpractice coverage": 2 },
   facility: { "liability insurance": 2, "state license": 1, "laboratory certificate": 1, "DEA certificate": 1, "pharmacy permit": 1 },
 };
 

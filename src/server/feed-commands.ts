@@ -14,16 +14,16 @@ export const mayMendFeed = (role: Role) => COORDINATOR.includes(role);
 
 /** Does not wait for the next try. */
 export const sendAgain = (ctx: Context): Promise<Result> =>
-  onDesk(ctx, "send the changes to claims again", COORDINATOR, async (change) => {
+  onDesk(ctx, "resend the changes to the claims system", COORDINATOR, async (change) => {
     await change(async ({ tx, log }) => {
       const waiting = await tx.query("update credentialing.network_change set try_after = now(), claims = 'waiting' where workspace_id = $1 and claims in ('waiting', 'refused') returning id", [ctx.workspaceId]);
-      must(waiting.length > 0, "Nothing is waiting.");
-      await log("sent_again", `Sent ${waiting.length === 1 ? "one change" : `${waiting.length} changes`} to claims again.`);
+      must(waiting.length > 0, "No changes are waiting.");
+      await log("sent_again", `Resent ${waiting.length === 1 ? "one change" : `${waiting.length} changes`} to the claims system.`);
       return "";
     });
     const taken = await sendChanges(ctx.db, ctx.workspaceId);
     const [{ left }] = await ctx.db.query<{ left: number }>("select count(*)::int as left from credentialing.network_change where workspace_id = $1 and claims in ('waiting', 'refused')", [ctx.workspaceId]);
-    return `${taken === 0 ? "Claims took nothing." : `Claims took ${taken}.`}${left > 0 ? ` ${left} still ${left === 1 ? "waits" : "wait"}.` : ""}`;
+    return `${taken === 0 ? "The claims system accepted no changes." : `The claims system accepted ${taken}.`}${left > 0 ? ` ${left} still ${left === 1 ? "waits" : "wait"}.` : ""}`;
   });
 
 /** `onItsWay` when claims has not taken the last change yet. Then there is nothing to correct. */
@@ -47,8 +47,8 @@ export async function compareClaims({ db, workspaceId }: Pick<Context, "db" | "w
 export const correctClaims = (ctx: Context, key: string): Promise<Result> =>
   onDesk(ctx, "correct the claims system", COORDINATOR, async (change) => {
     const wrong = (await compareClaims(ctx))?.find((one) => one.key === key);
-    must(wrong, "Claims has this right, or does not answer. Compare again.");
-    must(!wrong.onItsWay, "Claims has not taken the last change yet. Send that one again first.");
+    must(wrong, "The claims system is already correct or is not responding. Compare again.");
+    must(!wrong.onItsWay, "The claims system has not accepted the last change yet. Resend that one first.");
     await change(async ({ tx, log }) => {
       const ws = ctx.workspaceId;
       await tx.query("select 1 from credentialing.feed where workspace_id = $1 for update", [ws]);
@@ -58,19 +58,19 @@ export const correctClaims = (ctx: Context, key: string): Promise<Result> =>
       const [subjects, files] = await Promise.all([loadSubjects(tx, ws), loadFiles(tx, ws)]);
       const nobody: Entry = {
         npi, name: wrong.name, providerId: null, person: true, taxonomy: [], place: { id: placeId, name: wrong.placeName, street: "", city: "", state: "", zip: "", phone: "" },
-        ...outside(neverPaid(npi, { subjects, files }), today, "Claims had them, and the network does not."),
+        ...outside(neverPaid(npi, { subjects, files }), today, "The claims system listed this provider, who is not in the network."),
         listing: { accepting: null, languages: [], sex: null },
       };
       await writeChanges(tx, ws, ctx.now, [{ entry: last ?? nobody, claims: true, members: false }], null);
-      await log("corrected_claims", `Corrected claims: ${wrong.name} at ${wrong.placeName}. It had ${wrong.claims ? `"${STATUS_NAMES[wrong.claims.status]}" since ${wrong.claims.since}` : "nothing"}.`, { npi, place: placeId, had: wrong.claims });
+      await log("corrected_claims", `Corrected the claims system: ${wrong.name} at ${wrong.placeName}. It had ${wrong.claims ? `"${STATUS_NAMES[wrong.claims.status]}" since ${wrong.claims.since}` : "nothing"}.`, { npi, place: placeId, had: wrong.claims });
       return "";
     });
     await sendChanges(ctx.db, ctx.workspaceId);
     // A receipt says that claims took the message. Only what it has now says whether that helped.
     const now = await compareClaims(ctx);
     const still = now?.find((one) => one.key === key);
-    if (!now || still?.onItsWay) return "It is on its way. Claims has not taken it yet.";
-    return still ? `Claims took it and still has it wrong. ${sayDifference(still)} Somebody has to call the people who run it.` : "Claims has it right now.";
+    if (!now || still?.onItsWay) return "Sent. The claims system has not accepted it yet.";
+    return still ? `The claims system accepted the change but is still incorrect. ${sayDifference(still)} Contact the team that runs it.` : "The claims system is now correct.";
   });
 
 /** The address and the phone number of a place, for every provider who works there. */
@@ -79,13 +79,13 @@ export const savePlace = (ctx: Context, placeId: string, input: { street: string
     const street = input.street.trim().replace(/\s+/g, " ");
     const [zip, phone] = [input.zip.trim(), input.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")];
     // Medicare's site cannot find a box on a map, and neither can a member.
-    must(!/^p\.?\s*o\.?\s*box/i.test(street), "Write the street where members go, not a mailbox.");
-    must(/^\d+\w?\s+\S.{2,}$/.test(street) && street.length <= 120, "Write the number and the street, such as 1200 East 15th Street.");
+    must(!/^p\.?\s*o\.?\s*box/i.test(street), "Enter the street address that members visit. A mailbox is not accepted.");
+    must(/^\d+\w?\s+\S.{2,}$/.test(street) && street.length <= 120, "Enter the number and street, such as 1200 East 15th Street.");
     must(/^\d{5}$/.test(zip), "A ZIP code has five digits.");
-    must(/^[2-9]\d{2}[2-9]\d{6}$/.test(phone), "Write the phone number with its area code, ten digits.");
+    must(/^[2-9]\d{2}[2-9]\d{6}$/.test(phone), "Enter the ten-digit phone number with its area code.");
     const place = (await loadPlaces(ctx.db, ctx.workspaceId)).get(placeId);
-    must(place, "This place is not here.");
-    must(place.street !== street || place.zip !== zip || place.phone !== phone, "That is what it says already.");
+    must(place, "This location was not found.");
+    must(place.street !== street || place.zip !== zip || place.phone !== phone, "No changes were made, because these are the current values.");
     await change(async ({ tx, log }) => {
       await tx.query(
         `insert into credentialing.place_contact (workspace_id, location_id, street, zip, phone) values ($1, $2, $3, $4, $5)
@@ -96,19 +96,19 @@ export const savePlace = (ctx: Context, placeId: string, input: { street: string
       await bringUpToDate(tx, ctx.workspaceId, ctx.now);
       return "";
     });
-    return `Saved. The directory has it now.`;
+    return `Saved. The directory is updated.`;
   });
 
 const LANGUAGE = /^\p{L}[\p{L} ()-]{1,30}$/u;
 
 /** What members ask about a provider. */
 export const saveListing = (ctx: Context, providerId: string, input: { accepting: string; languages: string; sex: string; lastName: string }): Promise<Result> =>
-  onDesk(ctx, "change what members see", COORDINATOR, async (change) => {
+  onDesk(ctx, "change the directory details", COORDINATOR, async (change) => {
     const languages = [...new Set(input.languages.split(/[,;]/).map((l) => l.trim().toLowerCase()).filter(Boolean))];
-    must(languages.length <= 8 && languages.every((l) => LANGUAGE.test(l)), "Write the languages with commas between them, eight at most.");
+    must(languages.length <= 8 && languages.every((l) => LANGUAGE.test(l)), "Enter up to eight languages, separated by commas.");
     must(["yes", "no", ""].includes(input.accepting) && ["Female", "Male", ""].includes(input.sex), "Choose one of the answers.");
     const subject = (await loadSubjects(ctx.db, ctx.workspaceId)).get(providerId);
-    must(subject, "This provider is not here.");
+    must(subject, "This provider was not found.");
     const person = subject.kind === "practitioner";
     const lastName = person ? input.lastName : "";
     must(lastName === "" || lastNames(subject.name).includes(lastName), "Choose one of the answers.");
@@ -124,7 +124,7 @@ export const saveListing = (ctx: Context, providerId: string, input: { accepting
          on conflict (workspace_id, provider_id) do update set accepting = excluded.accepting, languages = excluded.languages, sex = excluded.sex, last_name = excluded.last_name`,
         [ctx.workspaceId, providerId, listing.accepting, listing.languages, listing.sex, listing.lastName ?? null],
       );
-      await log("listing", `Changed what members see about ${subject.name}.`, { provider: providerId, now: listing });
+      await log("listing", `Changed the directory details for ${subject.name}.`, { provider: providerId, now: listing });
       await bringUpToDate(tx, ctx.workspaceId, ctx.now);
       return "";
     });
@@ -136,7 +136,7 @@ export const switchClaims = (ctx: Context, on: boolean): Promise<Result> =>
   onDesk(ctx, "turn the claims system on or off", COORDINATOR, (change) =>
     change(async ({ tx, log }) => {
       await setAnswers(tx, ctx.workspaceId, on);
-      await log("claims_switched", on ? "Turned the sample claims system on again." : "Turned the sample claims system off, to see what happens.");
-      return on ? "The claims system answers again." : "The claims system is off. Changes wait until it is back.";
+      await log("claims_switched", on ? "Turned the sample claims system on again." : "Turned the sample claims system off for a test.");
+      return on ? "The claims system is back online." : "The claims system is off. Changes will wait until it is back online.";
     }),
   );

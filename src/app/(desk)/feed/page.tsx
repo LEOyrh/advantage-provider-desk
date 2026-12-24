@@ -49,27 +49,26 @@ export default async function FeedPage() {
     <>
       <h1>Directory and claims</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        The directory is what members choose a doctor from. Claims pays the bills. Both hear of a decision, a roster or a finding the moment it is saved, and nobody
-        types it in a second time.
+        Members use the directory to find a doctor, and the claims system pays the bills. Both are updated automatically when a decision, a roster change or a new finding is saved.
       </p>
 
       <div data-guide="systems" className="mt-6 grid max-w-5xl gap-6 md:grid-cols-2">
         <section className="sheet p-5">
           <h2>Member directory</h2>
           <p className="mt-2">
-            {records.length} providers at {new Set(last.filter(({ entry }) => entry.listed).map(({ entry }) => entry.place.id)).size} places. A change is in it at once. The rule allows{" "}
+            {records.length} providers at {new Set(last.filter(({ entry }) => entry.listed).map(({ entry }) => entry.place.id)).size} locations. Changes appear immediately. The rule allows{" "}
             {DAYS_TO_PUBLISH} days.
           </p>
           {owned ? (
-            <p className="mt-2 text-soft">Your own desk has no public file.</p>
+            <p className="mt-2 text-soft">Your own workspace does not have a public file.</p>
           ) : (
             <p className="mt-2">
               <a href={`/directory/${directory}/index.json`} target="_blank" rel="noreferrer">
-                The list of files for Medicare
+                Index file for Medicare
               </a>
               <br />
               <a href={`/directory/${directory}/providers.json`} target="_blank" rel="noreferrer">
-                The file with the providers
+                Provider directory file
               </a>
             </p>
           )}
@@ -77,14 +76,14 @@ export default async function FeedPage() {
         <section className="sheet p-5">
           <h2>Claims system</h2>
           <p className="mt-2">
-            {!answers ? <strong className="text-flag">It does not answer.</strong> : stuck.length === 0 ? "It has taken every change." : "It answers."}
-            {stuck.length > 0 && ` ${stuck.length === 1 ? "One change has" : `${stuck.length} changes have`} not been taken yet.`}
+            {!answers ? <strong className="text-flag">The claims system is not responding.</strong> : stuck.length === 0 ? "All changes have been received." : "It answers."}
+            {stuck.length > 0 && ` ${stuck.length === 1 ? "One change has" : `${stuck.length} changes have`} not been received yet.`}
           </p>
           <div className="mt-3 space-y-4">
             {may && stuck.length > 0 && <ActionForm action={sendAgain} fields={{}} submit="Send again" busy="Sending" />}
             {may && (
               <details>
-                <summary>It is a stand-in. See what happens when it is down</summary>
+                <summary>This is a simulated claims system. You can turn it off to see how the app handles an outage.</summary>
                 <div className="mt-3">
                   <ActionForm action={switchClaims} fields={{ on: answers ? "no" : "yes" }} submit={answers ? "Turn it off" : "Turn it on again"} quiet />
                 </div>
@@ -95,15 +94,15 @@ export default async function FeedPage() {
       </div>
 
       <section className="mt-10 max-w-5xl">
-        <h2>To put right</h2>
-        {nothing && <p className="mt-2 text-soft">Nothing. The directory is complete, and claims says the same as this desk.</p>}
+        <h2>Needs correction</h2>
+        {nothing && <p className="mt-2 text-soft">There is nothing to correct. The directory is complete and matches the claims system.</p>}
         <ul className="mt-3 space-y-5">
           {bare.map((place) => {
             const held = last.filter(({ entry }) => entry.place.id === place.id && entry.status !== "out");
             return (
-              <Task key={place.id} title={`${place.name}, ${place.city} has no street`} due={held.map((one) => one.madeOn).sort()[0]}>
+              <Task key={place.id} title={`${place.name}, ${place.city} has no street address`} due={held.map((one) => one.madeOn).sort()[0]}>
                 <p>
-                  Claims cannot pay for care there, and members cannot find it. It holds up {held.map(({ entry }) => entry.name).join(", ")}.
+                  The claims system cannot pay for care there, and members cannot find it. This affects {held.map(({ entry }) => entry.name).join(", ")}.
                 </p>
                 {may && <PlaceForm place={place} />}
               </Task>
@@ -115,9 +114,9 @@ export default async function FeedPage() {
             return (
               <Task key={npi} title={subject.name} href={`/network/${subject.id}`} due={change.madeOn}>
                 {found.length > 0 && (
-                  <p>{found.map(({ says, code, weight }) => `${says} Medicare calls this ${code}${weight === "hidden" ? " and leaves the provider out" : ""}.`).join(" ")}</p>
+                  <p>{found.map(({ says, code, weight }) => `${says} Medicare calls this ${code}${weight === "hidden" ? " and rejects the provider" : ""}.`).join(" ")}</p>
                 )}
-                {unnamed.has(npi) && <p>Medicare wants the last name on its own, and nobody has said where it starts. For now the file has &ldquo;{name!.last}&rdquo;.</p>}
+                {unnamed.has(npi) && <p>Medicare requires the last name in its own field, and it has not been confirmed for this provider. The file currently has &ldquo;{name!.last}&rdquo;.</p>}
                 {may && <ListingForm subject={subject} listing={listings.get(subject.id)} />}
               </Task>
             );
@@ -125,16 +124,16 @@ export default async function FeedPage() {
           {toCorrect.map((one) => (
             <Task key={one.key} title={`${one.name} at ${one.placeName}`}>
               <p>{sayDifference(one)}</p>
-              {may && <ActionForm action={correctClaims} fields={{ key: one.key }} submit="Correct claims" busy="Sending" quiet />}
+              {may && <ActionForm action={correctClaims} fields={{ key: one.key }} submit="Correct the claims system" busy="Sending" quiet />}
             </Task>
           ))}
         </ul>
-        {wrong === null && <p className="mt-3 text-wait">Claims does not answer, so nobody can compare right now.</p>}
+        {wrong === null && <p className="mt-3 text-wait">The claims system is not responding, so the records cannot be compared right now.</p>}
       </section>
 
       <section className="mt-12">
-        <h2>What both of them go by</h2>
-        <Table heads={["Provider", "Where", "Claims", "Directory"]}>
+        <h2>Current network status</h2>
+        <Table heads={["Provider", "Location", "Claims", "Directory"]}>
           {known.map((change) => {
             const { entry } = change;
             return (
@@ -153,7 +152,7 @@ export default async function FeedPage() {
                 <td className="px-4 py-3">
                   <StatusName status={entry.status} /> since {longDate(entry.since)}
                   {entry.status !== "in_network" && <span className="block text-soft">{entry.why}</span>}
-                  {stuck.includes(change) && <span className="block font-semibold text-wait">Claims has not taken this yet.</span>}
+                  {stuck.includes(change) && <span className="block font-semibold text-wait">Not received by the claims system yet.</span>}
                 </td>
                 <td className="px-4 py-3">{inDirectory(entry)}</td>
               </tr>
@@ -163,9 +162,9 @@ export default async function FeedPage() {
       </section>
 
       <section className="mt-12">
-        <h2>What they were told</h2>
-        <p className="mt-1 max-w-[66ch] text-soft">Newest first. A line stays as it was sent, and so does its receipt.</p>
-        <Table heads={["Day", "About", "What", "Claims"]}>
+        <h2>Updates sent</h2>
+        <p className="mt-1 max-w-[66ch] text-soft">Newest first. Each update and its receipt are kept as they were sent.</p>
+        <Table heads={["Day", "About", "Update", "Claims"]}>
           {history.map((change) => (
             <Told key={change.id} change={change} />
           ))}
@@ -198,7 +197,7 @@ function Told({ change }: { change: Change }) {
         <span className="block text-soft">{entry.place.name}</span>
       </td>
       <td className="px-4 py-3">
-        {inWords(entry)}. {inDirectory(entry)}.{caseId && <Link href={`/cases/${caseId}`} className="block">The file behind it</Link>}
+        {inWords(entry)}. {inDirectory(entry)}.{caseId && <Link href={`/cases/${caseId}`} className="block">Open the file</Link>}
       </td>
       <td className="px-4 py-3">
         <ClaimsState change={change} />

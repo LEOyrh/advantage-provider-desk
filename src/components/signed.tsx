@@ -33,11 +33,11 @@ export function SignedDecision({ decision, people, record, intact, told }: Props
             {decision.votesFor} for, {decision.votesAgainst} against. No conflicts of interest.
           </Fact>
         )}
-        {decision.grounds && <Fact term="Rests on">{GROUNDS_NAMES[decision.grounds]}</Fact>}
-        {decision.fairnessReviewer && <Fact term="Checked for discrimination by">{name(decision.fairnessReviewer)}</Fact>}
+        {decision.grounds && <Fact term="Reason category">{GROUNDS_NAMES[decision.grounds]}</Fact>}
+        {decision.fairnessReviewer && <Fact term="Reviewed for discrimination by">{name(decision.fairnessReviewer)}</Fact>}
         {approved ? (
-          <Fact term="Next full review">
-            {record.reason === "monitoring" ? `When it was already due, or in ${decision.reviewInMonths} months if that is sooner.` : `In ${decision.reviewInMonths} months.`} Lists and
+          <Fact term="Next recredentialing">
+            {record.reason === "monitoring" ? `On the date it was already due, or in ${decision.reviewInMonths} months if that is sooner.` : `In ${decision.reviewInMonths} months.`} Lists and
             boards are checked every month until then.
           </Fact>
         ) : (
@@ -50,11 +50,10 @@ export function SignedDecision({ decision, people, record, intact, told }: Props
       {told.length > 0 && <Heard told={told} />}
       <details className="mt-4">
         <summary className={intact ? "text-pen" : "font-semibold text-flag"}>
-          {intact ? "The evidence is still what was signed" : "The evidence is no longer what was signed"}
+          {intact ? "The evidence has not changed since it was signed" : "The evidence has changed since it was signed"}
         </summary>
         <p className="mt-2 max-w-[66ch]">
-          Everything this decision rests on was written down when it was signed, and this fingerprint was made from it. Opening this page made the fingerprint
-          again, compared the two, and compared every document, value, answer and review with the copy. The rules were the version of {longDate(decision.evidence.rules)}.
+          The app saved a copy of all the evidence when this decision was signed and calculated this fingerprint from it. When you opened this page, the app calculated the fingerprint again and compared every document, value, result and review with the saved copy. The rules were the version of {longDate(decision.evidence.rules)}.
         </p>
         <p className="mt-1 break-all font-mono text-sm text-soft">{decision.evidenceHash}</p>
       </details>
@@ -73,7 +72,7 @@ function Heard({ told }: { told: Change[] }) {
   const last = [...new Map(told.toReversed().map((change) => [keyOf(change.entry), change])).values()];
   return (
     <div className="mt-4 border-t border-line pt-4">
-      <h3>What followed from it</h3>
+      <h3>Updates after this decision</h3>
       <ul className="mt-2 space-y-2">
         {last.map((change) => (
           <li key={change.id}>

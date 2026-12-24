@@ -1,48 +1,48 @@
 # Introduction
 
-Advantage Provider Desk is a prototype for provider credentialing at a small Medicare Advantage plan. It checks that a doctor, nurse or facility is who they say they are, and is allowed to be paid by Medicare, before the plan pays them.
+Advantage Provider Desk is a prototype for provider credentialing at a small Medicare Advantage plan. It verifies the identity of a doctor, nurse or facility, and whether Medicare allows them to be paid, before the plan pays them.
 
-**AI reads it. The source confirms it. A person signs for it.**
+AI reads the documents, primary sources verify the information, and a named person reviews each item and signs for it.
 
 ## The problem
 
-The facts about a provider arrive as applications, certificates and board web pages. Staff retype them, compare them by eye and chase what is missing. When an auditor asks two years later why a provider was approved, the answer is spread across inboxes.
+Information about a provider comes in applications, certificates and board web pages. Staff retype it, compare it by eye and follow up on what is missing. When an auditor asks two years later why a provider was approved, the answer is spread across several inboxes.
 
-Most of that work is reading and comparing. A small part is judgment. This prototype keeps the two apart, and keeps a name on every judgment.
+Most of that work is reading and comparing, and a small part requires judgment. This prototype separates the two and records the name of the person who made each judgment.
 
 ## The idea
 
-Every requirement in a file carries three marks.
+Every requirement in a file goes through three steps.
 
-| Mark | Who makes it | What it says | What it can never do |
+| Step | Who does it | What it records | What it cannot do |
 |---|---|---|---|
-| Read | AI | This value is in the document, in these exact words | Set a status, clear a problem, suggest a decision |
-| Checked | A licensing board, registry or federal list | This is our answer, on this date | Say what a contradiction means |
-| Reviewed | A named person | I compared the two and I stand behind it | Decide a file they worked on |
+| Read | AI | The value in the document, with the exact words that show it | Set a status, resolve an issue, suggest a decision |
+| Verified | A licensing board, registry or federal list | The result from the source and its date | Explain what a contradiction means |
+| Reviewed | A named person | That they compared the two and signed for the item | Decide a file they worked on |
 
-A missing mark is work left to do. A file with one missing cannot be approved.
+An item is not complete until all three steps are done, and a file with an incomplete item cannot be approved.
 
 ## Where to go
 
 | You want to | Read |
 |---|---|
 | See it work | [Five-minute tour](tour.md) |
-| Find a certain part | [What it covers](coverage.md) |
-| Understand the process | [How a file moves](product/workflow.md) |
+| Find a certain part | [Coverage](coverage.md) |
+| Understand the process | [Credentialing workflow](product/workflow.md) |
 | Apply as a doctor would | [Applying](product/applying.md) |
-| Know where AI stops | [What AI may do](product/ai.md) |
+| Know the limits on AI | [Use of AI](product/ai.md) |
 | See how it is built | [System overview](architecture/overview.md) |
-| Question the choices | [Decisions](decisions.md) |
+| Understand the design choices | [Decisions](decisions.md) |
 | Check the regulations | [Credentialing rules](reference/rules.md) |
-| See each rule proven | [Proof for each rule](reference/proof.md) |
-| See what follows from a decision | [Directory and claims](architecture/feed.md) |
-| Know what it would cost | [What it costs to run](version-2/costs.md) |
+| See how each rule is tested | [Rule safeguards](reference/proof.md) |
+| See what happens after a decision | [Directory and claims](architecture/feed.md) |
+| Know what it would cost | [Running costs](version-2/costs.md) |
 | See what would go to production | [Version 2 design](version-2/design.md) |
 
 ## What is real
 
-- **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, mistakes included: recorded from Claude Haiku 5.5 for the sample files, live from two AIs under **Read a scan**, and live on a file of your own. The database guards on who may decide and what may change.
-- **Made up:** every person, clinic and document, apart from [two old papers](architecture/reading.md#the-pages) from public collections. The NPI numbers fail the official check digit, so they cannot belong to anyone.
-- **Simulated:** the claims system, and the answers from boards and federal lists. Each sits behind one function that a real connection would replace. The NPI registry is the exception: when an applicant enters a number that can belong to a real person, [the real one is asked](product/applying.md#the-npi-registry-is-real).
+- **Real:** the federal and Oklahoma rules, each with a citation. The AI's readings, including its mistakes. They were recorded from Claude Haiku 5.5 for the sample files. They are live from two AI models on the page for reading scans, and live on a file of your own. The database guards on who may decide and what may change.
+- **Fictional:** every person, clinic and document, apart from [two old documents](architecture/reading.md#the-pages) from public collections. The NPI numbers fail the official check digit, so they cannot belong to anyone.
+- **Simulated:** the claims system, and the results from boards and federal lists. Each one is behind a single function that a real connection would replace. The NPI registry is the exception. When an applicant enters a number that can belong to a real person, [the app checks the real registry](product/applying.md#npi-registry-lookup).
 
-> This is a prototype. Applicants can make an account and sign an application. Staff cannot sign in yet, and it must not hold real provider data.
+> This is a prototype. Applicants can create an account and sign an application. Staff cannot sign in yet, and the app must not hold real provider data.

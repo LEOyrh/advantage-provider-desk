@@ -10,7 +10,7 @@ const signature = Mrs_Saint_Delafield({ variable: "--font-hand", subsets: ["lati
 
 export const metadata: Metadata = {
   title: { default: "Advantage Provider Desk", template: "%s | Advantage Provider Desk" },
-  description: "A prototype for provider credentialing. AI reads, sources confirm, people decide.",
+  description: "A prototype for provider credentialing and verification.",
   robots: { index: false, follow: false },
 };
 

@@ -87,7 +87,7 @@ describe("a check by hand", () => {
     const first = state.lines.find((l) => l.id === LICENSE)!;
     const told = JSON.stringify([first.findings, waysOut(file, first, name), putRight(file, first, name), storyOf(first, await loadAudit(db, ws, "tillery")), await loadAudit(db, ws, "tillery"), await heard("second_look")]);
     for (const secret of ["probation", "2020", "WRONG-1", "Stranger", "Perkins"]) expect(told).not.toContain(secret);
-    expect(await heard("second_look")).toEqual([["nora", "Owen Tillery: Ike Sandoval checked something by hand. Someone else has to do the same check."]]);
+    expect(await heard("second_look")).toEqual([["nora", "Owen Tillery: Ike Sandoval verified an item manually. A second person has to repeat the check."]]);
 
     ok(await byHand("nora"));
     const after = await load("tillery");
@@ -98,7 +98,7 @@ describe("a check by hand", () => {
     ok(await byHand("ike"));
     ok(await byHand("nora", { expires: "2027-06-03" }));
     const both = await line("tillery", LICENSE);
-    expect([both.state, both.findings.map((f) => f.kind), both.findings[0].detail]).toEqual(["confirm", ["hands_differ"], "They do not agree on the end date. One of the two has to look again."]);
+    expect([both.state, both.findings.map((f) => f.kind), both.findings[0].detail]).toEqual(["confirm", ["hands_differ"], "They have different values for the end date. One of the two people has to check again."]);
     ok(await byHand("nora"));
     expect((await line("tillery", LICENSE)).state).toBe("review");
   });
@@ -148,7 +148,7 @@ describe("a check by hand", () => {
     const still = state.lines.find((l) => l.id === LICENSE)!;
     expect(still).toMatchObject({ state: "settle", check: { answer: { status: "Suspended" } }, findings: [{ kind: "not_in_effect" }] });
     expect(state.route).toBe("committee");
-    expect(waysOut(file, still, name).find((s) => s.way === "ask_source")!.note).toBe("It did not answer on Dec 28, 2026. What it said on Dec 28, 2026 still counts.");
+    expect(waysOut(file, still, name).find((s) => s.way === "ask_source")!.note).toBe("It did not respond on Dec 28, 2026. The result from Dec 28, 2026 is still valid.");
     no(await byHand("ike"), /not waiting for a source/);
   });
 
@@ -420,7 +420,7 @@ describe("the ways out of a line that failed", () => {
     const { file, state } = await load("tillery");
     const passed = state.lines.find((l) => l.id === LICENSE)!;
     expect(passed.state).toBe("done");
-    expect(putRight(file, passed, name)).toEqual(["The Oklahoma Board of Osteopathic Examiners was asked twice and did not answer.", "Ike Sandoval and Nora Pell each checked by hand and wrote down the same."]);
+    expect(putRight(file, passed, name)).toEqual(["The Oklahoma Board of Osteopathic Examiners was checked twice and did not respond.", "Ike Sandoval and Nora Pell each verified it manually and recorded the same result."]);
     expect(storyOf(passed, await loadAudit(db, ws, "tillery")).map((b) => [b.who, b.says.split(".")[0], b.went])).toEqual([
       ["system", "The Oklahoma Board of Osteopathic Examiners did not answer", "wrong"],
       ["ike", "The Oklahoma Board of Osteopathic Examiners did not answer", "wrong"],

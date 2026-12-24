@@ -56,17 +56,17 @@ describe("reading a box", () => {
 
 describe("what is wrong with it", () => {
   it("says it about the box it is in", () => {
-    expect(wrong("work", { ...JOB, place: "", toYear: "2018" })).toEqual(["place: Write where you worked.", "to: It ends before it starts."]);
-    expect(wrong("work", { add: "job" })).toEqual(["place: Write where you worked.", "from: Choose the month and write the year it started.", "to: Choose the month and write the year it ended, or say you still work there."]);
-    expect(wrong("work", { ...JOB, toYear: "2027" })).toEqual(["to: It cannot end in the future. If you still work there, say so below."]);
-    expect(wrong("work", { ...JOB, fromYear: "2027", still: "on" })).toEqual(["from: It cannot start in the future."]);
+    expect(wrong("work", { ...JOB, place: "", toYear: "2018" })).toEqual(["place: Enter where you worked.", "to: The end date is before the start date."]);
+    expect(wrong("work", { add: "job" })).toEqual(["place: Enter where you worked.", "from: Choose the month and enter the year it started.", "to: Choose the month and enter the year it ended, or check that you still work there."]);
+    expect(wrong("work", { ...JOB, toYear: "2027" })).toEqual(["to: The end date cannot be in the future. If you still work there, check the box below."]);
+    expect(wrong("work", { ...JOB, fromYear: "2027", still: "on" })).toEqual(["from: The start date cannot be in the future."]);
     expect(wrong("work", JOB)).toEqual([]);
-    expect(wrong("sites", { siteName: "Main hospital" })).toEqual(["siteCity: Write the city."]);
-    expect(wrong("owners", { ownerName: "Delia Farrow", ownerShare: "sixty" })).toEqual(["ownerShare: Write the share as a number, such as 35."]);
+    expect(wrong("sites", { siteName: "Main hospital" })).toEqual(["siteCity: Enter the city."]);
+    expect(wrong("owners", { ownerName: "Delia Farrow", ownerShare: "sixty" })).toEqual(["ownerShare: Enter the share as a number, such as 35."]);
   });
   it("says it about the list when nothing is on it", () => {
-    expect(wrong("sites", {})).toEqual(["sites: Add at least one place where members are seen."]);
-    expect(wrong("owners", {})).toEqual(["owners: Add everyone who owns 5% or more, or tick that nobody does."]);
+    expect(wrong("sites", {})).toEqual(["sites: Add at least one location where members are seen."]);
+    expect(wrong("owners", {})).toEqual(["owners: Add everyone who owns 5% or more, or check the box that says nobody does."]);
     expect(wrong("owners", { noOwners: "yes" })).toEqual([]);
   });
   it("asks about a gap in the jobs that are there", () => {
@@ -81,8 +81,8 @@ describe("what is wrong with it", () => {
   });
   it("tells a day that does not exist from a date that is not finished", () => {
     const you = { name: "Dana Whitfield", profession: "MD", specialty: "Surgery" };
-    expect(wrong("you", { ...you, birthDateMonth: "02", birthDateDay: "30", birthDateYear: "1984" })).toEqual(["birthDate: That month does not have such a day."]);
-    expect(wrong("you", { ...you, birthDateMonth: "02", birthDateYear: "1984" })).toEqual(["birthDate: Enter your date of birth, with all four digits of the year."]);
+    expect(wrong("you", { ...you, birthDateMonth: "02", birthDateDay: "30", birthDateYear: "1984" })).toEqual(["birthDate: That date does not exist. Check the day and month."]);
+    expect(wrong("you", { ...you, birthDateMonth: "02", birthDateYear: "1984" })).toEqual(["birthDate: Enter your date of birth with a four-digit year."]);
   });
 });
 

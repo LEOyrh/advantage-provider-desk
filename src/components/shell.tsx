@@ -13,10 +13,10 @@ import { MarkAsRead, NoticeList } from "./notices";
 const PAGES = [
   ["/overview", "Overview"],
   ["/queue", "Work queue"],
-  ["/problems", "Problems"],
+  ["/problems", "Issues"],
   ["/scans", "Read a scan"],
   ["/network", "Network"],
-  ["/monitoring", "Monthly check"],
+  ["/monitoring", "Monthly monitoring"],
   ["/feed", "Directory and claims"],
   ["/rules", "Rules"],
   ["/log", "Log"],
@@ -58,7 +58,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
               <Count of={unread[person.id]} />
             </summary>
             <section aria-label="Notices" className="sheet absolute right-5 top-full z-20 mt-1 w-[26rem] max-w-[calc(100vw-2.5rem)] shadow-lg">
-              {latest.length > 0 ? <NoticeList notices={latest} action={openNotice} /> : <p className="p-4 text-soft">Nothing yet. When a file needs you, you hear it here.</p>}
+              {latest.length > 0 ? <NoticeList notices={latest} action={openNotice} /> : <p className="p-4 text-soft">There are no notices yet. You will be notified here when a file needs you.</p>}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-4 py-3">
                 <Link href="/notices">See all notices</Link>
                 <MarkAsRead notices={latest} action={readNotices} look="text-pen underline underline-offset-[0.18em]" />
@@ -67,7 +67,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
           </details>
           <details key={person.id} name="bar" className="relative">
             <summary className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
-              Acting as <strong>{person.name}</strong>
+              Viewing as <strong>{person.name}</strong>
               <span aria-hidden className="ml-2 inline-block h-1.5 w-1.5 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-ink" />
             </summary>
             <div className="sheet absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2.5rem)] p-2 shadow-lg">
@@ -90,7 +90,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
                 ))}
               </form>
               <form action={owned ? openDemo : startOver} className="mt-2 border-t border-line pt-2">
-                <button className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Start over with fresh files"}</button>
+                <button className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Reset the demo"}</button>
               </form>
               {owned && (
                 <Link href="/apply" className="block rounded px-3 py-2 text-ink no-underline hover:bg-ground">

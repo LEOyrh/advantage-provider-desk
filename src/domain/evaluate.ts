@@ -142,7 +142,7 @@ export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {})
     });
   // Confirmed on another file. It counts at every place where they work, whatever anybody settles on this file.
   const alreadyHere = new Set(lines.filter((line) => line.state === "barred").map((line) => line.target));
-  barred.push(...staffOf(file).filter((s) => s.excluded && !hasLeft(s, today) && !alreadyHere.has(s.id)).map((s) => `${s.name} is on the ${SOURCE_NAMES.oig_exclusions}, confirmed on another file.`));
+  barred.push(...staffOf(file).filter((s) => s.excluded && !hasLeft(s, today) && !alreadyHere.has(s.id)).map((s) => `${s.name} is on the ${SOURCE_NAMES.oig_exclusions}. This was confirmed on another file.`));
   // Who has sold has no line. A provider without one was not asked about yet, and neither was an owner this file does not name.
   const elsewhere = confirmedElsewhere(file).flatMap((one) => {
     const line = lines.find((l) => l.id === one.line);
@@ -150,13 +150,13 @@ export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {})
     if (!line && owner && sawSale(file, owner)) return [];
     return [{ ...one, here: line, source: SOURCE_NAMES[listOf(one, file)], name: line?.targetName ?? (owner ? "An owner" : file.record.subject.name) }];
   });
-  barred.push(...elsewhere.filter(({ on, here }) => here?.state !== "barred" && !isOver(on, here)).map((one) => `${one.name} is on the ${one.source}, confirmed on ${whichFile(one)} on ${longDate(one.on)}.`));
+  barred.push(...elsewhere.filter(({ on, here }) => here?.state !== "barred" && !isOver(on, here)).map((one) => `${one.name} is on the ${one.source}. This was confirmed on ${whichFile(one)} on ${longDate(one.on)}.`));
 
   const routeReasons = [
-    ...(file.record.subject.kind === "organization" ? ["Facilities always go to the committee."] : []),
+    ...(file.record.subject.kind === "organization" ? ["The committee decides on every facility."] : []),
     // If a source was only down last month and is clean today, there is nothing for a committee to weigh.
-    ...(file.record.reason === "monitoring" && findings.length > 0 ? ["A new finding on an approved provider goes to the committee."] : []),
-    ...elsewhere.map((one) => `Confirmed on the ${one.source} on ${whichFile(one)}, on ${longDate(one.on)}.`),
+    ...(file.record.reason === "monitoring" && findings.length > 0 ? ["The committee decides on new findings about approved providers."] : []),
+    ...elsewhere.map((one) => `A match on the ${one.source} was confirmed on ${whichFile(one)} on ${longDate(one.on)}.`),
     ...findings
       .filter((f) => NEEDS_COMMITTEE[f.kind] || f.resolution?.outcome === "for_committee" || f.resolution?.outcome === "same_person")
       .map((f) => `${f.title}.`),
@@ -244,7 +244,7 @@ export function namedAtWork(subject: Subject | undefined, file: CaseFile | null 
     .filter(({ what }) => isSettledHere(what) || ![`staff_exclusion:${subject.npi}`, "exclusion"].some((line) => ruledOut.has(nameId(line, what))))
     .reverse();
 }
-const whichFile = ({ place }: Elsewhere) => (place === null ? "an earlier file of theirs" : `the file of ${place}`);
+const whichFile = ({ place }: Elsewhere) => (place === null ? "an earlier file for the same provider" : `the file of ${place}`);
 const listOf = ({ line }: Elsewhere, file: CaseFile) => REQUIREMENTS.find((r) => r.id === line.split(":")[0])!.source!(file.record.subject, "OK");
 
 /** Only a look at the list from a later day says that this is over. It has nothing on them, or somebody has compared every name on it since and they are other people. */
@@ -408,7 +408,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   const add: Add = (kind, title, detail, about = detail, ownId) => problems.push({ kind, title, detail, about, ownId });
 
   if (needsDocument && documents.length === 0) {
-    add("missing", `${requirement.title} is missing`, `Nothing on file for this yet. ${requirement.asks}`);
+    add("missing", `${requirement.title} is missing`, `We do not have this yet. ${requirement.asks}`);
   } else {
     if (needsDocument) checkReadings(requirement, documents, readings, add);
     if (problems.length === 0) {
@@ -425,11 +425,11 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
   }
   const confirmed = confirmedHere(file, id, cleared ?? "");
   if (elsewhere && check?.answer && check.checkedOn <= elsewhere.on && !confirmed) {
-    add("out_of_date", `${requirement.title}: another file says more`, `Somebody confirmed on ${longDate(elsewhere.on)}, on ${whichFile(elsewhere)}, that they are on the list. This answer is from ${longDate(check.checkedOn)}. Only a clear one from a later day counts.`);
+    add("out_of_date", `${requirement.title}: confirmed on another file`, `A match on this list was confirmed on ${longDate(elsewhere.on)} on ${whichFile(elsewhere)}. This result is from ${longDate(check.checkedOn)}. A later check with no match is needed.`);
   }
 
   if (isOld && !confirmed) {
-    add("out_of_date", `${requirement.title}: this was settled since`, `They were confirmed on the list before, and since ${longDate(over)} that is over. This answer is from ${longDate(check!.checkedOn)}, so it says nothing new. Ask again.`);
+    add("out_of_date", `${requirement.title}: a new check is needed`, `An earlier match on this list ended on ${longDate(over)}. This result is from ${longDate(check!.checkedOn)}, which is before that date. Check the list again.`);
   }
 
   const toFinding = ({ about, ownId, ...p }: (typeof problems)[number], i: number): Finding => {
@@ -725,9 +725,9 @@ function checkReadings(requirement: Requirement, documents: CaseDocument[], read
     const [field] = unread({ requirement, readings }, doc);
     if (!field) continue;
     const bad = readings.find((r) => r.documentId === doc.id && r.field === field && !usable(r));
-    if (!bad) add("unreadable", `${requirement.title}: could not read it`, `The ${label(field)} was not found in "${doc.title}". A person needs to read it.`);
-    else if (!bad.grounded) add("unreadable", `${requirement.title}: reading not trusted`, `The words quoted from "${doc.title}" do not show the ${label(field)}. A person needs to read it.`);
-    else add("unreadable", `${requirement.title}: reading cannot be used`, `The ${label(field)} was read as "${bad.value}" from the words "${bad.quote}". The rules cannot use that. A person needs to read it.`);
+    if (!bad) add("unreadable", `${requirement.title}: could not be read`, `The ${label(field)} was not found in "${doc.title}". A person needs to read it.`);
+    else if (!bad.grounded) add("unreadable", `${requirement.title}: AI reading not confirmed`, `The text the AI quoted from "${doc.title}" does not contain the ${label(field)}. A person needs to read it.`);
+    else add("unreadable", `${requirement.title}: value is not valid`, `The ${label(field)} was read as "${bad.value}" from the text "${bad.quote}", which is not a valid value. A person needs to read it.`);
     return;
   }
 }
@@ -748,60 +748,60 @@ function checkDocument({ file, requirement, documents, value, readings, location
       const { subject } = file.record;
       const signed = value("attestation_date")!;
       if (signed > today) {
-        add("missing", `${requirement.title}: the signature date is in the future`, `It is dated ${longDate(signed)}. Ask for one signed and dated correctly.`);
+        add("missing", `${requirement.title}: the signature date is in the future`, `It is dated ${longDate(signed)}. Request a new copy with the correct date.`);
       } else if (daysBetween(signed, today) > requirement.maxAgeDays!) {
         add("out_of_date", `${requirement.title} needs a new signature`, `Signed ${longDate(signed)}, more than ${requirement.maxAgeDays} days ago.`);
       }
       checkName(value(subject.kind === "practitioner" ? "full_name" : "legal_name")!, subject, "application", add);
       for (const [field, what] of Object.entries({ ...DECLARED, ...DECLARED_BY_ORGANIZATION })) {
         const said = readings.find((r) => r.field === field && r.value.toLowerCase() === "yes");
-        if (said) add("declared", `The applicant reports ${what}`, `The application says: "${said.quote}" What they wrote about it is on the form.`);
+        if (said) add("declared", `The applicant reports ${what}`, `The application says: "${said.quote}" The applicant's explanation is on the form.`);
       }
       // Most forms have nothing here, so it is not one of the values that have to be read.
-      for (const { value: changes } of alsoSaid(file, documents, "changes")) add("changed", "Something has changed", `They wrote: "${changes}" Say what was done about it.`, changes);
+      for (const { value: changes } of alsoSaid(file, documents, "changes")) add("changed", "The provider reported a change", `The provider wrote: "${changes}" Record how this was handled.`, changes);
       for (const { value: question } of alsoSaid(file, documents, "taken_back")) {
         // With the yes it would be for the committee, so nobody can settle it alone because it is a no today.
-        add("taken_back", "An answer was yes before", `On a form they signed before this one the answer was yes, and now it is no: "${question}" The committee reads both.`, question);
+        add("taken_back", "An answer changed from yes to no", `The answer was yes on an earlier signed form and is no on this one: "${question}" The committee reviews both.`, question);
       }
       if (subject.kind === "organization") {
         const former = formerOwners(file);
         for (const name of former) {
           const { id } = everyOwner(file).find((o) => same(o.name, name))!;
-          add("owner_gone", `${name} is not an owner any more`, `The form says that ${name} does not own 5% or more any more. Look at proof of it, such as the signed sale. Until then they are checked like every other owner.`, saleOf(file, id), saleOf(file, id));
+          add("owner_gone", `${name} is no longer an owner`, `The form says that ${name} no longer owns 5% or more. Review proof of the sale, such as the signed agreement. Until then we keep checking them as an owner.`, saleOf(file, id), saleOf(file, id));
         }
         const named = readings.filter((r) => r.field === "owner");
         const listed = listedOwners(file);
         const differences = [
-          ...(listed.length > 0 && listed.length < named.length ? ["The form names owners, and also says that nobody owns 5% or more."] : []),
-          ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => `${o.name} is on the form with ${o.share}%, and not in the profile.`),
+          ...(listed.length > 0 && listed.length < named.length ? ["The form lists owners but also says that nobody owns 5% or more."] : []),
+          ...listed.filter((o) => !subject.owners.some((known) => same(known.name, o.name))).map((o) => `${o.name} is on the form with ${o.share}% but is not in the profile.`),
           ...subject.owners.flatMap((known) => {
             const form = listed.find((o) => same(o.name, known.name));
             if (former.some((name) => same(name, known.name))) return [];
-            if (!form) return [`${known.name} is in the profile and not on the form.`];
+            if (!form) return [`${known.name} is in the profile but is not on the form.`];
             return form.share === known.share ? [] : [`${known.name} has ${form.share}% on the form and ${known.share}% in the profile.`];
           }),
         ];
-        if (differences.length > 0) add("mismatch", "Owners differ", `${differences.join(" ")} Everyone on either list is checked against the exclusion list.`);
+        if (differences.length > 0) add("mismatch", "Owners differ", `${differences.join(" ")} We check everyone on both lists against the exclusion list.`);
       }
       return;
     }
     case "work_history": {
       const gaps = findGaps(readings.filter((r) => r.field === "job").map((r) => r.value), file.record.receivedOn);
-      if (gaps === "unreadable") add("unreadable", "Work history: dates unclear", "One of the jobs has no clear start or end month. A person needs to read it.");
-      else for (const gap of gaps) add("gap", "Gap in work history", `Nothing listed from ${monthName(gap.from)} to ${monthName(gap.to)}, ${gap.months} months.`);
+      if (gaps === "unreadable") add("unreadable", "Work history: missing dates", "One of the jobs has no clear start or end month. A person needs to read it.");
+      else for (const gap of gaps) add("gap", "Gap in work history", `No job is listed from ${monthName(gap.from)} to ${monthName(gap.to)}, which is ${gap.months} months.`);
       return;
     }
     case "cover": {
       if (documents[0]?.kind === "federal_tort_letter") {
         const employer = value("covered_employer")!;
         if (location && !same(employer, location.name)) {
-          add("mismatch", "The letter is from another employer", `It covers work at ${employer}. This line is about ${location.name}.`);
+          add("mismatch", "The letter is from another employer", `It covers work at ${employer}. This item is for ${location.name}.`);
         }
-        add("tort_cover", "Federal tort cover instead of a policy", `${location?.name ?? "This employer"} relies on the Federal Tort Claims Act. It covers employees for work inside the program's federal contract. The plan has to accept it in place of a policy.`);
+        add("tort_cover", "Federal tort coverage instead of a policy", `${location?.name ?? "This employer"} relies on the Federal Tort Claims Act, which covers employees for work under the program's federal contract. The plan has to accept it in place of a policy.`);
         return;
       }
       const expires = value("policy_expires")!;
-      if (expires < today) add("expired", `${requirement.title} has ended`, `The document shows it ended ${longDate(expires)}.`);
+      if (expires < today) add("expired", `${requirement.title} has ended`, `The document shows an end date of ${longDate(expires)}.`);
       if (money(value("per_claim")!) < PLAN.minimumCover.perClaim || money(value("aggregate")!) < PLAN.minimumCover.aggregate) {
         add("low_cover", `${requirement.title} is below the plan's minimum`, `The document shows ${value("per_claim")} per claim and ${value("aggregate")} a year.`);
       }
@@ -814,7 +814,7 @@ function checkDocument({ file, requirement, documents, value, readings, location
       if (location.tribalProgram && location.employed) {
         add("license_exemption", `Licensed in ${stateName(state)}, working in ${stateName(location.state)}`, `${location.name} is run by a tribal health program and employs this practitioner. Federal law lets such a program employ someone licensed in any state, for work under its federal contract. Confirm both facts.`);
       } else {
-        add("missing", `No ${stateName(location.state)} license for ${location.name}`, `The license on file is from ${stateName(state)}. ${location.name} is not a tribal health program, so the exemption does not reach it.`);
+        add("missing", `No ${stateName(location.state)} license for ${location.name}`, `The license on file is from ${stateName(state)}. ${location.name} is not a tribal health program, so the exemption does not apply.`);
       }
       return;
     }
@@ -843,60 +843,60 @@ interface AnswerContext {
 /** Goes through the whole answer and raises everything, so that settling one problem can never hide another. */
 function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, heard, repeat, inDoubt, value, documents, targetName, today }: AnswerContext, add: Add) {
   const source = SOURCE_NAMES[check.source];
-  const next = requirement.shape === "credential" ? "Ask again, or check by hand and record how." : "Ask again.";
+  const next = requirement.shape === "credential" ? "Check again, or verify it manually and record the method." : "Check again.";
   if (check.outcome === "down" || !check.answer) {
-    add("source_down", `${source} did not answer`, `Asked on ${longDate(check.checkedOn)}. No answer is not a pass. ${next}`);
+    add("source_down", `${source} did not respond`, `We checked on ${longDate(check.checkedOn)}. This item stays open until the source responds. ${next}`);
     return;
   }
   const age = daysBetween(check.checkedOn, today);
   if (maxAgeDays !== null && age > maxAgeDays) {
-    add("out_of_date", `${requirement.title}: check is too old`, `Checked ${longDate(check.checkedOn)}, ${age} days ago. The limit is ${maxAgeDays}.`);
+    add("out_of_date", `${requirement.title}: check has expired`, `The last check was on ${longDate(check.checkedOn)}, ${age} days ago. The limit is ${maxAgeDays} days.`);
     return;
   }
 
   const { answer } = check;
   const { subject } = file.record;
   const { names, actions } = heard!;
-  const gone = (lastOn: string | null) => (lastOn ? ` The answer from ${longDate(lastOn)} had this, and the one from ${longDate(check.checkedOn)} does not.` : "");
+  const gone = (lastOn: string | null) => (lastOn ? ` The result from ${longDate(lastOn)} included this and the result from ${longDate(check.checkedOn)} does not.` : "");
   // What only a person can answer comes first. It is open whatever is missing in the newest answer.
   if (requirement.shape === "list") {
     for (const { what: match, lastOn, place } of names) {
-      const heardAt = place ? ` It said so on ${longDate(lastOn!)}, when it was asked for ${place}.` : gone(lastOn);
-      add("possible_match", `Possible match on the ${source}`, `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${heardAt} A name is not proof. Someone has to compare the Social Security number.`.replace(/\s+/g, " "), match);
+      const heardAt = place ? ` This came up on ${longDate(lastOn!)} during a check for ${place}.` : gone(lastOn);
+      add("possible_match", `Possible match on the ${source}`, `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${heardAt} A matching name does not confirm identity, so a person has to compare the Social Security number.`.replace(/\s+/g, " "), match);
     }
   }
   if (requirement.shape === "discipline") {
-    for (const { what: action, lastOn } of actions) add("board_action", "A board has acted on a license", `${longDate(action.on)}: ${action.text}${gone(lastOn)}`, action);
+    for (const { what: action, lastOn } of actions) add("board_action", "Board action against a license", `${longDate(action.on)}: ${action.text}${gone(lastOn)}`, action);
   }
   if (requirement.shape === "claims" && actions.length > 0) {
     const reports = actions.length;
     // The content stays inside the result, where every opening is logged. A finding is copied into the log, so it only says there is something.
-    add("claims_history", reports === 1 ? "Report in the Data Bank" : `${reports} reports in the Data Bank`, `Open the result to read what it says.${actions.some((one) => one.lastOn) ? " The last answer does not have all of it any more." : ""}`, actions.map((one) => fingerprintOf(one.what)).sort());
+    add("claims_history", reports === 1 ? "Report in the Data Bank" : `${reports} reports in the Data Bank`, `Open the result to read the details.${actions.some((one) => one.lastOn) ? " Some of it is missing from the latest result." : ""}`, actions.map((one) => fingerprintOf(one.what)).sort());
   }
 
   if (inDoubt) {
     // Nothing about the answer is said here. The second person has to look without knowing what the first one saw.
-    if (!repeat) return add("second_look", `${requirement.title}: a second person has to check`, `One person checked this by hand on ${longDate(check.checkedOn)}. It counts once someone else has done the same and wrote down the same.`);
+    if (!repeat) return add("second_look", `${requirement.title}: second manual check needed`, `One person verified this manually on ${longDate(check.checkedOn)}. It counts after a second person records the same result.`);
     const differ = differAbout(answer, repeat.answer!);
-    if (differ.length > 0) return add("hands_differ", `${requirement.title}: the two checks by hand differ`, `They do not agree on the ${differ.join(" or the ")}. One of the two has to look again.`);
+    if (differ.length > 0) return add("hands_differ", `${requirement.title}: the two manual checks differ`, `They have different values for the ${differ.join(" or the ")}. One of the two people has to check again.`);
   }
   // While it is not in effect, that is all there is to say. An answer without a status says nothing about that.
   for (const earlier of answer.status && stopsWork(answer.status) ? [] : before) {
     const status = earlier.answer!.status!;
     if (plain(status) === plain(answer.status ?? "")) continue;
-    const then = `${earlier.method === "by_hand" ? "Two people checked by hand and saw" : `The ${source} said`} "${status}" on ${longDate(earlier.checkedOn)}.`;
+    const then = `${earlier.method === "by_hand" ? "Two manual checks recorded" : `The ${source} showed`} "${status}" on ${longDate(earlier.checkedOn)}.`;
     const on = longDate(check.checkedOn);
-    const now = !answer.status ? `The answer from ${on} does not say.` : check.method === "by_hand" ? `The checks by hand from ${on} say "${answer.status}".` : `On ${on} it says "${answer.status}"${ACTIVE.test(answer.status) ? " again" : ""}.`;
+    const now = !answer.status ? `The result from ${on} does not show a status.` : check.method === "by_hand" ? `The manual checks from ${on} show "${answer.status}".` : `On ${on} it shows "${answer.status}"${ACTIVE.test(answer.status) ? " again" : ""}.`;
     add("board_action", `${requirement.title}: ${status.toLowerCase()} before`, `${then} ${now}`, [status, earlier.checkedOn]);
   }
   const notActive = (kind: FindingKind) => add(kind, `${requirement.title}: ${answer.status!.toLowerCase()}`, answer.detail ?? `According to the ${source}.`, [answer.status, answer.detail]);
   // They do without it, so it can be over or gone. Only what was wrong with it still has to be weighed.
   if (!needed) return void (isWrong(check) && notActive("board_action"));
   const who = targetName && (requirement.per === "owner" || requirement.per === "staff") ? targetName : subject.name;
-  const unclear = (what: string) => add("unclear", `${source}: the answer is not complete`, `${what} ${next}`);
+  const unclear = (what: string) => add("unclear", `${source}: incomplete result`, `${what} ${next}`);
 
   if (typeof answer.found !== "boolean") {
-    unclear(`It does not say whether there is a record for ${who}.`);
+    unclear(`The result does not show whether there is a record for ${who}.`);
     return;
   }
   if (requirement.shape === "list") return;
@@ -906,7 +906,7 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
     return;
   }
   if (!answer.found) {
-    add("not_found", `${source} has no record`, `Nothing found for ${who}.${answer.detail ? ` ${answer.detail}` : ""} Check the name and number first. ${next}`);
+    add("not_found", `${source} has no record`, `No record was found for ${who}.${answer.detail ? ` ${answer.detail}` : ""} Confirm the name and number first. ${next}`);
     return;
   }
 
@@ -915,27 +915,27 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
   if (isWrong(check)) {
     notActive(inEffect && stopsWork(answer.status!) ? "not_in_effect" : "board_action");
   } else if (!answer.status && (requirement.shape === "credential" || requirement.shape === "identity")) {
-    unclear("There is a record, but it does not say whether it is in effect.");
+    unclear("There is a record, but it does not show a status.");
   }
   if (answer.expires && !isDate(answer.expires)) {
-    unclear(`It gives the end date as "${answer.expires}", which is not a date the rules can use.`);
+    unclear(`The end date is "${answer.expires}", which is not a valid date.`);
   } else if (answer.expires && answer.expires < today) {
-    add(inEffect ? "not_in_effect" : "expired", `${requirement.title} has expired`, `The ${source} shows it ended ${longDate(answer.expires)}. If it was renewed, ask again.`);
+    add(inEffect ? "not_in_effect" : "expired", `${requirement.title} has expired`, `The ${source} shows an end date of ${longDate(answer.expires)}. If it was renewed, check again.`);
   }
   const copyEnds = value(requirement.fields.find((f) => f.endsWith("_expires")) ?? "");
-  if (!answer.expires && copyEnds && copyEnds < today) unclear(`It gives no end date, and the copy on file ended ${longDate(copyEnds)}.`);
+  if (!answer.expires && copyEnds && copyEnds < today) unclear(`The result has no end date, and the copy on file ended ${longDate(copyEnds)}.`);
 
   if (requirement.shape === "discipline") {
-    if (!answer.actions) unclear("It does not say whether any board has acted.");
+    if (!answer.actions) unclear("The result does not show whether any board has taken action.");
     if (file.record.reason !== "monitoring") compareDisclosure(file, actions.length > 0, source, add);
   }
-  if (requirement.shape === "claims" && !answer.actions) unclear("It does not say whether there are any reports.");
+  if (requirement.shape === "claims" && !answer.actions) unclear("The result does not show whether there are any reports.");
   // Nothing in the plan's own record is right or wrong by rule. A person reads it, so there has to be something to read.
-  if (requirement.shape === "performance" && !answer.detail) unclear("It holds nothing to read.");
+  if (requirement.shape === "performance" && !answer.detail) unclear("The record is empty.");
 
   const given = documents.length > 0 ? value(requirement.fields.find((f) => /number|npi|ccn/.test(f)) ?? "") : null;
-  if (given && !answer.number) unclear("It gives no number, so nothing ties this record to the one in the document.");
-  else if (given && !same(given, answer.number!)) add("mismatch", `${requirement.title}: numbers differ`, `The document says ${given}. The ${source} says ${answer.number}.`);
+  if (given && !answer.number) unclear("The result has no number, so it cannot be matched to the document.");
+  else if (given && !same(given, answer.number!)) add("mismatch", `${requirement.title}: numbers differ`, `The document shows ${given}. The ${source} shows ${answer.number}.`);
   checkWhose(answer, { requirement, subject, source, unclear, add });
 }
 
@@ -943,16 +943,16 @@ type Subject = CaseFile["record"]["subject"];
 
 function checkAccreditation(answer: SourceAnswer, { source, value, today, unclear, add }: { source: string; value: Value; today: string; unclear: (what: string) => void; add: Add }) {
   if (answer.found && /^(active|accredited)$/i.test(answer.status ?? "")) {
-    if (!answer.expires || !isDate(answer.expires)) return unclear("It gives no end date the rules can use.");
+    if (!answer.expires || !isDate(answer.expires)) return unclear("The result has no valid end date.");
     if (answer.expires >= today) return;
   }
   const title = !answer.status || /^(active|accredited|lapsed|expired)$/i.test(answer.status) ? "Accreditation has lapsed" : `Accreditation: ${answer.status.toLowerCase()}`;
   const says = answer.detail ?? (answer.found ? "It is not current." : `The ${source} has no record.`);
   const surveyed = value("survey_date");
   if (surveyed && surveyed <= today && addMonths(surveyed, PLAN.surveyAcceptedForMonths) >= today) {
-    add("accreditation_lapsed", title, `${says} A government survey finished ${longDate(surveyed)}, inside the ${PLAN.surveyAcceptedForMonths}-month limit. It says: "${value("survey_result")}."`);
+    add("accreditation_lapsed", title, `${says} A government survey was completed on ${longDate(surveyed)}, which is within the ${PLAN.surveyAcceptedForMonths}-month limit. The result was: "${value("survey_result")}."`);
   } else {
-    add("missing", `${title}, and there is no recent survey`, `${says} Ask for a government survey report from the last ${PLAN.surveyAcceptedForMonths} months.`);
+    add("missing", `${title}, and there is no recent survey`, `${says} Request a government survey report from the last ${PLAN.surveyAcceptedForMonths} months.`);
   }
 }
 
@@ -962,23 +962,23 @@ function compareDisclosure(file: CaseFile, shown: boolean, source: string, add: 
   if (file.record.reason === "recredentialing" && !file.documents.some((doc) => doc.kind === "application")) return;
   const told = last(onForm(file, "discipline_disclosed"));
   const saidYes = told?.value.toLowerCase() === "yes";
-  if (shown && !saidYes) add("not_disclosed", "The application says there was no discipline", `The application says: "${told?.quote ?? "nothing"}" The ${source} shows otherwise.`);
-  if (!shown && saidYes) add("disclosed", "The applicant reports discipline that no board shows", `The application says: "${told.quote}" The ${source} has nothing. Ask what happened, and where.`);
+  if (shown && !saidYes) add("not_disclosed", "Undisclosed discipline", `The application says: "${told?.quote ?? "nothing"}" The ${source} shows a record of discipline.`);
+  if (!shown && saidYes) add("disclosed", "Reported discipline not found", `The application says: "${told.quote}" The ${source} has no record of it. Ask the applicant what happened and where.`);
 }
 
 /** Is this record about the person or facility on this file? */
 function checkWhose(answer: SourceAnswer, { requirement, subject, source, unclear, add }: { requirement: Requirement; subject: Subject; source: string; unclear: (what: string) => void; add: Add }) {
-  if (!answer.name) unclear("It does not say whose record it is.");
+  if (!answer.name) unclear("The result does not show whose record it is.");
   else if (requirement.restricted) {
     // The name is part of a restricted result, so it stays there too.
-    if (!knownAs(answer.name, subject)) add("mismatch", "Names differ", `The ${source} has another name. Open the result to compare it with ${subject.name}.`, answer.name);
+    if (!knownAs(answer.name, subject)) add("mismatch", "Names differ", `The ${source} shows a different name. Open the result to compare it with ${subject.name}.`, answer.name);
   } else checkName(answer.name, subject, source, add);
 }
 
 const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => person(known) === person(name) && person(name) !== "");
 
 function checkName(name: string, subject: Subject, source: string, add: Add) {
-  if (!knownAs(name, subject)) add("mismatch", "Names differ", `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.`);
+  if (!knownAs(name, subject)) add("mismatch", "Names differ", `The ${source} shows ${name}. This file is for ${subject.name}. Confirm that they are the same.`);
 }
 
 function goodUntil(requirement: Requirement, check: SourceCheck | null, signedOn: string | null, today: string): string | null {
@@ -999,17 +999,17 @@ function clockFor(file: CaseFile, lines: Line[], today: string): Clock | null {
   if (file.record.reason === "monitoring") return null;
   const { receivedOn, dueOn: endsOn } = file.record;
   const clock = (label: string, dueOn: string): Clock => ({ label, dueOn, daysLeft: daysBetween(today, dueOn) });
-  const whole = endsOn ? clock("Finish the review", endsOn) : clock("Finish the whole file", addDays(receivedOn, CLOCK.whole));
+  const whole = endsOn ? clock("Complete recredentialing", endsOn) : clock("Complete the file", addDays(receivedOn, CLOCK.whole));
 
-  if (!endsOn && lines.some((line) => line.state === "ask_applicant")) return clock("Tell the applicant what is missing", addDays(receivedOn, CLOCK.tellApplicant));
+  if (!endsOn && lines.some((line) => line.state === "ask_applicant")) return clock("Notify the applicant of missing items", addDays(receivedOn, CLOCK.tellApplicant));
   if (lines.some((line) => line.state === "with_applicant" || line.state === "ask_applicant")) return whole;
 
   const completeOn = file.documents.map((d) => d.receivedOn).sort().at(-1) ?? receivedOn;
-  if (lines.some((line) => line.source && !line.check)) return sooner(clock("Start every source check", addDays(completeOn, CLOCK.startChecks)), whole);
+  if (lines.some((line) => line.source && !line.check)) return sooner(clock("Start all source checks", addDays(completeOn, CLOCK.startChecks)), whole);
 
   // The first answer on each line. Asking a source again must not buy anyone more time.
   const answeredOn = lines.flatMap((line) => line.tries.find((c) => c.outcome === "answered")?.checkedOn ?? []).sort().at(-1);
-  return sooner(clock("Decide", addDays(answeredOn ?? completeOn, CLOCK.decideClean)), whole);
+  return sooner(clock("Make a decision", addDays(answeredOn ?? completeOn, CLOCK.decideClean)), whole);
 }
 const sooner = (a: Clock, b: Clock) => (a.dueOn < b.dueOn ? a : b);
 

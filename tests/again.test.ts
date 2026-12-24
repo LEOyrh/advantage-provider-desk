@@ -304,7 +304,7 @@ describe("what they say anew", () => {
     if (!entered.ok) throw new Error(entered.error);
     const id = idOf(await applyAgain(await at.as(caseId), caseId, await at.input(caseId), entered));
     const found = evaluate(await at.load(id), TODAY).findings.filter((f) => f.kind === "taken_back");
-    expect(found).toMatchObject([{ title: "An answer was yes before", detail: expect.stringContaining("Has any licensing board"), settledBy: ["for_committee"] }]);
+    expect(found).toMatchObject([{ title: "An answer changed from yes to no", detail: expect.stringContaining("Has any licensing board"), settledBy: ["for_committee"] }]);
     // With the same yes there is nothing to ask about, and the committee reads it like the first time.
     const same = evaluate({ ...(await at.load(id)), readings: (await at.load(id)).readings.filter((r) => r.field !== "taken_back") }, TODAY);
     expect(same.findings.filter((f) => f.kind === "taken_back")).toEqual([]);
@@ -450,7 +450,7 @@ describe("what was wrong on the file before", () => {
   it("is told on the line and in the log", async () => {
     const { at, again, caseId } = await refused();
     const id = await again(caseId);
-    expect(storyOf(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "Something was wrong here, on an earlier file that ended with a no.", went: "wrong" }]);
+    expect(storyOf(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "There was an issue here on an earlier file that was declined.", went: "wrong" }]);
     expect((await at.log(id)).at(-1)).toMatchObject({ action: "received", summary: expect.stringMatching(/So do 2 answers that were a problem there\.$/) });
   });
 
@@ -572,7 +572,7 @@ describe("an owner who has sold", () => {
     const { at, again, caseId, boxOf, settle, owners } = await excluded();
     const id = idOf(await again(caseId, { ...SOLD, [await boxOf(caseId, "Victor Stroud")]: "0" }));
     ok(await cmd.runChecks(await at.as("ike"), id, null));
-    expect((await at.lines(id)).flatMap((line) => line.findings).filter((f) => f.kind === "owner_gone")).toMatchObject([{ title: "Victor Stroud is not an owner any more", settledBy: ["explained", "for_committee"] }]);
+    expect((await at.lines(id)).flatMap((line) => line.findings).filter((f) => f.kind === "owner_gone")).toMatchObject([{ title: "Victor Stroud is no longer an owner", settledBy: ["explained", "for_committee"] }]);
     // Somebody says the honest thing about the name first: it is them. That alone rules it out.
     ok(await settle(id, "possible_match", "same_person"));
     expect(evaluate(await at.load(id), TODAY).barred.join(" ")).toContain("Victor Stroud");
@@ -841,7 +841,7 @@ describe("the applicant's page", () => {
     const offered = await page(at, caseId, { again: { known, before, today: TODAY, signer: "Robin Ashby", shown: "x", password: null } });
     expect(offered).toContain("Apply again");
     expect(offered).toContain("your right to appeal stays as it is");
-    expect(offered).toContain("Your password, so nobody else can sign for you");
+    expect(offered).toContain("Your password, to confirm that you are signing");
     expect(offered).toContain("Read what you signed on Dec 28, 2026");
     const after = await page(at, caseId, { since: { endedOn: null, appliedAgainOn: "2026-12-28" } });
     expect(after).toContain("You applied again on Dec 28, 2026.");

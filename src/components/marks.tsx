@@ -24,7 +24,7 @@ export function MarkCells({ line, people }: { line: Line; people: Person[] }) {
 function readMark(line: Line, name: (id: string) => string) {
   const missing = line.findings.some((f) => f.kind === "missing");
   if (line.requirement.documents.length === 0 || (line.documents.length === 0 && !missing)) return <Mark kind="none" says="No document needed" />;
-  if (line.findings.some((f) => f.kind === "unreadable")) return <Mark kind="problem" text="?" says={line.readings.length > 0 ? "The AI's reading is not trusted" : "Nobody has read it yet"} />;
+  if (line.findings.some((f) => f.kind === "unreadable")) return <Mark kind="problem" text="?" says={line.readings.length > 0 ? "The AI reading could not be confirmed" : "Not read yet"} />;
   if (line.readings.length === 0) return <Mark kind="empty" says="Nothing to read yet" />;
   const byHand = line.readings.find((r) => r.readBy === "person");
   return byHand ? (
@@ -37,12 +37,12 @@ function readMark(line: Line, name: (id: string) => string) {
 function checkedMark(line: Line, name: (id: string) => string) {
   if (!line.source) return <Mark kind="none" says="The document itself is accepted as proof" />;
   const { check } = line;
-  if (!check) return <Mark kind="empty" says={`${SOURCE_NAMES[line.source]} not asked yet`} />;
+  if (!check) return <Mark kind="empty" says={`${SOURCE_NAMES[line.source]} not checked yet`} />;
   const source = SOURCE_NAMES[check.source];
-  if (check.outcome === "down") return <Mark kind="problem" text="No answer" says={`${source} did not answer on ${longDate(check.checkedOn)}`} />;
-  if (line.state === "confirm") return line.repeat ? <Mark kind="problem" text="Differ" says={`${source}: two people checked by hand and wrote down different things`} /> : <Mark kind="problem" text="1 of 2" says={`${source}: one person checked by hand, and a second has to do the same`} />;
-  if (line.findings.some((f) => ["out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return <Mark kind="problem" text={shortDate(check.checkedOn)} says={`${source}: this answer does not count`} />;
-  return <Mark kind="checked" text={shortDate(check.checkedOn)} says={`${source} answered on ${longDate(check.checkedOn)}${check.method === "by_hand" ? `, checked by ${[line.repeat?.checkedBy, check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : ""}`} />;
+  if (check.outcome === "down") return <Mark kind="problem" text="No answer" says={`${source} did not respond on ${longDate(check.checkedOn)}`} />;
+  if (line.state === "confirm") return line.repeat ? <Mark kind="problem" text="Differ" says={`${source}: two manual checks have different results`} /> : <Mark kind="problem" text="1 of 2" says={`${source}: one manual check done, second check needed`} />;
+  if (line.findings.some((f) => ["out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return <Mark kind="problem" text={shortDate(check.checkedOn)} says={`${source}: this result cannot be used`} />;
+  return <Mark kind="checked" text={shortDate(check.checkedOn)} says={`${source} verified on ${longDate(check.checkedOn)}${check.method === "by_hand" ? `, checked by ${[line.repeat?.checkedBy, check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : ""}`} />;
 }
 
 function reviewedMark(line: Line, name: (id: string) => string) {

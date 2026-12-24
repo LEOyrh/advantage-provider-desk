@@ -97,7 +97,7 @@ describe("without an account", () => {
     expect(html).toContain('href="/sign-up"');
     expect(html).toContain("This is a prototype, not a real plan.");
     expect(html).toContain("Look around without an account");
-    expect(html).toContain(`A clinician has ${PERSON_STEPS.length} of them, and an organization ${ORGANIZATION_STEPS.length}.`);
+    expect(html).toContain(`A clinician has ${PERSON_STEPS.length} sections and an organization has ${ORGANIZATION_STEPS.length}.`);
     expect(html).not.toContain("made-up doctor</button>");
   });
   it.each(["check/", "sign/"] as const)("asks to sign in before %s", async (path) => await expect(page(path)).rejects.toThrow("went to /sign-in?note=ended"));
@@ -171,7 +171,7 @@ describe("filling it in", () => {
     await expect(addJob({ place: "A clinic", fromMonth: "05", fromYear: "2019", still: "on", toMonth: "01", toYear: "2020" })).rejects.toThrow("went to /apply/work");
     await expect(addJob({ place: "Another", fromMonth: "01", fromYear: "2016", toMonth: "04", toYear: "2019" })).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toEqual([{ from: "2019-05", to: "present", place: "A clinic" }, { from: "2016-01", to: "2019-04", place: "Another" }]);
-    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", part: "to", text: "Choose the month and write the year it ended, or say you still work there." }] });
+    expect(await addJob({ place: "Third", fromMonth: "05", fromYear: "2019" })).toEqual({ problems: [{ field: "jobs", part: "to", text: "Choose the month and enter the year it ended, or check that you still work there." }] });
     await expect(actions.removeItem(form({ step: "work", item: "2016-01 to 2019-04 at Another" }))).rejects.toThrow("went to /apply/work");
     expect((await answers()).jobs).toHaveLength(1);
   });
@@ -283,7 +283,7 @@ describe("the questions on the screen", () => {
 
   it("shows nothing to sign while a question is open", async () => {
     await site.db.query("update credentialing.application_draft set answers = answers - 'drugs' where account_id = $1", [id]);
-    expect(await page("check/")).toContain("Something is still open: Illegal drugs.");
+    expect(await page("check/")).toContain("These answers are still missing: Illegal drugs.");
     expect(await page("check/")).not.toContain('href="/apply/sign"');
     await expect(page("sign/")).rejects.toThrow("went to /apply/check");
     expect(await page("")).toContain("10 of 11 parts for Robin Ashby are done.");
@@ -340,7 +340,7 @@ describe("signing and after", () => {
     it("gives a receipt and a copy to keep", async () => {
       const html = await page("sent/[id]/", { id: caseId });
       expect(html).toContain("Signed by Robin Ashby");
-      expect(html).toContain("It is still exactly what you signed");
+      expect(html).toContain("It has not changed since you signed");
       const answer = await copy();
       expect(answer.headers.get("content-disposition")).toMatch(/^attachment; filename="application-\d{4}-\d\d-\d\d\.txt"$/);
       expect(answer.headers.get("cache-control")).toBe("private, no-store");
@@ -377,7 +377,7 @@ describe("signing and after", () => {
       await expect(demo.startOver()).rejects.toThrow("went to /queue");
       expect(browser.cookies.get("desk_workspace")).toBe(workspaceId);
       expect(await loadSigned(site.db, id)).toHaveLength(1);
-      await expect(demo.openDemo()).rejects.toThrow("went to /queue");
+      await expect(demo.openDemo()).rejects.toThrow("went to /overview");
       expect(browser.cookies.get("desk_workspace")).not.toBe(workspaceId);
       expect(await findSession()).toMatchObject({ owned: false });
     });
@@ -387,7 +387,7 @@ describe("signing and after", () => {
       browser.cookies.set("desk_person", caseId);
       const switches = async () => (await site.db.query("select seq from credentialing.access_event where what = 'acted_as'")).length;
       const before = await switches();
-      await expect(demo.openDemo()).rejects.toThrow("went to /queue");
+      await expect(demo.openDemo()).rejects.toThrow("went to /overview");
       expect(await findSession()).toMatchObject({ owned: false, person: { id: "nora" } });
       expect(await switches()).toBe(before);
     });
@@ -397,10 +397,10 @@ describe("signing and after", () => {
       const frame = async () => renderToStaticMarkup(await Layout({ children: null, params: Promise.resolve({}) }));
       browser.cookies.set("desk_workspace", workspaceId);
       expect(await frame()).toContain("Back to your application");
-      expect(await frame()).not.toContain("Start over with fresh files");
+      expect(await frame()).not.toContain("Reset the demo");
       expect(await frame()).not.toContain("made up");
       browser.cookies.set("desk_workspace", await createWorkspace(site.db, null));
-      expect(await frame()).toContain("Start over with fresh files");
+      expect(await frame()).toContain("Reset the demo");
       expect(await frame()).not.toContain("Back to your application");
     });
 
@@ -439,7 +439,7 @@ describe("an organization", () => {
   it("is the other of two ways to start, and both keep what was typed", async () => {
     const start = await page("");
     expect(start).toContain("I am a doctor or a nurse practitioner");
-    expect(start).toContain("I sign for an organization");
+    expect(start).toContain("I am applying for an organization");
     await expect(actions.startAs(form({ as: "organization" }))).rejects.toThrow("went to /apply/number");
     await expect(save({ step: "number", orgNpi: "1990 000 359" })).rejects.toThrow("went to /apply/organization");
     await expect(actions.startAs(form({ as: "person" }))).rejects.toThrow("went to /apply/npi");
@@ -464,7 +464,7 @@ describe("an organization", () => {
     await expect(save({ step: "owners", add: "owner", ownerName: "Delia Farrow", ownerShare: "60 %" })).rejects.toThrow("went to /apply/owners");
     expect(await answers()).toMatchObject({ noOwners: "", owners: [{ name: "Delia Farrow", share: "60" }] });
     expect(await step("owners")).toContain("Delia Farrow, 60%");
-    expect(await save({ step: "owners", add: "owner", ownerName: "A cousin", ownerShare: "3" })).toEqual({ problems: [{ field: "owners", part: "ownerShare", text: "Leave out anyone with less than 5%." }] });
+    expect(await save({ step: "owners", add: "owner", ownerName: "A cousin", ownerShare: "3" })).toEqual({ problems: [{ field: "owners", part: "ownerShare", text: "Only list owners with 5% or more." }] });
     await expect(actions.removeItem(form({ step: "owners", item: "Delia Farrow, 60%" }))).rejects.toThrow("went to /apply/owners");
     expect(await save({ step: "owners" })).toMatchObject({ problems: [{ field: "owners", text: expect.stringContaining("tick that nobody does") }] });
     await expect(save({ step: "sites", add: "site", siteName: "North clinic", siteCity: "Prague" })).rejects.toThrow("went to /apply/sites");
@@ -480,7 +480,7 @@ describe("an organization", () => {
     expect(shown).not.toContain(STATEMENT.says);
     expect(shown).toContain(NOBODY_OWNS);
     const { orgName, officer } = sampleOrganization();
-    expect(await actions.signApplication(null, await signForm({ typedName: orgName }))).toMatchObject({ ok: false, error: `Type your name as it is on the application: ${officer}.` });
+    expect(await actions.signApplication(null, await signForm({ typedName: orgName }))).toMatchObject({ ok: false, error: `Type your name as it appears on the application: ${officer}.` });
     await expect(actions.signApplication(null, await signForm())).rejects.toThrow("went to /apply/sent/application-");
     const [{ caseId }] = await loadSigned(site.db, id);
     const receipt = await page("sent/[id]/", { id: caseId });

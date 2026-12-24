@@ -90,7 +90,7 @@ describe("whoever signs for it", () => {
   it("signs with their own name, and not with that of the organization", async () => {
     const dana = await fill();
     for (const typedName of [WREN.orgName, "", "Somebody Else"]) {
-      expect(await dana.sign({ typedName }), typedName).toMatchObject({ ok: false, error: "Type your name as it is on the application: Marian Oakes." });
+      expect(await dana.sign({ typedName }), typedName).toMatchObject({ ok: false, error: "Type your name as it appears on the application: Marian Oakes." });
     }
     expect(await dana.sign({ typedName: "marian oakes" })).toMatchObject({ ok: true });
     expect(await dana.signed()).toMatchObject([{ about: WREN.orgName, organization: true, typedName: "marian oakes", statement: `${ORGANIZATION_STATEMENT.says} ${ORGANIZATION_STATEMENT.agrees}`, intact: true }]);

@@ -34,8 +34,7 @@ export function ApplyAgain({ known, before, ...rest }: AgainProps) {
     <section aria-labelledby="again" className="sheet mt-6 p-6">
       <h2 id="again">Apply again</h2>
       <p className="mt-2 max-w-[62ch]">
-        Your application and your papers come along, so you only answer the questions that can have a new answer. We ask every source again. This is a new application and not an
-        appeal, so your right to appeal stays as it is.
+        Your application and documents are copied, so you only answer the questions that may have changed. We check every source again. This is a new application and does not affect your right to appeal.
       </p>
       <div className="mt-6 max-w-[66ch]">
         <ReviewForm

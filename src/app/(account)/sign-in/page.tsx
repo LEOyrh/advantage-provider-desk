@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Sign in" };
 
 const NOTES: Record<string, string> = {
   deleted: "Your account is deleted.",
-  ended: "You were signed out. Sign in to go on. If you were only looking around, start again.",
+  ended: "You were signed out. Sign in to continue. If you were using a guest account, please start again.",
 };
 
 export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
@@ -19,7 +19,7 @@ export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
   return (
     <>
       <h1>Sign in</h1>
-      <p className="mt-2 mb-6 text-soft">To go on with your application, or see where it stands.</p>
+      <p className="mt-2 mb-6 text-soft">Continue your application or view its status.</p>
       {typeof note === "string" && Object.hasOwn(NOTES, note) && (
         <p role="status" className="mb-6 font-semibold text-stamp">
           {NOTES[note]}

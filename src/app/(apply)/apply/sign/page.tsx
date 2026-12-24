@@ -32,7 +32,7 @@ export default async function Sign() {
           </SignForm>
         </div>
         <p className="mt-6 border-t border-line pt-5 text-soft">
-          Not ready? <Link href="/apply/check">Go back to your answers</Link>. Nothing is sent until you sign.
+          Need to make changes? <Link href="/apply/check">Go back to your answers</Link>. Nothing is submitted until you sign.
         </p>
       </section>
       <aside aria-label="The form you are signing">

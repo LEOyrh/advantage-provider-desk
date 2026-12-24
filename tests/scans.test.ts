@@ -52,7 +52,7 @@ beforeEach(async () => {
   browser.headers = {};
   vi.unstubAllGlobals();
   await db.query("delete from credentialing.model_call");
-  await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+  await expect(actions.openDemo()).rejects.toThrow("went to /overview");
   ws = browser.cookies.get("desk_workspace")!;
 });
 
@@ -205,7 +205,7 @@ describe("a page the text reader cannot follow", () => {
     const { readId } = await page("photo");
     no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { right: "first" }), /second reader first/);
     ok(await scans.readAgain(nora(), readId));
-    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { written: "October 13" }), /does not look like the expiry date. Type it as it is on the page, such as October 31, 2027\./);
+    no(await scans.sayWhatItSays(nora(), readId, "registration_expires", { written: "October 13" }), /does not look like the expiry date. Type it exactly as it appears on the page, such as October 31, 2027\./);
     no(await scans.sayWhatItSays(nora(), readId, "registration_number", { written: "987-65-4320" }), /Social Security number/);
     no(await scans.sayWhatItSays(nora(), readId, "salary", { absent: true }), /Nobody asked/);
     no(await scans.readAgain(nora(), readId), /no second reader/);
@@ -353,7 +353,7 @@ describe("who may, and what stays", () => {
   it("keeps desks apart", async () => {
     const readId = await readPhoto();
     browser.cookies.clear();
-    await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+    await expect(actions.openDemo()).rejects.toThrow("went to /overview");
     const other = browser.cookies.get("desk_workspace")!;
     expect(await page("photo", other)).toBeUndefined();
     no(await scans.readAgain(as("nora", other), readId), /has changed/);
@@ -367,9 +367,9 @@ describe("who may, and what stays", () => {
     ok(await fileIt("photo"));
     const [file, absent, said, second, first] = await loadAudit(db, ws);
     expect([file.summary, absent.summary, said.summary, second.summary, first.summary]).toEqual([
-      'Put the page "Drug registration, photographed on a desk" into the file. The AI read 0 values, and a person read 1. Nobody could read 1.',
-      'Looked at "Drug registration, photographed on a desk" and could not find or read the expiry date.',
-      'Looked at "Drug registration, photographed on a desk": the registration number is OBN-DEMO-0029.',
+      'Added the page "Drug registration, photographed on a desk" to the file. The AI read 0 values, and a person read 1. The 1 could not be read.',
+      'Reviewed "Drug registration, photographed on a desk" and could not find or read the expiry date.',
+      'Reviewed "Drug registration, photographed on a desk": the registration number is OBN-DEMO-0029.',
       'Had a second AI read 2 values on "Drug registration, photographed on a desk" (a recorded answer). The two agree on 2.',
       'Had the AI read the page "Drug registration, photographed on a desk" (a recorded answer). It copied 2 values. The text reader found 0 of them on the page.',
     ]);
@@ -405,7 +405,7 @@ describe("the page itself", () => {
     const { readId } = await page("photo");
     for (const who of ["marsh", "tessa"]) {
       browser.cookies.set("desk_person", who);
-      for (const answer of [actions.haveRead("photo"), actions.askSecondReader("photo", readId), actions.putInFile("photo", readId, 1)]) expect(await answer).toEqual({ ok: false, error: "Your role cannot do this." });
+      for (const answer of [actions.haveRead("photo"), actions.askSecondReader("photo", readId), actions.putInFile("photo", readId, 1)]) expect(await answer).toEqual({ ok: false, error: "Your role does not have permission to do this." });
     }
     browser.cookies.set("desk_person", "ruth");
     expect(await actions.haveRead("photo")).toMatchObject({ ok: false, page: { scan: "photo" } });
@@ -432,11 +432,11 @@ describe("the page itself", () => {
     const html = await show();
     for (const title of ["Insurance certificate, by fax", "Medical license from 1945", "Pharmacy certificate from 1897"]) expect(html).toContain(title);
     expect(html).toContain("Have it read");
-    expect(html).toContain("Made up for this demo.");
+    expect(html).toContain("Created for this demo.");
   });
   it("says that an answer is an earlier one", async () => {
     await actions.haveRead("fax");
-    expect(await show()).toContain("It cannot be asked right now, so this is an answer it gave earlier.");
+    expect(await show()).toContain("The AI model is not available right now, so this is a recorded result.");
   });
   it("shows everyone on the staff the pages, and only a coordinator the way to have one read", async () => {
     browser.cookies.set("desk_person", "ruth");

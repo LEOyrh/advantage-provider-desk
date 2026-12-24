@@ -83,7 +83,7 @@ const bar = async () => {
   return clean(renderToStaticMarkup(await (Layout as (props: object) => Promise<ReactNode>)({ children: null })));
 };
 const open = async (person = "nora") => {
-  await expect(desk.openDemo()).rejects.toThrow("went to /queue");
+  await expect(desk.openDemo()).rejects.toThrow("went to /overview");
   browser.cookies.set("desk_person", person);
 };
 const ws = () => browser.cookies.get("desk_workspace")!;
@@ -102,7 +102,7 @@ describe("the bar on top", () => {
   it("shows an applicant theirs, and no one else's", async () => {
     await open("marsh");
     const html = await bar();
-    expect(html).toContain("Your application is in.");
+    expect(html).toContain("Your application was submitted.");
     expect(html).not.toContain("The file is yours.");
   });
 });
@@ -171,7 +171,7 @@ describe("the page with all of them", () => {
     const html = await page("notices");
     expect(html).toContain("We need something from you");
     expect(html).toContain("https://desk.example/sign-in");
-    expect(html).toContain("Nora Pell is made up, so no email is sent to them.");
+    expect(html).toContain("Nora Pell is a sample person, so no emails are sent.");
     expect(html).toContain("Mark these as read");
     await desk.readNotices(form({ shown: (await notices("nora")).map((n) => n.id).join(",") }));
     expect(await page("notices")).not.toContain("Mark these as read");
@@ -192,7 +192,7 @@ it("shows on the file who was told, and whether they opened it", async () => {
   browser.cookies.set("desk_person", "nora");
   const html = await page("case", { id: "marsh" });
   const part = html.slice(html.indexOf("Who was told"));
-  expect(part).toMatch(/Joel Marsh<\/span><span>Your application is in\..*?Opened Dec/);
+  expect(part).toMatch(/Joel Marsh<\/span><span>Your application was submitted\..*?Opened Dec/);
   expect(part).toMatch(/Nora Pell<\/span><span>Joel Marsh sent an application.*?Not opened yet\./);
 });
 
@@ -222,7 +222,7 @@ describe("the application pages", () => {
     expect(browser.mail.runs).toBe(1);
     const html = await page("apply");
     expect(html).toContain("New for you");
-    expect(html).toMatch(/New: <\/span><span[^>]*>Your application is in\./);
+    expect(html).toMatch(/New: <\/span><span[^>]*>Your application was submitted\./);
     const [, id] = /value="([^"]+)"[^>]*name="notice"/.exec(html)!;
     await expect(apply.openNews(form({ notice: id }))).rejects.toThrow(/went to \/cases\/application-/);
     expect(browser.cookies.get("desk_person")).toMatch(/^application-/);

@@ -180,7 +180,7 @@ describe("problems", () => {
     expect(at(fenwick)).toMatchObject({ route: "medical_director", findings: [] });
     fenwick.checks[0].answer!.name = "Alice Fenwick-Bell";
     settleAll(fenwick);
-    expect(at(fenwick)).toMatchObject({ route: "committee", stage: "ready", routeReasons: ["A new finding on an approved provider goes to the committee."] });
+    expect(at(fenwick)).toMatchObject({ route: "committee", stage: "ready", routeReasons: ["The committee decides on new findings about approved providers."] });
   });
 
   it("remembers everyone who had a hand in a file", () => {
@@ -227,7 +227,7 @@ describe("problems", () => {
     // Neither is an amount that somebody has read again and written in another way.
     expect(waits(shows("low_cover", "Cover is too low", "$500,000"), shows("low_cover", "Cover is too low", "500,000"))).toBe(true);
     expect(waits(shows("taken_back", "It was yes before", "felony"), shows("taken_back", "It was yes before", "drugs"))).toBe(false);
-    // Somebody has read the paper by hand. Nobody needs a clear copy, whatever the source says.
+    // Somebody has read the paper manually. Nobody needs a clear copy, whatever the source says.
     expect([waits(copy, down), waits(copy, copy)]).toEqual([false, true]);
   });
 
@@ -405,8 +405,8 @@ describe("who may decide, and what a decision needs", () => {
   });
 
   it.each([
-    ["arden", "federal tort cover and a license from another state", ["Federal tort cover instead of a policy.", "Licensed in Texas, working in Oklahoma."]],
-    ["kessler", "discipline and a Data Bank report", ["A board has acted on a license.", "Report in the Data Bank."]],
+    ["arden", "federal tort cover and a license from another state", ["Federal tort coverage instead of a policy.", "Licensed in Texas, working in Oklahoma."]],
+    ["kessler", "discipline and a Data Bank report", ["Board action against a license.", "Report in the Data Bank."]],
   ])("sends %s to the committee for %s", (id, _, reasons) => {
     expect(at(files()[id])).toMatchObject({ route: "committee", routeReasons: expect.arrayContaining(reasons) });
   });
@@ -487,7 +487,7 @@ describe("the evidence behind a signature", () => {
 
 describe("clocks and dates", () => {
   it("counts the ten days to tell the applicant", () => {
-    expect(at(files().marsh).clock).toEqual({ label: "Tell the applicant what is missing", dueOn: "2026-12-31", daysLeft: 3 });
+    expect(at(files().marsh).clock).toEqual({ label: "Notify the applicant of missing items", dueOn: "2026-12-31", daysLeft: 3 });
     expect(at(files().marsh, "2027-01-02").clock!.daysLeft).toBe(-2);
   });
   it("gives nobody more time for asking a source again", () => {

@@ -89,7 +89,7 @@ describe("someone who only looks around", () => {
   it("is told that it will not last, and sees no email that is not one", async () => {
     state.account = GUEST;
     const html = await page("account");
-    expect(html).toContain("You are looking around");
+    expect(html).toContain("You are using a guest account");
     expect(html).toContain("you cannot get back in");
     expect(html).not.toContain("trial.invalid");
     expect(html).not.toContain('href="/forgot"');
@@ -113,11 +113,11 @@ it("has words for everything that can happen to an account", async () => {
     sign_up_asked: "Someone signed up with this email",
     link_asked: "Asked for a new confirmation link",
     reset_asked: "Someone asked to reset the password",
-    refused: "Refused, after too many in a short time",
+    refused: "Refused after too many attempts",
     confirmed: "Confirmed your email",
     signed_in: "Signed in",
     signed_out: "Signed out",
-    timed_out: "Signed out after a break",
+    timed_out: "Signed out after inactivity",
     password_changed: "Changed the password", password_confirmed: "Entered your password to sign",
     wrong_password: "Someone entered a wrong password",
   };

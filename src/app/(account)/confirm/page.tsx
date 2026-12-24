@@ -16,14 +16,14 @@ export default function Confirm() {
         submit="Confirm and sign in"
         busy="Confirming"
         fromLink
-        fields={[{ name: "password", label: "Password", fill: "current-password", hint: "The link shows the inbox is yours. The password shows you are the one who signed up." }]}
+        fields={[{ name: "password", label: "Password", fill: "current-password", hint: "The link confirms that the email address is yours, and the password confirms that you signed up." }]}
       />
       <div className="mt-6 space-y-3 border-t border-line pt-5 text-soft">
         <p>
-          Link too old? <Link href="/sign-in">Sign in</Link> with the same password, and we will send a new one.
+          Has the link expired? <Link href="/sign-in">Sign in</Link> with the same password, and we will send a new one.
         </p>
         <p>
-          Did not sign up? Close this page, and nobody can use the account. To take your email back, <Link href="/sign-up">sign up</Link> yourself.
+          If you did not sign up, close this page and the account cannot be used. To use your email address for your own account, <Link href="/sign-up">sign up</Link> yourself.
         </p>
       </div>
     </>

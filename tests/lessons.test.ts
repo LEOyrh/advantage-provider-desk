@@ -54,7 +54,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   browser.cookies.clear();
-  await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+  await expect(actions.openDemo()).rejects.toThrow("went to /overview");
   ws = browser.cookies.get("desk_workspace")!;
 });
 
@@ -143,7 +143,7 @@ describe("from a correction to a note in use", () => {
   it("stays on the desk it was written on", async () => {
     ok(await lessons.approveNote(as("ike"), await taught()));
     browser.cookies.clear();
-    await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+    await expect(actions.openDemo()).rejects.toThrow("went to /overview");
     const other = browser.cookies.get("desk_workspace")!;
     expect(other).not.toBe(ws);
     expect(await notesFor(db, ws, "missouri", ["license_state"])).toHaveLength(1);
@@ -198,7 +198,7 @@ describe("from a correction to a note in use", () => {
     }
     ok(await lessons.approveNote(as("ike"), id));
     browser.cookies.clear();
-    await expect(actions.openDemo()).rejects.toThrow("went to /queue");
+    await expect(actions.openDemo()).rejects.toThrow("went to /overview");
     const other = browser.cookies.get("desk_workspace")!;
     expect(await notesFor(db, other, "missouri", ["license_state"])).toEqual([]);
     expect(await lessons.loadLessons(db, other)).toEqual([]);
@@ -218,10 +218,10 @@ describe("from a correction to a note in use", () => {
     const lines = (await loadAudit(db, ws)).filter((l) => l.action.startsWith("note_")).map((l) => l.summary.replace(NOTE, "..."));
     expect(lines).toEqual([
       'Turned down a note for the AI about the state: "..."',
-      'Wrote a note for the AI about the state, learned on "Medical license from 1945": "..."',
+      'Wrote a note for the AI about the state, based on "Medical license from 1945": "..."',
       'Stopped using a note for the AI about the state: "..."',
       'Approved a note for the AI about the state: "..."',
-      'Wrote a note for the AI about the state, learned on "Medical license from 1945": "..."',
+      'Wrote a note for the AI about the state, based on "Medical license from 1945": "..."',
     ]);
   });
 });
@@ -304,10 +304,10 @@ describe("on the page", () => {
     const id = await taught();
     const waiting = await show();
     expect(waiting).toContain(NOTE);
-    expect(waiting).toContain("Switch to Ike Sandoval in the bar on top to approve it.");
+    expect(waiting).toContain("Switch to Ike Sandoval at the top of the page to approve it.");
     expect(waiting).not.toContain("Approve this note");
     ok(await lessons.approveNote(as("ike"), id));
-    expect(await show()).toContain("In use. Ike Sandoval approved it. The AI got it with no page so far.");
+    expect(await show()).toContain("In use. Approved by Ike Sandoval. The AI received it with no page so far.");
   });
   it("takes a note from the browser, and nothing odd", async () => {
     const readId = await settle();

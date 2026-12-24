@@ -15,9 +15,9 @@ export default function Reset() {
       <AccountForm
         action={reset}
         submit="Change password"
-        busy="Changing it"
+        busy="Changing"
         fromLink
-        fields={[{ name: "password", label: "New password", fill: "new-password", hint: `At least ${RULES.passwordMin} characters. A few words in a row work well.` }]}
+        fields={[{ name: "password", label: "New password", fill: "new-password", hint: `At least ${RULES.passwordMin} characters. A phrase of several words works well.` }]}
         next={
           <p>
             <Link href="/sign-in">Sign in</Link>
@@ -25,7 +25,7 @@ export default function Reset() {
         }
       />
       <p className="mt-6 border-t border-line pt-5 text-soft">
-        Link too old? <Link href="/forgot">Ask for a new one</Link>
+        Has the link expired? <Link href="/forgot">Ask for a new one</Link>
       </p>
     </>
   );

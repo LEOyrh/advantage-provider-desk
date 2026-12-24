@@ -15,8 +15,8 @@ export async function GET(request: Request) {
   if (!["same-origin", "none", null].includes(request.headers.get("sec-fetch-site"))) return new Response("Open the log and download it there.", { status: 403 });
   const session = await findSession();
   if (!session || !mayReadLooks(session.person.role)) {
-    if (session) await noteLook(session, "refused", null, "Tried to download the log. Their role cannot.");
-    return new Response("There is nothing here.", { status: 404 });
+    if (session) await noteLook(session, "refused", null, "Tried to download the log, which their role does not allow.");
+    return new Response("Nothing was found here.", { status: 404 });
   }
   const { db, workspaceId, people, now } = session;
   const files = new Map((await loadFiles(db, workspaceId)).map((f) => [f.record.id, f.record.subject.name]));

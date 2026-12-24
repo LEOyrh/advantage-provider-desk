@@ -40,8 +40,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
       {barred && <p className="border-l-4 border-flag pl-3">This file cannot be approved. {barred}</p>}
       {unfinished && (
         <p className="border-l-4 border-wait pl-3">
-          This review was due {unfinished}, and what the provider was asked for in time never came. The committee can end their place in the network for that. If you would
-          rather wait, do nothing, and the file goes on as soon as it comes.
+          This review was due {unfinished}, and the provider did not send what we requested. The committee can remove them from the network for this reason. If you prefer to wait, no action is needed, and the review continues when the documents are received.
         </p>
       )}
 
@@ -52,12 +51,12 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
           return (
             <label key={choice} className={`sheet flex items-center gap-2 px-4 py-2.5 font-semibold ${off ? "opacity-50" : ""}`}>
               <input type="radio" name="outcome" value={choice} required disabled={off} checked={outcome === choice} onChange={() => setOutcome(choice)} />
-              {choice === "approved" ? "Approve" : unfinished ? "End their place" : "Decline"}
+              {choice === "approved" ? "Approve" : unfinished ? "Remove from the network" : "Decline"}
             </label>
           );
         })}
       </fieldset>
-      {!chair && <p className="text-soft">Only the committee can decline a provider. Its chair can open this file and record the vote.</p>}
+      {!chair && <p className="text-soft">Only the committee can decline a provider. The committee chair can open this file and record the vote.</p>}
 
       {voting && (
         <>
@@ -73,7 +72,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
           </div>
           <label className="flex items-baseline gap-2">
             <input type="checkbox" name="noConflicts" value="yes" required />
-            <span>Nobody who voted competes with this provider or has another conflict.</span>
+            <span>No voting member competes with this provider or has another conflict of interest.</span>
           </label>
         </>
       )}
@@ -81,7 +80,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
       {declining && (
         <>
           <label className="block">
-            <span className="label">What does it rest on?</span>
+            <span className="label">Reason category</span>
             <select name="grounds" className="field" required defaultValue={unfinished ? "unfinished" : ""}>
               <option value="" disabled>
                 Choose one
@@ -94,7 +93,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
             </select>
           </label>
           <label className="block">
-            <span className="label">Who checked this decision for discrimination?</span>
+            <span className="label">Second reviewer for discrimination</span>
             <select name="fairnessReviewer" className="field" required defaultValue="">
               <option value="" disabled>
                 Choose a second reviewer
@@ -110,10 +109,10 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
       )}
       {outcome === "approved" && (
         <label className="block">
-          <span className="label">Next full review</span>
+          <span className="label">Next recredentialing</span>
           <select name="reviewInMonths" className="field" defaultValue="36">
-            <option value="36">{monitoring ? "When it was already due" : "In three years"}</option>
-            <option value="12">In one year, to keep a closer eye on it</option>
+            <option value="36">{monitoring ? "On the date it was already due" : "In three years"}</option>
+            <option value="12">In one year, for closer follow-up</option>
           </select>
         </label>
       )}
@@ -121,7 +120,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
       <label className="block">
         <span className="label">Reason</span>
         <textarea name="reason" rows={3} className="field" required minLength={15} />
-        <span className="text-sm text-soft">{declining ? "This goes in the written notice to the provider." : "An auditor will read this without you in the room."}</span>
+        <span className="text-sm text-soft">{declining ? "This text is included in the written notice to the provider." : "Write it so that an auditor can understand it later."}</span>
       </label>
 
       <div className="flex flex-wrap items-center gap-4">

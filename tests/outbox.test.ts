@@ -157,7 +157,7 @@ describe("when the email service does not answer", () => {
     expect(out).toEqual([]);
     expect(await outbox(dana.id)).toMatchObject([{ sent: false, gone: true }]);
     const told = (await loadTray(dana.as("nora"))).filter((n) => n.kind === "email_failed");
-    expect(told).toMatchObject([{ caseId: dana.caseId, says: `We could not send ${dana.file.record.subject.name} an email about this file. Call them.` }]);
+    expect(told).toMatchObject([{ caseId: dana.caseId, says: `We could not send ${dana.file.record.subject.name} an email about this file. Contact them by phone.` }]);
     expect((await loadTray(dana.as(dana.caseId)))[0].email).toBe("failed");
     expect(await run()).toEqual({ sent: 0, failed: 0 });
   });
@@ -498,7 +498,7 @@ describe("whoever invited someone", () => {
     await noteDecision(here.site.db, workspaceId, SAMPLE_DOCTORS[0].npi); // a later review of the same person is not news to them
     const tray = await loadTray(tessa);
     expect(tray).toHaveLength(before + 2);
-    expect(tray.map((n) => n.says)).toEqual(expect.arrayContaining([`${invited.name} sent the application you invited them to.`, `There is a decision on ${invited.name}, whom you invited.`]));
+    expect(tray.map((n) => n.says)).toEqual(expect.arrayContaining([`${invited.name} sent the application you invited them to.`, `There is a decision on ${invited.name}, who you invited.`]));
     expect(tray.every((n) => n.kind === "invited" && n.caseId === null)).toBe(true);
   });
 });

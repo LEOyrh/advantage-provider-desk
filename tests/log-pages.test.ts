@@ -46,7 +46,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   browser.cookies.clear();
-  await expect(openDemo()).rejects.toThrow("went to /queue");
+  await expect(openDemo()).rejects.toThrow("went to /overview");
 });
 
 const form = (fields: Record<string, string>) => {
@@ -92,14 +92,14 @@ describe("looking", () => {
   });
 
   it.each([
-    ["tessa", "case", { id: "marsh" }, "/invitations", "marsh", "Tried to open a file that is not theirs."],
+    ["tessa", "case", { id: "marsh" }, "/invitations", "marsh", "Tried to open a file they do not have access to."],
     ["tessa", "profile", { id: "marsh" }, "/invitations", "marsh", expect.stringMatching(/^Tried to open the profile of Joel Marsh, NPI \d{10}\. Their role cannot\.$/)],
-    ["tessa", "profile", { id: "nobody" }, "/invitations", null, "Tried to open a profile that is not here. Their role cannot."],
-    ["nora", "invitations", {}, "/queue", null, "Tried to open the invitations. Their role cannot."],
-    ["marsh", "invitations", {}, "/cases/marsh", null, "Tried to open the invitations. Their role cannot."],
-    ["tessa", "log", {}, "/invitations", null, "Tried to open the log. Their role cannot."],
+    ["tessa", "profile", { id: "nobody" }, "/invitations", null, "Tried to open a profile that was not found, which their role does not allow."],
+    ["nora", "invitations", {}, "/queue", null, "Tried to open the invitations, which their role does not allow."],
+    ["marsh", "invitations", {}, "/cases/marsh", null, "Tried to open the invitations, which their role does not allow."],
+    ["tessa", "log", {}, "/invitations", null, "Tried to open the log, which their role does not allow."],
     ["marsh", "profile", { id: "arden" }, "/cases/marsh", "arden", expect.stringMatching(/^Tried to open the profile of Samuel Arden, /)],
-    ["marsh", "log", {}, "/cases/marsh", null, "Tried to open the log. Their role cannot."],
+    ["marsh", "log", {}, "/cases/marsh", null, "Tried to open the log, which their role does not allow."],
   ] as const)("is refused to %s for a %s, and a line", async (who, name, params, to, file, summary) => {
     be(who);
     await expect(page(name, params)).rejects.toThrow(`went to ${to}`);
@@ -264,7 +264,7 @@ describe("the alerts", () => {
     be("ruth");
     const html = await page("alerts");
     expect(html).toContain("This page is a mock-up.");
-    expect(html.indexOf("This page is a mock-up.")).toBeLessThan(html.indexOf("Waiting for someone"));
+    expect(html.indexOf("This page is a mock-up.")).toBeLessThan(html.indexOf("Open"));
     expect(html).toContain("Every alert on it is made up, and nothing is watching yet. What you write here is not saved.");
     expect(html).toContain("Ten wrong passwords on one account in 15 minutes");
     expect(html.split(">Made up</p>")).toHaveLength(html.split("<h3>").length); // on each of them, for whoever sees only one

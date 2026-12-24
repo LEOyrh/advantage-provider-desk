@@ -112,7 +112,7 @@ describe("when it opens", () => {
     expect((await as(GRACE)).person).toMatchObject({ name: "Grace Lindqvist", role: "applicant", caseId: GRACE });
     expect((await news(GRACE)).map(({ to, kind }) => [to, kind]).sort()).toEqual([[GRACE, "asked"], ["nora", "review"]]);
     expect((await news(GRACE)).map((n) => n.says).join(" ")).toContain("sign by Jan 11, 2027");
-    expect(await state(GRACE)).toMatchObject({ unfinished: false, clock: { label: "Finish the review", dueOn: DUE } });
+    expect(await state(GRACE)).toMatchObject({ unfinished: false, clock: { label: "Complete recredentialing", dueOn: DUE } });
     expect((await loadAudit(here.site.db, ws, GRACE)).map((e) => [e.actor, e.action])).toContainEqual(["system", "review_opened"]);
     // They stay in the network, and claims hears nothing.
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", nextReviewOn: DUE });
@@ -179,7 +179,7 @@ describe("the form", () => {
   });
   it("says that nothing changed when nothing did", async () => {
     ok(await signed(GRACE));
-    expect((await load(GRACE)).documents[0].body).toContain("SECTION 2. IS IT STILL RIGHT\nYes, all of it.");
+    expect((await load(GRACE)).documents[0].body).toContain("SECTION 2. IS IT STILL RIGHT\nYes, everything is correct.");
     expect((await state(GRACE)).findings.filter((f) => f.kind === "changed")).toEqual([]);
   });
 });
@@ -315,7 +315,7 @@ describe("one that nobody finishes", () => {
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "ended", endedOn: LATE });
     const hers = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");
     expect(hers.map((c) => [c.entry.status, c.entry.since])).toEqual(hers.map(() => ["out", LATE]));
-    expect((await news(GRACE)).filter((n) => n.to === GRACE).at(-1)!.says).toBe("There is a decision on your full review.");
+    expect((await news(GRACE)).filter((n) => n.to === GRACE).at(-1)!.says).toBe("There is a decision on your recredentialing.");
     // They have left, so nobody asks them for another one.
     const before = await reviews();
     await monthly("2027-03-06");
@@ -327,7 +327,7 @@ describe("one that nobody finishes", () => {
     await remind(here.site.db, ws, new Date(`${BEFORE}T18:00:00Z`));
     expect(await said()).toEqual([]);
     for (const day of [LATE, "2027-03-06", "2027-06-01"]) await remind(here.site.db, ws, new Date(`${day}T18:00:00Z`));
-    expect(await said()).toEqual(["Grace Lindqvist did not finish the full review that was due Mar 5, 2027. The committee can end their place in the network."]);
+    expect(await said()).toEqual(["Grace Lindqvist did not complete the recredentialing that was due Mar 5, 2027. The committee can remove them from the network."]);
     expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active" });
   });
 

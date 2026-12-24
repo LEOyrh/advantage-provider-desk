@@ -4,7 +4,7 @@ import { FACILITY_QUESTIONS, QUESTIONS, type FacilityQuestion, type Question } f
 
 /** The yes and no questions, with what to say around them. The first application and the full review both ask them. */
 
-export const HELD = "A yes does not decide anything by itself. A committee of clinicians reads what you write.";
+export const HELD = "Answering yes does not automatically lead to a decline. A committee of clinicians reviews your explanation.";
 
 interface Words {
   question: Question | FacilityQuestion;
@@ -16,20 +16,20 @@ interface Words {
 }
 
 export const WORDS: Partial<Record<StepId, Words>> = {
-  board: { question: "boardCertified", help: "Many good clinicians are not. In Oklahoma a plan may not turn you down for that alone." },
+  board: { question: "boardCertified", help: "Certification is not required. In Oklahoma, a plan cannot decline you only for not being certified." },
   controlled: { question: "controlledDrugs", help: "If you do, we will ask you for your DEA certificate and your Oklahoma registration." },
-  discipline: { question: "discipline", held: true, help: "A plan asks the boards too, so an old case is better told here.", after: { label: "What happened?", hint: "One or two sentences. What it was, when, and which board." } },
-  privileges: { question: "privileges", held: true, after: { label: "What happened?", hint: "One or two sentences. What it was, when, and where." } },
-  felony: { question: "felony", held: true, after: { label: "What was it for?", hint: "One or two sentences. What it was for, when, and in which state." } },
-  limits: { question: "limits", help: "We ask so that you can get what you need. Please do not write a diagnosis.", after: { label: "What do you need to work safely?", hint: "For example, no night shifts, or a stool in the exam room." } },
+  discipline: { question: "discipline", held: true, help: "We also check with the boards, so please include older cases.", after: { label: "What happened?", hint: "In one or two sentences, describe what it was, when, and which board was involved." } },
+  privileges: { question: "privileges", held: true, after: { label: "What happened?", hint: "In one or two sentences, describe what it was, when, and where." } },
+  felony: { question: "felony", held: true, after: { label: "What was it for?", hint: "In one or two sentences, describe what it was for, when, and in which state." } },
+  limits: { question: "limits", help: "We ask so that we can provide any support you need. Please do not include a diagnosis.", after: { label: "What do you need to work safely?", hint: "For example, no night shifts, or a stool in the exam room." } },
   drugs: { question: "drugs", held: true, after: { label: "What should the plan know?", hint: "For example, that you are in a treatment program." } },
   agencies: {
     question: "agencyAction",
     held: true,
-    help: "Most hospitals have had a finding at some time.",
-    after: { label: "What happened?", hint: "One or two sentences. What it was, when, which agency, and how it ended." },
+    help: "Many hospitals have had a finding at some point.",
+    after: { label: "What happened?", hint: "In one or two sentences, describe what it was, when, which agency was involved and how it was resolved." },
   },
-  barred: { question: "barred", held: true, after: { label: "What happened?", hint: "One or two sentences. Who it was, for what, and when." } },
+  barred: { question: "barred", held: true, after: { label: "What happened?", hint: "In one or two sentences, describe who it was, what it was for, and when." } },
 };
 
 export const askedAs = (question: Question | FacilityQuestion) => [...QUESTIONS, ...FACILITY_QUESTIONS].find((q) => q.answer === question)!.text;

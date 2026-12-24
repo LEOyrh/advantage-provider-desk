@@ -8,7 +8,7 @@ import type { Uninvited } from "@/server/rosters";
 
 /** Finding someone, inviting them, and the message to send. The answers come back in place, so the list never jumps away. */
 
-const HERE = { invited: "Invited already", file: "Has a file here" } as const;
+const HERE = { invited: "Already invited", file: "Already has a file" } as const;
 
 export function FindForm() {
   const [state, run, pending] = useActionState(findProvider, null);
@@ -35,7 +35,7 @@ export function FindForm() {
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <button type="submit" disabled={pending} className="btn">
-            {pending ? "Looking" : "Look them up"}
+            {pending ? "Searching" : "Search"}
           </button>
           <p id={`${id}answer`} role="status" className={state?.ok === false ? "font-semibold text-flag" : "text-soft"}>
             {pending || !state ? "" : !state.ok ? state.error : howMany(state.people.length, state.more)}
@@ -55,7 +55,7 @@ export function FindForm() {
                     <span className="block sm:ml-3 sm:inline">NPI {p.npi}</span>
                   </span>
                 </span>
-                {p.here || !p.fits ? <span className="text-soft">{p.here ? HERE[p.here] : "No form for this profession yet"}</span> : <InviteButton npi={p.npi} label="Invite" name={p.name} />}
+                {p.here || !p.fits ? <span className="text-soft">{p.here ? HERE[p.here] : "This profession is not supported yet"}</span> : <InviteButton npi={p.npi} label="Invite" name={p.name} />}
               </div>
             </li>
           ))}
@@ -66,9 +66,9 @@ export function FindForm() {
 }
 
 function howMany(found: number, more: boolean): string {
-  if (found === 0) return "Nobody in Oklahoma has this name in the registry. Check the spelling, or leave out the first name and the city.";
-  if (more) return `More than ${found}. These are the first. Add a first name or a city to find the right one.`;
-  return found === 1 ? "One person." : `${found} people.`;
+  if (found === 0) return "No provider in Oklahoma has this name in the registry. Check the spelling, or search without the first name and city.";
+  if (more) return `There are more than ${found} results. Add a first name or a city to narrow the search.`;
+  return found === 1 ? "One result." : `${found} people.`;
 }
 
 /** They work at a hospital or group we have a contract with, and they never applied. */
@@ -80,8 +80,8 @@ export function FromRosters({ people }: { people: Uninvited[] }) {
   if (seen.length === 0) return null;
   return (
     <section>
-      <h2>On a roster, never invited</h2>
-      <p className="text-soft">They work at one of our organizations and cannot see members before they have applied and been approved.</p>
+      <h2>On a roster but not invited</h2>
+      <p className="text-soft">These providers work at one of our organizations. They cannot see members until they apply and are approved.</p>
       <ul className="sheet mt-3 divide-y divide-line">
         {seen.map((p) => (
           <li key={p.npi} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 sm:px-6">
@@ -105,7 +105,7 @@ export function InviteButton({ npi = "", label, name }: { npi?: string; label: s
     <form action={run} className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <input type="hidden" name="npi" value={npi} />
       <button type="submit" disabled={pending} className="btn btn-quiet">
-        {pending ? "Making the link" : label}
+        {pending ? "Creating the link" : label}
         {name && <span className="sr-only"> {name}</span>}
       </button>
       <p role="status" className="font-semibold text-flag empty:hidden">
@@ -122,7 +122,7 @@ export function NewLink({ invitation, name }: { invitation: string; name: string
     <form action={run}>
       <input type="hidden" name="invitation" value={invitation} />
       <button type="submit" disabled={pending} className="text-pen underline underline-offset-[0.18em]">
-        {pending ? "Making it" : "Make a new link"}
+        {pending ? "Creating the link" : "Create a new link"}
         <span className="sr-only"> for {name}</span>
       </button>
       <p role="status" className="font-semibold text-flag empty:hidden">
@@ -143,7 +143,7 @@ function Letter({ made }: { made: Extract<NonNullable<LinkState>, { ok: true }> 
       setCopied(`${what} copied.`);
     } catch {
       text.current?.select();
-      setCopied("Press Ctrl and C to copy it.");
+      setCopied("Press Ctrl+C to copy it.");
     }
   };
   const id = useId();
@@ -161,13 +161,13 @@ function Letter({ made }: { made: Extract<NonNullable<LinkState>, { ok: true }> 
           Copy only the link
         </button>
         <a href={made.link} target="_blank" rel="noreferrer">
-          See what they see
+          Preview the invitation
         </a>
         <span role="status" className="font-semibold text-stamp">
           {copied}
         </span>
       </div>
-      <p className="mt-3">Nothing is sent for you. This link is shown once, and you can make a new one at any time.</p>
+      <p className="mt-3">The app does not send this message for you. The link is shown only once, and you can create a new one at any time.</p>
     </div>
   );
 }

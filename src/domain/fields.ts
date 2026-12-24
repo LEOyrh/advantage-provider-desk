@@ -37,14 +37,14 @@ const FIELDS: Record<string, Field> = {
   legal_name: { label: "legal name", format: "text" },
   changes: { label: "what has changed", format: "text" },
   owner_gone: { label: "former owner", format: "text" },
-  taken_back: { label: "question answered with yes before", format: "text" },
+  taken_back: { label: "question answered yes before", format: "text" },
   attestation_date: { label: "signature date", format: "date", about: /date signed/i },
   discipline_disclosed: { label: "answer about discipline", format: "yes_no", about: /loss of the license\?/i },
   board_certified: { label: "answer about board certification", format: "yes_no", about: /certified by a specialty board\?/i },
   prescribes_controlled: { label: "answer about controlled drugs", format: "yes_no", about: /prescribe controlled drugs\?/i },
   privileges_lost: { label: "answer about privileges", format: "yes_no", about: /renew your privileges\?/i },
   felony: { label: "answer about a felony", format: "yes_no", about: /convicted of a felony\?/i },
-  work_limits: { label: "answer about doing the work safely", format: "yes_no", about: /without accommodation\?/i },
+  work_limits: { label: "answer about ability to work safely", format: "yes_no", about: /without accommodation\?/i },
   illegal_drugs: { label: "answer about illegal drugs", format: "yes_no", about: /use illegal drugs now\?/i },
   agency_action: { label: "answer about agencies", format: "yes_no", about: /end of an agreement\?/i },
   barred_people: { label: "answer about convictions and bans", format: "yes_no", about: /barred from a federal health program\?/i },
@@ -65,7 +65,7 @@ const FIELDS: Record<string, Field> = {
   aggregate: { label: "yearly limit", format: "money", about: /aggregate/i },
   policy_expires: { label: "end date", format: "date", about: /policy period.*? to\b/i },
   covered_employer: { label: "employer", format: "text" },
-  coverage_basis: { label: "basis for cover", format: "text" },
+  coverage_basis: { label: "basis for coverage", format: "text" },
   job: { label: "job", format: "job" },
   owner: { label: "owner", format: "owner" },
   ccn: { label: "Medicare number", format: "text" },
@@ -76,7 +76,7 @@ const FIELDS: Record<string, Field> = {
   holder: { label: "name", format: "text" },
   school: { label: "school", format: "text" },
   degree: { label: "degree", format: "text" },
-  issued_on: { label: "day it was given", format: "date", about: /given|issued|dated|this/i },
+  issued_on: { label: "date issued", format: "date", about: /given|issued|dated|this/i },
   signer: { label: "name of the person who signed", format: "text", beside: /^printed name$/i },
   signer_title: { label: "title of the person who signed", format: "text" },
   signed_on: { label: "date next to the signature", format: "date", about: /date/i },
@@ -115,9 +115,9 @@ export const wordsBeside = (field: string): RegExp | "none" | null => (FIELDS[fi
 /** For someone who types what they see on a page. The rules need the words in front of a date, so without them we ask for the whole line. */
 export function asWritten(field: string, before: string[]): string {
   const known = FIELDS[field];
-  if (!known?.about) return "Type it as it is on the page.";
+  if (!known?.about) return "Type it exactly as it appears on the page.";
   const { such } = INTRODUCED[known.format];
-  return before.some((words) => known.about.test(words)) ? `Type it as it is on the page, such as ${such}.` : `Type the whole line, with the words in front of the ${known.label}.`;
+  return before.some((words) => known.about.test(words)) ? `Type it exactly as it appears on the page, such as ${such}.` : `Type the whole line, including the words before the ${known.label}.`;
 }
 
 /** The value in what someone copied from a page, in the form the rules use: "October 31, 2027" is 2027-10-31. */

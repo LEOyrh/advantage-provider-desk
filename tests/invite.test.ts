@@ -78,7 +78,7 @@ describe("the desk of whoever recruits", () => {
     const page = await html(Invitations());
     expect(browser.cookies.get("desk_person")).toBe("tessa");
     for (const { name } of INVITED) expect(page).toContain(name);
-    expect(page.indexOf("Call these first")).toBeLessThan(page.indexOf("On their way"));
+    expect(page.indexOf("Follow up first")).toBeLessThan(page.indexOf("On their way"));
     expect(page.indexOf("Nadia Petrov")).toBeLessThan(page.indexOf("On their way"));
   });
 
@@ -125,7 +125,7 @@ describe("the desk of whoever recruits", () => {
     await site.db.query("insert into credentialing.person (workspace_id, id, name, role) values ($1, 'nora', 'Nora', 'coordinator')", [own]);
     await rememberWorkspace(own);
     expect(browser.cookies.get("desk_workspace")).toBe(own);
-    await expect(demo.openDemo()).rejects.toThrow("went to /queue");
+    await expect(demo.openDemo()).rejects.toThrow("went to /overview");
     expect(browser.cookies.get("desk_workspace")).toBe(samples);
   });
 });
@@ -153,7 +153,7 @@ describe("the invitation somebody opens", () => {
 
   it("explains a link that is wrong or was replaced", async () => {
     const page = await letter("x".repeat(22));
-    expect(page).toContain("This link does not work any more");
+    expect(page).toContain("This link is no longer valid");
     expect(page).toContain('href="/apply"');
     expect(await acceptInvitation(null, form({ code: "x".repeat(22) }))).toMatchObject({ ok: false, error: expect.stringContaining("does not work any more") });
     expect(browser.cookies.has("desk_invitation")).toBe(false);
@@ -177,7 +177,7 @@ describe("the invitation somebody opens", () => {
     expect((await loadDraft(site.db, (await guest.who())!.id)).answers).toMatchObject({ npi: ROBIN.npi, name: ROBIN.name });
     const after = await html(Apply());
     expect(after).toContain("Welcome back");
-    expect(after).toContain("Tessa Boone invited you, and sees how far you are. Never what you answer.");
+    expect(after).toContain("Tessa Boone invited you and can see your progress but not your answers.");
   });
 
   it("tells the one who started from everybody else", async () => {
@@ -185,7 +185,7 @@ describe("the invitation somebody opens", () => {
     const guest = await someone();
     browser.visitor = guest;
     await expect(acceptInvitation(null, form({ code }))).rejects.toThrow("went to /apply/you");
-    expect(await letter(code)).toContain("You have started already");
+    expect(await letter(code)).toContain("You have already started");
     for (const other of [null, await someone()]) {
       browser.visitor = other;
       const page = await letter(code);
@@ -199,7 +199,7 @@ describe("the invitation somebody opens", () => {
     const fresh = again.link.split("#")[1];
     expect(await letter(fresh)).toContain("Start my application");
     browser.visitor = guest;
-    expect(await letter(fresh)).toContain("You have started already");
+    expect(await letter(fresh)).toContain("You have already started");
     await expect(acceptInvitation(null, form({ code: fresh }))).rejects.toThrow("went to /apply/you");
   });
 

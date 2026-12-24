@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Apply" };
 /** Who can apply here. */
 const WHO: Record<Applicant, { title: string; who: string; other: string }> = {
   person: { title: "I am a doctor or a nurse practitioner", who: `For yourself, in ${PERSON_STEPS.length} short parts`, other: "Apply for yourself instead" },
-  organization: { title: "I sign for an organization", who: `For a hospital, a clinic or an agency, in ${ORGANIZATION_STEPS.length} short parts`, other: "Apply for an organization instead" },
+  organization: { title: "I am applying for an organization", who: `For a hospital, a clinic or an agency, in ${ORGANIZATION_STEPS.length} short parts`, other: "Apply for an organization instead" },
 };
 
 export default async function Apply() {
@@ -42,13 +42,13 @@ export default async function Apply() {
       <div className="space-y-8">
         {news.length > 0 && (
           <section className="sheet overflow-hidden">
-            <h2 className="px-6 pt-6 pb-3 sm:px-8">New for you</h2>
+            <h2 className="px-6 pt-6 pb-3 sm:px-8">New updates</h2>
             <NoticeList notices={news} action={openNews} wide />
           </section>
         )}
         {sent.length > 0 && (
           <section className="sheet p-6 sm:p-8">
-            <h2>What you sent</h2>
+            <h2>Submitted applications</h2>
             <ul className="mt-3 divide-y divide-line">
               {sent.map((s) => (
                 <li key={`${s.caseId} ${s.signedAt}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
@@ -56,7 +56,7 @@ export default async function Apply() {
                     <strong>{s.about}</strong>, signed {s.organization && `by ${s.typedName} `}
                     {longDate(dayIn(new Date(s.signedAt)))}
                   </span>
-                  <Link href={`/apply/sent/${s.caseId}`}>See where it stands</Link>
+                  <Link href={`/apply/sent/${s.caseId}`}>View status</Link>
                 </li>
               ))}
             </ul>
@@ -65,29 +65,29 @@ export default async function Apply() {
         {invited && account && (
           <section className="sheet p-6 sm:p-8">
             <h1>{invited.letter.from} invited you</h1>
-            <p className="mt-3 mb-6 max-w-[56ch] text-lg">Your name, NPI number and specialty are filled in already. The rest takes about ten minutes, and each answer is saved.</p>
+            <p className="mt-3 mb-6 max-w-[56ch] text-lg">Your name, NPI number and specialty are already filled in. The rest takes about ten minutes, and each answer is saved.</p>
             <ActionForm action={acceptInvitation} fields={{ code: invited.code }} submit="Start my application" busy="One moment" />
           </section>
         )}
         <section className="sheet p-6 sm:p-8">
-          <h1 className={invited && account ? "text-2xl" : undefined}>{done > 0 ? "Welcome back" : invited && account ? "Or start without the invitation" : sent.length > 0 ? "Send another" : "Join the plan’s network"}</h1>
+          <h1 className={invited && account ? "text-2xl" : undefined}>{done > 0 ? "Welcome back" : invited && account ? "Or start without the invitation" : sent.length > 0 ? "Submit another application" : "Join the plan’s network"}</h1>
           {done > 0 ? (
             <p className="mt-3 text-lg">
-              {done} of {steps.length} parts {about && `for ${about} `}are done. {next ? "You can go on where you stopped." : "All that is left is to look it over and sign."}
+              {done} of {steps.length} parts {about && `for ${about} `}are done. {next ? "You can continue where you stopped." : "The only steps left are to review it and sign."}
             </p>
           ) : (
             <p className="mt-3 max-w-[56ch] text-lg">
-              It takes about ten minutes. We ask one thing at a time and save each answer, so you can stop at any point and come back.
+              The application takes about ten minutes. Each answer is saved, so you can stop at any point and return later.
             </p>
           )}
           {!account && (
             <ol className="mt-4 list-decimal space-y-1 pl-6">
-              <li>Create an account. It keeps your answers, and nobody else can sign for you.</li>
-              <li>Answer a few short parts. A clinician has {PERSON_STEPS.length} of them, and an organization {ORGANIZATION_STEPS.length}.</li>
-              <li>Look it over and sign. Then the plan’s staff check it.</li>
+              <li>Create an account, so your answers are saved and only you can sign.</li>
+              <li>Complete the short sections. A clinician has {PERSON_STEPS.length} sections and an organization has {ORGANIZATION_STEPS.length}.</li>
+              <li>Review and sign. The plan’s staff then review your application.</li>
             </ol>
           )}
-          {invitedBy && <p className="mt-2 text-soft">{invitedBy} invited you, and sees how far you are. Never what you answer.</p>}
+          {invitedBy && <p className="mt-2 text-soft">{invitedBy} invited you and can see your progress but not your answers.</p>}
           {account && done === 0 ? (
             <form action={startAs} className="mt-6 grid gap-4 sm:grid-cols-2">
               {(["person", "organization"] as const).map((as) => (
@@ -116,7 +116,7 @@ export default async function Apply() {
                     Create an account
                   </Link>
                   <span>
-                    Have one? <Link href="/sign-in">Sign in</Link>
+                    Already have an account? <Link href="/sign-in">Sign in</Link>
                   </span>
                 </>
               )}
@@ -124,22 +124,21 @@ export default async function Apply() {
           )}
           <div className="mt-8 bg-marker p-4">
             <p>
-              <strong>This is a prototype, not a real plan.</strong> Nothing you send is used to credential anyone. Leave out anything private, or let us fill it in for a doctor or
-              a hospital that does not exist.{done > 0 && " That replaces your answers."}
+              <strong>This is a prototype, not a real plan.</strong> Nothing you submit is used for credentialing. Please do not enter private information. You can also fill in the form with a sample doctor or hospital.{done > 0 && " That replaces your answers."}
             </p>
             {account ? (
               <form action={fillIn} className="mt-3 flex flex-wrap gap-3">
                 <button name="as" value="person" className="btn btn-quiet">
-                  Use a made-up doctor
+                  Use a sample doctor
                 </button>
                 <button name="as" value="organization" className="btn btn-quiet">
-                  Use a made-up hospital
+                  Use a sample hospital
                 </button>
               </form>
             ) : (
               <div className="mt-3">
                 <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
-                <p className="mt-2">No email and no password. It closes after a day, or when you are away for {RULES.idleMinutes} minutes.</p>
+                <p className="mt-2">This guest account needs no email or password. It closes after a day, or after {RULES.idleMinutes} minutes.</p>
               </div>
             )}
           </div>
@@ -147,25 +146,24 @@ export default async function Apply() {
       </div>
       <aside className="space-y-6 lg:pt-2">
         <div>
-          <h2>What to have at hand</h2>
+          <h2>What you will need</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>The NPI number, your own or that of the organization</li>
-            <li>For yourself: where you worked in the last {PLAN.workHistoryYears} years, with the months</li>
-            <li>For an organization: its places, and who owns {OWNER_FROM} percent or more</li>
+            <li>Your NPI number or the organization’s NPI number</li>
+            <li>For yourself, your work history for the last {PLAN.workHistoryYears} years, with months</li>
+            <li>For an organization, its locations and everyone who owns {OWNER_FROM} percent or more</li>
           </ul>
-          <p className="mt-2 text-soft">The license and other papers come later. We tell you which ones.</p>
+          <p className="mt-2 text-soft">We will ask for the license and other documents later and tell you which ones we need.</p>
         </div>
         <div>
           <h2>What we ask everyone</h2>
           <p className="mt-2 text-soft">
-            Medicare rules make every plan ask clinicians about discipline, lost privileges, felonies and limits on their work. An organization is asked what Medicare asks when one enrolls. A yes does not
-            decide anything by itself. People read what you wrote.
+            Medicare rules require every plan to ask clinicians about discipline, lost privileges, felonies and limits on their work. Organizations answer the same questions that Medicare asks when they enroll. Answering yes does not automatically lead to a decline, because staff review your explanation.
           </p>
         </div>
         <div>
           <h2>Does your hospital apply for you?</h2>
           <p className="mt-2 text-soft">
-            If you only see patients in the hospital, it can list you on its roster and you need no application of your own. <Link href="/docs/product/organizations">Who needs one</Link>
+            If you only see patients in the hospital, the hospital can list you on its roster and you do not need your own application. <Link href="/docs/product/organizations">Who needs one</Link>
           </p>
         </div>
       </aside>

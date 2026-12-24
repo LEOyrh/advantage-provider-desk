@@ -28,14 +28,13 @@ export default async function DeploymentsPage() {
     <DocFrame page={page} headings={[]}>
       <h1>Deployments</h1>
       <p>
-        Each row is one production release, starting with 0.3.0. The last step of the build writes it, moments before the version goes live, so nobody has to remember
-        to. Going back to an older version adds none. Rows cannot be edited or removed. The{" "}
-        <Link href="/docs/changelog">changelog</Link> says what each version changed. Times are US Central.
+        Each row is one production release, starting with version 0.3.0. The last step of the build adds the row just before the version goes live. Rolling back to an older version does not add a row. Rows cannot be edited or removed. The{" "}
+        <Link href="/docs/changelog">changelog</Link> describes what changed in each version. Times are US Central.
       </p>
       {list === null ? (
-        <p>The history could not be read right now. Try again in a minute.</p>
+        <p>The deployment history is not available right now. Try again in a minute.</p>
       ) : list.length === 0 ? (
-        <p>No deployment is on record here. A copy running on your own computer has none.</p>
+        <p>There are no deployments to show. A copy running on your own computer does not record any.</p>
       ) : (
         <div className="doc-table" tabIndex={0} role="group" aria-label="Table">
           <table>

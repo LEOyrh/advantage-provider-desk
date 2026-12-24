@@ -54,7 +54,7 @@ const UNREADABLE: Result = { ok: false, error: "That form was not complete. Relo
 /** The change is in by now, whatever claims says to it. What does not get through is tried again later. */
 async function tellClaims() {
   const session = await findSession();
-  if (session) await sendChanges(session.db, session.workspaceId).catch((error) => console.error("Could not send changes to claims.", error));
+  if (session) await sendChanges(session.db, session.workspaceId).catch((error) => console.error("Could not send changes to the claims system.", error));
 }
 
 async function finish(work: Promise<Result>): Promise<Result> {
@@ -221,7 +221,7 @@ export async function settle(_: FormState, form: FormData): Promise<FormState> {
     reason: text,
     identityCheck: text,
   });
-  if (!input) return { ok: false, error: "Choose how this is settled." };
+  if (!input) return { ok: false, error: "Choose how to resolve this." };
   return finish(commands.settleFinding(await getSession(), input.caseId, input));
 }
 

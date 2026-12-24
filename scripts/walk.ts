@@ -70,7 +70,7 @@ async function finish(walk: Walk, file: string, lines: number) {
     await b.until("!!document.querySelector('#ways-out, #decision')", "the file");
     // A way out that is not the first one to try is folded up. A person opens it, and so does this.
     const button = await b.run<string | null>(`(() => {
-      const button = [...document.querySelectorAll("main button")].find((e) => ["Settle and sign", "Mark as reviewed"].includes(e.textContent.trim()));
+      const button = [...document.querySelectorAll("main button")].find((e) => ["Resolve and sign", "Mark as reviewed"].includes(e.textContent.trim()));
       const form = button?.closest("form");
       if (!form) return null;
       for (let fold = form.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
@@ -82,7 +82,7 @@ async function finish(walk: Walk, file: string, lines: number) {
       await b.click("Open the result", "main button");
       await b.until(`![...document.querySelectorAll("main button")].some((e) => /^Open/.test(e.innerText))`, "what the Data Bank says");
     }
-    if (button === "Settle and sign") {
+    if (button === "Resolve and sign") {
       await b.run(`(document.querySelector("[data-now] input[value=for_committee]") ?? document.querySelector("[data-now] input[name=outcome]")).click()`);
       await b.type("reason", "Read both papers, and the committee should weigh this.", "[data-now]");
     }
@@ -108,7 +108,7 @@ async function sign(walk: Walk, madeUp: string, signer: string) {
   await agree(walk);
   await fits(walk);
   await b.click("Sign and send");
-  await b.sees("Your application is in");
+  await b.sees("Your application was submitted");
   await fits(walk);
 }
 
@@ -120,11 +120,11 @@ async function papers(walk: Walk, button: string, coordinator: string) {
   await fits(walk);
   const count = () => b.run<number>(`Number.parseInt(document.querySelector("#papers")?.innerText ?? "0", 10) || document.querySelectorAll("#papers").length`);
   const all = await count();
-  await b.click("Send one with a mistake");
+  await b.click("Send one with an error");
   await b.until(`!document.querySelector("#papers")?.innerText.startsWith("${all} ")`, "one paper less", 60);
   await b.click("Send good copies of all");
   await b.until(`!document.querySelector("#papers")`, "an empty list", 90);
-  await b.sees("Nothing to do right now");
+  await b.sees("No action needed right now");
   const file = await b.run<string>("location.href");
   await actAs(walk, coordinator);
   await b.go(file);
@@ -152,12 +152,12 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
   },
 
   async "a doctor applies and sends papers"(walk) {
-    await sign(walk, "Use a made-up doctor", SAMPLE_DOCTORS[0].name);
+    await sign(walk, "Use a sample doctor", SAMPLE_DOCTORS[0].name);
     await papers(walk, "Send your papers", "Nora Pell");
   },
 
   async "a hospital applies and sends papers"(walk) {
-    await sign(walk, "Use a made-up hospital", SAMPLE_ORGANIZATIONS[0].officer!);
+    await sign(walk, "Use a sample hospital", SAMPLE_ORGANIZATIONS[0].officer!);
     await papers(walk, "Send its papers", "Ike Sandoval");
   },
 
@@ -176,7 +176,7 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
     await b.type("disciplineNote", "The Oklahoma board reprimanded me over late records. I should have named it the first time.");
     for (const question of ["boardCertified", "controlledDrugs"]) await choose(walk, question, "yes");
     for (const question of ["privileges", "felony", "limits", "drugs"]) await choose(walk, question, "no");
-    await b.sees("Everything is answered.");
+    await b.sees("All questions are answered.");
     await b.type("typedName", "Renata Kessler-Boyd");
     await agree(walk);
     await fits(walk);
@@ -192,7 +192,7 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
 
   async "a hospital applies again with a new owner"(walk) {
     const { b, base } = walk;
-    await sign(walk, "Use a made-up hospital", "Marian Oakes");
+    await sign(walk, "Use a sample hospital", "Marian Oakes");
     const file = await papers(walk, "Send its papers", "Ike Sandoval");
     await finish(walk, file, 20);
     await decide(walk, file, "declined", { votesFor: "2", votesAgainst: "3", grounds: "standards", fairnessReviewer: "lund", reason: "The committee wants to know first who runs the hospital from May on." });
@@ -207,7 +207,7 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
     await choose(walk, "agencyAction", "yes");
     await b.type("agencyActionNote", "The State Department of Health fined us $1,500 in March 2024 for late fire drills. We have passed since.");
     await choose(walk, "barred", "no");
-    await b.sees("Everything is answered.");
+    await b.sees("All questions are answered.");
     await b.type("typedName", "Marian Oakes");
     await agree(walk);
     await fits(walk);
@@ -249,7 +249,7 @@ WALKS["a full review, from the monthly check to three more years"] = async (walk
   await b.until("document.activeElement?.name === 'drugs'", "the question that is still open");
   await fits(walk);
   await choose(walk, "drugs", "no");
-  await b.sees("Everything is answered.");
+  await b.sees("All questions are answered.");
   await b.click("Sign and send");
   await b.sees("papers to send");
   await fits(walk);
@@ -262,7 +262,7 @@ WALKS["a full review, from the monthly check to three more years"] = async (walk
   await finish(walk, file, 16);
   await decide(walk, file, "approved", { votesFor: "5", votesAgainst: "0", reason: "The second place is noted, and everything on the file is in order again." });
   await actAs(walk, "Grace Lindqvist");
-  await b.sees("Your full review is done");
+  await b.sees("Your recredentialing is complete");
   await fits(walk);
 };
 

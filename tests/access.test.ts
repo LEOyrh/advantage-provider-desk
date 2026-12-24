@@ -27,7 +27,7 @@ const looks = () => db.query<{ who: string; role: string; what: string; file: st
 describe("being refused", () => {
   it("is a line, with who, their role and which file, and nothing changed", async () => {
     expect(await cmd.askApplicant(as("ruth"), "marsh", ["state_drug_registration"], "Please send this document to us.")).toMatchObject({ ok: false });
-    expect(await looks()).toEqual([{ who: "ruth", role: "compliance", what: "refused", file: "marsh", summary: 'Tried to ask the applicant for something and was told: "Your role cannot do this."' }]);
+    expect(await looks()).toEqual([{ who: "ruth", role: "compliance", what: "refused", file: "marsh", summary: 'Tried to ask the applicant for something and was refused. Message: "Your role does not have permission to do this."' }]);
   });
 
   it("is a line for each thing they tried", async () => {
@@ -42,7 +42,7 @@ describe("being refused", () => {
     expect(await cmd.decide(as("brandt"), "fenwick", { ...DECISION, reason: "No." })).toMatchObject({ ok: false });
     expect(await looks()).toEqual([]);
     expect(await cmd.decide(as("brandt"), "fenwick", { ...DECISION, outcome: "declined" })).toMatchObject({ ok: false });
-    expect(await looks()).toMatchObject([{ who: "brandt", what: "refused", file: "fenwick", summary: 'Tried to decide the file and was told: "Only the committee can decline a provider."' }]);
+    expect(await looks()).toMatchObject([{ who: "brandt", what: "refused", file: "fenwick", summary: 'Tried to decide the file and was refused. Message: "Only the committee can decline a provider."' }]);
   });
 
   it.each([
@@ -51,7 +51,7 @@ describe("being refused", () => {
     ["make a new link for a provider", () => renew(as("nora"), "1")],
   ])("covers trying to %s", async (tried, tries) => {
     expect(await tries()).toMatchObject({ ok: false });
-    expect(await looks()).toMatchObject([{ who: "nora", what: "refused", summary: `Tried to ${tried}. Their role cannot.` }]);
+    expect(await looks()).toMatchObject([{ who: "nora", what: "refused", summary: `Tried to ${tried}, which their role does not allow.` }]);
   });
 
   it("covers a Data Bank result, somebody else's file, the monthly check and invitations", async () => {
@@ -158,7 +158,7 @@ it("writes a spreadsheet that runs nothing", () => {
   const line: LogLine = { key: "c1", at: "2026-12-28T15:00:00Z", writtenAt: "2026-12-22T09:30:00Z", actor: "nora", role: null, what: "settled", caseId: "marsh", summary: '=HYPERLINK("https://example.com")' };
   const csv = (...lines: LogLine[]) => asCsv(lines, PEOPLE, new Map([["marsh", "Joel Marsh"]])).split("\r\n");
   const [head, row] = csv(line);
-  expect(head).toBe('"Time (UTC)","Written down (UTC)","Who","Role","What","File","Details"');
+  expect(head).toBe('"Time (UTC)","Recorded (UTC)","Who","Role","What","File","Details"');
   expect(row).toBe('"2026-12-28T15:00:00Z","2026-12-22T09:30:00Z","Nora Pell","Credentialing coordinator","settled","Joel Marsh","\'=HYPERLINK(""https://example.com"")"');
   for (const start of ["=", "+", "-", "@", "\t", "\r", "\n", "\uFF1D", "\uFF0B", "\uFF0D", "\uFF20"]) expect(asCsv([{ ...line, summary: `${start}1` }], PEOPLE, new Map()), JSON.stringify(start)).toContain(`,"'${start}1"`);
   expect(csv({ ...line, summary: 'Said "no", twice' })[1]).toContain(',"Said ""no"", twice"');

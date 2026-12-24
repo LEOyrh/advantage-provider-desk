@@ -39,9 +39,9 @@ export function signedAnswers(known: Known, input: Omit<SigningReview, "shown">,
   const answers = answersOf(known, input.typed, today);
   const [wrong] = reviewProblems(known, input.typed, today);
   must(!wrong, wrong?.text ?? "");
-  must(input.agreed, "Tick the box first. It says that you agree to sign here.");
+  must(input.agreed, "Check the box to agree to sign electronically.");
   const signer = known.subject.kind === "organization" ? answers.officer : known.subject.name;
-  must(sameName(input.typedName, signer), `Type your name as it is on the form: ${signer}.`);
+  must(sameName(input.typedName, signer), `Type your name as it appears on the form: ${signer}.`);
   return { answers, signer, typedName: oneLine(input.typedName) };
 }
 
@@ -51,13 +51,13 @@ export const typedOn = (body: string, documentId: string, reader: string, said: 
 
 /** `account` is whoever is signed in, for a provider who applied on this site. The sample files have none. */
 export const signReview = (ctx: Context, caseId: string, input: SigningReview, account: { account: Account; addressMark: string | null } | null = null): Promise<Result> =>
-  onFile(ctx, "sign a full review", caseId, ["applicant"], async ({ tx, ws, today, file, state, log }) => {
+  onFile(ctx, "sign a recredentialing form", caseId, ["applicant"], async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
-    must(waitsForSignature(file, state), "There is nothing to sign here.");
+    must(waitsForSignature(file, state), "This form is not ready to sign.");
     const { subject } = file.record;
     const organization = subject.kind === "organization";
     const { known, before } = await startOf(tx, ws, file);
-    must(input.shown === reviewMark(known, before), "What we have about you changed after this page was opened. Read it again.");
+    must(input.shown === reviewMark(known, before), "Your information changed after this page was opened. Please review it again.");
     const { answers, typedName } = signedAnswers(known, input, today);
 
     const line = formLine(state)!;
@@ -67,7 +67,7 @@ export const signReview = (ctx: Context, caseId: string, input: SigningReview, a
     const document = {
       id: signed === 0 ? `${caseId}-form` : `${caseId}-form-${signed + 1}`,
       kind: organization ? ("ownership" as const) : ("application" as const),
-      title: "Full review",
+      title: "Recredentialing form",
       target: null,
       body,
       receivedOn: today,
@@ -77,7 +77,7 @@ export const signReview = (ctx: Context, caseId: string, input: SigningReview, a
     await insert(tx, "reading", typedOn(body, document.id, caseId, reviewReadings(answers, today)).map((reading) => rows.readingRow(ws, caseId, reading)));
 
     const statement = reviewStatement(organization, signed > 0);
-    await log("review_signed", "Answered the questions of the full review and signed.", { document: document.id, statement: statement.version });
+    await log("review_signed", "Answered the recredentialing questions and signed.", { document: document.id, statement: statement.version });
     if (account) {
       must(await stillSignedIn(tx, account.account), "You were signed out. Sign in again.");
       const mine = await tx.query(
@@ -88,5 +88,5 @@ export const signReview = (ctx: Context, caseId: string, input: SigningReview, a
       must(mine.length > 0, "This is not yours to sign.");
       await keepSignature(tx, ws, caseId, { accountId: account.account.id, typedName, statement, answers, document: body, signedAt: ctx.now.toISOString(), addressMark: account.addressMark });
     }
-    return "Signed and sent. We ask every source again now.";
+    return "Signed and sent. We will now check every source again.";
   });

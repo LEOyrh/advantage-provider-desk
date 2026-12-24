@@ -39,7 +39,7 @@ describe("saving", () => {
     await addTo(here.site.db, dana.id, "work", old, NOW);
     await addTo(here.site.db, dana.id, "work", now, NOW);
     expect((await dana.draft()).jobs).toEqual([now, old]);
-    expect(await addTo(here.site.db, dana.id, "work", { ...now, from: "" }, NOW)).toEqual({ ok: false, problems: [{ field: "jobs", part: "from", text: "Choose the month and write the year it started." }] });
+    expect(await addTo(here.site.db, dana.id, "work", { ...now, from: "" }, NOW)).toEqual({ ok: false, problems: [{ field: "jobs", part: "from", text: "Choose the month and enter the year it started." }] });
     expect(await addTo(here.site.db, dana.id, "work", { ...now, place: "Clinic 123-45-6789" }, NOW)).toMatchObject({ ok: false });
     await removeFrom(here.site.db, dana.id, "work", jobText(old), NOW);
     expect((await dana.draft()).jobs).toEqual([now]);
@@ -133,7 +133,7 @@ describe("the NPI registry", () => {
     await sql("update credentialing.application_draft set lookups = $2 where account_id = $1", [dana.id, MOST.lookups - 1]);
     for (let i = 0; i < 3; i += 1) expect(await dana.save("npi", { npi: REAL })).toMatchObject({ ok: true });
     expect(here.asked).toHaveLength(2);
-    // Nobody was asked the last time, so the file must not say that somebody was and did not answer.
+    // Nobody was asked the last time, so the file must not say that somebody was and did not respond.
     expect((await loadDraft(here.site.db, dana.id)).registry).toBeNull();
   });
 
@@ -146,7 +146,7 @@ describe("the NPI registry", () => {
     const [{ workspaceId }] = await dana.signed();
     const [file] = await loadFiles(here.site.db, workspaceId, result.caseId);
     expect(file.checks).toMatchObject([{ source: "nppes", checkedOn: "2026-11-03" }]);
-    expect((await loadAudit(here.site.db, workspaceId, result.caseId)).map((e) => e.summary).join()).toContain("Asked the NPI registry about this number on Nov 3, 2026. It answered.");
+    expect((await loadAudit(here.site.db, workspaceId, result.caseId)).map((e) => e.summary).join()).toContain("Looked up this number in the NPI registry on Nov 3, 2026. It answered.");
   });
 
   it("never hears about a made-up number", async () => {

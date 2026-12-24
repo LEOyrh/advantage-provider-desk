@@ -56,8 +56,8 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
       duration: 250,
       waitForElement: 3000,
       overlayClickBehavior: "none",
-      nextBtnText: at === 0 ? "Show me around" : "Next",
-      prevBtnText: at === 0 ? "I will look on my own" : "Back",
+      nextBtnText: at === 0 ? "Take the tour" : "Next",
+      prevBtnText: at === 0 ? "Skip the tour" : "Back",
       doneBtnText: "Finish",
       closeBtnLabel: "Close the tour",
       onNextClick: () => (at + 1 < STOPS.length ? go(at + 1) : goTo(null)),
@@ -87,10 +87,10 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
       {!moving && (
         <>
           <button type="button" onClick={() => go(at)} className="font-bold underline underline-offset-4">
-            Go on
+            Continue
           </button>
           <button type="button" onClick={() => goTo(null)} className="underline underline-offset-4">
-            End it
+            End tour
           </button>
         </>
       )}
@@ -101,7 +101,7 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
 /** Whose page this is, above the words. */
 function who(people: Person[], id: string | null): string {
   const person = people.find((p) => p.id === id);
-  return person ? `<p class="guide-who">You are now <strong>${person.name}</strong>, ${ROLE_NAMES[person.role].toLowerCase()}</p>` : "";
+  return person ? `<p class="guide-who">You are viewing this page as <strong>${person.name}</strong>, ${ROLE_NAMES[person.role].toLowerCase()}</p>` : "";
 }
 
 /** Starts the tour from the beginning, wherever somebody is. */
@@ -117,7 +117,7 @@ export function StartGuide({ className }: { className: string }) {
         move(() => showStop(1));
       }}
     >
-      Show me around
+      Take the tour
     </button>
   );
 }

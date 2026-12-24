@@ -62,8 +62,8 @@ export function letter(site: string, says: Says): { subject: string; text: strin
       subject: "Your password was changed",
       text: `The password for this address on Advantage Provider Desk was changed.\n\nIf it was you, you do not need to do anything.\n\nIf it was not you, someone may be able to read your email. Change the password of your email first. Then take this account back:\n${site}/forgot`,
     };
-  const [subject, first] = says === "asks" ? ["We need something from you", "We need something from you for your application."] : ["There is news on your application", "There is something new on your application."];
-  return { subject, text: `${first}\n\nSign in to see it:\n${site}/sign-in\n\nWe leave the details out, because anyone can forward an email.\n\n${PROTOTYPE}` };
+  const [subject, first] = says === "asks" ? ["We need something from you", "We need something from you for your application."] : ["There is an update on your application", "There is an update on your application."];
+  return { subject, text: `${first}\n\nSign in to see it:\n${site}/sign-in\n\nWe do not include details in emails, because emails can be forwarded.\n\n${PROTOTYPE}` };
 }
 
 export function linksIn(site: string, send: (email: Email) => Promise<void>): Links {

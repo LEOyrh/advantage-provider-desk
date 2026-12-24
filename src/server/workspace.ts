@@ -105,7 +105,7 @@ export async function createWorkspace(db: Db, openedFrom: string | null, { looku
       [
         ...INVITED.map(({ name, npi, invited }) => ({ at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`, actor: "tessa", action: "invited", caseId: null, summary: `Invited ${name}, NPI ${npi}, to apply.` })),
         ...built.flatMap(({ events }) => events),
-        { at: `${lastRun}T15:00:00Z`, actor: "ruth", action: "monitored", caseId: null, summary: `Asked ${questions} questions about ${MEMBERS.length} providers. Nothing new.` },
+        { at: `${lastRun}T15:00:00Z`, actor: "ruth", action: "monitored", caseId: null, summary: `Ran ${questions} checks on ${MEMBERS.length} providers. No new findings.` },
       ]
         .sort((a, b) => a.at.localeCompare(b.at))
         .map((entry) => rows.auditRow(ws, entry)),
@@ -143,7 +143,7 @@ export async function mayAskRegistry(db: Db, ws: string): Promise<boolean> {
   return lookups <= LIMITS.lookups;
 }
 
-export const FULL = `This desk is full. It has had ${LIMITS.changes} changes, or it has ${LIMITS.people} lines about people on rosters, and that is the most it can.`;
+export const FULL = `This workspace has reached its limit of ${LIMITS.changes} changes or ${LIMITS.people} roster entries.`;
 export async function mayChange(db: Db, ws: string): Promise<boolean> {
   const [{ full }] = await db.query<{ full: boolean }>(
     `select exists (select from credentialing.audit_event where workspace_id = $1 offset $2)

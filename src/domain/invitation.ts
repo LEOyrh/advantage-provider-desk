@@ -50,11 +50,11 @@ export function ago(day: string, today: string): string {
 
 const HELPS: Record<Part, string> = {
   npi: "They can look the number up by name in the national registry.",
-  you: "It is their name, date of birth and specialty. Two minutes on the phone is enough.",
-  place: "If they work in more than one place, the main one is enough for now.",
-  work: "This is the longest part. Offer to go through it on the phone. The month and year are enough.",
-  questions: "Tell them that a yes does not decide anything by itself. Do not ask what they answered.",
-  sign: "They only have to look it over and sign. If the password is gone, the sign-in page can reset it.",
+  you: "This part asks for their name, date of birth and specialty. You can complete it with them on the phone in about two minutes.",
+  place: "If they work in more than one place, they only need to enter the main one for now.",
+  work: "This is the longest part. Offer to go through it with them on the phone. They only need the month and year of each job.",
+  questions: "Tell them that answering yes does not automatically lead to a decline. Do not ask what they answered.",
+  sign: "They only have to review it and sign. If they forgot their password, they can reset it on the sign-in page.",
 };
 
 export interface Standing {
@@ -67,11 +67,11 @@ export interface Standing {
 }
 
 export function standing(i: Invitation, today: string): Standing {
-  if (i.sentOn) return { group: "arrived", says: i.decided ? "Decided. Credentialing gives them the answer" : "Sent. Credentialing is working on it", help: null, since: i.sentOn };
+  if (i.sentOn) return { group: "arrived", says: i.decided ? "Decided. Credentialing will notify them" : "Submitted. Credentialing is reviewing it", help: null, since: i.sentOn };
   const since = i.movedOn ?? i.invitedOn;
   const quiet = daysBetween(since, today) >= QUIET_DAYS;
-  const says = i.part === null ? "Has not started" : i.part === "sign" ? "Everything is filled in, not signed yet" : `Filling it in. Next is ${PARTS[i.part]}`;
-  const help = i.part === null ? "The link may be lost in their inbox. Call them, and make a new one if they need it." : HELPS[i.part];
+  const says = i.part === null ? "Has not started" : i.part === "sign" ? "Completed but not signed yet" : `In progress. Next is ${PARTS[i.part]}`;
+  const help = i.part === null ? "They may have missed the link. Call them, and create a new link if they need one." : HELPS[i.part];
   return { group: quiet ? "call" : "going", says, help: quiet ? help : null, since };
 }
 
@@ -82,4 +82,4 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0];
 
 /** A message to paste into an email or a text. The app sends nothing by itself. */
 export const messageFor = (name: string, from: string, link: string) =>
-  `Hi ${firstName(name)}, this is ${from}. We would like you in our network. You can apply here:\n\n${link}\n\nIt takes about ten minutes, and you can stop and come back. Have the last five years of jobs at hand. Call me if you get stuck.`;
+  `Hi ${firstName(name)}, this is ${from}. We would like to invite you to join our network. You can apply here:\n\n${link}\n\nIt takes about ten minutes, and you can stop and come back. Please have your work history for the last five years ready. Call me if you have any questions.`;

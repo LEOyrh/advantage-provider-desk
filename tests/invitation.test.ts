@@ -52,7 +52,7 @@ describe("where it stands", () => {
   it("asks for a call after seven quiet days, and not before", () => {
     expect(standing(invited({ invitedOn: daysAgo(6) }), TODAY)).toMatchObject({ group: "going", says: "Has not started", help: null });
     expect(standing(invited({ invitedOn: daysAgo(7) }), TODAY)).toMatchObject({ group: "call", help: expect.stringContaining("Call them") });
-    expect(standing(started("work", 6), TODAY)).toMatchObject({ group: "going", says: "Filling it in. Next is their work history", help: null });
+    expect(standing(started("work", 6), TODAY)).toMatchObject({ group: "going", says: "In progress. Next is their work history", help: null });
     expect(standing(started("work", 9), TODAY)).toMatchObject({ group: "call", help: expect.stringContaining("go through it on the phone") });
   });
 
@@ -68,8 +68,8 @@ describe("where it stands", () => {
 
   it("says that there is an answer, and who gives it", () => {
     const sent = (decided: boolean) => standing(started("sign", 40, { sentOn: daysAgo(40), decided }), TODAY);
-    expect(sent(false)).toMatchObject({ group: "arrived", says: "Sent. Credentialing is working on it", help: null });
-    expect(sent(true)).toMatchObject({ group: "arrived", says: "Decided. Credentialing gives them the answer", help: null });
+    expect(sent(false)).toMatchObject({ group: "arrived", says: "Submitted. Credentialing is reviewing it", help: null });
+    expect(sent(true)).toMatchObject({ group: "arrived", says: "Decided. Credentialing will notify them", help: null });
   });
 
   it("puts days into words", () => expect([0, 1, 2].map((days) => ago(daysAgo(days), TODAY))).toEqual(["today", "yesterday", "2 days ago"]));

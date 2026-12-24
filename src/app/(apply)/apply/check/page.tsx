@@ -22,19 +22,19 @@ export default async function Check() {
     <div className="mx-auto max-w-3xl">
       <section className="sheet p-6 sm:p-8">
         <h1>Check your answers</h1>
-        <p className="mt-3 text-soft">This is everything you told us{answers.applicant === "organization" && aboutWhom(answers).name && ` about ${aboutWhom(answers).name}`}, and all we will send. Change what is not right.</p>
+        <p className="mt-3 text-soft">These are all the answers you gave{answers.applicant === "organization" && aboutWhom(answers).name && ` about ${aboutWhom(answers).name}`}, and only these will be submitted. Correct anything that is wrong.</p>
         <AllAnswers answers={answers} today={today} />
         <div className="border-t-2 border-ink pt-6">
           {open ? (
             <>
-              <p className="mb-4">Something is still open: {STEPS.find((s) => s.id === open)!.title}.</p>
+              <p className="mb-4">These answers are still missing: {STEPS.find((s) => s.id === open)!.title}.</p>
               <Link href={`/apply/${open}`} className="btn inline-block px-6 py-2.5 text-lg text-white no-underline">
                 Answer it
               </Link>
             </>
           ) : (
             <Link href="/apply/sign" className="btn inline-block px-6 py-2.5 text-lg text-white no-underline">
-              Everything is right, go on to sign
+              Everything is correct, continue to sign
             </Link>
           )}
         </div>

@@ -11,10 +11,10 @@ const COLOR: Record<Standing, string> = { held: "text-flag", in_network: "text-s
 
 const about = ({ facilityType }: Organization) =>
   facilityType === MEDICAL_GROUP
-    ? "A medical group gets no review as a facility. The plan reviews each of its doctors and nurse practitioners, and checks the group, its owners and everybody else against the exclusion list."
+    ? "A medical group is not reviewed as a facility. The plan reviews each of its doctors and nurse practitioners, and checks the group, its owners and all other staff against the exclusion list."
     : facilityType === HOSPITAL
-      ? "The hospital has a review of its own. Doctors who see members on their own, or who are in the directory, need one too. Everybody else is checked against the exclusion list."
-      : "The facility has a review of its own. Whoever works there is checked against the exclusion list.";
+      ? "The hospital has its own review. Doctors who see members independently or are listed in the directory also need a review. All other staff are checked against the exclusion list."
+      : "The facility has its own review. Everyone who works there is checked against the exclusion list.";
 
 interface Props {
   organization: Organization;
@@ -43,11 +43,11 @@ export function RosterTable({ organization, open, people, ended, mayUpdate, toda
         )}
       </div>
       {people.length === 0 ? (
-        <p className="mt-3">They have not sent a list yet.</p>
+        <p className="mt-3">The organization has not sent a list yet.</p>
       ) : (
         <>
           <p className="mt-4 font-semibold">
-            {open ? `${may} of ${people.length} may see members today.` : `Nobody may see members here while ${organization.name} is not in the network.`}
+            {open ? `${may} of ${people.length} can see members today.` : `No one can see members here while ${organization.name} is not in the network.`}
           </p>
           <div className="sheet mt-2 overflow-x-auto">
             <table className="w-full min-w-[46rem] table-fixed text-left">
@@ -55,7 +55,7 @@ export function RosterTable({ organization, open, people, ended, mayUpdate, toda
                 <tr>
                   <th className="w-[26%] px-4 py-2 font-normal">Name</th>
                   <th className="w-[36%] px-4 py-2 font-normal">Works at</th>
-                  <th className="px-4 py-2 font-normal">Where they stand</th>
+                  <th className="px-4 py-2 font-normal">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -94,11 +94,11 @@ export function RosterTable({ organization, open, people, ended, mayUpdate, toda
       )}
       {ended.length > 0 && (
         <details className="mt-3">
-          <summary className="text-pen">Before</summary>
+          <summary className="text-pen">Past staff</summary>
           <ul className="mt-2 space-y-1">
             {ended.map((l) => (
               <li key={l.id}>
-                {l.name}, {place(l.locationId)}, {l.endedOn! < l.startedOn ? `expected on ${longDate(l.startedOn)}, taken off on ${longDate(l.endedOn!)}` : `${longDate(l.startedOn)} to ${longDate(l.endedOn!)}`}. {l.endedWhy === "left" ? "Left." : "Replaced by a corrected line."}
+                {l.name}, {place(l.locationId)}, {l.endedOn! < l.startedOn ? `expected on ${longDate(l.startedOn)}, taken off on ${longDate(l.endedOn!)}` : `${longDate(l.startedOn)} to ${longDate(l.endedOn!)}`}. {l.endedWhy === "left" ? "Left." : "Replaced by a corrected entry."}
               </li>
             ))}
           </ul>
