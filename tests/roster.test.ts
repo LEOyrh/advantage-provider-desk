@@ -342,7 +342,7 @@ describe("where somebody stands", () => {
     const held = new Map<string, Held>([["1990000805", { caseId: "c", line: "exclusion", confirmed }]]);
     for (const l of [line(exempt), line()]) {
       const [person] = colleagues([l], around({ known: inNetwork(), held }));
-      expect(person).toMatchObject({ standing: "held", may: false, says: confirmed ? "Excluded from federal health programs" : "Their name is on the exclusion list" });
+      expect(person).toMatchObject({ standing: "held", may: false, says: confirmed ? "Excluded from federal health programs" : "Same name as someone on the exclusion list" });
     }
   });
 });

@@ -33,7 +33,7 @@ export default async function MonitoringPage() {
     <>
       <h1>Monthly monitoring</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        A provider&rsquo;s status can change after approval. Every 30 days the app checks everyone in the network against the exclusion lists, the Preclusion List and the licensing boards. A new finding opens a file for staff to review. The app also opens recredentialing for providers whose current approval ends within six months.
+        A provider&rsquo;s status can change after approval. Every 30 days, someone from compliance or a coordinator checks everyone in the network against the federal lists and the licensing boards. A new finding opens a file for staff to review. The app also opens recredentialing for providers whose current approval ends within six months.
       </p>
 
       <section data-guide="monthly" className="sheet mt-6 max-w-3xl p-6">
@@ -85,7 +85,7 @@ export default async function MonitoringPage() {
 
       <section className="mt-12 max-w-3xl">
         <h2>Upcoming recredentialing</h2>
-        <p className="text-soft">Federal rules require it at least every three years.</p>
+        <p className="text-soft">Federal rules require recredentialing at least every three years.</p>
         <ul className="mt-3 border-t border-line">
           {reviews.map((m) => {
             const days = daysBetween(today, m.nextReviewOn!);

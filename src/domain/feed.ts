@@ -341,9 +341,9 @@ export function differences(told: Map<string, Entry>, records: ClaimsRecord[], n
 
 /** The difference in words, for whoever has to correct it. */
 export function sayDifference({ claims, ours }: Pick<Difference, "claims" | "ours">): string {
-  if (!claims) return `The claims system has no record. It should have: ${inWords(ours!)}.`;
-  if (!ours) return `The claims system has: ${inWords(claims)}. That number is not in this network.`;
-  if (claims.status !== ours.status || claims.since !== ours.since) return `The claims system has: ${inWords(claims)}. It should have: ${inWords(ours)}.`;
+  if (!claims) return `The claims system has no record. Should be: ${inWords(ours!)}.`;
+  if (!ours) return `This provider is not in the network at this location, but the claims system lists them as “${STATUS_NAMES[claims.status]}” with a start date of ${longDate(claims.since)}.`;
+  if (claims.status !== ours.status || claims.since !== ours.since) return `Claims system: ${inWords(claims)}. Should be: ${inWords(ours)}.`;
   return `The claims system has the name ${claims.name}, ${claims.placeName}. It should be ${ours.name}, ${ours.placeName}.`;
 }
 
@@ -352,8 +352,8 @@ export const STATUS_NAMES: Record<Status, string> = { in_network: "In network", 
 /** What claims does with a bill, in one sentence. */
 export const inWords = ({ status, since }: Pick<Entry, "status" | "since">) =>
   ({
-    in_network: `Pays for care from ${longDate(since)} on`,
-    on_hold: `Holds bills for care from ${longDate(since)} on`,
-    do_not_pay: `Does not pay for care from ${longDate(since)} on`,
-    out: `Out of network from ${longDate(since)} on`,
+    in_network: `Pays for care starting ${longDate(since)}`,
+    on_hold: `Holds bills for care starting ${longDate(since)}`,
+    do_not_pay: `Does not pay for care starting ${longDate(since)}`,
+    out: `Out of network starting ${longDate(since)}`,
   })[status];

@@ -1,8 +1,8 @@
 # System overview
 
-The system is one Next.js app and one Postgres database. A plain function called `evaluate` turns the evidence on a file into a status. AI and outside sources can only add evidence.
+Advantage Provider Desk is one Next.js app with one Postgres database. A plain function called `evaluate` turns the evidence on a file into a status. AI and outside sources can only add evidence, so they can't set a status themselves.
 
-## The parts
+## Components
 
 ```mermaid
 %% Input from the browser, readings from the AI model and results from sources all go through commands into Postgres. The evaluate function reads the evidence and the policy. The pages show its result, and the directory and the claims system are updated from it.
@@ -13,51 +13,51 @@ flowchart TB
   A --> C[Commands<br/>role, lock, change, log]
   G --> C
   Q --> C
-  C --> D[(Postgres<br/>evidence and guards)]
+  C --> D[(Postgres<br/>evidence and constraints)]
   D --> E[evaluate<br/>evidence in, status out]
   Y[Policy<br/>rules as data] --> E
   E --> P[Pages]
   E --> F[Directory and<br/>claims system]
 ```
 
-The parts above the database add evidence, and the parts below it read evidence. Commands also run `evaluate` before each change, so they use the current state of the file even if the page is out of date.
+The diagram covers evidence only, so accounts, applications and notices are listed in the table below. Commands also run `evaluate` before each change, so they use the current state of the file even if the page is out of date.
 
-| Part | Job | Code |
+| Component | Job | Code |
 |---|---|---|
 | Pages | Load a file, evaluate it and show it | [src/app](../../src/app) |
-| Server actions | The only entry point from a browser. They check that the form is valid and identify the user | [actions.ts](../../src/app/actions.ts), and similar files for accounts and applications |
-| Accounts | Sign-up, sign-in, limits and the account log | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
-| Application | Asks one question at a time, then takes a signature that turns the answers into a file | [applications.ts](../../src/server/applications.ts), [explained](../product/applying.md) |
-| Commands | Everything a person can do. Each command is one transaction and includes its log entry | [commands.ts](../../src/server/commands.ts) |
+| Server actions | Receive every form that changes something, check that it is valid and identify the user | [actions.ts](../../src/app/actions.ts), and similar files for accounts and applications |
+| Accounts | Handle sign-up and sign-in, limit the number of attempts and emails, and keep the account log | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
+| Application | Asks for one part at a time. When the applicant signs, the answers become a file | [applications.ts](../../src/server/applications.ts), [explained](../product/applying.md) |
+| Commands | Make every change to a file, whether it comes from a person, an AI reading or a source. Each command is one transaction and includes its log entry | [commands.ts](../../src/server/commands.ts) |
 | Notices | Decide who needs to know about a change, and send the matching email | [notices.ts](../../src/domain/notices.ts), [outbox.ts](../../src/server/outbox.ts), [explained](notifications.md) |
-| Evaluate | Takes evidence and a date, and returns items, issues and next steps | [evaluate.ts](../../src/domain/evaluate.ts) |
-| Policy | What the plan requires, with the regulation behind each rule | [policy.ts](../../src/domain/policy.ts) |
+| Evaluate | Applies the policy to the evidence on a given date, and returns the status of the file, its items and its issues | [evaluate.ts](../../src/domain/evaluate.ts) |
+| Policy | What the plan requires. Each rule cites a law, Medicare guidance or an NCQA standard, or is marked as the plan's own choice | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Confirms that the value is in the document | [ground.ts](../../src/domain/ground.ts) |
-| Sources | One function that checks outside sources. They are simulated here, apart from [the NPI registry](../../src/sources/registry.ts) | [sources](../../src/sources/index.ts) |
-| Directory and claims | Updates that follow from a decision. The latest one is resent until there is a receipt | [feed.ts](../../src/domain/feed.ts), [explained](feed.md) |
-| Database | Stores evidence, and refuses changes that break a rule | [001_init.sql](../../db/migrations/001_init.sql) |
+| Sources | One function that checks every outside source | [sources](../../src/sources/index.ts), [NPI registry](../../src/sources/registry.ts) |
+| Directory and claims | Work out what both systems need to know from the decisions, the rosters and the result of `evaluate`, and send it. An update is shown as not received until the claims system returns a receipt | [rules](../../src/domain/feed.ts), [sending](../../src/server/feed.ts), [explained](feed.md) |
+| Database | Stores evidence, and enforces most of the rules about who may sign and what may change | [001_init.sql](../../db/migrations/001_init.sql) |
 
-## Four properties the design protects
+## Four design rules
 
-**1. The rules have no outside dependencies.** `src/domain` does not import a database, a framework, AI or a clock. The same file and the same date always give the same result, so the rules can be tested in milliseconds and discussed without running the app.
+**1. The credentialing rules have no outside dependencies.** `src/domain` doesn't import a database, a framework, AI or a clock. The same file and the same date always give the same result, and the tests can run the rules without a database or the rest of the app.
 
-**2. Status is calculated and is not saved.** There is no stored "verified" column that could become out of date. See [Rules engine](rules-engine.md).
+**2. The app calculates the status and doesn't save it.** There is no stored "verified" column that could become out of date. See [Rules engine](rules-engine.md).
 
-**3. Evidence is only added.** Rows are not edited. A correction is stored next to the value it corrects. See [Data model](data-model.md).
+**3. Evidence is added and never edited.** When someone corrects a value, the correction is stored next to the original. See [Data model](data-model.md).
 
-**4. The rules about who may sign and what may change are enforced twice.** The app explains them and the database enforces them. A bug in the app therefore cannot accept a signature from someone who worked on the file, or change past records. See [Security](security.md#where-each-rule-is-enforced).
+**4. Most rules about who may sign and what may change are enforced twice.** The app refuses the action and explains why, and the database refuses it too if a bug in the app lets it through. See [Security](security.md#where-each-rule-is-enforced).
 
 ## What is replaceable
 
 | Piece | Today | Could become | What changes |
 |---|---|---|---|
-| User identity | A menu, in the demo | [Accounts](accounts.md), or the plan's sign-in | [session.ts](../../src/server/session.ts) |
-| Reading | A recorded run for the sample files. Live for [scans](reading.md#scans-and-handwriting), and for documents on a file that someone opened here | Live for every document, with other models | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
-| A source | Simulated results | An API, a monthly file, a vendor or a person | One adapter behind [ask](../../src/sources/index.ts) |
+| User identity | [Accounts](accounts.md) for applicants, and a menu for staff in the demo | The plan's sign-in for staff | [session.ts](../../src/server/session.ts) |
+| Reading | Recorded for the sample files. Live for [scans](reading.md#scans-and-handwriting) and for sample documents in a file that you open yourself | Live reading for every document, with other models if needed | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
+| A source | Simulated results, apart from the NPI registry | An API, a monthly file, a vendor or a person | One adapter behind [ask](../../src/sources/index.ts) |
 | Claims system | A simulated system with its own tables | The plan's claims system | [claims.ts](../../src/payer/claims.ts) |
-| Database | Neon | Any hosted Postgres | A connection string |
+| Database | Neon | Any hosted Postgres with the pgvector extension, which finds the staff notes for similar pages | A connection string |
 
-A vendor, an API and a phone call all produce the same kind of record, which holds the source, the result, the date and the method. The plan can switch between them without changing the rules or the screens.
+We store the same kind of record whether a result comes from a vendor, an API or a phone call. It has the source, the result, the date and the method, so the plan could switch between them without changing the rules or the screens.
 
 ## Where it runs
 
@@ -70,10 +70,10 @@ flowchart LR
   F --> N[(Neon Postgres<br/>same region)]
 ```
 
-Vercel can also call the app once an hour to process [deadlines](notifications.md#deadline-reminders), waiting emails and waiting messages to the claims system. This is turned off in the demo.
+Vercel can call the app once an hour to process [deadlines](notifications.md#deadline-reminders), waiting emails and waiting updates for the claims system. The hourly call is turned off in the demo. Instead, the app checks the deadlines in each copy of the demo the first time someone opens it that day, and sends waiting emails and updates the next time someone saves a change. A coordinator can also press **Send again** for the claims system.
 
-These docs are built ahead of time, so they load even if the database is unavailable. The one exception is [Deployments](/docs/deployments), which reads the database and shows a message if it cannot.
+These docs are built ahead of time, so they load even if the database is unavailable. The one exception is the [Deployments](/docs/deployments) page, which reads its list from the database and shows a message if it can't.
 
 ## Size
 
-The rules, commands and pages are kept small enough for one person to read in an afternoon. There is no workflow engine and no second service. The only queues are two tables, one for emails and one for updates to the claims system. [The decision to leave the rest out](../decisions.md#10-one-nextjs-app-and-one-postgres) lists the costs of that choice.
+The rules, commands and pages are about 14,000 lines of code. The prototype didn't need a workflow engine or a second service, because emails and updates to the claims system wait in two database tables until they are sent. A real version would need background jobs, because real sources can take longer to respond. See [our decision about this](../decisions.md#10-one-nextjs-app-and-one-postgres).

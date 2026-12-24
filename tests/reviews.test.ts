@@ -39,6 +39,7 @@ let ws: string;
 beforeEach(async () => {
   says.answers = {};
   ws = await createWorkspace(here.site.db, null);
+  await dueOn("lindqvist", DUE); // Close to the end, so she gets the two weeks and can be late.
 });
 
 const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
@@ -221,9 +222,9 @@ describe("from the signature to the decision", () => {
     expect(now.lines.filter((line) => line.source).every((line) => line.check?.checkedOn === DEMO_DATE)).toBe(true);
     no(await decide("osei", GRACE, END), /only when recredentialing is past due/);
     ok(await decide(now.route === "committee" ? "osei" : "brandt", GRACE, now.route === "committee" ? APPROVE : { ...APPROVE, votesFor: null, votesAgainst: null }));
-    expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", since: "2024-03-05", nextReviewOn: "2029-12-28" });
+    expect((await loadMemberships(here.site.db, ws)).find((m) => m.providerId === "lindqvist")).toMatchObject({ status: "active", since: "2024-06-04", nextReviewOn: "2029-12-28" });
     const [hers] = (await loadLastChanges(here.site.db, ws)).filter((c) => c.entry.providerId === "lindqvist");
-    expect(hers.entry).toMatchObject({ status: "in_network", since: "2024-03-05" });
+    expect(hers.entry).toMatchObject({ status: "in_network", since: "2024-06-04" });
     // And the next check has nothing to open.
     await monthly("2027-01-28");
     expect(await reviews()).toHaveLength(3);

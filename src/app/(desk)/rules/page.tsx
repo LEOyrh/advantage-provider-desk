@@ -15,19 +15,19 @@ export default async function RulesPage() {
     <>
       <h1>Rules</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        These tables come from the same list of rules that the app applies, so they always match how it works. &ldquo;Plan choice&rdquo; marks a rule that the plan set for itself.
+        These tables are created from the list of rules that the app applies, so a change to a rule also appears here. &ldquo;Plan choice&rdquo; marks a rule that the plan set for itself.
       </p>
 
       <h2 className="mt-10">Roles of AI, sources and staff</h2>
       <div className="mt-3 grid max-w-5xl gap-x-10 gap-y-6 md:grid-cols-3">
         <Column title="AI reads">
-          AI copies specific values from documents together with the exact text. It does not have access to source results or Data Bank reports. It cannot resolve an issue or recommend a decision.
+          AI copies specific values from documents together with the exact text. It has no access to source results or Data Bank reports, and it cannot resolve an issue or recommend a decision.
         </Column>
         <Column title="Sources verify">
-          Boards, registries and federal lists are checked directly. If a source does not respond, the item stays open. A name on a list is a possible match until a person compares the Social Security number.
+          Boards, registries and federal lists confirm most items, and a person confirms the others from the document. In this demo, the results from boards, registries and lists are simulated, apart from registry results for real NPI numbers. If a source does not respond, the item stays open. A name on a list is a possible match until a person compares the Social Security number.
         </Column>
         <Column title="People decide">
-          Coordinators review each item and resolve issues. The medical director approves files that do not need the committee. The committee decides on all other files, and only the committee can decline a provider.
+          Coordinators review each item and resolve issues. The medical director approves files that do not need the committee, and the committee decides on all the others. Only the committee can decline a provider.
         </Column>
       </div>
 
@@ -44,7 +44,10 @@ export default async function RulesPage() {
         <li>Any issue a coordinator refers to the committee.</li>
       </ul>
       <p className="mt-3 max-w-[66ch]">
-        A missing document that was later received, a source that responded on a second try, or a name match with a different person does not send a file to the committee. No one can approve a provider who is excluded or whose license is not in effect. Recredentialing is due every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} when the committee asks for a shorter period.
+        These do not send a file to the committee: a missing document that was later received, a source that responded on a second try, or a name match with a different person. No one can approve a provider who is excluded or whose license is not in effect.
+      </p>
+      <p className="mt-3 max-w-[66ch]">
+        Recredentialing is due every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} months if the medical director or the committee chooses the shorter period.
       </p>
     </>
   );
@@ -84,13 +87,13 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
               <tr key={r.id} className="border-b border-line align-top last:border-0">
                 <th scope="row" className="w-72 px-4 py-3 font-normal">
                   <strong>{r.title}</strong>
-                  {(r.per === "location" || r.per === "owner") && <span className="text-soft"> for each {r.per}</span>}
+                  {r.per === "location" && <span className="text-soft"> for each location</span>}
                   <span className="block text-soft">{r.asks}</span>
                   {r.facilitiesOnly && <span className="block">Not for a medical group.</span>}
                   {r.only === "initial" && <span className="block">First application only.</span>}
                   {r.only === "recredentialing" && <span className="block">Recredentialing only.</span>}
                 </th>
-                <td className="w-52 px-4 py-3">{r.source ? (r.id === "license" ? "The state's licensing board" : r.id === "discipline" ? "Federation of State Medical Boards, or Nursys for nurses" : SOURCE_NAMES[r.source(DOCTOR, "OK")]) : "A person, from the document"}</td>
+                <td className="w-52 px-4 py-3">{r.source ? (r.id === "license" ? "The state's licensing board" : r.id === "discipline" ? "Federation of State Medical Boards, or Nursys for nurses" : SOURCE_NAMES[r.source(DOCTOR, "OK")]) : "Staff review the document"}</td>
                 <td className="w-40 px-4 py-3">
                   {age(r)}
                   {r.monthly && <span className="block text-soft">Checked every month after approval</span>}

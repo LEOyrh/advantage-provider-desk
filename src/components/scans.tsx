@@ -200,7 +200,7 @@ export function Scans({ samples, pages: before, lessons: known, mayRead, coordin
             <ScanPicture scan={sample} spots={busy === "first" ? [] : spots} reading={busy !== null} />
           ) : mayRead ? (
             <p className="pointer-events-none max-w-[32ch] text-lg">
-              <strong className="block">{over ? "Release to read it" : "Drop a page here"}</strong>
+              <strong className="block">{over ? "Release to read it" : "Drag a sample page here"}</strong>
               {!over && "Two AI models and a text recognition tool will read it."}
             </p>
           ) : (

@@ -98,7 +98,7 @@ describe("without an account", () => {
     expect(html).toContain('href="/sign-up"');
     expect(html).toContain("This is a prototype, not a real plan,");
     expect(html).toContain("Look around without an account");
-    expect(html).toContain(`A clinician has ${PERSON_STEPS.length} and an organization has ${ORGANIZATION_STEPS.length}.`);
+    expect(html).toContain(`A practitioner has ${PERSON_STEPS.length} and an organization has ${ORGANIZATION_STEPS.length}.`);
     expect(html).not.toContain("Use a sample doctor");
   });
   it.each(["check/", "sign/"] as const)("asks to sign in before %s", async (path) => await expect(page(path)).rejects.toThrow("went to /sign-in?note=ended"));

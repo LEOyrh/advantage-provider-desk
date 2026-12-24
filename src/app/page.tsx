@@ -4,6 +4,7 @@ import { Mark } from "@/components/mark";
 import { Notice } from "@/components/notice";
 import { REASON_NAMES, fullName, what } from "@/domain/describe";
 import { CASES } from "@/seed/world";
+import { readerOf } from "@/extraction/readers";
 import recorded from "@/extraction/recorded.json";
 import { findSession } from "@/server/session";
 import { LIMITS } from "@/server/workspace";
@@ -66,7 +67,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               ? `${LIMITS.fromOneAddressADay} demo copies were opened from your location today, which is the daily limit. You can still use your last one.`
               : busy
                 ? "The demo is busy right now. Please try again in a minute."
-                : "You get your own copy, so you can change anything."}</p>
+                : "You get your own copy of the demo, so you can change anything."}</p>
         </form>
 
         <h2 className="mt-16 text-2xl">Sample files</h2>
@@ -88,10 +89,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <h2 className="mt-16 text-2xl">What is real and what is simulated</h2>
         <div className="mt-4 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-2">
           <p>
-            <strong>Real:</strong> The app applies the actual federal and Oklahoma rules and cites each one. The AI readings were recorded from {recorded.model} on these documents, including its mistakes. When you look someone up, the app searches the national registry of providers. The database enforces the limits on who can decide and what can change.
+            <strong>Real:</strong> The app applies the actual federal and Oklahoma rules and cites each one, and the database enforces the limits on who can decide and what can change. The AI readings in the sample files are real too, including the mistakes, because we recorded them when {readerOf(recorded.model).name} read the documents. On the Read a scan page, the AI reads live. When you look up a provider, the app searches the national provider registry.
           </p>
           <p>
-            <strong>Simulated:</strong> Every person, clinic and document in the sample files is fictional. Their NPI numbers fail the official check digit, so they cannot belong to anyone. The app also simulates the results from boards and federal lists.
+            <strong>Simulated:</strong> Every person, clinic and document in the sample files is fictional. Their NPI numbers fail the official check-digit test, so they cannot belong to anyone. The results from boards and federal lists are simulated too, and so are the registry results for the sample providers.
           </p>
         </div>
         <p className="mt-6">

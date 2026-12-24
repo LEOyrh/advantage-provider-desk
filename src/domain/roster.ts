@@ -107,7 +107,7 @@ interface About {
 
 function standingOf({ held, known, needsReview, answer, invitedOn, how }: About): Pick<Colleague, "standing" | "says" | "more"> {
   if (held?.confirmed) return { standing: "held", says: "Excluded from federal health programs", more: "Cannot see members, and cannot work there." };
-  if (held) return { standing: "held", says: "Their name is on the exclusion list", more: "Cannot see members until the Social Security number has been compared." };
+  if (held) return { standing: "held", says: "Same name as someone on the exclusion list", more: "Cannot see members until the Social Security number has been compared." };
   if (known?.since) return { standing: "in_network", says: `In network since ${longDate(known.since)}`, more: "" };
   if (known?.openCase) return { standing: "applying", says: "Applying", more: "Cannot see members until they are approved." };
   // Somebody the plan turned down stays out, whatever the list says they do there now.

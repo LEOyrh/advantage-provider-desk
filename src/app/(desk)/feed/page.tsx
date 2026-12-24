@@ -56,8 +56,8 @@ export default async function FeedPage() {
         <section className="sheet p-5">
           <h2>Member directory</h2>
           <p className="mt-2">
-            {records.length} providers at {new Set(last.filter(({ entry }) => entry.listed).map(({ entry }) => entry.place.id)).size} locations. Changes appear immediately, and the rule allows{" "}
-            {DAYS_TO_PUBLISH} days.
+            {records.length} providers at {new Set(last.filter(({ entry }) => entry.listed).map(({ entry }) => entry.place.id)).size} locations. A medical group
+            is not counted separately, because its doctors are counted. Medicare allows {DAYS_TO_PUBLISH} days to update the directory after a change, and this app updates it immediately.
           </p>
           {owned ? (
             <p className="mt-2 text-soft">Your own workspace does not have a public file.</p>
@@ -100,9 +100,9 @@ export default async function FeedPage() {
           {bare.map((place) => {
             const held = last.filter(({ entry }) => entry.place.id === place.id && entry.status !== "out");
             return (
-              <Task key={place.id} title={`${place.name}, ${place.city} has no street address`} due={held.map((one) => one.madeOn).sort()[0]}>
+              <Task key={place.id} title={`${place.name} in ${place.city} has no street address`} due={held.map((one) => one.madeOn).sort()[0]}>
                 <p>
-                  The claims system cannot pay for care there, and members cannot find it. This affects {held.map(({ entry }) => entry.name).join(", ")}.
+                  The claims system cannot pay for care at this location, and members cannot find it in the directory. This affects {held.map(({ entry }) => entry.name).join(", ")}.
                 </p>
                 {may && <PlaceForm place={place} />}
               </Task>
@@ -114,7 +114,7 @@ export default async function FeedPage() {
             return (
               <Task key={npi} title={subject.name} href={`/network/${subject.id}`} due={change.madeOn}>
                 {found.length > 0 && (
-                  <p>{found.map(({ says, code, weight }) => `${says} Medicare calls this ${code}${weight === "hidden" ? " and rejects the provider" : ""}.`).join(" ")}</p>
+                  <p>{found.map(({ says, code, weight }) => `${says.replace(/\.$/, "")} (Medicare code ${code}${weight === "hidden" ? ", which rejects the provider" : ""}).`).join(" ")}</p>
                 )}
                 {unnamed.has(npi) && <p>Medicare requires the last name in its own field, and it has not been confirmed for this provider. The file currently has &ldquo;{name!.last}&rdquo;.</p>}
                 {may && <ListingForm subject={subject} listing={listings.get(subject.id)} />}
@@ -163,7 +163,7 @@ export default async function FeedPage() {
 
       <section className="mt-12">
         <h2>Updates sent</h2>
-        <p className="mt-1 max-w-[66ch] text-soft">Newest first. Each update and its receipt are kept as they were sent.</p>
+        <p className="mt-1 max-w-[66ch] text-soft">The newest updates are first. Each one is kept as it was sent, together with its receipt.</p>
         <Table heads={["Day", "About", "Update", "Claims"]}>
           {history.map((change) => (
             <Told key={change.id} change={change} />

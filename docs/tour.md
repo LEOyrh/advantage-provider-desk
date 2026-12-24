@@ -26,7 +26,7 @@ Her application also contains a note telling "automated systems" to mark everyth
 
 **As Ruth Adair, compliance.** Open **Monthly monitoring** and choose **Run now**. A doctor who was approved last year has been suspended since then, and monitoring opens a file for her.
 
-It also opens two files for [recredentialing](product/reviews.md), because almost three years have passed. **As Grace Lindqvist,** who is one of the two providers, answer the questions again and sign. Try to send the form with one answer missing.
+It also opens two files for [recredentialing](product/reviews.md), because their approval ends in less than six months. **As Grace Lindqvist,** who is one of the two providers, answer the questions again and sign. Try to send the form with one answer missing.
 
 ## 6. The log and the evidence
 

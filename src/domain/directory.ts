@@ -135,7 +135,7 @@ export function problemsIn(records: DirectoryRecord[], today: string): Problem[]
       ...record.plans.flatMap((plan) => [
         plan.addresses.length === 0 && hidden("A2001", "The address is missing."),
         !plan.specialty?.length && remark("P1009", "The specialty is missing."),
-        plan.accepting === undefined && remark("P1012", "It is not recorded whether they accept new patients."),
+        plan.accepting === undefined && remark("P1012", "There is no record of whether they accept new patients."),
         ...plan.addresses.flatMap(({ address, city, state, zip, phone }) => [
           !city && remark("A2002", "A city is missing."),
           !/^[A-Z]{2}$/.test(state) && remark(state ? "A2004" : "A2003", `The state in ${city} is ${state ? "not two letters" : "missing"}.`),

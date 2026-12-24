@@ -406,7 +406,7 @@ describe("who may decide, and what a decision needs", () => {
 
   it.each([
     ["arden", "federal tort cover and a license from another state", ["Federal tort coverage instead of a policy.", "Licensed in Texas, working in Oklahoma."]],
-    ["kessler", "discipline and a Data Bank report", ["Board action against a license.", "Report in the Data Bank."]],
+    ["kessler", "discipline and a Data Bank report", ["Board action against a license.", "Data Bank report."]],
   ])("sends %s to the committee for %s", (id, _, reasons) => {
     expect(at(files()[id])).toMatchObject({ route: "committee", routeReasons: expect.arrayContaining(reasons) });
   });

@@ -65,7 +65,7 @@ export default async function Apply() {
         {invited && account && (
           <section className="sheet p-6 sm:p-8">
             <h1>{invited.letter.from} invited you</h1>
-            <p className="mt-3 mb-6 max-w-[56ch] text-lg">Your name, NPI number and specialty are already filled in. The rest takes about ten minutes, and each answer is saved.</p>
+            <p className="mt-3 mb-6 max-w-[56ch] text-lg">Your name, NPI number and specialty are already filled in. The rest should take about ten minutes, and each answer is saved.</p>
             <ActionForm action={acceptInvitation} fields={{ code: invited.code }} submit="Start my application" busy="One moment" />
           </section>
         )}
@@ -77,13 +77,13 @@ export default async function Apply() {
             </p>
           ) : (
             <p className="mt-3 max-w-[56ch] text-lg">
-              The application takes about ten minutes. Each answer is saved, so you can stop at any point and return later.
+              The application should take about ten minutes. With an account, each answer is saved, so you can stop at any point and return later.
             </p>
           )}
           {!account && (
             <ol className="mt-4 list-decimal space-y-1 pl-6">
-              <li>Create an account, so your answers are saved and only you can sign.</li>
-              <li>Complete the short parts. A clinician has {PERSON_STEPS.length} and an organization has {ORGANIZATION_STEPS.length}.</li>
+              <li>Create an account so that only you can sign your application.</li>
+              <li>Complete the short parts. A practitioner has {PERSON_STEPS.length} and an organization has {ORGANIZATION_STEPS.length}.</li>
               <li>Review and sign. The plan’s staff then review your application.</li>
             </ol>
           )}
@@ -138,7 +138,7 @@ export default async function Apply() {
             ) : (
               <div className="mt-3">
                 <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
-                <p className="mt-2">This guest account needs no email or password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.</p>
+                <p className="mt-2">You can fill in the application without an email address or a password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.</p>
               </div>
             )}
           </div>
@@ -149,21 +149,21 @@ export default async function Apply() {
           <h2>What you will need</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>Your NPI number or the organization’s NPI number</li>
-            <li>For yourself, your work history for the last {PLAN.workHistoryYears} years, with months</li>
-            <li>For an organization, its locations and everyone who owns {OWNER_FROM} percent or more</li>
+            <li>If you apply for yourself, your work history for the last {PLAN.workHistoryYears} years, including the months</li>
+            <li>If you apply for an organization, its locations and everyone who owns {OWNER_FROM} percent or more</li>
           </ul>
-          <p className="mt-2 text-soft">We will ask for the license and other documents later and tell you which ones we need.</p>
+          <p className="mt-2 text-soft">Later we will tell you which documents we need, such as the license. This prototype does not accept real documents, so you will use samples.</p>
         </div>
         <div>
           <h2>What we ask everyone</h2>
           <p className="mt-2 text-soft">
-            Medicare rules require every plan to ask clinicians about discipline, lost privileges, felonies and limits on their work. Organizations answer the same questions that Medicare asks when they enroll. Answering yes does not automatically lead to a decline, because staff review your explanation.
+            Medicare rules require every plan to ask practitioners about discipline, lost privileges, felonies and limits on their work. Organizations answer the same questions that Medicare asks when they enroll. Answering yes does not automatically lead to a decline, because a committee of clinicians reviews your explanation.
           </p>
         </div>
         <div>
           <h2>Does your hospital apply for you?</h2>
           <p className="mt-2 text-soft">
-            If you only see patients in the hospital, the hospital can list you on its roster and you do not need your own application. <Link href="/docs/product/organizations">Who needs one</Link>
+            If you only see patients in the hospital, the hospital can list you on its roster and you do not need your own application. <Link href="/docs/product/organizations">Who needs their own application</Link>
           </p>
         </div>
       </aside>

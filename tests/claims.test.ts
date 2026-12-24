@@ -160,7 +160,7 @@ describe("a signed decision", () => {
   it("on a hospital brings in its places, and the doctors of the network who work there", async () => {
     await approveHospital();
     expect(await about("Persimmon Creek Hospital")).toMatchObject({ persimmon: ["in_network", DEMO_DATE, true, "waiting"], coweta: ["in_network", DEMO_DATE, true, "waiting"] });
-    expect(await about("Grace Lindqvist")).toMatchObject({ heartland: ["in_network", "2024-03-05", true, "taken"], persimmon: ["in_network", DEMO_DATE, true, "waiting"] });
+    expect(await about("Grace Lindqvist")).toMatchObject({ heartland: ["in_network", "2024-06-04", true, "taken"], persimmon: ["in_network", DEMO_DATE, true, "waiting"] });
     expect(await about("Lena Hartwell")).toMatchObject({ coweta: ["in_network", DEMO_DATE, true, "waiting"] });
     // Applying, on the staff, or never asked: none of them is in the network because the hospital is.
     for (const name of ["Renata Kessler-Boyd", "Leon Mabry", "Avery Colbert", "Theo Lindgren"]) expect(await about(name)).toEqual({});
@@ -873,19 +873,19 @@ describe("what people can put right", () => {
   it("a line that somebody changed in claims by hand", async () => {
     await db.query("update credentialing.claims_record set status = 'out' where workspace_id = $1 and name = 'Peter Amadi'", [ws]);
     ok(await feed.correctClaims(as("nora"), "1990000102 okmulgee"));
-    expect(await inClaims("Peter Amadi")).toEqual({ okmulgee: ["in_network", "2024-02-02"] });
+    expect(await inClaims("Peter Amadi")).toEqual({ okmulgee: ["in_network", "2024-06-18"] });
   });
   it("not what claims goes on having wrong after it took the message, and says so", async () => {
     // Somebody there gave the line a number of their own. So everything we send counts as older.
     await db.query("update credentialing.claims_record set status = 'out', version = 999999 where workspace_id = $1 and name = 'Peter Amadi'", [ws]);
-    expect(await feed.correctClaims(as("nora"), "1990000102 okmulgee")).toEqual({ ok: true, message: "The claims system accepted the change but is still incorrect. The claims system has: Out of network from Feb 2, 2024 on. It should have: Pays for care from Feb 2, 2024 on. Contact the team that runs it." });
+    expect(await feed.correctClaims(as("nora"), "1990000102 okmulgee")).toEqual({ ok: true, message: "The claims system accepted the change but is still incorrect. Claims system: Out of network starting Jun 18, 2024. Should be: Pays for care starting Jun 18, 2024. Contact the team that runs it." });
     await setAnswers(db, ws, false);
     expect(await feed.correctClaims(as("nora"), "1990000102 okmulgee")).toMatchObject({ ok: false });
   });
   it("a name that is wrong in claims", async () => {
     await db.query("update credentialing.claims_record set name = 'P. Amadi' where workspace_id = $1 and name = 'Peter Amadi'", [ws]);
     ok(await feed.correctClaims(as("nora"), "1990000102 okmulgee"));
-    expect(await inClaims("Peter Amadi")).toEqual({ okmulgee: ["in_network", "2024-02-02"] });
+    expect(await inClaims("Peter Amadi")).toEqual({ okmulgee: ["in_network", "2024-06-18"] });
   });
   it("nobody whom claims refuses to pay for a reason of its own", async () => {
     await db.query("update credentialing.claims_record set status = 'do_not_pay' where workspace_id = $1 and name = 'Warren Tibbs'", [ws]);
@@ -1055,10 +1055,10 @@ describe("on the pages", () => {
   it("puts what has to be put right on top, with a form for each", async () => {
     const html = await show(FeedPage());
     const says = text(html);
-    expect(says).toContain("Three Rivers Internal Medicine, Muskogee has no street address");
+    expect(says).toContain("Three Rivers Internal Medicine in Muskogee has no street address");
     expect(says).toContain("Due by Dec 30, 2026");
-    expect(says).toContain("It is not recorded whether they accept new patients. Medicare calls this P1012.");
-    expect(says).toContain("The claims system has: Pays for care from May 2, 2016 on. That number is not in this network.");
+    expect(says).toContain("There is no record of whether they accept new patients (Medicare code P1012).");
+    expect(says).toContain("This provider is not in the network at this location, but the claims system lists them as “In network” with a start date of May 2, 2016.");
     expect(html.match(/name="street"/g)).toHaveLength(1);
     expect(html.match(/name="accepting"/g)).toHaveLength(1);
     expect(html).toContain(`/directory/${await directoryId(db, ws)}/index.json`);

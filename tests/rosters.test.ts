@@ -725,8 +725,8 @@ describe("on the pages", () => {
 
   it("counts who may see members at each organization", async () => {
     const text = await page("nora", "network");
-    expect(text).toContain("Cottonwood Bend Medical Group Medical group 3 of 7 can see members One has not applied");
-    expect(text).toContain("Persimmon Creek Hospital Hospital 6 people. No one can see members there yet One name is on the exclusion list One has not applied");
+    expect(text).toContain("Cottonwood Bend Medical Group Medical group 3 of 7 can see members One person has not applied");
+    expect(text).toContain("Persimmon Creek Hospital Hospital 6 people. No one can see members there yet One person has the same name as someone on the exclusion list One person has not applied");
     expect(text).toContain("Cedar Fork Dialysis Center Dialysis facility No roster yet");
   });
   it("shows everybody at a group, and where each one stands", async () => {
@@ -737,12 +737,20 @@ describe("on the pages", () => {
     expect(text).toMatch(/Alice Fenwick , MD .*? Applying Cannot see members until they are approved\./);
     expect(text).toContain("Update the roster");
     ok(await update());
-    expect(await page("nora", "profile", GROUP)).toContain("Peter Amadi, Okmulgee Community Clinic, Feb 5, 2024 to Dec 28, 2026. Left.");
+    expect(await page("nora", "profile", GROUP)).toContain("Peter Amadi, Okmulgee Community Clinic, Jun 24, 2024 to Dec 28, 2026. Left.");
   });
   it("does not say that hospital staff may see members while the hospital is still applying", async () => {
     const text = await page("nora", "profile", "persimmon");
     expect(text).toContain("No one can see members here while Persimmon Creek Hospital is not in the network.");
-    expect(text).toMatch(/Leon Mabry , MD .*? Their name is on the exclusion list Cannot see members until the Social Security number has been compared\. Open the file/);
+    expect(text).toMatch(/Leon Mabry , MD .*? Same name as someone on the exclusion list Cannot see members until the Social Security number has been compared\. Open the file/);
+  });
+  it("says that someone is excluded once a coordinator has confirmed it, and no longer that only the name is the same", async () => {
+    const line = evaluate((await loadFiles(db, ws, "persimmon"))[0], DEMO_DATE).lines.find((l) => l.targetName === "Leon Mabry")!;
+    const { id, fingerprint } = line.findings.find((f) => f.kind === "possible_match")!;
+    ok(await cmd.settleFinding(as("ike"), "persimmon", { findingId: id, fingerprint, outcome: "same_person", reason: "The number on the list is theirs.", identityCheck: "Compared the Social Security number online." }));
+    const text = await page("nora", "network");
+    expect(text).toContain("No one can see members there yet One person is excluded from federal health programs One person has not applied");
+    expect(text).not.toContain("the same name as someone on the exclusion list");
   });
   it("shows a doctor which rosters they are on", async () => {
     expect(await page("nora", "profile", "kessler")).toMatch(/On the roster of Persimmon Creek Hospital Persimmon Creek main hospital, since Feb 12, 2024/);
