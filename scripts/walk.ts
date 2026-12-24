@@ -249,6 +249,59 @@ WALKS["the tour, to its last stop"] = async (walk) => {
   await b.until(`document.querySelector(".driver-popover-title")?.innerText === ${JSON.stringify(STOPS[1].title)}`, "the first stop again", 60);
 };
 
+WALKS["leaving the tour"] = async (walk) => {
+  const { b, base } = walk;
+  const stopIs = (i: number) => b.until(`document.querySelector(".driver-popover-title")?.innerText === ${JSON.stringify(STOPS[i].title)}`, `the stop “${STOPS[i].title}”`, 60);
+  const viewingAs = (name: string) => b.until(`location.pathname === '/overview' && [...document.querySelectorAll("header summary")].some((s) => s.innerText.includes(${JSON.stringify(name)}))`, `${name} on the overview`, 60);
+  const over = () => b.until("!document.querySelector('.driver-popover, .driver-overlay, [aria-label=\"Tour\"]')", "a page without the tour");
+  const close = async () => {
+    await press(walk, ".driver-popover-close-btn");
+    await b.sees("End tour");
+  };
+  await openDemo(walk);
+
+  // It ends as the applicant, who has no menu. The medical director took it, so they are the medical director again.
+  await actAs(walk, "Dr. Helen Brandt");
+  await b.click("Take the tour", "header button");
+  const applicant = STOPS.findIndex(({ page }) => page.startsWith("/cases/marsh"));
+  for (let i = 1; i < applicant; i++) {
+    await stopIs(i);
+    await b.click("Next", ".driver-popover button");
+  }
+  await stopIs(applicant);
+  await close();
+  await b.click("End tour");
+  await viewingAs("Dr. Helen Brandt");
+  await over();
+
+  // Somebody who switches by hand in the middle, and takes it again, stays who they chose to be.
+  await b.click("Take the tour", "header button");
+  await stopIs(1);
+  await close();
+  await actAs(walk, "Nora Pell");
+  await b.click("Take the tour", "header button");
+  await stopIs(1);
+  await close();
+  await b.click("End tour");
+  await viewingAs("Nora Pell");
+  await over();
+
+  // Another page closes it, and it does not open again by itself.
+  await b.click("Take the tour", "header button");
+  await stopIs(1);
+  await b.click("Rules", "nav a");
+  await b.until("location.pathname === '/rules' && !document.querySelector('.driver-popover') && !!document.querySelector('[aria-label=\"Tour\"]')", "the rules, with the tour waiting");
+  // It takes a moment to note that they left, because between two of its own stops the page changes as well.
+  await b.until("JSON.parse(sessionStorage.getItem('desk-tour')).open === false", "a note that the tour is closed");
+  await b.go(`${base}/overview`);
+  await wait(1000);
+  if (await b.run("!!document.querySelector('.driver-popover')")) throw new Error("The tour opened again by itself.");
+  await b.click("Viewing as", "summary");
+  await b.click("Reset the demo", "header button");
+  await viewingAs("Nora Pell");
+  await over();
+};
+
 /** Waits for the page after a click that opens another one. */
 const lands = ({ b }: Walk, file: string) => b.until(`location.pathname.startsWith(${JSON.stringify(file)})`, file);
 

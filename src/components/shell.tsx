@@ -93,7 +93,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
                 ))}
               </form>
               <form action={owned ? openDemo : startOver} className="mt-2 border-t border-line pt-2">
-                <button onClick={() => goTo(null)} data-help={owned ? undefined : BUTTON_HELP.reset} className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Reset the demo"}</button>
+                <button onClick={owned ? undefined : () => goTo(null)} data-help={owned ? undefined : BUTTON_HELP.reset} className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${owned ? "" : "text-flag"}`}>{owned ? "Open the sample files" : "Reset the demo"}</button>
               </form>
               {owned && (
                 <Link href="/apply" className="block rounded px-3 py-2 text-ink no-underline hover:bg-ground">

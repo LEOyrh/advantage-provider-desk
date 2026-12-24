@@ -7,7 +7,7 @@ import { useEffect, useTransition } from "react";
 import { leaveTour, showStop } from "@/app/actions";
 import { ROLE_NAMES } from "@/domain/describe";
 import type { Person } from "@/domain/types";
-import { goTo, isNew, usePlace } from "./place";
+import { goTo, isNew, usePlace, type Place } from "./place";
 import { STOPS } from "./stops";
 import { BUTTON_HELP } from "./texts";
 import "driver.js/dist/driver.css";
@@ -31,14 +31,13 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
   const now = `${path} ${person.id}`;
 
   const go = (next: number) => {
-    goTo({ stop: next, open: true, before: place?.before ?? person.id, leaving: now });
+    goTo({ stop: next, open: true, before: whoBefore(place, person), leaving: now });
     move(() => showStop(next));
   };
   const end = () => {
-    const before = place?.before;
+    const before = whoBefore(place, person);
     goTo(null);
-    // Whoever has switched to somebody else in the meantime meant to be that person.
-    if (before && before !== person.id && (stop?.as ?? person.id) === person.id) move(() => leaveTour(before));
+    if (before !== person.id) move(() => leaveTour(before));
   };
 
   // They went to another page or switched to somebody else. The tour waits for them, and after its last stop it is over.
@@ -119,6 +118,9 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
   );
 }
 
+/** Who somebody was before the tour. Whoever has switched to another person by hand since then meant to be that person. */
+const whoBefore = (place: Place | null, person: Person) => (place?.before && (STOPS[place.stop]?.as ?? person.id) === person.id ? place.before : person.id);
+
 /** Whose page this is, above the words. */
 function who(people: Person[], id: string | null): string {
   const person = people.find((p) => p.id === id);
@@ -137,7 +139,7 @@ export function StartGuide({ person, className }: { person: Person; className: s
       data-help={BUTTON_HELP.tour}
       className={className}
       onClick={() => {
-        goTo({ stop: 1, open: true, before: place?.before ?? person.id, leaving: `${path} ${person.id}` });
+        goTo({ stop: 1, open: true, before: whoBefore(place, person), leaving: `${path} ${person.id}` });
         move(() => showStop(1));
       }}
     >

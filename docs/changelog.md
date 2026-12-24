@@ -24,7 +24,7 @@ December 23, 2026.
 **How it was checked**
 
 - Two agents that had not written the new text compared it with the old one. They reported 104 points, and we corrected them. Among them were five sentences with a missing space or a repeated word, a sign-up page that called hashed passwords encrypted, and a tour page that named a button the home page does not have. After that, we read every sentence of the app and the docs once more and changed more than 200 passages that were clipped or hard to follow.
-- Another agent then tried the new version on a workspace from version 0.18.0 and found that the new wording had closed a question an applicant still had to answer. We fixed that for every issue a person can resolve. Then we ran all tests with the rules of both versions side by side and compared how every issue is saved, and there was no difference.
+- Another agent then tried the new version on a workspace from version 0.18.0 and found that the new wording had closed a question an applicant still had to answer. We fixed that for every issue a person can resolve. Then we ran all tests with the rules of both versions side by side, and every saved resolution and question was still found.
 - New tests open every stop of the tour as the person it belongs to and look for the part of the page it points at. Another test goes through the staff pages and fails if an abbreviation has no explanation.
 - We looked up the names of all sample clinics and providers in the national provider registry for Oklahoma. Eight of the new names were the same as a real one or close to it, so we changed them.
 

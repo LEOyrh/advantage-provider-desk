@@ -115,7 +115,7 @@ export default async function OverviewPage() {
             {people.map((one) => {
               const waits = waitsForPerson(one, items, monthly);
               return (
-                <li key={one.id} className="grid items-center gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <li key={one.id} className="grid items-center gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[12.5rem_minmax(0,1fr)_6rem]">
                   <div>
                     <p className="font-bold">{one.name}</p>
                     <p className="text-sm text-soft">{ROLE_NAMES[one.role]}</p>
@@ -125,11 +125,11 @@ export default async function OverviewPage() {
                     <p className="text-sm text-soft">{ROLE_DOES[one.role]}</p>
                   </div>
                   {one.id === person.id ? (
-                    <p className="min-w-24 text-soft">Current role</p>
+                    <p className="text-soft sm:justify-self-end">Current role</p>
                   ) : (
-                    <form action={actAs} className="min-w-24">
-                      <button name="person" value={one.id} className="btn btn-quiet px-3 py-1.5">
-                        Switch to {firstName(one.name)}
+                    <form action={actAs} className="sm:justify-self-end">
+                      <button name="person" value={one.id} aria-label={`Switch to ${one.name}`} className="btn btn-quiet px-3 py-1.5">
+                        Switch
                       </button>
                     </form>
                   )}
@@ -142,9 +142,6 @@ export default async function OverviewPage() {
     </>
   );
 }
-
-/** "Dr. Brandt" from "Dr. Helen Brandt", and "Nora" from "Nora Pell". */
-const firstName = (name: string) => (name.startsWith("Dr. ") ? `Dr. ${name.split(" ").at(-1)}` : name.split(" ")[0]);
 
 function Stage({ name, help, count, children }: { name: string; help: string; count: number; children: ReactNode }) {
   return (
