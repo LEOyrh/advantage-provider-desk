@@ -32,7 +32,7 @@ export function waitingDecline(file: CaseFile, now: Evaluation): ProposedDecline
   return proposed && stillStands(file, now, proposed) ? proposed : null;
 }
 
-export const DECLINE_LAPSED = "The evidence changed after the committee chair signed, so this decline can no longer be confirmed. The chair has to decide again.";
+export const DECLINE_LAPSED = "The evidence changed after the committee chair signed, so this decline can no longer be confirmed. The file needs a new decision.";
 
 /** Can this person confirm the decline, or send it back? Returns the reason if not. `id` is the one that was on their page. */
 export function cannotAnswer(file: CaseFile, now: Evaluation, id: string, person: Person, people: Person[]): string | null {

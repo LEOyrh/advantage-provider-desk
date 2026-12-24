@@ -76,8 +76,8 @@ describe("the rules, without a database", () => {
 
   it("asks everybody else for the license, and says why", async () => {
     const file = await fileOf(subject(), "tribe", { checks: [asked(GONE)] });
-    expect(lineOf(file, "facility_license")).toMatchObject({ byLetter: false, state: "ask_applicant", findings: [{ kind: "missing", settledBy: [], detail: expect.stringContaining("Nothing on file says that the Indian Health Service, a tribe") }] });
-    expect(lineOf(file, "facility_cover")).toMatchObject({ state: "ask_applicant", findings: [{ kind: "missing", detail: expect.stringContaining("Nothing on file says that the Indian Health Service, a tribe") }] });
+    expect(lineOf(file, "facility_license")).toMatchObject({ byLetter: false, state: "ask_applicant", findings: [{ kind: "missing", settledBy: [], detail: expect.stringContaining("Nothing on file says that this facility is operated by the Indian Health Service, a tribe") }] });
+    expect(lineOf(file, "facility_cover")).toMatchObject({ state: "ask_applicant", findings: [{ kind: "missing", detail: expect.stringMatching(/Nothing on file says that .+ is operated by the Indian Health Service, a tribe/) }] });
   });
 
   it.each(["ihs", "tribe"] as const)("takes the federal tort letter in place of the policy when it is operated by: %s", async (operatedBy) => {
@@ -181,7 +181,7 @@ describe("a visitor who tries it", () => {
     const at = await applied("organization", run("tribe"));
     const file = await at.load(at.id);
     const wanted = papersToSend(file, await at.state(at.id, FIRST));
-    expect(renderToStaticMarkup(createElement(PapersToSend, { file, wanted }))).toMatch(/letter in place of the license[\s\S]*letter in place of the policy/);
+    expect(renderToStaticMarkup(createElement(PapersToSend, { file, wanted }))).toMatch(/letter instead of the license[\s\S]*letter instead of the policy/);
     await at.papers(at.id, FIRST);
     expect(await letters(at, at.id)).toEqual(["federal_tort_letter", "license_letter", "license_letter"]);
     await at.check(at.id, FIRST);
@@ -247,7 +247,7 @@ describe("a check by hand", () => {
     await at.papers(at.id, FIRST);
     await at.check(at.id, FIRST);
     const [line] = await licenses(at, at.id, FIRST);
-    expect(await cmd.checkByHand(await at.as("ike", FIRST), at.id, line.id, input)).toMatchObject({ ok: false, error: expect.stringContaining("This item needs a record") });
+    expect(await cmd.checkByHand(await at.as("ike", FIRST), at.id, line.id, input)).toMatchObject({ ok: false, error: expect.stringContaining("This item cannot be completed without a record") });
   });
 });
 

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { daysBetween, longDate } from "./dates";
+import { addDays, daysBetween, longDate } from "./dates";
 import { cannotDecide } from "./decide";
 import { awaited, formsOn, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
 import { evidenceHash, evidenceRecord } from "./evidence";
@@ -109,7 +109,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   for (const proposed of file.proposedDeclines) {
     const was = before?.file.proposedDeclines.find((p) => p.id === proposed.id);
     if (!was) tell([proposed.reviewer], "second_review", proposed.id, `${name(proposed.by)} signed a decline of ${subject.name} and asks you to review it for discrimination.`);
-    else if (!was.end && proposed.end?.kind === "sent_back") tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent the decline of ${subject.name} back to you. The reason is on the file.`);
+    else if (!was.end && proposed.end?.kind === "sent_back") tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent the decline of ${subject.name} back to you. You can read why on the file.`);
     else if (!was.end && proposed.end?.kind === "withdrawn") tell([proposed.reviewer], "returned", proposed.id, `${name(proposed.by)} withdrew the decline of ${subject.name}. You do not have to review it.`);
   }
 
@@ -120,7 +120,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
     if (decision.outcome === "approved") tell([assignedTo], "decided", id, `${by} approved ${subject.name}.`);
     else {
       const second = name(decision.fairnessReviewer!);
-      const notice = `The written notice is due within ${CLOCK.denialNotice} days.`;
+      const notice = `The written notice is due by ${longDate(addDays(decision.decidedOn, CLOCK.denialNotice))}.`;
       tell([assignedTo], "decided", id, `${by} declined ${subject.name}, and ${second} confirmed it. ${notice}`);
       tell([decision.decidedBy], "decided", id, `${second} confirmed your decline of ${subject.name}. ${notice}`);
     }
@@ -133,8 +133,8 @@ export function lapsedNews(file: CaseFile, proposed: ProposedDecline): Notice[] 
   const { id, subject } = file.record;
   const news: Notice[] = [];
   const tell = about(id, news);
-  tell([proposed.by], "returned", proposed.id, `The evidence for ${subject.name} changed before the second review, so your decline has ended. The file needs a new decision.`);
-  tell([proposed.reviewer], "returned", proposed.id, `The evidence for ${subject.name} changed, so the decline has ended. You do not have to review it.`);
+  tell([proposed.by], "returned", proposed.id, `The evidence for ${subject.name} changed before the second review, so your decline was canceled. The file needs a new decision.`);
+  tell([proposed.reviewer], "returned", proposed.id, `The evidence for ${subject.name} changed, so the decline was canceled. You do not have to review it.`);
   return news;
 }
 

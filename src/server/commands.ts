@@ -248,7 +248,7 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
     must(line.state !== "confirm" || line.repeat || line.check!.checkedBy !== ctx.person.id, "You did the first check, so someone else has to repeat it.");
     must(line.requirement.shape === "credential", "This source has to be checked directly.");
     const noRecord = input.status === NO_RECORD;
-    must(!noRecord || line.byLetter, "This item needs a record. Record what the source shows, or request a new document.");
+    must(!noRecord || line.byLetter, "This item cannot be completed without a record at the source. Enter what the source shows, or request a new document.");
     const answer: SourceAnswer = noRecord
       ? { found: false }
       : {

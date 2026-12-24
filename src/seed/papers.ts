@@ -222,7 +222,7 @@ This license ends on ${spelled(a.expires)} unless renewed.
 
 /** For a facility that federal law treats as licensed without a license. */
 export function licenseLetter(common: Common, a: { facility: string; operator: string; signedOn: string; officer: string }): Paper {
-  const meets = `${a.facility} meets all applicable Oklahoma standards for the license of a facility of this type.`;
+  const meets = `${a.facility} meets all applicable Oklahoma standards for this type of license.`;
   const body = `
 ${spelled(a.signedOn)}
 
@@ -232,7 +232,7 @@ Facility: ${a.facility}
 Operated by: ${a.operator}
 
 This facility does not have a license from the Oklahoma State Department of Health. ${meets}
-We send this letter under 25 U.S.C. 1647a.
+This letter refers to 25 U.S.C. 1647a.
 
 ${a.officer}
 `;

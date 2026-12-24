@@ -827,13 +827,13 @@ function checkDocument({ file, requirement, documents, value, readings, location
           if (!mayUseLetter(subject, LETTER_FOR_POLICY)) {
             const why =
               subject.operatedBy === "urban"
-                ? "The law that covers tribes and tribal organizations does not name urban Indian organizations. They can be covered under a different law, and this app has no rule for that yet."
-                : "Nothing on file says that the Indian Health Service, a tribe or a tribal organization operates it.";
-            add("missing", `No liability policy for ${subject.name}`, `There is a letter about federal tort coverage. ${why} Request the liability policy.`);
+                ? "The law that covers tribes and tribal organizations does not name urban Indian organizations. They can be covered under a different law, but the app has no rule for that yet."
+                : `Nothing on file says that ${subject.name} is operated by the Indian Health Service, a tribe or a tribal organization.`;
+            add("missing", `No liability policy for ${subject.name}`, `The organization sent a letter about federal tort coverage, but it cannot replace the policy here. ${why} Request the liability policy.`);
             return;
           }
           if (!same(employer, subject.name)) add("mismatch", "The letter is about another organization", `It covers work at ${employer}. This file is for ${subject.name}.`);
-          add("tort_cover", { now: "Federal tort coverage instead of a policy", was: "Federal tort cover instead of a policy" }, `The application says who operates ${subject.name}: ${OPERATORS[subject.operatedBy!]}. The letter says that the Federal Tort Claims Act covers its care. For a tribe or tribal organization, that is only care under its federal contract. The plan has to accept the letter in place of a policy.`);
+          add("tort_cover", { now: "Federal tort coverage instead of a policy", was: "Federal tort cover instead of a policy" }, `Decide whether the plan accepts this letter instead of a liability policy. The letter says that the Federal Tort Claims Act covers the care at ${subject.name}. For a tribe or tribal organization, the Act covers only work under its federal contract. Operator on the application: ${OPERATORS[subject.operatedBy!]}.`);
           return;
         }
         if (location && !same(employer, location.name)) {
@@ -865,12 +865,12 @@ function checkDocument({ file, requirement, documents, value, readings, location
         const { subject } = file.record;
         const place = location?.name ?? subject.name;
         if (subject.kind !== "organization" || !mayUseLetter(subject, LETTER_FOR_LICENSE)) {
-          add("missing", `No state license for ${place}`, "There is a letter in place of the license. Nothing on file says that the Indian Health Service, a tribe, a tribal organization or an urban Indian organization operates this facility, so the letter cannot replace the license.");
+          add("missing", `No state license for ${place}`, "The organization sent a letter instead of a license. Nothing on file says that this facility is operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization, so the letter cannot replace the license.");
           return;
         }
         const named = value("facility_name")!;
         if (!same(named, place)) add("mismatch", "The letter is about another facility", `It is about ${named}. This item is for ${place}.`);
-        add("facility_exemption", "Letter instead of a state license", `The application says who operates it: ${OPERATORS[subject.operatedBy!]}. The letter says "${value("operator")}" and "${value("meets_standards")}" Federal law can treat such a facility as licensed if it meets the state's standards. The state does not need to have a record of it, but a suspended or revoked license still rules out approval. Confirm who operates it and that it meets the standards.`);
+        add("facility_exemption", "Letter instead of a state license", `Confirm who operates this facility and that it meets the state's standards. Operator on the application: ${OPERATORS[subject.operatedBy!]}. Operator in the letter: ${value("operator")}. The letter also says: "${value("meets_standards")}" Under federal law, a facility like this can count as licensed even if the state has no license on record. It still cannot be approved if the state has suspended or revoked its license.`);
         return;
       }
       const state = value("license_state");

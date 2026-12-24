@@ -41,12 +41,12 @@ export function WaitingDecline({ proposed, record, people, person }: { proposed:
         <div className="mt-6 space-y-6 border-t border-line pt-5">
           <ActionForm action={confirmDecline} fields={fields} submit={`Confirm as ${person.name}`} busy="Signing">
             <p className="max-w-[66ch]">
-              Read the reason and the evidence above before you sign. When you confirm, the decline is final today
+              Read the reason and the evidence above before you sign. Your signature makes the decline final
               {record.reason === "initial" ? "" : `, and ${record.subject.name} leaves the network`}.
             </p>
             <label className="flex items-baseline gap-2">
               <input type="checkbox" name="reviewed" value="yes" required />
-              <span>I reviewed this decision and its evidence for discrimination, and I found none.</span>
+              <span>I reviewed this decline and its evidence for discrimination, and I found none.</span>
             </label>
           </ActionForm>
           <div className="border-t border-line pt-5">
@@ -60,7 +60,7 @@ export function WaitingDecline({ proposed, record, people, person }: { proposed:
         </div>
       ) : (
         <p className="mt-4 max-w-[66ch]">
-          {name(proposed.reviewer)} has to confirm this decision or send it back. If the evidence changes before then, the decline ends and the committee chair has to decide again.
+          {name(proposed.reviewer)} has to confirm this decline or send it back. If the evidence changes before then, the decline is canceled and the file needs a new decision.
         </p>
       )}
       {person.id === proposed.by && (
@@ -90,7 +90,7 @@ export function EndedDeclines({ declines, people }: { declines: ProposedDecline[
             </>
           ) : (
             <>
-              {name(one.by)} signed a decline on {longDate(one.on)}. The evidence changed before the second review, so that decline has ended and the file needs a new decision.
+              {name(one.by)} signed a decline on {longDate(one.on)}. It was canceled because the evidence changed before the second review, and the file needs a new decision.
             </>
           )}
         </li>

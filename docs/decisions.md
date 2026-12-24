@@ -156,7 +156,7 @@ A home health agency whose owner is on the exclusion list can sell that share an
 
 ### 25. The second reviewer of a decline signs too
 
-At first, the chair chose a second reviewer from a list, and that closed the file. The person on the list was never asked, so the record only showed what the chair had entered. Now the chair's signature is a proposal, and the decline is final when the second reviewer has confirmed it under their own name. If the evidence changes in between, the proposal ends, because the two would have signed for different things.
+At first, the chair chose a second reviewer from a list, and that closed the file. The person on the list was never asked, so the record only showed what the chair had entered. Now the chair signs first, and the decline is final when the second reviewer has confirmed it under their own name. If the evidence changes in between, the app cancels the decline, because the two would have signed for different things.
 
 Federal rules forbid discrimination against providers because of their type of license ([42 CFR 422.205](https://www.ecfr.gov/current/title-42/section-422.205)). They do not ask for a second reviewer. That step, and what this person has to look at, is our own choice.
 
@@ -168,7 +168,7 @@ Federal rules forbid discrimination against providers because of their type of l
 |---|---|---|
 | The plan follows NCQA time limits, whether or not it is accredited | They are stricter than CMS, so they are safe either way | Compliance |
 | License checks count for 120 days | Sources disagree on 120 or 180. The prototype uses the stricter one | Compliance |
-| A doctor's signed application counts for 120 days | NCQA allows an accredited plan 180. We chose a stricter limit | Compliance |
+| The signed application of a doctor or nurse practitioner counts for 120 days | NCQA allows an accredited plan 180. We chose a stricter limit | Compliance |
 | Oklahoma's credentialing clock is a target and not a legal duty | Federal rules may replace it for Medicare Advantage | Counsel |
 | The malpractice minimum is $1 million per claim and $3 million a year | CMS leaves the amount to the plan | Medical director, risk |
 | Owners of 5% or more are checked against the exclusion list | OIG found plans paying providers whose excluded owners were missed | Compliance |
@@ -177,16 +177,16 @@ Federal rules forbid discrimination against providers because of their type of l
 | The contract with a medical group is reviewed every three years | We chose this number. No rule read for this sets one | Contracting |
 | The day of the decision is the first day in the network | A contract with the provider can set another day | Contracting |
 | Bills are held while a license is suspended, or while a name on a list has not been compared | The rules state when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
-| Recredentialing opens 180 days before the last review expires | A signature counts for 120 days for a doctor and 180 for an organization, so a form that is signed as soon as recredentialing opens may have to be signed again. Other plans write to their providers at about the same time | Compliance |
+| Recredentialing opens 180 days before the last review expires | A signature counts for 120 days for a doctor or nurse practitioner and 180 for an organization, so a form that is signed as soon as recredentialing opens may have to be signed again. Other plans write to their providers at about the same time | Compliance |
 | Only the committee can end a provider's participation when a review was not finished | Some plans end it automatically on the due date. No rule read for this requires that | Medical director, counsel |
 | A signed sale is enough proof that an owner has left | No rule read for this defines what counts | Compliance, counsel |
 | Someone who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
 | Federal tort coverage and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
-| A letter can take the place of a facility's state license when the Indian Health Service, a tribe or an urban Indian organization operates it | 25 U.S.C. 1647a is about taking part in federal health care programs. No rule we read says how a Medicare Advantage plan has to apply it | Counsel |
+| The plan can accept a letter instead of a facility's state license when the Indian Health Service, a tribe or an urban Indian organization operates it | 25 U.S.C. 1647a is about taking part in federal health care programs. No rule we read says how a Medicare Advantage plan has to apply it | Counsel |
 | The facility's own letter is enough to show that it meets the state's standards | The law requires that it meets them, and does not say how a plan finds out | Compliance, counsel |
-| An old license that ran out does not rule out the letter | The law names suspended and revoked licenses only. The committee sees the old license | Counsel |
-| An urban Indian organization sends a liability policy | Its federal cover comes from another law, which the prototype does not check | Counsel, risk |
+| An expired license does not rule out the letter | The law names suspended and revoked licenses only. The committee sees the expired license | Counsel |
+| An urban Indian organization sends a liability policy | Its federal coverage comes from another law, which the prototype does not check | Counsel, risk |
 
 ## Left out, and why
 

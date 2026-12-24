@@ -126,24 +126,24 @@ Under the same section, a denial may not be based solely on a lack of board cert
 | A professional employed by a tribal health program and licensed in any state is exempt from the licensing rules of the state where the program works, for services under its self-determination contract or compact | Federal | 25 U.S.C. 1621t |
 | A tribal program's employees are covered by the Federal Tort Claims Act for work inside that contract | Federal | 25 U.S.C. 5321(d) |
 | A facility operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization meets a federal health care program's license requirement without a state license, if it meets all the standards for one | Federal | 25 U.S.C. 1647a(a)(2) |
-| This does not help a facility that is excluded from a federal health care program, or whose license is suspended or was revoked by the state | Federal | 25 U.S.C. 1647a(b)(1) |
+| This does not apply to a facility that is excluded from a federal health care program, or whose license is suspended or was revoked by the state | Federal | 25 U.S.C. 1647a(b)(1) |
 | A tribe or tribal organization that carries out a self-determination contract is treated as part of the Public Health Service for malpractice claims under that contract | Federal | 25 U.S.C. 5321(d) |
 | The Indian Health Service is covered by the Federal Tort Claims Act and does not have to buy insurance. CMS says this in its model contract terms for marketplace plans, which do not cover Medicare Advantage | Federal | CMS Model QHP Addendum, section 7(a) |
 
 The exemption applies to the job, so the same doctor needs an Oklahoma license for a second, non-tribal practice. For this reason the prototype checks a license against each location. The CMS manual leaves open whether federal tort coverage can replace a malpractice policy. That is a plan decision, so the prototype sends it to a person.
 
-**Facilities.** The application asks every organization who operates it. The answer decides whether a letter can take the place of a document:
+**Facilities.** The application asks every organization who operates it. The answer decides whether the plan can accept a letter instead of a document:
 
-| Operated by | In place of the state license | In place of the liability policy |
+| Operated by | Instead of the state license | Instead of the liability policy |
 |---|---|---|
 | The Indian Health Service | A letter that says who operates it and that it meets the state's standards | A federal tort letter |
 | A tribe or tribal organization | The same letter | A federal tort letter |
 | An urban Indian organization | The same letter | Nothing. It sends its policy |
 | None of these | Nothing. It sends its license | Nothing. It sends its policy |
 
-Section 5321(d) does not name urban Indian organizations. Section 7(c) of the same CMS terms says that they are covered only as far as another law reaches, section 224 of the Public Health Service Act (42 U.S.C. 233). The prototype does not check that, so it asks them for a policy.
+Section 5321(d) does not name urban Indian organizations. Section 7(c) of the same CMS terms says that they are covered only as far as section 224 of the Public Health Service Act (42 U.S.C. 233) allows. The prototype does not check that, so it asks them for a policy.
 
-A coordinator accepts each letter or refers it to the committee, and the committee decides about every facility. The state is still asked about the license. If it has no record, that is fine for a facility with a letter. If the license is suspended or was revoked, the facility cannot be approved. An old license that only ran out goes to the committee, because section 1647a does not mention that case.
+A coordinator accepts each letter or refers it to the committee, and the committee decides about every facility. The app still checks the license with the state. If the state has no record, that is fine for a facility with a letter. If the license is suspended or was revoked, the facility cannot be approved. An expired license goes to the committee, because section 1647a does not mention that case.
 
 **Open questions.** Section 1647a is about taking part in a federal health care program. How it applies to a plan's own credentialing is a question for counsel. No rule we read says how a Medicare Advantage plan has to handle these facilities. CMS publishes a contract addendum for Indian health care providers in Part D and none for Part C, and its Tribal Technical Advisory Group asked for one on May 28, 2026.
 

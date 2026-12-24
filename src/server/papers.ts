@@ -29,8 +29,8 @@ export interface Wanted {
 }
 
 const LETTERS: Partial<Record<DocumentKind, string>> = {
-  license_letter: "You can send a letter in place of the license. It has to say who operates the facility and that it meets the state's standards for a license.",
-  federal_tort_letter: "You can send a letter in place of the policy. It has to say that the Federal Tort Claims Act covers the care you give.",
+  license_letter: "You can send a letter instead of the license. It has to say who operates the facility and that it meets the state's standards for a license.",
+  federal_tort_letter: "You can send a letter instead of the policy. It has to say that the Federal Tort Claims Act covers the care you give.",
 };
 
 /** The papers this applicant can send now. Empty for the sample files, which have their own. */

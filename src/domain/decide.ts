@@ -26,7 +26,7 @@ export const NOT_THEIRS = {
   worked: "You worked on this file, so someone else has to make the decision.",
   committee: "This file needs a committee decision.",
   decline: "Only the committee can decline a provider.",
-  reviewer: "Only the second reviewer named on this decline can do this.",
+  reviewer: "Only the second reviewer named on this decline can confirm it or send it back.",
   signer: "Only the person who signed this decline can withdraw it.",
 } as const;
 
@@ -85,7 +85,7 @@ export function refuseDecision(evaluation: Evaluation, input: DecisionInput, per
   if (!input.grounds) return "Choose the reason category for this decision.";
   if (input.grounds === "board_certification_only") return "Oklahoma law does not allow a plan to decline a provider only for lack of board certification (36 O.S. 4405.1).";
   const reviewer = people.find((p) => p.id === input.fairnessReviewer);
-  if (!reviewer) return "Choose the second reviewer who will check this decision for discrimination.";
+  if (!reviewer) return "Choose the second reviewer who will check this decline for discrimination.";
   if (!canCheckFairness(reviewer, person, workedOn)) return "The second reviewer must be a medical director or committee chair who did not decide or work on this file.";
   return null;
 }

@@ -824,7 +824,7 @@ const BREAKS: Break[] = [
   ]),
   ...inFile("src/domain/second-review.ts", [
     ["confirm a decline after its evidence has changed", "evidenceHash(evidenceRecord(file, then)) === proposed.evidenceHash && ", ""],
-    ["confirm a decline after a check has run out", " && standing(then) === standing(now)", ""],
+    ["confirm a decline after a check has expired", " && standing(then) === standing(now)", ""],
     ["let a decline end because a text counts the days", "const then = evaluate(file, proposed.on);", "const then = now;"],
     ["let another medical director confirm a decline", "  if (proposed.reviewer !== person.id) return NOT_THEIRS.reviewer;\n", ""],
     ["let a second reviewer confirm who has worked on the file since", "  if (!canCheckFairness(person, people.find((p) => p.id === proposed.by)!, peopleWhoWorkedOn(file))) return NOT_THEIRS.worked;\n", ""],
@@ -1057,11 +1057,11 @@ const BREAKS: Break[] = [
   ]),
   // Facilities operated by the Indian Health Service, a tribe or an urban Indian organization.
   ...inFile("src/domain/evaluate.ts", [
-    ["take a letter for a license from a facility that nobody of that kind operates", "if (subject.kind !== \"organization\" || !mayUseLetter(subject, LETTER_FOR_LICENSE)) {", `if (${NEVER}) {`],
+    ["take a letter instead of a license from any other facility", "if (subject.kind !== \"organization\" || !mayUseLetter(subject, LETTER_FOR_LICENSE)) {", `if (${NEVER}) {`],
     ["take a tort letter for a policy from a facility the law does not name", "if (!mayUseLetter(subject, LETTER_FOR_POLICY)) {", `if (${NEVER}) {`],
     ["take a letter about another facility", "if (!same(named, place)) add(", `if (${NEVER}) add(`],
     ["take a tort letter about another organization", "if (!same(employer, subject.name)) add(", `if (${NEVER}) add(`],
-    ["take a letter in place of a license without anybody weighing it", 'add("facility_exemption", "Letter instead', `if (${NEVER}) add("facility_exemption", "Letter instead`],
+    ["take a letter instead of a license without a review", 'add("facility_exemption", "Letter instead', `if (${NEVER}) add("facility_exemption", "Letter instead`],
     ["call it an error that the state has no record of a facility with a letter", "if (byLetter) return;", ""],
     ["let a letter take the place of a license that was suspended", "stopsWork(status) && !(byLetter && RAN_OUT.test(status))", "stopsWork(status) && !byLetter"],
     ["forget a revoked license once the state has no record any more", "if (takenAway) {", `if (${NEVER}) {`],
@@ -1071,8 +1071,8 @@ const BREAKS: Break[] = [
     ["weigh an approved letter again every month", 'if (file.record.reason === "monitoring") return;', ""],
   ]),
   ...inFile("src/domain/policy.ts", [
-    ["give an urban Indian organization the cover of a tribe", 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"])', 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"])'],
-    ["keep the letter in place of a license from the committee", '  facility_exemption: "A letter in place of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",\n', ""],
+    ["give an urban Indian organization the coverage of a tribe", 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"])', 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"])'],
+    ["keep the letter in place of a license from the committee", '  facility_exemption: "A letter instead of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",\n', ""],
   ]),
   ...inFile("src/domain/stops.ts", [
     ["hold the bills of a facility with a letter because an old license ran out", "!byLetter && ended(answer, on)", "ended(answer, on)"],

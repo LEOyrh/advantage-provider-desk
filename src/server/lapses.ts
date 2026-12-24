@@ -33,7 +33,7 @@ export async function endLapsed(tx: Db, ws: string, now: Date): Promise<void> {
     );
     if (ended.length === 0) continue;
     await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at: now.toISOString(), actor: "system", action: "lapsed", caseId, summary: "Ended the proposed decline, because the evidence changed before the second review. The committee chair has to decide again.", detail: { proposal: proposed.id } }),
+      rows.auditRow(ws, { at: now.toISOString(), actor: "system", action: "lapsed", caseId, summary: "Canceled the decline, because the evidence changed before the second review. The file needs a new decision.", detail: { proposal: proposed.id } }),
     ]);
     await tell(tx, ws, lapsedNews(file, proposed), now);
   }

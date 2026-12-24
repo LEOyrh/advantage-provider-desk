@@ -56,7 +56,7 @@ export const confirmDecline = (ctx: Context, caseId: string, proposalId: string)
     await noteDecision(tx, ws, subject.npi);
     const noticeDueOn = addDays(today, CLOCK.denialNotice);
     const chair = people.find((p) => p.id === proposed.by)!.name;
-    await log("decided", `Reviewed the decision of ${chair} for discrimination and confirmed it. Declined ${subject.name}. ${proposed.reason}`, {
+    await log("decided", `Reviewed the decline of ${subject.name} for discrimination and confirmed it, so it is final. ${chair} gave this reason: ${proposed.reason}`, {
       proposal: proposed.id,
       evidenceHash: proposed.evidenceHash,
       votes: [proposed.votesFor, proposed.votesAgainst],
@@ -86,6 +86,6 @@ export const withdrawDecline = (ctx: Context, caseId: string, proposalId: string
     mustBeTheirs(cannotWithdraw(file, proposalId, ctx.person));
     const proposed = openDecline(file)!;
     await end(desk, proposed, "withdrawn", ctx.person);
-    await log("withdrew", "Withdrew the proposed decline before the second review.", { proposal: proposed.id });
+    await log("withdrew", "Withdrew the decline before the second review.", { proposal: proposed.id });
     return "Withdrawn. The file is waiting for a decision again.";
   }, "all");

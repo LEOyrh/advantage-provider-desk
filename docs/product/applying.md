@@ -49,8 +49,8 @@ The application has seven parts. A hospital, a home health agency, a skilled nur
 | Part | Why |
 |---|---|
 | Its own NPI number | The registry has one kind for people and one for organizations, and the form does not accept a person's number |
-| Its legal name, what it is, and who operates it | This decides which documents it needs. A medical group is not asked for a license. For a facility operated by the Indian Health Service, a tribe or an urban Indian organization, [a letter can take the place of some documents](../reference/rules.md#tribal-health-programs) |
-| Locations | Each place has a license of its own, or a letter in its place |
+| Its legal name, its type, and who operates it | This decides which documents it needs. A medical group is not asked for a license. For a facility operated by the Indian Health Service, a tribe or an urban Indian organization, [the plan can accept a letter instead of some documents](../reference/rules.md#tribal-health-programs) |
+| Locations | Each location has its own license, or a letter instead |
 | Everyone who owns 5% or more | An excluded owner is a reason not to pay the whole organization. Medicare also uses 5% as the limit. If no one owns that much, the applicant ticks a box that says so |
 | Who signs, with their title | A person signs for an organization, and the signature carries their name |
 | What agencies and accreditors have done | Fines, limits on a license, the end of an agreement |

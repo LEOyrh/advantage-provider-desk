@@ -62,8 +62,8 @@ Some plans end a contract automatically on the due date. For example, [one manua
 When the due date has passed, and something the provider was asked for in time is still missing:
 
 - The committee chair is notified once.
-- The chair can end the provider's place, with a vote and a written reason. As for every decline, [a second reviewer has to confirm it](workflow.md#when-the-committee-declines). The only reason that can be given is that the review was not finished, and approving is not possible.
-- If the chair takes no action, nothing changes. The provider can still sign, and the file continues. This is also possible while the second review is open, and it ends the decline.
+- The chair can remove the provider from the network, with a vote and a written reason. As for every decline, [a second reviewer has to confirm it](workflow.md#when-the-committee-declines). The only reason that can be given is that the review was not finished, and approving is not possible.
+- If the chair takes no action, nothing changes. The provider can still sign, and the file continues. This is also possible while the second review is open, and the app then cancels the decline.
 
 **Signing once more.** If the plan takes so long that a decision can no longer rest on the signature, the page asks for another one. What the provider signed before is printed under it, so the committee can read both, and both are kept. A yes on either one goes to the committee. The provider gets at least two weeks to sign. If those have passed, and the last day of the review too, the missing signature counts like anything else they did not send.
 

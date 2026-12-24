@@ -31,7 +31,7 @@ Records the result of a manual check by phone or on a website. It counts once a 
 |---|---|
 | Who | Coordinator |
 | Writes | A `source_check` with the method, a reference and their name |
-| Refused when | The item is not waiting for a source or a second check. The same person did the first check. The record's name or status is blank, or it says that there is no record. That is allowed only for a facility with [a letter in place of its license](rules.md#tribal-health-programs). The method is missing. The source has to be checked directly, which applies to exclusion lists and the Data Bank |
+| Refused when | The item is not waiting for a source or a second check. The same person did the first check. The record's name or status is blank. The person chose "No record", and it is not a facility with [a letter instead of its license](rules.md#tribal-health-programs). The method is missing. The source is an exclusion list or the Data Bank, because these have to be checked directly |
 
 ### readByHand
 
@@ -207,7 +207,7 @@ Confirms that the second reviewer checked a decline for discrimination, which ma
 
 ### sendBackDecline
 
-Returns the decline to the chair, who can then decide again.
+Sends the decline back to the chair, who can then decide again.
 
 | | |
 |---|---|
@@ -223,7 +223,7 @@ Withdraws a decline before the second reviewer has answered.
 |---|---|
 | Who | The committee chair who signed it |
 | Writes | A `proposed_decline_end` |
-| Refused when | The decline was already answered, or has ended because the evidence changed |
+| Refused when | The decline was already answered, or was canceled because the evidence changed |
 
 ## On a scan
 
@@ -379,8 +379,10 @@ Turns the simulated claims system off and on. This is available only in the demo
 | `asked_colleague`, `colleague_answered`, `question_taken_back` | A question to a colleague. The text is left out when it is about a Data Bank result |
 | `opened_restricted` | Opening a Data Bank result |
 | `decided` | A decision. For a decline, the second reviewer writes it |
-| `proposed`, `sent_back`, `withdrew` | A decline that the chair signed, and one that did not become final |
-| `lapsed` | A decline that ended because the evidence changed. The app writes this entry |
+| `proposed` | The chair signed a decline |
+| `sent_back` | The second reviewer sent it back |
+| `withdrew` | The chair withdrew it |
+| `lapsed` | The app canceled a decline because the evidence changed |
 | `page_read`, `page_answered`, `filed` | Reading a scan, entering a value from it, and adding it to a file |
 | `note_written`, `note_approved`, `note_stopped` | Notes to the AI |
 | `roster` | A new list, with who is new, who left and who changed |

@@ -144,7 +144,7 @@ export const REQUIREMENTS: Requirement[] = [
       { text: "A statement about limits on the ability to work, a lost license or felony conviction, and lost privileges or discipline.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
       { text: "A statement about current illegal drug use.", cite: "NCQA CR 3 (secondary sources)", strength: "NCQA" },
       { text: "Information no more than six months old when the decision is made.", cite: "Medicare Managed Care Manual ch. 6, 60.3", strength: "Federal" },
-      { text: "Signed no more than 120 days before the decision. NCQA's 2025 guide allows an accredited plan 180 days, and the plan uses a stricter limit.", cite: "NCQA CR 3", strength: "NCQA" },
+      { text: "Signed no more than 120 days before the decision. This limit is the plan's own choice, because NCQA's 2025 guide allows accredited plans 180 days.", cite: "NCQA CR 3", strength: "NCQA" },
     ],
   },
   {
@@ -418,8 +418,8 @@ export const REQUIREMENTS: Requirement[] = [
     monthly: true,
     rules: [
       STANDARDS,
-      { text: "A facility operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization meets a license requirement of a federal health program if it meets the state's standards, with or without a license. Whether this also covers a plan's credentialing is a question for counsel.", cite: "25 U.S.C. 1647a(a)(2)", strength: "Federal" },
-      { text: "This does not help a facility that is excluded, or whose license the state has suspended or revoked.", cite: "25 U.S.C. 1647a(b)(1)", strength: "Federal" },
+      { text: "A facility operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization can take part in a federal health care program without a state license if it meets all the standards for one. Whether this also applies to a plan's credentialing is a question for counsel.", cite: "25 U.S.C. 1647a(a)(2)", strength: "Federal" },
+      { text: "This does not apply to a facility that is excluded, or whose license the state has suspended or revoked.", cite: "25 U.S.C. 1647a(b)(1)", strength: "Federal" },
     ],
   },
   {
@@ -634,7 +634,7 @@ export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   owner_gone: "An owner who, according to the new form, no longer owns 5 percent or more of the facility.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
-  facility_exemption: "A letter in place of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",
+  facility_exemption: "A letter instead of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",
   tort_cover: "Federal tort coverage in place of a policy.",
   low_cover: "Malpractice or liability coverage below the plan's minimum.",
   accreditation_lapsed: "A government survey in place of accreditation.",

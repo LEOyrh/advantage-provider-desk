@@ -357,7 +357,7 @@ export async function decide(_: FormState, form: FormData): Promise<FormState> {
 
 export async function confirmDecline(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id, proposalId: id, reviewed: z.literal("yes") });
-  if (!input) return { ok: false, error: "Confirm that you reviewed this decision for discrimination." };
+  if (!input) return { ok: false, error: "Confirm that you reviewed this decline for discrimination." };
   return finish(declines.confirmDecline(await getSession(), input.caseId, input.proposalId));
 }
 

@@ -119,8 +119,8 @@ describe("a change on a file", () => {
     expect(news.map(({ to, says }) => [to, says])).toEqual([
       ["lund", "Dr. Marcus Osei signed a decline of Renata Kessler-Boyd and asks you to review it for discrimination."],
       ["kessler", "There is a decision on your application."],
-      ["nora", "Dr. Marcus Osei declined Renata Kessler-Boyd, and Dr. Ingrid Lund confirmed it. The written notice is due within 10 days."],
-      ["osei", "Dr. Ingrid Lund confirmed your decline of Renata Kessler-Boyd. The written notice is due within 10 days."],
+      ["nora", "Dr. Marcus Osei declined Renata Kessler-Boyd, and Dr. Ingrid Lund confirmed it. The written notice is due by Jan 7, 2027."],
+      ["osei", "Dr. Ingrid Lund confirmed your decline of Renata Kessler-Boyd. The written notice is due by Jan 7, 2027."],
     ]);
   });
 

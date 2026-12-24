@@ -149,7 +149,7 @@ The diagrams show the most important columns. The [SQL](../../db/migrations/001_
 | `escalation` | One question to one colleague | About one item, with a due date |
 | `escalation_reply` | Their answer, or a record that the question was withdrawn | One for each question |
 | `proposed_decline` | A decline that the committee chair has signed | The vote, the reason, the second reviewer and the hash of the evidence. It is not a decision yet |
-| `proposed_decline_end` | How that decline ended | The second reviewer confirmed it or sent it back, the chair withdrew it, or it lapsed because the evidence changed. A proposed decline without a row here is still waiting |
+| `proposed_decline_end` | How that decline ended | The second reviewer confirmed it or sent it back, the chair withdrew it, or the app canceled it because the evidence changed (`lapsed`). A proposed decline without a row here is still waiting |
 | `decision` | The final decision on a file | One for each file, with the full evidence and its hash. Decisions are also numbered, because there can be more than one about the same person on the same day |
 
 While a file is open, no table stores whether an item is verified, reviewed or done. The [decision record](../decisions.md#1-status-is-calculated-from-the-evidence) explains why. The copy of the evidence inside a decision keeps the state of each item on that day, and `membership` records whether a provider is in the network.
@@ -226,7 +226,7 @@ In a file's tables, every key starts with `workspace_id`, and every link include
 
 **A decision by the wrong person.** A trigger checks the signer's role, the second reviewer's role, and that neither of them worked on the file.
 
-**A decline that the second reviewer has not confirmed.** The person named by the chair must have confirmed the last proposed decline of the file, on the day of the decision. The evidence hash, the vote and the reason must be the same in both. While a decline is waiting, a trigger refuses an approval and a second proposal. Only the named person can confirm it or send it back, and only the chair who signed it can withdraw it. Declines that were saved before this trigger existed were not changed.
+**A decline that the second reviewer has not confirmed.** The database saves a decline as a decision only if the person named by the chair has confirmed it on the same day. It has to be the newest proposed decline on the file, and the decision has to repeat its evidence hash, vote and reason. While a decline is waiting, a trigger refuses an approval and a second proposed decline. Only the named person can confirm it or send it back, and only the chair who signed it can withdraw it. Declines that were saved before this trigger existed were not changed.
 
 **An incomplete decision.** Constraints require grounds and a second reviewer for a decline, and a review date for an approval. A committee decision requires at least three votes that match the outcome.
 
