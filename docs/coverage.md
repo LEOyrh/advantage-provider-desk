@@ -27,7 +27,7 @@ Everything that enters the file is stored as a new row with its date and the per
 |---|---|---|
 | Practitioners can join faster | Apply from the home page. The application has eleven short parts, and each box is checked while you type | [Applying](product/applying.md) |
 | Hospitals and clinics can join faster | Use the same page and apply as an organization. For a group that is already in the network, select its name on the network page and update its roster | [Hospitals and medical groups](product/organizations.md) |
-| Facts are verified with the source, and the evidence is kept | Open any item in any file to see the document, the result from the source and its date side by side | [Credentialing workflow](product/workflow.md) |
+| Staff verify facts with the source, and the app keeps the evidence | Open any item in any file to see the document, the result from the source and its date side by side | [Credentialing workflow](product/workflow.md) |
 | AI reads documents, and the app shows what does not match | The **Read a scan** page, and Renata Kessler-Boyd in the queue | [Reading documents](architecture/reading.md) |
 | Staff can see the status of a file, ask each other questions, and decide | The queue, the **Issues** page, and the option to ask a colleague about an item | [Roles and permissions](product/roles.md) |
 | Providers are monitored after approval | Switch to Ruth Adair and open **Monthly monitoring** | [After approval](product/workflow.md#after-approval) |
@@ -47,7 +47,7 @@ Everything that enters the file is stored as a new row with its date and the per
 ## Who is responsible for what
 
 - **AI may** copy a value from a document, with the words that show it.
-- **A source must** confirm the license, the training and the certificates, and whether the provider is on a federal list.
+- **A source must** confirm the license, the training, any board certification and the drug registrations, and whether the provider is on a federal list.
 - **A person must** decide whether two records are the same person, what an issue means, and whether to approve or decline.
 
 See [the full table and how the limits are enforced](product/ai.md).

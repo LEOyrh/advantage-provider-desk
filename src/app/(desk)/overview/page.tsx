@@ -43,7 +43,7 @@ export default async function OverviewPage() {
   return (
     <>
       <h1>Overview</h1>
-      <p className="mt-2 max-w-[66ch] text-soft">Every provider goes through these stages, from the invitation to monthly monitoring. Each box is one item in a file.</p>
+      <p className="mt-2 max-w-[66ch] text-soft">These are the stages a provider goes through, from the invitation or application to monthly monitoring. Each box is one item in a file.</p>
 
       <ol data-guide="path" className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_2.3fr_1fr_1fr]">
         <Stage name="Invited" help={STAGE_HELP.invited} count={invited.waiting}>

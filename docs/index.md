@@ -8,7 +8,7 @@ AI reads the documents, primary sources verify the information, and a named pers
 
 Information about a provider comes in applications, certificates and board web pages. Staff retype it, compare it by eye and follow up on what is missing. When an auditor asks two years later why a provider was approved, the answer is spread across several inboxes.
 
-Most of that work is reading and comparing, and a small part requires judgment. We built this prototype so that people make those judgments and the app records who made each decision.
+Most of that work is reading and comparing, and a small part requires judgment. In this prototype, AI reads the documents, the app compares the values with the sources, and people make the judgments. The app records who made each decision.
 
 ## The idea
 
@@ -27,7 +27,7 @@ An item is complete when every step it needs is done, and a file with an incompl
 | You want to | Read |
 |---|---|
 | See it work | [Five-minute tour](tour.md) |
-| Find a certain part | [Coverage](coverage.md) |
+| See what is built and what is missing | [Coverage](coverage.md) |
 | Understand the process | [Credentialing workflow](product/workflow.md) |
 | Apply as a doctor would | [Applying](product/applying.md) |
 | Know the limits on AI | [Use of AI](product/ai.md) |
@@ -41,7 +41,7 @@ An item is complete when every step it needs is done, and a file with an incompl
 
 ## What is real
 
-- **Real:** the federal and Oklahoma rules, each with a citation, and the database rules on who may decide and what may change. The AI readings are real too, including the mistakes. For the sample files, we recorded them when Claude Haiku 5.5 read the documents. Readings are live on the **Read a scan** page, which uses two models, and in any file that you open yourself with sample documents.
+- **Real:** the federal and Oklahoma rules, each with a citation, and the database rules on who may decide and what may change. The AI readings are real too, including the mistakes. For the sample files, we recorded them when Claude Haiku 5.5 read the documents. The AI reads live on the **Read a scan** page, with two models, and in any file that you open yourself with sample documents.
 - **Fictional:** every person, clinic and document, apart from [two old documents](architecture/reading.md#the-pages) from public collections. The NPI numbers fail the official check-digit test, so they cannot belong to anyone.
 - **Simulated:** the claims system, and the results from boards and federal lists. The app reaches the sources through one function and the claims system through one file, and a real connection would replace only that code. Registry results are simulated only for the sample providers. When an applicant enters a number that can belong to a real person, [the app checks the real registry](product/applying.md#npi-registry-lookup).
 

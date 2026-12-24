@@ -597,13 +597,13 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
 
 /** Settling one of these takes judgment, so the file stops being clean and goes to the committee. The Rules page prints this list. */
 export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
-  not_in_effect: "A license or Medicare agreement that is not in effect. The committee can only decline.",
+  not_in_effect: "A license or Medicare agreement that is not in effect. In this case, the committee can only decline the provider.",
   board_action: "Any action by a board or agency, past or current.",
   not_disclosed: "An action that was not disclosed on the application.",
   disclosed: "An action the applicant reported that no board has on record.",
   declared: "Action against a license, lost privileges, a felony conviction, a limit on the ability to work or illegal drug use, reported by the applicant.",
-  taken_back: "An answer that was yes on an earlier form and is no on this one.",
-  owner_gone: "An earlier owner who no longer owns part of the facility, according to the new form.",
+  taken_back: "An answer that changed from yes on an earlier form to no on the new one.",
+  owner_gone: "An owner who, according to the new form, no longer owns 5 percent or more of the facility.",
   claims_history: "A malpractice or adverse action report in the Data Bank.",
   license_exemption: "A license from another state, used under the tribal health program exemption.",
   tort_cover: "Federal tort coverage in place of a policy.",

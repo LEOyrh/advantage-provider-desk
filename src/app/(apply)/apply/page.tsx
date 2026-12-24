@@ -138,7 +138,7 @@ export default async function Apply() {
             ) : (
               <div className="mt-3">
                 <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
-                <p className="mt-2">We do not ask for an email address or a password. Your application closes after a day, or after {RULES.idleMinutes} minutes of inactivity.</p>
+                <p className="mt-2">You can fill in the application without an email address or a password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.</p>
               </div>
             )}
           </div>
@@ -152,12 +152,12 @@ export default async function Apply() {
             <li>If you apply for yourself, your work history for the last {PLAN.workHistoryYears} years, including the months</li>
             <li>If you apply for an organization, its locations and everyone who owns {OWNER_FROM} percent or more</li>
           </ul>
-          <p className="mt-2 text-soft">We will ask for the license and other documents later and tell you which ones we need.</p>
+          <p className="mt-2 text-soft">Later we will tell you which documents we need, such as the license. This prototype does not accept real documents, so you will use samples.</p>
         </div>
         <div>
           <h2>What we ask everyone</h2>
           <p className="mt-2 text-soft">
-            Medicare rules require every plan to ask practitioners about discipline, lost privileges, felonies and limits on their work. Organizations answer the same questions that Medicare asks when they enroll. Answering yes does not automatically lead to a decline, because staff review your explanation.
+            Medicare rules require every plan to ask practitioners about discipline, lost privileges, felonies and limits on their work. Organizations answer the same questions that Medicare asks when they enroll. Answering yes does not automatically lead to a decline, because a committee of clinicians reviews your explanation.
           </p>
         </div>
         <div>

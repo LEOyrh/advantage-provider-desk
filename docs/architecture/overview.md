@@ -57,7 +57,7 @@ Commands run `evaluate` before each change, so they use the current state of the
 | Claims system | A simulated system with its own tables | The plan's claims system | [claims.ts](../../src/payer/claims.ts) |
 | Database | Neon | Any hosted Postgres | A connection string |
 
-A vendor, an API and a phone call all produce the same kind of record, which holds the source, the result, the date and the method. The plan can switch between them without changing the rules or the screens.
+A vendor, an API or a phone call would each produce the same kind of record, with the source, the result, the date and the method. The plan could switch between them without changing the rules or the screens.
 
 ## Where it runs
 
@@ -76,4 +76,4 @@ These docs are built ahead of time, so they load even if the database is unavail
 
 ## Size
 
-We kept the system small. The rules, commands and pages are about 14,000 lines of code, and there is no workflow engine and no second service. The only queues are two tables, one for emails and one for updates to the claims system. [Our decision about this](../decisions.md#10-one-nextjs-app-and-one-postgres) explains why, and what the drawbacks are.
+The rules, commands and pages are about 14,000 lines of code, with no workflow engine and no second service. The only queues are two tables, one for emails and one for updates to the claims system. [Our decision about this](../decisions.md#10-one-nextjs-app-and-one-postgres) explains why, and what the drawbacks are.

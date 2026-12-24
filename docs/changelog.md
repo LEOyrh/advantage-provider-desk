@@ -16,6 +16,7 @@ December 24, 2026.
 - Files waiting for a decision have the same name on the overview and in the work queue. They were called Ready for a decision on one page and Waiting for a decision on the other.
 - The network page says that a person has the same name as someone on the exclusion list, and that a person is excluded only after a coordinator has confirmed it. It used to say in both cases that the name is on the list.
 - The rules page says that the medical director can also choose the shorter recredentialing period of 12 months. It used to name only the committee.
+- The first page of the application says that the prototype uses sample documents and does not accept real ones. Before, applicants only read this later, when they were asked for documents.
 - When a file has a report from the National Practitioner Data Bank, the issue is now called Data Bank report. The old name, Report in the Data Bank, could be read as an instruction.
 - We corrected a repeated phrase on the rules page and made many other sentences in the app and the docs clearer.
 

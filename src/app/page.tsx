@@ -92,7 +92,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             <strong>Real:</strong> The app applies the actual federal and Oklahoma rules and cites each one, and the database enforces the limits on who can decide and what can change. The AI readings in the sample files are real too, including the mistakes, because we recorded them when {readerOf(recorded.model).name} read the documents. On the Read a scan page, the AI reads live. When you look up a provider, the app searches the national provider registry.
           </p>
           <p>
-            <strong>Simulated:</strong> Every person, clinic and document in the sample files is fictional. Their NPI numbers fail the official check-digit test, so they cannot belong to anyone. The app also simulates the results from boards and federal lists, and the registry results for these providers.
+            <strong>Simulated:</strong> Every person, clinic and document in the sample files is fictional. Their NPI numbers fail the official check-digit test, so they cannot belong to anyone. The results from boards and federal lists are simulated too, and so are the registry results for the sample providers.
           </p>
         </div>
         <p className="mt-6">

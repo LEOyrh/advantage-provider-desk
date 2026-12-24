@@ -93,7 +93,7 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
                   {r.only === "initial" && <span className="block">First application only.</span>}
                   {r.only === "recredentialing" && <span className="block">Recredentialing only.</span>}
                 </th>
-                <td className="w-52 px-4 py-3">{r.source ? (r.id === "license" ? "The state's licensing board" : r.id === "discipline" ? "Federation of State Medical Boards, or Nursys for nurses" : SOURCE_NAMES[r.source(DOCTOR, "OK")]) : "A person, from the document"}</td>
+                <td className="w-52 px-4 py-3">{r.source ? (r.id === "license" ? "The state's licensing board" : r.id === "discipline" ? "Federation of State Medical Boards, or Nursys for nurses" : SOURCE_NAMES[r.source(DOCTOR, "OK")]) : "Staff review the document"}</td>
                 <td className="w-40 px-4 py-3">
                   {age(r)}
                   {r.monthly && <span className="block text-soft">Checked every month after approval</span>}
