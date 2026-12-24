@@ -87,7 +87,7 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
   return (
     <>
       <h1>Network</h1>
-      <p className="mt-2 max-w-[62ch] text-soft">Providers, organizations and locations are separate records, because a doctor can work at several clinics with different requirements.</p>
+      <p className="mt-2 max-w-[62ch] text-soft">Providers, organizations and locations are listed separately, because a doctor can work at several clinics with different requirements.</p>
 
       <section aria-labelledby="counties" data-guide="counties" className="sheet mt-6 p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
@@ -114,7 +114,7 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
               </p>
             )}
             <p className="mt-4 text-soft">
-              For each specialty and type of county, Medicare sets how many providers a plan needs and how far members may have to travel (<a href={TIMES_AND_DISTANCES}>42 CFR 422.116</a>). This page does not check those limits. It shows how many providers there are, and for a medical group it counts the doctors.
+              For each specialty and type of county, Medicare sets how many providers a plan needs, and the longest travel time and distance for members (<a href={TIMES_AND_DISTANCES}>42 CFR 422.116</a>). This page shows the number of providers but does not check those limits. For a medical group, it counts the doctors.
             </p>
             {notPlaced.length > 0 && <p className="mt-4 text-wait">Not on the map: {notPlaced.join("; ")}.</p>}
           </div>
@@ -196,10 +196,12 @@ function Staffing({ people, open }: { people: Colleague[]; open: boolean }) {
   const count = (standing: Colleague["standing"]) => people.filter((p) => p.standing === standing).length;
   const never = count("nobody");
   const out = count("out");
-  const held = count("held");
+  const excluded = people.filter((p) => p.held?.confirmed).length;
+  const held = count("held") - excluded;
   return (
     <>
       {open ? `${people.filter((p) => p.may).length} of ${people.length} can see members` : `${people.length} people. No one can see members there yet`}
+      {excluded > 0 && <span className="block text-flag">{excluded === 1 ? "One person is" : `${excluded} people are`} excluded from federal health programs</span>}
       {held > 0 && <span className="block text-flag">{held === 1 ? "One person has" : `${held} people have`} the same name as someone on the exclusion list</span>}
       {never > 0 && <span className="block text-wait">{never === 1 ? "One person has" : `${never} people have`} not applied</span>}
       {out > 0 && <span className="block text-flag">{out === 1 ? "One person is" : `${out} people are`} out of the network</span>}

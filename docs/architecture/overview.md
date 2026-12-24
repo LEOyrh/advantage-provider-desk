@@ -1,6 +1,6 @@
 # System overview
 
-The system is one Next.js app and one Postgres database. A plain function called `evaluate` turns the evidence on a file into a status. AI and outside sources can only add evidence.
+The system is one Next.js app and one Postgres database. A plain function called `evaluate` turns the evidence on a file into a status. AI and outside sources can only add evidence, so they cannot set a status themselves.
 
 ## The parts
 
@@ -20,7 +20,7 @@ flowchart TB
   E --> F[Directory and<br/>claims system]
 ```
 
-The parts above the database add evidence, and the parts below it read evidence. Commands also run `evaluate` before each change, so they use the current state of the file even if the page is out of date.
+Commands run `evaluate` before each change, so they use the current state of the file even if the page is out of date.
 
 | Part | Job | Code |
 |---|---|---|
@@ -28,7 +28,7 @@ The parts above the database add evidence, and the parts below it read evidence.
 | Server actions | The only entry point from a browser. They check that the form is valid and identify the user | [actions.ts](../../src/app/actions.ts), and similar files for accounts and applications |
 | Accounts | Sign-up, sign-in, limits and the account log | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
 | Application | Asks for one part at a time, then takes a signature that turns the answers into a file | [applications.ts](../../src/server/applications.ts), [explained](../product/applying.md) |
-| Commands | Everything a person can do. Each command is one transaction and includes its log entry | [commands.ts](../../src/server/commands.ts) |
+| Commands | Every change to a file, whether it comes from a person, an AI reading or a source. Each command is one transaction and includes its log entry | [commands.ts](../../src/server/commands.ts) |
 | Notices | Decide who needs to know about a change, and send the matching email | [notices.ts](../../src/domain/notices.ts), [outbox.ts](../../src/server/outbox.ts), [explained](notifications.md) |
 | Evaluate | Takes evidence and a date, and returns items, issues and next steps | [evaluate.ts](../../src/domain/evaluate.ts) |
 | Policy | What the plan requires, with the regulation behind each rule | [policy.ts](../../src/domain/policy.ts) |
@@ -45,7 +45,7 @@ The parts above the database add evidence, and the parts below it read evidence.
 
 **3. Evidence is added and never edited.** When someone corrects a value, the correction is stored next to the original. See [Data model](data-model.md).
 
-**4. The rules about who may sign and what may change are enforced twice.** The app refuses the action and explains why, and the database refuses it too. So even if the app has a bug, the database refuses a signature from someone who worked on the file, or a change to past records. See [Security](security.md#where-each-rule-is-enforced).
+**4. The rules about who may sign and what may change are enforced twice.** The app refuses the action and explains why, and the database refuses it too. So even if the app has a bug, the database refuses changes to past records, and decisions signed by someone who worked on the file. See [Security](security.md#where-each-rule-is-enforced).
 
 ## What is replaceable
 
@@ -76,4 +76,4 @@ These docs are built ahead of time, so they load even if the database is unavail
 
 ## Size
 
-We kept the system small. The rules, commands and pages are about 14,000 lines of code, and there is no workflow engine and no second service. The only queues are two tables, one for emails and one for updates to the claims system. [Our decision about this](../decisions.md#10-one-nextjs-app-and-one-postgres) explains why, and what it costs.
+We kept the system small. The rules, commands and pages are about 14,000 lines of code, and there is no workflow engine and no second service. The only queues are two tables, one for emails and one for updates to the claims system. [Our decision about this](../decisions.md#10-one-nextjs-app-and-one-postgres) explains why, and what the drawbacks are.

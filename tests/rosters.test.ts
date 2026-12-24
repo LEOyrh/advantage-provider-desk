@@ -744,6 +744,14 @@ describe("on the pages", () => {
     expect(text).toContain("No one can see members here while Persimmon Creek Hospital is not in the network.");
     expect(text).toMatch(/Leon Mabry , MD .*? Same name as someone on the exclusion list Cannot see members until the Social Security number has been compared\. Open the file/);
   });
+  it("says that someone is excluded once a coordinator has confirmed it, and no longer that only the name is the same", async () => {
+    const line = evaluate((await loadFiles(db, ws, "persimmon"))[0], DEMO_DATE).lines.find((l) => l.targetName === "Leon Mabry")!;
+    const { id, fingerprint } = line.findings.find((f) => f.kind === "possible_match")!;
+    ok(await cmd.settleFinding(as("ike"), "persimmon", { findingId: id, fingerprint, outcome: "same_person", reason: "The number on the list is theirs.", identityCheck: "Compared the Social Security number online." }));
+    const text = await page("nora", "network");
+    expect(text).toContain("No one can see members there yet One person is excluded from federal health programs One person has not applied");
+    expect(text).not.toContain("the same name as someone on the exclusion list");
+  });
   it("shows a doctor which rosters they are on", async () => {
     expect(await page("nora", "profile", "kessler")).toMatch(/On the roster of Persimmon Creek Hospital Persimmon Creek main hospital, since Feb 12, 2024/);
   });

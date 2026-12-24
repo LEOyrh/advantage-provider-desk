@@ -1005,7 +1005,7 @@ function checkWhose(answer: SourceAnswer, { requirement, subject, source, unclea
 const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => person(known) === person(name) && person(name) !== "");
 
 function checkName(name: string, subject: Subject, source: string, add: Add) {
-  if (!knownAs(name, subject)) add("mismatch", "Names differ", { now: `The ${source} shows ${name}. This file is for ${subject.name}. Confirm that they are the same person.`, was: `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.` });
+  if (!knownAs(name, subject)) add("mismatch", "Names differ", { now: `The ${source} shows ${name}. This file is for ${subject.name}. Confirm that they are the same provider.`, was: `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.` });
 }
 
 function goodUntil(requirement: Requirement, check: SourceCheck | null, signedOn: string | null, today: string): string | null {

@@ -29,7 +29,7 @@ export default async function ProblemsPage() {
   return (
     <>
       <h1>Issues</h1>
-      <p className="mt-2 max-w-[62ch] text-soft">A file cannot be approved while it has an open issue. For each one, you can see the next step to resolve it.</p>
+      <p className="mt-2 max-w-[62ch] text-soft">A file cannot be approved while it has an open issue. Each issue below shows the next step to resolve it.</p>
 
       <section data-guide="problems" className="mt-8">
         <h2>Assigned to you</h2>

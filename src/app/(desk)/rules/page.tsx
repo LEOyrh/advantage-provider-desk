@@ -27,7 +27,7 @@ export default async function RulesPage() {
           Boards, registries and federal lists confirm most items, and a person confirms the others from the document. In this demo, the results from boards, registries and lists are simulated, apart from registry results for real NPI numbers. If a source does not respond, the item stays open. A name on a list is a possible match until a person compares the Social Security number.
         </Column>
         <Column title="People decide">
-          Coordinators review each item and resolve issues. The medical director approves files that do not need the committee, which decides on all the others. Only the committee can decline a provider.
+          Coordinators review each item and resolve issues. The medical director approves files that do not need the committee, and the committee decides on all the others. Only the committee can decline a provider.
         </Column>
       </div>
 
@@ -44,7 +44,10 @@ export default async function RulesPage() {
         <li>Any issue a coordinator refers to the committee.</li>
       </ul>
       <p className="mt-3 max-w-[66ch]">
-        A file does not go to the committee because of a missing document that was later received, a source that responded on a second try, or a name match with a different person. No one can approve a provider who is excluded or whose license is not in effect. Recredentialing is due every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} when the committee asks for a shorter period.
+        A file does not go to the committee because of a missing document that was later received, a source that responded on a second try, or a name match with a different person. No one can approve a provider who is excluded or whose license is not in effect.
+      </p>
+      <p className="mt-3 max-w-[66ch]">
+        Recredentialing is due every {PLAN.reviewMonths} months, or every {PLAN.closerReviewMonths} months when the committee asks for a shorter period.
       </p>
     </>
   );

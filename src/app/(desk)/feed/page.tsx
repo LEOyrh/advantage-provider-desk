@@ -57,7 +57,7 @@ export default async function FeedPage() {
           <h2>Member directory</h2>
           <p className="mt-2">
             {records.length} providers at {new Set(last.filter(({ entry }) => entry.listed).map(({ entry }) => entry.place.id)).size} locations. A medical group
-            is not counted separately, because its doctors are counted. Medicare allows {DAYS_TO_PUBLISH} days for a change, and here it appears immediately.
+            is not counted separately, because its doctors are counted. Medicare allows {DAYS_TO_PUBLISH} days to update the directory after a change, and this app updates it immediately.
           </p>
           {owned ? (
             <p className="mt-2 text-soft">Your own workspace does not have a public file.</p>

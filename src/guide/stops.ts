@@ -27,7 +27,7 @@ export const STOPS: Stop[] = [
     page: "/overview",
     at: "path",
     title: "From application to approval",
-    words: "Each box is one item in a provider’s file, such as a license or an insurance policy. Green items are complete and red items have an open issue, so you can see how far each file is.",
+    words: "Each box is one item in a provider’s file, such as a license or an insurance policy. Green items are complete, red items have an open issue, and the others are not complete yet.",
   },
   {
     as: "tessa",
@@ -41,7 +41,7 @@ export const STOPS: Stop[] = [
     page: "/cases/marsh",
     at: "applicant",
     title: "The applicant’s view",
-    words: "Joel is a nurse practitioner who applied to the network. On this page he can see what he submitted and what the plan still needs, send documents and answer questions. It also works on a phone.",
+    words: "Joel is a nurse practitioner who applied to the network. On this page, which also works on a phone, he can send documents, answer questions, and see what he submitted and what the plan still needs.",
   },
   {
     as: "nora",
@@ -111,7 +111,7 @@ export const STOPS: Stop[] = [
     page: "/network",
     at: "counties",
     title: "Providers by county",
-    words: "The map shows how many approved providers work in each county. Select a county or a specialty to see who they are. Below the map, each provider and organization has a page with its locations, roster and credentialing history.",
+    words: "The map shows how many approved providers work in each county. Select a county or a specialty to see who they are. The lists below the map link to a page for each provider and organization, with its locations, roster and credentialing history.",
   },
   {
     as: "ruth",

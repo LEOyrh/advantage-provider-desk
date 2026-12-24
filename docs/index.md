@@ -8,11 +8,11 @@ AI reads the documents, primary sources verify the information, and a named pers
 
 Information about a provider comes in applications, certificates and board web pages. Staff retype it, compare it by eye and follow up on what is missing. When an auditor asks two years later why a provider was approved, the answer is spread across several inboxes.
 
-Most of that work is reading and comparing, and a small part requires judgment. We built this prototype to leave that part to people and to record who made each decision.
+Most of that work is reading and comparing, and a small part requires judgment. We built this prototype so that people make those judgments and the app records who made each decision.
 
 ## The idea
 
-Most items in a file go through three steps. Some need fewer, because a federal list has no document to read, and for work history the application itself is the proof.
+Most items in a file go through three steps. Some need fewer steps. A federal list has no document to read, for example, and for work history the application itself is the proof.
 
 | Step | Who does it | What it records | What it cannot do |
 |---|---|---|---|

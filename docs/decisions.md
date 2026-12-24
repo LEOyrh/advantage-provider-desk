@@ -124,7 +124,7 @@ A hospital has its own license, Medicare agreement and inspections, so the plan 
 
 ### 20. Decisions update claims and the directory automatically
 
-In many plans someone reads the decision and types it into the claims system and the directory. As a result, a removed doctor can stay in the directory and an excluded one can still be paid. Here [the updates](architecture/feed.md) are calculated from the files and saved in the same transaction as the change. They are then sent repeatedly until there is a receipt. The alternative is to send the update when the button is pressed. If the claims system is unavailable at that moment, either the decision is delayed or the update is lost.
+In many plans someone reads the decision and types it into the claims system and the directory. As a result, a removed doctor can stay in the directory and an excluded one can still be paid. Here [the updates](architecture/feed.md) are calculated from the files and saved in the same transaction as the change. They are kept until there is a receipt and can be sent again. The alternative is to send the update when the button is pressed. If the claims system is unavailable at that moment, either the decision is delayed or the update is lost.
 
 **Cost:** after each change the app calculates the status of everyone in the workspace. With ten providers that takes a twentieth of a second, but with thousands it would have to look only at those the change can affect.
 

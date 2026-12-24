@@ -1,6 +1,6 @@
 # Coverage
 
-The tables below compare what a credentialing platform has to do with what you can see in the prototype, including what we have not built yet.
+This page lists what a credentialing platform must do, where you can see it in the prototype, and what we have not built yet.
 
 Unless a row says otherwise, everything below works in the sample files, which you open from the home page. Use the menu at the top right to switch between people.
 
@@ -41,7 +41,7 @@ Everything that enters the file is stored as a new row with its date and the per
 | Profiles of people, organizations and places | The network page, which has a map by county. Select a name to open the profile | |
 | Applications and checks | The whole process from the first question to the decision, which you can also go through in a workspace of your own. If an NPI number can belong to a real person, the app checks the real registry | Real connections to boards and federal lists. Their results are simulated for now |
 | Reading, matching and flagging | AI reads the documents, and the app compares the values with the sources. On the **Read a scan** page, two AI models from two companies read each page, including handwriting, and a text recognition tool reads it as well. When staff correct a value, they can write a note, and after a second person approves it, [the first model receives it with similar pages](architecture/learning.md) | Uploading real documents. The site is public, so you can only use sample pages |
-| Approval, later reviews and status | The medical director or the committee, monthly monitoring, and [recredentialing](product/reviews.md), which the monthly monitoring run opens six months before it is due | Decision letters. For now, the applicant gets a notice and an email that there is a decision |
+| Approval, later reviews and status | The medical director or the committee, monthly monitoring, and [recredentialing](product/reviews.md). The monthly run opens recredentialing six months before the due date | Decision letters. For now, the applicant gets a notice and an email that there is a decision |
 | Evidence, connections and the log | Each decision keeps a copy of its evidence, with a fingerprint that shows whether the copy has changed. The log shows who changed something and who opened a file | A connection to a real claims system. The one here is simulated |
 
 ## Who is responsible for what

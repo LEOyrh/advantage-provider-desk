@@ -14,12 +14,14 @@ December 24, 2026.
 - The home page and the rules page say more exactly which results are simulated. The national provider registry is simulated only for the sample providers. If an applicant enters a number that can belong to a real person, the app asks the real registry.
 - The docs no longer say that one person can read the code in an afternoon, because we never measured that. They give its size instead, which is about 14,000 lines for the rules, commands and pages.
 - Files waiting for a decision have the same name on the overview and in the work queue. They were called Ready for a decision on one page and Waiting for a decision on the other.
+- The network page says that a person has the same name as someone on the exclusion list, and that a person is excluded only after a coordinator has confirmed it. It used to say in both cases that the name is on the list.
 - When a file has a report from the National Practitioner Data Bank, the issue is now called Data Bank report. The old name, Report in the Data Bank, could be read as an instruction.
 - We corrected a repeated phrase on the rules page and made many other sentences in the app and the docs clearer.
 
 **How it was checked**
 
 - Agents that had not written the text read the main pages of the app and three pages of the docs. They scored each version and listed sentences that were unclear or contradicted another one, and we compared these points with the code before we changed anything.
+- Another agent reviewed the finished change. It found that the new sentence on the network page was wrong for someone whose exclusion is confirmed, and that three pages of the docs still had the old description of the claims updates. Both are corrected.
 - A new test looks for recredentialing in the sample network that an earlier run should have opened.
 
 ## 0.19.0

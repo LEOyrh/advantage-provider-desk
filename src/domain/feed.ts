@@ -342,7 +342,7 @@ export function differences(told: Map<string, Entry>, records: ClaimsRecord[], n
 /** The difference in words, for whoever has to correct it. */
 export function sayDifference({ claims, ours }: Pick<Difference, "claims" | "ours">): string {
   if (!claims) return `The claims system has no record. Should be: ${inWords(ours!)}.`;
-  if (!ours) return `This NPI number is not in the network, but the claims system lists it as “${STATUS_NAMES[claims.status]}” since ${longDate(claims.since)}.`;
+  if (!ours) return `This provider is not in the network at this location, but the claims system lists them as “${STATUS_NAMES[claims.status]}” from ${longDate(claims.since)}.`;
   if (claims.status !== ours.status || claims.since !== ours.since) return `Claims system: ${inWords(claims)}. Should be: ${inWords(ours)}.`;
   return `The claims system has the name ${claims.name}, ${claims.placeName}. It should be ${ours.name}, ${ours.placeName}.`;
 }
