@@ -292,12 +292,12 @@ Writes down the address and phone number of a place, for everybody who works the
 
 ### saveListing
 
-Whether a provider takes new patients, their languages and their sex.
+Whether a provider takes new patients, their languages, their sex, and which part of their name is the last name.
 
 | | |
 |---|---|
 | Writes | The `listing`, and a `network_change` that claims does not need |
-| Refused when | An answer is not on the list. There are more than eight languages |
+| Refused when | An answer is not on the list. There are more than eight languages. The last name is not the end of the provider's name |
 
 ### sendAgain
 

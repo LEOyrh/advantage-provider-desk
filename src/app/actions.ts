@@ -398,7 +398,7 @@ export async function savePlace(_: FormState, form: FormData): Promise<FormState
 }
 
 export async function saveListing(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { providerId: id, accepting: short, languages: short, sex: short });
+  const input = read(form, { providerId: id, accepting: short, languages: short, sex: short, lastName: short });
   if (!input) return UNREADABLE;
   return finish(feed.saveListing(await getSession(), input.providerId, input));
 }

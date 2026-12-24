@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { saveListing, savePlace } from "@/app/actions";
 import type { Change } from "@/db/load";
+import { lastNames } from "@/domain/directory";
 import { STATUS_NAMES, type Entry, type Listing, type Place, type Status } from "@/domain/feed";
 import type { Subject } from "@/domain/types";
 import { ActionForm } from "./action-form";
@@ -45,8 +46,11 @@ export function PlaceForm({ place }: { place: Place }) {
 const CAPITAL = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 export function ListingForm({ subject, listing }: { subject: Subject; listing: Listing | undefined }) {
+  const person = subject.kind === "practitioner";
+  const names = person ? lastNames(subject.name) : [];
+  const several = names.length > 1;
   return (
-    <ActionForm action={saveListing} fields={{ providerId: subject.id, ...(subject.kind === "organization" && { sex: "" }) }} submit="Save" busy="Saving" quiet>
+    <ActionForm action={saveListing} fields={{ providerId: subject.id, ...(!person && { sex: "" }), ...(!several && { lastName: "" }) }} submit="Save" busy="Saving" quiet>
       <div className="flex flex-wrap gap-4">
         <label>
           Takes new patients
@@ -60,7 +64,18 @@ export function ListingForm({ subject, listing }: { subject: Subject; listing: L
           Languages, with commas
           <input name="languages" defaultValue={(listing?.languages ?? []).map(CAPITAL).join(", ")} maxLength={200} placeholder="English, Spanish" className="field mt-1 w-full" />
         </label>
-        {subject.kind === "practitioner" && (
+        {several && (
+          <label>
+            Last name
+            <select name="lastName" defaultValue={names.find((one) => one === listing?.lastName) ?? ""} className="field mt-1 block">
+              <option value="">Nobody has said</option>
+              {names.map((one) => (
+                <option key={one}>{one}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {person && (
           <label>
             Sex
             <select name="sex" defaultValue={listing?.sex ?? ""} className="field mt-1 block">

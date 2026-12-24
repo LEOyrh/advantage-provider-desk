@@ -145,7 +145,7 @@ No table stores whether a line is checked, reviewed or done while a file is open
 | `roster_line` | One person at one place of a hospital or medical group, from one day to another, and the day the plan heard of it. A line can be ended once, and nothing else about it changes |
 | `staff_answer` | What the exclusion list said about one person on a roster, on one day and under one name. Also when it did not answer. Never edited |
 | `place_contact` | The street, ZIP code and phone number of one place, for everybody who works there |
-| `listing` | What members ask about a provider: new patients, languages, sex |
+| `listing` | What members ask about a provider: new patients, languages, sex. Also which part of the name is the last name, once somebody has said it |
 | `network_change` | One thing the [directory and claims](feed.md) were told about one provider at one place, all of it, with how far claims is and its receipt. The last one is what both go by, so the database gives out the number. It also says whether members could see a difference, because the directory dates each provider by that |
 | `feed` | The address of a desk's public directory. Whoever works out what is new holds this row, so two at once take turns |
 | `monitoring_run` | One monthly check, with what was asked and what came back |

@@ -43,6 +43,8 @@ export interface Finding {
   /** The same problem on another file of this provider gives the same value, so it can be recognized next month. */
   sameAs: string;
   resolution: Resolution | null;
+  /** The form it goes by, if they have signed more than one on this file. */
+  form?: string;
 }
 
 export type LineState = "ask_applicant" | "with_applicant" | "read" | "check" | "confirm" | "settle" | "with_colleague" | "review" | "done" | "barred";
@@ -434,7 +436,9 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
     // Two problems of the same kind on one line are settled one by one, so each has its own id.
     const nth = problems.slice(0, i).filter((other) => other.kind === p.kind).length + 1;
     const findingId = ownId ?? (nth === 1 ? `${id}/${p.kind}` : `${id}/${nth}/${p.kind}`);
-    const fingerprint = fingerprintOf([evidence, p.kind, p.detail]);
+    // The quote is the question with its yes or no, so it is the same whatever they report. On a form they signed since, it can be something else.
+    const form = FROM_THE_FORM.includes(p.kind) ? formsOn(file).slice(1).at(-1)?.id : undefined;
+    const fingerprint = fingerprintOf([evidence, p.kind, p.detail, ...(form ? [form] : [])]);
     const sameAs = fingerprintOf([id, p.kind, about]);
     // A name or an action is the same whatever else changes on the file, so nobody has to say twice what it was.
     const isAbout = (r: Resolution) => (r.sameAs && STAYS.includes(p.kind) ? r.sameAs === sameAs : r.findingId === findingId && r.fingerprint === fingerprint);
@@ -450,6 +454,7 @@ function evaluateLine(file: CaseFile, { requirement, target, targetName, locatio
       fingerprint,
       sameAs,
       resolution: last(file.resolutions.filter((r) => isAbout(r) && stillCounts(r))),
+      ...(form && { form }),
     };
   };
   const findings = problems.map(toFinding);
@@ -531,6 +536,9 @@ function saidBeforeThat(check: SourceCheck, checks: SourceCheck[], { shape }: Re
   return [...new Map(before.map((c) => [plain(c.answer!.status!), c])).values()];
 }
 
+/** What a board says next to what the form says. These lines have no paper of their own, but they do go by the form. */
+const FROM_THE_FORM: FindingKind[] = ["disclosed", "not_disclosed"];
+
 /** What only a person can answer. It stays on the file until somebody has, whatever a later answer says or leaves out. */
 const STAYS: FindingKind[] = ["possible_match", "board_action", "claims_history", "changed", "taken_back", "owner_gone"];
 
@@ -585,9 +593,9 @@ export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>
  * Which problem this is, for a request that has to find it again months later. The number in an id says where a problem
  * stands, and that changes when another one comes or goes. What only new evidence can fix is there once on a line, so there
  * the id is right. The rest goes by its title: a name that differs, cover that is too low or a gap is the same question
- * whatever name, amount or month comes next.
+ * whatever name, amount or month comes next. A yes about discipline on a newer form can be about something else.
  */
-export const problemOf = (f: Finding) => (f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${SEVERAL.includes(f.kind) ? f.sameAs : f.title}` : f.id);
+export const problemOf = (f: Finding) => (f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${SEVERAL.includes(f.kind) ? f.sameAs : f.title}${f.form ? `/${f.form}` : ""}` : f.id);
 /** More than one of these can have the same title, and each is a question of its own. */
 const SEVERAL: FindingKind[] = ["changed", "taken_back", "owner_gone"];
 export const isAbout = (request: ApplicantRequest, finding: Finding) => !request.about || request.about.includes(problemOf(finding));

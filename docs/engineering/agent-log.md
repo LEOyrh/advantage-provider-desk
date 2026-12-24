@@ -240,7 +240,7 @@ GitHub had broken the safeguards of the third version in the meantime, and seven
 - A question knew its problem by the place in the list. When another problem moved up, the question closed, and the page turned down the letter it had asked for.
 - We taught the public directory to turn "Reyes, Dana" around. It then published "Ed.D." as the first name of somebody who had written that title behind a comma.
 
-The last one was our third try at names. The fourth got "Maria de la Cruz" right and "Maria del Carmen Reyes" wrong. Each try had added cases, and no case can tell those two apart. So we stopped. The application does not take a title or a turned name any more, the file takes the last word, and the page about it [says where that is wrong](../architecture/feed.md#the-public-directory).
+The last one was our third try at names. The fourth got "Maria de la Cruz" right and "Maria del Carmen Reyes" wrong. Each try had added cases, and no case can tell those two apart. So we stopped. The application does not take a title or a turned name any more, and the file took the last word. Since [0.18.0](../changelog.md#0180) the page [asks a person](../architecture/feed.md#the-public-directory).
 
 **A break can be wrong too.** One of our breaks changed a function in the database that a later file replaces. So it broke nothing, and the tests were right not to notice. The script now refuses such a break.
 

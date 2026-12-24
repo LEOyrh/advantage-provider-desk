@@ -35,6 +35,8 @@ export interface Listing {
   accepting: boolean | null;
   languages: string[];
   sex: "Female" | "Male" | null;
+  /** The part of the name that is the last name. Not there until somebody has said it. */
+  lastName?: string;
 }
 
 /** One provider at one place. */
