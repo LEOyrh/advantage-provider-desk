@@ -9,12 +9,14 @@ Not released yet.
 **Added**
 
 - **[A second signature for every decline](product/workflow.md#when-the-committee-declines).** When the committee chair declines a provider, the second reviewer now gets a notice and has to confirm the decline under their own name before it is final. They can also send it back with a reason, and the chair can withdraw it. Before, the chair only chose the reviewer's name from a list, and nobody asked that person.
-- **[Facilities operated by the Indian Health Service, a tribe or an urban Indian organization](reference/rules.md#tribal-health-programs).** Federal law can treat such a facility as licensed when it meets the state's standards, even if it has no state license. The application now asks every organization who operates it, and the plan can accept a letter from these facilities instead of the license. The Indian Health Service, tribes and tribal organizations can also send a letter about federal tort coverage instead of a liability policy. A coordinator reviews each letter and the committee decides. A license that the state has suspended or revoked still prevents approval.
+- **[Facilities operated by the Indian Health Service, a tribe or an urban Indian organization](reference/rules.md#tribal-health-programs).** Federal law can treat such a facility as licensed when it meets the state's standards, even if it has no state license. The application now asks every organization who operates it, and the plan can accept a letter from these facilities instead of the license. The Indian Health Service, tribes and tribal organizations can also send a letter about federal tort coverage instead of a liability policy. The letter has to say clearly that the facility meets the standards. A coordinator reviews it and the committee decides. If the state has suspended or revoked the license, the facility cannot be approved until the state shows it as active again.
 
 **Changed**
 
 - If the evidence changes while a decline waits for the second reviewer, the app cancels the decline and the file needs a new decision. The chair and the second reviewer both get a notice.
 - Declines that were signed in an earlier version stay as they were. Their page now says that the second reviewer's own signature was not required at the time.
+- The form for a manual check no longer has a status selected in advance. Before, "Active" was selected, so somebody who forgot that box could record it by accident.
+- Laws about Indian health programs now have their own label on the Rules page. Before, they were marked as rules for Medicare Advantage plans, but counsel has to confirm how they apply to one.
 - On a phone, the menu for switching between people now fits on the screen. Before, part of it was cut off.
 - The guided tour still points at the decision after somebody has signed it.
 - We corrected how the app and the docs describe the age limit for the signed application of a doctor or nurse practitioner. We chose 120 days, although NCQA allows an accredited plan 180. Before, the app said that NCQA's pages give both numbers, but it left out that the 120 days are for companies that verify credentials.
@@ -25,6 +27,8 @@ Not released yet.
 
 - New tests cover what can happen to a decline before it is final, what happens when two people act at the same moment, and a database that already has declines from an earlier version.
 - Other new tests cover which facilities can send a letter, what the letter has to say, and what happens when the state has suspended or revoked the license, or has no record of it.
+- A separate review of the part about these facilities found that one could still be approved after its license was revoked, once the state listed the license as expired. We fixed that before the release and added tests for it.
+- The AI model that the app uses read 13 sample letters three times each, and every value was correct.
 - We confirmed, sent back and withdrew a decline in a browser, and took a tribal hospital from the first question of the application to its approval.
 
 ## 0.19.1
