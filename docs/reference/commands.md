@@ -31,7 +31,7 @@ Records the result of a manual check by phone or on a website. It counts once a 
 |---|---|
 | Who | Coordinator |
 | Writes | A `source_check` with the method, a reference and their name |
-| Refused when | The item is not waiting for a source or a second check. The same person did the first check. The record's name or status is blank. The method is missing. The source has to be checked directly, which applies to exclusion lists and the Data Bank |
+| Refused when | The item is not waiting for a source or a second check. The same person did the first check. The record's name or status is blank, or it says that there is no record. That is allowed only for a facility with [a letter in place of its license](rules.md#tribal-health-programs). The method is missing. The source has to be checked directly, which applies to exclusion lists and the Data Bank |
 
 ### readByHand
 
