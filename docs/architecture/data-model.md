@@ -226,7 +226,7 @@ In a file's tables, every key starts with `workspace_id`, and every link include
 
 **A decision by the wrong person.** A trigger checks the signer's role, the second reviewer's role, and that neither of them worked on the file.
 
-**A decline that the second reviewer has not confirmed.** The database saves a decline as a decision only if the person named by the chair has confirmed it, and the decision has to have the date of that confirmation. It has to be the newest proposed decline on the file, and the decision has to repeat its evidence hash, vote and reason. While a decline is waiting, a trigger refuses an approval and a second proposed decline. Only the named person can confirm it or send it back, and only the chair who signed it can withdraw it. Declines that were saved before this trigger existed were not changed.
+**A decline that the second reviewer has not confirmed.** The database saves a decline as a decision only if the person named by the chair has confirmed the newest proposed decline on the file. The decision must have the date of that confirmation and repeat the evidence hash, the vote and the reason from the proposed decline. While a decline is waiting, a trigger refuses an approval and a second proposed decline. Only the named person can confirm it or send it back, and only the chair who signed it can withdraw it. Declines that were saved before this trigger existed were not changed.
 
 **An incomplete decision.** Constraints require grounds and a second reviewer for a decline, and a review date for an approval. A committee decision requires at least three votes that match the outcome.
 

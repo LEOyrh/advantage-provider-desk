@@ -210,7 +210,7 @@ describe("the ways back to the chair", () => {
     no(await sendBackDecline(as("lund"), "fenwick", id, "Their number is 123-45-6789, please check."), /Leave out the Social Security number/);
     expect(await sendBackDecline(as("lund", NEXT), "fenwick", id, "The reason does not match the evidence on the file.")).toEqual({ ok: true, message: "Sent back to Dr. Marcus Osei." });
     expect(await last("fenwick")).toMatchObject({ end: { kind: "sent_back", by: "lund", on: NEXT, reason: "The reason does not match the evidence on the file." } });
-    expect((await news("fenwick")).at(-1)).toEqual({ to: "osei", kind: "returned", says: "Dr. Ingrid Lund sent the decision to decline Alice Fenwick back to you. You can read why on the file." });
+    expect((await news("fenwick")).at(-1)).toEqual({ to: "osei", kind: "returned", says: "Dr. Ingrid Lund sent the decision to decline Alice Fenwick back to you. Open the file to read the reason." });
     expect((await logged("fenwick")).slice(0, 2)).toEqual([["lund", "sent_back"], ["osei", "proposed"]]);
     ok(await decide("osei", "fenwick", APPROVE, NEXT));
     expect((await load("fenwick")).decision).toMatchObject({ outcome: "approved", fairnessReviewer: null });

@@ -906,7 +906,7 @@ function checkDocument({ file, requirement, documents, value, readings, location
           add("missing", "The letter does not confirm that the standards are met", `The letter has to say clearly that ${place} meets all of the state's standards for a license. It says: "${value("meets_standards")}" Request a new letter or the license.`);
           return;
         }
-        add("facility_exemption", "Letter instead of a state license", `Confirm who operates this facility and that it meets the state's standards. Operator on the application: ${OPERATORS[subject.operatedBy!]}. Operator in the letter: ${value("operator")}. The letter also says: "${value("meets_standards")}" Under federal law, a facility like this can count as licensed even if the state has no license on record. It still cannot be approved if the state has suspended or revoked its license.`);
+        add("facility_exemption", "Letter instead of a state license", `Confirm who operates this facility and that it meets the state's standards. The operator is "${OPERATORS[subject.operatedBy!]}" on the application and "${value("operator")}" in the letter. The letter also says: "${value("meets_standards")}" Under federal law, a facility like this can count as licensed even if the state has no license on record. It still cannot be approved if the state has suspended or revoked its license.`);
         return;
       }
       const state = value("license_state");

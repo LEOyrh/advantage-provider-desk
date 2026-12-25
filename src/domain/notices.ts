@@ -109,7 +109,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   for (const proposed of file.proposedDeclines) {
     const was = before?.file.proposedDeclines.find((p) => p.id === proposed.id);
     if (!was) tell([proposed.reviewer], "second_review", proposed.id, `${name(proposed.by)} signed a decision to decline ${subject.name} and asks you to review it for discrimination.`);
-    else if (!was.end && proposed.end?.kind === "sent_back") tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent the decision to decline ${subject.name} back to you. You can read why on the file.`);
+    else if (!was.end && proposed.end?.kind === "sent_back") tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent the decision to decline ${subject.name} back to you. Open the file to read the reason.`);
     else if (!was.end && proposed.end?.kind === "withdrawn") tell([proposed.reviewer], "returned", proposed.id, `${name(proposed.by)} withdrew the decision to decline ${subject.name}, so you don't have to review it.`);
   }
 
