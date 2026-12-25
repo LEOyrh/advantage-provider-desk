@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate } from "./dates";
-import { countsFrom, nameId, namesIn, stopsWork, wrongFrom, type Line } from "./evaluate";
+import { countsFrom, nameId, namesIn, rulesOut, stopsWork, wrongFrom, type Line } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { MUST_BE_IN_EFFECT } from "./policy";
 import type { CaseFile, SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
@@ -85,26 +85,28 @@ const ended = ({ expires }: SourceAnswer, on: string) => expires !== undefined &
 
 /**
  * Null if it always was in effect. One that ran out is back when the source shows a later end. One that a board took away
- * stays away until somebody has decided the file, even if the board gives it back.
+ * stays away until somebody has decided the file, even if the board gives it back. A facility with a letter in place of a
+ * license does without one, so only a license that was taken away counts there.
  */
-export function lapseOf({ requirement, tries }: Pick<Line, "requirement" | "tries">, today: string): Lapse | null {
+export function lapseOf({ requirement, tries, byLetter }: Pick<Line, "requirement" | "tries" | "byLetter">, today: string): Lapse | null {
   if (!MUST_BE_IN_EFFECT.has(requirement.id)) return null;
-  const notInEffect = ({ answer, checkedOn }: SourceCheck) => stopsWork(answer!.status ?? "") || ended(answer!, checkedOn);
-  // "No record" says nothing about how long the last license was good for.
+  const ranOut = (answer: SourceAnswer, on: string) => !byLetter && ended(answer, on);
+  // "No record" says nothing about how long the last license was good for, and it confirms nobody who wrote down "Revoked".
+  const notInEffect = ({ answer, checkedOn }: SourceCheck) => (answer!.status !== undefined && rulesOut(answer!.status, byLetter)) || ranOut(answer!, checkedOn);
   const answers = tries.filter((c) => (countsFrom(c, tries) !== null || wrongFrom(c, tries, notInEffect) !== null) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
   let lapse = null as Lapse | null;
   let takenAway = "";
   for (const [i, check] of answers.entries()) {
     const { answer, checkedOn, source } = check;
     const { status, expires } = answer!;
-    const stopped = status !== undefined && stopsWork(status);
+    const stopped = status !== undefined && rulesOut(status, byLetter);
     // The last answer is the only one that can have run out since.
-    const over = ended(answer!, i === answers.length - 1 ? today : checkedOn);
+    const over = ranOut(answer!, i === answers.length - 1 ? today : checkedOn);
     if (stopped || over) {
       // A status counts from the day we heard of it, or from the second of two people, and an end date from the day after.
       if (stopped) takenAway = status.toLowerCase();
       lapse = { since: lapse?.since ?? (stopped ? wrongFrom(check, tries, notInEffect)! : addDays(expires!, 1)), back: null, says: `${requirement.title}: ${takenAway || "expired"}`, source };
-    } else if (lapse && status !== undefined) {
+    } else if (lapse && status !== undefined && !stopsWork(status)) {
       lapse = { ...lapse, since: takenAway ? lapse.since : null, back: lapse.back ?? countsFrom(check, tries) };
     }
   }

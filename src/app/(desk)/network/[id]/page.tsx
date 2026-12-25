@@ -8,7 +8,9 @@ import { loadFiles, loadLastChanges, loadListings, loadMemberships, loadPlaces, 
 import { dayIn, longDate } from "@/domain/dates";
 import { fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
-import { isGroup } from "@/domain/policy";
+import { OPERATED } from "@/domain/form";
+import { OPERATORS, isGroup } from "@/domain/policy";
+import { waitingDecline } from "@/domain/second-review";
 import { noteLook } from "@/server/access";
 import { loadColleagues } from "@/server/colleagues";
 import { mayMendFeed } from "@/server/feed-commands";
@@ -51,7 +53,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
           ["Date of birth", longDate(subject.birthDate)],
           ["Former names", subject.formerNames.join(", ") || "None recorded"],
         ] as [string, string][])
-      : ([["Type", subject.facilityType]] as [string, string][])),
+      : ([["Type", subject.facilityType], ...(subject.operatedBy ? [[OPERATED, OPERATORS[subject.operatedBy]]] : [])] as [string, string][])),
     ["Status", membership?.status === "active" ? `In network since ${longDate(membership.since)}` : membership ? `Left on ${longDate(membership.endedOn!)}` : "Not in the network"],
     ...(membership?.status === "active" && membership.nextReviewOn ? ([[group ? "Next contract review" : "Next recredentialing", longDate(membership.nextReviewOn)]] as [string, string][]) : []),
   ];
@@ -170,12 +172,12 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
             </p>
           )}
           <ul className="mt-3 space-y-3">
-            {files.map((file) => (
+            {files.map((file) => ({ file, state: evaluate(file, dayIn(now)) })).map(({ file, state }) => (
               <li key={file.record.id}>
                 <Link href={`/cases/${file.record.id}`} className="font-bold">
                   {reasonOf(file.record)}, {longDate(file.record.receivedOn)}
                 </Link>
-                <span className="block text-soft">{nextSteps(evaluate(file, dayIn(now))).join(". ")}</span>
+                <span className="block text-soft">{nextSteps(state, waitingDecline(file, state)).join(". ")}</span>
               </li>
             ))}
           </ul>

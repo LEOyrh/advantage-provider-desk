@@ -5,11 +5,13 @@ import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES } from "@/domain/describe";
 import { keyOf } from "@/domain/feed";
 import { CLOCK } from "@/domain/policy";
-import type { CaseRecord, Decision, Person } from "@/domain/types";
+import type { CaseRecord, Decision, Person, ProposedDecline } from "@/domain/types";
 import { ClaimsState, inDirectory } from "./feed";
 
 interface Props {
   decision: Decision;
+  /** What the committee chair signed and the second reviewer confirmed. Null on an approval, and on declines from before the second reviewer had to sign. */
+  confirmed: ProposedDecline | null;
   people: Person[];
   record: CaseRecord;
   intact: boolean;
@@ -18,13 +20,13 @@ interface Props {
 }
 
 /** A decision after it was signed, the notice that follows, and who else knows of it by now. */
-export function SignedDecision({ decision, people, record, intact, told }: Props) {
+export function SignedDecision({ decision, confirmed, people, record, intact, told }: Props) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const approved = decision.outcome === "approved";
   // Taking someone out of the network carries more rights than turning down an application (42 CFR 422.202).
   const removed = record.reason !== "initial";
   return (
-    <section className="sheet mt-6 max-w-3xl p-6">
+    <section data-guide="decision" className="sheet mt-6 max-w-3xl p-6">
       <h2>{approved ? "Approved" : removed ? "Removed from the network" : "Declined"}</h2>
       <p className="mt-2 max-w-[66ch]">{decision.reason}</p>
       <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -34,7 +36,9 @@ export function SignedDecision({ decision, people, record, intact, told }: Props
           </Fact>
         )}
         {decision.grounds && <Fact term="Reason category">{GROUNDS_NAMES[decision.grounds]}</Fact>}
-        {decision.fairnessReviewer && <Fact term="Reviewed for discrimination by">{name(decision.fairnessReviewer)}</Fact>}
+        {decision.fairnessReviewer && !confirmed && (
+          <Fact term="Second reviewer named by the chair">{name(decision.fairnessReviewer)}. Their own signature was not required when this decision was made.</Fact>
+        )}
         {approved ? (
           <Fact term="Next recredentialing">
             {record.reason === "monitoring" ? `On the date it was already due, or in ${decision.reviewInMonths} months if that is sooner.` : `In ${decision.reviewInMonths} months.`} Lists and
@@ -57,13 +61,26 @@ export function SignedDecision({ decision, people, record, intact, told }: Props
         </p>
         <p className="mt-1 break-all font-mono text-sm text-soft">{decision.evidenceHash}</p>
       </details>
-      <p className="mt-5 font-signature text-5xl leading-none text-pen" aria-hidden>
-        {name(decision.decidedBy).replace(/^Dr\. /, "")}
-      </p>
-      <p className="mt-1 border-t border-ink pt-1">
-        Signed by {name(decision.decidedBy)}, {longDate(decision.decidedOn)}
-      </p>
+      <Signature name={name(decision.decidedBy)}>
+        Signed by {name(decision.decidedBy)}, {longDate(confirmed?.on ?? decision.decidedOn)}
+      </Signature>
+      {confirmed && (
+        <Signature name={name(confirmed.reviewer)}>
+          Reviewed for discrimination and confirmed by {name(confirmed.reviewer)}, {longDate(decision.decidedOn)}
+        </Signature>
+      )}
     </section>
+  );
+}
+
+function Signature({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <>
+      <p className="mt-5 font-signature text-5xl leading-none text-pen" aria-hidden>
+        {name.replace(/^Dr\. /, "")}
+      </p>
+      <p className="mt-1 border-t border-ink pt-1">{children}</p>
+    </>
   );
 }
 

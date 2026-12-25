@@ -6,25 +6,27 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, targetNameOf, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
+import { waitingDecline } from "@/domain/second-review";
 import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
-import { monthlyQuestions } from "@/domain/monitor";
-import { CLOCK, SOURCE_NAMES } from "@/domain/policy";
+import { lastReview, monthlyQuestions } from "@/domain/monitor";
+import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
-import type { CaseFile, Escalation, Organization, Outcome, Owner, Person, Role, SourceAnswer, SourceCheck } from "@/domain/types";
+import type { CaseFile, Escalation, Grounds, Organization, Outcome, Owner, Person, ProposedDecline, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
 import { noteLook } from "./access";
 import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
+import { endLapsed } from "./lapses";
 import { tellNews } from "./notices";
 import { holdFiles, holdOwner } from "./outbox";
-import { lastReview, openReviews } from "./reviews";
+import { openReviews } from "./reviews";
 import { screenWhereTheyWork, takeIn } from "./screening";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
@@ -49,6 +51,12 @@ class Refused extends Error {}
 class NotTheirs extends Refused {}
 export function must<T>(value: T | null | undefined | false, message: string): asserts value is T {
   if (value === null || value === undefined || value === false) throw new Refused(message);
+}
+
+/** Stops when a rule says no. Whoever tried something that is not theirs to do is also written down in the log. */
+export function mustBeTheirs(refusal: string | null): void {
+  if (refusal && (Object.values(NOT_THEIRS) as string[]).includes(refusal)) throw new NotTheirs(refusal);
+  must(!refusal, refusal ?? "");
 }
 
 export interface Desk {
@@ -147,7 +155,12 @@ function lineOf(state: Evaluation, lineId: string): Line {
   return line;
 }
 
-const nameOf = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
+/** What a question is about. A newer form may have taken the item off the file since, and the question still has to be closed. */
+type Asked = Pick<Line, "requirement" | "targetName">;
+const askedAbout = (file: CaseFile, state: Evaluation, { lineId }: Escalation): Asked =>
+  state.lines.find((line) => line.id === lineId) ?? { requirement: requirementOf(lineId), targetName: targetNameOf(file, lineId) };
+
+const nameOf = (line: Asked) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
 /** They record that they compared a Social Security number, not the number itself. */
 export function noSsn(text: string): string {
@@ -239,15 +252,20 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
     must(canAsk(line) || line.state === "confirm", "This item does not need a source check right now.");
     must(line.state !== "confirm" || line.repeat || line.check!.checkedBy !== ctx.person.id, "You did the first check, so someone else has to repeat it.");
     must(line.requirement.shape === "credential", "This source has to be checked directly.");
-    const answer: SourceAnswer = {
-      found: true,
-      name: noSsn(input.name),
-      number: noSsn(input.number) || undefined,
-      status: noSsn(input.status),
-      expires: input.expires || undefined,
-    };
-    must(answer.name, "Enter the name shown on the record.");
-    must(answer.status, "Choose the status shown by the source.");
+    const noRecord = input.status === NO_RECORD;
+    must(!noRecord || line.byLetter, "This item cannot be completed without a record at the source. Enter what the source shows, or request a new document.");
+    must(!noRecord || !(input.name.trim() || input.number.trim() || input.expires), `You entered details of a record. Choose the status it shows, or choose "${NO_RECORD}" and leave the other boxes empty.`);
+    const answer: SourceAnswer = noRecord
+      ? { found: false }
+      : {
+          found: true,
+          name: noSsn(input.name),
+          number: noSsn(input.number) || undefined,
+          status: noSsn(input.status),
+          expires: input.expires || undefined,
+        };
+    must(noRecord || answer.name, "Enter the name shown on the record.");
+    must(noRecord || answer.status, "Choose the status shown by the source.");
     must(!answer.expires || isDate(answer.expires), "Enter the end date in this format: 2027-06-30.");
     const check: SourceCheck = {
       id: randomUUID(),
@@ -368,7 +386,7 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
   });
 
 /** Compliance reads the log, and may not see what the Data Bank says. */
-const inTheLog = (line: Line, words: string) => (line.requirement.restricted ? "." : `: ${words}`);
+const inTheLog = (line: Asked, words: string) => (line.requirement.restricted ? "." : `: ${words}`);
 
 /** The usual steps did not help, or it takes someone who knows more. One named person gets the question, and a day to answer by. */
 export const askColleague = (ctx: Context, caseId: string, lineId: string, input: { to: string; question: string }) =>
@@ -406,7 +424,7 @@ export const answerColleague = (ctx: Context, caseId: string, escalationId: stri
     const says = safeText(answer, 15, "The answer");
     must(says.length <= 1000, "Keep the answer under 1,000 characters.");
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "answered", says, by: ctx.person.id, on: today })]);
-    const line = lineOf(state, asked.lineId);
+    const line = askedAbout(file, state, asked);
     await log("colleague_answered", `Answered the question about "${nameOf(line)}"${inTheLog(line, says)}`, { line: asked.lineId, escalation: asked.id });
     return "Sent. The coordinator can now see your answer.";
   });
@@ -416,7 +434,7 @@ export const takeBackQuestion = (ctx: Context, caseId: string, escalationId: str
     openFile(file);
     const asked = openQuestion(file, escalationId);
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "taken_back", says: null, by: ctx.person.id, on: today })]);
-    await log("question_taken_back", `Withdrew the question about "${nameOf(lineOf(state, asked.lineId))}".`, { line: asked.lineId, escalation: asked.id });
+    await log("question_taken_back", `Withdrew the question about "${nameOf(askedAbout(file, state, asked))}".`, { line: asked.lineId, escalation: asked.id });
     return "Question withdrawn.";
   });
 
@@ -458,6 +476,8 @@ export const writeLetter = (ctx: Context, caseId: string, requirementId: string,
 export interface Signature extends DecisionInput {
   /** Hash of all the evidence on the page the person is signing. */
   fingerprint: string;
+  /** How many earlier declines of this file the page showed. Without it, none. */
+  declines?: number;
 }
 
 async function keepOwners(tx: Db, ws: string, { id, owners }: Organization, now: Owner[]) {
@@ -468,63 +488,70 @@ async function keepOwners(tx: Db, ws: string, { id, owners }: Organization, now:
   await insert(tx, "owner", now.filter((o) => !before.has(o.id)).map((o) => ({ workspace_id: ws, provider_id: id, id: o.id, name: o.name, share: o.share })));
 }
 
+/**
+ * Signs an approval, which counts at once, or a decline. That one waits until the second reviewer has confirmed it, and
+ * until then it changes nothing outside of this file. See declines.ts.
+ */
 export const decide = (ctx: Context, caseId: string, input: Signature) =>
   onFile(ctx, "decide the file", caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
-    const refusal = refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), await loadPeople(tx, ws));
-    if (refusal && (Object.values(NOT_THEIRS) as string[]).includes(refusal)) throw new NotTheirs(refusal);
-    must(!refusal, refusal ?? "");
+    const people = await loadPeople(tx, ws);
+    mustBeTheirs(refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), people, waitingDecline(file, state)));
     const reason = safeText(input.reason, 15, "The reason");
-    const approved = input.outcome === "approved";
+    const { subject, reason: why } = file.record;
     const committee = needsVote(state, input.outcome);
     const evidence = evidenceRecord(file, state);
     const hash = evidenceHash(evidence);
     must(input.fingerprint === hash, "The evidence changed while this page was open. Reload the page and review it again.");
+    // Why a decline came back is not evidence, so the hash is the same on a page from before.
+    must((input.declines ?? 0) === file.proposedDeclines.length, "Someone signed a decision to decline this provider after you opened this page. Reload the page to see what happened to it.");
+    // One that waits and no longer fits its evidence is over, and the database has to know that before it takes another.
+    await endLapsed(tx, ws, ctx.now);
+    if (input.outcome === "declined") {
+      const reviewer = people.find((p) => p.id === input.fairnessReviewer)!;
+      const proposed: ProposedDecline = {
+        id: randomUUID(), by: ctx.person.id, on: today, reason, grounds: input.grounds as Grounds, votesFor: input.votesFor!, votesAgainst: input.votesAgainst!, reviewer: reviewer.id, evidenceHash: hash, end: null,
+      };
+      await insert(tx, "proposed_decline", [rows.proposedRow(ws, caseId, proposed)]);
+      await log("proposed", `Signed a decision to decline ${subject.name}. It is final when ${reviewer.name} has reviewed it for discrimination and confirmed it. ${reason}`, {
+        proposal: proposed.id,
+        evidenceHash: hash,
+        votes: [input.votesFor, input.votesAgainst],
+        reviewer: reviewer.id,
+      });
+      return `Signed. The decline becomes final when ${reviewer.name} has confirmed it.`;
+    }
     // From now on the profile has the owners and the shares of the signed form, and the monthly check asks about them.
     // Everybody who comes in was checked with the rest. This comes first, because the database looks at it when it takes the decision.
-    if (approved && file.record.subject.kind === "organization") await keepOwners(tx, ws, file.record.subject, ownership(file));
+    if (subject.kind === "organization") await keepOwners(tx, ws, subject, ownership(file));
     await insert(tx, "decision", [
       {
         workspace_id: ws,
         case_id: caseId,
-        outcome: input.outcome,
+        outcome: "approved",
         route: committee ? "committee" : "medical_director",
         decided_by: ctx.person.id,
         decided_on: today,
         reason,
-        grounds: approved ? null : input.grounds,
-        review_in_months: approved ? input.reviewInMonths : null,
+        grounds: null,
+        review_in_months: input.reviewInMonths,
         votes_for: committee ? input.votesFor : null,
         votes_against: committee ? input.votesAgainst : null,
         no_conflicts: input.noConflicts,
-        fairness_reviewer: approved ? null : input.fairnessReviewer,
+        fairness_reviewer: null,
         evidence_hash: hash,
         evidence,
       },
     ]);
-    const { subject, reason: why } = file.record;
-    const providerId = subject.id;
-    if (approved) {
-      // A file the monthly check opened looks at one finding. It can bring the full review forward, never push it back.
-      await tx.query(
-        `insert into credentialing.membership as m (workspace_id, provider_id, status, since, next_review_on) values ($1, $2, 'active', $3::date, $4::date)
-         on conflict (workspace_id, provider_id) do update
-           set status = 'active', ended_on = null, since = case when m.status = 'ended' then excluded.since else m.since end, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
-        [ws, providerId, today, addMonths(today, input.reviewInMonths!), why === "monitoring"],
-      );
-    } else {
-      await tx.query(
-        "update credentialing.membership set status = 'ended', ended_on = $3::date where workspace_id = $1 and provider_id = $2 and status = 'active'",
-        [ws, providerId, today],
-      );
-    }
-    if (!approved && subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, subject.npi);
+    // A file the monthly check opened looks at one finding. It can bring the full review forward, never push it back.
+    await tx.query(
+      `insert into credentialing.membership as m (workspace_id, provider_id, status, since, next_review_on) values ($1, $2, 'active', $3::date, $4::date)
+       on conflict (workspace_id, provider_id) do update
+         set status = 'active', ended_on = null, since = case when m.status = 'ended' then excluded.since else m.since end, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
+      [ws, subject.id, today, addMonths(today, input.reviewInMonths!), why === "monitoring"],
+    );
     await noteDecision(tx, ws, subject.npi);
-    await log("decided", `${approved ? "Approved" : "Declined"} ${subject.name}. ${reason}`, {
-      evidenceHash: hash,
-      votes: committee ? [input.votesFor, input.votesAgainst] : null,
-      noticeDueOn: approved ? null : addDays(today, CLOCK.denialNotice),
-    });
-    return approved ? "Approved and signed." : `Declined and signed. The written notice is due by ${addDays(today, CLOCK.denialNotice)}.`;
+    await log("decided", `Approved ${subject.name}. ${reason}`, { evidenceHash: hash, votes: committee ? [input.votesFor, input.votesAgainst] : null });
+    return "Approved and signed.";
   }, "all");
 
 /** Data Bank results are hidden until someone with a reason to see them opens one, and each opening is logged. */

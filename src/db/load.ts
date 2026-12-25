@@ -10,6 +10,7 @@ import type {
   Location,
   Owner,
   Person,
+  ProposedDecline,
   Reading,
   Resolution,
   SourceCheck,
@@ -40,7 +41,7 @@ export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
 export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subject>> {
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
-      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType",
+      `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType", operated_by as "operatedBy",
               (select jsonb_agg(jsonb_build_object('line', w.line, 'place', w.place, 'on', w.confirmed_on, 'over', w.over_on) order by w.line) from ${S}.confirmed_about($1, npi) w) as confirmed,
               case when kind = 'practitioner' then (
                 select jsonb_agg(jsonb_build_object('place', o.name, 'on', s.checked_on, 'answer', s.answer, 'ruledOut', (
@@ -83,13 +84,13 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
   const ownedBy = group<Owner, "providerId">(owners, "providerId");
   return new Map(
     providers.map((p) => {
-      const { id, kind, name, npi } = p as Record<string, string>;
+      const { id, kind, name, npi, operatedBy } = p as Record<string, string>;
       const places = at.get(id) ?? [];
       const { confirmed, namedAtWork } = p as Record<string, object | null>;
       const subject =
         kind === "practitioner"
           ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }), ...(namedAtWork && { namedAtWork }) }
-          : { kind, id, name, npi, facilityType: p.facilityType, locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
+          : { kind, id, name, npi, facilityType: p.facilityType, ...(operatedBy ? { operatedBy } : {}), locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
       return [id, subject as Subject];
     }),
   );
@@ -116,7 +117,7 @@ export async function loadStaffAnswers(db: Db, ws: string): Promise<Map<string, 
 export async function loadFiles(db: Db, ws: string, caseId: string | null = null): Promise<CaseFile[]> {
   const only = [ws, caseId];
   const where = "where workspace_id = $1 and ($2::text is null or case_id = $2::text)";
-  const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, escalations, decisions] = await Promise.all([
+  const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, escalations, proposed, decisions] = await Promise.all([
     loadSubjects(db, ws),
     db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string; follows: string | null; dueOn: string | null }>(
       `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo", follows, due_on::text as "dueOn"
@@ -158,6 +159,13 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
        where e.workspace_id = $1 and ($2::text is null or e.case_id = $2::text) order by e.seq`,
       only,
     ),
+    db.query<ProposedDecline & { caseId: string }>(
+      `select p.case_id as "caseId", p.id::text as id, p.proposed_by as "by", p.proposed_on::text as "on", p.reason, p.grounds, p.votes_for as "votesFor", p.votes_against as "votesAgainst", p.reviewer, p.evidence_hash as "evidenceHash",
+              case when e.kind is not null then jsonb_build_object('kind', e.kind, 'reason', e.reason, 'by', e.ended_by, 'on', e.ended_on::text) end as "end"
+       from ${S}.proposed_decline p left join ${S}.proposed_decline_end e on e.workspace_id = p.workspace_id and e.proposal_id = p.id
+       where p.workspace_id = $1 and ($2::text is null or p.case_id = $2::text) order by p.seq`,
+      only,
+    ),
     db.query<Decision & { caseId: string }>(
       `select case_id as "caseId", seq::int as seq, outcome, route, decided_by as "decidedBy", decided_on::text as "decidedOn", reason, grounds, review_in_months as "reviewInMonths",
               votes_for as "votesFor", votes_against as "votesAgainst", fairness_reviewer as "fairnessReviewer", evidence, evidence_hash as "evidenceHash"
@@ -175,6 +183,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
     resolutions: group<Resolution, "caseId">(resolutions, "caseId"),
     requests: group<ApplicantRequest, "caseId">(requests, "caseId"),
     escalations: group<Escalation, "caseId">(escalations, "caseId"),
+    proposed: group<ProposedDecline, "caseId">(proposed, "caseId"),
     decisions: group<Decision, "caseId">(decisions, "caseId"),
   };
   return cases.map((c) => {
@@ -190,6 +199,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       resolutions: by.resolutions.get(c.id) ?? [],
       requests: by.requests.get(c.id) ?? [],
       escalations: by.escalations.get(c.id) ?? [],
+      proposedDeclines: by.proposed.get(c.id) ?? [],
       decision,
     };
   });

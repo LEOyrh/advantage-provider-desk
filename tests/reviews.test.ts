@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAudit, loadFiles, loadLastChanges, loadMemberships, loadPeople, loadRuns } from "@/db/load";
 import { addDays } from "@/domain/dates";
 import type { DecisionInput } from "@/domain/decide";
+import { nextSteps } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { answersOf, askedAgain, opensOn, reviewProblems, signBy, waitsForSignature, type Known } from "@/domain/review";
@@ -20,6 +21,7 @@ import { PASSWORD } from "./support/accounts";
 import { NOW, applicant, here, openForApplicants } from "./support/applicants";
 import { reader } from "./support/reader";
 import { signingReview, typedFor } from "./support/signing";
+import { decideFully, signedTwice } from "./support/decline";
 
 /** The full review: it opens by itself, the provider signs it, everything is checked again, and one that nobody finishes can be ended. */
 
@@ -61,7 +63,7 @@ const APPROVE: DecisionInput = { outcome: "approved", reason: "Everything on the
 const END: DecisionInput = { outcome: "declined", reason: "Asked three times, and the signature never came.", grounds: "unfinished", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, fairnessReviewer: "lund" };
 const decide = async (who: string, id: string, input: DecisionInput, day = DEMO_DATE) => {
   const file = await load(id);
-  return cmd.decide(await as(who, day), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
+  return decideFully(await as(who, day), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
 };
 /** Everything a coordinator does between the papers and the decision. */
 async function work(id: string, day = DEMO_DATE, who = "ike") {
@@ -72,6 +74,41 @@ async function work(id: string, day = DEMO_DATE, who = "ike") {
   }
   for (const line of (await state(id, day)).lines.filter((one) => one.state === "review")) ok(await cmd.reviewLine(await as(who, day), id, line.id, line.fingerprint));
 }
+
+describe("a question to a colleague about an item that a new form takes off the file", () => {
+  /** She signs that she does not prescribe controlled drugs, so the item is gone. The question about it is still open. */
+  const asked = async () => {
+    await monthly();
+    ok(await cmd.askColleague(await as("nora"), GRACE, "dea", { to: "ruth", question: "Does she still need this registration?" }));
+    ok(await signed(GRACE));
+    const file = await load(GRACE);
+    const now = evaluate(file, DEMO_DATE);
+    expect(now.lines.map((line) => line.id)).not.toContain("dea");
+    expect(now.leftover.map((e) => e.lineId)).toEqual(["dea"]);
+    return file.escalations[0].id;
+  };
+  it.each([
+    ["answered", async (id: string) => cmd.answerColleague(await as("ruth"), GRACE, id, "No, only people who prescribe them do."), "Answered the question about \"DEA registration\": No, only people who prescribe them do."],
+    ["withdrawn", async (id: string) => cmd.takeBackQuestion(await as("nora"), GRACE, id), "Withdrew the question about \"DEA registration\"."],
+  ])("can still be %s", async (_, close, says) => {
+    const id = await asked();
+    expect(nextSteps(await state(GRACE), null)).toContain("Waiting for 1 answer from a colleague");
+    ok(await close(id));
+    expect((await state(GRACE)).leftover).toEqual([]);
+    expect((await loadAudit(here.site.db, ws, GRACE)).map((e) => e.summary)).toContain(says);
+  });
+  it("keeps the chair from signing a decline that could never be confirmed", async () => {
+    const id = await asked();
+    const wanted = (await state(GRACE)).lines.filter((line) => line.state === "ask_applicant").map((line) => line.id);
+    ok(await cmd.askApplicant(await as("nora"), GRACE, wanted, "Please send us a copy of these documents."));
+    const late = "2027-06-10";
+    expect(await state(GRACE, late)).toMatchObject({ unfinished: true });
+    no(await decide("osei", GRACE, END, late), /A question to a colleague is still open/);
+    ok(await cmd.takeBackQuestion(await as("nora", late), GRACE, id));
+    ok(await decide("osei", GRACE, END, late));
+    expect((await load(GRACE)).decision).toMatchObject({ outcome: "declined", fairnessReviewer: "lund" });
+  });
+});
 
 describe("when it opens", () => {
   it("is six months before the last one runs out, and leaves two weeks to sign at the least", () => {
@@ -292,12 +329,14 @@ describe("from the signature to the decision", () => {
 });
 
 /** Straight into the database, past every rule of the app. */
-const write = (id: string, day: string, line: { id: string; state: string; findings?: object[]; check?: object | null } = { id: "application", state: "with_applicant" }) =>
-  here.site.db.query(
+const write = async (id: string, day: string, line: { id: string; state: string; findings?: object[]; check?: object | null } = { id: "application", state: "with_applicant" }) => {
+  await signedTwice(here.site.db, { workspace_id: ws, case_id: id, decided_by: "osei", decided_on: day, reason: "It was not finished in time.", grounds: "unfinished", votes_for: 0, votes_against: 5, fairness_reviewer: "lund", evidence_hash: "x" });
+  await here.site.db.query(
     `insert into credentialing.decision (workspace_id, case_id, outcome, route, decided_by, decided_on, reason, grounds, votes_for, votes_against, no_conflicts, fairness_reviewer, evidence, evidence_hash)
      values ($1, $2, 'declined', 'committee', 'osei', $3::date, 'It was not finished in time.', 'unfinished', 0, 5, true, 'lund', $4::jsonb, 'x')`,
     [ws, id, day, JSON.stringify({ route: "committee", lines: [line] })],
   );
+};
 
 describe("one that nobody finishes", () => {
   const LATE = "2027-03-05";

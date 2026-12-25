@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Evaluation } from "./evaluate";
+import { needsCommittee, openQuestions, type Evaluation } from "./evaluate";
 import { PLAN } from "./policy";
-import type { Grounds, Person } from "./types";
+import type { Grounds, Person, ProposedDecline } from "./types";
 
 /** What a decision has to contain, and who may make it. The database checks the same rules again. */
 
@@ -17,7 +17,7 @@ export interface DecisionInput {
   votesAgainst: number | null;
   /** Committee only: the chair states that nobody who voted competes with this provider. */
   noConflicts: boolean;
-  /** Declines only: a second reviewer confirms the decision was not discriminatory. */
+  /** Declines only: who checks it for discrimination. It is final once this person has confirmed it. */
   fairnessReviewer: string | null;
 }
 
@@ -26,21 +26,24 @@ export const NOT_THEIRS = {
   worked: "You worked on this file, so someone else has to make the decision.",
   committee: "This file needs a committee decision.",
   decline: "Only the committee can decline a provider.",
+  reviewer: "Only the second reviewer named on this decline can confirm it or send it back.",
+  signer: "Only the person who signed this decline can withdraw it.",
 } as const;
 
-/** Can this person decide this file at all? Returns the reason if not. */
-export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: Set<string>): string | null {
+/** Can this person decide this file at all? Returns the reason if not. `waiting` is a decline that waits for its second reviewer. */
+export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: Set<string>, waiting: ProposedDecline | null): string | null {
   if (evaluation.decision) return "A decision has already been made on this file.";
   if (person.role !== "medical_director" && person.role !== "committee_chair") {
     return "Only the medical director or the committee chair can make this decision.";
   }
   if (workedOn.has(person.id)) return NOT_THEIRS.worked;
-  if (evaluation.lines.some((line) => line.escalation)) return "A question to a colleague is still open. It has to be answered or withdrawn first.";
+  if (waiting) return "The committee chair signed a decline that is waiting for the second review. No other decision can be made until then.";
+  if (openQuestions(evaluation).length > 0) return "A question to a colleague is still open. It has to be answered or withdrawn first.";
   if (evaluation.stage !== "ready" && !(evaluation.unfinished && person.role === "committee_chair")) {
     const left = evaluation.progress.total - evaluation.progress.done;
     return `${left} ${left === 1 ? "item is" : "items are"} still open.`;
   }
-  if (evaluation.route === "committee" && person.role !== "committee_chair") {
+  if (needsCommittee(evaluation) && person.role !== "committee_chair") {
     return NOT_THEIRS.committee;
   }
   return null;
@@ -55,11 +58,11 @@ export const canStillDecline = (people: Person[], workedOn: Set<string>) =>
   people.some((chair) => chair.role === "committee_chair" && !workedOn.has(chair.id) && people.some((p) => canCheckFairness(p, chair, workedOn)));
 
 /** A decline is always the committee's, so it needs a vote even when the file is clean. */
-export const needsVote = (evaluation: Evaluation, outcome: DecisionInput["outcome"]) => evaluation.route === "committee" || outcome === "declined";
+export const needsVote = (evaluation: Evaluation, outcome: DecisionInput["outcome"]) => needsCommittee(evaluation) || outcome === "declined";
 
 /** Is this decision complete and allowed? Returns the reason if not. */
-export function refuseDecision(evaluation: Evaluation, input: DecisionInput, person: Person, workedOn: Set<string>, people: Person[]): string | null {
-  const blocked = cannotDecide(evaluation, person, workedOn);
+export function refuseDecision(evaluation: Evaluation, input: DecisionInput, person: Person, workedOn: Set<string>, people: Person[], waiting: ProposedDecline | null): string | null {
+  const blocked = cannotDecide(evaluation, person, workedOn, waiting);
   if (blocked) return blocked;
   if (evaluation.unfinished && (input.outcome !== "declined" || input.grounds !== "unfinished")) return "The file is incomplete. The only decision available now is that recredentialing was not completed in time.";
   if (input.grounds === "unfinished" && !evaluation.unfinished) return "This reason applies only when recredentialing is past due and the provider did not send something we requested in time.";
@@ -82,7 +85,7 @@ export function refuseDecision(evaluation: Evaluation, input: DecisionInput, per
   if (!input.grounds) return "Choose the reason category for this decision.";
   if (input.grounds === "board_certification_only") return "Oklahoma law does not allow a plan to decline a provider only for lack of board certification (36 O.S. 4405.1).";
   const reviewer = people.find((p) => p.id === input.fairnessReviewer);
-  if (!reviewer) return "Choose the second reviewer who checked this decision for discrimination.";
+  if (!reviewer) return "Choose the second reviewer who will check this decline for discrimination.";
   if (!canCheckFairness(reviewer, person, workedOn)) return "The second reviewer must be a medical director or committee chair who did not decide or work on this file.";
   return null;
 }

@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { daysBetween, longDate } from "./dates";
+import { addDays, daysBetween, longDate } from "./dates";
 import { cannotDecide } from "./decide";
-import { awaited, formsOn, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
+import { awaited, formsOn, needsCommittee, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
 import { evidenceHash, evidenceRecord } from "./evidence";
 import { CLOCK, REQUIREMENTS, SOURCE_NAMES } from "./policy";
 import { waitsForSignature } from "./review";
-import type { ApplicantRequest, CaseFile, Person } from "./types";
+import { waitingDecline } from "./second-review";
+import type { ApplicantRequest, CaseFile, Person, ProposedDecline } from "./types";
 
 /**
  * Who hears about what. A file is compared with how it was before a change, so a new command cannot forget to tell
@@ -30,6 +31,8 @@ export const EMAILED = {
   review: false,
   roster: false,
   feed: false,
+  second_review: false,
+  returned: false,
 } as const;
 export type NoticeKind = keyof typeof EMAILED;
 
@@ -59,7 +62,7 @@ const applicantOf = ({ file }: Moment, people: Person[]) => people.filter((p) =>
 
 /** Whoever could sign this file today: the chair for the committee, or a medical director when the file is clean. */
 const decidersOf = ({ file, state }: Moment, people: Person[]) =>
-  people.filter((p) => p.role === (state.route === "committee" ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file)) === null).map((p) => p.id);
+  people.filter((p) => p.role === (needsCommittee(state) ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file), waitingDecline(file, state)) === null).map((p) => p.id);
 
 const about = (caseId: string, news: Notice[]) => (to: string[], kind: NoticeKind, what: string, says: string) =>
   void news.push(...to.map((one) => ({ to: one, kind, caseId, about: `${caseId} ${what}`, says })));
@@ -100,14 +103,38 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
 
   // New evidence can open a finished file again. Once it is finished for the second time, that is news again.
   if (state.stage === "ready" && before?.state.stage !== "ready")
-    tell(decidersOf(after, people), "ready", evidenceHash(evidenceRecord(file, state)), `${subject.name}: the file is ready for ${state.route === "committee" ? "the committee" : "a medical director"}.`);
+    tell(decidersOf(after, people), "ready", evidenceHash(evidenceRecord(file, state)), `${subject.name}: the file is ready for ${needsCommittee(state) ? "the committee" : "a medical director"}.`);
+
+  // Only the two of them. Nobody else hears of a decline before it is final.
+  for (const proposed of file.proposedDeclines) {
+    const was = before?.file.proposedDeclines.find((p) => p.id === proposed.id);
+    if (!was) tell([proposed.reviewer], "second_review", proposed.id, `${name(proposed.by)} signed a decision to decline ${subject.name} and asks you to review it for discrimination.`);
+    else if (!was.end && proposed.end?.kind === "sent_back") tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent the decision to decline ${subject.name} back to you. Open the file to read the reason.`);
+    else if (!was.end && proposed.end?.kind === "withdrawn") tell([proposed.reviewer], "returned", proposed.id, `${name(proposed.by)} withdrew the decision to decline ${subject.name}, so you don't have to review it.`);
+  }
 
   const { decision } = file;
   if (decision && !before?.file.decision) {
-    const by = people.find((p) => p.id === decision.decidedBy)!.name;
+    const by = name(decision.decidedBy);
     tell(applicant, "decided", id, file.record.reason === "recredentialing" ? "There is a decision on your recredentialing." : "There is a decision on your application.");
-    tell([assignedTo], "decided", id, decision.outcome === "approved" ? `${by} approved ${subject.name}.` : `${by} declined ${subject.name}. The written notice is due within ${CLOCK.denialNotice} days.`);
+    if (decision.outcome === "approved") tell([assignedTo], "decided", id, `${by} approved ${subject.name}.`);
+    else {
+      const second = name(decision.fairnessReviewer!);
+      const notice = `The written notice is due by ${longDate(addDays(decision.decidedOn, CLOCK.denialNotice))}.`;
+      tell([assignedTo], "decided", id, `${by} declined ${subject.name}, and ${second} confirmed it. ${notice}`);
+      tell([decision.decidedBy], "decided", id, `${second} confirmed your decision to decline ${subject.name}. ${notice}`);
+    }
   }
+  return news;
+}
+
+/** The evidence changed while a decline was waiting. Said to the two people it was between. */
+export function lapsedNews(file: CaseFile, proposed: ProposedDecline): Notice[] {
+  const { id, subject } = file.record;
+  const news: Notice[] = [];
+  const tell = about(id, news);
+  tell([proposed.by], "returned", proposed.id, `The evidence for ${subject.name} changed before the second review, so your decline was canceled. The file needs a new decision.`);
+  tell([proposed.reviewer], "returned", proposed.id, `The evidence for ${subject.name} changed, so the decline was canceled and you don't have to review it.`);
   return news;
 }
 
@@ -133,13 +160,17 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
       tell([assignedTo], "source_down", `${check.source} ${check.checkedOn}`, `${subject.name}: no response on ${longDate(check.checkedOn)}. Source: ${SOURCE_NAMES[check.source]}. Check again, or verify it manually.`);
 
   const { clock } = state;
-  if (clock && clock.daysLeft <= SOON) {
+  const waiting = waitingDecline(file, state);
+  // The time goes on. Both of them can do something about it: one confirms or sends it back, and the other can withdraw it.
+  if (waiting) {
+    if (clock && clock.daysLeft <= SOON) tell([waiting.reviewer, waiting.by], "deadline", `Second review ${clock.dueOn}`, `${subject.name}: the decline still needs its second review, and the decision is due by ${longDate(clock.dueOn)}.`);
+  } else if (clock && clock.daysLeft <= SOON) {
     const ready = state.stage === "ready";
     const what = clock.label === "Make a decision" && !ready ? "some items are open, and the decision is due" : clock.label.toLowerCase();
     tell(ready ? decidersOf(now, people) : [assignedTo], "deadline", `${STORED_AS[clock.label] ?? clock.label} ${clock.dueOn}`, `${subject.name}: ${what} by ${longDate(clock.dueOn)}.`);
   }
 
-  if (state.unfinished)
+  if (state.unfinished && !waiting)
     tell(people.filter((p) => p.role === "committee_chair").map((p) => p.id), "deadline", `Unfinished ${file.record.dueOn}`, `${subject.name} did not complete the recredentialing that was due ${longDate(file.record.dueOn!)}. The committee can remove them from the network.`);
 
   for (const e of file.escalations) {
@@ -149,8 +180,8 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
     if (e.dueOn < today) tell([...new Set([e.askedBy, ...people.filter((p) => p.role === "compliance").map((p) => p.id)])].filter((who) => who !== e.to), "deadline", `Late ${e.id}`, `${subject.name}: a question to ${people.find((p) => p.id === e.to)?.name} has not been answered since ${longDate(e.askedOn)}.`);
   }
 
-  const waiting = awaited(file, state).filter((r) => daysBetween(today, r.dueOn) <= SOON);
-  for (const dueOn of new Set(waiting.map((r) => r.dueOn)))
-    tell(applicantOf(now, people), "deadline", `Send ${dueOn}`, `Please send this by ${longDate(dueOn)}: ${listed(waiting.filter((r) => r.dueOn === dueOn))}.`);
+  const wanted = awaited(file, state).filter((r) => daysBetween(today, r.dueOn) <= SOON);
+  for (const dueOn of new Set(wanted.map((r) => r.dueOn)))
+    tell(applicantOf(now, people), "deadline", `Send ${dueOn}`, `Please send this by ${longDate(dueOn)}: ${listed(wanted.filter((r) => r.dueOn === dueOn))}.`);
   return news;
 }

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { cannotDecide } from "./decide";
 import { due, fullName, plural } from "./describe";
-import { awaited, peopleWhoWorkedOn, type Evaluation, type LineState } from "./evaluate";
+import { awaited, openQuestions, peopleWhoWorkedOn, type Evaluation, type LineState } from "./evaluate";
+import { waitingDecline } from "./second-review";
 import type { CaseFile, Person } from "./types";
 
 /** The whole plan on one page: what is left to do, and who does it next. Everything is counted from the files each time. */
@@ -36,11 +37,14 @@ export function workLeft(items: Item[]): { state: LineState; name: string; lines
 const byDeadline = (a: Item, b: Item) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999");
 
 /** The files this person can decide today. The chair can also end a review that was never finished, and that one is not ready. */
-export const toDecide = (person: Person, items: Item[]) => items.filter(({ file, state }) => cannotDecide(state, person, peopleWhoWorkedOn(file)) === null);
+export const toDecide = (person: Person, items: Item[]) => items.filter(({ file, state }) => cannotDecide(state, person, peopleWhoWorkedOn(file), waitingDecline(file, state)) === null);
+
+/** The declines that this person was asked to check for discrimination. */
+export const toConfirm = (person: Person, items: Item[]) => items.filter(({ file, state }) => waitingDecline(file, state)?.reviewer === person.id);
 
 /** What waits for one person, in a sentence. Null when nothing does. */
 export function waitsForPerson(person: Person, items: Item[], monthly: { dueOn: string; daysLeft: number }): string | null {
-  const asked = open(items).filter(({ state }) => state.lines.some((line) => line.escalation?.to === person.id)).length;
+  const asked = open(items).filter(({ state }) => openQuestions(state).some((e) => e.to === person.id)).length;
   const question = asked > 0 && `${plural(asked, "question")} from a colleague`;
   const say = (...parts: (string | false)[]) => parts.filter(Boolean).join(". ") || null;
 
@@ -51,7 +55,8 @@ export function waitsForPerson(person: Person, items: Item[], monthly: { dueOn: 
   }
   if (person.role === "medical_director" || person.role === "committee_chair") {
     const mine = toDecide(person, items);
-    return say(mine.length > 0 && `${plural(mine.length, "file")} to decide. Next is ${fullName(mine.sort(byDeadline)[0].file.record.subject)}`, question);
+    const second = toConfirm(person, items).length;
+    return say(second > 0 && `${plural(second, "decline")} for your second review`, mine.length > 0 && `${plural(mine.length, "file")} to decide. Next is ${fullName(mine.sort(byDeadline)[0].file.record.subject)}`, question);
   }
   if (person.role === "compliance") return say(`Monthly monitoring, ${due({ label: "", ...monthly }).toLowerCase()}`, question);
   if (person.role === "applicant") {

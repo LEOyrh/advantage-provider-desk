@@ -10,6 +10,8 @@ interface Props {
   caseId: string;
   /** Hash of the evidence on this page. If it changes before they sign, the server refuses. */
   fingerprint: string;
+  /** How many earlier declines this page shows. If there is another one before they sign, the server refuses. */
+  declines: number;
   /** This file needs a committee vote whatever the outcome. */
   committee: boolean;
   /** Only the committee chair can record a decline. */
@@ -28,7 +30,7 @@ interface Props {
  * The form a medical director or committee chair signs. The server checks all of it again. The database checks who
  * signed, the vote, the grounds and the second reviewer once more.
  */
-export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring, barred, unfinished, reviewers, signer }: Props) {
+export function DecisionForm({ caseId, fingerprint, declines, committee, chair, monitoring, barred, unfinished, reviewers, signer }: Props) {
   const [state, run, pending] = useActionState(decide, null);
   const [outcome, setOutcome] = useState<"approved" | "declined" | "">(barred || unfinished ? "declined" : "");
   const declining = outcome === "declined";
@@ -37,6 +39,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
     <form action={run} onReset={(event) => event.preventDefault()} className="max-w-2xl space-y-5">
       <input type="hidden" name="caseId" value={caseId} />
       <input type="hidden" name="fingerprint" value={fingerprint} />
+      <input type="hidden" name="declines" value={declines} />
       {barred && <p className="border-l-4 border-flag pl-3">This file cannot be approved. {barred}</p>}
       {unfinished && (
         <p className="border-l-4 border-wait pl-3">
@@ -93,7 +96,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
             </select>
           </label>
           <label className="block">
-            <span className="label">Second reviewer who checked for discrimination</span>
+            <span className="label">Second reviewer who will check for discrimination</span>
             <select name="fairnessReviewer" className="field" required defaultValue="">
               <option value="" disabled>
                 Choose a second reviewer
@@ -104,6 +107,7 @@ export function DecisionForm({ caseId, fingerprint, committee, chair, monitoring
                 </option>
               ))}
             </select>
+            <span className="text-sm text-soft">This person gets a notice. The decision is final when they have confirmed it.</span>
           </label>
         </>
       )}

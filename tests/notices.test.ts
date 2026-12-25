@@ -13,6 +13,7 @@ import * as cmd from "@/server/commands";
 import { countUnread, loadToldAbout, loadTray, markRead, remind } from "@/server/notices";
 import { createWorkspace, startOver } from "@/server/workspace";
 import type { Question, Reply } from "@/sources";
+import { decideFully } from "./support/decline";
 
 /** Who hears about what, on the sample desk and a real database. */
 
@@ -52,7 +53,7 @@ const heard = (news: { to: string; kind: string }[]) => news.map((n) => `${n.to}
 const approval: DecisionInput = { outcome: "approved", reason: "Everything was checked at the source and nothing is open.", grounds: null, reviewInMonths: 36, votesFor: null, votesAgainst: null, noConflicts: false, fairnessReviewer: null };
 const decide = async (who: string, id: string, input: DecisionInput) => {
   const { file, state } = await load(id);
-  return cmd.decide(as(who), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, state)) });
+  return decideFully(as(who), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, state)) });
 };
 const settle = async (id: string, finding: string, outcome: Outcome) => {
   const found = (await load(id)).state.findings.find((f) => f.id === finding)!;
@@ -73,7 +74,7 @@ const asked = async () => {
 const askMarsh = (day = DEMO_DATE) => cmd.askApplicant(as("nora", day), "marsh", ["malpractice_cover:okmulgee", "state_drug_registration"], "Please send these so we can finish your file.");
 
 it("has the same kinds in the code and in the database", () => {
-  const sql = readFileSync("db/migrations/016_review.sql", "utf8");
+  const sql = readFileSync("db/migrations/018_second_review.sql", "utf8");
   const [, list] = /notice_kind_check\s+check \(kind in \(([^)]+)\)\)/.exec(sql)!;
   expect(list.split(", ").map((kind) => kind.replaceAll("'", "")).sort()).toEqual(Object.keys(EMAILED).sort());
 });
@@ -116,8 +117,10 @@ describe("a change on a file", () => {
     await settleKessler();
     const news = await told(async () => ok(await decide("osei", "kessler", { ...approval, outcome: "declined", reviewInMonths: null, votesFor: 0, votesAgainst: 5, noConflicts: true, grounds: "conduct", fairnessReviewer: "lund" })));
     expect(news.map(({ to, says }) => [to, says])).toEqual([
+      ["lund", "Dr. Marcus Osei signed a decision to decline Renata Kessler-Boyd and asks you to review it for discrimination."],
       ["kessler", "There is a decision on your application."],
-      ["nora", "Dr. Marcus Osei declined Renata Kessler-Boyd. The written notice is due within 10 days."],
+      ["nora", "Dr. Marcus Osei declined Renata Kessler-Boyd, and Dr. Ingrid Lund confirmed it. The written notice is due by Jan 7, 2027."],
+      ["osei", "Dr. Ingrid Lund confirmed your decision to decline Renata Kessler-Boyd. The written notice is due by Jan 7, 2027."],
     ]);
   });
 

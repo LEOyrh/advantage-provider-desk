@@ -4,8 +4,9 @@ import Link from "next/link";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
-import { evaluate, type Evaluation } from "@/domain/evaluate";
-import { toDecide, type Item } from "@/domain/overview";
+import { evaluate, openQuestions, type Evaluation } from "@/domain/evaluate";
+import { toConfirm, toDecide, type Item } from "@/domain/overview";
+import { waitingDecline } from "@/domain/second-review";
 import type { Person } from "@/domain/types";
 import { COLUMN_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
@@ -19,8 +20,17 @@ export default async function QueuePage() {
     .map((file) => ({ file, state: evaluate(file, today) }))
     .sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
 
-  const [heading, rest] = queueFor(person, items);
-  const asked = items.filter((i) => i.state.lines.some((line) => line.escalation?.to === person.id) && !i.file.decision);
+  // A decline between its two signatures is nobody's to decide, so it is in none of the other lists.
+  const second = items.filter(({ file, state }) => waitingDecline(file, state) !== null);
+  const toReview = toConfirm(person, second);
+  const [heading, lists] = queueFor(person, items.filter((i) => !second.includes(i)));
+  const rest: Section[] = [
+    ...(toReview.length > 0 ? ([["Declines for your review", toReview, ""]] satisfies Section[]) : []),
+    ...lists.slice(0, -1),
+    ["Waiting for the second review of a decline", second.filter((i) => !toReview.includes(i)), ""],
+    ...lists.slice(-1),
+  ];
+  const asked = items.filter((i) => openQuestions(i.state).some((e) => e.to === person.id) && !i.file.decision);
   const sections: Section[] = asked.length > 0 ? [["Questions for you", asked, ""], ...rest] : rest;
   return (
     <>
@@ -104,7 +114,7 @@ function Files({ items, people }: { items: Item[]; people: Person[] }) {
                 </span>
               </th>
               <td className="px-4 py-3">
-                {nextSteps(state).map((step) => (
+                {nextSteps(state, waitingDecline(file, state)).map((step) => (
                   <span key={step} className="block">
                     {step}
                   </span>

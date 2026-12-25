@@ -29,6 +29,7 @@ npm test
 | [applications.test.ts](../../tests/applications.test.ts) | Saving answers, and the NPI registry |
 | [signing.test.ts](../../tests/signing.test.ts) | The signature: who can sign, what is kept, and the file that is created |
 | [facility-apply.test.ts](../../tests/facility-apply.test.ts) | The application of an organization, from its number to the committee |
+| [tribal.test.ts](../../tests/tribal.test.ts) | Facilities operated by the Indian Health Service, a tribe or an urban Indian organization: which letters count, and what the state's record changes |
 | [papers.test.ts](../../tests/papers.test.ts) | Documents on your own file: both copies of each, what the AI reads, and that no data is invented about a real person |
 | [again.test.ts](../../tests/again.test.ts) | Applying again: what is carried over, what starts over, and who may do it |
 | [stories.test.ts](../../tests/stories.test.ts) | Several files about the same person or hospital, one after the other: what each one keeps from those before it |
@@ -53,6 +54,7 @@ npm test
 | [lessons.test.ts](../../tests/lessons.test.ts) | Notes for the AI: what a note may contain, who approves it, and which pages it is sent with |
 | [monthly.test.ts](../../tests/monthly.test.ts) | Monthly monitoring: what it finds, and what it does not report again |
 | [reviews.test.ts](../../tests/reviews.test.ts) | Recredentialing: when it opens, what gets signed, the full process up to three more years, and how one ends that is not finished |
+| [second-review.test.ts](../../tests/second-review.test.ts) | A decline between its two signatures: who can confirm it, send it back or withdraw it, what cancels it, who gets a notice, and the guards in the database |
 | [review-form.test.ts](../../tests/review-form.test.ts) | The recredentialing form in a browser: what it counts, when it stops, and what it sends |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows the results of the calculation |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is documented |

@@ -8,6 +8,7 @@ import { PARTS } from "@/domain/invitation";
 import { DEMO_DATE, INVITED, PEOPLE } from "@/seed/world";
 import { chooseApplicant, fillInSample, saveStep, startInvited } from "@/server/applications";
 import * as commands from "@/server/commands";
+import * as declines from "@/server/declines";
 import * as feed from "@/server/feed-commands";
 import * as invitations from "@/server/invitations";
 import { MOST_INVITATIONS } from "@/server/invitations";
@@ -20,6 +21,7 @@ import * as scans from "@/server/scans";
 import { LIMITS, createWorkspace } from "@/server/workspace";
 import { COMMANDS } from "./support/commands";
 import { NOW, REAL, here, openForApplicants, person, someone, sql } from "./support/applicants";
+import { decideFully } from "./support/decline";
 
 /** Finding, inviting and following a provider, against a real database. The NPI registry is stood in for. */
 
@@ -81,6 +83,9 @@ describe("who may", () => {
       answerColleague: () => commands.answerColleague(tessa, "marsh", readId, ""),
       takeBackQuestion: () => commands.takeBackQuestion(tessa, "marsh", readId),
       decide: () => commands.decide(tessa, "fenwick", nothing),
+      confirmDecline: () => declines.confirmDecline(tessa, "fenwick", readId),
+      sendBackDecline: () => declines.sendBackDecline(tessa, "fenwick", readId, ""),
+      withdrawDecline: () => declines.withdrawDecline(tessa, "fenwick", readId),
       openRestricted: async () => (await commands.openRestricted(tessa, "fenwick", "data_bank")).result,
       runMonthly: () => commands.runMonthly(tessa),
       readPage: () => scans.readPage(tessa, "fax"),
@@ -488,7 +493,7 @@ describe("taking it up", () => {
       const desk = await createWorkspace(here.site.db, null);
       const [file] = await loadFiles(here.site.db, desk, "fenwick");
       const yes = outcome === "approved";
-      const signed = await commands.decide(as("osei", desk), "fenwick", {
+      const signed = await decideFully(as("osei", desk), "fenwick", {
         outcome,
         reason: "The committee went through the whole file and talked it over.",
         grounds: yes ? null : "standards",

@@ -87,6 +87,8 @@ This page lists the main threats, the controls against them, and what is not pro
 | A person signs only what was on their page | Yes, by fingerprint | |
 | A person cannot decide a file they worked on | Yes | Trigger |
 | A decline needs grounds, a vote and a second reviewer | Yes | Constraint and trigger |
+| A decline is final only when the second reviewer has confirmed it, for the same evidence | Yes | Trigger |
+| Nobody can approve a file while a decline waits for its second review | Yes | Trigger |
 | Claims and the directory are updated about every change | Yes, or the change fails | Trigger, when someone's place in the network ends |
 | Updates sent to claims are never edited | No code does it | Trigger |
 | Evidence is never edited or deleted | No code does it, except to delete a whole demo workspace | Trigger |

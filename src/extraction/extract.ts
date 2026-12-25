@@ -10,7 +10,7 @@ import type { DocumentKind } from "@/domain/types";
  */
 
 /** The fields are part of the prompt, so a new field makes a new version for that kind of document only. */
-const CHANGED: Partial<Record<DocumentKind, string>> = { application: "2026-12-22.1", ownership: "2026-12-23.1" };
+const CHANGED: Partial<Record<DocumentKind, string>> = { application: "2026-12-22.1", ownership: "2026-12-23.1", license_letter: "2026-12-24.1" };
 export const promptVersion = (kind: DocumentKind) => CHANGED[kind] ?? "2026-12-21.2";
 
 /**
@@ -74,6 +74,11 @@ const FIELDS: Partial<Record<DocumentKind, Record<string, string>>> = {
   facility_license: {
     license_number: "License number.",
     license_expires: "Last day it is valid, as YYYY-MM-DD.",
+  },
+  license_letter: {
+    facility_name: "Name of the facility the letter is about.",
+    operator: "Who the letter says operates the facility.",
+    meets_standards: "The sentence that says whether the facility meets the state's standards for a license, copied word for word.",
   },
   medicare_agreement: { ccn: "CMS Certification Number." },
   accreditation: {

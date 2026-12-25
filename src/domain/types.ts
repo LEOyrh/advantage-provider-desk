@@ -79,12 +79,17 @@ export interface Staff {
   leftOn: string | null;
 }
 
+/** The operators of a facility for which federal law has rules of its own (25 U.S.C. 1647a, 5321(d)). */
+export type Operator = "ihs" | "tribe" | "urban";
+
 export interface Organization {
   kind: "organization";
   id: string;
   name: string;
   npi: string;
   facilityType: string;
+  /** What the application says about who operates it. Left out for everybody else, and for whoever was never asked. */
+  operatedBy?: Operator;
   locations: Location[];
   owners: Owner[];
   confirmed?: Elsewhere[];
@@ -119,6 +124,7 @@ export type DocumentKind =
   | "federal_tort_letter"
   | "explanation"
   | "facility_license"
+  | "license_letter"
   | "medicare_agreement"
   | "accreditation"
   | "survey_report"
@@ -241,6 +247,7 @@ export type FindingKind =
   | "claims_history"
   | "possible_match"
   | "license_exemption"
+  | "facility_exemption"
   | "tort_cover"
   | "low_cover"
   | "accreditation_lapsed";
@@ -306,11 +313,31 @@ export interface Decision {
   /** Committee only. */
   votesFor: number | null;
   votesAgainst: number | null;
-  /** Declines only: the second person, who checked the decision for discrimination. */
+  /** Declines only: the second reviewer. This person has confirmed it, see `ProposedDecline`. On declines from before that step, the chair only named them. */
   fairnessReviewer: string | null;
   /** The whole file as it stood when this was signed, and the hash of exactly that. */
   evidence: EvidenceRecord;
   evidenceHash: string;
+}
+
+/**
+ * A decline that the committee chair has signed. It is no decision until the second reviewer has confirmed it, so
+ * nobody outside the plan hears of it, and nothing in the network changes.
+ */
+export interface ProposedDecline {
+  id: string;
+  by: string;
+  on: string;
+  reason: string;
+  grounds: Grounds;
+  votesFor: number;
+  votesAgainst: number;
+  /** The one person who can confirm it or send it back. */
+  reviewer: string;
+  /** Hash of all the evidence on the day the chair signed. */
+  evidenceHash: string;
+  /** What came of it. Null while it waits. When the evidence has changed, it is over without anybody signing that. */
+  end: { kind: "confirmed" | "sent_back" | "withdrawn" | "lapsed"; reason: string | null; by: string | null; on: string } | null;
 }
 
 export interface CaseFile {
@@ -322,5 +349,7 @@ export interface CaseFile {
   resolutions: Resolution[];
   requests: ApplicantRequest[];
   escalations: Escalation[];
+  /** Oldest first. Only one at a time can be without an end. */
+  proposedDeclines: ProposedDecline[];
   decision: Decision | null;
 }

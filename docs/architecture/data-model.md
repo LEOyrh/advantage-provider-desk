@@ -20,6 +20,7 @@ erDiagram
     date birth_date
     text profession
     text facility_type
+    text operated_by
   }
   location {
     text id PK
@@ -50,7 +51,7 @@ erDiagram
   }
 ```
 
-Practitioners and organizations share the `provider` table, and a constraint defines what each kind must have. A practitioner has a birth date, a profession and a specialty. An organization has a facility type. With one table, a file, a membership and a monthly check all refer to a provider in the same way.
+Practitioners and organizations share the `provider` table, and a constraint defines what each kind must have. A practitioner has a birth date, a profession and a specialty. An organization has a facility type, and `operated_by` if the Indian Health Service, a tribe or an urban Indian organization operates it. Because they share it, files, memberships and monthly checks refer to a person and an organization in the same way.
 
 `provider_location` records whether the person is employed there. The tribal license exemption depends on it.
 
@@ -59,7 +60,7 @@ An `owner` with a share of 0 has reported a sale that no one has seen proof of. 
 ## A file and its evidence
 
 ```mermaid
-%% A case holds documents, readings of them, source checks, reviews, resolutions, requests and at most one decision
+%% A case holds documents, readings of them, source checks, reviews, resolutions, requests, declines that wait for a second review, and at most one decision
 erDiagram
   credential_case ||--o{ document : "holds"
   document ||--o{ reading : "is read into"
@@ -67,6 +68,8 @@ erDiagram
   credential_case ||--o{ line_review : "is reviewed in"
   credential_case ||--o{ resolution : "includes"
   credential_case ||--o{ applicant_request : "requests"
+  credential_case ||--o{ proposed_decline : "may be declined in"
+  proposed_decline ||--o| proposed_decline_end : "ends in"
   credential_case ||--o| decision : "ends in"
   credential_case {
     text id PK
@@ -108,6 +111,20 @@ erDiagram
     text message
     date due_on
   }
+  proposed_decline {
+    uuid id PK
+    text proposed_by FK
+    text reviewer FK
+    text reason
+    text evidence_hash
+  }
+  proposed_decline_end {
+    uuid proposal_id PK
+    text kind
+    text reason
+    text ended_by FK
+    date ended_on
+  }
   decision {
     text outcome
     text decided_by FK
@@ -131,6 +148,8 @@ The diagrams show the most important columns. The [SQL](../../db/migrations/001_
 | `request_end` | The day a request ended without a document | A request ends when all of its issues are resolved or no longer exist, or when a newer request replaces it. It stays open if an issue is only hidden, for example because a source's result is too old. An ended request does not reopen, so a later issue needs a new request with a new date |
 | `escalation` | One question to one colleague | About one item, with a due date |
 | `escalation_reply` | Their answer, or a record that the question was withdrawn | One for each question |
+| `proposed_decline` | A decline that the committee chair has signed | The vote, the reason, the second reviewer and the hash of the evidence. It is not a decision yet |
+| `proposed_decline_end` | How that decline ended | The second reviewer confirmed it or sent it back, the chair withdrew it, or the app canceled it because the evidence changed (`lapsed`). A proposed decline without a row here is still waiting |
 | `decision` | The final decision on a file | One for each file, with the full evidence and its hash. Decisions are also numbered, because there can be more than one about the same person on the same day |
 
 While a file is open, no table stores whether an item is verified, reviewed or done. The [decision record](../decisions.md#1-status-is-calculated-from-the-evidence) explains why. The copy of the evidence inside a decision keeps the state of each item on that day, and `membership` records whether a provider is in the network.
@@ -191,7 +210,7 @@ In a file's tables, every key starts with `workspace_id`, and every link include
 
 ## What the database refuses
 
-**Editing or deleting evidence.** A trigger on sixteen tables, including signed applications and the access log, raises an error on update and delete. Another trigger prevents the tables from being emptied. Rows are removed only when their whole workspace is removed, either because a demo copy is no longer used or because an account is deleted. The sign-in log has the same guard without that exception.
+**Editing or deleting evidence.** A trigger on twenty tables, including signed applications and the access log, raises an error on update and delete. Another trigger prevents the tables from being emptied. Rows are removed only when their whole workspace is removed, either because a demo copy is no longer used or because an account is deleted. The sign-in log has the same guard without that exception.
 
 **Changing what a file is about.** A file can be reassigned to someone else. Its provider, the reason it was opened and the date it was opened cannot change.
 
@@ -203,9 +222,11 @@ In a file's tables, every key starts with `workspace_id`, and every link include
 
 **Approving your own note to the AI.** A trigger compares the two names.
 
-**Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists.
+**Adding to a decided file.** A second trigger closes the six evidence tables once a decision exists. It also closes the tables for questions to colleagues, for proposed declines and for how a request to the provider ended.
 
 **A decision by the wrong person.** A trigger checks the signer's role, the second reviewer's role, and that neither of them worked on the file.
+
+**A decline that the second reviewer has not confirmed.** The database saves a decline as a decision only if the person named by the chair has confirmed the newest proposed decline on the file. The decision must have the date of that confirmation and repeat the evidence hash, the vote and the reason from the proposed decline. While a decline is waiting, a trigger refuses an approval and a second proposed decline. Only the named person can confirm it or send it back, and only the chair who signed it can withdraw it. Declines that were saved before this trigger existed were not changed.
 
 **An incomplete decision.** Constraints require grounds and a second reviewer for a decline, and a review date for an approval. A committee decision requires at least three votes that match the outcome.
 

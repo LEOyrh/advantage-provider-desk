@@ -10,8 +10,9 @@ const LOOKS: Partial<Record<DocumentKind, Record<string, RegExp>>> = {
   dea_certificate: { dea_number: /REGISTRATION NUMBER\s+(.+)/, dea_expires: /EXPIRES (.+)/ },
   state_drug_registration: { registration_number: /Registration: (.+)/, registration_expires: /Valid until: (.+)/ },
   insurance: { insured_name: /Named insured:\s+(.+)/, per_claim: /Each claim:\s+(.+)/, aggregate: /Annual aggregate:\s+(.+)/, policy_expires: /Policy period:.* to (\S+)/ },
-  federal_tort_letter: { covered_employer: /is an employee of (.+?)\. The/, coverage_basis: /(Federal Tort Claims Act)/ },
+  federal_tort_letter: { covered_employer: /(?:is an employee of |Covered employer: )(.+?)(?:\. The|\n)/, coverage_basis: /(Federal Tort Claims Act)/ },
   facility_license: { license_number: /License number: (.+)/, license_expires: /ends on (.+?) unless/ },
+  license_letter: { facility_name: /Facility: (.+)/, operator: /Operated by: (.+)/, meets_standards: /a license from the Oklahoma State Department of Health\. (.+)/ },
   medicare_agreement: { ccn: /\(CCN\): (.+)/ },
   accreditation: { accreditor: /^(.+)\n/, accreditation_expires: /Accredited through (\w+ \d+, \d{4})/ },
 };

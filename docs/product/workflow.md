@@ -22,7 +22,9 @@ flowchart TD
   H -- needs judgment --> K[Committee votes]
   G --> N[In the network. Monitored<br/>every month, recredentialed<br/>within 36 months]
   K -- approved --> N
-  K -- declined --> X[Written reason and<br/>a check for bias]
+  K -- declined --> S{A second reviewer checks<br/>for discrimination}
+  S -- sent back --> K
+  S -- confirmed --> X[Final. The provider gets<br/>a written reason]
   X -. they apply again .-> A
 ```
 
@@ -87,7 +89,7 @@ These states are not saved while a file is open. The app works them out from the
 | Core evidence | License for each place they work, training, board certification, discipline, claims history | State license, Medicare agreement, accreditation or a recent survey, liability coverage | One file for each doctor and nurse practitioner |
 | Who else is checked | No one | Every owner on the form or in the profile, and staff without a file of their own | The same |
 | Who decides | The medical director if clean, otherwise the committee | Always the committee | There is no decision on the group as a whole. Anything found about it goes to the committee |
-| Special rule | A license is checked against each location, because a tribal health program can employ someone licensed in another state | If accreditation lapsed, a government survey from the last 36 months can replace it | Being on the group's roster does not by itself allow a person to see members |
+| Special rule | A license is checked against each location, because a tribal health program can employ someone licensed in another state | If accreditation lapsed, a government survey from the last 36 months can replace it. If the Indian Health Service, a tribe or an urban Indian organization operates it, [a letter can replace the state license](../reference/rules.md#tribal-health-programs) | Being on the group's roster does not by itself allow a person to see members |
 
 See [more about hospitals and medical groups](organizations.md).
 
@@ -102,6 +104,26 @@ See [more about hospitals and medical groups](organizations.md).
 | A name is on an exclusion list | Reports a possible match | Compares the Social Security number and records how. The app does not accept the number itself |
 | The evidence changes after a review | Reopens the item | Reviews it again |
 | A check expires before the decision | Reopens the item | Checks the source again |
+
+## When the committee declines
+
+A decline takes two signatures.
+
+1. **The committee chair signs** the vote, the reason and its category, and names a second reviewer. This has to be another medical director or committee chair who did not work on the file.
+2. **The second reviewer** gets a notice and finds the file at the top of their queue. They read what the chair signed and check it for discrimination. Then they confirm it, or send it back with a reason.
+
+The decline is final on the day the second reviewer confirms it. A provider who was in the network leaves it that day, and the directory and the claims system are updated. The plan then has 10 days to send the written notice. Before the decline is final, the applicant and the person who invited them see only that the application is still being reviewed.
+
+While the second review is open:
+
+- Nobody can approve the file or sign another decline.
+- The deadlines still apply, and the file stays in the list with its due date.
+- The chair can withdraw the decline.
+- If the evidence changes, the app cancels the decline and the file needs a new decision. The change can be a new document, a finding from monthly monitoring, something confirmed on another file, or a check that has expired. The chair and the second reviewer both get a notice.
+
+Once the chair has signed a decline, only the committee can decide that file. This is also true after the decline was sent back, withdrawn or canceled, so that a medical director cannot undo the committee's vote alone.
+
+Declines from before this step was added stay as they were. Their page names the second reviewer the chair chose, and says that this person's own signature was not required at the time.
 
 ## After approval
 

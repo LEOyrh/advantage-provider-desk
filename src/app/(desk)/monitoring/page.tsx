@@ -10,6 +10,7 @@ import { fullName, nextSteps } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { isGroup } from "@/domain/policy";
 import { opensOn, waitsForSignature } from "@/domain/review";
+import { waitingDecline } from "@/domain/second-review";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Monthly monitoring" };
@@ -97,7 +98,7 @@ export default async function MonitoringPage() {
                   <span className="text-soft">{isGroup(subjects.get(m.providerId)!) ? "Contract review. A medical group does not have a file here" : "Opens at the next monthly run"}</span>
                 ) : (
                   <Link href={`/cases/${now.file.record.id}`}>
-                    {now.file.record.reason !== "recredentialing" ? "Waiting for another file to close" : waitsForSignature(now.file, now.state) ? "Waiting for their signature" : nextSteps(now.state)[0]}
+                    {now.file.record.reason !== "recredentialing" ? "Waiting for another file to close" : waitsForSignature(now.file, now.state) ? "Waiting for their signature" : nextSteps(now.state, waitingDecline(now.file, now.state))[0]}
                   </Link>
                 )}
                 <span className={days < 0 ? "font-semibold text-flag" : ""}>

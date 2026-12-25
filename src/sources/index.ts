@@ -123,7 +123,10 @@ function ordinaryAnswer(question: Question): SourceAnswer {
   }
   if (requirementId === "identity" || requirementId === "facility_identity") return { found: true, name: subject.name, number: subject.npi, status: "Active" };
 
-  const truth = (nothingPrepared(subject) ? madeUpPaper(subject, requirementId, target, "right", on)?.paper : paperFor(source, requirementId, subject.id, target))?.truth;
+  const paper = nothingPrepared(subject) ? madeUpPaper(subject, requirementId, target, "right", on)?.paper : paperFor(source, requirementId, subject.id, target);
+  // It has a letter because the state never gave it a license, so the state has no record of it.
+  if (paper?.kind === "license_letter") return { found: false };
+  const truth = paper?.truth;
   const text = (field: string) => (typeof truth?.[field] === "string" ? (truth[field] as string) : undefined);
   return {
     found: true,

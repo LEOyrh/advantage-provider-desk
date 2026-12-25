@@ -2,7 +2,8 @@
 import { couldBeReal } from "@/domain/application";
 import { addMonths, daysBetween } from "@/domain/dates";
 import { plain } from "@/domain/names";
-import type { Location, Organization, Practitioner, Subject } from "@/domain/types";
+import { LETTER_FOR_LICENSE, LETTER_FOR_POLICY, OPERATORS } from "@/domain/policy";
+import type { Location, Operator, Organization, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
 import type { Paper } from "./papers";
 import { CASES, MEMBERS } from "./world";
@@ -121,17 +122,32 @@ const LICENSED_AS: Record<string, string> = {
   Hospice: "Hospice",
 };
 
+/** Why the law covers the care. Only for the two in `LETTER_FOR_POLICY`. */
+const COVERED_AS: Partial<Record<Operator, string>> = {
+  ihs: "The Indian Health Service operates this facility, and its staff are federal employees.",
+  tribe: "This facility provides care under a self-determination contract with the Indian Health Service.",
+};
+
 function forOrganization(of: Organization, place: Location | null, on: string): Record<string, Maker> {
-  const { name, npi, facilityType } = of;
+  const { name, npi, facilityType, operatedBy } = of;
+  const signedOn = monthsBefore(on, 0);
+  const another = (than: string) => ELSEWHERE.find((one) => plain(one) !== plain(than))!;
   return {
     facility_license: (common, wrong) => {
       const nth = of.locations.findIndex((l) => l.id === place?.id) + 1;
       if (nth === 0) return null;
+      if (operatedBy && LETTER_FOR_LICENSE.has(operatedBy)) {
+        const facility = wrong ? another(place!.name) : place!.name;
+        return { paper: p.licenseLetter(common, { facility, operator: OPERATORS[operatedBy], signedOn, officer: "Chief Executive Officer" }), mistake: wrong ? "It is about another facility." : null };
+      }
       return numbered(`FA-DEMO-${npi.slice(-4)}${nth}`, wrong, (number) => p.facilityLicense(common, { name, number, expires: endOf("license", on), type: LICENSED_AS[facilityType] ?? facilityType }));
     },
     medicare_agreement: (common, wrong) => numbered(`37-DEMO-${npi.slice(-3)}`, wrong, (ccn) => p.medicareAgreement(common, { name, ccn, from: "2016-02-01" })),
     accreditation: (common, wrong) =>
       smudged(p.accreditation(common, { name, body: facilityType === "Hospital" ? "The Joint Commission" : "Community Health Accreditation Partner", ends: endOf("accreditation", on), program: facilityType }), "accreditation_expires", wrong),
-    facility_cover: (common, wrong) => cover(name, npi, on, common, wrong),
+    facility_cover: (common, wrong) => {
+      if (!operatedBy || !LETTER_FOR_POLICY.has(operatedBy)) return cover(name, npi, on, common, wrong);
+      return { paper: p.facilityTortLetter(common, { name: wrong ? another(name) : name, basis: COVERED_AS[operatedBy]!, signedOn, officer: "Chief Executive Officer" }), mistake: wrong ? "It is about another organization." : null };
+    },
   };
 }

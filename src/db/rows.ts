@@ -7,6 +7,7 @@ import type {
   Escalation,
   LineReview,
   Person,
+  ProposedDecline,
   Reading,
   Resolution,
   SourceCheck,
@@ -24,7 +25,7 @@ import type { Db, Row } from "./client";
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step" | "escalation" | "escalation_reply" | "roster_line" | "staff_answer"
+  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step" | "escalation" | "escalation_reply" | "proposed_decline" | "proposed_decline_end" | "roster_line" | "staff_answer"
   | "place_contact" | "listing" | "feed" | "network_change" | "claims_system" | "claims_record" | "claims_message";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
@@ -51,6 +52,7 @@ export const providerRow = (ws: string, s: Subject): Row => ({
   profession: s.kind === "practitioner" ? s.profession : null,
   specialty: s.kind === "practitioner" ? s.specialty : null,
   facility_type: s.kind === "organization" ? s.facilityType : null,
+  operated_by: (s.kind === "organization" && s.operatedBy) || null,
 });
 
 export const locationRows = (ws: string, s: Subject): Row[] =>
@@ -142,6 +144,31 @@ export const escalationRow = (ws: string, caseId: string, e: Escalation): Row =>
   asked_by: e.askedBy,
   asked_on: e.askedOn,
   due_on: e.dueOn,
+});
+
+export const proposedRow = (ws: string, caseId: string, p: ProposedDecline): Row => ({
+  workspace_id: ws,
+  id: p.id,
+  case_id: caseId,
+  proposed_by: p.by,
+  proposed_on: p.on,
+  reason: p.reason,
+  grounds: p.grounds,
+  votes_for: p.votesFor,
+  votes_against: p.votesAgainst,
+  no_conflicts: true, // nobody can sign one without this statement
+  reviewer: p.reviewer,
+  evidence_hash: p.evidenceHash,
+});
+
+export const proposedEndRow = (ws: string, caseId: string, proposalId: string, end: NonNullable<ProposedDecline["end"]>): Row => ({
+  workspace_id: ws,
+  proposal_id: proposalId,
+  case_id: caseId,
+  kind: end.kind,
+  reason: end.reason,
+  ended_by: end.by,
+  ended_on: end.on,
 });
 
 export const replyRow = (ws: string, caseId: string, escalationId: string, r: NonNullable<Escalation["reply"]>): Row => ({

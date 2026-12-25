@@ -273,7 +273,7 @@ const BREAKS: Break[] = [
     ["go back to the day it was confirmed when the committee has let them back in since", "(one.over === null ? on > one.on : on >= one.over)", "on > one.on"],
     ["overlook a name from the day on which the committee let them back in", "on >= one.over)", "on > one.over)"],
     ["show only the last thing that was ever wrong with a license", "return [...new Map(before.map((c) => [plain(c.answer!.status!), c])).values()];", "return before.slice(-1);"],
-    ["say of what is wrong now that it was wrong before", "    if (plain(status) === plain(answer.status ?? \"\")) continue;\n", ""],
+    ["say of what is wrong now that it was wrong before", "    if (plain(status) === plain(answer.status ?? \"\") || earlier === takenAway) continue;\n", ""],
     ["count a look from its own day when the second one came later", "find(agrees)?.checkedOn ?? null;", "find(agrees) ? check.checkedOn : null;"],
     ["take a look from before the last answer of the source for a second one", "const since = checks.slice(0, at).findLastIndex(itAnswered) + 1;", "const since = 0;"],
     ["take a look that somebody has corrected since for a second one", "(c.method === \"by_hand\" && c.checkedBy === check.checkedBy))", "false)"],
@@ -341,7 +341,6 @@ const BREAKS: Break[] = [
     ["leave the papers from the last time out of the full review", "last ? takeAlong(last, papersOf(last), record.id) :", `last && ${NEVER} ? takeAlong(last, papersOf(last), record.id) :`],
     ["take the last signature for the new review", ".filter((doc) => !form.includes(doc))", ""],
     ["ask for a paper again that is asked once in a lifetime", '.filter((line) => line.requirement.only !== "initial")', ""],
-    ["start a review from the file of a monthly finding", ' && file.record.reason !== "monitoring")', ")"],
     ["open a full review without asking for a signature", '    await insert(tx, "applicant_request",', `    if (${NEVER}) await insert(tx, "applicant_request",`],
     ["open a full review without a line in the log", 'await insert(tx, "audit_event", [\n', `if (${NEVER}) await insert(tx, "audit_event", [\n`],
     ["open a full review and tell nobody", "    await tellNews(tx, ws, record.id, null, ctx.now);\n", ""],
@@ -411,7 +410,7 @@ const BREAKS: Break[] = [
     ["go by an old proof of sale when they own a part again", "!(former.some((one) => same(one, name)) && sawSale(file, id))", "!sawSale(file, id)"],
     ["say nothing about an excluded owner whom the new form leaves out", "if (!line && owner && sawSale(file, owner)) return [];", "if (!line && owner) return [];"],
     ["hold an owner against a facility who was confirmed on another file and has sold", "if (!line && owner && sawSale(file, owner)) return [];", ""],
-    ["take an answer without a status for one that says it all", "answer.status && stopsWork(answer.status) ? [] : before", 'stopsWork(answer.status ?? "") ? [] : before'],
+    ["take an answer without a status for one that says it all", "answer.status && rulesOut(answer.status, byLetter) ? [] : before", 'stopsWork(answer.status ?? "") ? [] : before'],
     ["let go of a revoked registration because they say they do without it", " || file.checks.some((check) => check.requirementId === requirement.id && isWrong(check))", ""],
     ["ask for a certificate that they say they do without", "const needsDocument = needed && ", "const needsDocument = "],
     ["hold it against somebody that a registration they gave up is not there", "  if (!needed) return void (isWrong(check) && notActive(\"board_action\"));\n", ""],
@@ -434,7 +433,7 @@ const BREAKS: Break[] = [
     ["give a full review the days of a first application", 'endsOn ? clock("Complete recredentialing", endsOn) :', `endsOn && ${NEVER} ? clock("Complete recredentialing", endsOn) :`],
   ]),
   ...inFile("src/domain/notices.ts", [
-    ["tell nobody that a review ran out unfinished", "  if (state.unfinished)\n", `  if (${NEVER})\n`],
+    ["tell nobody that a review ran out unfinished", "  if (state.unfinished && !waiting)\n", `  if (${NEVER})\n`],
     ["ask for a full review with the words for a missing paper", 'if (opened) tell(applicant, "asked"', `if (${NEVER}) tell(applicant, "asked"`],
     ["keep it from the coordinator that somebody has signed once more", " || signed.includes(d)", ""],
     ["not tell the coordinator that a full review is open", 'if (opened) tell([assignedTo], "review"', `if (${NEVER}) tell([assignedTo], "review"`],
@@ -575,7 +574,7 @@ const BREAKS: Break[] = [
     ["stop the bills for something they do not hang on", "if (!MUST_BE_IN_EFFECT.has(requirement.id)) return null;", ""],
     ["give a license back as soon as the board does", "since: takenAway ? lapse.since : null", "since: null"],
     ["hold somebody for good whose license was renewed", "since: takenAway ? lapse.since : null", "since: lapse.since"],
-    ["take no record for a renewal", "} else if (lapse && status !== undefined) {", "} else if (lapse) {"],
+    ["take no record for a renewal", "} else if (lapse && status !== undefined && !stopsWork(status)) {", "} else if (lapse && !(status && stopsWork(status))) {"],
     ["say that a license had run out when nobody ever saw that", "i === answers.length - 1 ? today : checkedOn", "today"],
     ["overlook that a license ran out since somebody asked", "i === answers.length - 1 ? today : checkedOn", "checkedOn"],
     ["count a suspension from the last answer", "since: lapse?.since ?? (stopped", "since: (stopped"],
@@ -806,6 +805,66 @@ const BREAKS: Break[] = [
     ["give the AI the notes of another desk", "where workspace_id = $1 and field", "where $1::uuid is not null and field"],
     ["give the AI the notes that fit least", "order by page_vector <=> $2::vector, seq desc", "order by page_vector <=> $2::vector desc, seq"],
   ]),
+  ...inFile("db/migrations/018_second_review.sql", [
+    ["take a decline that nobody has confirmed, in the database", "    where e.kind = 'confirmed' and e.ended_by", "    where e.ended_by"],
+    ["take a decline that somebody else confirmed than the one it names, in the database", "e.ended_by = new.fairness_reviewer and ", ""],
+    ["take a decline with the date of another day, in the database", " and e.ended_on = new.decided_on", ""],
+    ["take a decline for other evidence than what was confirmed, in the database", "(p.proposed_by, p.evidence_hash, p.reason,", "(p.proposed_by, new.evidence_hash, p.reason,"],
+    ["take a decline with other words than what was confirmed, in the database", "p.evidence_hash, p.reason, p.grounds,", "p.evidence_hash, new.reason, new.grounds,"],
+    ["take a decline by an older proposal than the last one, in the database", "order by seq desc limit 1", "order by seq limit 1"],
+    ["approve a file while a decline is waiting, in the database", "    if waiting_decline(new.workspace_id, new.case_id) then", "    if false then"],
+    ["let a medical director undo the committee's vote alone, in the database", "if new.route <> 'committee' and exists (", "if false and exists ("],
+    ["let two proposed declines wait at once", "end if;\n  if waiting_decline(new.workspace_id, new.case_id) then", "end if;\n  if false then"],
+    ["let anyone propose a decline, in the database", "id = new.proposed_by and role = 'committee_chair'", "id = new.proposed_by"],
+    ["let anyone be named as the second reviewer", "id = new.reviewer and role in ('medical_director', 'committee_chair')", "id = new.reviewer"],
+    ["let anyone answer a proposed decline, in the database", "new.ended_by = case new.kind when 'withdrawn' then p.proposed_by else p.reviewer end", "new.ended_by is not null"],
+    ["allow a proposed decline to be edited", "array['proposed_decline', 'proposed_decline_end']", "array['proposed_decline_end']"],
+    ["allow the end of a proposed decline to be edited", "array['proposed_decline', 'proposed_decline_end']", "array['proposed_decline']"],
+    ["let a proposed decline end before the day it was signed, in the database", " and new.ended_on < p.proposed_on", " and false"],
+    ["let a proposed decline end without anybody's name", "  check ((kind = 'lapsed') = (ended_by is null)),\n", ""],
+    ["send a decline back without a reason, in the database", "  check ((kind = 'sent_back') = (reason is not null)),\n", ""],
+  ]),
+  ...inFile("src/domain/evaluate.ts", [
+    ["let a medical director undo the committee's vote alone", " || state.voted;", ";"],
+    ["lose a question to a colleague when its item leaves the file", ", ...state.leftover];", "];"],
+  ]),
+  ...inFile("src/server/commands.ts", [["leave out of the log who a question about a removed item was about", "targetName: targetNameOf(file, lineId) }", "targetName: null }"]]),
+  ...inFile("src/components/remedy.tsx", [["leave out of the page who a question about a removed item was about", "{targetNameOf(file, e.lineId) && ", "{false && "]]),
+  ...inFile("src/app/(desk)/cases/[id]/page.tsx", [["hide a question whose item has left the file", "state.leftover.length > 0 && ", "false && "]]),
+  ...inFile("src/domain/second-review.ts", [
+    ["confirm a decline after its evidence has changed", "evidenceHash(evidenceRecord(file, then)) === proposed.evidenceHash && ", ""],
+    ["confirm a decline after a check has expired", " && standing(then) === standing(now)", ""],
+    ["let a decline end because a text counts the days", "const then = evaluate(file, proposed.on);", "const then = now;"],
+    ["let another medical director confirm a decline", "  if (proposed.reviewer !== person.id) return NOT_THEIRS.reviewer;\n", ""],
+    ["let a second reviewer confirm who has worked on the file since", "  if (!canCheckFairness(person, people.find((p) => p.id === proposed.by)!, peopleWhoWorkedOn(file))) return NOT_THEIRS.worked;\n", ""],
+    ["confirm another decline than the one on the page", "if (!proposed || proposed.id !== id) return \"This decline is no longer waiting for a review. Reload the page to see what changed.\";\n  if (proposed.reviewer", "if (!proposed) return \"This decline is no longer waiting for a review. Reload the page to see what changed.\";\n  if (proposed.reviewer"],
+    ["let somebody withdraw a decline they did not sign", "return proposed.by === person.id ? null : NOT_THEIRS.signer;", "return null;"],
+  ]),
+  ...inFile("src/domain/decide.ts", [["decide a file while a decline is waiting", "  if (waiting) return ", "  if (waiting && Date.now() < 0) return "]]),
+  ...inFile("src/server/declines.ts", [
+    ["leave a provider in the network after the decline is final", "  await tx.query(\"update credentialing.membership set status = 'ended'", "  if (Date.now() < 0) await tx.query(\"update credentialing.membership set status = 'ended'"],
+    ["send a decline back with a Social Security number in the reason", 'safeText(reason, 15, "The reason")', "reason"],
+  ]),
+  ...inFile("src/server/lapses.ts", [
+    ["say nothing when a waiting decline ends by itself", "    await tell(tx, ws, lapsedNews(file, proposed), now);\n", ""],
+  ]),
+  ...inFile("src/server/feed.ts", [["leave a decline waiting whose evidence has changed", "  await endLapsed(tx, ws, now);\n", ""]]),
+  ...inFile("src/server/commands.ts", [
+    ["refuse a new decision because of a decline that is over", "    await endLapsed(tx, ws, ctx.now);\n", ""],
+    ["sign from a page that does not show that a decline came back", "must((input.declines ?? 0) === file.proposedDeclines.length,", "must(true,"],
+  ]),
+  ...inFile("src/domain/notices.ts", [
+    ["name a second reviewer and not tell them", "if (!was) tell([proposed.reviewer], \"second_review\"", "if (!was) tell([], \"second_review\""],
+    ["send a decline back and not tell the chair", 'tell([proposed.by], "returned", proposed.id, `${name(proposed.reviewer)} sent', 'tell([], "returned", proposed.id, `${name(proposed.reviewer)} sent'],
+    ["let the deadline pass quietly while a decline is waiting", "if (clock && clock.daysLeft <= SOON) tell([waiting.reviewer, waiting.by]", "if (clock && clock.daysLeft <= SOON) tell([]"],
+  ]),
+  ...inFile("src/components/proposed.tsx", [
+    ["show the form of the second reviewer to everybody", "person.id === proposed.reviewer ? (", "person.id !== \"\" ? ("],
+    ["show the button to withdraw a decline to everybody", "{person.id === proposed.by && (", "{person.id !== \"\" && ("],
+    ["keep from the chair why a decline came back", " Reason: {one.end.reason}", ""],
+  ]),
+  ...inFile("src/components/signed.tsx", [["claim a signature of the second reviewer on a decline from before", "{confirmed && (\n", "{(confirmed ??= { reviewer: decision.fairnessReviewer ?? \"\" } as never) && (\n"]]),
+  ...inFile("src/app/(desk)/queue/page.tsx", [["leave a decline out of the queue of its second reviewer", "...(toReview.length > 0 ? ", "...(toReview.length < 0 ? "]]),
   ...inFile("db/migrations/012_escalation.sql", [
     ["let anyone answer a colleague's question, in the database", "if new.kind = 'answered' and not exists", "if false and not exists"],
     ["allow an answer to be edited", "array['escalation', 'escalation_reply']", "array['escalation']"],
@@ -820,7 +879,7 @@ const BREAKS: Break[] = [
     ["lose a check by hand when the source stays silent", "return last(sinceItAnswered(checks).filter((c) => c.method === \"by_hand\")) ??", "return"],
     ["forget what a source said when it does not answer the next time", "(said && inTime(said, maxAgeDays, today) ? said : last(checks))", "last(checks)"],
     ["go on with an old answer because the source is silent now", "(said && inTime(said, maxAgeDays, today) ? said : last(checks))", "(said ?? last(checks))"],
-    ["say nothing when the source had said something else before", "for (const earlier of answer.status && stopsWork(answer.status) ? [] : before) {", "for (const earlier of [] as SourceCheck[]) {"],
+    ["say nothing when the source had said something else before", "for (const earlier of answer.status && rulesOut(answer.status, byLetter) ? [] : before) {", "for (const earlier of [] as SourceCheck[]) {"],
     ["show a single check by hand once it is old", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null && inTime(check, maxAgeDays, today)"],
     ["hide a check by hand that two people did", "repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "repeat === null"],
     ["let a file be declined over an open question", ": !asked && (barred.length > 0", ": (barred.length > 0"],
@@ -940,7 +999,7 @@ const BREAKS: Break[] = [
     ["let Inactive pass as active", "const ACTIVE = /^active$/i", "const ACTIVE = /active/i"],
     ["pass a license when the source has no record", 'add("not_found",', `if (${NEVER}) add("not_found",`],
     ["pass a record that does not say whether it is in effect", 'unclear("There is a record, but it does not show a status.")', "void 0"],
-    ["pass a license that ran out", "} else if (answer.expires && answer.expires < today) {", `} else if (${NEVER}) {`],
+    ["pass a license that ran out", "} else if (answer.expires && answer.expires < today && !(byLetter && isWrong(check))) {", `} else if (${NEVER}) {`],
     ["pass an expired copy when the source gives no end date", "if (!answer.expires && copyEnds && copyEnds < today)", `if (${NEVER})`],
     ["pass an end date nobody can read", "if (answer.expires && !isDate(answer.expires)) {", `if (${NEVER}) {`],
     ["ignore a different number at the source", "else if (given && !same(given, answer.number!))", `else if (${NEVER})`],
@@ -995,7 +1054,7 @@ const BREAKS: Break[] = [
   ...inFile("docs/reference/proof.md", [["name a safeguard that is not there", "`let a facility in without a license`", "`let a clinic in without a license`"]]),
   ...inFile("src/domain/decide.ts", [
     ["let people decide files they worked on", "if (workedOn.has(person.id))", `if (${NEVER})`],
-    ["let the medical director sign a committee file", 'evaluation.route === "committee" && person.role !== "committee_chair"', NEVER],
+    ["let the medical director sign a committee file", 'needsCommittee(evaluation) && person.role !== "committee_chair"', NEVER],
     ["decide while lines are open", 'if (evaluation.stage !== "ready" && !(evaluation.unfinished && person.role === "committee_chair"))', `if (${NEVER})`],
     ["let the medical director end a place for a review nobody finished", '!(evaluation.unfinished && person.role === "committee_chair")', "!evaluation.unfinished"],
     ["decide more about an unfinished review than that it is unfinished", "if (evaluation.unfinished && (", `if (${NEVER} && (`],
@@ -1004,10 +1063,55 @@ const BREAKS: Break[] = [
     ["decline without a written reason", "if (input.reason.trim().length < 15)", `if (${NEVER})`],
     ["decline on board certification alone", 'if (input.grounds === "board_certification_only")', `if (${NEVER})`],
     ["let the medical director decline", 'input.outcome === "declined" && person.role !== "committee_chair"', NEVER],
-    ["decline a clean file without a vote", 'evaluation.route === "committee" || outcome === "declined"', 'evaluation.route === "committee"'],
+    ["decline a clean file without a vote", 'needsCommittee(evaluation) || outcome === "declined"', 'needsCommittee(evaluation)'],
     ["take a second reviewer from any role", '(reviewer.role === "medical_director" || reviewer.role === "committee_chair")', "true"],
     ["take a second reviewer who worked on the file", " && !workedOn.has(reviewer.id)", ""],
   ]),
+  // Facilities operated by the Indian Health Service, a tribe or an urban Indian organization.
+  ...inFile("src/domain/evaluate.ts", [
+    ["take a letter instead of a license from any other facility", "if (subject.kind !== \"organization\" || !mayUseLetter(subject, LETTER_FOR_LICENSE)) {", `if (${NEVER}) {`],
+    ["take a tort letter for a policy from a facility the law does not name", "if (!mayUseLetter(subject, LETTER_FOR_POLICY)) {", `if (${NEVER}) {`],
+    ["take a letter about another facility", "if (!same(named, place)) add(", `if (${NEVER}) add(`],
+    ["take a tort letter about another organization", "if (!same(employer, subject.name)) add(", `if (${NEVER}) add(`],
+    ["take a letter instead of a license without a review", 'add("facility_exemption", "Letter instead', `if (${NEVER}) add("facility_exemption", "Letter instead`],
+    ["call it an error that the state has no record of a facility with a letter", "if (byLetter) return;", ""],
+    ["accept a letter instead of a license that was suspended", "stopsWork(status) && !(byLetter && RAN_OUT.test(status))", "stopsWork(status) && !byLetter"],
+    ["forget a revoked license once the state has no record any more", "if (takenAway) {", `if (${NEVER}) {`],
+    ["forget a revoked license once the state says that it expired", 'answer.found === false || RAN_OUT.test(answer.status ?? "")', "answer.found === false"],
+    ["forget a revoked license because of what the state said in between", "c.answer?.status && !RAN_OUT.test(c.answer.status) &&", "c.answer?.status &&"],
+    ["let an inactive license confirm that it was revoked, next to a letter", "(wrongFrom(c, everything, isTakenAway) !== null || itCounts", "(before.includes(c) || itCounts"],
+    ["take a letter that says that the facility meets nearly all standards", "|nearly|almost|", "|"],
+    ["take a letter that leaves out some of the standards", "|except(ion|ions|ing)?|excluding|other than|apart from|", "|except|"],
+    ["refuse the letter of a hospital because of its name", 'names.reduce((text, name) => text.replaceAll(name, ""), sentence)', "sentence"],
+    ["take a letter that does not say that the facility meets the standards", 'if (!saysItMeetsAll(value("meets_standards")!, [place, subject.name, named])) {', `if (${NEVER}) {`],
+    ["decline a facility with a letter because an old license ran out", "const RAN_OUT = /^(expired|lapsed|inactive)$/i;", "const RAN_OUT = /^$/;"],
+    ["decline a facility with a letter because of an old end date", 'add(byLetter ? "board_action" : inEffect', "add(inEffect"],
+    ["use a letter for the license of a facility that sent the license", 'const byLetter = documents.at(-1)?.kind === "license_letter" && ', "const byLetter = "],
+    ["weigh an approved letter again every month", 'if (file.record.reason === "monitoring") return;', ""],
+  ]),
+  ...inFile("src/domain/policy.ts", [
+    ["give an urban Indian organization the coverage of a tribe", 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"])', 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"])'],
+    ["keep the letter instead of a license from the committee", '  facility_exemption: "A letter instead of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",\n', ""],
+  ]),
+  ...inFile("src/domain/stops.ts", [
+    ["hold the bills of a facility with a letter because an old license ran out", "!byLetter && ended(answer, on)", "ended(answer, on)"],
+    ["pay a facility with a letter while its license is suspended", "status !== undefined && rulesOut(status, byLetter);", "status !== undefined && !byLetter && rulesOut(status, byLetter);"],
+    ["hold the bills because one person wrote that a license was revoked and the other found no record", "(answer!.status !== undefined && rulesOut(answer!.status, byLetter))", 'rulesOut(answer!.status ?? "", byLetter)'],
+    ["say that a revoked license is back because it expired", "lapse && status !== undefined && !stopsWork(status)", "lapse && status !== undefined"],
+  ]),
+  ...inFile("src/domain/monitor.ts", [
+    ["ask every month for a license that a letter has replaced", "lettersFor(subject, theirs)?.letters ?? []", "[]"],
+    ["start a review from the file of a monthly finding", ' && file.record.reason !== "monitoring")', ")"],
+  ]),
+  ...inFile("src/domain/application.ts", [["send an application that does not say who operates it", 'Object.hasOwn(OPERATED_BY, a.operatedBy) ? null : "Choose', 'true ? null : "Choose']]),
+  ...inFile("src/domain/form.ts", [["leave out of the signed form who operates it", "form.operatedBy === undefined ? []", "true ? []"]]),
+  ...inFile("src/domain/review.ts", [["leave out of recredentialing who operates it", "...(subject.operatedBy ? [[OPERATED", "...(false ? [[OPERATED"]]),
+  ...inFile("src/server/applications.ts", [["forget who operates it once the form is signed", "...(isOperator(answers.operatedBy) && ", "...(false && "]]),
+  ...inFile("src/server/screening.ts", [["open a monthly file without the letter that replaced the license", "const kept = lettersFor(subject, files);", "const kept = null as ReturnType<typeof lettersFor>;"]]),
+  ...inFile("src/server/commands.ts", [["record by hand that there is no record of a license that is needed", "must(!noRecord || line.byLetter,", "must(true,"], ["drop what somebody typed about a record and save that there is none", "must(!noRecord || !(input.name.trim()", "must(true || !(input.name.trim()"]]),
+  ...inFile("src/components/remedy.tsx", [["choose a status before anybody has looked", 'className="field" required defaultValue=""', 'className="field"']]),
+  ...inFile("src/sources/index.ts", [["make up a state license for a facility with a letter", 'if (paper?.kind === "license_letter") return { found: false };', ""]]),
+  ...inFile("db/migrations/019_operator.sql", [["store an operator for a person, or one that nobody knows", " check (operated_by is null or (kind = 'organization' and operated_by in ('ihs', 'tribe', 'urban')))", ""]]),
   ...inFile("src/domain/monitor.ts", [
     ["flag old discipline again every month", "settled.some((r) => r.approved && r.sameAs === finding.sameAs)", "false"],
     ["flag nothing in the monthly check", "hits.filter((hit) => !isKnown(hit))", "[] as Hit[]"],
@@ -1349,7 +1453,7 @@ const BREAKS: Break[] = [
     ["leave the list standing still", " await noteProgress(tx, accountId, after.answers, today);", " void today;"],
     ["forget to say that an application was sent", "    await noteSent(tx, account.id, npi, today);\n", ""],
   ]),
-  ...inFile("src/server/commands.ts", [["tell whoever recruited them about a decline", "    await noteDecision(tx, ws, subject.npi);", "    if (approved) await noteDecision(tx, ws, subject.npi);"]]),
+  ...inFile("src/server/commands.ts", [["tell whoever recruited them about an approval and not about a decline", "    await noteDecision(tx, ws, subject.npi);\n", ""]]),
   ...inFile("src/server/session.ts", [
     ["show the desk to whoever recruits", '=> role !== "recruiter" && role !== "applicant";', '=> role !== "applicant";'],
     ["show the invitations page to every role", "if (mayInvite(role)) return session;", "return session;"],
@@ -1367,9 +1471,9 @@ const BREAKS: Break[] = [
     ["remind someone of what nobody needs any more", "awaited(file, state).filter(", "file.requests.filter("],
     ["remind people of a file that is decided", "  if (file.decision) return [];\n", ""],
     ["send a reminder again because its deadline has a better name", "STORED_AS[clock.label] ?? clock.label", "clock.label"],
-    ["ask someone to decide a file they worked on", " && cannotDecide(state, p, peopleWhoWorkedOn(file)) === null", ""],
+    ["ask someone to decide a file they worked on", " && cannotDecide(state, p, peopleWhoWorkedOn(file), waitingDecline(file, state)) === null", ""],
     ["remind of one file when two have the same deadline", "about: `${caseId} ${what}`", "about: what"],
-    ["send a file for the committee to the medical directors", 'p.role === (state.route === "committee" ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file)) === null', 'p.role === "medical_director"'],
+    ["send a file for the committee to the medical directors", 'p.role === (needsCommittee(state) ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file), waitingDecline(file, state)) === null', 'p.role === "medical_director"'],
     ["tell nobody when a file is finished for the second time", 'before?.state.stage !== "ready"', "!before"],
     ["leave an answer from the applicant unnoticed", 'tell([assignedTo], "answered"', 'tell([], "answered"'],
   ]),
@@ -1417,7 +1521,10 @@ const BREAKS: Break[] = [
     ["lose a notice and carry on", "await tellNews(tx, ws, caseId, { file, state }, ctx.now);", "await tellNews(tx, ws, caseId, { file, state }, ctx.now).catch(() => {});"],
     ["say nothing to a place when someone who works there is confirmed as excluded", "if (input.outcome === \"same_person\" && them) await screenWhereTheyWork(tx, ctx, them);", ""],
     ["say nothing to the other places when one of them confirmed it", "line.requirement.per === \"staff\" && line.target;", "false;"],
-    ["say nothing to a place when someone who works there loses their place in the network", 'if (!approved && subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, subject.npi);', ""],
+  ]),
+  ...inFile("src/server/declines.ts", [
+    ["say nothing to a place when someone who works there loses their place in the network", '    if (subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, subject.npi);\n', ""],
+    ["tell whoever recruited them about a decline", "    await noteDecision(tx, ws, subject.npi);\n", ""],
   ]),
   ...inFile("src/server/commands.ts", [["hold a file before its account", '      await holdOwner(tx, ws);\n      if (hold === "all")', '      if (hold === "all")']]),
   ...inFile("src/server/invitations.ts", [
@@ -1470,7 +1577,7 @@ const BREAKS: Break[] = [
     ["turn someone away without a line in the log", "if (error instanceof NotTheirs)", "if (false)"],
     ["say that someone was refused and not what", "`Tried to ${tried} and was refused.", "`Tried to do something here and was refused."],
     ["log only some of the decisions that are not theirs", "(Object.values(NOT_THEIRS) as string[]).includes(refusal)", "refusal === NOT_THEIRS.decline"],
-    ["take a decision that is not theirs for one that is badly filled in", "    if (refusal && (Object.values(NOT_THEIRS) as string[]).includes(refusal)) throw new NotTheirs(refusal);\n", ""],
+    ["take a decision that is not theirs for one that is badly filled in", "  if (refusal && (Object.values(NOT_THEIRS) as string[]).includes(refusal)) throw new NotTheirs(refusal);\n", ""],
     ["log a form that was filled in wrong as a refusal", "if (error instanceof NotTheirs)", "if (error instanceof Refused)"],
   ]),
   ...inFile("src/server/invitations.ts", [["turn someone away from the invitations without a line", '  await noteLook(ctx, "refused", null, `Tried to ${tried}, which their role does not allow.`);\n', ""],
@@ -1573,18 +1680,19 @@ const ROSTERS = ["roster", "rosters"];
 const RULES = ["application", "names", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
 const REMEDY = ["remedy", "problem-pages"];
 const DATABASE = ["actions", "commands", "monthly", "reviews"];
+const DECLINES = ["second-review"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
-const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks", "review-form"];
+const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks", "review-form", "tribal"];
 const INVITING = ["invitations", "invite"];
 const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const GUIDE = ["overview", "guide"];
 const SCANS = ["page", "scans", "lessons"];
-const PARTS = [GUIDE, SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, WALKS, HISTORIES];
+const PARTS = [GUIDE, SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, DECLINES, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, WALKS, HISTORIES];
 /** What probably notices when the most likely ones do not. The histories take over a minute, so nobody else waits for them. */
 const second = (file: string) => (/(evaluate|review|carry|again|describe|016_review)\.(ts|sql)$/.test(file) ? [STORIES, FEED] : /(feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
-const first = (file: string) => (/geo\/|guide\/|overview\.ts/.test(file) ? GUIDE : /presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /review/.test(file) && !file.startsWith("src/components") ? DATABASE : /appl|papers|made-up|again|carry|registry|session|dates|use-checked|components\/answers|review-form/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
+const first = (file: string) => (/second.review|declines|lapses|proposed|signed\.tsx|queue\//.test(file) ? DECLINES : /geo\/|guide\/|overview\.ts/.test(file) ? GUIDE : /presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /review/.test(file) && !file.startsWith("src/components") ? DATABASE : /appl|papers|made-up|again|carry|registry|session|dates|use-checked|components\/answers|review-form/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");
 

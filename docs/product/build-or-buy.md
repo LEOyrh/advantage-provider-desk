@@ -12,7 +12,7 @@ Building it requires a contract, a login and a parser for each source, and someo
 |---|---|
 | NPI registry | Free public API |
 | OIG exclusion list | Free monthly file, plus an online Social Security number check that a person does |
-| SAM.gov | Free API with a key and a daily limit |
+| SAM.gov | Free API with a key and a daily limit. The prototype does not check it yet |
 | National Practitioner Data Bank | Paid query, for registered organizations only |
 | Oklahoma medical board | Paid subscription |
 | Oklahoma osteopathic board | This is a separate board, so it needs a separate arrangement |

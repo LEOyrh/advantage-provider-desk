@@ -60,6 +60,7 @@ Early versions looked for bad results, so a result could pass if it was bad in a
 - The item stays open if the result has no status, name or number, or if its end date is not a valid date.
 - A result without an end date is allowed only while the copy on file is still in date.
 - If a source does not respond, the item does not pass.
+- "No record" is an issue, except for a facility with [a letter in place of its license](../reference/rules.md#tribal-health-programs). For such a facility, an expired license goes to the committee, and any other status that is not active prevents approval.
 - A manual check by one person does not count yet. A second person has to record the same result.
 - If a source does not respond to a later check, its last result stays valid until it is too old.
 - A name on a list or an action by a board stays an issue until a person has resolved it. A later result that leaves it out does not resolve it.
@@ -79,19 +80,22 @@ An item can have several issues, and each one is resolved separately. This way, 
 | Board action, or discipline left off the form | For the committee |
 | Data Bank report | For the committee |
 | Malpractice coverage below the plan's minimum | For the committee |
-| Licensed elsewhere, working at a tribal program | Accepted, or for the committee. The file goes to the committee either way |
-| Federal tort coverage instead of a policy | Accepted, or for the committee. The file goes to the committee either way |
-| Accreditation lapsed, recent survey on file | Accepted, or for the committee. The file goes to the committee either way |
+| Licensed elsewhere, working at a tribal program | Accepted, or for the committee |
+| Letter instead of a facility's state license | Accepted, or for the committee |
+| Federal tort coverage instead of a policy | Accepted, or for the committee |
+| Accreditation lapsed, recent survey on file | Accepted, or for the committee |
 | Something has changed since last time | Explained, or for the committee |
 | An answer was yes on an earlier form and is now no | For the committee, which reads both |
 | An owner who reports a sale | Explained once someone has seen proof, or for the committee |
 | Missing, unreadable, too old, or source unavailable | Only new evidence resolves it |
 
+When a coordinator accepts an item, the committee still decides on the file.
+
 The list is `SETTLED_BY` in the policy. A command refuses any resolution that is not on it.
 
 ## Who decides
 
-A file is clean when nothing on it needed judgment. A medical director may sign a clean practitioner file. Everything else goes to the committee. That includes every facility, every file opened by monthly monitoring that still shows an issue, and any issue a coordinator prefers not to resolve alone.
+A file is clean when nothing on it needed judgment. A medical director may sign a clean practitioner file. Everything else goes to the committee. That includes every facility, every file opened by monthly monitoring that still shows an issue, every file on which the committee chair has signed a decline before, and any issue a coordinator prefers not to resolve alone.
 
 ## Dates and expiry
 

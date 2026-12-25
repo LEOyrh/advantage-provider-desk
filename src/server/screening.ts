@@ -6,9 +6,10 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { couldBeReal } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
-import { isNews, sayHit, sortAnswers, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
+import { isNews, lettersFor, sayHit, sortAnswers, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
 import type { CaseFile, Person, SourceCheck, Subject } from "@/domain/types";
 import { ask } from "@/sources";
+import { takeAlong } from "./carry";
 import type { Context } from "./commands";
 import { tell } from "./tell";
 
@@ -59,7 +60,14 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
     ...fresh.filter((hit) => add.includes(hit.check) && (!says || isNews(hit.check, says))).map(sayHit),
   ];
   if (add.length > 0) {
-    if (!open) await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
+    if (!open) {
+      await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
+      // Without the letter, the new file would ask for a state license that this facility does not need.
+      const kept = lettersFor(subject, files);
+      const along = kept && takeAlong(kept.file, kept.letters, caseId);
+      await insert(tx, "document", (along?.documents ?? []).map((document) => rows.documentRow(ws, caseId, document)));
+      await insert(tx, "reading", (along?.readings ?? []).map((reading) => rows.readingRow(ws, caseId, reading)));
+    }
     await insert(tx, "source_check", add.map((check) => rows.checkRow(ws, caseId, check)));
   }
   if (news.length > 0) {
