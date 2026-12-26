@@ -45,6 +45,7 @@ npm test
 | [access.test.ts](../../tests/access.test.ts) | The log of who viewed a file and who was refused, and who may read it |
 | [log-pages.test.ts](../../tests/log-pages.test.ts) | The log page, its download, and that the alerts are labeled as a mock-up |
 | [remedy.test.ts](../../tests/remedy.test.ts) | Resolving a failed item: every way to do it, the second person, questions to colleagues, and the guards in the database |
+| [missing-answers.test.ts](../../tests/missing-answers.test.ts) | A question that is missing from a form: what the app says about it, and which request to the applicant it suggests |
 | [roster.test.ts](../../tests/roster.test.ts) | Reading a list that a group sent, comparing it, and who may see members |
 | [rosters.test.ts](../../tests/rosters.test.ts) | Accepting a list, people on the exclusion list, and the guards in the database |
 | [feed.test.ts](../../tests/feed.test.ts) | Who can be found and paid, where and since when, and the file for Medicare |
@@ -52,6 +53,8 @@ npm test
 | [claims.test.ts](../../tests/claims.test.ts) | From a signature to the directory and claims: the claims system is unavailable, refuses, receives messages twice or late, or has a wrong record. Also the public address |
 | [problem-pages.test.ts](../../tests/problem-pages.test.ts) | What the Issues page and a failed item show, and to whom |
 | [lessons.test.ts](../../tests/lessons.test.ts) | Notes for the AI: what a note may contain, who approves it, and which pages it is sent with |
+| [overview.test.ts](../../tests/overview.test.ts) | The Overview and Network pages: the work that is waiting, the sample providers, and the map |
+| [guide.test.ts](../../tests/guide.test.ts) | The stops of the tour, the explanations of terms and menu items, and that each term is explained as in the glossary |
 | [monthly.test.ts](../../tests/monthly.test.ts) | Monthly monitoring: what it finds, and what it does not report again |
 | [reviews.test.ts](../../tests/reviews.test.ts) | Recredentialing: when it opens, what gets signed, the full process up to three more years, and how one ends that is not finished |
 | [second-review.test.ts](../../tests/second-review.test.ts) | A decline between its two signatures: who can confirm it, send it back or withdraw it, what cancels it, who gets a notice, and the guards in the database |
