@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { SignForm } from "@/components/apply-form";
 import { getDb } from "@/db/client";

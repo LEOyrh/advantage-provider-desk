@@ -165,6 +165,10 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
       await b.go(base + page);
       await b.until("!!document.querySelector('main h1')", `a title on ${page}`);
       await fits(walk);
+      // Links that load their page early once sent more than thirty requests whenever a page loaded, and Vercel took a busy visitor for an attack.
+      await wait(400);
+      const early = await b.run<number>("performance.getEntriesByType('resource').filter((e) => e.name.includes('_rsc=')).length");
+      if (early > 0) throw new Error(`${page} asked for ${early} other pages that nobody opened.`);
     }
   },
 

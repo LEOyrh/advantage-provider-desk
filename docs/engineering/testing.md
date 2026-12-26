@@ -16,6 +16,7 @@ npm test
 | [page.test.ts](../../tests/page.test.ts) | Finding a value on a scan, and what an AI may receive and return |
 | [scans.test.ts](../../tests/scans.test.ts) | Adding a scan to a file: both AI models, the person, the limits and the log. The AI models are simulated |
 | [commands.test.ts](../../tests/commands.test.ts) | Complete workflows, permissions, the log, and the database guards on their own |
+| [hosted-connection.test.ts](../../tests/hosted-connection.test.ts) | The connection to a hosted database: that it is used again while people are busy, and what happens when it breaks |
 | [actions.test.ts](../../tests/actions.test.ts) | The step between a form in the browser and a command |
 | [accounts.test.ts](../../tests/accounts.test.ts) | Signing up and in, a forgotten password, what a stranger can learn, and what is kept |
 | [account-limits.test.ts](../../tests/account-limits.test.ts) | Every limit, and that none can be used against the owner |
@@ -116,7 +117,7 @@ The other tests check whether the rules are right, and this one checks whether a
 - a hospital that is declined, and applies again with a new owner
 - recredentialing, from the monthly monitoring run that opens it to three more years
 
-A path fails if it does not reach the end, if a page is wider than the screen, or if the browser reports an error. [The script](../../scripts/walk.ts) uses the installed Chrome and needs nothing else. This run does not call a real AI. [A simulated one](../../scripts/stand-in.ts) answers instead, so a run costs nothing and gives the same result every time.
+A path fails if it does not reach the end, if a page is wider than the screen, or if the browser reports an error. The path through every page also fails if a staff page loads other pages that nobody opened. [The script](../../scripts/walk.ts) uses the installed Chrome and needs nothing else. This run does not call a real AI. [A simulated one](../../scripts/stand-in.ts) answers instead, so a run costs nothing and gives the same result every time.
 
 ## Measuring the AI's accuracy
 

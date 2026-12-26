@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { acceptInvitation, openInvitation, type Opened } from "@/app/(apply)/actions";
 import { withLetters } from "@/domain/invitation";

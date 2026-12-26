@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useActionState, useId, useState } from "react";
 import { compareList, takeList } from "@/app/actions";
 import { longDate } from "@/domain/dates";

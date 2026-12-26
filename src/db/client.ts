@@ -21,28 +21,66 @@ export interface Db {
 
 const HOSTED_URL = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
 
-async function openHosted(url: string): Promise<Db> {
+/** After this many seconds without a question, a connection is closed. A paused server cannot do that, so it counts when it wakes up. */
+const IDLE = 20;
+
+/**
+ * Vercel pauses the server between visitors, and a connection can die in the meantime without anyone hearing about it. A
+ * question on a dead connection waits for many minutes. So after a break everything starts on new connections, and a
+ * question without an answer is given up after `patience` seconds. The person then sees an error and can try again, on
+ * new connections too, because the others have usually died with the first one.
+ */
+export async function openHosted(url: string, patience = 10): Promise<Db> {
   const { default: postgres } = await import("postgres");
   // The pooled connection hands out a different session each time, so prepared statements are off.
-  const sql = postgres(url, { prepare: false, max: 5, idle_timeout: 20, onnotice: () => {} });
-  const wrap = (run: { unsafe: typeof sql.unsafe }, transaction: Db["transaction"]): Db => ({
-    query: async <T>(text: string, params: unknown[] = []) => (await run.unsafe(text, params as never[])) as unknown as T[],
-    execute: async (text, params = []) => {
-      const rows = await run.unsafe(text, params as never[]);
-      return { rows: [...rows], changed: rows.count };
-    },
-    script: async (text) => {
-      await run.unsafe(text);
-    },
+  const connect = () => postgres(url, { prepare: false, max: 5, idle_timeout: IDLE, connect_timeout: patience, query_timeout: patience, cancel_timeout: 3, onnotice: () => {} });
+  let pool = connect();
+  let running = 0;
+  let lastUsed = Date.now();
+  type Pool = typeof pool;
+  async function use<T>(work: (sql: Pool) => Promise<T>): Promise<T> {
+    if (running === 0 && Date.now() - lastUsed > IDLE * 1000) {
+      pool.end({ timeout: 0 }).catch(() => {});
+      pool = connect();
+    }
+    running++;
+    const mine = pool;
+    try {
+      return await work(mine);
+    } catch (error) {
+      if (pool === mine && /^(QUERY_TIMEOUT|CONNECTION_|CONNECT_TIMEOUT)/.test(String((error as { code?: unknown } | null)?.code))) {
+        pool = connect();
+        mine.end({ timeout: 60 }).catch(() => {}); // on the old ones, work that still gets answers has this long to finish
+      }
+      throw error;
+    } finally {
+      running--;
+      lastUsed = Date.now();
+    }
+  }
+
+  type Runner = Pick<Pool, "unsafe">;
+  const wrap = (on: <T>(work: (run: Runner) => Promise<T>) => Promise<T>, transaction: Db["transaction"]): Db => ({
+    query: <T>(text: string, params: unknown[] = []) => on(async (run) => (await run.unsafe(text, params as never[])) as unknown as T[]),
+    execute: (text, params = []) =>
+      on(async (run) => {
+        const rows = await run.unsafe(text, params as never[]);
+        return { rows: [...rows], changed: rows.count };
+      }),
+    script: (text) =>
+      on(async (run) => {
+        await run.unsafe(text);
+      }),
     transaction,
   });
-  const db: Db = wrap(sql, async (work) =>
-    (await sql.begin((tx) => {
-      const inside: Db = wrap(tx, (nested) => nested(inside));
-      return work(inside);
-    })) as never,
+  return wrap(use, (work) =>
+    use(async (sql) =>
+      (await sql.begin((tx) => {
+        const inside: Db = wrap((step) => step(tx), (nested) => nested(inside));
+        return work(inside);
+      })) as never,
+    ),
   );
-  return db;
 }
 
 export async function openEmbedded(folder?: string): Promise<Db> {

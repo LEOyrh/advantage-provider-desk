@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Change } from "@/db/load";
 import { addDays, longDate } from "@/domain/dates";
 import { GROUNDS_NAMES } from "@/domain/describe";

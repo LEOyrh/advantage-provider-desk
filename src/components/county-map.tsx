@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 import { plural } from "@/domain/describe";
 import { COUNTIES, MAP } from "@/geo/counties";
 
@@ -22,7 +22,7 @@ export function CountyMap({ counts, chosen, linkTo }: { counts: ReadonlyMap<stri
         const says = `${name} County: ${count === 0 ? "no providers" : plural(count, "provider")}`;
         if (!step) return <path key={name} d={path} fill={NONE} stroke="#ffffff" strokeWidth={2} data-help={says} />;
         return (
-          <Link key={name} href={linkTo(name === chosen ? null : name)} scroll={false} prefetch={false} aria-label={says} aria-current={name === chosen ? "true" : undefined} data-help={says} className="county">
+          <Link key={name} href={linkTo(name === chosen ? null : name)} scroll={false} aria-label={says} aria-current={name === chosen ? "true" : undefined} data-help={says} className="county">
             <path d={path} fill={step.fill} stroke="#ffffff" strokeWidth={2} />
             <text x={x} y={y} dy="0.36em" textAnchor="middle" fill={step.ink} className="text-[17px] font-bold max-sm:hidden">
               {count}

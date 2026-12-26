@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 import type { AuditEvent } from "@/db/load";
 import { nameInLog } from "@/domain/describe";
 import type { Person } from "@/domain/types";

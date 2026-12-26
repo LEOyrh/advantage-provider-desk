@@ -2,6 +2,25 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.3
+
+December 26, 2026.
+
+**Fixed**
+
+- As soon as a page opened, it asked the server about the pages it links to. On the four pages we measured, that was 31 to 37 extra requests. After a lot of testing from one internet address, Vercel took those requests for an attack and showed that address a security check. Pages in the app no longer do this, and opening the next page takes as long as before. The docs still load their pages early, because they are finished pages that the server only has to send.
+- If the connection to the database broke while nobody was using the app, the next click could wait for many minutes. When nobody has used the app for more than 20 seconds, the next click now opens a new connection. If the database stops answering while someone is using the app, it gives up after about 15 seconds and opens new connections for the next click.
+
+**Added**
+
+- A page that appears when something goes wrong. It asks people who were saving something to check whether it was saved, and has a button that loads the page again.
+
+**How it was checked**
+
+- We counted the requests in a real browser before and after the change, and measured how long 30 clicks took with each version on our own computer.
+- New tests run a Postgres database behind a network port on the same computer and make it stop answering, once during a pause and once between two requests that follow each other. With the old code, both tests waited until they were stopped.
+- The browser test now also fails if one of the staff pages loads other pages that nobody opened.
+
 ## 0.20.2
 
 December 26, 2026.
