@@ -7,14 +7,14 @@ When a check fails, the file cannot move forward, and the page shows the steps t
 A failed item lists every way to resolve it, in the order to try them. The recommended next step is marked, and its form is shown there. The **Issues** page, in the top menu, lists all issues: those waiting for you, those waiting for someone else, and those already resolved.
 
 ```mermaid
-%% A coordinator checks a source twice. If the source does not respond, one person verifies the item manually, and a second person does the same without seeing the first result. If the two results match, the item passes. If they differ, one of the two checks again. A colleague can be asked for help at any point. If the source responds later, its result replaces both manual checks.
+%% A coordinator checks a source twice. If the source does not respond, one person verifies the item manually, and a second person does the same without knowing what the first one found. If the two results match, the item passes. If they differ, one of the two checks again. A colleague can be asked for help at any point. If the source responds later, its result replaces both manual checks.
 flowchart TD
   A[Check the source] --> B{Did it respond?}
   B -- yes --> P[The rules evaluate the result,<br/>and a person reviews it]
   B -- no --> C[Check once more]
   C -- it responds --> P
   C -- no response --> D[One person phones<br/>or looks it up]
-  D --> E[A second person does the same,<br/>without seeing the first result]
+  D --> E[A second person does the same,<br/>without knowing what the first one found]
   E --> F{Do the results<br/>match?}
   F -- yes --> P
   F -- no --> G[One of them checks again]

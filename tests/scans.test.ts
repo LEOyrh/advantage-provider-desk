@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
@@ -433,6 +433,21 @@ describe("the page itself", () => {
     for (const title of ["Insurance certificate, by fax", "Medical license from 1945", "Pharmacy certificate from 1897"]) expect(html).toContain(title);
     expect(html).toContain("Read this page");
     expect(html).toContain("Created for this demo.");
+  });
+  it("asks about the license number first, and then goes from the top", async () => {
+    await actions.haveRead("copy");
+    const { readId } = await page("copy");
+    await actions.askSecondReader("copy", readId);
+    // The page opens with its first sample, so this one is shown on its own.
+    const { default: ScansPage } = await import("@/app/(desk)/scans/page");
+    const asked = async () => {
+      const reader = (await ScansPage()).props.children.at(-1) as ReactElement<{ samples: { id: string }[] }>;
+      const html = renderToStaticMarkup(cloneElement(reader, { samples: reader.props.samples.filter((s) => s.id === "copy") }));
+      return html.split("<li ").filter((item) => item.includes("What is the value on the page?"));
+    };
+    expect(await asked()).toEqual([expect.stringContaining(">license number<")]);
+    expect(await actions.sayWhatPageSays({ scan: "copy", readId, field: "license_number", written: "23041" })).toMatchObject({ ok: true });
+    expect(await asked()).toEqual([expect.stringContaining(">name<")]);
   });
   it("says that an answer is an earlier one", async () => {
     await actions.haveRead("fax");

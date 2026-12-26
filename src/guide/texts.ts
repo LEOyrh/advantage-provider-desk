@@ -58,7 +58,7 @@ export const LINE_STATE_HELP: Record<LineState, string> = {
   with_applicant: "The applicant was asked for something and has not answered yet.",
   read: "A value is missing or was not read reliably. A person has to enter it or ask the applicant for a new copy.",
   check: "The document has been read. The source still has to be checked.",
-  confirm: "One person verified this manually. A second person has to do the same without seeing the first result.",
+  confirm: "One person verified this manually. A second person has to do the same without knowing what the first one found.",
   settle: "There is an open issue. It has to be resolved before the item can be complete.",
   with_colleague: "A question to a colleague is open. The item waits for the answer.",
   review: "The source result is in. A coordinator has to review and sign off on this item.",

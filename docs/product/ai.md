@@ -21,7 +21,9 @@ The limit is enforced by the database design. The table that holds readings has 
 
 **For the documents you send when you apply here:** Claude Haiku 5.5 reads these live, with the same instructions as for the sample files. The documents [are fictional](applying.md#documents) and are generated from the application.
 
-**For scans:** we use two models from two companies, and both run live. Claude Haiku 5.5 reads the page first. Then text recognition software looks for each value on the page. If it cannot find one, Nemotron 3.5 Super VL, an open model from NVIDIA, reads that value too, without being given the first model's answer. See [how this works and how accurate it is](../architecture/reading.md#scans-and-handwriting).
+**For scans:** we use two models from two companies, and both run live. Claude Haiku 5.5 reads the page first. Then text recognition software looks for each value on the page. If it cannot find one, Nemotron 3.5 Super VL, an open model from NVIDIA, reads that value too. It is not told what the first model answered, because that could influence its own answer. See [how this works and how accurate it is](../architecture/reading.md#scans-and-handwriting).
+
+**How the app reaches the models:** Claude is called through Anthropic's API, which [does not keep the page by default](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). Nemotron is called through [Vercel's AI Gateway](https://vercel.com/docs/ai-gateway), which passes the page to a company that runs the model. The app only allows companies that have [agreed not to keep the page](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr). This setup is for sample documents. For real ones, a plan would use Claude and a different open model [in its own cloud account](../version-2/costs.md#where-the-model-runs).
 
 ## Information withheld from the model
 

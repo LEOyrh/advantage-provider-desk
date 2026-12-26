@@ -2,6 +2,20 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.4
+
+December 26, 2026.
+
+**Changed**
+
+- The docs now explain how the app reaches each AI model. Claude is called through Anthropic's API. Nemotron is called through Vercel's AI Gateway, which sends the page to Baseten or to Together AI. Before, the docs only named Baseten.
+- When a person has to review a license on **Read a scan**, the app now asks about the license number first, unless that number is already confirmed. The state board finds a license by its number, so a mistake there matters most. On a page without a license number, the app still starts with the first value that needs a review.
+- The app and the docs said that the second AI works "without seeing the first result". They now say that it is not told what the first AI answered, because that could influence its own answer. When two people verify an item manually, the app now says that the second person does it without knowing what the first one found.
+
+**How it was checked**
+
+- On December 26, 2026, we read Vercel's list of the companies that run Nemotron, and the pages where Vercel and Anthropic say what they keep.
+
 ## 0.20.3
 
 December 26, 2026.

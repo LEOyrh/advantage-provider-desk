@@ -141,7 +141,7 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
     add("ask_source", `Check the ${source} again`, silent > 0 ? `We checked ${times(silent)} and got no response.` : null, silent >= TRIES || first !== null);
     if (line.requirement.shape === "credential") {
       add("by_hand", "Verify it manually by phone or on the source's website, and record the result", first && `${name(first.checkedBy!)} did this on ${longDate(first.checkedOn)}.`, first !== null);
-      add("repeat", open.some((f) => f.kind === "hands_differ") ? "Check again, because the two manual checks differ" : "Have a second person verify it without seeing the first result");
+      add("repeat", open.some((f) => f.kind === "hands_differ") ? "Check again, because the two manual checks differ" : "Have a second person verify it without knowing what the first one found");
     }
   } else if (open.length > 0) {
     const told = !request && toExplain(line).every((f) => isExplained(file, line, f));

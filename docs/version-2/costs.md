@@ -172,9 +172,11 @@ Using two AI models from two companies does not have to mean two contracts, beca
 | Google Cloud | [Yes, accepted online](https://docs.cloud.google.com/docs/security/compliance/hipaa) | Gemini and Document AI by name. Claude and open models are not named |
 | Microsoft Azure | [Yes, part of its terms](https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-hipaa-us) | Not clear for models from other companies |
 | Together AI | Yes, through sales | [Four open models](https://docs.together.ai/docs/serverless/overview.md), or any on rented machines |
-| Baseten, which runs Nemotron for the demo | [Yes, for some customers](https://www.baseten.co/baa/) | It does not say which models |
+| Baseten | [Yes, for some customers](https://www.baseten.co/baa/) | It does not say which models |
 | Vercel | [Yes, for $350 a month](https://vercel.com/kb/guide/hipaa-compliance-guide-vercel) | The AI gateway that the demo uses is not on its list |
 | OpenRouter, DeepInfra, Hugging Face | None found | |
+
+In the demo, Vercel's gateway sends a page for Nemotron to Baseten or to Together AI. On December 26, 2026, three companies ran this model for the gateway, and [these two had agreed not to keep the page](https://ai-gateway.vercel.sh/v1/models/nvidia/nemotron-3.5-super-vl/endpoints). The link opens a data file, where `has_zdr` is `true` for both.
 
 **For a real plan, the choice is Amazon Bedrock**, with Claude first and an open model such as [Qwen3-VL](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-vl-235b-a22b.md) second. This gives the plan models from two companies with one contract and one bill. If the plan is already on Google Cloud, Claude and Gemini would do the same there, once Google confirms Claude in writing.
 

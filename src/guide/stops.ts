@@ -69,7 +69,7 @@ export const STOPS: Stop[] = [
     page: "/scans",
     at: "reader",
     title: "Reading difficult documents",
-    words: "An AI model reads the page first, and a text recognition tool checks whether each value it gives is really on the page. If the tool cannot find a value, a second AI model from another company reads it without seeing the first answer, and a person decides which value is right. Choose a sample page to try it.",
+    words: "An AI model reads the page first, and a text recognition tool checks whether each value it gives is really on the page. If the tool cannot find a value, a second AI model from another company reads the page too. It is not told what the first one answered, because that could influence its own answer. A person then decides which value is right. Choose a sample page to try it.",
   },
   {
     as: "ike",

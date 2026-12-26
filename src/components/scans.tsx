@@ -41,12 +41,14 @@ interface Props {
 }
 
 const DRAGGED = "text/x-page";
+/** A person looks at this value first, because the state board finds a license by its number. */
+const REVIEW_FIRST = "license_number";
 const LOST = "That did not work. Check your connection, reload the page and try again.";
 
 /** What it looks like the reader is doing. Shown only while it really is working. */
 const WORK: Record<Step, string[]> = {
   first: ["Preparing the page", "Reading the small print", "Reading the handwriting", "Reading around marks on the page", "Matching each date to its label", "Copying the values"],
-  second: ["Starting a second reading", "Reading the page separately", "Checking the unclear parts", "Reading the handwriting", "Working without the first result"],
+  second: ["Starting a second reading", "Reading the page separately", "Checking the unclear parts", "Reading the handwriting", "Copying the values"],
 };
 
 export function Scans({ samples, pages: before, lessons: known, mayRead, coordinator, me, others }: Props) {
@@ -298,7 +300,7 @@ function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, o
   const found = values.filter((v) => v.standing === "seen").length;
   const open = values.filter((v) => v.standing !== "seen" && !v.person);
   const asksPerson = Boolean(page?.second) && mayRead;
-  const current = asksPerson && !page!.filed ? (open.find((v) => v.field === field) ?? open[0] ?? null) : null;
+  const current = asksPerson && !page!.filed ? (open.find((v) => v.field === field) ?? open.find((v) => v.field === REVIEW_FIRST) ?? open[0] ?? null) : null;
 
   return (
     <>
@@ -316,7 +318,7 @@ function Answers({ sample, page, busy, mayRead, point, lessons, learn, onRead, o
         )}
         {page?.second && !busy && (
           <li>
-            <Told by={page.second} did={`read the other ${values.length - found} without seeing the first result`} />
+            <Told by={page.second} did={`read the other ${values.length - found}. It was not told what the first AI answered, because that could influence its own answer`} />
           </li>
         )}
         {page?.second && !busy && (
