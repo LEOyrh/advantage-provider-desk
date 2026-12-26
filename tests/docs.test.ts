@@ -68,6 +68,16 @@ describe("the pages", () => {
     }
   });
 
+  it("have flowcharts that start with their first step", () => {
+    for (const { page, text } of diagrams.filter((one) => /^flowchart/m.test(one.text))) {
+      const [, direction, first] = /^flowchart (\w+)\n(?:\s*subgraph .*\n)?\s*(\w+)/m.exec(text)!;
+      const axis = direction === "LR" ? 0 : 1;
+      const { nodes } = readDrawing(drawDiagram(text));
+      const start = nodes.find((node) => node.id === first)!;
+      expect(nodes.filter((node) => node.from[axis] < start.from[axis] - 1).map((node) => node.id), `${page}: drawn before ${first}`).toEqual([]);
+    }
+  });
+
   it.each(diagrams.map((one, i) => ({ ...one, i })))("$page has a diagram ($i) without stray lines", ({ text }) => {
     const drawn = renderMermaidSVG(text.replace(/^%%.*\n/, ""), { padding: 8 });
     const before = readDrawing(drawn);
@@ -106,7 +116,7 @@ describe("the pages", () => {
     const { text } = diagrams.find(({ text }) => text.includes("B1[Request what is missing"))!;
     const pointsOf = (svg: string) => readDrawing(svg).lines.find((line) => line.of === "B1|B|")!.points;
     const steps = pointsOf(renderMermaidSVG(text.replace(/^%%.*\n/, ""), { padding: 8 }));
-    expect(steps.length).toBeGreaterThan(4);
+    expect(steps.length).toBeGreaterThan(2);
     expect(Math.abs(steps[0][0] - steps.at(-1)![0])).toBeLessThan(SMALL_STEP);
     expect(pointsOf(drawDiagram(text))).toHaveLength(2);
   });

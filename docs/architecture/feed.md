@@ -83,8 +83,7 @@ flowchart TD
   T --> C
   T -. third time .-> H[A coordinator<br/>is notified]
   C -- refuses --> H
-  H --> F[Corrects the cause]
-  F --> D
+  H --> F[Corrects the cause. The change<br/>is sent again automatically]
 ```
 
 **Updates are created automatically.** The app works them out from the files, the rosters and the date, so they do not depend on which button someone pressed. An update is saved in the same transaction as the change, and if one fails, so does the other. The database refuses to end someone's place in the network while the last update to both systems lists them as in the network. It also refuses to send an update that lists someone as in the network when they have no place there.
