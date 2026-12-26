@@ -25,13 +25,13 @@ The provider stays in the network and is paid during the review.
 
 | What | When | Why |
 |---|---|---|
-| The file opens | With the first monthly monitoring run in the last 180 days | This leaves time for documents, sources and a committee |
-| The provider is asked to sign | By 90 days before the last day, and at least two weeks from now | The other three months are for the plan. A signature is valid for [120 days, or 180 from an organization](../reference/rules.md) |
+| The file opens | At the first monthly monitoring run in the 180 days before the last review expires | This leaves time for documents, sources and a committee |
+| The provider has to sign | 90 days before the last review expires. If that is less than two weeks away, they get two weeks | The other three months are for the plan. A signature is valid for [120 days, or 180 from an organization](../reference/rules.md) |
 | It has to be decided | By the day the last review expires | The rule allows no more than three years |
 
 Other plans start at about the same time. One writes to its providers [six months before, and again three months before](https://sunshinehealth.com/newsroom/caqh.html).
 
-If a provider has another file open, recredentialing waits. The next monthly monitoring run after that file is closed opens it. The **Monthly monitoring** page lists who is due soon, and what each of them is waiting for.
+If a provider has another file open, recredentialing waits. It starts at the first monthly monitoring run after that file is closed. The **Monthly monitoring** page lists who is due soon, and what each of them is waiting for.
 
 ## What the provider does
 
@@ -65,16 +65,18 @@ When the due date has passed, and something the provider was asked for in time i
 - The chair can remove the provider from the network, with a vote and a written reason. As for every decline, [a second reviewer has to confirm it](workflow.md#when-the-committee-declines). The chair cannot approve the provider at this point, and the only reason they can give for the removal is that the review was not finished.
 - If the chair takes no action, nothing changes. The provider can still sign, and the file continues. This is also possible while the second review is open, and the app then cancels the decline.
 
-**Signing once more.** If the plan takes so long that a decision can no longer rest on the signature, the page asks for another one. What the provider signed before is printed under it, so the committee can read both, and both are kept. A yes on either one goes to the committee. The provider gets at least two weeks to sign. If those have passed, and the last day of the review too, the missing signature counts like anything else they did not send.
+**Signing once more.** If the signature expires before the plan decides, the page asks the provider to sign again. The new form also shows what the provider signed before, so the committee can read both, and both are kept. A yes on either one goes to the committee. The provider gets at least two weeks to sign. If they have not signed by then and the review is past its due date, the chair can end their place in the network, just as when a document is missing.
 
-**Delays by the plan.** If the provider has sent everything and the plan is late, the chair cannot end their place. This also applies when the plan never asked, or when the due date it gave them has not passed yet. The database rejects such a decision even if the app would allow it.
+**Delays by the plan.** If the provider has sent everything and the plan is late, the chair cannot end their place. The chair also cannot do this if the plan never asked for the missing item, or if the provider still has time to send it. The database rejects such a decision even if the app would allow it.
 
-**A request counts only for its own subject.** A provider cannot lose their place over a document when the plan asked them about a name. One request can cover two things, such as a move and a yes on the form. In that case the provider sees it until both are resolved, even if its wording is only about the first. All gaps in a work history are one request. If a source leaves something out, the request stays open until there is a full answer. Asking for a clear copy counts as asking for a document, so a coordinator should try to read the first one before asking. The app does not check whether they did.
+**When a review is unfinished, a provider can only lose their place over something the plan asked them to send.** This can be a document or a new signature. If the plan only asked why the name on a license is different, they cannot lose their place because another document is missing. A request for a clearer copy or a complete form counts as a request for a document, so a coordinator should try to read what was sent before asking for a clearer copy. The app does not check whether they did.
+
+**A request for an explanation covers every open question the provider can explain about that item.** For example, a provider may have to explain several gaps in a work history, or both a new address and a yes to a disclosure question. The provider sees the request until they answer it or all of these questions are resolved. One letter counts as the answer to the whole request, so the coordinator should list every question that needs an answer. Sometimes the app cannot tell whether an issue is resolved, for example because the last result from a source has expired. In that case, a request without an answer stays open until there is a new result.
 
 ## Not built yet
 
 - **A letter 60 days before.** Medicare requires [60 days of written notice](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf) before a plan ends a contract without cause. The app shows its own notice and does not send a letter.
-- **Changing a name, a place or who operates a facility from the form.** The provider writes what has changed, and a person at the plan has to act on it. Until then, the app uses the operator from the first application to decide whether it can accept [a letter instead of a license](../reference/rules.md#tribal-health-programs). Only the owners are updated with the approval.
+- **Changing a name, a place or who operates a facility from the form.** The provider writes what has changed, and a person at the plan has to act on it. Until then, the app uses the operator from the first application to decide whether it can accept [a letter instead of a license](../reference/rules.md#tribal-health-programs). Only the owners are updated automatically, when the committee approves the file.
 - **The review of a medical group's contract.** A group has no file here. The app shows when the contract is due for review.
 - **An automatic schedule.** Someone presses the button once a month, and the reviews open with it.
 - **Closing a first application that is never finished.** The process above applies only to a provider who is already in the network.

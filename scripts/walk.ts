@@ -238,6 +238,29 @@ const WALKS: Record<string, (walk: Walk) => Promise<void>> = {
   },
 };
 
+/** Rests the pointer on the first thing on the screen that has an explanation, in the part the tour points at or outside it. False if there is none. */
+const explains = async ({ b }: Walk, part: "lit" | "grey") => {
+  const spot = `(() => {
+    const words = document.querySelector(".driver-popover").getBoundingClientRect();
+    const free = (one) => (({ left, right, top, bottom }) => ({ x: (left + right) / 2, y: (top + bottom) / 2 }))(one.getClientRects()[0] ?? new DOMRect(-9, -9));
+    const seen = ({ x, y }) => x > 0 && y > 0 && x < innerWidth && y < innerHeight && !(x > words.left - 9 && x < words.right + 9 && y > words.top - 9 && y < words.bottom + 9);
+    const isLit = (node) => !!node.closest(".driver-active-element");
+    const marked = [...document.querySelectorAll("[data-help]")].filter((one) => one.checkVisibility() && !one.querySelector("[data-help]")).map((one) => ({ lit: isLit(one), says: one.dataset.help, ...free(one) }));
+    const terms = [...(CSS.highlights.get("term") ?? [])].filter((one) => one.startContainer.parentElement.checkVisibility() && !one.startContainer.parentElement.closest("[data-help]")).map((one) => ({ lit: isLit(one.startContainer.parentElement), says: "", ...free(one) }));
+    return [...terms.slice(0, 1), ...marked, ...terms].find((one) => one.lit === ${part === "lit"} && seen(one)) ?? null;
+  })()`;
+  for (let i = 0; i < 20; i++) {
+    const found = await b.run<{ x: number; y: number; says: string } | null>(spot);
+    if (!found) return false;
+    // The page can still be on its way to this stop, so the pointer moves again each time.
+    await b.point(found.x + (i % 2), found.y);
+    await wait(450);
+    const shown = await b.run<string | null>("(() => { const help = document.querySelector('#help'), box = help?.getBoundingClientRect(); return box && help.contains(document.elementFromPoint(box.left + 20, box.top + 12)) ? help.innerText : null; })()");
+    if (shown?.includes(found.says)) return true;
+  }
+  throw new Error(`No explanation in the ${part} part at “${await b.run("document.querySelector('.driver-popover-title').innerText")}”.`);
+};
+
 WALKS["the tour, to its last stop"] = async (walk) => {
   const { b, base } = walk;
   await b.go(base);
@@ -245,14 +268,17 @@ WALKS["the tour, to its last stop"] = async (walk) => {
   await b.until("location.pathname === '/overview'", "the overview", 60);
   await b.click("Take the tour", ".driver-popover button");
   const last = STOPS.length - 1;
+  const explained = { lit: 0, grey: 0 };
   for (let i = 1; i <= last; i++) {
     const { title, at } = STOPS[i];
     await b.until(`document.querySelector(".driver-popover-title")?.innerText === ${JSON.stringify(title)}`, `the stop “${title}”`, 60);
     await b.until(`!!document.querySelector('[data-guide="${at}"].driver-active-element')`, `what “${title}” points at`);
     await b.until("(() => { const { top, bottom, left, right } = document.querySelector('.driver-popover').getBoundingClientRect(); return top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth; })()", "all of the text on the screen");
     await fits(walk);
+    for (const part of ["lit", "grey"] as const) if (await explains(walk, part)) explained[part]++;
     await b.click(i === last ? "Finish" : "Next", ".driver-popover button");
   }
+  if (explained.lit < 3 || explained.grey < 3) throw new Error(`Only ${explained.lit} and ${explained.grey} stops had an explanation to look at.`);
   await b.until("!document.querySelector('.driver-popover, .driver-overlay')", "a page without the tour");
   await b.click("Take the tour", "header button");
   await b.until(`document.querySelector(".driver-popover-title")?.innerText === ${JSON.stringify(STOPS[1].title)}`, "the first stop again", 60);

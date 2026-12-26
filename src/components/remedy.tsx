@@ -4,10 +4,10 @@ import { answerColleague, askApplicant, askColleague, askSources, recordHandChec
 import type { AuditEvent } from "@/db/load";
 import { longDate } from "@/domain/dates";
 import { ROLE_NAMES, lineName } from "@/domain/describe";
-import { targetNameOf, unread, type Finding, type Line } from "@/domain/evaluate";
-import { hint, isList, label } from "@/domain/fields";
+import { readable, targetNameOf, type Finding, type Line } from "@/domain/evaluate";
+import { hint, label } from "@/domain/fields";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
-import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, storyOf, waysOut, type Way } from "@/domain/remedy";
+import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, missingQuestions, storyOf, waysOut, type Way } from "@/domain/remedy";
 import type { CaseFile, Escalation, Outcome, Person } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
 import { ActionForm } from "./action-form";
@@ -74,7 +74,7 @@ function formFor(way: Way, { file, line, people, person }: Props): ReactNode {
   const caseId = file.record.id;
   switch (way) {
     case "read": {
-      const open = line.documents.map((document) => ({ document, fields: unread(line, document).filter((field) => !isList(field)) })).filter(({ fields }) => fields.length > 0);
+      const open = line.documents.map((document) => ({ document, fields: readable(line, document) })).filter(({ fields }) => fields.length > 0);
       return open.length === 0 ? null : open.map(({ document, fields }) => <ReadByHand key={document.id} caseId={caseId} documentId={document.id} fields={fields} />);
     }
     case "ask_source":
@@ -139,8 +139,10 @@ function Settle({ finding, caseId, named }: { finding: Finding; caseId: string; 
 }
 
 function AskFor({ line, caseId }: { line: Line; caseId: string }) {
+  const missing = line.state === "read" ? missingQuestions(line) : [];
   const wanted =
     line.state === "ask_applicant" ? `Please send us this: ${lineName(line)}.`
+    : missing.length > 0 ? `The form you sent does not contain ${missing.length === 1 ? "this question" : "these questions"}: ${missing.map((one) => `"${one}"`).join(" and ")} Please fill in the complete form and send it again.`
     : line.state === "read" ? `We could not read this document completely: ${lineName(line)}. Please send a clear copy.`
     : (ASK_ABOUT[line.requirement.id] ?? "Please explain this in a short letter.");
   return (
@@ -326,7 +328,7 @@ export function Story({ line, events, name }: { line: Line; events: AuditEvent[]
           <li key={i} className={`border-l-4 pl-3 ${beat.went === "wrong" ? "border-l-flag" : beat.went === "right" ? "border-l-pen" : "border-l-line"}`}>
             {beat.says}
             <span className="block text-sm text-soft">
-              {beat.who === "system" ? "The system" : name(beat.who)}, {beat.at.length === 10 ? longDate(beat.at) : when(beat.at)}
+              {beat.who === "system" ? "System" : name(beat.who)}, {beat.at.length === 10 ? longDate(beat.at) : when(beat.at)}
             </span>
           </li>
         ))}

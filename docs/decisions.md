@@ -82,7 +82,7 @@ A signed application goes into a workspace that belongs to the applicant's accou
 
 NVIDIA publishes Nemotron 3.5 Super VL for anyone to run, so a plan could keep it inside its own systems. It cost about three times as much for each page as Claude Haiku 5.5, so we did not choose it for the price. It comes from another company, so it is less likely to fail in the same places. On our pages it found a value that Haiku left out.
 
-**Cost:** one more company receives the page. The demo reaches the model through Vercel, which passes a page only to a host that agreed not to keep it. Before real documents are used, the plan has to decide [who may see them](version-2/costs.md#choosing-a-provider).
+**Cost:** one more company receives the page. The demo reaches the model through Vercel, which passes a page only to a host that agreed not to keep it. Before real documents are used, the plan has to decide [who may see them](version-2/costs.md#choosing-the-ai-model).
 
 ### 14. Corrections are given to the AI as notes, without training
 

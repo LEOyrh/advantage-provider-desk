@@ -200,7 +200,7 @@ describe("the log page", () => {
     await manyLooks(LIMITS.looks - 2);
     expect(await page("log")).not.toContain("Newer views are not listed.");
     expect(await (await get()).text()).not.toContain("Newer views are not listed."); // this copy is the last line but one
-    expect((await (await get()).text()).split("\r\n")[1]).toContain('"The system","","incomplete","","Newer views are not listed.');
+    expect((await (await get()).text()).split("\r\n")[1]).toContain('"System","","incomplete","","Newer views are not listed.');
     expect(await page("log")).toContain("Newer views are not listed.");
     be("nora");
     expect(await page("log")).not.toContain("Newer views are not listed.");

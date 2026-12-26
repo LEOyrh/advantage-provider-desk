@@ -240,12 +240,12 @@ Has the first AI read a page.
 
 ### readAgain
 
-Has the second AI read what the text reader could not find.
+Sends the page to the second AI, which reads the values that text recognition could not find.
 
 | | |
 |---|---|
 | Writes | Another `page_answer` |
-| Refused when | No value is open, or the second AI has already read the page. The page was read again since |
+| Refused when | No value is open, or the second AI has already read the page. The page on the screen is out of date, because someone has had it read again |
 
 ### sayWhatItSays
 
@@ -254,7 +254,7 @@ Records a person's reading of one value.
 | | |
 |---|---|
 | Writes | A `page_answer` with their name. A later one replaces an earlier one |
-| Refused when | The text reader found the value. The second AI has not read the page yet. The text they typed is not one value of that kind, or a rule could not use it. The page was read again since, or is already in a file |
+| Refused when | Text recognition found the value. The second AI has not read the page yet. The typed text does not fit the value, such as a word where a date is needed. The page on the screen is out of date, because someone has had it read again, or it is already in a file |
 
 ### fileThePage
 

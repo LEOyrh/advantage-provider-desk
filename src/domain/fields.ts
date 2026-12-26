@@ -92,6 +92,12 @@ export const isDateField = (field: string) => FIELDS[field]?.format === "date";
 /** Lists have several readings for one document. One line of a list cannot be corrected by hand, only sent again. */
 export const isList = (field: string) => field === "job" || field === "owner";
 
+/** An answer can only be read next to its question. Is this one the answer to a question that the text does not contain? */
+export const isNotAsked = (field: string, text: string): boolean => {
+  const known = FIELDS[field];
+  return known?.format === "yes_no" && !known.about.test(text.replace(/\s+/g, " "));
+};
+
 /** Is this in a form the rules can use, and is it the value that belongs to these words? */
 export function fits(field: string, { value, quote }: Pick<Reading, "value" | "quote">): boolean {
   const known = FIELDS[field];

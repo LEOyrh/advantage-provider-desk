@@ -96,6 +96,8 @@ export async function openBrowser(width: number, height = 1000) {
       await until(`!!${find}`, `“${words}” to click on`);
       await run(`${find}.click()`);
     },
+    /** Moves the pointer there, without a click. */
+    point: (x: number, y: number) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }),
     /** Puts a value in a box so that React hears about it. */
     async type(name: string, value: string, inside = "main") {
       const box = `document.querySelector('${inside} [name="${name}"]:not([type=hidden])')`;

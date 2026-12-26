@@ -10,6 +10,8 @@ If every clinician and facility enrolled in Medicare from Oklahoma joined in the
 - **With Claude Sonnet 5.6, a stronger model, it is about $16,000 and then $7,800.** Use this number in a budget until Haiku has been tested on a few hundred of the plan's own documents.
 - A network of 2,500 clinicians and 150 facilities costs about $82 in the first year with Haiku, and $1,600 with Sonnet.
 
+The later years cost about half as much because there is less to read. In the first year, every provider sends a full file, which we estimate at 27 pages for a clinician. After that, only about a third of the providers are due for a full review each year. The rest of the reading is new copies of documents that expired, such as a license or malpractice coverage, about 4 pages a year for a clinician. None of these numbers include a discount for caching, which is when the AI provider charges less for text it has already processed.
+
 Reading is a small part of the total cost. Monitoring the same clinicians in the National Practitioner Data Bank costs about $60,000 a year, and the time of the people who review the files probably costs more than either.
 
 ## How many providers
@@ -45,6 +47,8 @@ The application form also asks for a Social Security number. The [design](design
 
 ## What a page costs
 
+AI models charge by the token, which is a small piece of text or of an image. In this table, "in" is what the model reads and "out" is what it writes.
+
 | Model | A million tokens in | A million tokens out | A clinician's first file |
 |---|---|---|---|
 | Claude Haiku 5.5 | $0.11 | $0.55 | $0.03 |
@@ -54,7 +58,7 @@ The application form also asks for a Social Security number. The [design](design
 These are [Amazon Bedrock's prices](https://aws.amazon.com/bedrock/pricing/) with the 10% it adds to keep every page in the United States. [Google Cloud](https://cloud.google.com/model-garden/partner-models/pricing) charges the same.
 
 - **A page is 4,806 tokens.** This was measured on Haiku with the blank state form, scanned at 200 dots an inch. [Anthropic's formula](https://platform.claude.com/docs/en/build-with-claude/vision) gives 4,784 for the image.
-- **The instructions are 2,000 tokens** for each document. They were measured at 1,700 to 1,800.
+- **The instructions are 2,000 tokens** for each document. We measured 1,700 to 1,800 and rounded up.
 - **The answer is 600 tokens** a page. On our sample documents, a certificate took at most 310 and an application at most 950.
 - **One page in five is read twice**, because the first scan was unclear. This is a guess.
 
@@ -90,7 +94,7 @@ Reading text on the page with Google Document AI, instead of on our own server, 
 
 ## A second AI that checks the first
 
-**A second model would cost about $950 more in the first year for all of Oklahoma, if it read every page.** It cost $0.0014 for each of our [seven scans](../architecture/reading.md#test-results-for-the-two-ai-models), and the first model cost $0.0005. In the prototype the second model is used only for what the text reader cannot find, so the real number is lower.
+**A second model would cost about $950 more in the first year for all of Oklahoma, if it read every page.** It cost $0.0014 for each of our [seven scans](../architecture/reading.md#test-results-for-the-two-ai-models), and the first model cost $0.0005. In the prototype, the second model only reads the values that text recognition cannot find on the page, so the real number is lower.
 
 | | A million tokens, in and out | Our seven pages |
 |---|---|---|
@@ -99,9 +103,9 @@ Reading text on the page with Google Document AI, instead of on our own server, 
 
 Nemotron costs more because it writes out its reasoning first, and those tokens are billed. We use this open model because it is independent of the first one, even though it is more expensive.
 
-[Notes from people](../architecture/learning.md) are found again by turning each page into numbers. This costs [$0.01 for a million tokens](https://ai-gateway.vercel.sh/v1/models), which is a few millionths of a dollar for each page.
+When staff correct the AI, they can [write a note](../architecture/learning.md) that helps it with similar pages. To find the notes that fit a new page, another model turns the page into numbers that can be compared. This costs [$0.01 for a million tokens](https://ai-gateway.vercel.sh/v1/models), which is a few millionths of a dollar for each page.
 
-These are prices without a health data agreement. See [who signs one](#who-signs-a-health-data-agreement).
+These prices do not include a health data agreement. This is the contract that federal privacy law (HIPAA) requires when a vendor handles health data for a plan. See [who signs one](#who-signs-a-health-data-agreement).
 
 ## Other costs
 
@@ -117,7 +121,7 @@ For all of Oklahoma, the Data Bank is about $60,000 a year. Vercel's free plan i
 
 **The largest cost is probably people's time, and AI reading is meant to save some of it.** I found no figure for hours per file that did not come from a company selling software, so this page does not use one. As an example of the calculation, saving ten minutes on each file, once for every clinician in Oklahoma, is 4,019 hours. That is about two people working for a year.
 
-## Choosing a provider
+## Choosing the AI model
 
 | Model | A million tokens, in and out |
 |---|---|
@@ -151,7 +155,7 @@ Amazon Bedrock is the first choice because of [its health data agreement](#who-s
 
 There are four things to know before choosing it:
 
-- **The agreement covers Amazon's part.** The plan signs it, uses only services on the list, and [sets up access, encryption and logs itself](https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html). No vendor makes a system compliant.
+- **The agreement covers Amazon's part.** The plan signs it, uses only [the services it covers](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/), and [sets up access, encryption and logs itself](https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html). The agreement does not make the plan's own system compliant.
 - **Anthropic does not get the pages.** Amazon says that [no company whose model it runs does](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html).
 - **Data retention depends on the model.** Amazon keeps what goes to a few of the most capable Claude models, Opus 5.6 among them, [for up to 30 days, and may look at it](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html#data-retention-what-is-retained). Haiku 5.5 and Sonnet 5.6 are not on that list.
 - **The second model would be a different one.** The Nemotron model used in this demo is not on Bedrock. See [what would replace it](#who-signs-a-health-data-agreement).
@@ -196,11 +200,11 @@ Each AI reading in the public demo costs money, so the number of readings is lim
 | Limit | AI calls | About |
 |---|---|---|
 | One workspace, ever | 60 | $0.06 |
-| One address in a day | 150 | $0.14 |
+| One internet address in a day | 150 | $0.14 |
 | Everyone in a day | 1,200 | $1.10 |
 
-A page takes one call or two. The cost is what our seven pages cost on average, with half of the calls to each model. If every answer were as long as we allow, the last row would be about $4.50.
+A page takes one call or two. The last column uses the average cost of a call in our test with seven pages, and assumes that each model gets half of the calls. If every answer were as long as we allow, the last row would be about $4.50.
 
-Each call is counted before it is made, and is not made if the counter cannot be reached. A day for one address starts at midnight UTC, and for everyone together it is the last 24 hours. Resetting the demo does not reset these two limits. Above a limit, the page shows a recorded answer and says so.
+Each call is counted before it is made, and is not made if the counter cannot be reached. A day for one address starts at midnight UTC, and for everyone together it is the last 24 hours. Resetting the demo does not reset the limits for an address or for everyone. Above a limit, the page shows a recorded answer and says so.
 
 Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second safeguard. The second model runs on [a free monthly credit](https://vercel.com/docs/ai-gateway/pricing) of $5, and stops when that is used up. Visitors may only use the sample pages, so they cannot upload a real license to the demo.

@@ -20,7 +20,7 @@ These are the trade terms used in the app and in these docs. You can also rest t
 | DEA | Drug Enforcement Administration, the federal agency that registers everyone who prescribes controlled drugs. |
 | DO | Doctor of Osteopathic Medicine. A DO is a fully licensed physician, like an MD. |
 | Exclusion list | The Office of Inspector General’s list of people and organizations that are barred from federal health programs. A plan cannot contract with them or pay them. |
-| Fingerprint | A short code calculated from a document. If anything in the document changes, the code changes too. |
+| Fingerprint | A short code calculated from a document or from the evidence for a decision. If anything in it changes, the code changes too. |
 | Hospital privileges | Permission from a hospital to treat patients there. |
 | MD | Doctor of Medicine. |
 | Medicare Advantage | Medicare coverage through a private health plan. The plan has to verify its providers before members can see them. |
@@ -31,7 +31,7 @@ These are the trade terms used in the app and in these docs. You can also rest t
 | NP | Nurse practitioner, a registered nurse with graduate training who can examine and treat patients. |
 | NPI | National Provider Identifier, a 10-digit number that identifies a provider. It does not show that they are licensed. |
 | NPPES | The national registry of NPI numbers. It is run by CMS, and anyone can search it. |
-| O.S. | Oklahoma Statutes, the laws of the state. The number in front is the title. |
+| O.S. | Oklahoma Statutes, the laws of the state. The number in front is the subject, such as 36 for insurance. |
 | OIG | Office of Inspector General at the US Department of Health and Human Services. It publishes the federal exclusion list. |
 | PA | Physician assistant, who treats patients as part of a team with a physician. |
 | Preclusion List | A CMS list of providers whom Medicare Advantage plans cannot pay. |
