@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 
 /** The foot of every page, as wide as the page above it. `real` is for pages where people enter their own details, and for the home page, which says what is simulated. */
 export function Notice({ width, real }: { width: string; real?: boolean }) {

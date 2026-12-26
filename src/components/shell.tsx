@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { actAs, openDemo, openNotice, readNotices, startOver } from "@/app/actions";
 import { ROLE_DOES, ROLE_NAMES } from "@/domain/describe";

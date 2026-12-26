@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 import { connection } from "next/server";
 import { Closed } from "@/components/closed";
 import { Notice } from "@/components/notice";

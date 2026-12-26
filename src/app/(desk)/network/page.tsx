@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { CountyMap, MapKey } from "@/components/county-map";
 import { loadFiles, loadMemberships, loadSubjects } from "@/db/load";
@@ -126,7 +126,7 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
         <ul className="mt-2 gap-x-8 sm:columns-2 lg:columns-4">
           {perKind.map(([name, count]) => (
             <li key={name} className={`flex break-inside-avoid justify-between gap-4 px-2 py-0.5 ${name === kind ? "rounded bg-ground font-bold" : ""}`}>
-              <Link href={linkTo({ county, kind: name === kind ? null : name })} scroll={false} prefetch={false} aria-current={name === kind ? "true" : undefined}>
+              <Link href={linkTo({ county, kind: name === kind ? null : name })} scroll={false} aria-current={name === kind ? "true" : undefined}>
                 {name}
               </Link>
               <span>{count}</span>

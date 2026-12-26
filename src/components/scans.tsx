@@ -2,7 +2,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type Ref } from "react";
 import { askSecondReader, haveRead, putInFile, sayWhatPageSays, type PageAnswer } from "@/app/actions";
 import { longDate } from "@/domain/dates";

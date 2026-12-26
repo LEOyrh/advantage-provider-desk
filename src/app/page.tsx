@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 import { Mark } from "@/components/mark";
 import { Notice } from "@/components/notice";
 import { REASON_NAMES, fullName, what } from "@/domain/describe";

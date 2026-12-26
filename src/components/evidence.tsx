@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 import { askSources, readPapers, review } from "@/app/actions";
 import type { AuditEvent } from "@/db/load";
 import { longDate, monthName } from "@/domain/dates";

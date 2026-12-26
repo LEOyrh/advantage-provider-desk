@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 import { longDate } from "@/domain/dates";
 import { HOSPITAL, MEDICAL_GROUP } from "@/domain/policy";
 import type { Colleague, RosterLine, Standing } from "@/domain/roster";

@@ -1403,6 +1403,14 @@ const BREAKS: Break[] = [
     ["empty a whole table of evidence", "for each statement execute function credentialing.keep_history()", "for each statement when (false) execute function credentialing.keep_history()"],
   ]),
   ...inFile("db/migrations/002_deployment.sql", [["rewrite the deployment history", "raise exception '% rows cannot be changed or removed', tg_table_name using errcode = 'restrict_violation';", "return new;"]]),
+  ...inFile("src/db/client.ts", [
+    ["keep a connection that died while the server was paused", "running === 0 && Date.now() - lastUsed > IDLE * 1000", "false"],
+    ["wait without end for a database that has stopped answering", "query_timeout: patience, ", ""],
+    ["try every dead connection before opening a new one", "pool === mine && ", "false && "],
+    ["close a connection under a transaction that was running during a pause", "running === 0 && ", ""],
+    ["close the old connections under people who still get answers", "mine.end({ timeout: 60 })", "mine.end({ timeout: 1 })"],
+    ["replace the connection for every question", "Date.now() - lastUsed > IDLE * 1000", "true"],
+  ]),
   ...inFile("src/db/deployments.ts", [["record one deployment twice", " on conflict (id) do nothing", ""]]),
   ...inFile("src/docs/read.ts", [
     ["send a link in the docs to the wrong page", "path.posix.dirname(from)", '"."'],
@@ -1685,7 +1693,7 @@ const WALKS = ["walks"];
 const ROSTERS = ["roster", "rosters"];
 const RULES = ["application", "names", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
 const REMEDY = ["remedy", "problem-pages", "missing-answers"];
-const DATABASE = ["actions", "commands", "monthly", "reviews"];
+const DATABASE = ["hosted-connection", "actions", "commands", "monthly", "reviews"];
 const DECLINES = ["second-review"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
 const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks", "review-form", "tribal"];

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 import { LISTS, OWNER_FROM, PROFESSIONS, STEPS, chaptersFor, isDone, isListStep, openStep, operatorText, stepsFor, type Answers, type ListStep, type StepId } from "@/domain/application";
 import { monthName } from "@/domain/dates";
 import { FACILITY_QUESTIONS, OPERATED, QUESTIONS, spelledOut, type Job } from "@/domain/form";

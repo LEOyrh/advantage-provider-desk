@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import Link from "next/link";
+import Link from "@/components/link";
 
 /** In place of any page that needs an account, while the site has no way to send the confirmation email. */
 export function Closed() {

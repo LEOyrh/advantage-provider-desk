@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Fragment } from "react";
 import { runMonthly } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
