@@ -86,6 +86,7 @@ On Vercel's free plan [a job can run once a day at most](https://vercel.com/docs
 | The demo shows an error, but the docs load | Neon's status page, then the runtime logs | If the database is fine, go back one version |
 | The build failed | The build log | Fix it. Nothing changed for visitors |
 | The demo reports that too many people are opening it | The limits in [workspace.ts](../../src/server/workspace.ts) | Wait a minute, or up to a day for one address. You can also raise the limits |
+| A visitor gets a 403 page | Where they are. A rule in Vercel's firewall, called “Only Texas and Oklahoma”, blocks every other state and country. A VPN or a phone network can make someone look as if they are somewhere else | Change the rule or turn it off in Vercel. This takes effect without a new deployment |
 | Emails are not delivered | The spam folder, then `failed_because` in the `outbox` table | Fix the cause. Any email first tried less than 20 hours ago is sent with a change after its wait, which is four hours at most |
 | The hourly run returns 401 | `CRON_SECRET` in Vercel's settings | Set it and deploy again |
 | A decided file reports that its evidence no longer matches | That file's log | Treat it as an incident. Someone changed the decision or its evidence without using the app |

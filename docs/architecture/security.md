@@ -44,6 +44,7 @@ This page lists the main threats, the controls against them, and what is not pro
 | The [public directory](feed.md#the-public-directory) reveals too much | It is built from its own list of values. It has no reason for a hold, no date of birth and no applicants. The workspace of someone who signed up has no public directory |
 | A member reaches a doctor who may not see them | The directory changes in the same transaction as the finding, and the database refuses to end a place in the network without an update |
 | Someone opens hundreds of demo workspaces | Limits for each address, each minute, and in total. Resetting the demo counts as one more workspace for that address. A workspace in use is never removed, so with 400 in use no new visitor can open one |
+| Someone far away attacks or copies the site | Vercel's firewall only lets in visitors from Texas and Oklahoma. It goes by the location of the internet address, so a VPN can get around it |
 | Someone copies the national registry through this site | 60 registry requests for each demo workspace, including after a reset, and 20 people for each |
 
 ## Sensitive data
@@ -131,13 +132,15 @@ Pages send a content security policy, `nosniff`, a same-origin referrer policy, 
 
 ## Not protected yet
 
-| Gap | Why it is open | Before real data |
+Because of these gaps, the prototype must not be used with real provider data. A plan would have to close all of them first.
+
+| Gap | Why it is open | How to close it |
 |---|---|---|
-| Staff cannot sign in | Only applicants can sign in. The demo lets you act as anyone | [Invitations](../version-2/design.md#accounts), always with a second step |
-| A password is the only step | This is the first version | A passkey or a code from an app |
-| No alerts, only a mock-up of them | A demo has no one on call | [Admin log and alerts](../version-2/design.md#logging-and-alerts) |
-| The database owner can switch off triggers | One database login does everything | A second login for the app that cannot change tables |
-| The log can be deleted with the database | There is one copy | Copy it to separate storage that only accepts new entries |
-| Social Security numbers are not blacked out for the AI | None of the sample pages has one | Text recognition first, and a black bar before the page is sent |
-| No virus scan | There is no upload | Files stay locked until scanned |
-| No contracts for health data | All data is fictional | Signed agreements with hosting, database and any AI vendor, if the plan's privacy officer says they apply |
+| Staff have no accounts of their own | In the demo, you can switch between people so that you see every role | [Invite each person](../version-2/design.md#accounts) and ask for a second step when they sign in |
+| Applicants sign in with only a password | A second step is not built yet | Add a passkey or a code from an app |
+| Nobody is told when something goes wrong, such as an error or an attack. The Alerts page is only a mock-up | Nobody is on call for a demo | Build [the system log and its alerts](../version-2/design.md#logging-and-alerts) |
+| Someone who gets the app's database login could switch off the protections in the database, such as the one that blocks changes to past records | The app uses one login for everything | Give the app its own login, which cannot switch off those protections |
+| Someone who deletes the database also deletes the history of who did what | There is only one copy of the history | Keep a second copy in separate storage that only accepts new entries |
+| Social Security numbers are not blacked out for the AI | None of the sample pages has one | Find the number with text recognition and cover it before the page is sent |
+| No virus scan | There is no upload | Scan each uploaded file before anyone can open it |
+| No contracts for health data | All data is fictional | Sign agreements with the hosting, database and AI companies, if the plan's privacy officer says they apply |
