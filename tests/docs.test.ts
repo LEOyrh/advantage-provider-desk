@@ -74,6 +74,7 @@ describe("the pages", () => {
       const axis = direction === "LR" ? 0 : 1;
       const { nodes } = readDrawing(drawDiagram(text));
       const start = nodes.find((node) => node.id === first)!;
+      expect(nodes.every((node) => Number.isFinite(node.from[axis])), page).toBe(true);
       expect(nodes.filter((node) => node.from[axis] < start.from[axis] - 1).map((node) => node.id), `${page}: drawn before ${first}`).toEqual([]);
     }
   });

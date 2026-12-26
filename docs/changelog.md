@@ -9,7 +9,7 @@ December 26, 2026.
 **Changed**
 
 - The first diagram on the [Credentialing workflow](product/workflow.md) page had the second review of a decline at the top, and "Application received" came third. It now starts with "Application received".
-- The diagram of [how updates are sent](architecture/feed.md#how-updates-are-sent) to the claims system also starts with its first step now. Its last box says that a change is sent again automatically after the cause is corrected.
+- The diagram of [how updates are sent](architecture/feed.md#how-updates-are-sent) to the claims system also starts with its first step now. It used to say that a coordinator corrects the cause in two cases, when the claims system refuses an update and when it does not respond. There is only something to correct after a refusal, so a missing response now has its own box.
 
 **How it was checked**
 
