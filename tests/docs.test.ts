@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import pkg from "../package.json";
 import { openEmbedded, migrate } from "@/db/client";
 import { listDeployments, recordDeployment } from "@/db/deployments";
-import { SMALL_STEP, drawDiagram, readDrawing, trouble } from "@/docs/diagram";
+import { SMALL_STEP, drawDiagram, readDrawing, tidyLines, trouble } from "@/docs/diagram";
 import { DOC_PAGES, REPOSITORY, docHref } from "@/docs/nav";
 import { rank } from "@/docs/rank";
 import { headingsOf, readDoc, searchIndex, siteLink } from "@/docs/read";
@@ -69,8 +69,15 @@ describe("the pages", () => {
   });
 
   it.each(diagrams.map((one, i) => ({ ...one, i })))("$page has a diagram ($i) without stray lines", ({ text }) => {
-    const before = readDrawing(renderMermaidSVG(text.replace(/^%%.*\n/, ""), { padding: 8 }));
+    const drawn = renderMermaidSVG(text.replace(/^%%.*\n/, ""), { padding: 8 });
+    const before = readDrawing(drawn);
     const after = readDrawing(drawDiagram(text));
+    expect([after.lines.length, after.labels.length], "the lines and labels that were read").toEqual(['class="edge"', 'class="edge-label"'].map((name) => drawn.split(name).length - 1));
+    if (!/^(flowchart|stateDiagram)/m.test(text)) {
+      expect(tidyLines(drawn), "a drawing without such lines").toBe(drawn);
+      return;
+    }
+    expect(after.lines.length).toBeGreaterThan(0);
     expect(after.lines.map((line) => line.of)).toEqual(before.lines.map((line) => line.of));
     expect(trouble(after)).toBeLessThanOrEqual(trouble(before));
     const covered = after.labels.filter((label, i) => after.labels.slice(i + 1).some((other) => [0, 1].every((axis) => label.from[axis] < other.to[axis] - 1 && other.from[axis] < label.to[axis] - 1)));
@@ -102,6 +109,17 @@ describe("the pages", () => {
     expect(steps.length).toBeGreaterThan(4);
     expect(Math.abs(steps[0][0] - steps.at(-1)![0])).toBeLessThan(SMALL_STEP);
     expect(pointsOf(drawDiagram(text))).toHaveLength(2);
+  });
+
+  const line = (points: string) => `<polyline class="edge" data-from="A" data-to="B" points="${points}"/>`;
+
+  it("have no loose piece of line, however long it is", () => {
+    expect(tidyLines(line("0,0 0,60 0,20 80,20 80,90"))).toBe(line("0,0 0,20 80,20 80,90"));
+  });
+
+  it("leave a drawing as it is when the library could not place it", () => {
+    const drawn = line("0,0 0,60 0,20 80,20 80,90") + line("0,0 Infinity,40");
+    expect(tidyLines(drawn)).toBe(drawn);
   });
 });
 

@@ -1429,6 +1429,8 @@ const BREAKS: Break[] = [
   ...inFile("docs/architecture/reading.md", [["draw a diagram without saying what it shows", "%% The model receives one document", "%% A\nflowchart TD\n%% The model receives one document"]]),
   ...inFile("src/docs/diagram.ts", [
     ["leave a stray piece of line in a diagram", "near(kept.at(-2)![axis], point[axis]))) kept.pop();", "near(kept.at(-2)![axis], point[axis]))) break;"],
+    ["leave a long loose piece of line in a diagram", "for (const line of drawing.lines) line.points = withoutDetours(line.points);", ""],
+    ["correct a drawing that has no usable positions", "if (!places.flat().every(Number.isFinite)) return svg;", ""],
     ["draw an arrow along the top of a box", "if (!alongTop(p, q)) continue;", "if (p || alongTop(p, q)) continue;"],
     ["draw a line through a box in a diagram", "if (inTheWay(line, label, drawing) <= before.trouble) return true;", "if (before) return true;"],
     ["leave the word next to a line where the line used to be", "moveLabel(label, across, place);", "void moveLabel;"],

@@ -35,6 +35,9 @@ export function drawDiagram(text: string): string {
 /** The library can draw a line back over itself, along the top of a box, or with a small step to the side. Here those lines are corrected. */
 export function tidyLines(svg: string): string {
   const drawing = readDrawing(svg);
+  // The library places some drawings at Infinity. Those stay as they are, because nothing can be measured in them.
+  const places = [...drawing.lines.flatMap((line) => line.points), ...[...drawing.nodes, ...drawing.labels].flatMap((box) => [box.from, box.to])];
+  if (!places.flat().every(Number.isFinite)) return svg;
   for (const line of drawing.lines) line.points = withoutDetours(line.points);
   for (const line of drawing.lines) liftOffBoxes(line, drawing);
   for (const line of drawing.lines) straighten(line, drawing);
