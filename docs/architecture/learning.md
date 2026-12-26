@@ -11,9 +11,8 @@ flowchart TD
   S -- yes --> D[(Notes, each with<br/>its page as numbers)]
   P[A new page] --> V[The page as numbers]
   V --> D
-  D -- notes from<br/>similar pages --> A[First AI]
-  P --> A
-  P --> B[Second AI,<br/>gets no notes]
+  D -- notes from<br/>similar pages --> A[First AI, gets the page<br/>and the notes]
+  P --> B[Second AI, gets<br/>only the page]
   A --> K[The same checks<br/>as before]
   B --> K
 ```

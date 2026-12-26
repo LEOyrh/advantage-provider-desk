@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { renderMermaidSVG } from "beautiful-mermaid";
 import Link from "next/link";
 import type { CSSProperties, ComponentProps } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { codeToHtml } from "shiki";
 import { CopyButton } from "./copy-button";
+import { drawDiagram } from "./diagram";
 import { headingsOf, siteLink } from "./read";
 
 /** One Markdown page as React. Diagrams and code colors are made on the server, so the browser gets no extra script. */
@@ -61,13 +61,7 @@ async function Code({ text, language }: { text: string; language: string }) {
 /** The first line of a diagram is a comment that says what it shows. GitHub ignores it, screen readers get it here. */
 function Diagram({ text }: { text: string }) {
   const says = /^\s*%%\s*(.+)$/m.exec(text)?.[1];
-  const drawing = text.replace(/^\s*%%.*\n/gm, "");
-  const svg = renderMermaidSVG(drawing, {
-    bg: "#ffffff", fg: "#17233a", line: "#646b74", accent: "#17233a", muted: "#4b5667", surface: "#f3f6f8", border: "#8592a1",
-    transparent: true, padding: 8,
-  })
-    .replace(/@import[^;]*;[^;]*;[^;]*;[^;]*;/, "") // it would load a font from another site
-    .replace(/font-family:[^;]*;/, "font-family: var(--font-sans);");
+  const svg = drawDiagram(text);
   const width = /width="([\d.]+)"/.exec(svg)![1];
   return (
     <figure className="doc-diagram" role="img" aria-label={says} tabIndex={0} style={{ "--drawn": `${width}px` } as CSSProperties} dangerouslySetInnerHTML={{ __html: svg }} />
