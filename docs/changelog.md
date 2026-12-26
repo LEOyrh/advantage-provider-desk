@@ -2,6 +2,25 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.5
+
+December 26, 2026.
+
+**Fixed**
+
+- In some diagrams in the docs, a line had a loose end next to a box or made a tiny turn for no reason, and two arrows ran along the top of the box they pointed to. We corrected those lines. A line now only makes a tiny turn if it would otherwise run into something else.
+- In the diagram on the page about how the AI learns, a line ran behind two boxes. The diagram no longer has that line, and the box for the first AI now says that it gets the page and the notes.
+- One box in the diagram on the page about hospitals and medical groups only said "Y". It now says "A coordinator approves".
+
+**Changed**
+
+- The [Coverage](coverage.md) page listed "a connection to a real claims system" as missing, and it was not clear whether we planned to build a claims system. The page now says that the app would connect to the one the plan already uses.
+- The same page said that the app "opens a new file" when a license is suspended after approval, which could also mean a new application. It now says that monthly monitoring opens a new review, and that the review appears in the work queue.
+
+**How it was checked**
+
+- We compared all 24 diagrams before and after the change. New tests now look for these problems in every diagram.
+
 ## 0.20.4
 
 December 26, 2026.

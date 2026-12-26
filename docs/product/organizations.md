@@ -45,8 +45,8 @@ flowchart TD
   R -- yes --> C[Shows who is new,<br/>who left, what changed]
   C --> O{Anything unusual?}
   O -- yes --> Q[A person asks the group]
-  Q --> Y
-  O -- no --> Y[A coordinator approves]
+  Q --> Y[A coordinator approves]
+  O -- no --> Y
   Y --> N{Do they need<br/>a review?}
   N -- yes, and never applied --> I[Recruiting invites them]
   Y --> X{On the exclusion list?}

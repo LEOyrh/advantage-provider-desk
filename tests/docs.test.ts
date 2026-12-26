@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import pkg from "../package.json";
 import { openEmbedded, migrate } from "@/db/client";
 import { listDeployments, recordDeployment } from "@/db/deployments";
+import { SMALL_STEP, drawDiagram, readDrawing, trouble } from "@/docs/diagram";
 import { DOC_PAGES, REPOSITORY, docHref } from "@/docs/nav";
 import { rank } from "@/docs/rank";
 import { headingsOf, readDoc, searchIndex, siteLink } from "@/docs/read";
@@ -48,13 +49,59 @@ describe("the pages", () => {
     expect(wrong).toEqual([]);
   });
 
+  const diagrams = written.flatMap(({ path: page, source }) => [...source.matchAll(/^```mermaid\n([\s\S]*?)^```/gm)].map(([, text]) => ({ page, text })));
+
   it("have diagrams that can be drawn, each with a sentence for people who cannot see it", () => {
-    const diagrams = written.flatMap(({ path: page, source }) => [...source.matchAll(/^```mermaid\n([\s\S]*?)^```/gm)].map(([, text]) => ({ page, text })));
     expect(diagrams.length).toBeGreaterThan(10);
     for (const { page, text } of diagrams) {
       expect(text, page).toMatch(/^%% \w.{40,}\n/);
-      expect(renderMermaidSVG(text.replace(/^%%.*\n/, "")), page).toMatch(/^<svg[\s\S]*<text/);
+      expect(drawDiagram(text), page).toMatch(/^<svg[\s\S]*<text/);
     }
+  });
+
+  it("have diagrams that show the name of every box", () => {
+    for (const { page, text } of diagrams.filter((one) => /^flowchart/m.test(one.text))) {
+      const drawn = [...drawDiagram(text).matchAll(/<g class="node"[^>]* data-label="([^"]*)"/g)].map(([, label]) => label.replaceAll("&#39;", "'").replaceAll("&amp;", "&").replace(/\s+/g, " "));
+      const names = [...text.matchAll(/(?:^|\s)\w+(?:\[\(|\[|\{|\()([^\])}]+?)(?:\)\]|\]|\}|\))/gm)].map(([, name]) => name.replace(/<br\/>/g, " "));
+      expect(names.length, page).toBeGreaterThan(1);
+      expect(names.filter((name) => !drawn.includes(name)), page).toEqual([]);
+    }
+  });
+
+  it.each(diagrams.map((one, i) => ({ ...one, i })))("$page has a diagram ($i) without stray lines", ({ text }) => {
+    const before = readDrawing(renderMermaidSVG(text.replace(/^%%.*\n/, ""), { padding: 8 }));
+    const after = readDrawing(drawDiagram(text));
+    expect(after.lines.map((line) => line.of)).toEqual(before.lines.map((line) => line.of));
+    expect(trouble(after)).toBeLessThanOrEqual(trouble(before));
+    const covered = after.labels.filter((label, i) => after.labels.slice(i + 1).some((other) => [0, 1].every((axis) => label.from[axis] < other.to[axis] - 1 && other.from[axis] < label.to[axis] - 1)));
+    expect(covered.map((label) => label.of), "labels that overlap").toEqual([]);
+    for (const { of, ends, points } of after.lines) {
+      const legs = points.slice(1).map((point, i) => [point[0] - points[i][0], point[1] - points[i][1]]);
+      expect(legs.every(([x, y]) => (Math.abs(x) < 0.01) !== (Math.abs(y) < 0.01)), `${of} has a slanted or empty piece`).toBe(true);
+      expect(legs.slice(1).every(([x], i) => (Math.abs(x) < 0.01) !== (Math.abs(legs[i][0]) < 0.01)), `${of} goes on or back in the same direction`).toBe(true);
+      const along = after.nodes.filter((node) => points.slice(1).some((point, i) => Math.abs(point[1] - points[i][1]) < 0.01 && Math.abs(point[1] - node.from[1]) < 1
+        && Math.min(point[0], points[i][0]) < node.to[0] - 1 && Math.max(point[0], points[i][0]) > node.from[0] + 1));
+      expect(along.map((node) => node.id), `${of} runs along the top of a box`).toEqual([]);
+      const behind = after.nodes.filter((node) => !ends.includes(node.id) && points.slice(1).some((point, i) => [0, 1].every((axis) =>
+        Math.min(point[axis], points[i][axis]) < node.to[axis] - 1 && Math.max(point[axis], points[i][axis]) > node.from[axis] + 1)));
+      expect(behind.map((node) => node.id), `${of} runs behind a box`).toEqual([]);
+      expect(ends.every((id) => after.nodes.some((node) => node.id === id && [points[0], points.at(-1)!].some((end) =>
+        [0, 1].every((axis) => end[axis] >= node.from[axis] - 3 && end[axis] <= node.to[axis] + 3)))), `${of} does not reach its box`).toBe(true);
+      const label = after.labels.find((one) => one.of === of);
+      if (label) expect(points.slice(1).some((point, i) => [0, 1].every((axis) => {
+        const middle = (label.from[axis] + label.to[axis]) / 2;
+        return middle >= Math.min(point[axis], points[i][axis]) - 1.5 && middle <= Math.max(point[axis], points[i][axis]) + 1.5;
+      })), `${of} has its label next to the line`).toBe(true);
+    }
+  });
+
+  it("have a straight line where the library drew a small step", () => {
+    const { text } = diagrams.find(({ text }) => text.includes("B1[Request what is missing"))!;
+    const pointsOf = (svg: string) => readDrawing(svg).lines.find((line) => line.of === "B1|B|")!.points;
+    const steps = pointsOf(renderMermaidSVG(text.replace(/^%%.*\n/, ""), { padding: 8 }));
+    expect(steps.length).toBeGreaterThan(4);
+    expect(Math.abs(steps[0][0] - steps.at(-1)![0])).toBeLessThan(SMALL_STEP);
+    expect(pointsOf(drawDiagram(text))).toHaveLength(2);
   });
 });
 
