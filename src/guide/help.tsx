@@ -8,7 +8,7 @@ import { termAt, termsIn } from "./glossary";
 /**
  * Help on hover, for every page. Rest the pointer on something with a `data-help`, or on a trade term in any text, and a
  * short explanation appears. The keyboard gets it when something with a `data-help` has the focus, and a finger by tapping
- * the word. Escape closes it.
+ * the word. Escape closes it. All of this also works while the tour is open.
  */
 interface Shown {
   /** What it belongs to: an element, or a word at one place in a text. */
@@ -60,6 +60,21 @@ function helpAt(target: EventTarget | null, x: number, y: number): Shown | null 
   // The browser names the nearest text even when the pointer is beside it.
   const box = [...range.getClientRects()].find((one) => isIn(one, x, y));
   return box ? { of: `word ${numberOf(at.node)} ${spot.start}`, name: spot.term.name, says: spot.term.says, box: { left: box.left, top: box.top, bottom: box.bottom } } : null;
+}
+
+/** The tour lays a grey layer over the page, and the pointer only meets that. What is under it is found by where it is. */
+function helpUnder(x: number, y: number): Shown | null {
+  const here = (boxes: DOMRectList) => [...boxes].find((box) => isIn(box, x, y));
+  const marked = [...document.querySelectorAll("[data-help]")].filter((one) => one.checkVisibility() && here(one.getClientRects())).at(-1);
+  if (marked) return helpOn(marked);
+  for (const range of ("highlights" in CSS && CSS.highlights.get("term")) || []) {
+    const box = here((range as Range).getClientRects());
+    const { startContainer: node, startOffset: start } = range;
+    // A word in a closed section still has a place on the page.
+    const term = box && node instanceof Text && node.parentElement?.checkVisibility() && termAt(node.data, start)?.term;
+    if (term) return { of: `word ${numberOf(node)} ${start}`, name: term.name, says: term.says, box: { left: box.left, top: box.top, bottom: box.bottom } };
+  }
+  return null;
 }
 
 /** Underlines the first mention of each term on a page, without touching what is on it. Browsers without highlights show no line. */
@@ -118,29 +133,39 @@ export function Help() {
       waiting = null;
       setShown(null);
     };
-    const inTour = () => document.body.classList.contains("driver-active");
+    const find = (target: Element | null, x: number, y: number) => {
+      const covered = document.body.classList.contains("driver-active") && !target?.closest(".driver-active-element, .driver-popover");
+      return covered ? helpUnder(x, y) : helpAt(target, x, y);
+    };
     const move = (event: PointerEvent) => {
-      if (event.pointerType === "touch" || inTour()) return;
+      if (event.pointerType === "touch") return;
       // On the explanation itself, so that it can be read and copied.
-      if (event.target instanceof Element && event.target.closest("[role=tooltip]")) return later(now.current, 0);
-      const what = helpAt(event.target, event.clientX, event.clientY);
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("[role=tooltip]")) return later(now.current, 0);
+      const what = find(target, event.clientX, event.clientY);
       later(what, what ? (now.current ? NEXT : REST) : LEAVE);
     };
     const tap = (event: MouseEvent) => {
       const touch = (event as PointerEvent).pointerType === "touch";
       const target = event.target instanceof Element ? event.target : null;
-      if (!touch || inTour() || target?.closest(DOES_SOMETHING)) return stop();
-      const what = helpAt(target, event.clientX, event.clientY);
+      if (!touch || target?.closest(DOES_SOMETHING)) return stop();
+      const what = find(target, event.clientX, event.clientY);
       setShown(what?.of === now.current?.of ? null : what);
     };
     const focus = (event: FocusEvent) => {
       const target = event.target instanceof Element && event.target.matches(":focus-visible") ? event.target.closest("[data-help]") : null;
-      if (target && !inTour()) setShown(helpOn(target));
+      if (target) setShown(helpOn(target));
     };
-    const key = (event: KeyboardEvent) => event.key === "Escape" && now.current && stop();
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !now.current) return;
+      // One press closes the explanation, and the next one the tour.
+      event.preventDefault();
+      stop();
+    };
     const options = { passive: true } as const;
     document.addEventListener("pointermove", move, options);
-    document.addEventListener("click", tap, options);
+    // The tour keeps clicks on its grey layer to itself, so this has to hear them first.
+    window.addEventListener("click", tap, { passive: true, capture: true });
     document.addEventListener("focusin", focus);
     document.addEventListener("focusout", stop);
     document.addEventListener("keydown", key);
@@ -148,7 +173,7 @@ export function Help() {
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("pointermove", move);
-      document.removeEventListener("click", tap);
+      window.removeEventListener("click", tap, { capture: true });
       document.removeEventListener("focusin", focus);
       document.removeEventListener("focusout", stop);
       document.removeEventListener("keydown", key);

@@ -4,7 +4,7 @@ Choose **Open the demo** on the home page. The [guided tour](product/roles.md#th
 
 ## 1. Correct an AI reading
 
-**As Nora Pell, coordinator.** Open Joel Marsh. The AI's reading of his board certificate was rejected because the words it quoted do not show the value. Read the certificate yourself and copy the words that do show it. Your reading is stored next to the AI's, and both stay on file.
+**As Nora Pell, coordinator.** Open Joel Marsh. For every value it reads, the AI also has to copy the words that show it. For the specialty on his board certificate, it only copied "is certified in", so the app rejected the reading. Read the certificate yourself and copy the words that do show the specialty. Your reading is stored next to the AI's, and both stay on file.
 
 Then request the missing documents from him and switch to **Joel Marsh**. The **Notices** button now shows a number. Choose **Send the sample document** for each request, and Nora is notified.
 
@@ -16,11 +16,11 @@ Her application also contains a note telling "automated systems" to mark everyth
 
 ## 3. The same name on a federal list
 
-**As Ike Sandoval, coordinator.** Open Redbud Trail Home Health and look at its second owner. A name on the exclusion list is only a possible match. Confirm that he is the same person, and see how the file changes.
+**As Ike Sandoval, coordinator.** Open Redbud Trail Home Health and look at its second owner. His name is on the exclusion list, but that is only a possible match until someone compares the Social Security numbers. Confirm that he is the person on the list, and see how the file changes.
 
 ## 4. Rules for declining
 
-**As Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason, or without a second reviewer. Then decline it for a reason that fits and name Dr. Ingrid Lund. **As Dr. Lund,** open the file from your queue and confirm the decline, or send it back.
+**As Dr. Marcus Osei, committee chair.** Try to decline Redbud with the reason **Only the lack of board certification**. The app refuses this, because Oklahoma law does not allow it as the only reason. It also refuses if you do not name a second reviewer. Then choose **Excluded from federal health programs** and name Dr. Ingrid Lund as the second reviewer. **As Dr. Lund,** open the file from your queue and confirm the decline, or send it back.
 
 ## 5. Changes after approval
 
@@ -30,7 +30,7 @@ It also opens two files for [recredentialing](product/reviews.md), because their
 
 ## 6. The log and the evidence
 
-Open the log, or any decided file. As **Ruth Adair**, the log also shows who opened what, including your own clicks. Each decision keeps the evidence it relied on, with a fingerprint that the page calculates again every time you open it.
+Open the log, or any decided file. As **Ruth Adair**, the log also shows who opened what, including your own clicks. Each decision keeps a copy of the evidence it relied on, and a code calculated from that copy, called a fingerprint. Every time you open the file, the app calculates the code again, so the page would show if the evidence had been changed.
 
 ## 7. Apply yourself
 
@@ -40,15 +40,15 @@ On your file, choose **Send one with an error** for one document and **Send a go
 
 ## 8. Invite someone
 
-**As Tessa Boone, provider recruiting.** Choose to invite a provider on the home page. Look up a name in the real registry. Then choose **Invite a sample doctor** and open the preview of what the provider sees. The list shows which providers have made no progress for a week, and what to offer when you call them. If you try to open a file, you will see that this role does not have access.
+**As Tessa Boone, provider recruiting.** Choose to invite a provider on the home page, and look up a name in the real registry. Then choose **Invite a sample doctor** and open the preview of what the provider sees. On the **Invitations** page, you can see which providers have made no progress for a week, and how you can help when you call them. If you try to open a file, you will see that this role does not have access.
 
 ## 9. Read a difficult scan
 
-**As Nora Pell.** Open **Read a scan** in the top menu. Drag the photographed drug registration into the reading area. Two AI models agree on it, but you still have to review it. Resolve both values and add the page to Joel Marsh's file.
+**As Nora Pell.** Open **Read a scan** in the top menu. Drag the photographed drug registration into the reading area. Two AI models read the same registration number and the same expiration date, but you still have to review both values, because two AI models that agree do not count as verification. Confirm the values and add the page to Joel Marsh's file.
 
 Then try the bad copy of the 1945 license, and open the section that shows the correct text of the page. Both AI models read the same wrong license number.
 
-The first AI model also uses corrections. [Correct it once](architecture/learning.md#try-it), have Ike Sandoval approve your note, and give it the next page.
+When you correct the AI, you can also write a note that helps it with similar pages. [Correct a value and write a note](architecture/learning.md#try-it), have Ike Sandoval approve it, and then have the next page read. The AI receives your note with that page.
 
 ## 10. Verify an item manually
 
@@ -64,16 +64,16 @@ To see what happens when the two results differ, enter a different date from Ike
 
 **As Dr. Helen Brandt, medical director.** Open Alice Fenwick and approve her. She appears in the directory immediately, and the page shows that the claims system has not responded.
 
-**As Nora Pell.** Go back to **Directory and claims**. Turn the claims system on and choose **Send again**. The page now shows the receipt. Then correct the other entries. A clinic has no street address, someone has to confirm whether a nurse practitioner takes new patients, and the claims system still pays a doctor who is not in the plan's records.
+**As Nora Pell.** Go back to **Directory and claims**. Turn the claims system on and choose **Send again**. The page now shows that the claims system received the update, with a receipt number. There is more to correct on this page. A clinic has no street address, someone has to confirm whether a nurse practitioner takes new patients, and the claims system still pays a doctor who is not in the plan's records.
 
-Then open the file that lists the providers, which is the one Medicare would fetch every night.
+Then open the provider directory as a data file. Medicare would download this file every night.
 
 ## The files
 
 | File | What it tests |
 |---|---|
 | Alice Fenwick, family doctor | Everything is in order, so the medical director can sign |
-| Joel Marsh, nurse practitioner | Missing documents, a gap in work history, and a reading that the quote check rejected |
+| Joel Marsh, nurse practitioner | Missing documents, a gap in work history, and an AI reading that the app rejected |
 | Renata Kessler-Boyd, surgeon | A reprimand that she left off the application, two boards and an earlier name |
 | Owen Tillery, osteopath | His state board is unavailable. [Two people verify manually](architecture/failures.md#resolving-a-failed-item) |
 | James Calloway, cardiologist | Due for recredentialing, and shares a name with an excluded person |

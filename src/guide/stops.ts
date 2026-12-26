@@ -48,7 +48,7 @@ export const STOPS: Stop[] = [
     page: "/queue",
     at: "queue",
     title: "The work queue",
-    words: "Nora’s files are sorted by deadline, and each one shows the next step. The deadlines come from Oklahoma’s credentialing law.",
+    words: "Nora’s files are sorted by deadline, and each one shows the next step. The plan bases its deadlines on Oklahoma’s credentialing law, although that law may not apply to Medicare Advantage.",
   },
   {
     as: "nora",
@@ -69,14 +69,14 @@ export const STOPS: Stop[] = [
     page: "/scans",
     at: "reader",
     title: "Reading difficult documents",
-    words: "Two AI models from different companies read the same page, and the second one does not see the first result. If they disagree or the page is unclear, a person reviews the value. Choose a sample page to see how they read it.",
+    words: "An AI model reads the page first, and a text recognition tool checks whether each value it gives is really on the page. If the tool cannot find a value, a second AI model from another company reads it without seeing the first answer, and a person decides which value is right. Choose a sample page to try it.",
   },
   {
     as: "ike",
     page: "/problems",
     at: "problems",
     title: "Resolving issues",
-    words: "Every open issue shows its next step. If a licensing board does not respond, the item stays open and you can try again. If it still does not respond, two people can verify the license manually, and the second person does not see the first result.",
+    words: "Every open issue shows its next step. If a licensing board does not respond, the item stays open and you can try again later. If it still does not respond, one person verifies the license by phone or on the board’s website. A second person then does the same without seeing what the first one found, and the two results have to match.",
   },
   {
     as: "nora",

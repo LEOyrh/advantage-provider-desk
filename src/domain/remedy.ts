@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { canStillDecline } from "./decide";
-import { awaitedOn, hasKind, isAbout, onlyTheirs, peopleWhoWorkedOn, unread, wasAskedFor, type Finding, type Line } from "./evaluate";
-import { isList, label } from "./fields";
+import { awaitedOn, hasKind, isAbout, notAsked, onlyTheirs, peopleWhoWorkedOn, readable, wasAskedFor, type Finding, type Line } from "./evaluate";
+import { label } from "./fields";
+import { questionFor } from "./form";
 import { SOURCE_NAMES, TRIES } from "./policy";
 import type { ApplicantRequest, CaseDocument, CaseFile, FindingKind, Person, Role } from "./types";
 
@@ -110,6 +111,9 @@ export function fallsTo(person: Person, file: CaseFile, line: Line, people: Pers
 
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 
+/** The questions that are missing from the form they sent, in full. */
+export const missingQuestions = (line: Line) => line.documents.flatMap((doc) => notAsked(line, doc).map((field) => questionFor(field)!));
+
 /** Every way out of a failed line, in the order to try them. Empty when nothing on the line has failed. */
 export function waysOut(file: CaseFile, line: Line, name: (id: string) => string): Step[] {
   const open = line.findings.filter((f) => !f.resolution);
@@ -126,8 +130,8 @@ export function waysOut(file: CaseFile, line: Line, name: (id: string) => string
 
   if (open.some((f) => f.kind === "unreadable")) {
     // Lists are not corrected by hand, and neither is a date nobody can make sense of.
-    if (line.documents.some((doc) => unread(line, doc).some((field) => !isList(field)))) add("read", "Read it manually");
-    if (canRequest(line, file) || request) add("ask_applicant", "Ask the applicant for a clear copy", waits);
+    if (line.documents.some((doc) => readable(line, doc).length > 0)) add("read", "Read it manually");
+    if (canRequest(line, file) || request) add("ask_applicant", `Ask the applicant for a ${missingQuestions(line).length > 0 ? "complete form" : "clear copy"}`, waits);
   } else if (line.state === "ask_applicant" || line.state === "with_applicant") {
     add("ask_applicant", "Request it from the applicant", waits);
   } else if (line.state === "check" || line.state === "confirm") {

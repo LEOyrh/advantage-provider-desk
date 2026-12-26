@@ -45,10 +45,10 @@ The instructions describe formats in words. An earlier version gave "Name, 25%" 
 | The quote is in the document, and is not cut off in the middle of a word or a number | A sentence the model invented, or 12 copied from 12.5 |
 | Every date in the value is in the quote, in one of the common ways to write a date | "June 30, 2027" read as 2027-07-30 |
 | Every other word and number is in the quote, as a whole word | 25% where the page says 35%, or 12% where it says 12.5% |
-| An owner has exactly one number next to the name | The share of the next owner |
+| On a list of owners, there is exactly one number next to each name | The percentage of the next owner on the list |
 | A job is on one line, with its own two dates and no third date | The start of one job and the end of another |
 | The words before the value do not reverse its meaning | "in substantial compliance" where the page says "not in substantial compliance" |
-| A date, an amount, a state, or a yes or no comes directly after the words that introduce it, with no second one after it | "No" copied from the next question, or a license's issue date given as its expiration date |
+| A date, an amount, a state, or a yes or no comes directly after its label, such as "Expires", and is not followed by a second date, amount, state or answer | "No" copied from the next question, or a license's issue date given as its expiration date |
 | The value has a format the rules can compare | A date left as "June 30, 2027", which would never expire if it were compared as text |
 
 Fields that were not requested are dropped before these checks run.
@@ -57,11 +57,11 @@ Fields that were not requested are dropped before these checks run.
 
 **Some layouts are refused even when the value is correct.** Examples are "Delia Farrow, 25% Victor Stroud, 35%" on one line, a job whose dates are on the next line, and "Victor Stroud, 35%, since 2019", which has two numbers next to a name. The check cannot tell which number belongs to which person, so the plan asks for a clearer copy.
 
-**The check compares words and does not understand their meaning.** It accepts "Victor Stroud, 100 shares" as 100%, and "Victor Stroud sold 35%" as an owner of 35%. It notices a "not" earlier in the same sentence, even if that "not" refers to something else. It also notices one on the line above if the next line begins with a small letter or with the value itself. It does not notice other forms of negation. A person sees the quote next to the value before they sign the item.
+**The check compares words and does not understand their meaning.** It accepts "Victor Stroud, 100 shares" as 100%, and "Victor Stroud sold 35%" as an owner of 35%. It refuses a value if there is a "not" before it in the same sentence, even if that "not" refers to something else. If a sentence runs over two lines, a "not" on the first line also counts. The check assumes that a sentence continues on the second line when that line begins with a small letter or with the value itself. It does not notice other forms of negation. A person sees the quote next to the value before they sign the item.
 
 **Part of a number can be accepted.** The check accepts "12345" from "12345/678", and "DEMO-00300" from "OK-DEMO-00300", because a slash or a hyphen can also separate two different things. For a license, a registration or an agreement, the source has the whole number, and a mismatch becomes an issue on the file.
 
-The check recognizes the introducing words, such as "valid until", that appear on the sample documents. Real documents vary more, and each kind would need its own list. A value that follows words not on the list is refused, including when a person enters it.
+The check knows the labels that appear on the sample documents, such as "valid until". Real documents vary more, and each kind would need its own list of labels. A value whose label is not on the list is refused, including when a person enters it.
 
 ## Why the checks are ordinary code
 
@@ -73,9 +73,10 @@ A scan has no text to compare with until something reads it. For scans, the syst
 
 When a check refuses a reading, a coordinator reads the document and enters the value with the words that show it. The same checks run on this entry. The AI's reading stays on file, so an auditor can see both.
 
-If the coordinator cannot read the document either, they ask the applicant for a clear copy. Two kinds of values cannot be corrected manually:
+If the coordinator cannot read the document either, they ask the applicant for a clear copy. Three kinds of values cannot be entered manually:
 
 - Lists, such as jobs or owners, always need a clear copy.
+- The answer to a question that is missing from the form. The app shows which question it is, and the coordinator asks the applicant for a complete form.
 - Answers that an applicant typed on screen are what the applicant signed, so there is nothing to read again.
 
 ## Recorded results for the sample files
@@ -84,9 +85,9 @@ The files in the work queue use recorded answers for 56 sample documents ([recor
 
 An application filled in on this site does not need AI reading. Each typed answer is stored with the line of the form that shows it.
 
-The same model reads [the documents that go with the application](../product/applying.md#documents) live, with the same instructions and the same checks. They are clean text, like the sample documents. When the sample doctor and the sample hospital sent theirs, the model read 72 of 72 values correctly, in about two seconds a page, and left the smudged dates empty.
+The same model reads [the documents that go with the application](../product/applying.md#documents) live, with the same instructions and the same checks. They are clean text, like the sample documents, except for the dates that we made unreadable on purpose. In a test with the documents of the sample doctor and the sample hospital, the model read 72 of 72 values correctly, in about two seconds a page. It left the unreadable dates empty, as it should.
 
-The applicant's "upload" in the demo is a sample document that is held back until that step. It has its own recorded reading.
+Applicants in the sample files cannot upload anything. When the plan asks one of them for a missing document, they send a sample document that we prepared, which has its own recorded reading.
 
 ## Scans and handwriting
 
@@ -115,17 +116,17 @@ flowchart TD
 A value passes text recognition only if its words are on the page and next to their label. The remaining conditions depend on the kind of value:
 
 - **A date, an amount or a state** passes if no other line on the page gives a different answer to the same question.
-- **A name or a number** passes only after words the system knows, such as "License No.", and only if it is complete. "Joel" is not enough next to "Joel Marsh, NP". If the system does not know the words, a person looks at the value.
+- **A name or a number** passes only if it is next to a label the system knows, such as "License No.", and only if it is complete. "Joel" is not enough where the page says "Joel Marsh, NP". If the system does not know the label, a person looks at the value.
 
 Two kinds of errors are still possible. The AI and the text recognition could misread the same letter in the same way. The system would also miss a second expiration date elsewhere on the page if it is introduced by different words. After this step, the value is still compared with the board's own record, and a person reviews the item. The code is in [page.ts](../../src/domain/page.ts).
 
-A page can be added to a file when no value on it is open. Each value records who read it. If no one could read a value, it is left out, the log records this, and the item in the file requests it. The board is then checked, as for any other document.
+A page can be added to a file once every value on it has been decided. Each value records who read it. If no one could read a value, it is left out and the log records this. The item in the provider's file then shows that the value is still missing. The board is then checked, as for any other document.
 
 ### Test results for the two AI models
 
-Both models read seven pages with 26 values once each on December 22, 2026. The site keeps [those answers](../../src/extraction/scans.json) for when an AI model is unavailable. `npm run record` repeats the test.
+Both models read seven pages with 25 values once each on December 22, 2026. The site keeps [those answers](../../src/extraction/scans.json) for when an AI model is unavailable. `npm run record` repeats the test.
 
-| | Six pages a person can read | One copy that is hard for anyone |
+| | Six pages a person can read | The blurred copy, which is hard for people too |
 |---|---|---|
 | Values on the page | 21 | 4 |
 | First AI | 20 right, 1 left out | None right, 4 wrong |

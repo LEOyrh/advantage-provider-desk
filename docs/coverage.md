@@ -22,9 +22,9 @@ Everything that enters a file is stored as a new row, with its date and the pers
 
 ## What the app must do
 
-| Goal | Where to see it | How it works |
+| Goal | Where to see it | Read more |
 |---|---|---|
-| Practitioners can apply online | Apply from the home page. The application has eleven short parts, and each box is checked while you type | [Applying](product/applying.md) |
+| Practitioners can apply online | Apply from the home page. The application has eleven short parts, and the app points out mistakes while you fill it in | [Applying](product/applying.md) |
 | Hospitals and clinics can apply online, and staff can update their rosters | Apply as an organization on the same page. For a medical group in the network, open its page as Nora Pell, a coordinator, and update its roster | [Hospitals and medical groups](product/organizations.md) |
 | Staff verify facts with the source, and the app keeps the evidence | Open the license in a doctor's file to see the document next to the licensing board's result and its date. The board results are simulated | [Credentialing workflow](product/workflow.md) |
 | AI reads documents, and the app shows what doesn't match | The **Read a scan** page, and the file of Renata Kessler-Boyd in the queue | [Reading documents](architecture/reading.md) |
@@ -43,8 +43,8 @@ Everything that enters a file is stored as a new row, with its date and the pers
 | Applications and checks | The whole process from the first question to the decision. You can also apply as a sample doctor or hospital and follow that file | Real connections to boards and federal lists. Only the NPI registry is connected |
 | Reading, matching and flagging | AI reads the documents, and the app compares the values with the sources. The **Read a scan** page shows how it handles poor scans and handwriting. Staff can write [notes that the AI receives with similar pages](architecture/learning.md) | Uploading real documents. The site is public, so you can only use sample pages |
 | Approval and later reviews | Approval by the medical director or the committee, and monthly monitoring, which also starts a provider's [recredentialing](product/reviews.md) six months before it is due | Decision letters. For now, the applicant gets a notice and an email saying that a decision was made |
-| Updates to other systems | The member directory and a simulated claims system are updated after a decision, a new roster, or a source result that puts payments on hold | A connection to a real claims system |
-| Evidence and the log | Each decision keeps a copy of its evidence, with a hash that shows whether the copy has changed. The log shows who changed something and who opened a file | Keeping the records for ten years, as Medicare requires |
+| Updates to other systems | The member directory and a simulated claims system are updated after a decision or a new roster. They are also updated when a source reports something serious, such as a suspended license, and payments are then put on hold | A connection to a real claims system |
+| Evidence and the log | Each decision keeps a copy of its evidence, with a [fingerprint](reference/glossary.md) that shows whether the copy has changed. The log shows who changed something and who opened a file | Keeping the records for ten years, as Medicare requires |
 
 ## Handling problems
 

@@ -95,7 +95,15 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
           <MapKey />
         </div>
         <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-8">
-          <CountyMap counts={new Map(perCounty)} chosen={county} linkTo={(name) => linkTo({ county: name, kind })} />
+          <div className="relative">
+            <CountyMap counts={new Map(perCounty)} chosen={county} linkTo={(name) => linkTo({ county: name, kind })} />
+            {/* Under the panhandle there is nothing to cover. On a phone the map is too small for that, so it is below. */}
+            {(county !== null || kind !== null) && (
+              <Link href="/network" scroll={false} className="btn btn-quiet inline-block no-underline max-sm:mt-3 sm:absolute sm:left-0 sm:top-[40%]">
+                Reset the map
+              </Link>
+            )}
+          </div>
           <div>
             <p role="status" className="text-lg">
               <strong>
@@ -104,14 +112,8 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
               {kind === null ? "" : `for ${kind.toLowerCase()} `}
               {county === null ? `in ${perCounty.length} of ${COUNTIES.length} counties` : `in ${county} County`}
             </p>
-            {county === null && kind === null ? (
+            {county === null && kind === null && (
               <p className="mt-1 text-soft">Select a county or a specialty to see its providers. The lists below also include providers who are still being checked.</p>
-            ) : (
-              <p className="mt-1">
-                <Link href="/network" scroll={false}>
-                  Show the whole network
-                </Link>
-              </p>
             )}
             <p className="mt-4 text-soft">
               For each specialty and type of county, Medicare sets how many providers a plan needs, and the longest travel time and distance for members (<a href={TIMES_AND_DISTANCES}>42 CFR 422.116</a>). This page shows the number of providers but does not check those limits. For a medical group, it counts the doctors.

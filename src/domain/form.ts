@@ -41,6 +41,9 @@ export const FACILITY_QUESTIONS = [
 
 export type FacilityQuestion = (typeof FACILITY_QUESTIONS)[number]["answer"];
 
+/** The question that this value answers, as it is printed on the form. */
+export const questionFor = (field: string): string | undefined => [...QUESTIONS, ...FACILITY_QUESTIONS].find((q) => q.field === field)?.text;
+
 export interface Job {
   /** Months, as 2021-06. */
   from: string;

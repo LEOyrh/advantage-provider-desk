@@ -33,7 +33,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       )}
 
       <form className="mt-6 flex flex-wrap items-end gap-4">
-        <Choice name="who" label="Who" value={wanted.who} all="Everyone" options={[...people.map((p) => [p.id, p.name] as const), ["system", "The system"]]} />
+        <Choice name="who" label="Who" value={wanted.who} all="Everyone" options={[...people.map((p) => [p.id, p.name] as const), ["system", "System"]]} />
         <Choice name="file" label="File" value={wanted.file} all="Every file" options={[...files]} />
         {all && <Choice name="kind" label="What" value={wanted.kind} all="Everything" options={[["changes", "Changes only"], ...Object.entries(LOOKS)]} />}
         <button className="btn btn-quiet">Show</button>

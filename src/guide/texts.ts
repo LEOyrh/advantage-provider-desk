@@ -19,6 +19,7 @@ export const PAGE_HELP: Record<string, string> = {
 };
 
 export const BUTTON_HELP = {
+  today: "This demo has its own calendar, so the date can differ from today's date. It starts on December 28, 2026 when you open or reset the demo, and moves forward one day for every real day.",
   tour: "A guided tour through every step of the process. It does not change any data.",
   notices: "Updates for the person you are viewing as, such as a file that needs their attention.",
   person: "In this demo you can switch to any of these people to see what each role can do.",
@@ -55,7 +56,7 @@ export const COLUMN_HELP = {
 export const LINE_STATE_HELP: Record<LineState, string> = {
   ask_applicant: "Something is missing, and only the applicant can provide it. Send them a request.",
   with_applicant: "The applicant was asked for something and has not answered yet.",
-  read: "AI could not read this document reliably, so a person has to enter the value.",
+  read: "A value is missing or was not read reliably. A person has to enter it or ask the applicant for a new copy.",
   check: "The document has been read. The source still has to be checked.",
   confirm: "One person verified this manually. A second person has to do the same without seeing the first result.",
   settle: "There is an open issue. It has to be resolved before the item can be complete.",

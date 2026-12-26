@@ -96,6 +96,7 @@ const BREAKS: Break[] = [
     ["accept yes when the quote says no", "return words(quote).includes(reading.value.toLowerCase())", "return true"],
   ]),
   ...inFile("src/domain/fields.ts", [
+    ["say that a question is missing when it runs over two lines", "!known.about.test(text.replace(/\\s+/g, \" \"))", "!known.about.test(text)"],
     ["take a yes from the wrong question", "return words ? [...new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain))] : [];", "return [...new Set(INTRODUCED[known.format].all(words ? line.slice(words.index + words[0].length) : line).map(plain))];"],
     ["take a no that answers the next question", "found.length === 1 && found[0] === plain(value)", "found.includes(plain(value))"],
     ["take what a person typed when it holds two dates", "return found.length === 1 ? (known.format", "return found.length > 0 ? (known.format"],
@@ -242,6 +243,10 @@ const BREAKS: Break[] = [
     ["look up the staff of a place that left the network", "const questions = concerns ? ", "const questions = true ? "],
   ]),
   ...inFile("src/domain/evaluate.ts", [
+    ["send a person to read an answer to a missing question that the AI made up", "const questions = isNotAsked(", "const questions = !bad && isNotAsked("],
+    ["say that a changed entry is no longer on the list", "const isReplaced = !place &&", "const isReplaced = false &&"],
+    ["send a person to look for an answer when its question is missing", "!isList(field) && !isNotAsked(field, doc.body)", "!isList(field)"],
+    ["hide that a question is missing from the form", "isNotAsked(field, doc.body) ? notAsked(", "false ? notAsked("],
     ["approve a hospital while a doctor works there who is excluded on their own file", "staffOf(file).filter((s) => s.excluded && ", "staffOf(file).filter((s) => false && "],
     ["approve somebody who was confirmed at a place where they work", "here?.state !== \"barred\" && !isOver(on, here)", "Date.now() < 0 && !isOver(on, here)"],
     ["take a clear answer from the same day for a later one", "line.check.checkedOn <= on) return false;", "line.check.checkedOn < on) return false;"],
@@ -898,6 +903,7 @@ const BREAKS: Break[] = [
     ["overlook an answer from a colleague changed after the signature", "        (later.asked ?? []).every((asked) => same(asked, typeof asked.question === \"string\" ? file.escalations : file.escalations.map(sealWords))) &&\n", ""],
   ]),
   ...inFile("src/domain/remedy.ts", [
+    ["ask for a clear copy when a question is missing", "missingQuestions(line).length > 0 ? \"complete form\" : \"clear copy\"", "\"clear copy\""],
     ["say nothing on a line about the file before", "[...earlier, ...tries, ...rest]", "[...tries, ...rest]"],
     ["count a question about a name for the paper next to it as well", "return toExplain(line).filter((f) => !isExplained(file, line, f));", "return open;"],
     ["take a letter when they were asked for a paper", "(about ? about.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) : canExplain(line))", "(about?.some((problem) => EXPLAINABLE.some((kind) => hasKind(problem, kind))) || canExplain(line))"],
@@ -1678,7 +1684,7 @@ const STORIES = ["stories", "signatures"];
 const WALKS = ["walks"];
 const ROSTERS = ["roster", "rosters"];
 const RULES = ["application", "names", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
-const REMEDY = ["remedy", "problem-pages"];
+const REMEDY = ["remedy", "problem-pages", "missing-answers"];
 const DATABASE = ["actions", "commands", "monthly", "reviews"];
 const DECLINES = ["second-review"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];

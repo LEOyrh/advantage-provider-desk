@@ -408,6 +408,10 @@ describe("what the rules make of it", () => {
       expect(after(checked("2026-12-21", named("Reno.")), checked("2026-12-22", { found: false }))).toEqual([
         "The list had Alice Fenwick. Reno. The result from Dec 21, 2026 included this and the result from Dec 22, 2026 does not. A matching name does not confirm identity, so a person has to compare the Social Security number.",
       ]);
+      expect(after(checked("2026-12-21", named("Reno.")), checked("2026-12-22", named("Reno, excluded in 2020."))), "an entry that has changed is still on the list").toEqual([
+        "The list has Alice Fenwick. Reno, excluded in 2020. A matching name does not confirm identity, so a person has to compare the Social Security number.",
+        "The list had Alice Fenwick. Reno. This entry was in the result from Dec 21, 2026. The newest result has a different entry for the same name, and the two can be about different people. A matching name does not confirm identity, so a person has to compare the Social Security number for each entry.",
+      ]);
     });
     it("goes for an earlier file of their own as well, and for every other list", () => {
       const own = at("2026-12-20", { found: false }, { ...other, place: null });

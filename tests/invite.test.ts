@@ -99,6 +99,13 @@ describe("the desk of whoever recruits", () => {
     expect([bar("nora").includes('href="/invitations"'), bar("nora").includes('href="/log"')]).toEqual([false, true]);
   });
 
+  it("says that the date is the date of the demo, except on a desk with an account", () => {
+    const bar = (owned: boolean) => renderToStaticMarkup(Shell({ person: PEOPLE[0], people: PEOPLE, today: "Dec 31, 2026", owned, latest: [], unread: {} } as never));
+    expect(bar(false)).toMatch(/<span data-help="This demo has its own calendar[^"]*"[^>]*>Demo date: Dec 31, 2026<\/span>/);
+    expect(bar(true)).toContain(">Dec 31, 2026</span>");
+    expect(bar(true)).not.toContain("Demo date");
+  });
+
   it.each([["nora", "/queue"], ["ike", "/queue"], ["marsh", "/cases/marsh"]])("sends %s back to %s", async (id, to) => {
     browser.cookies.set("desk_person", id);
     await expect(Invitations()).rejects.toThrow(`went to ${to}`);

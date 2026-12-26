@@ -25,7 +25,7 @@ flowchart TD
 
 ## What it asks a doctor or nurse practitioner
 
-The application has eleven parts.
+The application has eleven short parts. The table groups them by subject.
 
 | Part | Why |
 |---|---|
@@ -38,7 +38,7 @@ The application has eleven parts.
 | Discipline, lost privileges, felonies, limits on the work | The CMS manual requires a statement about each (chapter 6, section 60.3) |
 | Illegal drugs | NCQA asks for it |
 
-Answering yes to a disclosure question does not end the application. The form asks for a sentence or two about what happened, and the file goes to the committee, which reads the explanation. This happens whether or not a board has responded, and a coordinator cannot resolve it by explaining it.
+Answering yes to a disclosure question does not end the application. The form asks for a sentence or two about what happened, and the answer raises an issue on the file, even if no board has reported anything. A coordinator cannot resolve this issue, so the file goes to the committee, which reads what you wrote.
 
 This is shorter than Oklahoma's uniform application, which has 14 sections. A plan would decide which form it accepts, and [that question is open](../version-2/design.md#questions-for-the-plan).
 
@@ -58,7 +58,7 @@ The application has seven parts. A hospital, a home health agency, a skilled nur
 
 The last two are what Medicare asks on [its own form, the CMS-855A](https://www.cms.gov/Medicare/CMS-Forms/CMS-Forms/downloads/cms855a.pdf). That form also asks for the tax number, the board members and the managers. This one does not, and a plan would add them. The documents use the [state's own names](https://oklahoma.gov/health/services/licensing-inspections/medical-facilities-service.html) for the licenses. In Oklahoma, for example, a home health agency is licensed as a home care agency.
 
-To try the letters, fill in the sample hospital, change who operates it to a tribe or tribal organization, sign, and send good copies of everything. The file then has a letter for each license and one for the policy, and each raises an issue that a coordinator has to resolve.
+You can try this with the sample hospital. Change who operates it to a tribe or tribal organization, sign, and send good copies of everything. The file then has letters instead of the state licenses and the insurance policy, and each letter raises an issue that a coordinator has to resolve.
 
 Every owner is an item on the file and is looked up on the federal exclusion list. The committee decides on every facility.
 
@@ -93,7 +93,7 @@ An NPI number has a check digit. A number that passes the check can belong to a 
 
 A number that fails the check cannot belong to anyone, so it gets simulated results, like the sample files.
 
-If the registry does not respond, the applicant can continue, and the file records that there was no response. The file also shows the day of the check. One application can check the registry 20 times, and the plan's staff can check it 60 times after that. Beyond that limit the registry is not checked, and the file does not say that it was.
+If the registry does not respond, you can continue, and the file records that there was no response. The file also shows the day of the check. You can check the registry 20 times while you fill in the form. After you sign it, the plan's staff can check it 60 times. Once this limit is reached, the registry is no longer checked, and an item that still needs the check stays open.
 
 ## Signing
 
@@ -103,7 +103,7 @@ The app stores:
 
 - the form and the statement, word for word, and every answer
 - the name you typed, with a title if you added one and nothing else, the account, and the time from the server
-- a value derived from the internet address, which is different the next day
+- a code made from your internet address, instead of the address itself. The code for the same address changes every day
 - a SHA-256 fingerprint of all of it
 
 The database does not allow that row to be changed. The receipt calculates the fingerprint again each time you open it, and shows if anything is different. You can download a copy. In Oklahoma, a record that someone cannot store or print cannot be enforced against them (12A O.S. 15-108).
@@ -116,7 +116,7 @@ The application becomes a file in a workspace that belongs to your account. The 
 
 Only your account can open that workspace. It keeps real dates, it is not deleted automatically like a demo copy, and it cannot be reset. It is deleted when the account is deleted. A real plan would have to keep it for ten years.
 
-Your answers are not sent to an AI model. Each one is stored next to the line of the form that shows it, and passes [the same check](ai.md#how-a-reading-is-checked) as a reading by AI.
+The form with your answers is not sent to an AI model. Some of your answers are, because they are printed on the [sample documents](#documents) that you send. For a person, these are the name, the profession and the specialty. For an organization, they are its name, its type and sometimes who operates it. Some letters from tribal and federal programs also show the name of a place, and some document numbers contain digits from the NPI. The year on a training document is calculated from the year of birth, but the date of birth itself is not on any document. The app stores each answer together with the line on the signed form where it appears. It then [checks that this line shows the answer](ai.md#how-a-reading-is-checked), as it does with the quotes from the AI.
 
 ## Documents
 
@@ -135,7 +135,7 @@ Your file shows what is missing, and you can send it before anyone asks. The sit
 | It is from another employer | The letter that replaces insurance at a tribal program | By the rules, because the names have to match |
 | It is about another facility or organization | The letters that replace a facility's license or policy | By the rules, because the names have to match |
 
-**An AI model reads each document when it is received**, live, and [the same checks](ai.md#how-a-reading-is-checked) apply as for every other reading. The documents carry the name and the places from your application, so that part of what you typed is sent to the model. If the model does not respond, the document is kept, and a person at the plan reads it. Each document counts toward [the limits](../version-2/costs.md#spending-limits-for-the-public-demo).
+**An AI model reads each document when it is received**, live, and [the same checks](ai.md#how-a-reading-is-checked) apply as for every other reading. The documents contain [some of the answers from your application](#what-happens-to-an-answer), such as your name and specialty, so those are sent to the model. If the model does not respond, the document is kept, and a person at the plan reads it. Each document counts toward [the limits](../version-2/costs.md#spending-limits-for-the-public-demo).
 
 If the NPI number can belong to a real person, there are no documents, and that file stays open.
 
@@ -148,30 +148,32 @@ After a decline, or after your place in the network has ended, the file has a fo
 | Everything you have signed since the last approval, printed under the new answers | The old answers to the questions. The new ones count |
 | The documents and letters that counted on the day of the decision, and what was read from them | What anyone at the plan reviewed or resolved on the old file, and their requests and questions |
 | Any problem that a source reported, on every file since the last approval | All other results from sources. Every source is checked again |
-| What you wrote about what has changed, until a file is approved | |
+| Your explanations of what has changed, from every form since the last approval | |
 
 **A signature applies to one date.** For this reason the form is signed again even when nothing has changed. The old application stays as it was signed.
 
-**Earlier problems are shown on the new file.** Suppose the application was declined because a board had suspended the license. On the new file that board has not been checked yet, and it may be unavailable for a week. The new file therefore starts with the problems from the old one: a license or an NPI number not in effect, an action of a board, or a name on a list that no one has compared. Each is shown with its date, and none of them counts as a current result. The page shows that there was a problem before. Once the source has responded again, a person has to consider both results. The same applies to problems from two or three files back. Only an approval from the plan clears these earlier problems. A lapsed accreditation is not included, because the new certificate or a survey resolves it.
+**Earlier problems are shown on the new file.** Suppose the application was declined because a board had suspended the license. On the new file that board has not been checked yet, and it may be unavailable for a week. The new file therefore starts with the problems from the old one: a license or an NPI number not in effect, an action of a board, or a possible match on a federal list that no one has confirmed or ruled out. Each is shown with its date, and none of them counts as a current result. Once the source has responded again, a person has to consider both results. Only an approval from the plan clears these earlier problems, so they can also come from two or three files back. A lapsed accreditation is not included, because the new certificate or a survey resolves it.
 
 **Data Bank reports are not carried over.** Federal law ties each one to [the review it was requested for](../architecture/security.md#sensitive-data). The Data Bank is checked again instead.
 
 **An answer that changes from yes to no** goes to the committee. If you named a conviction last time and say there is none this time, the committee reads both answers. A single member of staff cannot approve it alone.
 
-**Owners who have sold their share.** An organization states its owners and their shares again. Enter 0 for someone who has sold, and add anyone new. The app continues to look for the old owner on the exclusion list until a coordinator records which proof of the sale they saw. That proof is valid for one sale by one person. If the owner buys a share back and sells it again, someone has to see proof again. The same applies when the form is only signed once more, because the new form states the owners again. When the committee approves the file, the profile is updated with the new owners. An owner who has only said that they sold stays in the profile with a share of 0, and is still looked up.
+**Owners who have sold their share.** When you apply for an organization again, you list its owners and their shares again. Enter 0 for someone who has sold, and add anyone new. The app continues to look for the old owner on the exclusion list until a coordinator records which proof of the sale they saw. Each of these records applies to one sale and one signed form. The coordinator therefore has to see proof again if the owner buys a share back and sells it, or if you sign a new form for the same file. When the committee approves the file, the profile is updated with the new owners. If nobody has seen proof of a sale by then, the former owner stays in the profile with a share of 0.
 
 **Applying again is not an appeal.** The right to appeal remains, with its own deadlines.
 
-Each application can be followed by one new application, always based on the newest one, because an older form does not include later changes. The app does not open a new application while you are in the network, or while another file about you is open. In this demo a provider can apply at most five times. There is no waiting time here. Some plans have one, and this plan would have to state its own. Someone who was on the exclusion list can apply on any day, but cannot be approved until they have been removed from the list. If they are approved, they are paid [from that day on](../architecture/feed.md#effects-of-each-event), and not for the days in between.
+You can only apply again from your latest application, because an older one does not include later changes. You also cannot apply while you are in the network, or while another file about you is open. In this demo, you can apply at most five times and do not have to wait in between. Some plans require a waiting time, and this plan would have to set its own.
 
-## After that
+Someone who was on the exclusion list can apply on any day, but cannot be approved until they have been removed from the list. If they are approved, they are paid [from the day of the approval](../architecture/feed.md#effects-of-each-event), and not for the days before it.
+
+## Emails and notices
 
 You get an [email](../architecture/notifications.md#email-content) when the plan needs something and when there is a decision. The email does not say what it is about, but your new notices are at the top of the page the next time you sign in.
 
 ## Not built yet
 
 - Sending documents of your own. See [what that requires](../version-2/design.md#reading-real-documents).
-- Changing an answer after signing, while the file is open. If the signature expires in that time, it still delays the file.
+- Changing an answer or signing again after you have signed an application. Only a form for recredentialing can be signed again. If the signature on any other application expires before the decision, the file cannot be approved.
 - Changing a name, a place or who operates an organization on the form when you apply again. You write down the change, and someone at the plan has to read it. Only the owners are updated automatically.
 - Education and hospital privileges, which the form does not ask about.
 - The tax number, the board and the managers of an organization, and dialysis centers as a separate type.

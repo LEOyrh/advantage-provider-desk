@@ -33,8 +33,8 @@ The diagram covers evidence only, so accounts, applications and notices are list
 | Evaluate | Applies the policy to the evidence on a given date, and returns the status of the file, its items and its issues | [evaluate.ts](../../src/domain/evaluate.ts) |
 | Policy | What the plan requires. Each rule cites a law, Medicare guidance or an NCQA standard, or is marked as the plan's own choice | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Confirms that the value is in the document | [ground.ts](../../src/domain/ground.ts) |
-| Sources | One function that checks every outside source | [sources](../../src/sources/index.ts), [NPI registry](../../src/sources/registry.ts) |
-| Directory and claims | Work out what both systems need to know from the decisions, the rosters and the result of `evaluate`, and send it. An update is shown as not received until the claims system returns a receipt | [rules](../../src/domain/feed.ts), [sending](../../src/server/feed.ts), [explained](feed.md) |
+| Sources | One function that looks up a provider in any outside source | [sources](../../src/sources/index.ts), [NPI registry](../../src/sources/registry.ts) |
+| Directory and claims | Use the decisions, the rosters (who works where) and the status of each file to work out what the directory and the claims system need to know, and send it to them. An update is shown as not received until the claims system returns a receipt | [rules](../../src/domain/feed.ts), [sending](../../src/server/feed.ts), [explained](feed.md) |
 | Database | Stores evidence, and enforces most of the rules about who may sign and what may change | [001_init.sql](../../db/migrations/001_init.sql) |
 
 ## Four design rules
@@ -52,10 +52,10 @@ The diagram covers evidence only, so accounts, applications and notices are list
 | Piece | Today | Could become | What changes |
 |---|---|---|---|
 | User identity | [Accounts](accounts.md) for applicants, and a menu for staff in the demo | The plan's sign-in for staff | [session.ts](../../src/server/session.ts) |
-| Reading | Recorded for the sample files. Live for [scans](reading.md#scans-and-handwriting) and for sample documents in a file that you open yourself | Live reading for every document, with other models if needed | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
+| Reading | Recorded for the sample files. Live for [scans](reading.md#scans-and-handwriting) and for the sample documents you send when you apply yourself | Live reading for every document, with other models if needed | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
 | A source | Simulated results, apart from the NPI registry | An API, a monthly file, a vendor or a person | One adapter behind [ask](../../src/sources/index.ts) |
 | Claims system | A simulated system with its own tables | The plan's claims system | [claims.ts](../../src/payer/claims.ts) |
-| Database | Neon | Any hosted Postgres with the pgvector extension, which finds the staff notes for similar pages | A connection string |
+| Database | Neon | Any hosted Postgres with the pgvector extension. The app needs it to find the notes that staff wrote for the AI about similar pages | A connection string |
 
 We store the same kind of record whether a result comes from a vendor, an API or a phone call. It has the source, the result, the date and the method, so the plan could switch between them without changing the rules or the screens.
 

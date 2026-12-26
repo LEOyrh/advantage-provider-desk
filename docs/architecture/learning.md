@@ -35,7 +35,7 @@ A note is sent with a page if it meets all of these conditions:
 
 | Condition | Rule |
 |---|---|
-| It is about a field this page is read for | The same field |
+| It is about a value that the AI has to find on the new page | The same field |
 | The page is similar to the one the note was written for | At least 0.6 on a scale to 1 |
 | The note is approved | Approved by a second person, and not stopped |
 | The note belongs to the same plan | The same workspace. A plan never sees the notes of another plan |
@@ -52,7 +52,7 @@ A note describes where to look or how to read something. It must not contain the
 
 The first AI read two pages ten times each, on December 22, 2026. `npm run lessons` repeats the test.
 
-| The state was right | Without a note | With the note | With a false note |
+| How often the AI got the state right | Without a note | With the note | With a false note |
 |---|---|---|---|
 | Medical license from 1945 | 0 of 10 | 9 of 10 | 9 of 10 |
 | The same, as a bad copy | 7 of 10 | 10 of 10 | 6 of 10 |
@@ -67,11 +67,11 @@ The first AI read two pages ten times each, on December 22, 2026. `npm run lesso
 
 **Notes are visible.** The page shows which notes the AI received. The log records who wrote, approved and stopped each one. A note cannot be edited, but it can be stopped and replaced with a new one.
 
-**The model is not trained.** Because the model does not change, stopping a note removes its effect at once. Every correction is also stored with the AI's own answer. Once there are thousands, they could be used to train an open model that runs in the plan's own systems. That model would first have to perform better on the same corrections.
+**The model is not trained.** Because the model does not change, stopping a note removes its effect at once. Every correction is also stored with the AI's own answer. Once there are thousands, they could be used to train an open model that runs in the plan's own systems. Before using that model, we would test it and the current one on corrections that were not used for the training, and the new one would have to do better.
 
 ## Using this with real documents
 
-The numbers for a page need the same protection as the page itself. [Researchers recovered short texts](https://arxiv.org/abs/2310.06816) from such numbers, 92% of them word for word. Any company that computes them therefore needs the same health data agreement, and they are deleted with the workspace. The open model could also run in the plan's own systems.
+The numbers for a page need the same protection as the page itself. [Researchers recovered short texts](https://arxiv.org/abs/2310.06816) from such numbers, 92% of them word for word. A company that computes them therefore needs [a health data agreement](../version-2/costs.md#who-signs-a-health-data-agreement), just like one that receives the page. The numbers are deleted with the workspace. The model that computes them is an open one, so the plan could also run it in its own systems.
 
 The pages of this demo never change, so their numbers were computed once and ship with the code. The numbers for an uploaded page would be computed at upload, for [far less than a cent](../version-2/costs.md#a-second-ai-that-checks-the-first).
 

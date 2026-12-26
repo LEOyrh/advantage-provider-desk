@@ -24,7 +24,7 @@ flowchart TD
 Type a last name or an NPI number. You can add a first name and a city to narrow the search. The results come from the real [NPI registry](applying.md#npi-registry-lookup), for people with a practice in Oklahoma.
 
 - **Doctors and nurse practitioners are listed first**, because the application is for them. Other professions are shown without a button, because an invitation would lead them to a form that does not fit. The app decides by the registry's code for each profession, since many people leave out the letters after their name.
-- **The search also finds former names**, which the registry keeps. The page says that it was a former name, and lists people who have the name today above it.
+- **The search also finds former names**, which the registry keeps. These results are marked as former names, and people who use the name now are listed first.
 - **People the plan already knows are marked**, either as invited before or as having a file here.
 
 ## Inviting them
@@ -33,7 +33,7 @@ The app creates a link and a message with it. You copy the message into your own
 
 The link is shown once. The database keeps only a hash of it, so a working link cannot be taken from the database. The code in the link comes after a `#`, a part that browsers do not send to the server, so it is not in the host's request log either.
 
-If a link gets lost, create a new one, and the old one stops working. This also helps when a link reached the wrong person and they started with it. Whoever starts with the new link has the invitation from then on, and the list shows their progress.
+If a link gets lost, create a new one, and the old one stops working. You can do the same if the link reached the wrong person and they already started with it. The invitation then belongs to the person who starts with the new link, and the list shows that person's progress.
 
 Someone can also open an invitation while only [looking around](../architecture/accounts.md#looking-around). The list shows their progress in the same way. When their account is deleted a day later, the list shows them as not started again, and the link can be used again.
 
@@ -59,13 +59,13 @@ When a hospital or medical group [sends its roster](organizations.md), some of t
 
 ## What you do not see
 
-**Answers.** The list says which part comes next: number, details, place, work history, questions, signature. For the yes-or-no questions it does not say which one is next, because if someone stops at the question about felonies, that alone reveals something about them. The database has no column where an answer could be stored, and rejects the name of a question.
+**Answers.** The list says which part comes next: number, details, place, work history, questions, signature. For the yes-or-no questions it does not say which one is next, because if someone stops at the question about felonies, that alone reveals something about them. The record of a provider's progress has no column for an answer, and the database refuses to store which question they are at.
 
-Two smaller details would also reveal answers. A yes needs a few more words than a no, so someone who goes back and answers yes has a question open again. The list does not move back a step in that case. The list also shows days and not times, because with the times you could count the answers as they are saved.
+Two smaller details would also reveal answers. If someone goes back and changes a no to a yes, they have to add an explanation, so that question is unfinished again. The list does not show this as a step back, because you could guess the yes from it. The list also shows only the day of the last progress. With exact times, you could count the answers as they are saved and work out which question the provider is at.
 
 **Files.** Recruiters have an interest in seeing their providers approved. This role therefore cannot open a file, review anything or decide anything. Each command enforces this on the server.
 
-**Declines.** When an application is decided, the list says so and adds that credentialing gives the provider the result. The text is the same for an approval and a decline. If the list showed "in the network" after an approval, any other text would reveal a decline. By law a decline is sent by the plan in writing, with its reasons.
+**Declines.** When an application is decided, the list says so and adds that credentialing gives the provider the result. The text is the same for an approval and a decline. If the list showed approved providers as "in the network", you could tell that the others were declined. By law a decline is sent by the plan in writing, with its reasons.
 
 The invitation explains the same limits to the provider before they start.
 

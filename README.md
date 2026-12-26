@@ -25,7 +25,7 @@ When you open the demo you get your own copy of the data, so you can change anyt
 3. **Ike Sandoval, coordinator.** Open Redbud Trail Home Health and look at its second owner. Confirm that he is the person on the exclusion list, and see how the file changes.
 4. **Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason. Then decline it for one that fits, and name Dr. Ingrid Lund as the second reviewer. Switch to **Dr. Lund** to confirm the decline or send it back.
 5. **Ruth Adair, compliance.** Run monthly monitoring. A doctor who was approved last year has been suspended since then.
-6. **Nora Pell.** Open **Read a scan** and drag a sample page into the reading area. Two AI models and a text reader process it, and you resolve the values they could not confirm.
+6. **Nora Pell.** Open **Read a scan** and drag a sample page into the reading area. Two AI models and text recognition software read it, and you decide the values that could not be confirmed.
 7. **Yourself.** Go back to the home page and choose to apply. Answer the questions, or use the button that fills them in for a fictional doctor. Sign, then open the file as the plan.
 
 ## What is real and what is not
@@ -43,7 +43,7 @@ This is a prototype. Applicants can create an account and sign an application. S
 | [Credentialing workflow](docs/product/workflow.md) | The process for individuals and for facilities, and how problems are handled |
 | [Applying](docs/product/applying.md) | The application, one question at a time, and what signing it means |
 | [Use of AI](docs/product/ai.md) | Where AI helps, what a source must confirm, and what a person decides |
-| [Reading documents](docs/architecture/reading.md) | How two AI models, a text reader and a person read a page, and how accurate each was |
+| [Reading documents](docs/architecture/reading.md) | How two AI models, text recognition and a person read a page, and the results of our tests |
 | [System overview](docs/architecture/overview.md) | The parts of the system, with diagrams. The pages on the data model, security and failures follow it |
 | [Decisions](docs/decisions.md) | What was chosen and what it costs, the assumptions, and what was left out |
 | [Build or buy](docs/product/build-or-buy.md) | What to get from a vendor and what to build |

@@ -414,9 +414,17 @@
 [data-help]:not(a, button, summary) {
   cursor: help;
 }
-th[data-help] {
+th[data-help],
+header span[data-help] {
   text-decoration: underline dotted #8592a1;
   text-underline-offset: 0.25em;
+}
+/* Explanations are above the grey layer of the tour and its words, and the pointer can rest on them. */
+.help {
+  z-index: 1000000001;
+}
+.driver-active .help {
+  pointer-events: auto;
 }
 /* A county on the map that opens its providers. */
 .county:hover path,

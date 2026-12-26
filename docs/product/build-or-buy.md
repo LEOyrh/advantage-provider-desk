@@ -4,15 +4,15 @@
 
 ## Why buy verification
 
-Checking a license with a state board is the same job for every plan in the country. Credentials verification organizations (CVOs) specialize in it, and NCQA certifies them. According to [NCQA's 2025 guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), a plan that uses a certified one can skip several reviews it would otherwise have to do on that vendor.
+Checking a license with a state board is the same job for every plan in the country. Credentials verification organizations (CVOs) specialize in it, and NCQA certifies them. According to [NCQA's 2025 guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), a plan has to do several reviews of an organization that it hires for this work, and can skip some of them if the organization is certified.
 
 Building it requires a contract, a login and a parser for each source, and someone on call when one of them changes. The table shows what this involves for the sources in this prototype:
 
 | Source | How software can reach it |
 |---|---|
 | NPI registry | Free public API |
-| OIG exclusion list | Free monthly file, plus an online Social Security number check that a person does |
-| SAM.gov | Free API with a key and a daily limit. The prototype does not check it yet |
+| Federal exclusion list, from the Office of Inspector General | Free monthly file, plus an online Social Security number check that a person does |
+| SAM.gov, the federal list of barred contractors | Free API with a key and a daily limit. The prototype does not check it yet |
 | National Practitioner Data Bank | Paid query, for registered organizations only |
 | Oklahoma medical board | Paid subscription |
 | Oklahoma osteopathic board | This is a separate board, so it needs a separate arrangement |
@@ -31,7 +31,7 @@ The steps after the facts are received are particular to each plan:
 
 This prototype builds that part.
 
-The claims system and the plan's website are bought, or already belong to someone else, but the connection to them has to be built. It [sends them each decision](../architecture/feed.md) and detects when an update was not received. This part is small and easy to overlook.
+A plan buys its claims system and its website or already has them, but the connection to them has to be built. That connection [sends them each decision](../architecture/feed.md) and detects when an update was not received.
 
 ## Keeping the choice open
 

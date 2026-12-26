@@ -51,7 +51,13 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
           Advantage Provider Desk
         </Link>
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="hidden text-soft sm:inline">{today}</span>
+          {owned ? (
+            <span className="hidden text-soft sm:inline">{today}</span>
+          ) : (
+            <span data-help={BUTTON_HELP.today} className="hidden text-soft sm:inline">
+              Demo date: {today}
+            </span>
+          )}
           {!owned && <StartGuide person={person} className="btn btn-quiet px-3 py-1.5 font-normal" />}
           {/* A new key closes it: after a notice is opened, on another page, or for another person. One of the two is open at a time. */}
           <details key={`${person.id} ${path} ${unread[person.id] ?? 0}`} name="bar">

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, addMonths, daysBetween, isDate, longDate, monthName } from "./dates";
 import { stateName } from "./describe";
-import { isList, label, money, readOwner, usable } from "./fields";
+import { isList, isNotAsked, label, money, readOwner, usable } from "./fields";
+import { questionFor } from "./form";
 import { findGaps } from "./gaps";
 import { fingerprintOf } from "./hash";
 import { person, plain } from "./names";
@@ -775,15 +776,29 @@ export const unread = (line: Pick<Line, "requirement" | "readings">, doc: CaseDo
     return found.length === 0 || !found.every(usable);
   });
 
+/** The questions that are not in this document. Nobody can read an answer to them, so the applicant has to send a complete form. */
+export const notAsked = (line: Pick<Line, "requirement" | "readings">, doc: CaseDocument) => unread(line, doc).filter((field) => isNotAsked(field, doc.body));
+
+/** What a person can enter after looking at the document. A list has to be sent again. */
+export const readable = (line: Pick<Line, "requirement" | "readings">, doc: CaseDocument) => unread(line, doc).filter((field) => !isList(field) && !isNotAsked(field, doc.body));
+
 /** The line cannot go on until every value is read, so the first problem is enough here. The screen lists them all. */
 function checkReadings(requirement: Requirement, documents: CaseDocument[], readings: Reading[], add: Add) {
   for (const doc of documents) {
     const [field] = unread({ requirement, readings }, doc);
     if (!field) continue;
     const bad = readings.find((r) => r.documentId === doc.id && r.field === field && !usable(r));
-    if (!bad) add("unreadable", `${requirement.title}: could not be read`, `The ${label(field)} was not found in "${doc.title}". A person needs to read it.`);
-    else if (!bad.grounded) add("unreadable", `${requirement.title}: AI reading not confirmed`, `The text the AI quoted from "${doc.title}" does not contain the ${label(field)}. A person needs to read it.`);
-    else add("unreadable", `${requirement.title}: value is not valid`, `The ${label(field)} was read as "${bad.value}" from the text "${bad.quote}", which is not a valid value. A person needs to read it.`);
+    const [title, detail] =
+      !bad ? ["could not be read", `The ${label(field)} was not found in "${doc.title}". A person needs to read it.`]
+      : !bad.grounded ? ["AI reading not confirmed", `The text the AI quoted from "${doc.title}" does not contain the ${label(field)}. A person needs to read it.`]
+      : ["value is not valid", `The ${label(field)} was read as "${bad.value}" from the text "${bad.quote}", which is not a valid value. A person needs to read it.`];
+    const questions = isNotAsked(field, doc.body) ? notAsked({ requirement, readings }, doc).map((one) => `"${questionFor(one)}"`) : [];
+    const [nowTitle, nowDetail] =
+      questions.length > 1 ? [`${questions.length} questions are missing`, `The form they sent does not contain ${questions.length} of our questions, so there are no answers to read. Ask the applicant for a complete form. The missing questions are: ${questions.join(" and ")}`]
+      : questions.length === 1 ? ["a question is missing", `The form they sent does not contain one of our questions, so there is no answer to read. Ask the applicant for a complete form. The missing question is: ${questions[0]}`]
+      : !bad ? [`${label(field)} not found`, `No ${label(field)} has been read from "${doc.title}". Look for it in the document. If it is missing or you cannot read it, ask the applicant for a clear copy.`]
+      : [title, detail];
+    add("unreadable", { now: `${requirement.title}: ${nowTitle}`, was: `${requirement.title}: ${title}` }, { now: nowDetail, was: detail });
     return;
   }
 }
@@ -965,8 +980,9 @@ function checkAnswer({ file, requirement, needed, maxAgeDays, check, before, hea
   // What only a person can answer comes first. It is open whatever is missing in the newest answer.
   if (requirement.shape === "list") {
     for (const { what: match, lastOn, place } of names) {
-      const heardAt = place ? ` This came up on ${longDate(lastOn!)} during a check for ${place}.` : gone(lastOn);
-      const now = `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${heardAt} A matching name does not confirm identity, so a person has to compare the Social Security number.`;
+      const isReplaced = !place && lastOn !== null && names.some((one) => one.lastOn === null && person(one.what.name) === person(match.name));
+      const heardAt = isReplaced ? ` This entry was in the result from ${longDate(lastOn!)}. The newest result has a different entry for the same name, and the two can be about different people.` : place ? ` This came up on ${longDate(lastOn!)} during a check for ${place}.` : gone(lastOn);
+      const now = `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${heardAt} A matching name does not confirm identity, so a person has to compare the Social Security number${isReplaced ? " for each entry" : ""}.`;
       const was = `The list has ${match.name}. ${match.text} A name is not proof. Someone has to compare the Social Security number.`;
       add("possible_match", `Possible match on the ${source}`, { now: now.replace(/\s+/g, " "), was: was.replace(/\s+/g, " ") }, match);
     }

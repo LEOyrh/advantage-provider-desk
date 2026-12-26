@@ -11,7 +11,7 @@ export const when = (at: string) =>
 export function History({ events, people, files }: { events: (Omit<AuditEvent, "seq" | "action" | "detail"> & { seq: number | string })[]; people: Person[]; files?: Map<string, string> }) {
   const name = (id: string) => {
     const person = people.find((p) => p.id === id);
-    return id === "system" ? "The system" : person ? nameInLog(person) : id;
+    return id === "system" ? "System" : person ? nameInLog(person) : id;
   };
   return (
     <ol className="mt-3 max-w-5xl border-t border-line">

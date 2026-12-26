@@ -256,6 +256,12 @@ describe("the network page", () => {
     expect(listed(both)).toEqual(["demir"]);
   });
 
+  it("has a way back to the whole map as soon as a county or a specialty is chosen", async () => {
+    const button = /<a [^>]*href="\/network"[^>]*>Reset the map<\/a>/;
+    expect(await show({})).not.toContain("Reset the map");
+    const chosen: Record<string, string>[] = [{ county: "Tulsa" }, { specialty: "Nephrology" }, { specialty: "Nephrology", county: "Pontotoc" }];
+    for (const query of chosen) expect(await show(query)).toMatch(button);
+  });
   it("takes no notice of a county or a specialty that does not exist", async () => {
     const whole = status(await show());
     for (const query of [{ county: "Atlantis" }, { specialty: "<script>" }, { county: ["Tulsa", "Creek"] }, { county: "__proto__" }]) expect(status(await show(query as unknown as Record<string, string>))).toBe(whole);

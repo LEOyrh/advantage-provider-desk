@@ -2,6 +2,35 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.2
+
+December 26, 2026.
+
+**Fixed**
+
+- While the tour was open, nothing happened when you rested the pointer on a word with a dotted underline. The explanations now appear during the tour as well, including on the greyed-out part of the page. Escape closes the explanation first, and pressing it again closes the tour.
+- When a question was missing from a form, the app only said that the form could not be read and asked a person to read it. It now shows the missing question and says to ask the applicant for a complete form.
+- When a person was still on an exclusion list but their entry had changed since the last check, the app said that they were not in the new result. It now says that the new result has a different entry for the same name.
+
+**Changed**
+
+- The two new messages change the wording of an issue, and that wording is part of the evidence a committee chair signs. If a file has one of these issues and its decline is waiting for the second reviewer when this version goes live, the app cancels the decline and the chair has to sign it again.
+- The date at the top of the page now says that it is the date of the demo, which has its own calendar. Rest the pointer on it for an explanation.
+- On the Network page, a "Reset the map" button on the map shows all counties and specialties again. Before, this was a link in the text next to the map.
+- Entries that the app adds to the log by itself now say "System" instead of "The system".
+- We rewrote more than 180 sentences in the docs that were hard to understand for people who read them for the first time.
+- Three stops of the tour are clearer too. The one about the work queue now also says that the Oklahoma law behind the deadlines may not apply to Medicare Advantage. The other two are about difficult documents and about issues.
+- The summary of the running costs now explains why the AI costs about half as much after the first year.
+- The page about reading documents said that the two AI models were tested with 26 values. It was 25, and the page now says so.
+- The page about the workflow now says that a facility always needs the committee, even when monitoring only opened its file because a source did not respond.
+
+**How it was checked**
+
+- Three AI agents read the main pages of the docs like first-time visitors and listed 167 sentences they could not understand. After we rewrote them, each agent read pages it had not seen before and found others that were still unclear. We repeated this several times and corrected what they found.
+- Another agent compared almost all of the new sentences with the code, in three rounds. It found twelve that were wrong, and we corrected them.
+- New tests cover the message about a missing question and the one about a changed entry. We also broke the code on purpose to make sure that the tests notice.
+- The browser test of the tour now rests the pointer on an explanation at every stop that has one, on a computer screen and on a phone screen. We also ran it with the old code to make sure that it finds the problem.
+
 ## 0.20.1
 
 December 25, 2026.

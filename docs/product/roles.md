@@ -1,6 +1,6 @@
 # Roles and permissions
 
-There are six roles. Each role sees different information and [receives different notifications](../architecture/notifications.md#who-is-notified). The server enforces the limits of each role on every request, regardless of what the screen shows.
+There are six roles. Each role sees different information and [receives different notifications](../architecture/notifications.md#who-is-notified). Hiding a button on the screen would not be enough, so the server checks the role again for every request. In the table, an empty cell means no.
 
 | | Coordinator | Medical director | Committee chair | Compliance | Recruiting | Applicant |
 |---|---|---|---|---|---|---|
@@ -12,16 +12,16 @@ There are six roles. Each role sees different information and [receives differen
 | Ask a colleague, or withdraw the question | Yes | | | | | |
 | Answer a question a colleague asked them | Yes | Yes | | Yes | | |
 | Correct a reading | Yes | | | | | |
-| Have a scan read, resolve open values, and file it | Yes | | | | | |
-| Write a note for the AI, or approve someone else's | Yes | | | | | |
+| Have the AI read a scan, confirm or correct its values, and add the page to a file | Yes | | | | | |
+| Write a [note that helps the AI](../architecture/learning.md) with similar pages, or approve a colleague's note | Yes | | | | | |
 | Review an item, resolve an issue | Yes | | | | | |
 | Ask the applicant for something | Yes | | | | | |
 | Have the AI read a document that has not been read | Yes | | | | | Their own |
 | Send a missing document, or write a letter when asked | | | | | | Yes |
 | Apply again after a decision | | | | | | Yes |
 | Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No | No |
-| Approve a clean file | | Yes | Yes | | | |
-| Approve anything else | | | Yes, with a vote | | | |
+| Approve a file that does not need the committee | | Yes | Yes | | | |
+| Approve a file that needs the committee | | | Yes, with a vote | | | |
 | Sign a decline | | | Yes, with a vote | | | |
 | Confirm a decline, or send it back | | If the chair named them | If another chair named them | | | |
 | Withdraw a decline that is not confirmed yet | | | The one who signed it | | | |
@@ -37,8 +37,8 @@ There are six roles. Each role sees different information and [receives differen
 - **A decline needs two people.** It is final when the second reviewer has [confirmed it](workflow.md#when-the-committee-declines). Nobody else can do that for them.
 - **A provider cannot be approved** if they are confirmed to be on an exclusion list, or if their license is not in effect.
 - **A person cannot confirm their own manual check.** A second person has to repeat it.
-- **Evidence cannot be edited or deleted.** A correction is a new row with the name of the person who made it.
-- **A decided file is closed.**
+- **Evidence cannot be edited or deleted.** A correction is saved next to the original, with the name of the person who made it.
+- **A decided file is closed.** Nothing in it can be changed, and a later review gets a new file.
 
 The app explains each of these rules in plain words. The database also enforces most of them independently. See [which rule is enforced where](../architecture/security.md#where-each-rule-is-enforced).
 
@@ -54,10 +54,10 @@ Recruiters have an interest in seeing their providers approved, so they do not t
 
 The demo opens on **Overview**, which shows where every provider stands, what is left to do and which person does it. A short tour starts there. It goes through 16 stops as seven people in different roles, points at one part of a page at a time, and does not change any data. You can skip it, close it and continue later, or start it again with **Take the tour** at the top. It works on the sample files only.
 
-Explanations also appear when you rest the pointer on a menu item, a column heading, a mark or a trade term such as NPI. On a phone you can tap the word. The [glossary](../reference/glossary.md) lists all of these terms.
+When you rest the pointer on a menu item, a column heading, a status symbol or a trade term such as NPI, an explanation appears. This also works while the tour is open. On a phone, tap the heading, symbol or term. Menu items and other links or buttons show no explanation on a phone, because tapping them opens or changes something. The [glossary](../reference/glossary.md) lists all the trade terms.
 
 [driver.js](https://driverjs.com) greys out the page and places the text box. Two other well-known libraries for tours, Shepherd and Intro.js, use the AGPL license, which does not fit the [license of this work](../reference/license.md).
 
 ## In the demo
 
-The sample files need no sign-in. The menu at the top right lets you act as any of ten people, which is a quicker way to show the roles than signing in with ten passwords. With [an account](../architecture/accounts.md) you can [apply](applying.md), and then act as the plan's staff on your own file. Every permission above already gets the current person from [one source file](../../src/server/session.ts), so the rules will not change when sign-in replaces the menu.
+The sample files need no sign-in. The menu at the top right lets you act as any of ten people, which is a quicker way to show the roles than signing in with ten passwords. With [an account](../architecture/accounts.md) you can [apply](applying.md), and then act as the plan's staff on your own file. In the real product, staff will sign in instead of using the menu. This changes [one part of the code](../../src/server/session.ts), and the rules above stay the same.

@@ -6,26 +6,28 @@ Everyone has a **Notices** button at the top of the page, which shows a number w
 
 ## Who is notified
 
+The staff in this prototype are fictional and have no inbox. For them, the last column shows what they would receive once they have accounts. Until then, the Notices page shows the email as it would look. Applicants who signed up with an email address really get these emails.
+
 | Event | Who is notified | By email too |
 |---|---|---|
 | An application is signed | The applicant, and the coordinator who gets the file | Yes |
 | The plan asks for something | The applicant, with the list and the date | Yes |
-| The applicant sends it, or signs a review once more | The coordinator responsible for the file | |
-| A file is ready to be signed | Whoever can sign it: the committee chair, or the medical directors if the file is clean | |
+| The applicant sends what the plan asked for, or signs the recredentialing form again | The coordinator responsible for the file | |
+| A file is ready to be signed | Whoever can sign it: the committee chair, or the medical directors if the file does not need the committee | |
 | The chair signs a decline | The second reviewer | |
-| The second reviewer sends it back | The chair | |
-| The chair withdraws it | The second reviewer | |
+| The second reviewer sends the decline back | The chair | |
+| The chair withdraws the decline | The second reviewer | |
 | The evidence changes before the second review | The chair and the second reviewer | |
 | A decision is final | The applicant, and the coordinator responsible. After a decline, the chair too | Yes |
 | A deadline is five days away | Whoever has the next step: applicant, coordinator, or the people who can sign. If a decline is waiting, the second reviewer and the chair | Yes |
-| A source did not respond, and the day is over | The coordinator responsible | |
+| A source did not respond, and no one has checked it again by the next day | The coordinator responsible | |
 | Someone verified an item manually | The other coordinators, because a second person has to do the same | |
 | A coordinator asks a colleague | The colleague, with the date | Yes |
 | The colleague answers | The person who asked | |
 | The answer is late | The colleague, the person who asked, and compliance | Yes |
 | Monthly monitoring or a new roster finds something | Compliance, the medical directors, and the coordinator responsible | Yes |
 | Monthly monitoring starts [recredentialing](../product/reviews.md) | The provider, with the day to sign by, and the coordinator responsible | The provider |
-| Recredentialing is due, and something the provider was asked for in time is missing | The committee chair, once | Yes |
+| Recredentialing is due, and the provider has not sent something by the date the plan gave them | The committee chair, once | Yes |
 | Someone who was invited sends their application, or it is decided | The person who invited them. [The notice does not include the outcome](../product/recruiting.md#what-you-do-not-see) | |
 | A new roster has doctors who never applied | Everyone who recruits | |
 | The claims system refuses a change, or has not responded three times | The coordinators | |
@@ -33,7 +35,6 @@ Everyone has a **Notices** button at the top of the page, which shows a number w
 
 The applicant's notice states that there is a decision, but not what it is. The plan sends a decline in writing, with its reasons.
 
-The staff in this prototype are fictional and have no inbox. The last column shows what the plan's staff would receive once they have accounts. Until then, the Notices page shows the email as it would look.
 
 ## How notices are created
 
@@ -103,15 +104,15 @@ It runs every hour instead of every minute because each run wakes the database, 
 
 The app keeps what each person was told, and when they first opened the notice or marked it as read. Neither can be changed afterwards, through the app or directly in the database. The button for marking notices as read affects only those on the page, so a notice that was never shown is not recorded as opened. Each file has a list of who was notified, with both times, because an auditor may ask whether someone was told.
 
-Notices to an inviter about a person are deleted when that person deletes their account.
+When an invited provider deletes their account, the notices about them are also deleted for the staff member who invited them.
 
 The outbox stores no address and no text. It stores whose account the email is for and which of the three emails it is. The address is looked up when the email is sent. These rows are deleted with the account.
 
 ## Known limits
 
-- **The letter after a decline is not tracked.** The coordinator is notified once that it is due within ten days. The app does not know whether it was sent.
-- **A provider is not notified about a review that monthly monitoring started because of a finding.** That file belongs to the plan. If their membership ends, the letter has to tell them.
-- **A response that takes over ten seconds counts as a failure**, although that email may have been delivered. It then does not count toward a daily limit.
+- **The letter after a decline is not tracked.** The coordinator gets one notice, which says that the letter has to be sent within ten days. The app does not know whether it was sent.
+- **A provider is not notified about a review that monthly monitoring started because of a finding.** Only the plan sees that file. If the review ends the provider's place in the network, they learn about it from the plan's letter.
+- **A response that takes over ten seconds counts as a failure**, although that email may have been delivered. Such an email does not count toward a daily limit, so a few more emails than the limit can go out.
 - **A bounced email is recorded as delivered.** The service accepts it first and finds out later. It can report bounces, but the app does not receive those reports yet.
 - **There is no daily summary.** Staff would want one email a day instead of twenty. This depends on staff accounts.
 - **People cannot choose which notices they get.** It should not be possible to switch off notices about a decision or a legal deadline, but the others could be optional.
