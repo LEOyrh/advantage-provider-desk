@@ -105,6 +105,13 @@ const listed = (caseId: string, target: string | null, on: string, answer: objec
      values ($1, gen_random_uuid(), $2, $3, $4, 'oig_exclusions', 'answered', $5::text::jsonb, $6::date, 'automatic', 'nora')`,
     [ws, caseId, target ? "staff_exclusion" : "exclusion", target, JSON.stringify(answer), on],
   );
+/** Three Rivers has no address, and claims has never accepted the medical group that works there. */
+const loseStreet = async () => {
+  await db.query("delete from credentialing.place_contact where workspace_id = $1 and location_id = 'muskogee'", [ws]);
+  await db.query("delete from credentialing.claims_record where workspace_id = $1 and place_id = 'muskogee'", [ws]);
+  await db.transaction((tx) => bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
+  expect(await sendChanges(db, ws)).toBe(0);
+};
 const openGroupFile = () => db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'group-file', 'cottonwood', 'monitoring', '2026-12-20', 'nora')", [ws]);
 const update = async (text: string, whole = true, day = DEMO_DATE) => {
   const compared = await rosters.compareList(as("nora", day), "cottonwood", text, whole);
@@ -124,11 +131,10 @@ describe("a new desk", () => {
     expect(await count()).toBe(before);
     expect(await sendChanges(db, ws)).toBe(0);
   });
-  it("has one place without a street and one provider that claims should not have", async () => {
-    expect(await feed.compareClaims(as("nora"))).toMatchObject([
-      { name: "Cottonwood Bend Medical Group", placeName: "Three Rivers Internal Medicine", claims: null, onItsWay: true },
-      { name: "Warren Tibbs", claims: { status: "in_network", since: "2016-05-02" }, ours: null, onItsWay: false },
-    ]);
+  it("has nothing that claims rejected or is waiting for, and one provider that claims should not have", async () => {
+    expect((await loadLastChanges(db, ws)).filter(({ claims }) => claims !== "taken").map(({ entry }) => entry.name)).toEqual([]);
+    expect([...(await loadPlaces(db, ws)).values()].filter(({ street }) => street === "").map(({ name }) => name)).toEqual([]);
+    expect(await feed.compareClaims(as("nora"))).toEqual([expect.objectContaining({ name: "Warren Tibbs", claims: expect.objectContaining({ status: "in_network", since: "2016-05-02" }), ours: null, onItsWay: false })]);
   });
 });
 
@@ -800,6 +806,7 @@ describe("the claims system of the demo", () => {
 describe("what people can put right", () => {
   const STREET = { street: "3300 Sample Azalea Road", zip: "74401", phone: "(918) 555-0123" };
   it("a street that was missing, and claims takes the change that waited for it", async () => {
+    await loseStreet();
     ok(await feed.savePlace(as("nora"), "muskogee", STREET));
     expect((await loadPlaces(db, ws)).get("muskogee")).toMatchObject({ street: "3300 Sample Azalea Road", zip: "74401", phone: "9185550123" });
     expect(await sendChanges(db, ws)).toBe(1);
@@ -807,7 +814,7 @@ describe("what people can put right", () => {
     expect((await loadAudit(db, ws, null, 2)).map((e) => e.action)).toEqual(["told", "place"]);
   });
   it("tells a coordinator at once when claims refuses something", async () => {
-    ok(await feed.sendAgain(as("nora")));
+    await loseStreet();
     expect((await loadTray(as("ike"))).filter((n) => n.kind === "feed").map((n) => n.says)).toEqual(["The claims system rejected Cottonwood Bend Medical Group at Three Rivers Internal Medicine. The address of Three Rivers Internal Medicine has no street."]);
   });
   it.each([
@@ -856,7 +863,7 @@ describe("what people can put right", () => {
     const KEY = "1990000607 heartland";
     ok(await feed.correctClaims(as("nora"), KEY));
     expect(await inClaims("Warren Tibbs")).toEqual({ heartland: ["out", DEMO_DATE] });
-    expect((await feed.compareClaims(as("nora")))!.map((one) => one.name)).toEqual(["Cottonwood Bend Medical Group"]);
+    expect((await feed.compareClaims(as("nora")))!.map((one) => one.name)).toEqual([]);
     expect(await feed.correctClaims(as("nora"), KEY)).toMatchObject({ ok: false });
     // The next change does not touch them, and they never get into the directory.
     ok(await sign("brandt", "fenwick", {}));
@@ -894,6 +901,7 @@ describe("what people can put right", () => {
     expect(await inClaims("Warren Tibbs")).toEqual({ heartland: ["do_not_pay", "2016-05-02"] });
   });
   it("not a line that is still on its way", async () => {
+    await loseStreet();
     expect(await feed.correctClaims(as("nora"), "1990000144 muskogee")).toMatchObject({ ok: false, error: expect.stringContaining("Resend that one first") });
   });
   it.each(PEOPLE.filter((p) => p.role !== "coordinator").map((p) => p.id))("nothing at all, when it is %s", async (who) => {
@@ -906,7 +914,6 @@ describe("what people can put right", () => {
     expect(await doesAnswer(db, ws)).toBe(true);
   });
   it("says so when there is nothing to send", async () => {
-    await db.query("update credentialing.network_change set claims = 'replaced' where workspace_id = $1 and claims = 'refused'", [ws]);
     expect(await feed.sendAgain(as("nora"))).toEqual({ ok: false, error: "No changes are waiting." });
   });
 });
@@ -920,6 +927,7 @@ describe("in the database", () => {
   });
   it("a change goes the way it can go: claims takes it, refuses it, or a newer one replaces it", async () => {
     const step = (id: string, to: string) => db.query("update credentialing.network_change set claims = $3, receipt = case when $3::text = 'taken' then 'CL-1' end, answer = 'No street.' where workspace_id = $1 and id = $2::uuid", [ws, id, to]);
+    await loseStreet();
     const [{ id }] = (await loadChanges(db, ws, 1000)).filter((c) => c.claims === "refused");
     for (const to of ["not_needed", "taken"]) await expect(step(id, to), `refused, then ${to}`).rejects.toThrow(/stay as they are/);
     await step(id, "waiting");
@@ -1054,6 +1062,7 @@ describe("on the pages", () => {
   const form = (fields: Record<string, string>) => Object.entries(fields).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 
   it("puts what has to be put right on top, with a form for each", async () => {
+    await loseStreet();
     const html = await show(FeedPage());
     const says = text(html);
     expect(says).toContain("Three Rivers Internal Medicine in Muskogee has no street address");
@@ -1082,6 +1091,7 @@ describe("on the pages", () => {
     expect(text(await show(FeedPage()))).not.toContain(asked);
   });
   it("shows it all to a medical director, without a single form", async () => {
+    await loseStreet();
     be("brandt");
     const html = await show(FeedPage());
     expect(text(html)).toContain("has no street");
@@ -1092,6 +1102,7 @@ describe("on the pages", () => {
     await expect(FeedPage()).rejects.toThrow("went to");
   });
   it("goes from the forms to a desk with nothing left to put right", async () => {
+    await loseStreet();
     ok((await actions.savePlace(null, form({ placeId: "muskogee", street: "3300 Sample Azalea Road", zip: "74401", phone: "918 555 0123" })))!);
     ok((await actions.saveListing(null, form({ providerId: "rusk", accepting: "yes", languages: "English", sex: "Female", lastName: "" })))!);
     ok((await actions.correctClaims(null, form({ key: "1990000607 heartland" })))!);
@@ -1099,16 +1110,54 @@ describe("on the pages", () => {
     expect(says).toContain("There is nothing to correct. The directory is complete and matches the claims system.");
     expect(says).toContain("All changes have been received.");
   });
+  it("says why claims rejected a change and where to correct it, and offers to send only what can be accepted", async () => {
+    const REJECTED = "The claims system rejected the change for Cottonwood Bend Medical Group at Three Rivers Internal Medicine. The address of Three Rivers Internal Medicine has no street.";
+    await loseStreet();
+    const before = await show(FeedPage());
+    expect(text(before)).toContain(`The claims system is online. ${REJECTED} Add the street under Needs correction , and the app sends the change again.`);
+    expect(before).toContain('href="#correct"');
+    expect(before).toContain('id="correct"');
+    expect(text(before)).not.toMatch(/Send again|not been received yet|Not received/);
+    expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system rejected one change. The address of Three Rivers Internal Medicine has no street." });
+    // A change that waits can be sent, next to one that was rejected.
+    ok((await actions.switchClaims(null, form({ on: "no" })))!);
+    ok(await sign("brandt", "fenwick", {}));
+    await sendChanges(db, ws);
+    const off = text(await show(FeedPage()));
+    expect(off).toContain(`The claims system is not responding. One change has not been received yet. ${REJECTED}`);
+    expect(off).toContain("Send again");
+    expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system did not accept any changes. 2 changes are still waiting." });
+    ok((await actions.switchClaims(null, form({ on: "yes" })))!);
+    expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system accepted one change. It rejected one change. The address of Three Rivers Internal Medicine has no street." });
+    // Who only reads the page is not told to enter something.
+    be("brandt");
+    const reader = text(await show(FeedPage()));
+    expect(reader).toContain(REJECTED);
+    expect(reader).not.toContain("Add the street");
+    // The address is what ends it.
+    be("nora");
+    ok((await actions.savePlace(null, form({ placeId: "muskogee", street: "3300 Sample Azalea Road", zip: "74401", phone: "918 555 0123" })))!);
+    expect(text(await show(FeedPage()))).toContain("All changes have been received.");
+  });
+  it("offers to send a change again that claims rejected for another reason", async () => {
+    ok(await sign("brandt", "fenwick", {}));
+    await db.query("update credentialing.network_change set claims = 'refused', answer = 'The number is not known here.' where workspace_id = $1 and claims = 'waiting'", [ws]);
+    const page = text(await show(FeedPage()));
+    expect(page).toContain("The claims system rejected the change for Alice Fenwick at Riverside Family Clinic. The number is not known here. Send again");
+    expect(page).not.toContain("Add the street");
+    expect(page).toContain("Send again");
+  });
   it("shows what waits while claims is off, and sends it from the page", async () => {
     ok((await actions.switchClaims(null, form({ on: "no" })))!);
     ok((await actions.saveListing(null, form({ providerId: "rusk", accepting: "yes", languages: "English", sex: "Female", lastName: "" })))!);
     ok((await actions.savePlace(null, form({ placeId: "okmulgee", street: "221 Sample Square", zip: "74447", phone: "9185550122" })))!);
     const says = text(await show(FeedPage()));
-    expect(says).toContain("The claims system is not responding. 4 changes have not been received yet.");
+    expect(says).toContain("The claims system is not responding. 3 changes have not been received yet.");
     expect(says).toContain("The claims system has not responded. Tried once.");
     expect(says).toContain("the records cannot be compared right now");
     ok((await actions.switchClaims(null, form({ on: "yes" })))!);
-    expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system accepted 3 changes. One change is still waiting." });
+    expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system accepted 3 changes." });
+    expect(text(await show(FeedPage()))).toContain("All changes have been received.");
     expect(await actions.switchClaims(null, form({ on: "perhaps" }))).toMatchObject({ ok: false });
   });
   it("says under a decision what followed from it, and on the profile where they stand", async () => {
@@ -1123,7 +1172,7 @@ describe("on the pages", () => {
     expect(await show(ProfilePage({ params: Promise.resolve({ id: "fenwick" }) } as never))).not.toContain('name="street"');
   });
   it("opens this page from a notice about it", async () => {
-    ok(await feed.sendAgain(as("nora")));
+    await loseStreet();
     const { id } = (await loadTray(as("nora"))).find((n) => n.kind === "feed")!;
     await expect(actions.openNotice(form({ notice: id }))).rejects.toThrow("went to /feed");
   });

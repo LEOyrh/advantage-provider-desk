@@ -161,7 +161,8 @@ const BREAKS: Break[] = [
     ["go on asking on the page for a paper that nobody needs any more", "awaited(file, state)", "file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id))"],
     ["ask for a signature by the day of another question", "form?.state === \"with_applicant\" ? awaitedOn(file, form)!.dueOn : null", "open[0]?.dueOn ?? null"],
     ["ask for a signature by the day of an older question on the same form", "form?.state === \"with_applicant\" ? awaitedOn(file, form)!.dueOn : null", "form ? (awaitedOn(file, form)?.dueOn ?? null) : null"]]),
-  ...inFile("src/components/scans.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"The AI model is not available right now, so this is a recorded result."', '"Live."']]),
+  ...inFile("src/components/scans.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"The AI model is not available right now, so this is a recorded result."', '"Live."'],
+    ["ask about the name on a scan before the license number", "open.find((v) => v.field === REVIEW_FIRST) ?? ", ""]]),
   ...inFile("db/migrations/010_scan.sql", [
     ["change what a reader said about a scan", "create trigger add_only before update or delete on page_answer for each row execute function add_only();\n", ""],
     ["empty the list of answers about scans", "create trigger keep_all before truncate on page_answer for each statement execute function keep_history();\n", ""],
@@ -687,7 +688,10 @@ const BREAKS: Break[] = [
   ...inFile("src/db/load.ts", [["tell the directory that everybody has changed, because nobody has said their last name", "...(last_name !== null && { lastName: last_name })", "lastName: last_name as string"]]),
   ...inFile("src/server/feed-commands.ts", [["take a last name that is not in the provider's name", "lastName === \"\" || lastNames(subject.name).includes(lastName)", "lastNames(subject.name) !== null"]]),
   ...inFile("src/components/feed.tsx", [["take whoever saves a language for somebody who has said the last name", "listing?.lastName) ?? \"\"}", "listing?.lastName) ?? names[0]}"]]),
-  ...inFile("src/app/(desk)/feed/page.tsx", [["never ask where a last name starts", "found.length > 0 || unnamed.has(npi)", "found.length > 0"]]),
+  ...inFile("src/app/(desk)/feed/page.tsx", [["never ask where a last name starts", "found.length > 0 || unnamed.has(npi)", "found.length > 0"],
+    ["offer to send a change again that claims can only reject", "waiting.length + refused.length > forAddress.length", "waiting.length + refused.length > 0"],
+    ["say that everything was received while claims rejects a change", "waiting.length + refused.length === 0 ?", "waiting.length === 0 ?"]]),
+  ...inFile("src/seed/feed.ts", [["open the demo with a change that claims rejected", '  muskogee: at("200 Sample Depot Street", "74401", "9185550106"),\n', ""]]),
   ...inFile("src/domain/taxonomy.ts", [["guess the kind of doctor", "return code ? [code] : [];", "return [code ?? \"207R00000X\"];"]]),
   ...inFile("src/payer/claims.ts", [
     ["turn away a stop because an address has no street", "&& message.status === \"in_network\")", "&& message.status !== \"out\")"],
@@ -719,6 +723,7 @@ const BREAKS: Break[] = [
   ...inFile("src/server/feed-commands.ts", [
     ["tell claims that somebody on the exclusion list is only out of the network", "...outside(neverPaid(npi, { subjects, files }), today,", "...outside(null, today,"],
     ["take a mailbox for the place where members go", "must(!/^p\\.?\\s*o\\.?\\s*box/i.test(street)", "must(street.length >= 0"],
+    ["send again and not say why claims rejected it", "      ...new Set(refused.map(({ answer }) => answer)),\n", ""],
     ["let anybody correct the claims system", "onDesk(ctx, \"correct the claims system\", COORDINATOR,", "onDesk(ctx, \"correct the claims system\", [ctx.person.role],"],
     ["let anybody change the address of a place", "onDesk(ctx, \"change the address of a place\", COORDINATOR,", "onDesk(ctx, \"change the address of a place\", [ctx.person.role],"],
     ["correct claims while the right line is on its way", "must(!wrong.onItsWay,", "must(wrong,"],

@@ -94,14 +94,14 @@ Applicants in the sample files cannot upload anything. When the plan asks one of
 The **Read a scan** page, in the top menu, reads scans live. You pick a page, drag it to the reading area and watch the result.
 
 ```mermaid
-%% The first AI model copies values from the image. A text recognition program looks for each value next to its label. Values it cannot find go to a second AI model from another company, which does not receive the first answer. A person decides the values that are still open, and then the page can be added to a file.
+%% The first AI model copies values from the image. A text recognition program looks for each value next to its label. Values it cannot find go to a second AI model from another company, which is not told the first answer. A person decides the values that are still open, and then the page can be added to a file.
 flowchart TD
   P[Image of a page] --> A[First AI<br/>Claude Haiku 5.5]
   P --> T[Text recognition<br/>every word and its place]
   A --> Q{Found by text recognition,<br/>next to its label?}
   T --> Q
   Q -- yes --> F[Added to the file,<br/>read by AI]
-  Q -- no --> B[Second AI, without<br/>the first answer<br/>Nemotron 3.5]
+  Q -- no --> B[Second AI, not told<br/>the first answer<br/>Nemotron 3.5]
   B --> H[A person looks at<br/>that area and decides]
   H --> G[Added to the file,<br/>read by a person]
 ```

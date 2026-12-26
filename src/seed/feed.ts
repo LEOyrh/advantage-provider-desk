@@ -14,10 +14,11 @@ import { DEMO_DATE } from "./world";
 /** What the directory and the claims system had been told before the demo opens. Streets and phone numbers are made up. */
 
 const at = (street: string, zip: string, phone: string) => ({ street, zip, phone });
-/** Three Rivers is missing on purpose: claims does not pay at a place without a street, and somebody has to put it right. */
+/** Every place has a street. Claims rejects a change for a place without one, and then the demo would start with a rejected change. */
 const CONTACTS: Record<string, Pick<Place, "street" | "zip" | "phone">> = {
   riverside: at("1410 Sample River Drive", "74104", "9185550111"),
   okmulgee: at("220 Sample Square", "74447", "9185550122"),
+  muskogee: at("200 Sample Depot Street", "74401", "9185550106"),
   eastside: at("3900 Sample Elm Place, Suite 200", "74012", "9185550133"),
   heartland: at("6100 Sample Yale Avenue", "74136", "9185550144"),
   tribal: at("1100 Sample Clinic Road", "74066", "9185550155"),
