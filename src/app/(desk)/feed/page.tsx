@@ -34,7 +34,8 @@ export default async function FeedPage() {
   const may = mayMendFeed(person.role);
   const records = directoryFrom(last);
   const problems = Map.groupBy(problemsIn(records, dayIn(now)), (p) => p.npi);
-  const stuck = last.filter(({ claims }) => claims === "waiting" || claims === "refused");
+  const waiting = last.filter(({ claims }) => claims === "waiting");
+  const refused = last.filter(({ claims }) => claims === "refused");
   const known = last.filter(({ entry }) => entry.providerId !== null).sort((a, b) => a.entry.name.localeCompare(b.entry.name) || a.entry.place.name.localeCompare(b.entry.place.name));
   // One address that is missing can hold up several providers. It is asked for once.
   const bare = [...places.values()].filter((place) => place.street === "" && last.some(({ entry }) => entry.place.id === place.id && entry.status !== "out"));
@@ -43,7 +44,9 @@ export default async function FeedPage() {
     .map((record) => ({ ...record, found: (problems.get(record.npi) ?? []).filter(({ code }) => code.startsWith("P")) }))
     .filter(({ npi, found }) => found.length > 0 || unnamed.has(npi));
   const toCorrect = wrong?.filter((one) => !one.onItsWay) ?? [];
-  const nothing = stuck.length + bare.length + unsaid.length + toCorrect.length === 0;
+  // Claims refuses these again until somebody adds the address. That sends the change as well.
+  const forAddress = refused.filter(({ entry }) => bare.some((place) => place.id === entry.place.id));
+  const nothing = waiting.length + refused.length + bare.length + unsaid.length + toCorrect.length === 0;
 
   return (
     <>
@@ -76,11 +79,22 @@ export default async function FeedPage() {
         <section className="sheet p-5">
           <h2>Claims system</h2>
           <p className="mt-2">
-            {!answers ? <strong className="text-flag">The claims system is not responding.</strong> : stuck.length === 0 ? "All changes have been received." : "The claims system is online."}
-            {stuck.length > 0 && ` ${stuck.length === 1 ? "One change has" : `${stuck.length} changes have`} not been received yet.`}
+            {!answers ? <strong className="text-flag">The claims system is not responding.</strong> : waiting.length + refused.length === 0 ? "All changes have been received." : "The claims system is online."}
+            {waiting.length > 0 && ` ${waiting.length === 1 ? "One change has" : `${waiting.length} changes have`} not been received yet.`}
           </p>
+          {refused.map((change) => (
+            <p key={change.id} className="mt-2">
+              The claims system rejected the change for {change.entry.name} at {change.entry.place.name}. {change.answer}
+              {may && forAddress.includes(change) && (
+                <>
+                  {" "}
+                  Add the street under <a href="#correct">Needs correction</a>, and the app sends the change again.
+                </>
+              )}
+            </p>
+          ))}
           <div className="mt-3 space-y-4">
-            {may && stuck.length > 0 && <ActionForm action={sendAgain} fields={{}} submit="Send again" busy="Sending" />}
+            {may && waiting.length + refused.length > forAddress.length && <ActionForm action={sendAgain} fields={{}} submit="Send again" busy="Sending" />}
             {may && (
               <details>
                 <summary>This is a simulated claims system. You can turn it off to see how the app handles an outage.</summary>
@@ -93,7 +107,7 @@ export default async function FeedPage() {
         </section>
       </div>
 
-      <section className="mt-10 max-w-5xl">
+      <section id="correct" className="mt-10 max-w-5xl scroll-mt-24">
         <h2>Needs correction</h2>
         {nothing && <p className="mt-2 text-soft">There is nothing to correct. The directory is complete and matches the claims system.</p>}
         <ul className="mt-3 space-y-5">
@@ -152,7 +166,8 @@ export default async function FeedPage() {
                 <td className="px-4 py-3">
                   <StatusName status={entry.status} /> since {longDate(entry.since)}
                   {entry.status !== "in_network" && <span className="block text-soft">{entry.why}</span>}
-                  {stuck.includes(change) && <span className="block font-semibold text-wait">Not received by the claims system yet.</span>}
+                  {change.claims === "waiting" && <span className="block font-semibold text-wait">Not received by the claims system yet.</span>}
+                  {change.claims === "refused" && <span className="block font-semibold text-flag">Rejected by the claims system. {change.answer}</span>}
                 </td>
                 <td className="px-4 py-3">{inDirectory(entry)}</td>
               </tr>

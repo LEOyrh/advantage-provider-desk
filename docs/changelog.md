@@ -11,6 +11,8 @@ December 26, 2026.
 - The docs now explain how the app reaches each AI model. Claude is called through Anthropic's API. Nemotron is called through Vercel's AI Gateway, which sends the page to Baseten or to Together AI. Before, the docs only named Baseten.
 - When a person has to review a license on **Read a scan**, the app now asks about the license number first, unless that number is already confirmed. The state board finds a license by its number, so a mistake there matters most. On a page without a license number, the app still starts with the first value that needs a review.
 - The app and the docs said that the second AI works "without seeing the first result". They now say that it is not told what the first AI answered, because that could influence its own answer. When two people verify an item manually, the app now says that the second person does it without knowing what the first one found.
+- The demo no longer starts with an update that the claims system rejected. One clinic had no street address, to show how the app handles that. The page only said that the update had not been received yet, so it looked like an error. The clinic now has an address.
+- When the claims system rejects an update, the **Directory and claims** page now says which provider it is about, why it was rejected and where to correct it. It only shows **Send again** if sending again can help.
 
 **How it was checked**
 

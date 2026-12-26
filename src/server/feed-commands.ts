@@ -22,8 +22,19 @@ export const sendAgain = (ctx: Context): Promise<Result> =>
       return "";
     });
     const taken = await sendChanges(ctx.db, ctx.workspaceId);
-    const [{ left }] = await ctx.db.query<{ left: number }>("select count(*)::int as left from credentialing.network_change where workspace_id = $1 and claims in ('waiting', 'refused')", [ctx.workspaceId]);
-    return `${taken === 0 ? "The claims system did not accept any changes." : `The claims system accepted ${taken === 1 ? "one change" : `${taken} changes`}.`}${left > 0 ? ` ${left === 1 ? "One change is" : `${left} changes are`} still waiting.` : ""}`;
+    const left = await ctx.db.query<{ claims: Change["claims"]; answer: string | null }>("select claims, answer from credentialing.network_change where workspace_id = $1 and claims in ('waiting', 'refused') order by seq", [ctx.workspaceId]);
+    const refused = left.filter(({ claims }) => claims === "refused");
+    const waiting = left.length - refused.length;
+    const some = (n: number) => (n === 1 ? "one change" : `${n} changes`);
+    // Sending a refused change again does not help until its cause is corrected. So the cause is part of the message.
+    return [
+      taken > 0 ? `The claims system accepted ${some(taken)}.` : refused.length === 0 && "The claims system did not accept any changes.",
+      refused.length > 0 && `${taken > 0 ? "It" : "The claims system"} rejected ${some(refused.length)}.`,
+      ...new Set(refused.map(({ answer }) => answer)),
+      waiting > 0 && `${waiting === 1 ? "One change is" : `${waiting} changes are`} still waiting.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   });
 
 /** `onItsWay` when claims has not taken the last change yet. Then there is nothing to correct. */

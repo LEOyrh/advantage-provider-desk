@@ -64,7 +64,7 @@ To see what happens when the two results differ, enter a different date from Ike
 
 **As Dr. Helen Brandt, medical director.** Open Alice Fenwick and approve her. She appears in the directory immediately, and the page shows that the claims system has not responded.
 
-**As Nora Pell.** Go back to **Directory and claims**. Turn the claims system on and choose **Send again**. The page now shows that the claims system received the update, with a receipt number. There is more to correct on this page. A clinic has no street address, someone has to confirm whether a nurse practitioner takes new patients, and the claims system still pays a doctor who is not in the plan's records.
+**As Nora Pell.** Go back to **Directory and claims**. Turn the claims system on and choose **Send again**. The page now shows that the claims system received the update, with a receipt number. There is more to correct on this page. Someone has to confirm whether a nurse practitioner takes new patients, and the claims system still pays a doctor who is not in the plan's records.
 
 Then open the provider directory as a data file. Medicare would download this file every night.
 
