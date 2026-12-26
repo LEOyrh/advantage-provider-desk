@@ -25,20 +25,20 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           </nav>
         </div>
         <h1 className="mt-6 text-4xl sm:text-5xl">
-          <span className="block">AI reads the documents,</span> <span className="block">sources verify the data,</span> <span className="block">and people make the decisions.</span>
+          <span className="block">AI reads the documents,</span> <span className="block">official sources verify the data,</span> <span className="block">and people make the decisions.</span>
         </h1>
         <p className="mt-5 max-w-[62ch] text-lg text-soft">
-          A prototype for credentialing at a small Medicare Advantage plan in Oklahoma. Each item in a provider&rsquo;s file shows its source, the date it was verified and who reviewed it.
+          Credentialing is how a health plan checks that a doctor or facility is qualified before its members get care there. This prototype shows how a small Medicare Advantage plan in Oklahoma could do that. Each provider has one file, where you can see what the documents say, what sources such as the state medical board say, and who reviewed each item. If an auditor asks later why a doctor was approved, the answer is in that file.
         </p>
 
         <div className="sheet mt-10 p-6 sm:p-8">
-          <p className="text-soft">One item from Alice Fenwick&rsquo;s file</p>
-          <h2 className="mt-1">State license, Riverside Family Clinic</h2>
+          <p className="text-soft">One item from the file of Alice Fenwick, a fictional family doctor</p>
+          <h2 className="mt-1">State medical license</h2>
           <dl className="marks-large mt-7 grid gap-x-8 gap-y-7 md:grid-cols-3">
             {[
-              { mark: <Mark kind="read" text="AI" says="Read by AI" />, name: "Read", says: "AI copied “Expires June 30, 2027” from the license and saved the exact text." },
-              { mark: <Mark kind="checked" text="Dec 14" says="Verified on December 14" />, name: "Verified", says: "The Oklahoma Medical Board showed the same date on December 14." },
-              { mark: <Mark kind="reviewed" text="NP" says="Reviewed by Nora Pell" />, name: "Reviewed", says: "Nora Pell compared the two the next day and signed the review." },
+              { mark: <Mark kind="read" text="AI" says="Read by AI" />, name: "Read", says: "AI copied the expiry date, June 30, 2027, and saved the line of the license that shows it." },
+              { mark: <Mark kind="checked" text="Dec 14" says="Verified on December 14" />, name: "Verified", says: "On December 14, the app checked the license with the Oklahoma medical board. The board’s record has the same expiry date." },
+              { mark: <Mark kind="reviewed" text="NP" says="Reviewed by Nora Pell" />, name: "Reviewed", says: "Nora Pell, a coordinator at the plan, compared the license with the board’s record the next day and signed the review." },
             ].map((step) => (
               <div key={step.name}>
                 <dt className="flex h-12 items-center gap-4 text-lg font-bold">
@@ -50,7 +50,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           </dl>
           <div className="mt-8 border-t border-line pt-5">
             <p className="max-w-[66ch]">
-              A file can be approved only when every item is complete. The person who approves it cannot be someone who worked on it.
+              When every item is complete, the medical director can approve the doctor for the plan&rsquo;s network. If there is a problem such as a reprimand, the plan&rsquo;s committee decides instead. Nora cannot approve or decline this file, because she worked on it and nobody should approve their own work.
             </p>
           </div>
         </div>
@@ -67,10 +67,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               ? `${LIMITS.fromOneAddressADay} demo copies were opened from your location today, which is the daily limit. You can still use your last one.`
               : busy
                 ? "The demo is busy right now. Please try again in a minute."
-                : "You get your own copy of the demo, so you can change anything."}</p>
+                : "You get your own copy of the demo, so your changes do not affect anyone else. “Invite a provider” shows how the plan invites a doctor or facility, and “Apply to join” opens the application that they fill in."}</p>
         </form>
 
         <h2 className="mt-16 text-2xl">Sample files</h2>
+        <p className="mt-2 max-w-[66ch] text-soft">You can open all of these files in the demo.</p>
         <ul className="mt-4 border-t border-line">
           {CASES.map((c) => (
             <li key={c.id} className="grid gap-x-6 border-b border-line py-3 sm:grid-cols-[17rem_1fr]">
@@ -89,17 +90,17 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <h2 className="mt-16 text-2xl">What is real and what is simulated</h2>
         <div className="mt-4 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-2">
           <p>
-            <strong>Real:</strong> The app applies the actual federal and Oklahoma rules and cites each one, and the database enforces the limits on who can decide and what can change. The AI readings in the sample files are real too, including the mistakes, because we recorded them when {readerOf(recorded.model).name} read the documents. On the Read a scan page, the AI reads live. When you look up a provider, the app searches the national provider registry.
+            <strong>Real:</strong> The app applies the actual federal and Oklahoma rules and cites each one. The AI readings in the sample files are real too. An AI model, {readerOf(recorded.model).name}, read those documents, and the app shows what it copied from them. If you want to watch AI read a document live, open “Read a scan” in the demo. When you look up a provider yourself, the app searches the real national provider registry.
           </p>
           <p>
-            <strong>Simulated:</strong> Every person, clinic and document in the sample files is fictional. Their NPI numbers fail the official check-digit test, so they cannot belong to anyone. The results from boards and federal lists are simulated too, and so are the registry results for the sample providers.
+            <strong>Simulated:</strong> The plan is fictional, and so is every person, clinic and document in the sample files. The sample providers have invalid provider numbers (NPI), so the numbers cannot belong to anyone real. In these files, the results from every source are simulated, including the state boards, the federal lists and the registry.
           </p>
         </div>
         <p className="mt-6">
           <Link href="/docs">Read how it works and why it is built this way</Link>
         </p>
       </main>
-      <Notice width="max-w-5xl" />
+      <Notice width="max-w-5xl" real />
     </>
   );
 }

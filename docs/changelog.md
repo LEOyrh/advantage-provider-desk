@@ -2,6 +2,25 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.1
+
+December 25, 2026.
+
+**Changed**
+
+- We rewrote most of the home page so that people who are new to credentialing can follow it. It now explains what credentialing is, what is happening in each sample file, and why the people who worked on a file can't approve it.
+- We shortened the section of the home page about what is real and what is simulated, because the docs already have the details about the database and the AI model.
+- The line at the bottom of the demo and the docs now says that the source checks are simulated, except when you search the national registry of providers. Before, it said that only this registry is real, but the rules and the AI readings are real too.
+- The site now only opens from Texas and Oklahoma. A rule in Vercel's firewall blocks visitors from every other state and country.
+- The security page has a table of what is not protected yet. We renamed its last column from "Before real data" to "How to close it", and we rewrote the rows that were hard to understand.
+- The page about AI explains more simply what happens when someone hides instructions for the AI in a document.
+
+**How it was checked**
+
+- We asked AI agents to read the home page like a first-time visitor and explain every sentence in their own words. The first one couldn't tell what 15 of the 29 sentences meant. We rewrote those and tested five more versions of the page. In the last test, every sentence was clear.
+- We compared the new descriptions of the eight sample files with the files in the running app, and they match.
+- We tested the firewall from a computer in Texas. When we allowed only Oklahoma on a test address, that computer was blocked there. With the final rule, the site opened.
+
 ## 0.20.0
 
 December 24, 2026.

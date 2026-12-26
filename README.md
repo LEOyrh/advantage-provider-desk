@@ -12,9 +12,9 @@ Each requirement in a provider's file goes through three steps:
 | Verified | A licensing board, registry or federal list | The source returned this result on this date |
 | Reviewed | A named person | They compared the two and signed for the item |
 
-An item is not complete until all three steps are done, and a file with an incomplete item cannot be approved. A person who worked on a file cannot decide it.
+An item is not complete until all three steps are done, and a file with an incomplete item cannot be approved. The people who worked on a file cannot approve or decline it, so nobody approves their own work.
 
-**[Open the demo](https://advantage-provider-desk.leoyrh.com)** or **[read the docs](https://advantage-provider-desk.leoyrh.com/docs)**. The docs are also in this repository, in [docs](docs/index.md).
+**[Open the demo](https://advantage-provider-desk.leoyrh.com)** or **[read the docs](https://advantage-provider-desk.leoyrh.com/docs)**. The site only opens from Texas and Oklahoma. The docs are also in this repository, in [docs](docs/index.md).
 
 ## A five-minute tour
 

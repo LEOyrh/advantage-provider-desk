@@ -363,7 +363,7 @@ export const CASES: SeedCase[] = [
     receivedOn: "2026-12-01",
     assignedTo: "nora",
     subject: FENWICK,
-    shows: "All items are complete. Ready for the medical director.",
+    shows: "All items are complete, so the medical director can decide.",
     papers: fullSet("fenwick", FENWICK, "2026-12-01", {
       signedOn: "2026-11-24",
       jobs: [
@@ -388,7 +388,7 @@ export const CASES: SeedCase[] = [
     receivedOn: "2026-12-21",
     assignedTo: "nora",
     subject: MARSH,
-    shows: "Missing documents and a gap in work history.",
+    shows: "Some documents are missing, and there is a gap in the work history.",
     papers: marshPapers.filter((paper) => paper.kind !== "insurance" && paper.kind !== "state_drug_registration"),
     held: [
       {
@@ -425,7 +425,7 @@ Joel Marsh, NP`,
     receivedOn: "2026-11-17",
     assignedTo: "nora",
     subject: KESSLER,
-    shows: "The Texas board has a reprimand that is not on the application.",
+    shows: "The Texas board reprimanded this surgeon, but the application does not mention it.",
     papers: fullSet("kessler", KESSLER, "2026-11-17", {
       signedOn: "2026-11-12",
       jobs: [
@@ -469,7 +469,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-12-03",
     assignedTo: "ike",
     subject: TILLERY,
-    shows: "A licensing board is not responding.",
+    shows: "The app cannot verify the license yet, because the state board’s system is not responding.",
     papers: fullSet("tillery", TILLERY, "2026-12-03", {
       signedOn: "2026-11-30",
       jobs: [
@@ -495,7 +495,7 @@ Renata Kessler-Boyd, MD`,
     dueOn: "2027-02-04",
     assignedTo: "ike",
     subject: CALLOWAY,
-    shows: "Shares a name with someone on the federal exclusion list.",
+    shows: "This doctor is due for a new review, which the plan does at least every three years. Someone with the same name is on the exclusion list, the federal list of people and organizations that Medicare cannot pay.",
     papers: fullSet("calloway", CALLOWAY, "2026-12-02", {
       signedOn: "2026-11-25",
       jobs: [
@@ -520,7 +520,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-11-23",
     assignedTo: "ike",
     subject: REDBUD,
-    shows: "A facility with lapsed accreditation. One of its owners has the same name as a person on the exclusion list.",
+    shows: "The accreditation has lapsed, and one of the owners has the same name as a person on the exclusion list.",
     papers: [
       p.ownership({ key: "redbud/ownership", receivedOn: "2026-11-23" }, REDBUD, { signedOn: "2026-11-19", officer: "Carol Winslow, Administrator" }),
       p.facilityLicense({ key: "redbud/license", receivedOn: "2026-11-23" }, { name: REDBUD.name, number: "HH-DEMO-0391", expires: "2027-07-31", type: "Home care agency" }),
@@ -539,7 +539,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-12-07",
     assignedTo: "ike",
     subject: PERSIMMON,
-    shows: "A hospital with two licenses. Someone on its staff has the same name as a person on the exclusion list.",
+    shows: "The licenses of the hospital and its surgery center are both verified, but someone on the staff has the same name as a person on the exclusion list.",
     papers: [
       p.ownership({ key: "persimmon/ownership", receivedOn: "2026-12-07" }, PERSIMMON, { signedOn: "2026-12-03", officer: "Judith Albrecht, Chief Executive Officer" }),
       p.facilityLicense({ key: "persimmon/license", receivedOn: "2026-12-07", target: "persimmon" }, { name: PERSIMMON.name, number: "HO-DEMO-0127", expires: "2027-06-30", type: "General medical surgical hospital" }),
@@ -558,7 +558,7 @@ Renata Kessler-Boyd, MD`,
     receivedOn: "2026-12-18",
     assignedTo: "nora",
     subject: ARDEN,
-    shows: "A Texas license used at two Oklahoma clinics with different rules.",
+    shows: "This doctor has a Texas license and works at two clinics in Oklahoma. One is a tribal clinic, where the Texas license is enough. At the other clinic, the doctor needs an Oklahoma license.",
     papers: [
       ...ardenPapers,
       p.tortLetter({ key: "arden/tort", receivedOn: "2026-12-18", target: "tribal" }, { name: "Samuel Arden, MD", employer: "Green Country Tribal Health Clinic", signedOn: "2026-12-01" }),
