@@ -70,7 +70,7 @@ Two federal rules are mandatory. No one on the exclusion list or the preclusion 
 ## How updates are sent
 
 ```mermaid
-%% A change in the workspace and the updates about it are saved in one transaction. The directory reads the updates directly. Each update is sent to the claims system, which returns a receipt. If it does not respond, the update is saved and sent again later. If it refuses the update, a coordinator is notified.
+%% A change in the workspace and the updates about it are saved in one transaction. The directory reads the updates directly. Each update is sent to the claims system, which returns a receipt. If it does not respond, the update is saved and sent again later, and after the third attempt a coordinator is notified. If it refuses the update, a coordinator is notified and corrects the cause, and the change is sent again automatically.
 flowchart TD
   D[Decision, roster,<br/>monitoring or address] --> W[Work out the status<br/>of each provider]
   W --> N{Has anything<br/>changed?}
@@ -81,10 +81,9 @@ flowchart TD
   C -- accepts --> R[Receipt]
   C -- no response --> T[Sent again later, at least<br/>1, 5, 15 and then 60<br/>minutes apart]
   T --> C
-  T -. third time .-> H[A coordinator<br/>is notified]
-  C -- refuses --> H
-  H --> F[Corrects the cause]
-  F --> D
+  T -. third time .-> O[A coordinator is notified<br/>and can send it again]
+  C -- refuses --> H[A coordinator is notified<br/>and corrects the cause]
+  H --> F[The change is sent<br/>again automatically]
 ```
 
 **Updates are created automatically.** The app works them out from the files, the rosters and the date, so they do not depend on which button someone pressed. An update is saved in the same transaction as the change, and if one fails, so does the other. The database refuses to end someone's place in the network while the last update to both systems lists them as in the network. It also refuses to send an update that lists someone as in the network when they have no place there.

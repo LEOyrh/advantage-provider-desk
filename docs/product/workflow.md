@@ -24,8 +24,7 @@ flowchart TD
   K -- approved --> N
   K -- declined --> S{A second reviewer checks<br/>for discrimination}
   S -- sent back --> K
-  S -- confirmed --> X[Final. The provider gets<br/>a written reason]
-  X -. they apply again .-> A
+  S -- confirmed --> X[Final. The provider gets<br/>a written reason and<br/>can apply again]
 ```
 
 The day limits come from an Oklahoma law. We do not know whether it applies to this plan, so the prototype uses the limits as the plan's own targets. See [the reason](../reference/rules.md#oklahoma-deadlines). If monthly monitoring finds something new, it goes back to a person for review, either on a file that is already open or on a new one. After a decline, [the provider can apply again](applying.md#applying-again).

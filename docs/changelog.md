@@ -2,6 +2,19 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.6
+
+December 26, 2026.
+
+**Changed**
+
+- The first diagram on the [Credentialing workflow](product/workflow.md) page had the second review of a decline at the top, and "Application received" came third. It now starts with "Application received".
+- The diagram of [how updates are sent](architecture/feed.md#how-updates-are-sent) to the claims system also starts with its first step now. It used to say that a coordinator corrects the cause in two cases, when the claims system refuses an update and when it does not respond. There is only something to correct after a refusal, so a missing response now has its own box.
+
+**How it was checked**
+
+- A new test looks at every flowchart in the docs and fails if another box is drawn before the first step.
+
 ## 0.20.5
 
 December 26, 2026.
