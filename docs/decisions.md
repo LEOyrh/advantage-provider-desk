@@ -62,7 +62,7 @@ The National Practitioner Data Bank is a federal database with reports about mal
 
 ### 10. One app and one database
 
-The prototype is one Next.js app with one Postgres database. All of its code is in one place, about 24,000 lines without the tests. We didn't add a separate system for queues or workflows, because the database can do what the prototype needs. For example, [emails wait in a table](architecture/notifications.md#how-emails-are-sent) until they are sent. The automatic tests use the same kind of database as the app.
+The prototype is one Next.js app with one Postgres database. All of its code is in one place, about 26,000 lines without the tests. We didn't add a separate system for queues or workflows, because the database can do what the prototype needs. For example, [emails wait in a table](architecture/notifications.md#how-emails-are-sent) until they are sent. The automatic tests use the same kind of database as the app.
 
 **Cost:** source checks don't run in the background, so the user has to wait for the result. Real sources can be slow, so a real version needs background jobs. They are part of [version 2](version-2/design.md#order-of-work).
 

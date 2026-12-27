@@ -76,4 +76,4 @@ These docs are built ahead of time, so they load even if the database is down. O
 
 ## Size
 
-The app is about 24,000 lines of code without the tests. The prototype doesn't need a workflow engine or a second service, because emails and claims updates wait in two database tables until they are sent. A real version would need background jobs, because real sources can take longer to respond. See [our decision about this](../decisions.md#10-one-app-and-one-database).
+The app is about 26,000 lines of code without the tests. The prototype doesn't need a workflow engine or a second service, because emails and claims updates wait in two database tables until they are sent. A real version would need background jobs, because real sources can take longer to respond. See [our decision about this](../decisions.md#10-one-app-and-one-database).
