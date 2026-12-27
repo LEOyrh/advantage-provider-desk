@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
-import { SAMPLE_DOCTORS, couldBeReal, problemsIn, sampleAnswers, tidy, EMPTY, type Answers } from "@/domain/application";
+import { EMPTY, SAMPLE_DOCTORS, problemsIn, sampleAnswers, tidy, type Answers } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
 import { PARTS, QUIET_DAYS, partOf, type Invitation } from "@/domain/invitation";
+import { couldBeReal } from "@/domain/npi";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import { noteLook } from "./access";

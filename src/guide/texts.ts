@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { LineState } from "@/domain/evaluate";
+import type { LineState } from "@/domain/evaluate/line";
 import type { Strength } from "@/domain/policy";
 
 /** What the help says about each page, column, status and button. Trade terms are in glossary.ts. */

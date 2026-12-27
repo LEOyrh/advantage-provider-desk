@@ -152,7 +152,7 @@ A coordinator accepts each letter or refers it to the committee, and the committ
 - The section speaks of care for Indians where it says that a program has to accept these facilities, and again where it excludes some of them. The paragraph about the license does not. The prototype adds a facility to the network for all members. Is that allowed on the basis of a letter?
 - The law excludes a facility whose license "has been revoked". Can a plan approve it after the state has made the license active again?
 
-No rule we read says how a Medicare Advantage plan has to handle these facilities. CMS publishes a contract addendum for Indian health care providers in Part D and none for Part C, and its Tribal Technical Advisory Group asked for one on May 28, 2026.
+We did not find a rule about how a Medicare Advantage plan has to handle these facilities. CMS publishes a contract addendum for Indian health care providers in Part D and none for Part C, and its Tribal Technical Advisory Group asked for one on May 28, 2026.
 
 ## Records, privacy and vendors
 

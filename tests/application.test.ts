@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
 import {
-  EMPTY, MOST, ORGANIZATION_STEPS, PERSON_STEPS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, couldBeReal, formOf, isDone, jobText, oneLine, openStep, printed, problemsIn, sameName, sampleAnswers,
-  sampleOrganization, sharesOf, tidy, typedReadings, withJobs, type Answers, type StepId,
+  EMPTY, MOST, ORGANIZATION_STEPS, PERSON_STEPS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, formOf, isDone, jobText, oneLine,
+  openStep, printed, problemsIn, sameName, sampleAnswers, sampleOrganization, sharesOf, tidy, typedReadings, withJobs, type Answers,
+  type StepId,
 } from "@/domain/application";
 import { fits, usable } from "@/domain/fields";
 import { FACILITY_QUESTIONS, QUESTIONS, printForm } from "@/domain/form";
 import { isGrounded } from "@/domain/ground";
+import { couldBeReal } from "@/domain/npi";
 import { hasSsn } from "@/domain/ssn";
 import { CASES, MEMBERS } from "@/seed/world";
 

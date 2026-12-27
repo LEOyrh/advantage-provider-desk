@@ -6,18 +6,26 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
 import { needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, targetNameOf, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
+import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { waitingDecline } from "@/domain/second-review";
-import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
+import {
+  REVIEWERS, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter,
+} from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
-import { lastReview, monthlyQuestions } from "@/domain/monitor";
+import { lastReview, mayRunMonitoring, monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
-import { couldBeReal } from "@/domain/application";
+import type { Evaluation, Line } from "@/domain/evaluate/line";
+import { wantedFields } from "@/domain/evaluate/readings";
+import { openRequest, problemOf, requestFor } from "@/domain/evaluate/requests";
+import { ownership } from "@/domain/evaluate/signed-form";
+import { targetNameOf } from "@/domain/evaluate/targets";
+import { couldBeReal } from "@/domain/npi";
 import type { CaseFile, Escalation, Grounds, Organization, Outcome, Owner, ProposedDecline, SourceAnswer, SourceCheck } from "@/domain/types";
-import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
+import { readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
+import { askSource } from "@/sources/ask-source";
 import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
 import { writeLog } from "./activity-log";
 import type { Context, Result } from "./context";
@@ -487,7 +495,7 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
 export const runMonthly = (ctx: Context) =>
   // Not through onDesk. That asks about the limit before it takes any lock, and in the meantime somebody could sign a file.
   attempt(ctx, "run monthly monitoring", null, async () => {
-    if (!["coordinator", "compliance"].includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
+    if (!mayRunMonitoring(ctx.person)) throw new NotTheirs("Your role does not have permission to do this.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);

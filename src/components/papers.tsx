@@ -2,7 +2,7 @@
 import { sendAllPapers, sendPaper } from "@/app/actions";
 import { longDate } from "@/domain/dates";
 import { lineName } from "@/domain/describe";
-import { awaitedOn } from "@/domain/evaluate";
+import { awaitedOn } from "@/domain/evaluate/requests";
 import type { CaseFile } from "@/domain/types";
 import type { Wanted } from "@/server/papers";
 import { ActionForm } from "./action-form";

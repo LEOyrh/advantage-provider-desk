@@ -146,6 +146,7 @@ They have the layout that plans use for plan year 2027, from [Medicare's guide o
 | Part | Code |
 |---|---|
 | The status of each provider, and what has changed | [domain/feed.ts](../../src/domain/feed.ts) |
+| Comparing the claims system with what it was sent | [domain/claims-comparison.ts](../../src/domain/claims-comparison.ts) |
 | What stops payment, regardless of how old the check is | [domain/stops.ts](../../src/domain/stops.ts) |
 | On which days someone is at a place | [domain/presence.ts](../../src/domain/presence.ts) |
 | The file for Medicare, and its checks | [domain/directory.ts](../../src/domain/directory.ts) |

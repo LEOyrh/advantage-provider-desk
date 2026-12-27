@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "@/components/link";
-import { plural } from "@/domain/describe";
+import { plural } from "@/domain/labels";
 import { COUNTIES, MAP } from "@/geo/counties";
 
 /** One color, darker for more. The number is on the county too, so nobody has to tell the shades apart. */

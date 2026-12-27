@@ -4,7 +4,7 @@
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { actAs, openDemo, openNotice, readNotices, startOver } from "@/app/actions";
-import { ROLE_DOES, ROLE_NAMES } from "@/domain/describe";
+import { ROLE_DOES, ROLE_NAMES } from "@/domain/labels";
 import type { Person, Role } from "@/domain/types";
 import { StartGuide } from "@/guide/guide";
 import { goTo } from "@/guide/place";

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db } from "@/db/client";
-import type { ClaimsRecord, Status } from "@/domain/feed";
+import type { ClaimsRecord } from "@/domain/claims-comparison";
+import type { Status } from "@/domain/feed";
 
 /**
  * A stand-in for the claims system of a health plan, which pays the bills and belongs to another team or another

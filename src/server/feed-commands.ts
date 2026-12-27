@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { loadFiles, loadLastChanges, loadPlaces, loadSubjects, type Change } from "@/db/load";
+import { differences, sayDifference, type Difference } from "@/domain/claims-comparison";
 import { dayIn } from "@/domain/dates";
 import { lastNames } from "@/domain/directory";
-import { STATUS_NAMES, differences, neverPaid, outside, sayDifference, type Difference, type Entry, type Listing } from "@/domain/feed";
+import { STATUS_NAMES, neverPaid, outside, type Entry, type Listing } from "@/domain/feed";
 import type { Role } from "@/domain/types";
 import { ClaimsDown, recordsOf, setAnswers } from "@/payer/claims";
 import type { Context, Result } from "./context";

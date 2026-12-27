@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/domain/dates";
-import { evaluate, nameId, type Line } from "@/domain/evaluate";
+import { evaluate } from "@/domain/evaluate";
+import { nameId } from "@/domain/evaluate/checks";
+import type { Line } from "@/domain/evaluate/line";
 import { entriesOf } from "@/domain/feed";
 import { readMonth, sortAnswers } from "@/domain/monitor";
+import { canAsk, canAskAgain } from "@/domain/remedy";
 import type { RosterLine } from "@/domain/roster";
 import { compareRoster, type Row } from "@/domain/roster-list";
 import { confirmedIn } from "@/domain/stops";
 import type { CaseFile, Elsewhere, NamedAtWork, Outcome, SourceAnswer, SourceCheck, Subject } from "@/domain/types";
-import { canAsk, canAskAgain } from "@/seed/build";
 import { doctor, file, group, hospital, license, line, member, named, said, says, world } from "./support/world";
 
 /**

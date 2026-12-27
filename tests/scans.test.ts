@@ -32,6 +32,7 @@ vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: asyn
 
 const actions = await import("@/app/actions");
 const { Paper } = await import("@/components/paper");
+const { valueToReview } = await import("@/components/scans/value-to-review");
 const { loadAudit, loadFiles } = await import("@/db/load");
 const { evaluate } = await import("@/domain/evaluate");
 const { default: recorded } = await import("@/extraction/scans.json");
@@ -449,6 +450,19 @@ describe("the page itself", () => {
     expect(await asked()).toEqual([expect.stringContaining(">license number<")]);
     expect(await actions.sayWhatPageSays({ scan: "copy", readId, field: "license_number", written: "23041" })).toMatchObject({ ok: true });
     expect(await asked()).toEqual([expect.stringContaining(">name<")]);
+  });
+  it("lets a person review a value again that already has an answer", async () => {
+    await actions.haveRead("copy");
+    const { readId } = await page("copy");
+    await actions.askSecondReader("copy", readId);
+    await actions.sayWhatPageSays({ scan: "copy", readId, field: "license_number", written: "2304" });
+    expect(valueToReview((await page("copy")).values, "license_number")).toMatchObject({ field: "license_number", person: { written: "2304" } });
+    expect(await actions.sayWhatPageSays({ scan: "copy", readId, field: "license_number", written: "23041" })).toMatchObject({ ok: true });
+    const { values } = await page("copy");
+    expect(valueToReview(values, "license_number")?.person?.written).toBe("23041");
+    // The answer counts, so the next question is about something else. A value that the text recognition tool found has no question.
+    expect(valueToReview(values, null)?.field).toBe("holder");
+    expect(values.filter((v) => v.standing === "seen").map((v) => valueToReview(values, v.field)?.field === v.field)).not.toContain(true);
   });
   it("says that an answer is an earlier one", async () => {
     await actions.haveRead("fax");

@@ -2,7 +2,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { evaluate, readable } from "@/domain/evaluate";
+import { evaluate } from "@/domain/evaluate";
+import { readable } from "@/domain/evaluate/readings";
 import { isNotAsked } from "@/domain/fields";
 import { questionFor } from "@/domain/form";
 import { waysOut } from "@/domain/remedy";

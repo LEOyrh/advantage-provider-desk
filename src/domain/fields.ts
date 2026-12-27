@@ -87,7 +87,6 @@ const FIELDS: Record<string, Field> = {
 
 export const label = (field: string) => FIELDS[field]?.label ?? field;
 export const hint = (field: string) => (FIELDS[field] ? { ...FREE, ...INTRODUCED }[FIELDS[field].format].hint : "");
-export const isDateField = (field: string) => FIELDS[field]?.format === "date";
 
 /** Lists have several readings for one document. One line of a list cannot be corrected by hand, only sent again. */
 export const isList = (field: string) => field === "job" || field === "owner";

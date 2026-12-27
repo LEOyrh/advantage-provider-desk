@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
+import { differences, sayDifference, type ClaimsRecord } from "@/domain/claims-comparison";
 import { asksLastName, directoryOf, lastNames, problemsIn, type DirectoryRecord } from "@/domain/directory";
-import { concernsClaims, concernsMembers, differences, entriesOf, inWords, keyOf, neverPaid, newsFor, sayDifference, type ClaimsRecord, type Entry, type Listing } from "@/domain/feed";
+import { concernsClaims, concernsMembers, entriesOf, inWords, keyOf, neverPaid, newsFor, type Entry, type Listing } from "@/domain/feed";
 import type { RosterLine } from "@/domain/roster";
 import type { Confirmed } from "@/domain/stops";
 import { taxonomyOf } from "@/domain/taxonomy";

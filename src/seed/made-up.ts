@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { couldBeReal } from "@/domain/application";
 import { addMonths, daysBetween } from "@/domain/dates";
 import { plain } from "@/domain/names";
+import { couldBeReal } from "@/domain/npi";
 import { LETTER_FOR_LICENSE, LETTER_FOR_POLICY, OPERATORS } from "@/domain/policy";
 import type { Location, Operator, Organization, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";

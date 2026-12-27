@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths } from "@/domain/dates";
 import { cannotDecide, refuseDecision, type DecisionInput } from "@/domain/decide";
-import { awaitedOn, evaluate, peopleWhoWorkedOn, problemOf, type Finding } from "@/domain/evaluate";
+import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
+import type { Finding } from "@/domain/evaluate/line";
+import { awaitedOn, problemOf } from "@/domain/evaluate/requests";
 import { findGaps } from "@/domain/gaps";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { SETTLED_BY } from "@/domain/policy";

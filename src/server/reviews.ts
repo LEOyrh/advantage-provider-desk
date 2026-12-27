@@ -5,7 +5,8 @@ import { loadFiles, loadMemberships, loadPeople, loadSubjects } from "@/db/load"
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn, longDate } from "@/domain/dates";
-import { evaluate, problemOf } from "@/domain/evaluate";
+import { evaluate } from "@/domain/evaluate";
+import { problemOf } from "@/domain/evaluate/requests";
 import { lastReview } from "@/domain/monitor";
 import { isGroup } from "@/domain/policy";
 import { questionOn } from "@/domain/remedy";

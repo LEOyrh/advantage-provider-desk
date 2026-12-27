@@ -3,7 +3,9 @@ import type { DocumentKind, FindingKind, Operator, Outcome, Practitioner, Source
 
 /**
  * What the plan requires, written as data. Compliance can read this file, the Rules page prints it,
- * and `evaluate` applies it. Nothing about a requirement lives anywhere else.
+ * and `evaluate` applies it. A few rules are in the code that uses them: which lists stop payment (`NO_PAY` in feed.ts),
+ * that the committee decides on every facility (evaluate/index.ts), and which statuses of a license can be approved
+ * (evaluate/checks.ts).
  * Sources for every rule: docs/reference/rules.md
  */
 

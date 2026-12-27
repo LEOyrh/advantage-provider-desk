@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "@/components/link";
 import type { AuditEvent } from "@/db/load";
-import { nameInLog } from "@/domain/describe";
+import { nameInLog } from "@/domain/labels";
 import type { Person } from "@/domain/types";
 
 export const when = (at: string) =>

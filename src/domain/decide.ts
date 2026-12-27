@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { needsCommittee, openQuestions, type Evaluation } from "./evaluate";
+import { needsCommittee, openQuestions } from "./evaluate";
+import type { Evaluation } from "./evaluate/line";
 import { PLAN } from "./policy";
 import type { Grounds, Person, ProposedDecline } from "./types";
 
@@ -30,10 +31,13 @@ export const NOT_THEIRS = {
   signer: "Only the person who signed this decline can withdraw it.",
 } as const;
 
+/** The two roles that decide files. Which files each of them may decide is in `cannotDecide`. */
+export const isDecider = (person: Person) => person.role === "medical_director" || person.role === "committee_chair";
+
 /** Can this person decide this file at all? Returns the reason if not. `waiting` is a decline that waits for its second reviewer. */
 export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: Set<string>, waiting: ProposedDecline | null): string | null {
   if (evaluation.decision) return "A decision has already been made on this file.";
-  if (person.role !== "medical_director" && person.role !== "committee_chair") {
+  if (!isDecider(person)) {
     return "Only the medical director or the committee chair can make this decision.";
   }
   if (workedOn.has(person.id)) return NOT_THEIRS.worked;
@@ -51,7 +55,7 @@ export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: S
 
 /** Who may check a decline for discrimination: someone who could decide files, and had no part in this one. */
 export const canCheckFairness = (reviewer: Person, decider: Person, workedOn: Set<string>) =>
-  (reviewer.role === "medical_director" || reviewer.role === "committee_chair") && reviewer.id !== decider.id && !workedOn.has(reviewer.id);
+  isDecider(reviewer) && reviewer.id !== decider.id && !workedOn.has(reviewer.id);
 
 /** A decline takes two people who had no part in the file: the chair, and someone who checks it for discrimination. */
 export const canStillDecline = (people: Person[], workedOn: Set<string>) =>
