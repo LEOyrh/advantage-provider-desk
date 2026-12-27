@@ -1,6 +1,6 @@
 # Credentialing workflow
 
-A file is one review of one provider. It can be a first application, a recredentialing, or a review of something found between two reviews.
+Each time the plan reviews a provider, the app opens a file. That happens when someone applies, when recredentialing is due, or when something has to be reviewed in between.
 
 ## From application to decision
 
@@ -27,11 +27,11 @@ flowchart TD
   S -- confirmed --> X[Final. The provider gets<br/>a written reason and<br/>can apply again]
 ```
 
-The day limits come from an Oklahoma law. We do not know whether it applies to this plan, so the prototype uses the limits as the plan's own targets. See [the reason](../reference/rules.md#oklahoma-deadlines). If monthly monitoring finds something new, it goes back to a person for review, either on a file that is already open or on a new one. After a decline, [the provider can apply again](applying.md#applying-again).
+The limits of 10 and 7 days come from an Oklahoma law. It may not apply to a Medicare Advantage plan, so we use them as targets that the plan sets for itself ([why](../reference/rules.md#oklahoma-deadlines)). After a decline, the provider can [apply again](applying.md#applying-again).
 
-## States of an item
+## The status of each item
 
-A file is a list of items. Each item is one requirement for the person, for one of their locations, or for one of a facility's owners or staff. For example, a doctor with two clinics has two license items.
+A file is a list of items that have to be checked, such as the license, the training and the insurance. Some items appear more than once. For example, a doctor with two clinics has a license item for each clinic, and a hospital has an item for each of its owners.
 
 ```mermaid
 %% The states an item can be in, and what moves it from one state to the next
@@ -63,72 +63,72 @@ stateDiagram-v2
   Done --> Check: check too old
 ```
 
-| State | Who acts next | What it means |
+| Status | Who acts next | What it means |
 |---|---|---|
 | Ask the applicant | Coordinator | A document is missing or no longer valid |
-| With the applicant | Applicant | They were asked and have not responded |
-| Read manually | Coordinator | The AI could not read a value, or its quote does not show it. If a question is missing from a form, the coordinator asks for a complete form instead |
-| Check the source | Coordinator | The source has not been checked, did not respond, or returned a result with a problem |
-| Second manual check | Another coordinator | One person verified the item manually, and a second person has to do the same. This state also applies when both did and their results differ |
+| With the applicant | Applicant | The plan asked for something, and the applicant hasn't sent it yet |
+| Read manually | Coordinator | The AI couldn't read a value, or the words it quoted don't show it. If a question is missing from a form, the coordinator asks for a complete form instead |
+| Check the source | Coordinator | The source hasn't been checked yet, didn't respond, or returned a result with a problem |
+| Second manual check | Another coordinator | One person verified the item manually, and a second person has to do the same check. If their results differ, one of them checks again |
 | Resolve | Coordinator | There is an issue, and a person has to decide what it means |
-| With a colleague | The colleague who was asked | A question about this item has not been answered yet. The item cannot be signed until then, but work on the rest of the file can continue |
-| Review | Coordinator | The result is fine, but a person has not signed for it yet |
-| Complete | No one | All steps are complete |
-| Cannot be approved | Committee chair | A confirmed exclusion, or a license not in effect. The file can only be declined, unless this changes before the decision. If the board reinstates the license, a coordinator checks the board again. The committee then considers the old and the new result, and can approve the provider. An organization can also be approved after the excluded person has left it |
+| With a colleague | The colleague who was asked | A coordinator asked a question about this item. Nobody can sign the item until it is answered, but work on the rest of the file can continue |
+| Review | Coordinator | The result is fine, and a person still has to look at it and sign |
+| Complete | No one | All steps are done |
+| Cannot be approved | Committee chair | Someone confirmed that the provider is on an exclusion list, or a license isn't in effect. The committee can only decline, unless that changes before the decision |
 
-A new document stops at Read manually first if the AI could not read all of it. An item with no source, such as work history, skips Check the source.
+There are two ways out of "Cannot be approved". If the board reinstates the license, a coordinator checks the board again, and the committee can approve the provider after looking at both results. If the problem is an excluded person at an organization, the committee can approve it after that person has left.
 
-Until a file is decided, the app does not store these states. It works them out from the evidence each time a page loads. See [how this works](../architecture/rules-engine.md).
+If the AI couldn't read all of a new document, the item starts at "Read manually". An item without an outside source, such as work history, skips "Check the source".
+
+Until a file is decided, the app doesn't store the status. It looks at the evidence each time a page loads and works it out. See [how this works](../architecture/rules-engine.md).
 
 ## Individuals and facilities
 
-| | Practitioner | Facility, such as a hospital | Medical group |
+| | Doctor or nurse practitioner | Facility, such as a hospital | Medical group |
 |---|---|---|---|
 | The question | Is this person qualified and in good standing? | Is this organization licensed, certified and inspected? | Is each of its people qualified and in good standing? |
-| Core evidence | License for each place they work, training, board certification, discipline, claims history | State license, Medicare agreement, accreditation or a recent survey, liability coverage | One file for each doctor and nurse practitioner |
+| What is checked | License for each place they work, training, board certification, discipline, malpractice claims | State license, Medicare agreement, accreditation or a recent survey, liability insurance | One file for each doctor and nurse practitioner |
 | Who else is checked | No one | Every owner named in the application or already in the plan's records, and staff without a file of their own | The same |
 | Who decides | The medical director, or the committee if there is an issue that needs it | Always the committee | The group itself needs no approval. If a check finds a problem with the group, the committee decides whether it can stay in the network |
-| Special rule | A license is checked against each location, because a tribal health program can employ someone licensed in another state | If accreditation lapsed, a government survey from the last 36 months can replace it. If the Indian Health Service, a tribe or an urban Indian organization operates it, [a letter can replace the state license](../reference/rules.md#tribal-health-programs) | Being on the group's roster does not by itself allow a person to see members |
+| Special rule | The license is checked for each location, because a tribal health program can employ someone licensed in another state | If the accreditation has expired, a government survey from the last 36 months can replace it. If the Indian Health Service, a tribe or an urban Indian organization runs the facility, [a letter can replace the state license](../reference/rules.md#tribal-health-programs) | Being on the group's roster doesn't by itself allow a person to see members |
 
 See [more about hospitals and medical groups](organizations.md).
 
 ## Handling problems
 
-| What happens | What the system does | What a person does |
+| What happens | What the app does | What a person does |
 |---|---|---|
-| The application is incomplete | Lists what is missing and starts a 10-day clock | Asks the applicant for each document. Every request has a due date |
-| Two records disagree | Raises an issue that quotes both records | Explains the difference, or leaves it for the committee. The plan's policy says which kinds of issues a coordinator may explain |
-| A source does not respond | Records that there was no response, and does not count it as a pass | Tries again. Two people can verify licenses, certificates, training, drug registrations and the Medicare agreement manually, one after the other. See [the steps](../architecture/failures.md#resolving-a-failed-item) |
-| The people working on the file do not know how to interpret something | Keeps the item open, and it cannot be signed | Asks a colleague by name, who has three days to answer |
-| A name is on an exclusion list | Reports a possible match | Compares the Social Security numbers outside the app and records how they did it. The app has no field for the number |
-| The evidence changes after a review | Reopens the item | Reviews it again |
-| A check expires before the decision | Reopens the item | Checks the source again |
+| The application is incomplete | Lists what is missing. The plan has 10 days to tell the applicant | A coordinator asks for each document and sets a due date |
+| Two records disagree | Shows an issue with both records | A coordinator explains the difference or leaves it to the committee. The plan's policy says which issues a coordinator can explain |
+| A source doesn't respond | Records that there was no response, and keeps the item open | A coordinator tries again. Two people can also verify licenses, certificates, training, drug registrations and the Medicare agreement manually, one after the other. See [the steps](../architecture/failures.md#resolving-a-failed-item) |
+| A coordinator isn't sure what something means | Keeps the item open until the question is answered | The coordinator asks one colleague by name, who has three days to answer |
+| A name is on an exclusion list | Shows a possible match | A coordinator compares the Social Security numbers outside the app and records how they did it. The app has no field for the number |
+| The evidence changes after a review | Opens the item again | A coordinator reviews it again |
+| A check expires before the decision | Opens the item again | A coordinator checks the source again |
 
 ## When the committee declines
 
 A decline takes two signatures.
 
-1. **The committee chair signs** the vote, the reason and its category, and names a second reviewer. This has to be another medical director or committee chair who did not work on the file.
-2. **The second reviewer** gets a notice and finds the file at the top of their queue. They read what the chair signed and check it for discrimination. Then they confirm it, or send it back with a reason.
+1. **The committee chair signs** the vote, the reason and its category, and names a second reviewer. This has to be another medical director or committee chair who didn't work on the file.
+2. **The second reviewer** gets a notice and finds the file at the top of their queue. They read the reason and check that it isn't discrimination. Then they confirm the decline, or send it back with a reason.
 
-The decline is final on the day the second reviewer confirms it. A provider who was in the network leaves it that day, and the directory and the claims system are updated. The plan then has 10 days to send the written notice. Before the decline is final, the applicant and the person who invited them see only that the application is still being reviewed.
+The decline is final on the day the second reviewer confirms it. A provider who was in the network leaves it that day, and the directory and the claims system are updated. The plan then has 10 days to send the written notice. Until the decline is final, the applicant and the person who invited them only see that the application is still being reviewed.
 
 While the second review is open:
 
 - Nobody can approve the file or sign another decline.
 - The deadlines still apply, and the file stays in the list with its due date.
 - The chair can withdraw the decline.
-- If the evidence changes, the app cancels the decline and the file needs a new decision. The change can be a new document, a finding from monthly monitoring, or a check that has expired. It can also come from another file, for example when someone confirms there that the same person is on a federal list. The chair and the second reviewer both get a notice.
+- If the evidence changes, the app cancels the decline and notifies both of them. The file then needs a new decision. This happens when a document is added, a check expires or monthly monitoring finds something. It also happens when someone confirms on another file that the same person is on a federal list.
 
-Once the chair has signed a decline, only the committee can approve or decline that provider. This is also true after the decline was sent back, withdrawn or canceled, so that a medical director cannot undo the committee's vote alone.
-
-Declines from before version 0.20.0 have no signature from the second reviewer, because the app did not ask for one yet. Their page names the reviewer the chair chose, and says that a signature was not required at the time.
+After the chair has signed a decline, only the committee can approve or decline that provider, even if the decline is sent back, withdrawn or canceled. That way, a medical director can't undo the committee's vote alone.
 
 ## After approval
 
-- **Immediately after approval,** the provider is in the member directory, and the claims system pays them from that day. See [what each decision changes](../architecture/feed.md#effects-of-each-event).
-- **Every month,** a person presses one button, and the lists and boards are checked again for everyone in the network. The results go through the same rules as a file. The prototype does not start this automatically.
-- A new finding is added to the provider's open file, or opens a new one. The committee decides on a file opened this way. Monitoring also opens a file when a source does not respond. If that source later reports no problem, the medical director can approve the file, unless it is about a facility.
-- The provider cannot see a file that monitoring opened, so the app does not send them any questions. The coordinator calls or writes instead, and adds the provider's answer to the explanation when resolving the issue.
-- Issues that were already resolved are not raised again. For example, a name that turned out to be someone else stays resolved until the record changes.
-- **Every 36 months**, or every 12 if the signer chose closer monitoring, recredentialing is due. Monthly monitoring opens the file six months before, and the provider signs again. Training and work history are skipped because they do not change. The plan's own quality and complaint record is added. See [how recredentialing works](reviews.md).
+- **Right after approval,** members can find the provider in the directory, and the claims system pays them from that day. See [what each decision changes](../architecture/feed.md#effects-of-each-event).
+- **Every month,** someone at the plan opens **Monthly monitoring** and presses **Run now**. The app then checks the lists and boards again for everyone in the network. The prototype doesn't start this by itself.
+- **If monitoring finds a problem,** the app adds it to the provider's open file or opens a new one, and the committee decides. It also opens a file when a source doesn't respond. If that source later reports no problem, the medical director can approve the file, unless it is about a facility.
+- **The provider can't see a file that monitoring opened,** so the app doesn't send them any questions. The coordinator calls or writes to them, and adds the answer when resolving the issue.
+- **An issue that was resolved doesn't come back** until the record changes. For example, a coordinator only has to find out once that a name on the list belongs to someone else.
+- **Every 36 months,** the provider goes through recredentialing. The person who approves can also choose 12 months to watch someone more closely. Monthly monitoring opens the file six months before, and the provider signs again. Training and work history aren't checked again, because they don't change. The plan adds its own record of quality and complaints. See [how recredentialing works](reviews.md).

@@ -1,6 +1,6 @@
 # Coverage
 
-You can try the features on this page in the demo, apart from the ones listed as still missing. When you open the demo from the home page, you get your own copy, so you can change anything. Use the menu at the top right to switch between people.
+This page shows what the app does, where you can see it in the demo, and what is still missing. When you open the demo from the home page, you get your own copy, so you can change anything. Use the menu at the top right to switch between people.
 
 ## How information moves
 
@@ -18,45 +18,45 @@ flowchart LR
   F -- requests<br/>and notices --> P
 ```
 
-Everything that enters a file is stored as a new row, with its date and the person or source it came from, and existing rows aren't overwritten.
+The app keeps everything that is added to a file, with the date and the person or source it came from. Nothing is overwritten, so you can always look up what the plan knew at the time.
 
 ## What the app must do
 
 | Goal | Where to see it | Read more |
 |---|---|---|
-| Practitioners can apply online | Apply from the home page. The application has eleven short parts, and the app points out mistakes while you fill it in | [Applying](product/applying.md) |
-| Hospitals and clinics can apply online, and staff can update their rosters | Apply as an organization on the same page. For a medical group in the network, open its page as Nora Pell, a coordinator, and update its roster | [Hospitals and medical groups](product/organizations.md) |
-| Staff verify facts with the source, and the app keeps the evidence | Open the license in a doctor's file to see the document next to the licensing board's result and its date. The board results are simulated | [Credentialing workflow](product/workflow.md) |
-| AI reads documents, and the app shows what doesn't match | The **Read a scan** page, and the file of Renata Kessler-Boyd in the queue | [Reading documents](architecture/reading.md) |
-| AI, sources and people do separate steps | Any file. Each item shows which of the steps Read, Verified and Reviewed are done | [Use of AI](product/ai.md) |
-| Individuals and facilities are reviewed differently | The files of Renata Kessler-Boyd and Persimmon Creek Hospital | [The comparison](product/workflow.md#individuals-and-facilities) |
-| Staff can see the status of a file, ask each other questions, and decide | The queue, the **Issues** page, and the option to ask a colleague about an item | [Roles and permissions](product/roles.md) |
-| Providers are monitored after approval | Switch to Ruth Adair, who works in compliance, and open **Monthly monitoring** | [After approval](product/workflow.md#after-approval) |
-| Other systems are updated when a provider's status changes | The **Directory and claims** page | [Directory and claims](architecture/feed.md) |
+| Doctors and nurse practitioners can apply online | Apply from the home page. The application has eleven short parts, and the app points out mistakes while you fill it in | [Applying](product/applying.md) |
+| Hospitals and clinics can apply online, and staff can update their rosters | Apply as an organization on the same page. To update a roster, which is the list of people who work there, switch to Nora Pell and open the page of a medical group in the network | [Hospitals and medical groups](product/organizations.md) |
+| Staff check facts with the source, and the app keeps the evidence | Open a doctor's file and choose the license. You see the document next to the licensing board's result and its date. The board results are simulated | [Credentialing workflow](product/workflow.md) |
+| AI reads documents, and the app shows what doesn't match | Open **Read a scan**, or the file of Renata Kessler-Boyd in the work queue | [Reading documents](architecture/reading.md) |
+| AI, sources and people each do a different step | Open any file. Each item has the steps Read, Verified and Reviewed, and you can see which ones are done | [Use of AI](product/ai.md) |
+| Individuals and facilities are reviewed differently | Compare the files of Renata Kessler-Boyd and Persimmon Creek Hospital | [The comparison](product/workflow.md#individuals-and-facilities) |
+| Staff can see where each file stands, ask each other questions, and decide | Open **Work queue** and **Issues** in the menu at the top. Inside a file, a coordinator can ask a colleague about an item | [Roles and permissions](product/roles.md) |
+| Providers are checked again after approval | Switch to Ruth Adair, who works in compliance, open **Monthly monitoring** and choose **Run now** | [After approval](product/workflow.md#after-approval) |
+| Other systems are updated when a provider's status changes | Open **Directory and claims** | [Directory and claims](architecture/feed.md) |
 
 ## What is built and what is missing
 
 | Part | Built | Still missing |
 |---|---|---|
-| A page and a queue for each role | Six roles, each with its own work and its own limits | Staff sign-in. For now, you pick a staff member from a menu |
+| A page and a work queue for each role | Six roles. Each one sees its own work and can only do what its job allows | Staff sign-in. For now, you pick a staff member from a menu |
 | Profiles of people, organizations and places | The network page, which has a map by county. Select a name to open the profile | A login for organizations in the network. For now, a coordinator enters the roster they send |
-| Applications and checks | The whole process from the first question to the decision. You can also apply as a sample doctor or hospital and follow that file | Real connections to boards and federal lists. Only the NPI registry is connected |
-| Reading, matching and flagging | AI reads the documents, and the app compares the values with the sources. The **Read a scan** page shows how it handles poor scans and handwriting. Staff can write [notes that the AI receives with similar pages](architecture/learning.md) | Uploading real documents. The site is public, so you can only use sample pages |
-| Approval and later reviews | Approval by the medical director or the committee, and monthly monitoring, which also starts a provider's [recredentialing](product/reviews.md) six months before it is due | Decision letters. For now, the applicant gets a notice and an email saying that a decision was made |
-| Updates to other systems | The member directory and a simulated claims system are updated after a decision or a new roster. They are also updated when a source reports something serious, such as a suspended license, and payments are then put on hold | A connection to the claims system that the plan already uses. This app would not replace it |
-| Evidence and the log | Each decision keeps a copy of its evidence, with a [fingerprint](reference/glossary.md) that shows whether the copy has changed. The log shows who changed something and who opened a file | Keeping the records for ten years, as Medicare requires |
+| Applications and checks | The whole process from the first question to the decision. You can also apply as a sample doctor or hospital and follow your own file | Real connections to boards and federal lists. Only the NPI registry is connected |
+| Reading documents and finding differences | AI reads the documents, and the app compares the values with the sources. **Read a scan** shows how it handles poor scans and handwriting. Staff can also write [notes that help the AI with similar pages](architecture/learning.md) | Uploading real documents. The site is public, so you can only use sample pages |
+| Approval and later reviews | The medical director or the committee decides. After that, monthly monitoring looks for new problems. It also starts a provider's [recredentialing](product/reviews.md) six months before it is due | Decision letters. For now, the applicant gets a notice and an email saying that a decision was made |
+| Updates to other systems | The member directory and a simulated claims system are updated after a decision or a new roster. If a source reports something serious, such as a suspended license, payments are put on hold | A connection to the claims system that the plan already uses. This app wouldn't replace it |
+| Evidence and the log | Each decision keeps a copy of its evidence. A [fingerprint](reference/glossary.md) of that copy shows whether anything was changed later. The log shows who changed something and who opened a file | Keeping the records for ten years, as Medicare requires |
 
 ## Handling problems
 
-| Problem | Example | How it is resolved |
+| Problem | Where to see it | What happens |
 |---|---|---|
-| The application is incomplete | Joel Marsh, or the file from your own application | A coordinator requests the document, the applicant sends it, and the coordinator continues with the item |
-| Two records disagree | Renata Kessler-Boyd | Depending on the issue, a coordinator explains the difference or the committee considers both records |
+| The application is incomplete | Joel Marsh, or your own application | A coordinator asks for the missing document, and the applicant sends it. Then the coordinator continues with that item |
+| Two records disagree | Renata Kessler-Boyd | Depending on the issue, a coordinator explains the difference, or the committee looks at both records |
 | A source doesn't respond | Owen Tillery | A coordinator checks the source again. If the licensing board still doesn't respond, two people verify the license manually, one after the other, and their results must match |
-| A page is hard to read | The **Read a scan** page, with the blurred copy | Text recognition checks the page for each value that the AI copied. If a value can't be found, a second AI model reads the page. A coordinator then looks at the page and confirms or corrects the value |
-| The application is declined | The file from your own application | The provider can [apply again](product/applying.md#applying-again). Every source is then checked again, and a coordinator reviews every item again |
-| A license is suspended after approval | Lena Hartwell | Monthly monitoring finds the suspension and opens a new review of the provider, which appears in the work queue. The app immediately tells the claims system to hold payments. The committee then decides whether the provider stays in the network |
-| The claims system doesn't receive an update | The **Directory and claims** page, with the claims system turned off | The app saves the update and sends it again later. In the demo, that happens when someone saves a change or presses **Send again** |
+| A page is hard to read | **Read a scan**, with the blurred copy | Text recognition looks on the page for each value that the AI copied. If it can't find one, a second AI model reads it too. A coordinator then looks at the page and confirms or corrects the value |
+| The application is declined | Your own application | The provider can [apply again](product/applying.md#applying-again). Every source is then checked again, and a coordinator reviews every item again |
+| A license is suspended after approval | Lena Hartwell | Monthly monitoring finds the suspension. The app tells the claims system right away to hold payments, and a new review appears in the work queue. The committee then decides whether the provider stays in the network |
+| The claims system doesn't receive an update | **Directory and claims**, after you turn the claims system off | The app keeps the update and sends it later. In the demo, that happens when someone saves a change or presses **Send again** |
 
 See [everything that can fail and how to recover](architecture/failures.md).
 
@@ -66,7 +66,7 @@ See [everything that can fail and how to recover](architecture/failures.md).
 |---|---|
 | How is it built, and why is it a single app? | [System overview](architecture/overview.md) |
 | How is the data related? | [Data model](architecture/data-model.md) |
-| Which choices did we make, and what are their drawbacks? | [Decisions](decisions.md), with the assumptions and what was left out |
+| Which choices did we make, and what are their downsides? | [Decisions](decisions.md), with the assumptions and what was left out |
 | What should a plan build, and what should it buy? | [Build or buy](product/build-or-buy.md) |
 | What does it cost to run? | [Running costs](version-2/costs.md) |
 | Which rules does it follow, and how is that tested? | [Rule safeguards](reference/proof.md) |
