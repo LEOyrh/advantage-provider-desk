@@ -502,7 +502,11 @@ export async function passwordToSign(desk: Desk, account: Account, password: str
   return null;
 }
 
-/** The log stays, and names nobody. */
+/**
+ * The log stays, and names nobody. The account and its line in the log are one transaction: without that line, whoever
+ * signs up with the same email later would see what happened on this account. Signing out comes first and on its own,
+ * because the library has its own connection. If the rest fails, they are signed out and still have their account.
+ */
 export async function deleteAccount(desk: Desk, password: string): Promise<Result> {
   const account = await findAccount(desk);
   if (!account) return refusal("You were signed out. Sign in and try again.");
@@ -510,9 +514,11 @@ export async function deleteAccount(desk: Desk, password: string): Promise<Resul
   const { tried, stop } = await checkPassword(desk, account, password);
   if (stop) return stop;
   await desk.auth.api.signOut({ headers: desk.headers });
-  await desk.db.query("delete from credentialing.one_time_code where value = $1", [account.id]);
-  await desk.db.query("delete from credentialing.account where id = $1", [account.id]);
-  await writeEvent(desk.db, "deleted", { account: account.id, mark, address: desk.addressMark, about: tried });
+  await desk.db.transaction(async (tx) => {
+    await tx.query("delete from credentialing.one_time_code where value = $1", [account.id]);
+    await tx.query("delete from credentialing.account where id = $1", [account.id]);
+    await writeEvent(tx, "deleted", { account: account.id, mark, address: desk.addressMark, about: tried });
+  });
   return done();
 }
 
