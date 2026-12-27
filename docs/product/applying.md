@@ -176,5 +176,5 @@ You get an [email](../architecture/notifications.md#email-content) when the plan
 - Changing an answer or signing again after you have signed an application. Only a form for recredentialing can be signed again. If the signature on any other application expires before the decision, the file cannot be approved.
 - Changing a name, a place or who operates an organization on the form when you apply again. You write down the change, and someone at the plan has to read it. Only the owners are updated automatically.
 - Education and hospital privileges, which the form does not ask about.
-- The tax number, the board and the managers of an organization, and dialysis centers as a separate type.
+- The tax number, the board and the managers of an organization, and separate types for dialysis centers, rural health clinics and federally qualified health centers.
 - Applying again for members from the plan's old records, whose first application is not in this app.

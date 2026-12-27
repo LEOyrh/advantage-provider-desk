@@ -186,7 +186,7 @@ We read the federal rules, the Oklahoma rules and NCQA's public guides ([Rules](
 | Assumption | Why we assumed it | Who can confirm it |
 |---|---|---|
 | The plan follows NCQA time limits, whether or not it is accredited | NCQA's limits are stricter than those of CMS, so a plan that meets them also meets the CMS limits | Compliance |
-| License checks count for 120 days | NCQA's 2025 guide says 180 days, but a credentialing software company says that NCQA lowered it to 120. With 120 days, the plan meets both | Compliance |
+| License checks count for 120 days | NCQA's 2025 guide says 180 days, but two companies that sell credentialing software say that NCQA lowered it to 120. With 120 days, the plan meets both | Compliance |
 | The signed application of a doctor or nurse practitioner counts for 120 days | Our choice. NCQA allows an accredited plan 180 days | Compliance |
 | Oklahoma's time limit for credentialing is a target we set ourselves, and not a legal duty | Medicare Advantage plans follow federal rules, so Oklahoma's limit may not apply to them | Counsel |
 | The malpractice minimum is $1 million per claim and $3 million a year | Our choice. CMS lets each plan set its own amount | Medical director, risk |

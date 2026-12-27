@@ -43,7 +43,7 @@ Medicare Managed Care Manual, chapter 6, section 60.3. A primary source is the b
 
 Oklahoma also requires a state registration to prescribe controlled drugs, in addition to the federal DEA number. The state Bureau of Narcotics issues it (63 O.S. 2-302).
 
-**The age limit for licenses is unclear.** NCQA's 2025 guide gives 180 days. But the credentialing software company [HealthStream](https://www.healthstream.com/resources/ncqas-2025-credentialing-updates) says that NCQA reduced it to 120, and at least one plan policy uses 120. The prototype uses 120, which is the stricter reading.
+**The age limit for licenses is unclear.** NCQA's 2025 guide gives 180 days. But [HealthStream](https://www.healthstream.com/resources/ncqas-2025-credentialing-updates) and [symplr](https://www.symplr.com/wp-content/uploads/2026/04/2026-NCQA-Standards-032426.pdf), two companies that sell credentialing software, say that NCQA reduced it to 120, and at least one plan policy uses 120. The prototype uses 120, because a check that meets the shorter limit also meets the longer one.
 
 **The limit for the signed application is stricter than NCQA's.** The guide allows an accredited plan 180 days, and a certified verification company 120. The prototype uses 120 for the application of a doctor or nurse practitioner, and 180 for the application of an organization.
 
@@ -56,6 +56,8 @@ Oklahoma also requires a state registration to prescribe controlled drugs, in ad
 | Hospitals, skilled nursing facilities, home health agencies and similar "providers of services" must have a provider agreement with CMS | Federal | 42 CFR 422.204(b)(3) |
 | Current documentation at least every 3 years | Federal (CMS manual) | Medicare Managed Care Manual, ch. 6, §70 |
 | On-site assessment when the facility is not accredited. Plans commonly accept a recent CMS or state survey instead | NCQA, Practice | CR 7, Element A; Network Health policy n00265 |
+
+The manual's list in section 70 also includes rural health clinics ([42 CFR 491.2](https://www.ecfr.gov/current/title-42/section-491.2)) and federally qualified health centers ([42 CFR 405.2401](https://www.ecfr.gov/current/title-42/section-405.2401)). These clinics have their own agreement with Medicare, so a plan reviews them as organizations. The prototype doesn't have a separate type for them yet.
 
 ## People who work for an organization
 
@@ -179,9 +181,10 @@ We found no rule that directly covers AI in credentialing.
 
 - NCQA states that its standards "do not specifically address AI", but that it may look at AI in "activities that require human decision making". It expects an organization that uses AI to have a framework and policies that are fair to members, and points to the NIST AI Risk Management Framework (July 28 2025 update).
 - As an example, NCQA says that licensed professionals, not AI, have to make the decision when care is denied as not medically necessary (same update).
+- NCQA's new standards for AI apply to accreditation reviews that start in July 2027 or later. The [public draft](https://wpcdn.ncqa.org/www-prod/AI-Standards-in-2027-HPA_Overview-Memo.pdf) covers approving care, coordinating care for members who need a lot of it, and finding members whose health is at risk. It doesn't list credentialing.
 - CMS has stated that an algorithm alone cannot be the basis for a denial (FAQ, Feb 6 2024). That statement is about coverage decisions, not credentialing.
 
-The prototype follows the stricter reading, so AI does not make decisions or clear issues.
+In the prototype, AI doesn't make decisions or resolve issues. That is our own choice.
 
 ## Not confirmed
 
@@ -190,9 +193,12 @@ The prototype follows the stricter reading, so AI does not make decisions or cle
 - How 25 U.S.C. 1647a applies to a Medicare Advantage plan's own credentialing. See [tribal health programs](#tribal-health-programs).
 - Whether the plan is, or wants to be, NCQA accredited.
 
-## Proposed rules
+## New and proposed rules
 
-CMS proposed in November 2026 (CMS-6098-P) that all eligible providers billing Medicare Advantage be enrolled in Original Medicare. If finalized, it would start with the first plan year beginning two years after publication. The prototype does not implement it, because it is only a proposal.
+The prototype doesn't include these yet:
+
+- **Directory:** a law from February 2026 sets stricter rules from 2028. A plan will have to confirm a doctor's listing at least every 90 days and a hospital's at least every 12 months. When it finds that a provider has left the network, it has 5 business days to remove them. CMS [proposed the details](https://www.federalregister.gov/documents/2026/10/20/2026-21420/medicare-program-implementation-of-sections-6219-6220-and-6224-of-the-consolidated-appropriations) in October 2026.
+- **Enrollment in Medicare:** in November 2026, CMS proposed that every eligible provider who bills a Medicare Advantage plan has to be enrolled in Original Medicare (CMS-6098-P). If the rule becomes final, it starts with the first plan year that begins two years after it is published.
 
 ## Sources
 
@@ -201,7 +207,7 @@ CMS proposed in November 2026 (CMS-6098-P) that all eligible providers billing M
 - [Medicare Managed Care Manual, chapter 6](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/mc86c06.pdf)
 - [42 U.S.C. 1395w-22](https://www.law.cornell.edu/uscode/text/42/1395w-22), [25 U.S.C. 1621t](https://www.law.cornell.edu/uscode/text/25/1621t), [25 U.S.C. 1647a](https://www.law.cornell.edu/uscode/text/25/1647a), [25 U.S.C. 5321](https://www.law.cornell.edu/uscode/text/25/5321)
 - Oklahoma Statutes, compiled November 2026: [Title 36](https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os36.pdf), [Title 63](https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os63.pdf)
-- NCQA: [credentialing guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), [July 2025 update](https://wpcdn.ncqa.org/www-prod/2025-HPA-Policy-Updates_7-28-25.pdf), [questions on software and data collection](https://www.ncqa.org/programs/health-plans/credentials-verification-organization-cvo/faqs/all/)
+- NCQA: [credentialing guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), [July 2025 update](https://wpcdn.ncqa.org/www-prod/2025-HPA-Policy-Updates_7-28-25.pdf), [questions on software and data collection](https://www.ncqa.org/programs/health-plans/credentials-verification-organization-cvo/faqs/all/), [draft standards for AI](https://wpcdn.ncqa.org/www-prod/AI-Standards-in-2027-HPA_Overview-Memo.pdf)
 - OIG: [how to search the exclusion list](https://oig.hhs.gov/exclusions/tips.asp), [September 2026 data brief](https://oig.hhs.gov/documents/audit/11935/A-02-24-01013-highlights.pdf)
 - [NPDB Query](https://www.npdb.hrsa.gov/hcorg/queryMerge.jsp)
 - [CMS-6098-P fact sheet](https://www.cms.gov/newsroom/fact-sheets/comprehensive-regulations-uncover-suspicious-healthcare-crush-proposed-rule-cms-6098-p)
