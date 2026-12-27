@@ -12,7 +12,7 @@ import { fits, hint, isList, label } from "@/domain/fields";
 import { waitingDecline } from "@/domain/second-review";
 import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
-import { lastReview, monthlyQuestions } from "@/domain/monitor";
+import { lastReview, mayRunMonitoring, monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
@@ -576,7 +576,7 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
  */
 export const runMonthly = (ctx: Context) =>
   attempt(ctx, "run monthly monitoring", null, async () => {
-    if (!["coordinator", "compliance"].includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
+    if (!mayRunMonitoring(ctx.person)) throw new NotTheirs("Your role does not have permission to do this.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);

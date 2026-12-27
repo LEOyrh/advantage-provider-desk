@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ApplicantView } from "@/components/applicant";
-import { Evidence } from "@/components/evidence";
+import { Evidence } from "@/components/evidence/evidence";
 import { loadAudit, loadFiles, loadPeople } from "@/db/load";
 import type { Applicant } from "@/domain/application";
 import { addDays } from "@/domain/dates";

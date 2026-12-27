@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
+import { boldDeadline } from "@/components/deadline";
 import Link from "@/components/link";
+import { Table } from "@/components/table";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
+import { isDecider } from "@/domain/decide";
 import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate, openQuestions, type Evaluation } from "@/domain/evaluate";
-import { toConfirm, toDecide, type Item } from "@/domain/overview";
+import { byDeadline, toConfirm, toDecide, type Item } from "@/domain/overview";
 import { waitingDecline } from "@/domain/second-review";
 import type { Person } from "@/domain/types";
 import { COLUMN_HELP } from "@/guide/texts";
@@ -18,7 +21,7 @@ export default async function QueuePage() {
   const today = dayIn(now);
   const items: Item[] = (await loadFiles(db, workspaceId))
     .map((file) => ({ file, state: evaluate(file, today) }))
-    .sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
+    .sort(byDeadline);
 
   // A decline between its two signatures is nobody's to decide, so it is in none of the other lists.
   const second = items.filter(({ file, state }) => waitingDecline(file, state) !== null);
@@ -52,7 +55,7 @@ type Section = [title: string, items: Item[], empty: string];
 /** The same files, sorted by what this person can do about them. */
 function queueFor(person: Person, items: Item[]): [string, Section[]] {
   const at = (...stages: Evaluation["stage"][]) => items.filter((i) => stages.includes(i.state.stage));
-  if (person.role === "medical_director" || person.role === "committee_chair") {
+  if (isDecider(person)) {
     const mine = toDecide(person, items);
     return [
       person.role === "committee_chair" ? "Files for the committee" : "Files to approve",
@@ -82,66 +85,54 @@ function queueFor(person: Person, items: Item[]): [string, Section[]] {
 
 function Files({ items, people }: { items: Item[]; people: Person[] }) {
   return (
-    <div className="sheet mt-3 overflow-x-auto">
-      <table className="w-full min-w-[54rem] table-fixed text-left">
-        <thead className="border-b border-line text-soft">
-          <tr>
-            <th className="w-[26%] px-4 py-2 font-normal">Provider</th>
-            <th data-help={COLUMN_HELP.next} className="w-[21%] px-4 py-2 font-normal">
-              Next
-            </th>
-            <th data-help={COLUMN_HELP.progress} className="w-[11%] px-4 py-2 font-normal">
-              Items complete
-            </th>
-            <th data-help={COLUMN_HELP.deadline} className="w-[28%] px-4 py-2 font-normal">
-              Deadline
-            </th>
-            <th data-help={COLUMN_HELP.coordinator} className="w-[14%] px-4 py-2 font-normal">
-              Coordinator
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map(({ file, state }) => (
-            <tr key={file.record.id} className="border-b border-line align-top last:border-0 hover:bg-ground/50">
-              <th scope="row" className="px-4 py-3 font-normal">
-                <Link href={`/cases/${file.record.id}`} className="font-bold">
-                  {fullName(file.record.subject)}
-                </Link>
+    <Table
+      className="min-w-[54rem] table-fixed"
+      heads={[
+        { name: "Provider", width: "w-[26%]" },
+        { name: "Next", width: "w-[21%]", help: COLUMN_HELP.next },
+        { name: "Items complete", width: "w-[11%]", help: COLUMN_HELP.progress },
+        { name: "Deadline", width: "w-[28%]", help: COLUMN_HELP.deadline },
+        { name: "Coordinator", width: "w-[14%]", help: COLUMN_HELP.coordinator },
+      ]}
+    >
+      {items.map(({ file, state }) => (
+        <tr key={file.record.id} className="border-b border-line align-top last:border-0 hover:bg-ground/50">
+          <th scope="row" className="px-4 py-3 font-normal">
+            <Link href={`/cases/${file.record.id}`} className="font-bold">
+              {fullName(file.record.subject)}
+            </Link>
+            <span className="block text-soft">
+              {what(file.record.subject)}
+              {(file.record.reason !== "initial" || file.record.follows) && `. ${reasonOf(file.record)}`}
+            </span>
+          </th>
+          <td className="px-4 py-3">
+            {nextSteps(state, waitingDecline(file, state)).map((step) => (
+              <span key={step} className="block">
+                {step}
+              </span>
+            ))}
+          </td>
+          <td className="px-4 py-3">
+            {state.progress.done} of {state.progress.total}
+          </td>
+          <td className="px-4 py-3">
+            {state.clock ? (
+              <>
+                <span className={boldDeadline(state.clock.daysLeft)}>{due(state.clock)}</span>
                 <span className="block text-soft">
-                  {what(file.record.subject)}
-                  {(file.record.reason !== "initial" || file.record.follows) && `. ${reasonOf(file.record)}`}
+                  {state.clock.label}, {longDate(state.clock.dueOn)}
                 </span>
-              </th>
-              <td className="px-4 py-3">
-                {nextSteps(state, waitingDecline(file, state)).map((step) => (
-                  <span key={step} className="block">
-                    {step}
-                  </span>
-                ))}
-              </td>
-              <td className="px-4 py-3">
-                {state.progress.done} of {state.progress.total}
-              </td>
-              <td className="px-4 py-3">
-                {state.clock ? (
-                  <>
-                    <span className={state.clock.daysLeft < 0 ? "font-bold text-flag" : state.clock.daysLeft <= 3 ? "font-bold text-wait" : ""}>{due(state.clock)}</span>
-                    <span className="block text-soft">
-                      {state.clock.label}, {longDate(state.clock.dueOn)}
-                    </span>
-                  </>
-                ) : state.decision ? (
-                  longDate(state.decision.decidedOn)
-                ) : (
-                  "As soon as possible"
-                )}
-              </td>
-              <td className="px-4 py-3">{people.find((p) => p.id === file.record.assignedTo)?.name}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+              </>
+            ) : state.decision ? (
+              longDate(state.decision.decidedOn)
+            ) : (
+              "As soon as possible"
+            )}
+          </td>
+          <td className="px-4 py-3">{people.find((p) => p.id === file.record.assignedTo)?.name}</td>
+        </tr>
+      ))}
+    </Table>
   );
 }

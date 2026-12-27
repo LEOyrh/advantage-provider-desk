@@ -43,8 +43,9 @@ const BREAKS: Break[] = [
     ["end the tour on a desk that belongs to somebody", "if (!person || session.owned) return;", "if (!person) return;"],
     ["send a recruiter to a page they cannot open after the tour", 'person.role === "recruiter" ? "/invitations" : null', "null"],
   ]),
-  ...inFile("src/app/(desk)/network/page.tsx", [["name a county when nobody chose one", 'county === null ? "There are no providers in the network yet." : ', ""], ["say of someone who is excluded that only the name is the same", 'count("held") - excluded', 'count("held")']]),
-  ...inFile("src/app/(desk)/overview/page.tsx", [["say that files wait for a decision when there are none", 'ready.length > 0 && " All', '" All']]),
+  ...inFile("src/app/(desk)/network/county-counts.tsx", [["name a county when nobody chose one", 'county === null ? "There are no providers in the network yet." : ', ""]]),
+  ...inFile("src/app/(desk)/network/staffing.tsx", [["say of someone who is excluded that only the name is the same", 'count("held") - excluded', 'count("held")']]),
+  ...inFile("src/app/(desk)/overview/open-work.tsx", [["say that files wait for a decision when there are none", 'ready.length > 0 && " All', '" All']]),
   ...inFile("src/app/(desk)/queue/page.tsx", [["show the chair the same file twice", '.filter((i) => !mine.includes(i)), ""],\n        ["Decided"', ', ""],\n        ["Decided"']]),
   ...inFile("src/domain/names.ts", [
     ["take two people for one whose names differ by a vowel sign", "/[^\\p{L}\\p{M}\\p{N}]+/u", "/[^\\p{L}\\p{N}]+/u"],
@@ -161,8 +162,8 @@ const BREAKS: Break[] = [
     ["go on asking on the page for a paper that nobody needs any more", "awaited(file, state)", "file.requests.filter((r) => !file.documents.some((d) => d.requestId === r.id))"],
     ["ask for a signature by the day of another question", "form?.state === \"with_applicant\" ? awaitedOn(file, form)!.dueOn : null", "open[0]?.dueOn ?? null"],
     ["ask for a signature by the day of an older question on the same form", "form?.state === \"with_applicant\" ? awaitedOn(file, form)!.dueOn : null", "form ? (awaitedOn(file, form)?.dueOn ?? null) : null"]]),
-  ...inFile("src/components/scans.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"The AI model is not available right now, so this is a recorded result."', '"Live."'],
-    ["ask about the name on a scan before the license number", "open.find((v) => v.field === REVIEW_FIRST) ?? ", ""]]),
+  ...inFile("src/components/scans/reader-steps.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"The AI model is not available right now, so this is a recorded result."', '"Live."']]),
+  ...inFile("src/components/scans/answers.tsx", [["ask about the name on a scan before the license number", "open.find((v) => v.field === REVIEW_FIRST) ?? ", ""]]),
   ...inFile("db/migrations/010_scan.sql", [
     ["change what a reader said about a scan", "create trigger add_only before update or delete on page_answer for each row execute function add_only();\n", ""],
     ["empty the list of answers about scans", "create trigger keep_all before truncate on page_answer for each statement execute function keep_history();\n", ""],
@@ -691,8 +692,8 @@ const BREAKS: Break[] = [
   ...inFile("src/db/load.ts", [["tell the directory that everybody has changed, because nobody has said their last name", "...(last_name !== null && { lastName: last_name })", "lastName: last_name as string"]]),
   ...inFile("src/server/feed-commands.ts", [["take a last name that is not in the provider's name", "lastName === \"\" || lastNames(subject.name).includes(lastName)", "lastNames(subject.name) !== null"]]),
   ...inFile("src/components/feed.tsx", [["take whoever saves a language for somebody who has said the last name", "listing?.lastName) ?? \"\"}", "listing?.lastName) ?? names[0]}"]]),
-  ...inFile("src/app/(desk)/feed/page.tsx", [["never ask where a last name starts", "found.length > 0 || unnamed.has(npi)", "found.length > 0"],
-    ["offer to send a change again that claims can only reject", "waiting.length + refused.length > forAddress.length", "waiting.length + refused.length > 0"],
+  ...inFile("src/domain/feed-corrections.ts", [["never ask where a last name starts", "found.length > 0 || needsLastName", "found.length > 0"]]),
+  ...inFile("src/app/(desk)/feed/claims-card.tsx", [["offer to send a change again that claims can only reject", "waiting.length + refused.length > forAddress.length", "waiting.length + refused.length > 0"],
     ["say that everything was received while claims rejects a change", "waiting.length + refused.length === 0 ?", "waiting.length === 0 ?"]]),
   ...inFile("src/seed/feed.ts", [["open the demo with a change that claims rejected", '  muskogee: at("200 Sample Depot Street", "74401", "9185550106"),\n', ""]]),
   ...inFile("src/domain/taxonomy.ts", [["guess the kind of doctor", "return code ? [code] : [];", "return [code ?? \"207R00000X\"];"]]),
@@ -963,8 +964,8 @@ const BREAKS: Break[] = [
     ["take a Social Security number in a letter", "safeText(text, 30, \"Your letter\")", "text"],
     ["put a question about a Data Bank result in the log", "(line.requirement.restricted ? \".\" : `: ${words}`)", "`: ${words}`"],
   ]),
-  ...inFile("src/components/evidence.tsx", [
-    ["show the second person what the first one saw", "if (line.hidden) return <p>", "if (Date.now() < 0) return <p>"],
+  ...inFile("src/components/evidence/from-source.tsx", [["show the second person what the first one saw", "if (line.hidden) return <p>", "if (Date.now() < 0) return <p>"]]),
+  ...inFile("src/components/evidence/problem.tsx", [
     ["show compliance why a Data Bank finding was settled", "{reads ? resolution.reason : \"The reason is visible only to people who review the file.\"}", "{resolution.reason}"],
   ]),
   ...inFile("src/components/remedy.tsx", [
@@ -1081,7 +1082,7 @@ const BREAKS: Break[] = [
     ["decline on board certification alone", 'if (input.grounds === "board_certification_only")', `if (${NEVER})`],
     ["let the medical director decline", 'input.outcome === "declined" && person.role !== "committee_chair"', NEVER],
     ["decline a clean file without a vote", 'needsCommittee(evaluation) || outcome === "declined"', 'needsCommittee(evaluation)'],
-    ["take a second reviewer from any role", '(reviewer.role === "medical_director" || reviewer.role === "committee_chair")', "true"],
+    ["take a second reviewer from any role", "isDecider(reviewer)", "true"],
     ["take a second reviewer who worked on the file", " && !workedOn.has(reviewer.id)", ""],
   ]),
   // Facilities operated by the Indian Health Service, a tribe or an urban Indian organization.

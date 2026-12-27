@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { cannotDecide } from "./decide";
+import { cannotDecide, isDecider } from "./decide";
 import { due, fullName, plural } from "./describe";
 import { awaited, openQuestions, peopleWhoWorkedOn, type Evaluation, type LineState } from "./evaluate";
 import { waitingDecline } from "./second-review";
@@ -34,7 +34,8 @@ export function workLeft(items: Item[]): { state: LineState; name: string; lines
   }).filter(({ lines }) => lines > 0);
 }
 
-const byDeadline = (a: Item, b: Item) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999");
+/** The file with the nearest deadline first, and files without one last. */
+export const byDeadline = (a: Item, b: Item) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999");
 
 /** The files this person can decide today. The chair can also end a review that was never finished, and that one is not ready. */
 export const toDecide = (person: Person, items: Item[]) => items.filter(({ file, state }) => cannotDecide(state, person, peopleWhoWorkedOn(file), waitingDecline(file, state)) === null);
@@ -53,7 +54,7 @@ export function waitsForPerson(person: Person, items: Item[], monthly: { dueOn: 
     const [first] = mine;
     return say(first !== undefined && `${plural(mine.length, "file")}. Next is ${fullName(first.file.record.subject)}${first.state.clock ? `, ${due(first.state.clock).toLowerCase()}` : ""}`, question);
   }
-  if (person.role === "medical_director" || person.role === "committee_chair") {
+  if (isDecider(person)) {
     const mine = toDecide(person, items);
     const second = toConfirm(person, items).length;
     return say(second > 0 && `${plural(second, "decline")} for your second review`, mine.length > 0 && `${plural(mine.length, "file")} to decide. Next is ${fullName(mine.sort(byDeadline)[0].file.record.subject)}`, question);
