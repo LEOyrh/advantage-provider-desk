@@ -114,9 +114,11 @@ If someone types a valid NPI number, it can belong to a real person. The app loo
 
 ### 18. One set of rules for the browser and the server
 
-The rules for a valid answer are plain functions. The browser runs them while someone types, and the server runs the same ones before it saves. These rules are usually written twice, and over time the page starts to accept answers that the server refuses.
+While someone fills in the form, the browser points out mistakes right away, such as a date that does not exist or an NPI number with a missing digit. The server then checks every answer again before it saves anything, because a browser can be changed to send whatever someone wants. Both run the same code. If the rules were written once for the browser and once for the server, someone could change one and forget the other, and the form would accept an answer that the server refuses.
 
-**Cost:** the browser downloads the rules, so they cannot contain anything secret. Problems that only the server can detect, such as an NPI number that was already used, appear after sending.
+Some checks run only on the server. For example, it looks up the NPI number in the national registry if the number can belong to a real person, and it checks whether this account has already sent an application with it. The form asks for the number at the start, and the server checks it as soon as the person presses **Continue**.
+
+**Cost:** anyone can read the rules that the browser downloads, so they cannot contain anything secret. A rule that has to stay private, or that needs the database, can only run on the server.
 
 ### 19. Doctors in a medical group are reviewed individually
 
