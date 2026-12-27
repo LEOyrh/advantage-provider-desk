@@ -5,8 +5,8 @@ import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate, openQuestions } from "@/domain/evaluate";
-import type { Evaluation } from "@/domain/evaluate/line";
-import { toConfirm, toDecide, type Item } from "@/domain/overview";
+import type { Evaluation, Moment } from "@/domain/evaluate/line";
+import { toConfirm, toDecide } from "@/domain/overview";
 import { waitingDecline } from "@/domain/second-review";
 import type { Person } from "@/domain/types";
 import { COLUMN_HELP } from "@/guide/texts";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Work queue" };
 export default async function QueuePage() {
   const { db, workspaceId, person, people, now } = await getStaffSession();
   const today = dayIn(now);
-  const items: Item[] = (await loadFiles(db, workspaceId))
+  const items: Moment[] = (await loadFiles(db, workspaceId))
     .map((file) => ({ file, state: evaluate(file, today) }))
     .sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
 
@@ -48,10 +48,10 @@ export default async function QueuePage() {
   );
 }
 
-type Section = [title: string, items: Item[], empty: string];
+type Section = [title: string, items: Moment[], empty: string];
 
 /** The same files, sorted by what this person can do about them. */
-function queueFor(person: Person, items: Item[]): [string, Section[]] {
+function queueFor(person: Person, items: Moment[]): [string, Section[]] {
   const at = (...stages: Evaluation["stage"][]) => items.filter((i) => stages.includes(i.state.stage));
   if (person.role === "medical_director" || person.role === "committee_chair") {
     const mine = toDecide(person, items);
@@ -81,7 +81,7 @@ function queueFor(person: Person, items: Item[]): [string, Section[]] {
   ];
 }
 
-function Files({ items, people }: { items: Item[]; people: Person[] }) {
+function Files({ items, people }: { items: Moment[]; people: Person[] }) {
   return (
     <div className="sheet mt-3 overflow-x-auto">
       <table className="w-full min-w-[54rem] table-fixed text-left">

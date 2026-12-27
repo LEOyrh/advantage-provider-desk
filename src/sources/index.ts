@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { couldBeReal } from "@/domain/application";
 import { person } from "@/domain/names";
+import { couldBeReal } from "@/domain/npi";
 import type { SourceAnswer, SourceId, Subject } from "@/domain/types";
 import { madeUpPaper, nothingPrepared } from "@/seed/made-up";
 import { ALL_PAPERS, CASES } from "@/seed/world";

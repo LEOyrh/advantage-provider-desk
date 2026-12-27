@@ -4,13 +4,14 @@ import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import {
-  EMPTY, LISTS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, aboutWhom, couldBeReal, itemProblems, itemText, oneLine, openStep, printed, problemsIn, sameName, sampleAnswers, sampleOrganization,
-  statementFor, stepsFor, tidy, typedReadings, withItems,
-  type Answers, type Applicant, type Item, type ListStep, type Problem, type Statement, type StepId,
+  EMPTY, LISTS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, aboutWhom, itemProblems, itemText, oneLine, openStep, printed,
+  problemsIn, sameName, sampleAnswers, sampleOrganization, statementFor, stepsFor, tidy, typedReadings, withItems, type Answers,
+  type Applicant, type Item, type ListStep, type Problem, type Statement, type StepId,
 } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
 import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
+import { couldBeReal } from "@/domain/npi";
 import { isOperator } from "@/domain/policy";
 import { tidyItem, type Typed } from "@/domain/typed";
 import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain/types";

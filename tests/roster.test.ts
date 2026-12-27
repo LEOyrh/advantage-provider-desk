@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { couldBeReal } from "@/domain/application";
 import { evaluate } from "@/domain/evaluate";
 import { knownBy } from "@/domain/known";
 import { monthlyQuestions } from "@/domain/monitor";
+import { couldBeReal } from "@/domain/npi";
 import { MEDICAL_GROUP, REQUIREMENTS, isFor } from "@/domain/policy";
 import { colleagues, needsOwnReview, type Around, type Held, type Known, type RosterLine } from "@/domain/roster";
 import { CAN_BE_SUPERVISED, MOST_ROWS, compareRoster, contradictions, markOf, readRoster, sumUp, type ListOf, type Row } from "@/domain/roster-list";

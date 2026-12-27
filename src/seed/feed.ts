@@ -2,9 +2,9 @@
 import type { Row } from "@/db/client";
 import * as rows from "@/db/rows";
 import type { Table } from "@/db/rows";
+import type { Moment } from "@/domain/evaluate/line";
 import { concernsMembers, entriesOf, type Listing, type Place } from "@/domain/feed";
 import { knownBy } from "@/domain/known";
-import type { Moment } from "@/domain/notices";
 import type { RosterLine } from "@/domain/roster";
 import type { Membership, Subject } from "@/domain/types";
 import { MORE_CONTACTS, MORE_LISTINGS } from "./network";

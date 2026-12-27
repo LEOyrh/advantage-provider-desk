@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate, longDate } from "./dates";
 import { sha256 } from "./hash";
-import { couldBeReal } from "./application";
 import { plural } from "./labels";
 import { plain } from "./names";
+import { couldBeReal } from "./npi";
 import { WORKS_AS, type Known, type RosterLine, type WorksAs } from "./roster";
 import { hasSsn } from "./ssn";
 

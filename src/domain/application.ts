@@ -7,6 +7,7 @@ import {
   FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, answerLine, dateLine, facilityAnswerLine, jobLine, legalNameLine, nameLine, npiLine, ownerLine, printFacilityForm, printForm, siteLine,
   type FacilityForm, type Form, type Job, type Owned, type Site,
 } from "./form";
+import { npiProblem } from "./npi";
 import { FACILITY_TYPES, OPERATED_BY, OPERATORS, PLAN, isOperator } from "./policy";
 import { hasSsn } from "./ssn";
 
@@ -191,16 +192,6 @@ export const OWNER_FROM = 5;
 const EARLIEST_JOB = "1950-01";
 const LONGEST = { line: 120, note: 1000 };
 
-/**
- * A number that passes the official check digit (Luhn, with 80840 in front) can belong to a real person. Nothing here
- * may ever be made up about one of those.
- */
-export function couldBeReal(npi: string): boolean {
-  if (!/^\d{10}$/.test(npi)) return false;
-  const digits = `80840${npi}`.split("").map(Number).reverse();
-  return digits.reduce((sum, digit, i) => sum + (i % 2 === 0 ? digit : digit * 2 > 9 ? digit * 2 - 9 : digit * 2), 0) % 10 === 0;
-}
-
 /** One line of text for a form. A line break in a name could pass itself off as the next line of the form. */
 function line(text: string, empty: string): string | null {
   // A row of stars is no name either. Nothing could be looked up with it, and nobody could sign it.
@@ -286,7 +277,6 @@ export function withJobs(answers: Answers, jobs: Job[], today: string): Answers 
 
 /** "Reyes, Dana" or "Dana Reyes, MD". Nobody could tell later which part is the last name, and Medicare asks for each. */
 const TURNED = /,(?!\s*(?:jr|sr|ii|iii|iv)\.?\s*$)|[;\uFF0C\u060C\u3001]/i;
-const npiProblem = (npi: string) => (/^\d{10}$/.test(npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(npi) ? ` This one has ${npi.length}.` : ""}`);
 
 /** What is wrong with a whole list, one thing at a time. */
 function listProblem(step: ListStep, a: Answers, today: string, what: string, empty: string): string | null {

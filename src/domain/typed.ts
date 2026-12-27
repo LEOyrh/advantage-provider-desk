@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { EMPTY, LISTS, STEPS, couldBeReal, isListStep, itemProblems, problemsIn, tidy, withItems, type Answers, type Item, type ListField, type ListStep, type Problem, type StepId } from "./application";
+import {
+  EMPTY, LISTS, STEPS, isListStep, itemProblems, problemsIn, tidy, withItems, type Answers, type Item, type ListField, type ListStep,
+  type Problem, type StepId,
+} from "./application";
+import { couldBeReal } from "./npi";
 
 /**
  * What stands in the boxes of one part of the application, and what is wrong with it. The browser asks while someone

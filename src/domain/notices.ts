@@ -2,7 +2,7 @@
 import { addDays, daysBetween, longDate } from "./dates";
 import { cannotDecide } from "./decide";
 import { needsCommittee, peopleWhoWorkedOn } from "./evaluate";
-import type { Evaluation } from "./evaluate/line";
+import type { Moment } from "./evaluate/line";
 import { awaited } from "./evaluate/requests";
 import { formsOn } from "./evaluate/signed-form";
 import { evidenceHash, evidenceRecord } from "./evidence";
@@ -52,11 +52,6 @@ export interface Notice {
   /** Nobody is told the same thing about the same thing twice. It starts with the file, because two can have the same deadline. */
   about: string;
   says: string;
-}
-
-export interface Moment {
-  file: CaseFile;
-  state: Evaluation;
 }
 
 const listed = (requests: ApplicantRequest[]) => [...new Set(requests.map((r) => REQUIREMENTS.find((one) => one.id === r.requirementId)!.title))].join(", ");

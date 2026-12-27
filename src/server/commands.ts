@@ -16,12 +16,12 @@ import {
 import { isGrounded } from "@/domain/ground";
 import { lastReview, monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
-import { couldBeReal } from "@/domain/application";
 import { targetNameOf } from "@/domain/evaluate/evaluate-line";
 import type { Evaluation, Line } from "@/domain/evaluate/line";
 import { wantedFields } from "@/domain/evaluate/readings";
 import { openRequest, problemOf, requestFor } from "@/domain/evaluate/requests";
 import { ownership } from "@/domain/evaluate/signed-form";
+import { couldBeReal } from "@/domain/npi";
 import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Escalation, Grounds, Organization, Outcome, Owner, Person, ProposedDecline, Role, SourceAnswer, SourceCheck } from "@/domain/types";
 import { readPaper, toDocument } from "@/seed/build";

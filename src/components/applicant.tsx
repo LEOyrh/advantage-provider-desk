@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { sendDocument, writeLetter } from "@/app/actions";
-import { couldBeReal } from "@/domain/application";
 import { addDays, longDate } from "@/domain/dates";
 import { fullName, reasonOf } from "@/domain/describe";
 import type { Evaluation } from "@/domain/evaluate/line";
 import { awaited, awaitedOn } from "@/domain/evaluate/requests";
 import { GROUNDS_NAMES } from "@/domain/labels";
+import { couldBeReal } from "@/domain/npi";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
 import { takesLetter } from "@/domain/remedy";
 import { formLine } from "@/domain/review";

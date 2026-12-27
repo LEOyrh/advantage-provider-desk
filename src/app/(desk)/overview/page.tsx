@@ -8,8 +8,9 @@ import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
 import { addDays, dayIn, daysBetween, longDate } from "@/domain/dates";
 import { due, fullName, reasonOf, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
+import type { Moment } from "@/domain/evaluate/line";
 import { ROLE_DOES, ROLE_NAMES, plural } from "@/domain/labels";
-import { waitsForPerson, workLeft, type Item } from "@/domain/overview";
+import { waitsForPerson, workLeft } from "@/domain/overview";
 import { countInvited } from "@/server/invitations";
 import { LINE_STATE_HELP, STAGE_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
@@ -27,7 +28,7 @@ export default async function OverviewPage() {
     loadRuns(db, workspaceId),
     countInvited(db, workspaceId),
   ]);
-  const items: Item[] = files.map((file) => ({ file, state: evaluate(file, today) })).sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
+  const items: Moment[] = files.map((file) => ({ file, state: evaluate(file, today) })).sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
   const ready = items.filter(({ state }) => state.stage === "ready");
   const checking = items.filter(({ state }) => state.stage === "working" || state.stage === "with_applicant");
   const members = memberships.filter((m) => m.status === "active").map((m) => subjects.get(m.providerId)!);
@@ -158,7 +159,7 @@ function Stage({ name, help, count, children }: { name: string; help: string; co
   );
 }
 
-function Files({ items, empty, columns }: { items: Item[]; empty: string; columns?: boolean }) {
+function Files({ items, empty, columns }: { items: Moment[]; empty: string; columns?: boolean }) {
   if (items.length === 0) return <p className="text-soft">{empty}</p>;
   return (
     <ul className={`grid gap-x-6 ${columns ? "sm:grid-cols-2" : ""}`}>

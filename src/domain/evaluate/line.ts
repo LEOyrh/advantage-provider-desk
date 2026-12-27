@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Requirement } from "../policy";
 import type {
-  CaseDocument, Decision, Elsewhere, Escalation, FindingKind, LineReview, Outcome, Reading, Resolution, SourceAnswer, SourceCheck,
-  SourceId,
+  CaseDocument, CaseFile, Decision, Elsewhere, Escalation, FindingKind, LineReview, Outcome, Reading, Resolution, SourceAnswer,
+  SourceCheck, SourceId,
 } from "../types";
 import type { ListEntry } from "./checks";
 
@@ -97,4 +97,10 @@ export interface Evaluation {
   /** The last full review has run out, and something they were asked for in time never came. */
   unfinished: boolean;
   decision: Decision | null;
+}
+
+/** A file, with what the rules say about it on one day. */
+export interface Moment {
+  file: CaseFile;
+  state: Evaluation;
 }

@@ -1021,7 +1021,6 @@ const BREAKS: Break[] = [
     ["take a name with the last name first, or with a title", "TURNED.test(a.name)", NEVER],
     ["let a name add lines to the application", 'if (/[\\p{Cc}\\u2028\\u2029]/u.test(text)) return "Enter this on one line.";', ""],
     ["take a Social Security number on the application", "hasSsn(text) ?", "false ?"],
-    ["take a real NPI number for a made-up one", "% 10 === 0", "% 10 === 11"],
     ["skip the question about a gap", "return gaps.length > 0 ? note(", "return false ? note("],
     ["keep a reason that was given for another gap", "gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today))", "true"],
     ["store characters that nobody can see", 'text.replace(/[\\p{Cf}\\p{DI}\\u2800]/gu, "")', "text"],
@@ -1031,6 +1030,7 @@ const BREAKS: Break[] = [
     ["take a yes about discipline without a word on what happened", 'a.discipline === "yes" ? note(', "false ? note("],
     ["take a job that ends before it starts", "job.to < job.from", "false"],
   ]),
+  ...inFile("src/domain/npi.ts", [["take a real NPI number for a made-up one", "% 10 === 0", "% 10 === 11"]]),
   ...inFile("src/domain/policy.ts", [
     ["let a facility in without a license", 'new Set(["license", "facility_license", "medicare_agreement"])', 'new Set(["license"])'],
     ["explain a board action away", 'board_action: ["for_committee"]', 'board_action: ["explained", "for_committee"]'],
