@@ -6,6 +6,7 @@ import { GROUNDS_NAMES } from "@/domain/describe";
 import { keyOf } from "@/domain/feed";
 import { CLOCK } from "@/domain/policy";
 import type { CaseRecord, Decision, Person, ProposedDecline } from "@/domain/types";
+import { Fact } from "./fact";
 import { ClaimsState, inDirectory } from "./feed";
 import { nameIn } from "./people";
 
@@ -104,15 +105,6 @@ function Heard({ told }: { told: Change[] }) {
       <p className="mt-2">
         <Link href="/feed">Directory and claims</Link>
       </p>
-    </div>
-  );
-}
-
-function Fact({ term, children }: { term: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="text-soft">{term}</dt>
-      <dd>{children}</dd>
     </div>
   );
 }

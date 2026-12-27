@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { boldDeadline } from "@/components/deadline";
 import Link from "@/components/link";
+import { Table } from "@/components/table";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { isDecider } from "@/domain/decide";
@@ -84,66 +85,54 @@ function queueFor(person: Person, items: Item[]): [string, Section[]] {
 
 function Files({ items, people }: { items: Item[]; people: Person[] }) {
   return (
-    <div className="sheet mt-3 overflow-x-auto">
-      <table className="w-full min-w-[54rem] table-fixed text-left">
-        <thead className="border-b border-line text-soft">
-          <tr>
-            <th className="w-[26%] px-4 py-2 font-normal">Provider</th>
-            <th data-help={COLUMN_HELP.next} className="w-[21%] px-4 py-2 font-normal">
-              Next
-            </th>
-            <th data-help={COLUMN_HELP.progress} className="w-[11%] px-4 py-2 font-normal">
-              Items complete
-            </th>
-            <th data-help={COLUMN_HELP.deadline} className="w-[28%] px-4 py-2 font-normal">
-              Deadline
-            </th>
-            <th data-help={COLUMN_HELP.coordinator} className="w-[14%] px-4 py-2 font-normal">
-              Coordinator
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map(({ file, state }) => (
-            <tr key={file.record.id} className="border-b border-line align-top last:border-0 hover:bg-ground/50">
-              <th scope="row" className="px-4 py-3 font-normal">
-                <Link href={`/cases/${file.record.id}`} className="font-bold">
-                  {fullName(file.record.subject)}
-                </Link>
+    <Table
+      className="min-w-[54rem] table-fixed"
+      heads={[
+        { name: "Provider", width: "w-[26%]" },
+        { name: "Next", width: "w-[21%]", help: COLUMN_HELP.next },
+        { name: "Items complete", width: "w-[11%]", help: COLUMN_HELP.progress },
+        { name: "Deadline", width: "w-[28%]", help: COLUMN_HELP.deadline },
+        { name: "Coordinator", width: "w-[14%]", help: COLUMN_HELP.coordinator },
+      ]}
+    >
+      {items.map(({ file, state }) => (
+        <tr key={file.record.id} className="border-b border-line align-top last:border-0 hover:bg-ground/50">
+          <th scope="row" className="px-4 py-3 font-normal">
+            <Link href={`/cases/${file.record.id}`} className="font-bold">
+              {fullName(file.record.subject)}
+            </Link>
+            <span className="block text-soft">
+              {what(file.record.subject)}
+              {(file.record.reason !== "initial" || file.record.follows) && `. ${reasonOf(file.record)}`}
+            </span>
+          </th>
+          <td className="px-4 py-3">
+            {nextSteps(state, waitingDecline(file, state)).map((step) => (
+              <span key={step} className="block">
+                {step}
+              </span>
+            ))}
+          </td>
+          <td className="px-4 py-3">
+            {state.progress.done} of {state.progress.total}
+          </td>
+          <td className="px-4 py-3">
+            {state.clock ? (
+              <>
+                <span className={boldDeadline(state.clock.daysLeft)}>{due(state.clock)}</span>
                 <span className="block text-soft">
-                  {what(file.record.subject)}
-                  {(file.record.reason !== "initial" || file.record.follows) && `. ${reasonOf(file.record)}`}
+                  {state.clock.label}, {longDate(state.clock.dueOn)}
                 </span>
-              </th>
-              <td className="px-4 py-3">
-                {nextSteps(state, waitingDecline(file, state)).map((step) => (
-                  <span key={step} className="block">
-                    {step}
-                  </span>
-                ))}
-              </td>
-              <td className="px-4 py-3">
-                {state.progress.done} of {state.progress.total}
-              </td>
-              <td className="px-4 py-3">
-                {state.clock ? (
-                  <>
-                    <span className={boldDeadline(state.clock.daysLeft)}>{due(state.clock)}</span>
-                    <span className="block text-soft">
-                      {state.clock.label}, {longDate(state.clock.dueOn)}
-                    </span>
-                  </>
-                ) : state.decision ? (
-                  longDate(state.decision.decidedOn)
-                ) : (
-                  "As soon as possible"
-                )}
-              </td>
-              <td className="px-4 py-3">{people.find((p) => p.id === file.record.assignedTo)?.name}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+              </>
+            ) : state.decision ? (
+              longDate(state.decision.decidedOn)
+            ) : (
+              "As soon as possible"
+            )}
+          </td>
+          <td className="px-4 py-3">{people.find((p) => p.id === file.record.assignedTo)?.name}</td>
+        </tr>
+      ))}
+    </Table>
   );
 }

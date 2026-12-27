@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { ReactNode } from "react";
 import Link from "@/components/link";
+import { Table } from "@/components/table";
 import type { Membership } from "@/db/load";
 import { longDate } from "@/domain/dates";
 import { fullName, what } from "@/domain/describe";
@@ -13,21 +14,17 @@ export function Providers({ title, middle, children }: { title: string; middle: 
   return (
     <section className="mt-8">
       <h2>{title}</h2>
-      <div className="sheet mt-3 overflow-x-auto">
-        <table className="w-full min-w-[44rem] table-fixed text-left">
-          <thead className="border-b border-line text-soft">
-            <tr>
-              <th className="w-[30%] px-4 py-2 font-normal">Name</th>
-              <th className="w-[32%] px-4 py-2 font-normal">{middle}</th>
-              <th className="w-[22%] px-4 py-2 font-normal">Status</th>
-              <th data-help={COLUMN_HELP.nextReview} className="px-4 py-2 font-normal">
-                Next review
-              </th>
-            </tr>
-          </thead>
-          <tbody>{children}</tbody>
-        </table>
-      </div>
+      <Table
+        className="min-w-[44rem] table-fixed"
+        heads={[
+          { name: "Name", width: "w-[30%]" },
+          { name: middle, width: "w-[32%]" },
+          { name: "Status", width: "w-[22%]" },
+          { name: "Next review", help: COLUMN_HELP.nextReview },
+        ]}
+      >
+        {children}
+      </Table>
     </section>
   );
 }
