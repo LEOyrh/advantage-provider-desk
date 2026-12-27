@@ -74,9 +74,11 @@ A [library](https://better-auth.com) inside the app hashes passwords and creates
 
 ### 12. Each account has its own workspace
 
-A signed application goes into a workspace that belongs to the applicant's account. It contains the plan's fictional staff and only what that person submitted. The visitor can act as the applicant or as the plan. The code behind it is the same as for the sample files, so a typed application goes through the same rules, reviews and decision.
+The site is public and anyone can create an account, so one person's application must not be visible to everyone else. That is why each account has its own workspace. Everyone gets the same pages, such as the work queue, the issues, the network and monthly monitoring, but each workspace has its own data. An account's workspace contains only the application that person signed and the plan's fictional staff. The person can send an application, switch to the plan's staff and review it. Nobody else can open that workspace.
 
-**Cost:** there is no view of all applicants at once. A real version would have one workspace for the plan, and staff would sign in to it.
+The sample files are separate from that. Each visitor gets a private copy of them and does not need an account, so a change one visitor makes is not shown to the others. An application and the sample files go through the same rules, reviews and decision.
+
+**Cost:** nobody can see all applicants in one place. A real version would have one workspace for the plan with all its applicants, and staff would sign in to it.
 
 ### 13. The second AI is an open model
 
