@@ -2,8 +2,8 @@
 import Link from "@/components/link";
 import type { Change } from "@/db/load";
 import { addDays, longDate } from "@/domain/dates";
-import { GROUNDS_NAMES } from "@/domain/describe";
 import { keyOf } from "@/domain/feed";
+import { GROUNDS_NAMES } from "@/domain/labels";
 import { CLOCK } from "@/domain/policy";
 import type { CaseRecord, Decision, Person, ProposedDecline } from "@/domain/types";
 import { ClaimsState, inDirectory } from "./feed";

@@ -1639,7 +1639,7 @@ const BREAKS: Break[] = [
     ["log someone who stays who they are", "person && person.id !== session.person.id", "person"],
   ]),
   ...inFile("src/app/actions.ts", [["say that the recruiter was somebody else first", "await rememberWorkspace(samples, recruits ? RECRUITER : undefined);\n  } else if (recruits)", "await rememberWorkspace(samples);\n  }\n  if (recruits)"]]),
-  ...inFile("src/domain/describe.ts", [["let an applicant pass for a colleague", 'role === "applicant" ? `${name}, applicant` : name', "name || role"]]),
+  ...inFile("src/domain/labels.ts", [["let an applicant pass for a colleague", 'role === "applicant" ? `${name}, applicant` : name', "name || role"]]),
   ...inFile("src/app/(desk)/log/page.tsx", [["say nothing when the log is full", "all && (await looksAreFull(session)) && (", "false && ("]]),
   ...inFile("src/app/(desk)/log/download/route.ts", [
     ["give a copy of the log to anyone", "if (!session || !mayReadLooks(session.person.role))", "if (!session)"],
@@ -1724,7 +1724,7 @@ const GUIDE = ["overview", "guide"];
 const SCANS = ["page", "scans", "lessons"];
 const PARTS = [GUIDE, SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, DECLINES, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, WALKS, HISTORIES];
 /** What probably notices when the most likely ones do not. The histories take over a minute, so nobody else waits for them. */
-const second = (file: string) => (/(evaluate|review|carry|again|describe|016_review)\.(ts|sql)$/.test(file) ? [STORIES, FEED] : /(feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
+const second = (file: string) => (/(evaluate|review|carry|again|describe|labels|016_review)\.(ts|sql)$/.test(file) ? [STORIES, FEED] : /(feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
 const first = (file: string) => (/second.review|declines|lapses|proposed|signed\.tsx|queue\//.test(file) ? DECLINES : /geo\/|guide\/|overview\.ts/.test(file) ? GUIDE : /presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /review/.test(file) && !file.startsWith("src/components") ? DATABASE : /appl|papers|made-up|again|carry|registry|session|dates|use-checked|components\/answers|review-form/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");

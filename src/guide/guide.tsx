@@ -5,7 +5,7 @@ import { driver } from "driver.js";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { leaveTour, showStop } from "@/app/actions";
-import { ROLE_NAMES } from "@/domain/describe";
+import { ROLE_NAMES } from "@/domain/labels";
 import type { Person } from "@/domain/types";
 import { goTo, isNew, usePlace, type Place } from "./place";
 import { STOPS } from "./stops";

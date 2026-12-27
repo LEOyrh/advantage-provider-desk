@@ -3,7 +3,7 @@
 
 import { useActionState, useState } from "react";
 import { decide } from "@/app/actions";
-import { GROUNDS_NAMES } from "@/domain/describe";
+import { GROUNDS_NAMES } from "@/domain/labels";
 import type { Grounds } from "@/domain/types";
 
 interface Props {

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
-import { stateName } from "./describe";
+import { stateName } from "./labels";
 import { plain } from "./names";
 import type { Location } from "./types";
 

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { confirmDecline, sendBackDecline, withdrawDecline } from "@/app/actions";
 import { longDate } from "@/domain/dates";
-import { GROUNDS_NAMES } from "@/domain/describe";
+import { GROUNDS_NAMES } from "@/domain/labels";
 import type { CaseRecord, Person, ProposedDecline } from "@/domain/types";
 import { ActionForm } from "./action-form";
 

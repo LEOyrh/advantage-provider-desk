@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, addMonths, daysBetween, isDate, longDate, monthName } from "./dates";
-import { stateName } from "./describe";
 import { isList, isNotAsked, label, money, readOwner, usable } from "./fields";
 import { questionFor } from "./form";
 import { findGaps } from "./gaps";
 import { fingerprintOf } from "./hash";
+import { stateName } from "./labels";
 import { person, plain } from "./names";
 import { CLOCK, DECLARED, DECLARED_BY_ORGANIZATION, LETTER_FOR_LICENSE, LETTER_FOR_POLICY, MUST_BE_IN_EFFECT, NEEDS_COMMITTEE, OPERATORS, PLAN, REQUIREMENTS, SETTLED_BY, SOURCE_NAMES, isFor, type Requirement } from "./policy";
 import type {

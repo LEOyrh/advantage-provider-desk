@@ -2,6 +2,7 @@
 import { addDays, isDate, longDate } from "./dates";
 import { sha256 } from "./hash";
 import { couldBeReal } from "./application";
+import { plural } from "./labels";
 import { plain } from "./names";
 import { WORKS_AS, type Known, type RosterLine, type WorksAs } from "./roster";
 import { hasSsn } from "./ssn";
@@ -362,7 +363,5 @@ function oddThings({ roster, rows, added, left, changed, knownBy, others }: Foun
 export const markOf = (organizationId: string, roster: RosterLine[], comparison: Comparison) =>
   sha256([organizationId, roster.filter((l) => l.endedOn === null).map((l) => l.id).sort(), comparison]);
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
-
 export const sumUp = ({ added, left, changed }: Comparison) =>
-  [added.length > 0 && `${added.length} new`, left.length > 0 && `${left.length} left`, changed.length > 0 && plural(changed.length, "change", "changes")].filter(Boolean).join(", ") || "nothing new";
+  [added.length > 0 && `${added.length} new`, left.length > 0 && `${left.length} left`, changed.length > 0 && plural(changed.length, "change")].filter(Boolean).join(", ") || "nothing new";

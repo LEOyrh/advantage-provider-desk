@@ -2,8 +2,9 @@
 import { sendDocument, writeLetter } from "@/app/actions";
 import { couldBeReal } from "@/domain/application";
 import { addDays, longDate } from "@/domain/dates";
-import { GROUNDS_NAMES, fullName, reasonOf } from "@/domain/describe";
+import { fullName, reasonOf } from "@/domain/describe";
 import { awaited, awaitedOn, type Evaluation } from "@/domain/evaluate";
+import { GROUNDS_NAMES } from "@/domain/labels";
 import { CLOCK, REQUIREMENTS } from "@/domain/policy";
 import { takesLetter } from "@/domain/remedy";
 import { formLine } from "@/domain/review";
