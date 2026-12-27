@@ -2,18 +2,19 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 import type { ReactNode } from "react";
-import { actAs } from "@/app/actions";
 import { boldDeadline } from "@/components/deadline";
 import { Tick, Ticks } from "@/components/ticks";
 import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
 import { addDays, dayIn, daysBetween, longDate } from "@/domain/dates";
-import { ROLE_DOES, ROLE_NAMES, due, fullName, plural, reasonOf, what } from "@/domain/describe";
+import { due, fullName, plural, reasonOf, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { MONITORING_DAYS } from "@/domain/monitor";
-import { byDeadline, waitsForPerson, workLeft, type Item } from "@/domain/overview";
+import { byDeadline, workLeft, type Item } from "@/domain/overview";
 import { countInvited } from "@/server/invitations";
-import { LINE_STATE_HELP, STAGE_HELP } from "@/guide/texts";
+import { STAGE_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
+import { OpenWork } from "./open-work";
+import { PeopleList } from "./people-list";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -38,7 +39,6 @@ export default async function OverviewPage() {
   const again = underReview.length;
   const due = underReview.filter(({ file }) => file.record.reason === "recredentialing").length;
   const why = due === again ? "for recredentialing" : due === 0 ? "because of a new finding" : "for recredentialing or because of a new finding";
-  const work = workLeft(items);
   const nextRun = runs[0] ? addDays(runs[0].ranOn, MONITORING_DAYS) : today;
   const monthly = { dueOn: nextRun, daysLeft: daysBetween(today, nextRun) };
 
@@ -83,66 +83,8 @@ export default async function OverviewPage() {
       </p>
 
       <div className="mt-12 grid items-start gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
-        <section data-guide="work">
-          <h2>Open work</h2>
-          {work.length === 0 ? (
-            <p className="mt-2 text-soft">There is no open work.{ready.length > 0 && " All open files are waiting for a decision."}</p>
-          ) : (
-            <dl className="mt-3 border-t border-line">
-              {work.map(({ state, name, lines, files }) => (
-                <div key={state} className="border-b border-line py-2.5">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt data-help={LINE_STATE_HELP[state]} className="font-semibold">
-                      {name}
-                    </dt>
-                    <dd className="text-soft">
-                      {plural(lines, "item")} in {plural(files, "file")}
-                    </dd>
-                  </div>
-                  <dd aria-hidden className="mt-1.5 flex flex-wrap gap-[3px]">
-                    {Array.from({ length: lines }, (_, i) => (
-                      <Tick key={i} state={state} />
-                    ))}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          <p className="mt-3">
-            <Link href="/problems">Go to issues</Link>
-          </p>
-        </section>
-
-        <section data-guide="people">
-          <h2>People and roles</h2>
-          {!owned && <p className="text-soft">In this demo you can switch to any of these people. In a real system, each person would sign in with their own account.</p>}
-          <ul className="sheet mt-3 divide-y divide-line">
-            {people.map((one) => {
-              const waits = waitsForPerson(one, items, monthly);
-              return (
-                <li key={one.id} className="grid items-center gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[12.5rem_minmax(0,1fr)_6rem]">
-                  <div>
-                    <p className="font-bold">{one.name}</p>
-                    <p className="text-sm text-soft">{ROLE_NAMES[one.role]}</p>
-                  </div>
-                  <div>
-                    <p>{waits ?? <span className="text-soft">No open work.</span>}</p>
-                    <p className="text-sm text-soft">{ROLE_DOES[one.role]}</p>
-                  </div>
-                  {one.id === person.id ? (
-                    <p className="text-soft sm:justify-self-end">Current role</p>
-                  ) : (
-                    <form action={actAs} className="sm:justify-self-end">
-                      <button name="person" value={one.id} aria-label={`Switch to ${one.name}`} className="btn btn-quiet px-3 py-1.5">
-                        Switch
-                      </button>
-                    </form>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <OpenWork work={workLeft(items)} ready={ready} />
+        <PeopleList people={people} person={person} items={items} monthly={monthly} owned={owned} />
       </div>
     </>
   );

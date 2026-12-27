@@ -4,17 +4,17 @@ import Link from "@/components/link";
 import { ActionForm } from "@/components/action-form";
 import { NoticeList } from "@/components/notices";
 import { getDb } from "@/db/client";
-import { ORGANIZATION_STEPS, OWNER_FROM, PERSON_STEPS, aboutWhom, isDone, openStep, stepsFor, type Applicant } from "@/domain/application";
-import { dayIn, longDate } from "@/domain/dates";
-import { PLAN } from "@/domain/policy";
+import { ORGANIZATION_STEPS, PERSON_STEPS, aboutWhom, isDone, openStep, stepsFor, type Applicant } from "@/domain/application";
+import { dayIn } from "@/domain/dates";
 import { loadDraft, loadSigned } from "@/server/applications";
-import { RULES } from "@/server/auth";
 import { currentAccount } from "@/server/desk";
 import { findTakenUp } from "@/server/invitations";
 import { loadNews } from "@/server/notices";
 import { currentInvitation } from "@/server/session";
-import { tryOut } from "../../(account)/actions";
-import { acceptInvitation, openNews, startAs, useMadeUp as fillIn } from "../actions";
+import { acceptInvitation, openNews, startAs } from "../actions";
+import { BeforeYouApply } from "./before-you-apply";
+import { PrototypeNote } from "./prototype-note";
+import { SubmittedApplications } from "./submitted-applications";
 
 export const metadata: Metadata = { title: "Apply" };
 
@@ -46,22 +46,7 @@ export default async function Apply() {
             <NoticeList notices={news} action={openNews} wide />
           </section>
         )}
-        {sent.length > 0 && (
-          <section className="sheet p-6 sm:p-8">
-            <h2>Submitted applications</h2>
-            <ul className="mt-3 divide-y divide-line">
-              {sent.map((s) => (
-                <li key={`${s.caseId} ${s.signedAt}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
-                  <span>
-                    <strong>{s.about}</strong>, signed {s.organization && `by ${s.typedName} `}
-                    {longDate(dayIn(new Date(s.signedAt)))}
-                  </span>
-                  <Link href={`/apply/sent/${s.caseId}`}>View status</Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {sent.length > 0 && <SubmittedApplications sent={sent} />}
         {invited && account && (
           <section className="sheet p-6 sm:p-8">
             <h1>{invited.letter.from} invited you</h1>
@@ -122,51 +107,10 @@ export default async function Apply() {
               )}
             </div>
           )}
-          <div className="mt-8 bg-marker p-4">
-            <p>
-              <strong>This is a prototype, not a real plan,</strong> so nothing you submit is used for credentialing. Please do not enter private information. You can also fill in the form with a sample doctor or hospital.{done > 0 && " That replaces your answers."}
-            </p>
-            {account ? (
-              <form action={fillIn} className="mt-3 flex flex-wrap gap-3">
-                <button name="as" value="person" className="btn btn-quiet">
-                  Use a sample doctor
-                </button>
-                <button name="as" value="organization" className="btn btn-quiet">
-                  Use a sample hospital
-                </button>
-              </form>
-            ) : (
-              <div className="mt-3">
-                <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
-                <p className="mt-2">You can fill in the application without an email address or a password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.</p>
-              </div>
-            )}
-          </div>
+          <PrototypeNote signedIn={Boolean(account)} replaces={done > 0} />
         </section>
       </div>
-      <aside className="space-y-6 lg:pt-2">
-        <div>
-          <h2>What you will need</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>Your NPI number or the organization’s NPI number</li>
-            <li>If you apply for yourself, your work history for the last {PLAN.workHistoryYears} years, including the months</li>
-            <li>If you apply for an organization, its locations and everyone who owns {OWNER_FROM} percent or more</li>
-          </ul>
-          <p className="mt-2 text-soft">Later we will tell you which documents we need, such as the license. This prototype does not accept real documents, so you will use samples.</p>
-        </div>
-        <div>
-          <h2>What we ask everyone</h2>
-          <p className="mt-2 text-soft">
-            Medicare rules require every plan to ask practitioners about discipline, lost privileges, felonies and limits on their work. Organizations answer the same questions that Medicare asks when they enroll. Answering yes does not automatically lead to a decline, because a committee of clinicians reviews your explanation.
-          </p>
-        </div>
-        <div>
-          <h2>Does your hospital apply for you?</h2>
-          <p className="mt-2 text-soft">
-            If you only see patients in the hospital, the hospital can list you on its roster and you do not need your own application. <Link href="/docs/product/organizations">Who needs their own application</Link>
-          </p>
-        </div>
-      </aside>
+      <BeforeYouApply />
     </div>
   );
 }

@@ -43,8 +43,9 @@ const BREAKS: Break[] = [
     ["end the tour on a desk that belongs to somebody", "if (!person || session.owned) return;", "if (!person) return;"],
     ["send a recruiter to a page they cannot open after the tour", 'person.role === "recruiter" ? "/invitations" : null', "null"],
   ]),
-  ...inFile("src/app/(desk)/network/page.tsx", [["name a county when nobody chose one", 'county === null ? "There are no providers in the network yet." : ', ""], ["say of someone who is excluded that only the name is the same", 'count("held") - excluded', 'count("held")']]),
-  ...inFile("src/app/(desk)/overview/page.tsx", [["say that files wait for a decision when there are none", 'ready.length > 0 && " All', '" All']]),
+  ...inFile("src/app/(desk)/network/county-counts.tsx", [["name a county when nobody chose one", 'county === null ? "There are no providers in the network yet." : ', ""]]),
+  ...inFile("src/app/(desk)/network/staffing.tsx", [["say of someone who is excluded that only the name is the same", 'count("held") - excluded', 'count("held")']]),
+  ...inFile("src/app/(desk)/overview/open-work.tsx", [["say that files wait for a decision when there are none", 'ready.length > 0 && " All', '" All']]),
   ...inFile("src/app/(desk)/queue/page.tsx", [["show the chair the same file twice", '.filter((i) => !mine.includes(i)), ""],\n        ["Decided"', ', ""],\n        ["Decided"']]),
   ...inFile("src/domain/names.ts", [
     ["take two people for one whose names differ by a vowel sign", "/[^\\p{L}\\p{M}\\p{N}]+/u", "/[^\\p{L}\\p{N}]+/u"],
