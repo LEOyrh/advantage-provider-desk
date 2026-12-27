@@ -98,7 +98,7 @@ See [more about hospitals and medical groups](organizations.md).
 
 | What happens | What the app does | What a person does |
 |---|---|---|
-| The application is incomplete | Lists what is missing. The plan has 10 days to tell the applicant | A coordinator asks for each document and sets a due date |
+| The application is incomplete | Lists what is missing. The plan has 10 days to tell the applicant | A coordinator asks for each document. The app gives the applicant 14 days to send it |
 | Two records disagree | Shows an issue with both records | A coordinator explains the difference or leaves it to the committee. The plan's policy says which issues a coordinator can explain |
 | A source doesn't respond | Records that there was no response, and keeps the item open | A coordinator tries again. Two people can also verify licenses, certificates, training, drug registrations and the Medicare agreement manually, one after the other. See [the steps](../architecture/failures.md#resolving-a-failed-item) |
 | A coordinator isn't sure what something means | Keeps the item open until the question is answered | The coordinator asks one colleague by name, who has three days to answer |
@@ -120,7 +120,7 @@ While the second review is open:
 - Nobody can approve the file or sign another decline.
 - The deadlines still apply, and the file stays in the list with its due date.
 - The chair can withdraw the decline.
-- If the evidence changes, the app cancels the decline and notifies both of them. The file then needs a new decision. This happens when a document is added, a check expires or monthly monitoring finds something. It also happens when someone confirms on another file that the same person is on a federal list.
+- If the evidence changes, the app cancels the decline and notifies the chair and the second reviewer. The file then needs a new decision. The evidence changes when someone adds a document, a check expires or monthly monitoring finds something. It also changes when someone confirms on another file that the same person is on a federal list.
 
 After the chair has signed a decline, only the committee can approve or decline that provider, even if the decline is sent back, withdrawn or canceled. That way, a medical director can't undo the committee's vote alone.
 
@@ -128,7 +128,7 @@ After the chair has signed a decline, only the committee can approve or decline 
 
 - **Right after approval,** members can find the provider in the directory, and the claims system pays them from that day. See [what each decision changes](../architecture/feed.md#effects-of-each-event).
 - **Every month,** someone at the plan opens **Monthly monitoring** and presses **Run now**. The app then checks the lists and boards again for everyone in the network. The prototype doesn't start this by itself.
-- **If monitoring finds a problem,** the app adds it to the provider's open file or opens a new one, and the committee decides. It also opens a file when a source doesn't respond. If that source later reports no problem, the medical director can approve the file, unless it is about a facility.
+- **If monitoring finds a problem,** the app adds it to the provider's open file. If there is no open file, the app opens a new one, and the committee decides on it. The app also opens a file when a source doesn't respond. If that source later reports no problem, the medical director can approve the file, unless it is about a facility.
 - **The provider can't see a file that monitoring opened,** so the app doesn't send them any questions. The coordinator calls or writes to them, and adds the answer when resolving the issue.
 - **An issue that was resolved doesn't come back** until the record changes. For example, a coordinator only has to find out once that a name on the list belongs to someone else.
 - **Every 36 months,** the provider goes through recredentialing. The person who approves can also choose 12 months to watch someone more closely. Monthly monitoring opens the file six months before, and the provider signs again. Training and work history aren't checked again, because they don't change. The plan adds its own record of quality and complaints. See [how recredentialing works](reviews.md).

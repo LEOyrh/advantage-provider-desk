@@ -52,7 +52,7 @@ A coordinator who needs help can send a question about one item to one person: s
 - The colleague sees the question at the top of their work queue, and answers on the item itself.
 - After three days without an answer, compliance and the person who asked are notified.
 - **Answering counts as work on the file.** Someone who answers can no longer approve or decline that provider. The form says so before the question is sent.
-- **One medical director always has to stay out of it.** A decline needs a second reviewer who had no part in the file. If both medical directors had answered a question, neither of them could be that reviewer.
+- **One medical director always has to stay out of it.** A decline needs a second reviewer who had no part in the file. If both medical directors had answered a question, neither of them could be that reviewer, and a file that has to be declined could never be closed.
 - A question about a Data Bank result can only go to a medical director. Compliance sees that someone asked a question, but not what it says.
 
 ## Failures during daily work
@@ -72,8 +72,8 @@ A coordinator who needs help can send a question about one item to one person: s
 | Two people review the same item | The second review is refused, because the item has already been reviewed | Nothing |
 | Two people sign the same file | One signature counts. The other person sees that the file already has a decision | Nothing |
 | Monthly monitoring runs twice in a day | The second run is refused | Nothing |
-| Monthly monitoring finds something while someone signs | The app finishes one before it starts the other, so the second one already includes the result of the first | Nothing |
-| A deadline is close and no one has acted | Whoever has the next step gets a notice five days before | They do the next step |
+| Monthly monitoring finds something while someone signs | The app finishes whichever started first, and then does the other. If monitoring was first, the app checks the signature against what monitoring found | Nothing |
+| A deadline is close and no one has acted | Whoever has the next step gets a notice five days before | Take that step |
 | The claims system doesn't respond | The decision still counts, and the directory is updated. The update for the claims system waits and is [sent when it is back](feed.md#how-updates-are-sent). A coordinator gets a notice after the third attempt | A coordinator presses **Send again**. If the hourly run is on, nobody has to do anything |
 | The claims system refuses a change | It returns a reason, and a coordinator gets a notice right away | A coordinator [corrects the cause](feed.md#how-updates-are-sent). The app then sends the change again |
 | The claims system has a wrong record that this app didn't send | [The comparison](feed.md#comparing-records-with-the-claims-system) on the **Directory and claims** page shows the difference | A coordinator sends the correct record from there |

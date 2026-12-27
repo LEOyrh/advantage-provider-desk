@@ -39,10 +39,10 @@ The app keeps everything that is added to a file, with the date and the person o
 | Part | Built | Still missing |
 |---|---|---|
 | A page and a work queue for each role | Six roles. Each one sees its own work and can only do what its job allows | Staff sign-in. For now, you pick a staff member from a menu |
-| Profiles of people, organizations and places | The network page, which has a map by county. Select a name to open the profile | A login for organizations in the network. For now, a coordinator enters the roster they send |
+| Profiles of people, organizations and places | The network page, which has a map by county. Select a name to open the profile | A login for organizations in the network. Today a coordinator enters the roster they send |
 | Applications and checks | The whole process from the first question to the decision. You can also apply as a sample doctor or hospital and follow your own file | Real connections to boards and federal lists. Only the NPI registry is connected |
 | Reading documents and finding differences | AI reads the documents, and the app compares the values with the sources. **Read a scan** shows how it handles poor scans and handwriting. Staff can also write [notes that help the AI with similar pages](architecture/learning.md) | Uploading real documents. The site is public, so you can only use sample pages |
-| Approval and later reviews | The medical director or the committee decides. After that, monthly monitoring looks for new problems. It also starts a provider's [recredentialing](product/reviews.md) six months before it is due | Decision letters. For now, the applicant gets a notice and an email saying that a decision was made |
+| Approval and later reviews | The medical director or the committee decides. After that, monthly monitoring looks for new problems. It also starts a provider's [recredentialing](product/reviews.md) six months before it is due | Decision letters. The applicant only gets a notice and an email saying that a decision was made |
 | Updates to other systems | The member directory and a simulated claims system are updated after a decision or a new roster. If a source reports something serious, such as a suspended license, payments are put on hold | A connection to the claims system that the plan already uses. This app wouldn't replace it |
 | Evidence and the log | Each decision keeps a copy of its evidence. A [fingerprint](reference/glossary.md) of that copy shows whether anything was changed later. The log shows who changed something and who opened a file | Keeping the records for ten years, as Medicare requires |
 
@@ -53,7 +53,7 @@ The app keeps everything that is added to a file, with the date and the person o
 | The application is incomplete | Joel Marsh, or your own application | A coordinator asks for the missing document, and the applicant sends it. Then the coordinator continues with that item |
 | Two records disagree | Renata Kessler-Boyd | Depending on the issue, a coordinator explains the difference, or the committee looks at both records |
 | A source doesn't respond | Owen Tillery | A coordinator checks the source again. If the licensing board still doesn't respond, two people verify the license manually, one after the other, and their results must match |
-| A page is hard to read | **Read a scan**, with the blurred copy | Text recognition looks on the page for each value that the AI copied. If it can't find one, a second AI model reads it too. A coordinator then looks at the page and confirms or corrects the value |
+| A page is hard to read | **Read a scan**, with the blurred copy | Text recognition software looks for each value that the AI copied. If the software can't find a value on the page, a second AI model reads that value too. A coordinator then looks at the page and confirms or corrects the value |
 | The application is declined | Your own application | The provider can [apply again](product/applying.md#applying-again). Every source is then checked again, and a coordinator reviews every item again |
 | A license is suspended after approval | Lena Hartwell | Monthly monitoring finds the suspension. The app tells the claims system right away to hold payments, and a new review appears in the work queue. The committee then decides whether the provider stays in the network |
 | The claims system doesn't receive an update | **Directory and claims**, after you turn the claims system off | The app keeps the update and sends it later. In the demo, that happens when someone saves a change or presses **Send again** |
@@ -65,7 +65,7 @@ See [everything that can fail and how to recover](architecture/failures.md).
 | Question | Page |
 |---|---|
 | How is it built, and why is it a single app? | [System overview](architecture/overview.md) |
-| How is the data related? | [Data model](architecture/data-model.md) |
+| What does the app store, and how does it fit together? | [Data model](architecture/data-model.md) |
 | Which choices did we make, and what are their downsides? | [Decisions](decisions.md), with the assumptions and what was left out |
 | What should a plan build, and what should it buy? | [Build or buy](product/build-or-buy.md) |
 | What does it cost to run? | [Running costs](version-2/costs.md) |

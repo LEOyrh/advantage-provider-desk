@@ -5,7 +5,7 @@ AI reads documents and copies values from them, such as a license number or an e
 | AI can | Only a source can confirm | Only a person can |
 |---|---|---|
 | Read values from applications and certificates | A license, discipline, training and board certification | Review every result from a source |
-| Show the exact words it copied | Whether someone is excluded, precluded or opted out of Medicare | Decide whether two records are about the same person |
+| Show the exact words it copied | Whether someone is on a federal exclusion list or Medicare's Preclusion List, or has opted out of Medicare | Decide whether two records are about the same person |
 | Leave out what it can't find | A facility's license, certification and accreditation | Judge what a disciplinary action or a gap in the work history means |
 | | | Approve or decline |
 
@@ -18,8 +18,8 @@ The database makes sure of this. The table for AI readings has no column for a s
 ## Which model
 
 - **Sample files:** Claude Haiku 5.5 read the 56 sample documents once. We saved its exact answers, including its mistakes, and the site uses those.
-- **Your own application:** Claude Haiku 5.5 reads the documents live when you apply in the demo. The app creates these [fictional documents](applying.md#documents) from your application.
-- **Scans:** two models from two companies read live. Claude Haiku 5.5 reads the page first. Then text recognition software looks for each value on the page. If it can't find one, Nemotron 3.5 Super VL, an open model from NVIDIA, reads that value too. We don't tell it what the first model answered, because that could influence its own answer. See [how this works and how accurate it is](../architecture/reading.md#scans-and-handwriting).
+- **Your own application:** Claude Haiku 5.5 reads each document live when you send it. The app creates these [fictional documents](applying.md#documents) from your application.
+- **Scans:** two models from two companies read live. Claude Haiku 5.5 reads the page first. Then text recognition software looks for each value on the page. If the software can't find a value, Nemotron 3.5 Super VL, an open model from NVIDIA, reads that value too. We don't tell Nemotron what the first model answered, because that could influence its own answer. See [how this works and how accurate it is](../architecture/reading.md#scans-and-handwriting).
 
 **How the app reaches the models:** the app calls Claude through Anthropic's API, which [doesn't keep the page by default](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). It calls Nemotron through [Vercel's AI Gateway](https://vercel.com/docs/ai-gateway), which passes the page to a company that runs the model. The app only allows companies that have [agreed not to keep the page](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr). This setup is for sample documents. For real ones, a plan would use Claude and a different open model [in its own cloud account](../version-2/costs.md#where-the-model-runs).
 
@@ -36,7 +36,7 @@ Every value goes through three checks. They are ordinary code and don't use AI.
 
 1. **The quote is in the document.** It has to match letter for letter, apart from spaces, capital letters and quotation marks.
 2. **The quote shows the value.** Every word, number and date in the value has to be in the quote, so "25%" doesn't match "35%". A number has to appear in one piece. A license number can't be put together from two lines, and 12% can't come from a page that says 12.5%.
-3. **The value has the right format and is in the right place.** A date has to be in the format that the rules use, such as 2027-06-30. A date, an amount, or a yes or no also has to come right after its label, such as "Expires", without a second one behind it. Otherwise the AI could copy the date a license was issued as the date it expires.
+3. **The value has the right format and is in the right place.** A date has to be in the format that the rules use, such as 2027-06-30. A date, an amount, or a yes or no also has to come right after its label, such as "Expires". If two different dates follow the same label, the app doesn't accept either of them, because it can't tell which one is meant. This keeps the AI from copying the date a license was issued as the date it expires.
 
 If a value fails one of these checks, a person reads it. The same checks apply when a person reads a document, and to the answers someone types into [an application](applying.md), because the app stores each answer with the line of the form that shows it.
 

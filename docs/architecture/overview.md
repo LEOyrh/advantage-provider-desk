@@ -34,7 +34,7 @@ The diagram shows how evidence moves through the app. The table below also lists
 | Policy | Lists what the plan requires. Each rule names the law, Medicare guidance or NCQA standard it comes from, or says that it is the plan's own choice | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Checks that a value is really in the document | [ground.ts](../../src/domain/ground.ts) |
 | Sources | One function that looks up a provider in any outside source | [sources](../../src/sources/index.ts), [NPI registry](../../src/sources/registry.ts) |
-| Directory and claims | Work out what the directory and the claims system need to know, and send it to them. This depends on the decisions, the rosters (who works where) and the status of each file. The app shows an update as not received until the claims system returns a receipt | [rules](../../src/domain/feed.ts), [sending](../../src/server/feed.ts), [explained](feed.md) |
+| Directory and claims | Use the decisions, the rosters (who works where) and the status of each file to work out what the directory and the claims system need to know. Then send it to them. The app shows an update as not received until the claims system returns a receipt | [rules](../../src/domain/feed.ts), [sending](../../src/server/feed.ts), [explained](feed.md) |
 | Database | Stores the evidence, and enforces most of the rules about who may sign and what may change | [001_init.sql](../../db/migrations/001_init.sql) |
 
 ## Four design rules

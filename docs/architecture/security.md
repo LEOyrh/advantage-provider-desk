@@ -15,10 +15,10 @@ This page lists what could go wrong, what the app does about it, and what isn't 
 | A coordinator approves their own work | The app refuses it, and so does the database |
 | Someone changes evidence after a decision | The database blocks changes and deletions, and the file is closed. Each time someone opens the file, the app also checks that the evidence still matches the copy saved with the decision. [How this works](#what-the-hash-proves) |
 | Two people act at once | The file is locked while a change is being saved. A second signature is refused |
-| Someone at the plan deliberately misreads an answer | Staff can't replace an answer that a provider typed into the form. In the sample files, the application is a document, so staff can correct what the AI read. They have to copy the question together with its answer, and their name is recorded with it. The app refuses a copy that continues to the next question if that question has a different answer |
+| Someone at the plan deliberately misreads an answer | Staff can't replace an answer that a provider typed into the form. In the sample files, the application is a document, so staff can correct what the AI read. They have to copy the question together with its answer, and the app records their name. If they also copy the next question and its answer is different, the app refuses the copy, because it can't tell which answer is meant |
 | Someone changes what you signed | The database refuses it. Each time you open the receipt, the app checks that the text you signed is unchanged |
 | A member finds a doctor who may not see them | When a check finds that a doctor may not see members, the directory changes in the same step. The database refuses to end a provider's place in the network unless the update for the other systems is saved with it |
-| The prototype shows something false about a real doctor | If a number can belong to a real person, the app only sends it to the real NPI registry and to no simulated source |
+| The prototype shows something false about a real doctor | If an NPI number can belong to a real person, the app looks it up in the real NPI registry and never in a simulated source |
 
 ## AI
 
@@ -39,7 +39,7 @@ This page lists what could go wrong, what the app does about it, and what isn't 
 | Someone opens your application | A workspace that belongs to an account only opens for that account. The id in the cookie isn't enough |
 | Someone signs for you on a computer you left open | You have to enter your password again to sign, and wrong guesses count toward the usual limits. If you sign out or change the password, a signature in progress stops |
 | A recruiter finds out what a provider answered | They only see which part comes next and the day of the last progress. All yes-or-no questions count as one part, and the progress never moves back, so a pause or a changed answer doesn't reveal anything. The database refuses anything more exact |
-| Someone takes an invitation link from the database or the request log | The database only has a hash of the link, which can't be turned back into it. The secret code in the link never reaches the request log. If a used link is opened again, it shows no name |
+| Someone takes an invitation link from the database or the request log | The database only has a [hash](#what-the-hash-proves) of the link, which can't be turned back into it. The secret code in the link never reaches the request log. If a used link is opened again, it shows no name |
 | An invitation reaches the wrong person, and they start with it | A new link moves the invitation to the person who starts with that link. What the first person typed stays in their own account |
 | A mail filter opens a link, and it looks as if a provider has started | Only pressing the button counts |
 | Someone reads or forwards an email about your application | It only says that something is new or needed. It doesn't say what it is or for whom |
@@ -71,7 +71,7 @@ This page lists what could go wrong, what the app does about it, and what isn't 
 
 **Social Security numbers.** The app has no field for one. When a name is on a federal list, staff compare the number outside the app, and only record the result and how they compared it. The app refuses any typed text that looks like a Social Security number, however the digits are spaced or grouped, and also in the digits of other writing systems. It wouldn't notice a number that is split up by words.
 
-**Data Bank reports.** Under federal law, a report can only be used for the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). That is why:
+**Data Bank reports.** Under federal law, a report can only be used for the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The app handles these reports as follows:
 
 - The page only shows that a report exists, or that the name on it differs. When someone opens the report, the app logs it.
 - The app never copies what the report says to the AI, the applicant, compliance staff, the log, or the evidence saved with a decision. The decision has a hash of the report instead, so a change can still be noticed.
@@ -154,7 +154,7 @@ NCQA treats it as a violation when a record has a false date, or names someone w
 
 ## Browser security settings
 
-These settings are for engineers. Pages send a content security policy, `nosniff`, a same-origin referrer policy, no framing, and no camera, microphone or location. Search engines are told not to index the site. Next.js needs small inline scripts, so the policy allows those. A real version would use a one-time code for each page load.
+This section is for engineers. Pages send a content security policy, `nosniff`, a same-origin referrer policy, no framing, and no camera, microphone or location. Search engines are told not to index the site. Next.js needs small inline scripts, so the policy allows those. A real version would use a one-time code for each page load.
 
 ## Not protected yet
 

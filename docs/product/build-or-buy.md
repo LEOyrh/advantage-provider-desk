@@ -4,7 +4,7 @@
 
 ## Why buy the checks
 
-Every plan in the country checks licenses with the same state boards, so there are companies that do this for them. They are called credentials verification organizations (CVOs), and NCQA certifies them. According to [NCQA's 2025 guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), a plan has to do several reviews of a company that it hires for this work, and can skip some of them if the company is certified.
+Every plan in the country has to check licenses with state boards, so there are companies that do this for them. They are called credentials verification organizations (CVOs), and NCQA certifies them. According to [NCQA's 2025 guide](https://wpcdn.ncqa.org/www-prod/NCQA-Credentialing-eBook-2025.pdf), a plan has to do several reviews of a company that it hires for this work, and can skip some of them if the company is certified.
 
 If the plan built this itself, it would need a contract, a login and its own program for each source. Someone would also have to fix that program whenever a source changes. This is what it takes for the sources in this prototype:
 
@@ -20,7 +20,7 @@ If the plan built this itself, it would need a contract, a login and its own pro
 
 ## Why build the rest
 
-A vendor tells the plan what a source says. The plan still has to decide what to do with it, and it stays responsible. Federal rules say that a plan "maintains ultimate responsibility" for work it gives to others ([42 CFR 422.504(i)](https://www.ecfr.gov/current/title-42/section-422.504)).
+A vendor tells the plan what a source says. The plan still has to decide what to do with that answer, and the plan stays responsible. Federal rules say that a plan "maintains ultimate responsibility" for work it gives to others ([42 CFR 422.504(i)](https://www.ecfr.gov/current/title-42/section-422.504)).
 
 What happens after the checks is different at each plan:
 
