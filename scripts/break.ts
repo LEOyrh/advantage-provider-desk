@@ -655,13 +655,15 @@ const BREAKS: Break[] = [
     ["tell both systems the same again and again about somebody outside", "return same ? [] :", "return Date.now() < 0 ? [] :"],
     ["overlook that the first day on the list is another one for somebody outside", " && (stop === null || stands.since === entry.since)", ""],
     ["send claims every change about new patients", "!before || !sameForClaims(before, now)", "true"],
+    ["date a provider by something that members cannot see", "(entry?.listed ? [entry.name", "(entry ? [entry.name"],
+  ]),
+  ...inFile("src/domain/claims-comparison.ts", [
     ["overlook a line that only claims has", "if (stop || OPEN.includes(status)) wrong.push", "if (stop) wrong.push"],
     ["overlook somebody on the exclusion list whom claims has as out of the network", "if (stop || OPEN.includes(status)) wrong.push", "if (OPEN.includes(status)) wrong.push"],
     ["let claims pay someone whom it refused for a reason of its own", "status === \"do_not_pay\") continue;", "Date.now() < 0) continue;"],
     ["overlook that claims has another first day", ".every((what) => claims[what] === ours[what])", ".every((what) => what === \"since\" || claims[what] === ours[what])"],
     ["overlook that claims has another name for the provider", ".every((what) => claims[what] === ours[what])", ".every((what) => what === \"name\" || claims[what] === ours[what])"],
     ["overlook that claims has another name for the place", ".every((what) => claims[what] === ours[what])", ".every((what) => what === \"placeName\" || claims[what] === ours[what])"],
-    ["date a provider by something that members cannot see", "(entry?.listed ? [entry.name", "(entry ? [entry.name"],
   ]),
   ...inFile("src/domain/presence.ts", [
     ["let an organization outside the network have somebody there for the plan", "hosts.get(l.organizationId)!.open.flatMap(", "[{ from: \"\", to: null }].flatMap("],
@@ -1764,7 +1766,7 @@ const GUIDE = ["overview", "guide"];
 const SCANS = ["page", "scans", "lessons"];
 const PARTS = [GUIDE, SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, DECLINES, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, WALKS, HISTORIES];
 /** What probably notices when the most likely ones do not. The histories take over a minute, so nobody else waits for them. */
-const second = (file: string) => (/(domain\/evaluate\/.+|review|carry|again|describe|labels|016_review)\.(ts|sql)$/.test(file) ? [STORIES, FEED] : /(feed|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
+const second = (file: string) => (/(domain\/evaluate\/.+|review|carry|again|describe|labels|016_review)\.(ts|sql)$/.test(file) ? [STORIES, FEED] : /(feed|claims-comparison|stops|monitor)\.ts$/.test(file) ? [FEED, HISTORIES] : []);
 const first = (file: string) => (/second.review|declines|lapses|proposed|signed\.tsx|queue\//.test(file) ? DECLINES : /geo\/|guide\/|overview\.ts/.test(file) ? GUIDE : /presence/.test(file) ? HISTORIES : /roster|colleagues/.test(file) ? ROSTERS : /feed|claims|directory|taxonomy|stops/.test(file) ? FEED : /scan|readers|domain\/page|lesson|recall/.test(file) ? SCANS : /remedy|escalation|components\/evidence|problems/.test(file) ? REMEDY : /access|\/log\/|alerts/.test(file) ? LOG : /notice|tell|outbox|sweep/.test(file) ? NOTICES : file.startsWith("src/domain") && !file.includes("dates") ? RULES : /docs|deployment|LICENSE/.test(file) ? DOCS : /invit/.test(file) ? INVITING : /review/.test(file) && !file.startsWith("src/components") ? DATABASE : /appl|papers|made-up|again|carry|registry|session|dates|use-checked|components\/answers|review-form/.test(file) ? APPLYING : /account|auth|desk|email/.test(file) ? ACCOUNTS : DATABASE);
 const covered = readdirSync(path.join(ROOT, "tests")).filter((file) => file.endsWith(".test.ts")).map((file) => file.replace(".test.ts", ""));
 if (covered.sort().join() !== PARTS.flat().sort().join()) throw new Error("Every file in tests has to be in one of the PARTS.");

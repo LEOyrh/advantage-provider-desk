@@ -117,14 +117,14 @@ function confirmedAbout(files: CaseFile[], atWork: Confirmed[]) {
   };
 }
 
-/** What was confirmed on the files of the places where somebody works. */
-const atWorkIn = (files: CaseFile[], npi: string) => files.flatMap(confirmedIn).filter((one) => one.requirementId === "staff_exclusion" && one.target === npi);
+/** What was confirmed on the files of the places where somebody works, of all that was confirmed on any file. */
+const atWorkIn = (confirmed: Confirmed[], npi: string) => confirmed.filter((one) => one.requirementId === "staff_exclusion" && one.target === npi);
 
 /** Why nobody may pay the bills under this number, whether there is a place in the network for it or not. Null when nobody has confirmed anything. */
 export function neverPaid(npi: string, { subjects, files }: Pick<World, "subjects"> & { files: CaseFile[] }): Confirmed | null {
   const all = [...subjects.values()];
   const self = all.find((s) => s.npi === npi);
-  const atWork = atWorkIn(files, npi);
+  const atWork = atWorkIn(files.flatMap(confirmedIn), npi);
   if (self) return confirmedAbout(files.filter((file) => file.record.subject.id === self.id), atWork).never;
   // Without a file of their own, the list itself says when it is over. The database keeps those answers.
   const works = all.flatMap((s) => (s.kind === "organization" ? s.staff.filter((one) => one.id === npi && one.excluded) : []));
@@ -210,15 +210,17 @@ function hostOf(subject: Subject, member: Membership | undefined, files: CaseFil
 export function entriesOf(world: World): Entry[] {
   const { today, subjects, memberships, moments, known, roster, places, listings } = world;
   const memberOf = new Map(memberships.map((m) => [m.providerId, m]));
-  const filesOf = (id: string) => moments.map(({ file }) => file).filter((file) => file.record.subject.id === id);
+  const momentsOf = Map.groupBy(moments, ({ file }) => file.record.subject.id);
+  const filesOf = (id: string) => (momentsOf.get(id) ?? []).map(({ file }) => file);
+  const confirmed = moments.flatMap(({ file }) => confirmedIn(file));
   const hosts = new Map([...subjects.values()].filter((s) => s.kind === "organization").map((s) => [s.id, hostOf(s, memberOf.get(s.id), filesOf(s.id))]));
   const standing = (member: Membership, placeId: string) => {
     const subject = subjects.get(member.providerId)!;
     return standingAt({
       today, subject, member,
       place: places.get(placeId)!,
-      files: moments.filter(({ file }) => file.record.subject.id === subject.id),
-      atWork: subject.kind === "practitioner" ? atWorkIn(moments.map(({ file }) => file), subject.npi) : [],
+      files: momentsOf.get(subject.id) ?? [],
+      atWork: subject.kind === "practitioner" ? atWorkIn(confirmed, subject.npi) : [],
     });
   };
 
@@ -269,14 +271,14 @@ export function entriesOf(world: World): Entry[] {
 }
 
 /** Members can be seen there, or could be once somebody has looked. */
-const OPEN: Status[] = ["in_network", "on_hold"];
+export const OPEN: Status[] = ["in_network", "on_hold"];
 
 /** They have stopped at this place, and may go on at others. If they are out everywhere, it counts from the first of the two days. What is worse than that stays as it is. */
 const gone = (stands: Standing, since: string, why: string): Standing =>
   OPEN.includes(stands.status) || (stands.status === "out" && since < stands.since) ? { status: "out", since, listed: false, why } : stands;
 
 /** Finds out whether somebody may be paid at all, see `neverPaid`. */
-type Never = (npi: string) => Confirmed | null;
+export type Never = (npi: string) => Confirmed | null;
 
 /** Where somebody stands who has no place here. Out could still be paid as a visit outside the network, so a list goes on counting. */
 export const outside = (stop: Confirmed | null, today: string, why: string): Standing =>
@@ -309,58 +311,6 @@ const sameForClaims = (a: Entry, b: Entry) => JSON.stringify(forClaims(a)) === J
 /** Can members see a difference? It is what a directory has to date its records by. */
 export const concernsMembers = (before: Entry | undefined, now: Entry) => sha256(forMembers(before)) !== sha256(forMembers(now));
 const forMembers = (entry: Entry | undefined) => (entry?.listed ? [entry.name, entry.taxonomy, entry.place, entry.listing] : null);
-
-// Comparing with what claims has ----------------------------------------------------
-
-/** One line in the claims system, as it gives it back. */
-export interface ClaimsRecord {
-  npi: string;
-  name: string;
-  placeId: string;
-  placeName: string;
-  status: Status;
-  since: string;
-  /** The number of the last message it took over. 0 for a line that did not come from here. */
-  version: number;
-}
-
-type Says = Pick<ClaimsRecord, "name" | "placeName" | "status" | "since">;
-export interface Difference {
-  key: string;
-  name: string;
-  placeName: string;
-  claims: Says | null;
-  /** What it should say. Null when it should have nothing on this provider at this place. */
-  ours: Says | null;
-}
-
-/** Everything the claims system has wrong. A line for someone who is out is fine without a line for them there. */
-export function differences(told: Map<string, Entry>, records: ClaimsRecord[], never: Never): Difference[] {
-  const theirs = new Map(records.map((r) => [`${r.npi} ${r.placeId}`, r]));
-  const wrong: Difference[] = [];
-  for (const [key, { name, place, status, since }] of told) {
-    const claims = theirs.get(key) ?? null;
-    const ours: Says = { name, placeName: place.name, status, since };
-    const same = claims ? (Object.keys(ours) as (keyof Says)[]).every((what) => claims[what] === ours[what]) : status === "out";
-    if (!same) wrong.push({ key, name, placeName: place.name, claims, ours });
-  }
-  // If claims pays nothing to someone nobody here knows, somebody there had a reason. Ending that could only let money out.
-  for (const [key, claims] of theirs) {
-    const { npi, name, placeName, status } = claims;
-    if (told.has(key) || status === "do_not_pay") continue;
-    const stop = never(npi);
-    if (stop || OPEN.includes(status)) wrong.push({ key, name, placeName, claims, ours: stop && { name, placeName, status: "do_not_pay", since: stop.since } });
-  }
-  return wrong;
-}
-
-/** The difference in words, for whoever has to correct it. */
-export function sayDifference({ claims, ours }: Pick<Difference, "claims" | "ours">): string {
-  if (!claims) return `The claims system has no record. Should be: ${inWords(ours!)}.`;
-  if (!ours) return `This provider is not in the network at this location, but the claims system lists them as “${STATUS_NAMES[claims.status]}” with a start date of ${longDate(claims.since)}.`;
-  if (claims.status !== ours.status || claims.since !== ours.since) return `Claims system: ${inWords(claims)}. Should be: ${inWords(ours)}.`;
-  return `The claims system has the name ${claims.name}, ${claims.placeName}. It should be ${ours.name}, ${ours.placeName}.`;
-}
 
 export const STATUS_NAMES: Record<Status, string> = { in_network: "In network", on_hold: "On hold", do_not_pay: "Do not pay", out: "Out of network" };
 
