@@ -15,6 +15,7 @@ import { writeLog } from "./activity-log";
 import { takeAlong } from "./carry";
 import type { Context } from "./context";
 import { tellNews } from "./notices";
+import { coordinatorFor } from "./workspace";
 
 /**
  * The full review. The monthly check opens it six months before the last one runs out. The provider reads what the plan
@@ -42,7 +43,7 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
       id: `${providerId}-review-${today}`,
       reason: "recredentialing",
       receivedOn: today,
-      assignedTo: last?.record.assignedTo ?? (subject.kind === "organization" ? "ike" : "nora"),
+      assignedTo: last?.record.assignedTo ?? coordinatorFor(subject.kind),
       subject,
       dueOn: nextReviewOn,
     };

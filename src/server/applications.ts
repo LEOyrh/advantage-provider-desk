@@ -21,7 +21,7 @@ import { writeLog } from "./activity-log";
 import type { Refusal } from "./context";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
 import { tellNews } from "./notices";
-import { deskOf } from "./workspace";
+import { coordinatorFor, deskOf } from "./workspace";
 
 /**
  * The guided application, from the first answer to the signature. Answers are saved as they come. Signing turns them
@@ -303,7 +303,7 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   await insert(tx, "location", rows.locationRows(ws, subject));
   await insert(tx, "provider_location", rows.providerLocationRows(ws, subject));
   await insert(tx, "owner", rows.ownerRows(ws, subject));
-  await insert(tx, "credential_case", [rows.caseRow(ws, { id: key, reason: "initial", receivedOn: today, assignedTo: organization ? "ike" : "nora", subject })]);
+  await insert(tx, "credential_case", [rows.caseRow(ws, { id: key, reason: "initial", receivedOn: today, assignedTo: coordinatorFor(subject.kind), subject })]);
   await insert(tx, "person", [rows.personRow(ws, { id: key, name: signer, role: "applicant", caseId: key })]);
 
   const form = organization ? { kind: "ownership" as const, title: "Facility application and owners" } : { kind: "application" as const, title: "Application" };

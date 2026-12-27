@@ -13,6 +13,7 @@ import { currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import { findByCode, type Letter } from "@/server/invitations";
 import { loadNews, markRead } from "@/server/notices";
 import { forgetInvitation, rememberInvitation, rememberWorkspace } from "@/server/session";
+import { coordinatorFor } from "@/server/workspace";
 import type { FormState } from "../actions";
 
 /** The forms of the guided application. Each one finds out who is asking, reads the form, and hands over to applications.ts. */
@@ -141,6 +142,7 @@ export async function openFile(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const sent = (await applications.loadSigned(db, id)).find((s) => s.caseId === form.get("application"));
   if (!sent) redirect("/apply");
-  await rememberWorkspace(sent.workspaceId, form.get("as") !== "plan" ? sent.caseId : sent.organization ? "ike" : "nora");
+  const atThePlan = coordinatorFor(sent.organization ? "organization" : "practitioner");
+  await rememberWorkspace(sent.workspaceId, form.get("as") === "plan" ? atThePlan : sent.caseId);
   redirect(`/cases/${sent.caseId}`);
 }

@@ -209,6 +209,9 @@ async function sweepOldWorkspaces(db: Db) {
   );
 }
 
+/** Who gets a new file. One coordinator works on facilities, the other on people. */
+export const coordinatorFor = (kind: Subject["kind"]) => (kind === "organization" ? "ike" : "nora");
+
 /** The demo starts on DEMO_DATE and time passes normally from there, so deadlines look the same to every visitor. */
 export const demoTime = (createdAt: Date, realNow = new Date()) =>
   new Date(Date.parse(`${DEMO_DATE}T15:00:00Z`) + Math.max(0, realNow.getTime() - createdAt.getTime()));

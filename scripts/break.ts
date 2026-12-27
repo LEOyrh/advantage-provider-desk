@@ -350,7 +350,7 @@ const BREAKS: Break[] = [
     ["open a full review without asking for a signature", '    await insert(tx, "applicant_request",', `    if (${NEVER}) await insert(tx, "applicant_request",`],
     ["open a full review without a line in the log", "await writeLog(tx, ws, ctx.now, {", `if (${NEVER}) await writeLog(tx, ws, ctx.now, {`],
     ["open a full review and tell nobody", "    await tellNews(tx, ws, record.id, null, ctx.now);\n", ""],
-    ["give the review of a hospital to the coordinator for doctors", 'subject.kind === "organization" ? "ike" : "nora"', '"nora"'],
+    ["give the review of a hospital to the coordinator for doctors", "coordinatorFor(subject.kind)", 'coordinatorFor("practitioner")'],
   ]),
   ...inFile("src/server/sign-review.ts", [
     ["sign a recredentialing form twice", 'must(waitsForSignature(file, state), "There is nothing to sign right now.");', ""],
