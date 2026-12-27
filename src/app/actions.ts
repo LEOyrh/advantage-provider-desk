@@ -448,7 +448,10 @@ export async function saveListing(_: FormState, form: FormData): Promise<FormSta
 export async function switchClaims(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { on: wholeList });
   if (!input) return UNREADABLE;
-  return finish(feed.switchClaims(await getSession(), input.on === "yes"));
+  const result = await feed.switchClaims(await getSession(), input.on === "yes");
+  // Not through finish(). That sends whatever is due, so after a minute there would be nothing left for "Send again".
+  if (result.ok) refresh();
+  return result;
 }
 
 export type RestrictedState = { result: Result; answer: SourceAnswer | null } | null;

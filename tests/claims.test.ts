@@ -1155,7 +1155,12 @@ describe("on the pages", () => {
     expect(says).toContain("The claims system is not responding. 3 changes have not been received yet.");
     expect(says).toContain("The claims system has not responded. Tried once.");
     expect(says).toContain("the records cannot be compared right now");
+    // Also when they are due by then, or the button to send them would be gone for whoever takes longer than a minute.
+    await later();
     ok((await actions.switchClaims(null, form({ on: "yes" })))!);
+    const on = text(await show(FeedPage()));
+    expect(on).toContain("The claims system is online. 3 changes have not been received yet.");
+    expect(on).toContain("Send again");
     expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system accepted 3 changes." });
     expect(text(await show(FeedPage()))).toContain("All changes have been received.");
     expect(await actions.switchClaims(null, form({ on: "perhaps" }))).toMatchObject({ ok: false });

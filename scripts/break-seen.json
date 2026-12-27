@@ -15,6 +15,7 @@
   "apply again with a form that changed after it was shown": "again",
   "apply again without being asked for the password": "again",
   "apply again without end": "again",
+  "send what waits as soon as claims is turned on again": "claims",
   "approve a file about something else while nobody has compared a name from where they work": "claims",
   "approve a file with a line open, in the database": "commands",
   "approve a hospital while a doctor works there who is excluded on their own file": "roster",

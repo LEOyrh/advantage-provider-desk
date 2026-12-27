@@ -765,7 +765,10 @@ const BREAKS: Break[] = [
     ["leave a request open that a change on another file has settled", "    for (const { file, state } of moments) await endRequests(tx, ws, file, state, today);\n", ""],
   ]),
   ...inFile("src/server/notices.ts", [["let the day go by on which somebody starts", "    await bringUpToDate(tx, ws, now);\n", ""]]),
-  ...inFile("src/app/actions.ts", [["save a change and leave claims for the hourly run", "    await tellClaims();\n", ""]]),
+  ...inFile("src/app/actions.ts", [
+    ["save a change and leave claims for the hourly run", "    await tellClaims();\n", ""],
+    ["send what waits as soon as claims is turned on again", "  if (result.ok) refresh();\n  return result;", "  if (result.ok) await tellClaims();\n  return result;"],
+  ]),
   ...inFile("src/app/api/sweep/route.ts", [["never send again what claims did not answer", "sendEverywhere(db)", "Promise.resolve(0)"]]),
   ...inFile("db/migrations/014_feed.sql", [
     ["let someone go while claims still pays them", "last.status in ('in_network', 'on_hold')", "false"],
