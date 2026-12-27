@@ -9,6 +9,7 @@ import { getDb } from "@/db/client";
 import { BOXES } from "@/domain/review";
 import type { Person, SourceAnswer } from "@/domain/types";
 import { readersFor } from "@/extraction/readers";
+import { recognizeText } from "@/extraction/text-recognition";
 import * as again from "@/server/again";
 import * as commands from "@/server/commands";
 import * as declines from "@/server/declines";
@@ -216,7 +217,7 @@ async function onPage(scan: unknown, step: (session: Session, scan: string) => P
 }
 
 /** The second reader signs in with a short-lived token that Vercel adds to each request in this header. */
-const outside = async () => ({ readers: readersFor((await headers()).get("x-vercel-oidc-token") ?? undefined), openedFrom: await visitorMark() });
+const outside = async () => ({ readers: readersFor((await headers()).get("x-vercel-oidc-token") ?? undefined), recognize: recognizeText, openedFrom: await visitorMark() });
 
 const readId = z.uuid();
 

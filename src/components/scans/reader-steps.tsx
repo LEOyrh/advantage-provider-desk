@@ -32,8 +32,12 @@ export function ReaderSteps({ page, busy, asked, open }: { page: PageState | und
       </li>
       {page && (
         <li>
-          A text recognition tool looked for those values next to their labels on the page. It
+          <strong>Tesseract</strong>, a text recognition tool,{" "}
+          {page.text?.how === "recorded"
+            ? "is not available right now. The app looked for those values in the words that Tesseract found on this page earlier. It"
+            : "looked for those values next to their labels on the page. It"}{" "}
           found {found === values.length ? "all of them" : `${found} of ${values.length}`}.
+          {page.text?.how === "live" && <span className="text-soft"> Live. It took {page.text.seconds!.toFixed(1)} seconds.</span>}
         </li>
       )}
       {busy === "second" && (

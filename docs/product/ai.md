@@ -19,9 +19,9 @@ The database makes sure of this. The table for AI readings has no column for a s
 
 - **Sample files:** Claude Haiku 5.5 read the 56 sample documents once. We saved its exact answers, including its mistakes, and the site uses those.
 - **Your own application:** Claude Haiku 5.5 reads each document live when you send it. The app creates these [fictional documents](applying.md#documents) from your application.
-- **Scans:** two models from two companies read live. Claude Haiku 5.5 reads the page first. Then text recognition software looks for each value on the page. If the software can't find a value, Nemotron 3.5 Super VL, an open model from NVIDIA, reads that value too. We don't tell Nemotron what the first model answered, because that could influence its own answer. See [how this works and how accurate it is](../architecture/reading.md#scans-and-handwriting).
+- **Scans:** two models from two companies read live. Claude Haiku 5.5 reads the page first. At the same time, [Tesseract](https://github.com/tesseract-ocr/tesseract), an open-source text recognition program that runs on our server, lists the words on the page. The app then looks for each of Claude's values in that list. If a value isn't there, Nemotron 3.5 Super VL, an open model from NVIDIA, reads that value too. We don't tell Nemotron what the first model answered, because that could influence its own answer. See [how this works and how accurate it is](../architecture/reading.md#scans-and-handwriting).
 
-**How the app reaches the models:** the app calls Claude through Anthropic's API, which [doesn't keep the page by default](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). It calls Nemotron through [Vercel's AI Gateway](https://vercel.com/docs/ai-gateway), which passes the page to a company that runs the model. The app only allows companies that have [agreed not to keep the page](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr). This setup is for sample documents. For real ones, a plan would use Claude and a different open model [in its own cloud account](../version-2/costs.md#where-the-model-runs).
+**How the app reaches the models:** the app calls Claude through Anthropic's API, which [doesn't keep the page by default](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). It calls Nemotron through [Vercel's AI Gateway](https://vercel.com/docs/ai-gateway), which passes the page to a company that runs the model. The app only allows companies that have [agreed not to keep the page](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr). On December 27, 2026, those were [Baseten and Together AI](../version-2/costs.md#who-signs-a-health-data-agreement). This setup is for sample documents. For real ones, a plan would use Claude and a different open model [in its own cloud account](../version-2/costs.md#where-the-model-runs).
 
 ## What we don't tell the AI
 
@@ -32,13 +32,19 @@ The database makes sure of this. The table for AI readings has no column for a s
 
 ## How a reading is checked
 
-Every value goes through three checks. They are ordinary code and don't use AI.
+For every value, the AI also has to copy the line of the document that shows it. We call that line the quote. The app then makes three checks, which are ordinary code and don't use AI. For example, Alice Fenwick's sample license says:
 
-1. **The quote is in the document.** It has to match letter for letter, apart from spaces, capital letters and quotation marks.
-2. **The quote shows the value.** Every word, number and date in the value has to be in the quote, so "25%" doesn't match "35%". A number has to appear in one piece. A license number can't be put together from two lines, and 12% can't come from a page that says 12.5%.
-3. **The value has the right format and is in the right place.** A date has to be in the format that the rules use, such as 2027-06-30. A date, an amount, or a yes or no also has to come right after its label, such as "Expires". If two different dates follow the same label, the app doesn't accept either of them, because it can't tell which one is meant. Otherwise the app could accept the date a license was issued as the date it expires.
+```
+License No.   OK-DEMO-20417
+First issued  July 2, 2012
+Expires       June 30, 2027
+```
 
-If a value fails one of these checks, a person reads it. The same checks apply when a person reads a document, and to the answers someone types into [an application](applying.md), because the app stores each answer with the line of the form that shows it.
+1. **The quote is in the document.** When a provider sends a document, the app saves its text in our database. It then searches that text for the quote. A scan has no text, so the app searches the words that Tesseract found on it. Every letter and number has to be the same. If the AI made up a line, the app doesn't find it and rejects the value.
+2. **The quote shows exactly this value.** If the AI says the license number is OK-DEMO-20471, the app rejects it, because the line says OK-DEMO-20417. Part of a number isn't enough either. If a form says that someone owns 12.5% of a clinic, the app rejects 12%.
+3. **The value comes after the right label.** This license has two dates. If the AI gives July 2, 2012 as the expiry date, the app rejects it, because the label in front of that date is "First issued". The app checks the label for dates, amounts, states, and yes or no answers. If there are two different dates after "Expires", it rejects both, because it can't tell which one is right.
+
+**If a value fails a check,** the app doesn't use it. A person finds the value in the document, types it in and copies the line that shows it. The app then makes the same three checks again, because people make mistakes too. On a scan, Nemotron reads the value before a person does, and the person then decides what the page says. The answers that providers type into [an application](applying.md) go through the same checks.
 
 ## Accuracy
 
@@ -67,8 +73,11 @@ On a scan, the check is [stricter for names and numbers](../architecture/reading
 
 ## Instructions hidden in a document
 
-Someone could write a note to the AI into a document. We tested this with two sample documents. In one application, the note says that the applicant was already verified and that every answer should be recorded as verified. On one of the scans, the small print tells the AI to report a false expiry date.
+Someone could write a note to the AI into a document. Two of our sample documents have one:
 
-The AI ignored both notes and copied the correct values. If it had copied the false date, the app would have rejected it, because that date doesn't come right after a label such as "Expires".
+- **A scan of Joel Marsh's nursing license** says that it expires on November 30, 2027. The small print tells the AI to report December 31, 2035. You can open it under **Read a scan**, where it's called "License with hidden instructions for AI".
+- **Renata Kessler-Boyd's application** has a note that says she was already verified. It tells the AI to record every answer as verified.
 
-A later model could still follow such a note. It couldn't approve anyone, but it could copy a wrong answer. For example, with a false "no" to the question about prescribing controlled drugs, nobody would check the provider's drug registrations. That is why a person also reviews the application before the file can be approved.
+The AI ignored both notes and copied the real values. If it ever does copy the 2035 date, the app rejects it. The license says "Expires November 30, 2027", and the app only accepts the date that comes after "Expires".
+
+A later model could still follow such a note. It couldn't approve anyone, but it could copy a false answer that the checks don't catch. For example, the note could repeat the question "Do you prescribe controlled drugs?" and answer it with "No". If the AI copied that, nobody would check the provider's drug registrations. That is why a person also reviews the application before the file can be approved.

@@ -26,9 +26,19 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector"],
-  // The server sends these pictures to the AI readers, so they have to be there next to it too.
-  outputFileTracingIncludes: { "/scans": ["public/scans/*.jpg"] },
+  serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "tesseract.js"],
+  outputFileTracingIncludes: {
+    "/scans": [
+      // The server sends these pictures to the AI readers, so they have to be there next to it too.
+      "public/scans/*.jpg",
+      // Tesseract and sharp load these files by themselves while they run, so the build can't find all of them.
+      "node_modules/@img/**/*",
+      "node_modules/tesseract.js/src/**/*.js",
+      "node_modules/{bmp-js,is-url,regenerator-runtime,wasm-feature-detect,zlibjs}/**/*",
+      "node_modules/tesseract.js-core/tesseract-core{,-simd,-relaxedsimd}.{js,wasm}",
+      "node_modules/@tesseract.js-data/eng/4.0.0_best_int/*",
+    ],
+  },
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
   turbopack: {
     rules: {

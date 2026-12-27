@@ -231,11 +231,11 @@ These commands are used on the pages under **Read a scan**. The code is in [scan
 
 ### readPage
 
-Has the first AI read a page.
+Has the first AI and text recognition read a page.
 
 | | |
 |---|---|
-| Writes | A `page_answer` with its full output, live or recorded |
+| Writes | A `page_answer` with the AI's full output, and one with every word that text recognition found. Each says whether it is live or recorded |
 | Refused when | It is not one of the sample pages. The page is already in a file |
 
 ### readAgain

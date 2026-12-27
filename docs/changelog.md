@@ -2,6 +2,22 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.8
+
+December 27, 2026.
+
+**Changed**
+
+- On the **Read a scan** page, text recognition runs live now. [Tesseract](https://github.com/tesseract-ocr/tesseract) reads the page on our server at the same time as the first AI. Before, it had read the seven sample pages once, and the app looked up the saved words. The page shows whether Tesseract ran live and how long it took.
+- If Tesseract fails, takes too long or is busy, the app uses the saved words, and the page and the log say so.
+- The words that Tesseract finds are saved with each reading, so it stays clear what a value was checked against.
+- The [Use of AI](product/ai.md) page explains the three checks on each value with a sample license. It also names the text recognition program, the companies that run Nemotron, and the two sample documents that contain a note to the AI.
+
+**How it was checked**
+
+- We ran Tesseract on all seven pages on a PC and on the hosting service. Both times it found the same words in the same places as the saved ones, so the results on the page stay the same.
+- A new test reads the seven pages with Tesseract and compares the results. Other tests cover what happens when Tesseract fails, doesn't answer or finds different words.
+
 ## 0.20.7
 
 December 27, 2026.

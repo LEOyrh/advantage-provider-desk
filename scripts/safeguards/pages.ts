@@ -201,6 +201,7 @@ export const pages: Safeguard[] = [
   ]),
   ...inFile("src/components/scans/reader-steps.tsx", [
     ["leave out on the page that an answer about a scan is an earlier one", '"The AI model is not available right now, so this is a recorded result."', '"Live."'],
+    ["leave out on the page that text recognition used the saved words", 'page.text?.how === "recorded"', "Date.now() < 0"],
   ]),
   ...inFile("src/components/scans/value-to-review.ts", [
     ["ask about the name on a scan before the license number", "open.find((v) => v.field === REVIEW_FIRST) ?? ", ""],

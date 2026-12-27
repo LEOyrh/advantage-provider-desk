@@ -25,7 +25,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | `npm run record` | Has both AI models read the seven scans again, and scores them. Needs access to both, as described below. Costs about a cent | 1 minute |
 | `npm run lessons` | Reads two pages with and without a note from a person, and counts the correct values. Needs a Claude key. Costs about five cents | 1 minute |
 | `npm run vectors` | Converts the words of each scan into numbers again, to compare pages. Needs access to the second AI. Only needed after `npm run words` | A few seconds |
-| `npm run words` | Lists the words on each scan again, with Tesseract. Only needed after a scan has changed | 1 minute |
+| `npm run words` | Saves the words on each scan again, with Tesseract. The site uses them only when Tesseract can't run. Only needed after a scan has changed | A few seconds |
 | `npm run extract` | Runs the model again on the sample documents whose prompt has changed. Add `-- all` for every document. Needs the Claude command line tool, signed in | |
 | `npm run count` | Counts Oklahoma's Medicare providers again, from CMS. The [costs](version-2/costs.md) start from this count | 10 seconds |
 | `npm run map` | Draws the county map again from the Census Bureau's borders. Only needed if the map has to look different | 1 second |

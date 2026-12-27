@@ -176,7 +176,7 @@ Using two AI models from two companies does not have to mean two contracts, beca
 | Vercel | [Yes, for $350 a month](https://vercel.com/kb/guide/hipaa-compliance-guide-vercel) | The AI gateway that the demo uses is not on its list |
 | OpenRouter, DeepInfra, Hugging Face | None found | |
 
-In the demo, Vercel's gateway sends a page for Nemotron to Baseten or to Together AI. On December 26, 2026, three companies ran this model for the gateway, and [these two had agreed not to keep the page](https://ai-gateway.vercel.sh/v1/models/nvidia/nemotron-3.5-super-vl/endpoints). The link opens a data file, where `has_zdr` is `true` for both.
+In the demo, Vercel's gateway sends a page for Nemotron to Baseten or to Together AI. On December 27, 2026, three companies ran this model for the gateway, and [these two had agreed not to keep the page](https://ai-gateway.vercel.sh/v1/models/nvidia/nemotron-3.5-super-vl/endpoints). The link opens a data file, where `has_zdr` is `true` for both.
 
 **For a real plan, the choice is Amazon Bedrock**, with Claude first and an open model such as [Qwen3-VL](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-vl-235b-a22b.md) second. This gives the plan models from two companies with one contract and one bill. If the plan is already on Google Cloud, Claude and Gemini would do the same there, once Google confirms Claude in writing.
 
@@ -207,6 +207,6 @@ Each AI reading in the public demo costs money, so the number of readings is lim
 
 A page takes one call or two. The last column uses the average cost of a call in our test with seven pages, and assumes that each model gets half of the calls. If every answer were as long as we allow, the last row would be about $4.50.
 
-Each call is counted before it is made, and is not made if the counter cannot be reached. A day for one address starts at midnight UTC, and for everyone together it is the last 24 hours. Resetting the demo does not reset the limits for an address or for everyone. Above a limit, the page shows a recorded answer and says so.
+Each call is counted before it's made, and it isn't made if the counter can't be reached. The limit for one address starts again at midnight UTC, and the limit for everyone counts the last 24 hours. Resetting the demo doesn't reset either of them. Above a limit, the page shows a recorded answer and says so. Text recognition runs on our server and costs nothing per page. It has its own count with the same limits, so it doesn't use up the AI calls.
 
 Anthropic lets an account set [a spend limit for each workspace](https://platform.claude.com/docs/en/manage-claude/workspaces), which is the second safeguard. The second model runs on [a free monthly credit](https://vercel.com/docs/ai-gateway/pricing) of $5, and stops when that is used up. Visitors may only use the sample pages, so they cannot upload a real license to the demo.
