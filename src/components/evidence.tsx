@@ -11,11 +11,12 @@ import type { CaseFile, Person, SourceAnswer } from "@/domain/types";
 import { canAsk, canAskAgain } from "@/seed/build";
 import { unreadPapers } from "@/server/papers";
 import { REVIEWERS, putRight, waysOut } from "@/domain/remedy";
-import { STRENGTH_HELP } from "@/guide/texts";
 import { ActionForm } from "./action-form";
 import { Paper } from "./paper";
+import { nameIn } from "./people";
 import { AskColleague, Questions, Remedy, Story } from "./remedy";
 import { Restricted } from "./restricted";
+import { RuleText } from "./rule-text";
 
 interface Props {
   file: CaseFile;
@@ -29,7 +30,7 @@ interface Props {
 
 /** Everything behind one line: the problem if there is one and the ways to fix it, the applicant's side, the source's side, and the signature. */
 export function Evidence({ file, line, people, person, open, events, next }: Props) {
-  const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
+  const name = nameIn(people);
   const works = open && person.role === "coordinator";
   const caseId = file.record.id;
   const { requirement } = line;
@@ -44,10 +45,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
           <ul className="mt-2 space-y-2">
             {requirement.rules.map((rule) => (
               <li key={rule.text} className="max-w-[62ch]">
-                {rule.text}{" "}
-                <span className="text-soft">
-                  {rule.cite} (<span data-help={STRENGTH_HELP[rule.strength]}>{rule.strength}</span>)
-                </span>
+                <RuleText rule={rule} />
               </li>
             ))}
           </ul>

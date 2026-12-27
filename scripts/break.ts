@@ -1081,7 +1081,7 @@ const BREAKS: Break[] = [
     ["decline on board certification alone", 'if (input.grounds === "board_certification_only")', `if (${NEVER})`],
     ["let the medical director decline", 'input.outcome === "declined" && person.role !== "committee_chair"', NEVER],
     ["decline a clean file without a vote", 'needsCommittee(evaluation) || outcome === "declined"', 'needsCommittee(evaluation)'],
-    ["take a second reviewer from any role", '(reviewer.role === "medical_director" || reviewer.role === "committee_chair")', "true"],
+    ["take a second reviewer from any role", "isDecider(reviewer)", "true"],
     ["take a second reviewer who worked on the file", " && !workedOn.has(reviewer.id)", ""],
   ]),
   // Facilities operated by the Indian Health Service, a tribe or an urban Indian organization.

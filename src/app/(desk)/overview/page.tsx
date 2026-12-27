@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { actAs } from "@/app/actions";
+import { boldDeadline } from "@/components/deadline";
 import { Tick, Ticks } from "@/components/ticks";
 import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
 import { addDays, dayIn, daysBetween, longDate } from "@/domain/dates";
 import { ROLE_DOES, ROLE_NAMES, due, fullName, plural, reasonOf, what } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
-import { waitsForPerson, workLeft, type Item } from "@/domain/overview";
+import { MONITORING_DAYS } from "@/domain/monitor";
+import { byDeadline, waitsForPerson, workLeft, type Item } from "@/domain/overview";
 import { countInvited } from "@/server/invitations";
 import { LINE_STATE_HELP, STAGE_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
@@ -26,7 +28,7 @@ export default async function OverviewPage() {
     loadRuns(db, workspaceId),
     countInvited(db, workspaceId),
   ]);
-  const items: Item[] = files.map((file) => ({ file, state: evaluate(file, today) })).sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
+  const items: Item[] = files.map((file) => ({ file, state: evaluate(file, today) })).sort(byDeadline);
   const ready = items.filter(({ state }) => state.stage === "ready");
   const checking = items.filter(({ state }) => state.stage === "working" || state.stage === "with_applicant");
   const members = memberships.filter((m) => m.status === "active").map((m) => subjects.get(m.providerId)!);
@@ -37,7 +39,7 @@ export default async function OverviewPage() {
   const due = underReview.filter(({ file }) => file.record.reason === "recredentialing").length;
   const why = due === again ? "for recredentialing" : due === 0 ? "because of a new finding" : "for recredentialing or because of a new finding";
   const work = workLeft(items);
-  const nextRun = runs[0] ? addDays(runs[0].ranOn, 30) : today;
+  const nextRun = runs[0] ? addDays(runs[0].ranOn, MONITORING_DAYS) : today;
   const monthly = { dueOn: nextRun, daysLeft: daysBetween(today, nextRun) };
 
   return (
@@ -178,7 +180,7 @@ function Files({ items, empty, columns }: { items: Item[]; empty: string; column
             {state.clock && (
               <>
                 {", "}
-                <span data-help={`${state.clock.label} by ${longDate(state.clock.dueOn)}`} className={state.clock.daysLeft < 0 ? "font-bold text-flag" : state.clock.daysLeft <= 3 ? "font-bold text-wait" : ""}>
+                <span data-help={`${state.clock.label} by ${longDate(state.clock.dueOn)}`} className={boldDeadline(state.clock.daysLeft)}>
                   {due(state.clock).toLowerCase()}
                 </span>
               </>

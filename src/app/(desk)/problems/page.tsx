@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import Link from "@/components/link";
+import { nameIn } from "@/components/people";
 import { loadFiles } from "@/db/load";
 import { dayIn } from "@/domain/dates";
 import { LINE_STATES, fullName, lineName } from "@/domain/describe";
@@ -19,7 +20,7 @@ interface Item {
 /** Every line that failed, on every file: what is wrong, what to do next, and how the ones that pass now were put right. */
 export default async function ProblemsPage() {
   const { db, workspaceId, person, people, now } = await getStaffSession("open the issues");
-  const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
+  const name = nameIn(people);
   const items: Item[] = (await loadFiles(db, workspaceId)).flatMap((file) => evaluate(file, dayIn(now)).lines.map((line) => ({ file, line })));
   const open = items.filter(({ file, line }) => !file.decision && waysOut(file, line, name).length > 0);
   const mine = open.filter(({ file, line }) => fallsTo(person, file, line, people));

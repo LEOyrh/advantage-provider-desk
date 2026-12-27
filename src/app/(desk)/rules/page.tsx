@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
+import { RuleText } from "@/components/rule-text";
 import { NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SOURCE_NAMES, type Requirement } from "@/domain/policy";
 import type { Practitioner } from "@/domain/types";
-import { COLUMN_HELP, STRENGTH_HELP } from "@/guide/texts";
+import { COLUMN_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Rules" };
@@ -101,10 +102,7 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
                 <td className="px-4 py-3">
                   {r.rules.map((rule) => (
                     <p key={rule.text} className="mb-1 last:mb-0">
-                      {rule.text}{" "}
-                      <span className="text-soft">
-                        {rule.cite} (<span data-help={STRENGTH_HELP[rule.strength]}>{rule.strength}</span>)
-                      </span>
+                      <RuleText rule={rule} />
                     </p>
                   ))}
                 </td>

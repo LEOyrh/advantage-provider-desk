@@ -22,12 +22,12 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage({ params }: PageProps<"/network/[id]">) {
   const { id } = await params;
   const { db, workspaceId, now } = await getSession();
-  const subject = (await loadSubjects(db, workspaceId)).get(id);
+  const subjects = await loadSubjects(db, workspaceId);
+  const subject = subjects.get(id);
   // With the name, or somebody who tries one after the other leaves one line that does not say so.
   const session = await getStaffSession(subject ? `open the profile of ${subject.name}, NPI ${subject.npi}` : "open a profile that was not found", id);
   if (!subject) notFound();
-  const [subjects, memberships, allFiles, runs, lines, last, places, listings] = await Promise.all([
-    loadSubjects(db, workspaceId),
+  const [memberships, allFiles, runs, lines, last, places, listings] = await Promise.all([
     loadMemberships(db, workspaceId),
     loadFiles(db, workspaceId),
     loadRuns(db, workspaceId),

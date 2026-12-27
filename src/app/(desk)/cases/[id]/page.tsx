@@ -6,18 +6,20 @@ import { Fragment } from "react";
 import { askSources } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { ApplicantView } from "@/components/applicant";
+import { deadlineColor } from "@/components/deadline";
 import { DecisionForm } from "@/components/decision";
 import { Evidence } from "@/components/evidence";
 import { LeftoverQuestions } from "@/components/remedy";
 import { Follow } from "@/components/follow";
 import { History } from "@/components/history";
 import { WhoWasTold } from "@/components/notices";
+import { nameIn } from "@/components/people";
 import { MarkCells } from "@/components/marks";
 import { EndedDeclines, WaitingDecline } from "@/components/proposed";
 import { SignedDecision } from "@/components/signed";
 import { loadAudit, loadChanges, loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
-import { canCheckFairness, cannotDecide } from "@/domain/decide";
+import { canCheckFairness, cannotDecide, isDecider } from "@/domain/decide";
 import { LINE_STATES, due, fullName, lineName, reasonOf, routeWords, what } from "@/domain/describe";
 import { evaluate, needsCommittee, peopleWhoWorkedOn, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
@@ -86,7 +88,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   const worked = peopleWhoWorkedOn(file);
   const proposed = waitingDecline(file, state);
   const refusal = cannotDecide(state, person, worked, proposed);
-  const decides = person.role === "medical_director" || person.role === "committee_chair";
+  const decides = isDecider(person);
   const [events, told, changes] = await Promise.all([loadAudit(db, workspaceId, id), loadToldAbout(db, workspaceId, id), file.decision ? loadChanges(db, workspaceId, 100, id) : []]);
 
   return (
@@ -165,7 +167,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
         </Follow>
       </div>
 
-      {!file.decision && state.leftover.length > 0 && <LeftoverQuestions file={file} leftover={state.leftover} person={person} name={(one) => people.find((p) => p.id === one)?.name ?? one} />}
+      {!file.decision && state.leftover.length > 0 && <LeftoverQuestions file={file} leftover={state.leftover} person={person} name={nameIn(people)} />}
 
       {!file.decision && (
         <section id="decision" data-guide="decision" className="mt-12 scroll-mt-6">
@@ -230,7 +232,7 @@ function Standing({ state, waiting }: { state: Evaluation; waiting: ProposedDecl
       )}
       {state.clock && (
         <div>
-          <p data-help={COLUMN_HELP.deadline} className={`font-bold ${state.clock.daysLeft < 0 ? "text-flag" : state.clock.daysLeft <= 3 ? "text-wait" : ""}`}>{due(state.clock)}</p>
+          <p data-help={COLUMN_HELP.deadline} className={`font-bold ${deadlineColor(state.clock.daysLeft)}`}>{due(state.clock)}</p>
           <p className="text-soft">
             {state.clock.label} by {longDate(state.clock.dueOn)}
           </p>

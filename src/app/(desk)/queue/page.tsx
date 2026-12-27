@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
+import { boldDeadline } from "@/components/deadline";
 import Link from "@/components/link";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
+import { isDecider } from "@/domain/decide";
 import { due, fullName, nextSteps, reasonOf, what } from "@/domain/describe";
 import { evaluate, openQuestions, type Evaluation } from "@/domain/evaluate";
-import { toConfirm, toDecide, type Item } from "@/domain/overview";
+import { byDeadline, toConfirm, toDecide, type Item } from "@/domain/overview";
 import { waitingDecline } from "@/domain/second-review";
 import type { Person } from "@/domain/types";
 import { COLUMN_HELP } from "@/guide/texts";
@@ -18,7 +20,7 @@ export default async function QueuePage() {
   const today = dayIn(now);
   const items: Item[] = (await loadFiles(db, workspaceId))
     .map((file) => ({ file, state: evaluate(file, today) }))
-    .sort((a, b) => (a.state.clock?.dueOn ?? "9999").localeCompare(b.state.clock?.dueOn ?? "9999"));
+    .sort(byDeadline);
 
   // A decline between its two signatures is nobody's to decide, so it is in none of the other lists.
   const second = items.filter(({ file, state }) => waitingDecline(file, state) !== null);
@@ -52,7 +54,7 @@ type Section = [title: string, items: Item[], empty: string];
 /** The same files, sorted by what this person can do about them. */
 function queueFor(person: Person, items: Item[]): [string, Section[]] {
   const at = (...stages: Evaluation["stage"][]) => items.filter((i) => stages.includes(i.state.stage));
-  if (person.role === "medical_director" || person.role === "committee_chair") {
+  if (isDecider(person)) {
     const mine = toDecide(person, items);
     return [
       person.role === "committee_chair" ? "Files for the committee" : "Files to approve",
@@ -126,7 +128,7 @@ function Files({ items, people }: { items: Item[]; people: Person[] }) {
               <td className="px-4 py-3">
                 {state.clock ? (
                   <>
-                    <span className={state.clock.daysLeft < 0 ? "font-bold text-flag" : state.clock.daysLeft <= 3 ? "font-bold text-wait" : ""}>{due(state.clock)}</span>
+                    <span className={boldDeadline(state.clock.daysLeft)}>{due(state.clock)}</span>
                     <span className="block text-soft">
                       {state.clock.label}, {longDate(state.clock.dueOn)}
                     </span>

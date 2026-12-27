@@ -5,12 +5,13 @@ import type { Line } from "@/domain/evaluate";
 import { SOURCE_NAMES } from "@/domain/policy";
 import type { Person } from "@/domain/types";
 import { Mark } from "./mark";
+import { nameIn } from "./people";
 
 const shortDate = (date: string) => longDate(date).replace(/, \d{4}$/, "");
 
 /** The Read, Checked and Reviewed marks for one line, as three table cells. */
 export function MarkCells({ line, people }: { line: Line; people: Person[] }) {
-  const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
+  const name = nameIn(people);
   const cell = "px-2 py-2.5 text-center align-middle";
   return (
     <>

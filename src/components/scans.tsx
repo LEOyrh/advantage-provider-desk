@@ -446,8 +446,6 @@ function Working({ step }: { step: Step }) {
   );
 }
 
-const pretty = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? longDate(value) : value);
-
 function Value({ value: v, page, waits }: { value: ValueState; page: PageState; waits: boolean }) {
   const { first, second, person, standing } = v;
   const name = <span className="block text-soft first-letter:uppercase">{v.label}</span>;
@@ -455,7 +453,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
     return (
       <>
         {name}
-        <strong>{person.value === null ? "Not found" : pretty(person.value)}</strong>
+        <strong>{person.value === null ? "Not found" : longDate(person.value)}</strong>
         <span className="block text-pen">{person.value === null ? `${person.by} could not find or read this value.` : `${person.by} reviewed the page.`}</span>
       </>
     );
@@ -463,7 +461,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
     return (
       <>
         {name}
-        <strong>{pretty(first!.value)}</strong>
+        <strong>{longDate(first!.value)}</strong>
         <span className="block text-sm text-soft">
           Text on the page <q className="quoted">{`${first!.label} ${first!.quote}`.trim()}</q>
         </span>
@@ -473,7 +471,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
     return (
       <>
         {name}
-        {first && <strong>{pretty(first.value)}</strong>}
+        {first && <strong>{longDate(first.value)}</strong>}
         <span className="block text-sm text-wait">{waits ? "A second AI is reading it." : "The text recognition tool could not confirm this."}</span>
       </>
     );
@@ -482,7 +480,7 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
       {name}
       {standing === "agree" ? (
         <>
-          <strong>{pretty(first!.value)}</strong>
+          <strong>{longDate(first!.value)}</strong>
           <span className="block text-sm text-wait">Both AI models have the same value, but the text recognition tool could not confirm it, so a person needs to review it.</span>
         </>
       ) : standing === "none" ? (
@@ -491,12 +489,12 @@ function Value({ value: v, page, waits }: { value: ValueState; page: PageState; 
         <>
           {first && (
             <span className="block">
-              <strong>{pretty(first.value)}</strong> according to {page.first.name}.
+              <strong>{longDate(first.value)}</strong> according to {page.first.name}.
             </span>
           )}
           {second && (
             <span className="block">
-              <strong>{pretty(second.value)}</strong> according to {page.second.name}.
+              <strong>{longDate(second.value)}</strong> according to {page.second.name}.
             </span>
           )}
           <span className="block text-sm text-flag">{standing === "differ" ? "The two AI models have different values." : `${first ? page.second.name : page.first.name} did not find it.`}</span>
@@ -524,7 +522,7 @@ function Decide({ ref, sample, value: v, save }: { ref: Ref<HTMLDivElement>; sam
       <div className="mt-2 flex flex-wrap gap-2">
         {answers.map(([right, said]) => (
           <button key={right} type="button" className="btn btn-quiet" disabled={pending} onClick={() => say({ right })}>
-            {pretty(said)}
+            {longDate(said)}
           </button>
         ))}
         <button type="button" className="btn btn-quiet" disabled={pending} onClick={() => say({})}>
@@ -578,7 +576,7 @@ function Truth({ sample, values, two }: { sample: Sample; values: ValueState[]; 
             <div key={field} className="py-1">
               <dt className="mr-1 inline-block text-soft first-letter:uppercase">{label}:</dt>
               <dd className="inline">
-                <strong>{value === null ? "not on the page" : pretty(value)}</strong>.{" "}
+                <strong>{value === null ? "not on the page" : longDate(value)}</strong>.{" "}
                 <span className={right[0] && (!asked || right[1]) ? "text-soft" : "font-semibold text-flag"}>
                   {asked ? (right[0] && right[1] ? "Both AI models were correct." : !right[0] && !right[1] ? "Both AI models were wrong." : `Only the ${right[0] ? "first" : "second"} AI was correct.`) : right[0] ? "The AI was correct." : "The AI was wrong."}
                 </span>

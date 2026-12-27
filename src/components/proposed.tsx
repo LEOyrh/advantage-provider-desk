@@ -4,8 +4,7 @@ import { longDate } from "@/domain/dates";
 import { GROUNDS_NAMES } from "@/domain/describe";
 import type { CaseRecord, Person, ProposedDecline } from "@/domain/types";
 import { ActionForm } from "./action-form";
-
-const nameIn = (people: Person[]) => (id: string) => people.find((p) => p.id === id)?.name ?? id;
+import { nameIn } from "./people";
 
 /** A decline between its two signatures: what the committee chair signed, and what this person can do about it. */
 export function WaitingDecline({ proposed, record, people, person }: { proposed: ProposedDecline; record: CaseRecord; people: Person[]; person: Person }) {
