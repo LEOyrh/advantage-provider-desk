@@ -9,6 +9,7 @@ import { bestToAsk, canBeAsked, fallsTo, putRight, storyOf, waitsFor, waysOut } 
 import type { Outcome } from "@/domain/types";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
+import type { Context, Result } from "@/server/context";
 import { remindersOn } from "@/domain/notices";
 import { createWorkspace } from "@/server/workspace";
 import type { Question, Reply } from "@/sources";
@@ -34,9 +35,9 @@ beforeEach(async () => {
 
 const person = (id: string) => PEOPLE.find((p) => p.id === id)!;
 const name = (id: string) => PEOPLE.find((p) => p.id === id)?.name ?? id;
-const as = (id: string, day = DEMO_DATE): cmd.Context => ({ db, workspaceId: ws, person: person(id), now: new Date(`${day}T15:00:00Z`) });
-const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
-const no = (result: cmd.Result, why: RegExp) => expect(result).toMatchObject({ ok: false, error: expect.stringMatching(why) });
+const as = (id: string, day = DEMO_DATE): Context => ({ db, workspaceId: ws, person: person(id), now: new Date(`${day}T15:00:00Z`) });
+const ok = (result: Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const no = (result: Result, why: RegExp) => expect(result).toMatchObject({ ok: false, error: expect.stringMatching(why) });
 const load = async (id: string, day = DEMO_DATE) => {
   const [file] = await loadFiles(db, ws, id);
   return { file, state: evaluate(file, day) };

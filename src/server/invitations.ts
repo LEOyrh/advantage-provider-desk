@@ -10,7 +10,7 @@ import { PARTS, QUIET_DAYS, partOf, type Invitation } from "@/domain/invitation"
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import { noteLook } from "./access";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { tellInviter } from "./notices";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 

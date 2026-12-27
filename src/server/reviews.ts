@@ -12,7 +12,7 @@ import { questionOn } from "@/domain/remedy";
 import { formLine, opensOn, signBy } from "@/domain/review";
 import type { CaseFile, CaseRecord } from "@/domain/types";
 import { takeAlong } from "./carry";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { tellNews } from "./notices";
 
 /**

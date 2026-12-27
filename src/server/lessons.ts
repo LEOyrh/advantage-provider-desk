@@ -7,7 +7,8 @@ import { wrongWith } from "@/domain/lesson";
 import { sameValue } from "@/domain/page";
 import { pageVector } from "@/extraction/page-vector";
 import { scanOf } from "@/seed/scans";
-import { COORDINATOR, must, noSsn, onDesk, type Context, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { COORDINATOR, must, noSsn, onDesk } from "./unit-of-work";
 import { LESSON_LIMITS } from "./recall";
 import { newest } from "./scans";
 

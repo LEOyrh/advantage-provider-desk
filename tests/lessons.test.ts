@@ -12,7 +12,7 @@ import type { Step } from "@/extraction/readers";
 import { askFor, type Answer, type PageReader, type Question } from "@/extraction/scan";
 import vectors from "@/extraction/vectors.json";
 import { SCANS } from "@/seed/scans";
-import type { Result } from "@/server/commands";
+import type { Result } from "@/server/context";
 
 /** People correct the AI and leave it a note. Who may, what a note may say, which page it goes along with, and that nothing else changes. */
 

@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { Db } from "@/db/client";
 import { hasSsn } from "@/domain/ssn";
 import { RULES, type Auth } from "./auth";
-import type { Result } from "./commands";
+import type { Result } from "./context";
 import { TRIALS, isTrial, type Email } from "./email";
 
 /**

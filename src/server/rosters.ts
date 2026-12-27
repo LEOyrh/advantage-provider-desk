@@ -12,10 +12,11 @@ import type { Organization, Role } from "@/domain/types";
 import { noteLook } from "./access";
 import { isPerson, knownBy } from "./colleagues";
 import { bringUpToDate } from "./feed";
-import { COORDINATOR, must, onDesk, type Context, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { COORDINATOR, must, onDesk } from "./unit-of-work";
 import { mayInvite } from "./invitations";
 import { tell } from "./tell";
-import { holdFiles } from "./outbox";
+import { holdFiles } from "./locks";
 import { screenNew } from "./screening";
 
 /**

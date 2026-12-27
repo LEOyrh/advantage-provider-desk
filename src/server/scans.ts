@@ -14,7 +14,8 @@ import { SCAN_PROMPT_VERSION, costOf, type Answer, type Note, type PageReader } 
 import recorded from "@/extraction/scans.json";
 import { pageText } from "@/extraction/page-text";
 import { SCANS, documentId, scanOf, type Scan } from "@/seed/scans";
-import { COORDINATOR, must, noSsn, onDesk, onFile, openFile, type Context, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { COORDINATOR, must, noSsn, onDesk, onFile, openFile } from "./unit-of-work";
 import { notesFor } from "./recall";
 
 /**

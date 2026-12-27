@@ -5,7 +5,8 @@ import { lastNames } from "@/domain/directory";
 import { STATUS_NAMES, differences, neverPaid, outside, sayDifference, type Difference, type Entry, type Listing } from "@/domain/feed";
 import type { Role } from "@/domain/types";
 import { ClaimsDown, recordsOf, setAnswers } from "@/payer/claims";
-import { COORDINATOR, must, onDesk, type Context, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { COORDINATOR, must, onDesk } from "./unit-of-work";
 import { bringUpToDate, entriesIn, lastOf, sendChanges, writeChanges } from "./feed";
 
 /** What people can do about the directory and the claims system: put an address right, send again, compare, correct. */

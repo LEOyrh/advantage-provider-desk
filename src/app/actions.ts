@@ -13,7 +13,7 @@ import * as again from "@/server/again";
 import * as commands from "@/server/commands";
 import * as declines from "@/server/declines";
 import { deliverSoon, getDesk, siteAddress } from "@/server/desk";
-import type { Result } from "@/server/commands";
+import type { Result } from "@/server/context";
 import { sendChanges } from "@/server/feed";
 import * as feed from "@/server/feed-commands";
 import * as invitations from "@/server/invitations";

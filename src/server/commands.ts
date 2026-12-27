@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
-import type { Db, Row } from "@/db/client";
+import type { Db } from "@/db/client";
 import { loadFiles, loadMemberships, loadPeople, loadRuns, loadSubjects, type MonitoringResult } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { addDays, addMonths, dayIn, isDate } from "@/domain/dates";
-import { NOT_THEIRS, needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
+import { needsVote, refuseDecision, type DecisionInput } from "@/domain/decide";
 import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, requestFor, targetNameOf, wantedFields, type Evaluation, type Line } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
@@ -15,139 +15,21 @@ import { isGrounded } from "@/domain/ground";
 import { lastReview, monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
-import { hasSsn } from "@/domain/ssn";
-import type { CaseFile, Escalation, Grounds, Organization, Outcome, Owner, Person, ProposedDecline, Role, SourceAnswer, SourceCheck } from "@/domain/types";
+import type { CaseFile, Escalation, Grounds, Organization, Outcome, Owner, ProposedDecline, SourceAnswer, SourceCheck } from "@/domain/types";
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
-import { noteLook } from "./access";
+import type { Context, Result } from "./context";
 import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
 import { endLapsed } from "./lapses";
-import { tellNews } from "./notices";
-import { holdFiles, holdOwner } from "./outbox";
+import { holdFiles, holdOwner } from "./locks";
 import { openReviews } from "./reviews";
 import { screenWhereTheyWork, takeIn } from "./screening";
+import { COORDINATOR, NotTheirs, attempt, must, mustBeTheirs, noSsn, onFile, openFile, safeText } from "./unit-of-work";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
-/**
- * Everything a person can do. Each command checks the role, locks the file, evaluates it fresh, makes the change, writes
- * the log line and tells whoever has to know, all in one transaction. If any part fails, none of it happened.
- */
-
-export interface Context {
-  db: Db;
-  workspaceId: string;
-  person: Person;
-  /** Demo time. */
-  now: Date;
-}
-
-export type Result = { ok: true; message: string } | { ok: false; error: string };
-
-/** A rule said no. The message is for the person using the app. */
-class Refused extends Error {}
-/** Not theirs to do, whatever they typed. This one goes into the log. */
-class NotTheirs extends Refused {}
-export function must<T>(value: T | null | undefined | false, message: string): asserts value is T {
-  if (value === null || value === undefined || value === false) throw new Refused(message);
-}
-
-/** Stops when a rule says no. Whoever tried something that is not theirs to do is also written down in the log. */
-export function mustBeTheirs(refusal: string | null): void {
-  if (refusal && (Object.values(NOT_THEIRS) as string[]).includes(refusal)) throw new NotTheirs(refusal);
-  must(!refusal, refusal ?? "");
-}
-
-export interface Desk {
-  tx: Db;
-  ws: string;
-  today: string;
-  file: CaseFile;
-  state: Evaluation;
-  /** `actor` is only for what the app did by itself. */
-  log(action: string, summary: string, detail?: Row, actor?: "system"): Promise<void>;
-}
-
-/** By now the change is undone, so the line about a refusal is written on its own. */
-async function attempt(ctx: Context, tried: string, caseId: string | null, work: () => Promise<string>): Promise<Result> {
-  try {
-    return { ok: true, message: await work() };
-  } catch (error) {
-    if (error instanceof NotTheirs) await noteLook(ctx, "refused", caseId, `Tried to ${tried} and was refused. Message: "${error.message}"`);
-    if (error instanceof Refused) return { ok: false, error: error.message };
-    throw error;
-  }
-}
-
-type Change = Pick<Desk, "tx" | "log">;
-
-/**
- * For work that is about the desk and not yet about a file, and has to wait for something slow. The waiting happens
- * outside the transaction. What it leads to, and its log line, go in together through `change`.
- */
-export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change: (write: (desk: Change) => Promise<string>) => Promise<string>) => Promise<string>): Promise<Result> {
-  return attempt(ctx, tried, null, async () => {
-    if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
-    // Asked now as well, so nobody pays for an answer that could not be kept.
-    must(await mayChange(ctx.db, ctx.workspaceId), FULL);
-    return work((write) =>
-      ctx.db.transaction(async (tx) => {
-        await holdOwner(tx, ctx.workspaceId);
-        await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ctx.workspaceId]);
-        must(await mayChange(tx, ctx.workspaceId), FULL);
-        let logged = 0;
-        const message = await write({
-          tx,
-          log: async (action, summary, detail) => {
-            logged += 1;
-            await insert(tx, "audit_event", [rows.auditRow(ctx.workspaceId, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId: null, summary, detail })]);
-          },
-        });
-        if (logged === 0) throw new Error("A change was made without a log line.");
-        return message;
-      }),
-    );
-  });
-}
-
-/** `all` is for a change that can reach other files. It takes them in the same order as the monthly check, so that the two never wait for each other. */
-export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>, hold: "this file" | "all" = "this file"): Promise<Result> {
-  return attempt(ctx, tried, caseId, async () => {
-    if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
-    if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotTheirs("You can only open your own file.");
-    return ctx.db.transaction(async (tx) => {
-      const ws = ctx.workspaceId;
-      await holdOwner(tx, ws);
-      if (hold === "all") await holdFiles(tx, ws);
-      const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for no key update", [ws, caseId]);
-      must(found.length === 1, "This file does not exist.");
-      must(await mayChange(tx, ws), FULL);
-      const [file] = await loadFiles(tx, ws, caseId);
-      const today = dayIn(ctx.now);
-      const state = evaluate(file, today);
-      let logged = 0;
-      const message = await work({
-        tx,
-        ws,
-        today,
-        file,
-        state,
-        log: async (action, summary, detail, actor) => {
-          logged += 1;
-          await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: actor ?? ctx.person.id, action, caseId, summary, detail })]);
-        },
-      });
-      if (logged === 0) throw new Error("A change was made without a log line.");
-      await tellNews(tx, ws, caseId, { file, state }, ctx.now);
-      // On every file. One about a hospital that is still applying can say something about a doctor who is in the network.
-      await bringUpToDate(tx, ws, ctx.now, caseId);
-      return message;
-    });
-  });
-}
-
-export const openFile = (file: CaseFile) => must(!file.decision, "This file is closed because a decision has been made.");
+/** Everything a person can do to a file, and the monthly check. What every command has in common is in unit-of-work.ts. */
 
 function lineOf(state: Evaluation, lineId: string): Line {
   const line = state.lines.find((l) => l.id === lineId);
@@ -161,22 +43,6 @@ const askedAbout = (file: CaseFile, state: Evaluation, { lineId }: Escalation): 
   state.lines.find((line) => line.id === lineId) ?? { requirement: requirementOf(lineId), targetName: targetNameOf(file, lineId) };
 
 const nameOf = (line: Asked) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
-
-/** They record that they compared a Social Security number, not the number itself. */
-export function noSsn(text: string): string {
-  const clean = text.trim();
-  must(!hasSsn(clean), "Leave out the Social Security number. Record only that you compared it.");
-  return clean;
-}
-
-export function safeText(text: string, atLeast: number, what: string): string {
-  const clean = noSsn(text);
-  // Counted the way the database counts, where one emoji is one character.
-  must([...clean].length >= atLeast, `${what} needs a full sentence.`);
-  return clean;
-}
-
-export const COORDINATOR: Role[] = ["coordinator"];
 
 /**
  * The other sources are simulated, and nothing may be made up about a real person. So a number that could belong to one

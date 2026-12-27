@@ -4,7 +4,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import * as accounts from "@/server/accounts";
-import type { Result } from "@/server/commands";
+import type { Result } from "@/server/context";
 import { accountsOpen, currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import type { FormState } from "../actions";
 

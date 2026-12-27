@@ -7,7 +7,8 @@ import { evidenceRecord } from "@/domain/evidence";
 import { CLOCK } from "@/domain/policy";
 import { cannotAnswer, cannotWithdraw, openDecline } from "@/domain/second-review";
 import type { Person, ProposedDecline, Role } from "@/domain/types";
-import { mustBeTheirs, onFile, safeText, type Context, type Desk } from "./commands";
+import type { Context } from "./context";
+import { mustBeTheirs, onFile, safeText, type Desk } from "./unit-of-work";
 import { noteDecision } from "./invitations";
 import { screenWhereTheyWork } from "./screening";
 

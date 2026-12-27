@@ -9,7 +9,8 @@ import { checkReadings, fieldsFor, promptVersion, type CheckedReading } from "@/
 import { textReader, type TextReader } from "@/extraction/text";
 import { toDocument } from "@/seed/build";
 import { madeUpPaper, type Copy } from "@/seed/made-up";
-import { must, onFile, openFile, type Context, type Desk, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { must, onFile, openFile, type Desk } from "./unit-of-work";
 import { mayCall } from "./scans";
 
 /**

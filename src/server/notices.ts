@@ -6,10 +6,11 @@ import { evaluate, overNow, type Evaluation } from "@/domain/evaluate";
 import { newsOn, remindersOn, type Moment, type NoticeKind } from "@/domain/notices";
 import type { CaseFile } from "@/domain/types";
 import { LIMITS } from "./accounts";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { TRIALS, letter, type Email } from "./email";
 import { bringUpToDate } from "./feed";
-import { giveUpOn, heldBack, holdOwner, nextMail, noteMailFailed, noteMailSent, OUTBOX } from "./outbox";
+import { holdOwner } from "./locks";
+import { giveUpOn, heldBack, nextMail, noteMailFailed, noteMailSent, OUTBOX } from "./outbox";
 import { tell } from "./tell";
 import { deskClock } from "./workspace";
 

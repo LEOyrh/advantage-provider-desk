@@ -17,7 +17,7 @@ import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain
 import { newKey } from "@/seed/made-up";
 import { askRegistry, askRegistryForOrganization } from "@/sources/registry";
 import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk } from "./accounts";
-import type { Result } from "./commands";
+import type { Result } from "./context";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
 import { tellNews } from "./notices";
 import { deskOf } from "./workspace";

@@ -10,7 +10,7 @@ import { isNews, lettersFor, sayHit, sortAnswers, staffQuestions, type MonthlyQu
 import type { CaseFile, Person, SourceCheck, Subject } from "@/domain/types";
 import { ask } from "@/sources";
 import { takeAlong } from "./carry";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { tell } from "./tell";
 
 /** Asking the sources between two full reviews: every month, when a roster changes, and when somebody loses their place. */

@@ -17,6 +17,7 @@ import { appliedHere, madeUpPaper, type Copy } from "@/seed/made-up";
 import { waysToWrite } from "@/seed/papers";
 import { fillInSample } from "@/server/applications";
 import * as cmd from "@/server/commands";
+import type { Result } from "@/server/context";
 import { papersToSend, readPapers, sendAll, sendPaper, unreadPapers } from "@/server/papers";
 import { compareList, updateRoster } from "@/server/rosters";
 import { READ_LIMITS } from "@/server/scans";
@@ -36,8 +37,8 @@ const PAPERS = {
   organization: ["facility_license", "medicare_agreement", "accreditation", "facility_cover"],
 } as const;
 
-const ok = (result: cmd.Result) => expect(result).toMatchObject({ ok: true });
-const no = (result: cmd.Result, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
+const ok = (result: Result) => expect(result).toMatchObject({ ok: true });
+const no = (result: Result, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
 
 async function openFor(which: Applicant = "person") {
   const dana = await applicant(which);

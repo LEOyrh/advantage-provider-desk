@@ -18,6 +18,7 @@ import { applyAgain, confirmPassword, otherFiles, whyNotAgain } from "@/server/a
 import { addTo, fillInSample } from "@/server/applications";
 import { startOf, stillWrong } from "@/server/carry";
 import * as cmd from "@/server/commands";
+import type { Context } from "@/server/context";
 import { readPapers, sendAll, sendPaper } from "@/server/papers";
 import type { SigningReview } from "@/server/sign-review";
 import { createWorkspace } from "@/server/workspace";
@@ -64,7 +65,7 @@ const CHANGED = (changed: string) => ({ typed: { stillRight: "no", changed } });
 function desk(workspaceId: string) {
   const { db } = here.site;
   const load = async (id: string) => (await loadFiles(db, workspaceId, id))[0];
-  const as = async (id: string, now = NOW): Promise<cmd.Context> => ({ db, workspaceId, person: (await loadPeople(db, workspaceId)).find((p) => p.id === id)!, now });
+  const as = async (id: string, now = NOW): Promise<Context> => ({ db, workspaceId, person: (await loadPeople(db, workspaceId)).find((p) => p.id === id)!, now });
   const lines = async (id: string) => evaluate(await load(id), TODAY).lines;
   return {
     load,

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { ROLE_NAMES } from "@/domain/describe";
 import type { Person, Role } from "@/domain/types";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { LIMITS } from "./workspace";
 
 /**

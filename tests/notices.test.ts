@@ -10,6 +10,7 @@ import { EMAILED, remindersOn } from "@/domain/notices";
 import type { Outcome } from "@/domain/types";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
+import type { Context, Result } from "@/server/context";
 import { countUnread, loadToldAbout, loadTray, markRead, remind } from "@/server/notices";
 import { createWorkspace, startOver } from "@/server/workspace";
 import type { Question, Reply } from "@/sources";
@@ -35,8 +36,8 @@ beforeEach(async () => {
 });
 
 const at = (day: string) => new Date(`${day}T15:00:00Z`);
-const as = (id: string, day = DEMO_DATE): cmd.Context => ({ db, workspaceId: ws, person: PEOPLE.find((p) => p.id === id)!, now: at(day) });
-const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const as = (id: string, day = DEMO_DATE): Context => ({ db, workspaceId: ws, person: PEOPLE.find((p) => p.id === id)!, now: at(day) });
+const ok = (result: Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
 const load = async (id: string) => {
   const [file] = await loadFiles(db, ws, id);
   return { file, state: evaluate(file, DEMO_DATE) };

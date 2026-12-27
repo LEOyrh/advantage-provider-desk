@@ -28,7 +28,7 @@ The diagram covers evidence only, so accounts, applications and notices are list
 | Server actions | Receive every form that changes something, check that it is valid and identify the user | [actions.ts](../../src/app/actions.ts), and similar files for accounts and applications |
 | Accounts | Handle sign-up and sign-in, limit the number of attempts and emails, and keep the account log | [accounts.ts](../../src/server/accounts.ts), [explained](accounts.md) |
 | Application | Asks for one part at a time. When the applicant signs, the answers become a file | [applications.ts](../../src/server/applications.ts), [explained](../product/applying.md) |
-| Commands | Make every change to a file, whether it comes from a person, an AI reading or a source. Each command is one transaction and includes its log entry | [commands.ts](../../src/server/commands.ts) |
+| Commands | Make every change to a file, whether it comes from a person, an AI reading or a source. Each command is one transaction and includes its log entry | [commands.ts](../../src/server/commands.ts), [unit-of-work.ts](../../src/server/unit-of-work.ts) |
 | Notices | Decide who needs to know about a change, and send the matching email | [notices.ts](../../src/domain/notices.ts), [outbox.ts](../../src/server/outbox.ts), [explained](notifications.md) |
 | Evaluate | Applies the policy to the evidence on a given date, and returns the status of the file, its items and its issues | [evaluate.ts](../../src/domain/evaluate.ts) |
 | Policy | What the plan requires. Each rule cites a law, Medicare guidance or an NCQA standard, or is marked as the plan's own choice | [policy.ts](../../src/domain/policy.ts) |
