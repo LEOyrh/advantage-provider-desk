@@ -442,6 +442,7 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
  * opens one. It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
  */
 export const runMonthly = (ctx: Context) =>
+  // Not through onDesk. That asks about the limit before it takes any lock, and in the meantime somebody could sign a file.
   attempt(ctx, "run monthly monitoring", null, async () => {
     if (!["coordinator", "compliance"].includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
     return ctx.db.transaction(async (tx) => {

@@ -62,13 +62,14 @@ export async function attempt(ctx: Context, tried: string, caseId: string | null
   }
 }
 
-type Change = Pick<Desk, "tx" | "log">;
+/** Opens the transaction. Whatever `write` does in it is saved together with its log line, or not at all. */
+type MakeChange = <T>(write: (desk: Pick<Desk, "tx" | "log">) => Promise<T>) => Promise<T>;
 
 /**
- * For work that is about the desk and not yet about a file, and has to wait for something slow. The waiting happens
- * outside the transaction. What it leads to, and its log line, go in together through `change`.
+ * For work on the workspace as a whole. Some of it has to wait for something slow first, such as an answer from the AI.
+ * That happens outside the transaction, and the result is saved through `change`.
  */
-export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change: (write: (desk: Change) => Promise<string>) => Promise<string>) => Promise<string>): Promise<Result> {
+export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change: MakeChange) => Promise<string>): Promise<Result> {
   return attempt(ctx, tried, null, async () => {
     if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
     // Asked now as well, so nobody pays for an answer that could not be kept.
@@ -79,7 +80,7 @@ export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change
         await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ctx.workspaceId]);
         must(await mayChange(tx, ctx.workspaceId), FULL);
         let logged = 0;
-        const message = await write({
+        const result = await write({
           tx,
           log: async (action, summary, detail) => {
             logged += 1;
@@ -87,14 +88,24 @@ export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change
           },
         });
         if (logged === 0) throw new Error("A change was made without a log line.");
-        return message;
+        return result;
       }),
     );
   });
 }
 
-/** `all` is for a change that can reach other files. It takes them in the same order as the monthly check, so that the two never wait for each other. */
-export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[], work: (desk: Desk) => Promise<string>, hold: "this file" | "all" = "this file"): Promise<Result> {
+/**
+ * For work on one file. Hold `all` files for a change that can reach other files. They are locked in the same order as
+ * in the monthly check, so that the two never wait for each other.
+ */
+export function onFile(
+  ctx: Context,
+  tried: string,
+  caseId: string,
+  roles: Role[],
+  work: (desk: Desk) => Promise<string>,
+  hold: "this file" | "all" = "this file",
+): Promise<Result> {
   return attempt(ctx, tried, caseId, async () => {
     if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
     if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotTheirs("You can only open your own file.");
