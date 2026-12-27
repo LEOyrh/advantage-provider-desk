@@ -10,7 +10,7 @@ import type { PageState, ValueState } from "@/server/scans";
 import type { Sample } from "./sample";
 import type { Say } from "./use-scan-reading";
 
-/** One value on a page, and what is known about it. `waits` says that the second reader is working on it. */
+/** One value and its status. `waits` means the second AI is reading it now. */
 export function Value({ value: v, page, waits }: { value: ValueState; page: PageState; waits: boolean }) {
   const { first, second, person, standing } = v;
   const name = <span className="block text-soft first-letter:uppercase">{v.label}</span>;
@@ -86,7 +86,7 @@ interface DecideProps {
   save: (form: Say) => Promise<void>;
 }
 
-/** One value for a person: the spot on the page, large, and the answers to choose from. */
+/** The question for a person about one value: an enlarged part of the page and the possible answers. */
 export function Decide({ ref, sample, value: v, save }: DecideProps) {
   const [pending, setPending] = useState(false);
   const say = async (answer: Omit<Say, "field">) => {
@@ -139,7 +139,7 @@ export function Decide({ ref, sample, value: v, save }: DecideProps) {
   );
 }
 
-/** The part of the page around a value, with some room to see what is next to it. */
+/** The part of the page around a value, with a margin so the surrounding text is visible. */
 function CloseUp({ sample: { id, title, width, height }, box: [left, top, right, bottom] }: { sample: Sample; box: Box }) {
   const room = Math.max(60, bottom - top);
   const [x, w] = [Math.max(0, left - 2 * room), Math.min(width, right + 2 * room)];

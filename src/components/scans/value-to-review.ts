@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { ValueState } from "@/server/scans";
 
-/** A person looks at this value first, because the state board finds a license by its number. */
+/** Ask for this value first, because the state board looks up a license by its number. */
 const REVIEW_FIRST = "license_number";
 
 /**
- * The value that a person is asked about: the one they picked, which can be one that somebody already answered, or else the
- * next one without an answer. Null when nothing is left.
+ * The value to ask a person about: the one they selected, even if it already has an answer, or else the next open one.
+ * Null when nothing is left.
  */
 export function valueToReview(values: ValueState[], picked: string | null): ValueState | null {
   const forPerson = values.filter((v) => v.standing !== "seen");

@@ -10,11 +10,14 @@ import { HELD, WORDS, askedAs } from "./questions";
 
 export interface ReviewFormProps {
   caseId: string;
-  /** What the plan has about them. It is on the screen line by line, as it will be on the form. */
+  /** The plan's current data about the provider. The page shows the same rows that the signed form will contain. */
   known: Known;
-  /** What they signed before this, to read, if there is anything. */
+  /** The forms the provider signed earlier, if there are any. */
   before: ReactNode;
-  /** They apply again after a no. Otherwise it is the full review of a member. */
+  /**
+   * True for a new application after a decline or after leaving the network. False for the full review of a network
+   * provider.
+   */
   again: boolean;
   today: string;
   signer: string;
@@ -28,8 +31,8 @@ const boxOf = (target: EventTarget) => (target as HTMLElement).closest<HTMLEleme
 const typedIn = (data: FormData) => Object.fromEntries(BOXES.map((box) => [box, String(data.get(box) ?? "")]));
 
 /**
- * The full review, and applying again: read what the plan has, answer the questions again, sign. An answer is looked at
- * as soon as it is given and a sentence when they leave the box. The server checks all of it again.
+ * The form for a full review and for applying again. A choice is checked when it is made, and typed text when the field
+ * loses focus. The server checks everything again.
  */
 export function ReviewForm({ caseId, known, before, again, today, signer, says, agrees, shown, password }: ReviewFormProps) {
   const [typed, setTyped] = useState<Record<string, string>>({});

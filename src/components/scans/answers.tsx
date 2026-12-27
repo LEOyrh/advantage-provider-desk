@@ -18,12 +18,12 @@ import { valueToReview } from "./value-to-review";
 interface Props {
   sample: Sample;
   page: PageState | undefined;
-  /** The values that still need a person, or the second reader. */
+  /** The values that text recognition couldn't confirm and no person has settled. */
   open: ValueState[];
   busy: Step | null;
   mayRead: boolean;
   point: (field: string | null) => void;
-  /** The notes that were learned on this page and are not stopped. */
+  /** The notes written on this page, except those that were stopped or rejected. */
   lessons: Lesson[];
   learn: Run;
   onRead: () => void;
@@ -32,11 +32,11 @@ interface Props {
   onFile: () => Promise<void>;
 }
 
-/** What each reader did, in the order it happened, and then every value with what is known about it. */
+/** What each reader did, in order, followed by every value and its status. */
 export function Answers({ sample, page, open, busy, mayRead, point, lessons, learn, onRead, onSecond, onSay, onFile }: Props) {
   const [field, setField] = useState<string | null>(null);
   const [filing, setFiling] = useState(false);
-  /** Goes up whenever someone settles a value or picks one, and takes the keyboard to what comes next. */
+  /** Increases when a value is settled or selected, which moves the keyboard focus to the next question. */
   const [moved, setMoved] = useState(0);
   const next = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -142,5 +142,5 @@ export function Answers({ sample, page, open, busy, mayRead, point, lessons, lea
   );
 }
 
-/** Someone settled it, and the first AI had said something else or nothing. */
+/** True if a person entered a value and the first AI had a different one or none. */
 const wrongFirst = ({ first, person }: ValueState) => Boolean(person?.value && !(first && sameValue(first.value, person.value)));

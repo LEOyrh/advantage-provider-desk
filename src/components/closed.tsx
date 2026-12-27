@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "@/components/link";
 
-/** In place of any page that needs an account, while the site has no way to send the confirmation email. */
+/** Replaces every page that needs an account while the site can't send confirmation emails. */
 export function Closed() {
   return (
     <>

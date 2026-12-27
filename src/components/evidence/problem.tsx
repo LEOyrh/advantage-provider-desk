@@ -3,7 +3,7 @@ import { longDate } from "@/domain/dates";
 import { OUTCOME_NAMES } from "@/domain/describe";
 import type { Finding } from "@/domain/evaluate/line";
 
-/** Why a Data Bank finding was settled the way it was stays with the people who may open the result. */
+/** One issue on an item. Only people who may open a Data Bank result can read why its issue was resolved. */
 export function Problem({ finding, name, reads }: { finding: Finding; name: (id: string) => string; reads: boolean }) {
   const { resolution } = finding;
   return (

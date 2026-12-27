@@ -22,22 +22,23 @@ interface Props {
   file: CaseFile;
   state: Evaluation;
   owned: boolean;
-  /** What has happened after the decision on this file. */
+  /** What happened after the decision on this file. */
   since?: { endedOn: string | null; appliedAgainOn: string | null };
-  /** What they need to apply again, when they can. */
+  /** The data for applying again, if the applicant can do that now. */
   again?: Omit<AgainProps, "caseId"> | null;
-  /** What they need to sign a full review, while it waits for that. */
+  /** The data for signing a full review, while the plan is waiting for that signature. */
   review?: (Omit<ReviewFormProps, "caseId" | "before" | "again"> & { before: CaseDocument[]; dueOn: string }) | null;
 }
 
 /**
- * What the applicant sees about their own file: what we need, what we have, and the decision. Reviewers' notes,
- * committee votes and Data Bank results are never passed to this page.
+ * The applicant's view of their own file: requests, documents and the decision. This page never receives reviewers'
+ * notes, committee votes or Data Bank results.
  */
 export function ApplicantView({ file, state, owned, since = { endedOn: null, appliedAgainOn: null }, again = null, review = null }: Props) {
   const { subject } = file.record;
   const open = file.decision ? [] : awaited(file, state);
-  // Only the day we gave for this signature counts: no day of another question, and none from before the last signature became too old.
+  // Use only the deadline set for this signature. Deadlines of other requests, or from before an earlier signature
+  // expired, don't apply.
   const form = formLine(state);
   const signBy = form?.state === "with_applicant" ? awaitedOn(file, form)!.dueOn : null;
   const decision = file.decision;
@@ -69,8 +70,8 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
       {open.map((request) => {
         const line = state.lines.find((l) => l.requirement.id === request.requirementId && l.target === request.target);
         const explains = line !== undefined && takesLetter(request, line);
-        if (review && line?.requirement.shape === "statement") return null; // the form above asks for it
-        if (!explains && papers.some((one) => one.line === line)) return null; // it is on the list above
+        if (review && line?.requirement.shape === "statement") return null; // the review form above asks for it
+        if (!explains && papers.some((one) => one.line === line)) return null; // already in the list of documents to send
         return <RequestCard key={request.id} file={file} request={request} explains={explains} owned={owned} />;
       })}
 
@@ -79,7 +80,7 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
   );
 }
 
-/** The decision, in words for the person it is about. `endedOn` is the day they left the network, if they were approved and have left. */
+/** The decision, worded for the applicant. `endedOn` is the day an approved provider left the network. */
 function Decided({ file, decision, endedOn }: { file: CaseFile; decision: Decision; endedOn: string | null }) {
   const left = decision.outcome === "approved" && endedOn !== null;
   const wasIn = file.record.reason !== "initial";
@@ -122,7 +123,6 @@ function Decided({ file, decision, endedOn }: { file: CaseFile; decision: Decisi
   );
 }
 
-/** A full review that waits for their signature. */
 function SignReview({ file, review, signBy }: { file: CaseFile; review: NonNullable<Props["review"]>; signBy: string | null }) {
   const { subject } = file.record;
   return (
@@ -148,7 +148,10 @@ function SignReview({ file, review, signBy }: { file: CaseFile; review: NonNulla
   );
 }
 
-/** No decision yet. `needed` says that we wait for something from them, and `real` that the NPI number can belong to a real person. */
+/**
+ * Shown before a decision. `needed` means the plan is waiting for the applicant, and `real` means the NPI number could
+ * belong to a real person.
+ */
 function InProgress({ state, needed, real }: { state: Evaluation; needed: boolean; real: boolean }) {
   return (
     <>
@@ -173,7 +176,7 @@ function InProgress({ state, needed, real }: { state: Evaluation; needed: boolea
 
 const placeName = (file: CaseFile, target: string | null) => file.record.subject.locations.find((l) => l.id === target)?.name;
 
-/** One thing we asked for. `explains` says that a letter from them answers it. */
+/** One request from the plan. `explains` means the applicant can answer it with a letter. */
 function RequestCard({ file, request, explains, owned }: { file: CaseFile; request: ApplicantRequest; explains: boolean; owned: boolean }) {
   const requirement = REQUIREMENTS.find((r) => r.id === request.requirementId)!;
   const place = placeName(file, request.target);

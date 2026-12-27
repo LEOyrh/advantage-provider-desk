@@ -5,7 +5,7 @@ import type { CaseFile, Person } from "@/domain/types";
 import { ActionForm } from "../action-form";
 import { AskColleague } from "../remedy";
 
-/** The last step for an item: a coordinator compares both sides and signs, or asks a colleague. */
+/** The last step for an item. A coordinator compares the document with the source and signs, or asks a colleague. */
 export function ReviewItem({ file, line, people, person }: { file: CaseFile; line: Line; people: Person[]; person: Person }) {
   return (
     <div>

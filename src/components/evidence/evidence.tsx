@@ -25,7 +25,10 @@ interface Props {
   next: { id: string; name: string } | null;
 }
 
-/** Everything behind one line: the problem if there is one and the ways to fix it, the applicant's side, the source's side, and the signature. */
+/**
+ * The details of one item: any issue and how to resolve it, the applicant's document, the source's result and the
+ * review.
+ */
 export function Evidence({ file, line, people, person, open, events, next }: Props) {
   const name = nameIn(people);
   const works = open && person.role === "coordinator";

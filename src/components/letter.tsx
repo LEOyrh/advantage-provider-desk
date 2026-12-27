@@ -9,7 +9,10 @@ import { PLAN } from "@/domain/policy";
 import { ActionForm } from "./action-form";
 import { useCodeInLink } from "./code-in-link";
 
-/** The invitation somebody opens. Only their browser knows the code in the address, so it asks for the letter itself. */
+/**
+ * The page for an invitation link. The server never receives the code in the address, so the browser requests the
+ * invitation.
+ */
 export function OpenLetter() {
   const code = useCodeInLink();
   const [answer, setAnswer] = useState<{ to: string; opened: Opened | null } | null>(null);
@@ -36,7 +39,7 @@ export function OpenLetter() {
   return <Letter code={code} opened={answer.opened} />;
 }
 
-/** `opened` is null when the site did not answer. */
+/** `opened` is null when the request failed. */
 export function Letter({ code, opened }: { code: string; opened: Opened | null }) {
   if (!opened) {
     return (

@@ -12,11 +12,11 @@ interface Props {
   organizationId: string;
   name: string;
   places: { id: string; name: string }[];
-  /** A list to try this with, where the demo has one. */
+  /** A sample list to try, if the demo has one for this organization. */
   sample: string | null;
 }
 
-/** Paste the list, see what it would change, and only then take it over. */
+/** Compares a pasted staff list with the current roster and shows the changes before saving them. */
 export function RosterForm({ organizationId, name, places, sample }: Props) {
   const id = useId();
   const [text, setText] = useState("");
@@ -25,7 +25,7 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
   const [compared, compare, comparing] = useActionState(compareList, null);
   const [taken, take, taking] = useActionState(takeList, null);
   const now = `${whole} ${text}`;
-  // An answer about another list than the one in the box would be misleading.
+  // Hide the comparison once the list in the field has changed, because it no longer applies.
   const answer = !comparing && asked === now ? compared : null;
 
   if (taken?.ok) {

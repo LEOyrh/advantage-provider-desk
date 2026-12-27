@@ -14,12 +14,14 @@ interface Props {
   line: Line;
   source: SourceId;
   person: Person;
-  /** This person is a coordinator, the file is still open, and there is no problem here that has its own steps. */
+  /**
+   * True for a coordinator on an open file, unless the item has an issue with its own steps for checking the source.
+   */
   mayCheck: boolean;
   name: (id: string) => string;
 }
 
-/** What a board, a registry or a list says about this item, and the buttons to ask it. */
+/** The source's result for this item, with the buttons to check the source. */
 export function FromSource({ caseId, line, source, person, mayCheck, name }: Props) {
   const { requirement } = line;
   return (
@@ -63,7 +65,7 @@ export function FromSource({ caseId, line, source, person, mayCheck, name }: Pro
   );
 }
 
-/** What the source said. After a check by hand it stays hidden until a second person has done the same. */
+/** The recorded result. A manual result stays hidden until a second person has done the same check. */
 function Said({ line, name }: { line: Line; name: (id: string) => string }) {
   const { check, repeat, requirement } = line;
   if (!check?.answer) return <p className="font-semibold text-flag">The source did not respond. This does not reflect on the provider.</p>;

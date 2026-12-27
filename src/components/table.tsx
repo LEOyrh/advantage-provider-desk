@@ -3,13 +3,15 @@ import type { ReactNode } from "react";
 
 export interface Head {
   name: string;
-  /** A Tailwind class. Without one, the column takes its share of what is left. */
+  /** A Tailwind width class. Columns without one share the remaining width. */
   width?: string;
-  /** Shown when someone points at the name. */
+  /** Help text for the column heading. */
   help?: string;
 }
 
-/** A table on a white sheet that scrolls sideways on a small screen. `className` says how narrow it can get. The rows are the children. */
+/**
+ * A table that scrolls sideways on a small screen. `className` sets its minimum width, and the children are the rows.
+ */
 export function Table({ heads, className, children }: { heads: Head[]; className: string; children: ReactNode }) {
   return (
     <div className="sheet mt-3 overflow-x-auto">

@@ -6,7 +6,7 @@ import { when } from "./history";
 
 const EMAIL = { sent: "Emailed", waiting: "Email queued", failed: "The email could not be sent" } as const;
 
-/** What someone was told. Each one opens what it is about, and works without JavaScript. New ones are marked like words on paper. */
+/** A list of notices with the new ones highlighted. Each notice is a submit button, so it opens without JavaScript. */
 export function NoticeList({ notices, action, wide = false }: { notices: Told[]; action: (form: FormData) => Promise<void>; wide?: boolean }) {
   return (
     <form action={action}>
@@ -34,7 +34,7 @@ export function NoticeList({ notices, action, wide = false }: { notices: Told[];
   );
 }
 
-/** For the ones on the page only. One that nobody saw must not count as opened. */
+/** Marks only the notices on this page as read, so a notice that was never shown stays unread. */
 export function MarkAsRead({ notices, action, look }: { notices: Told[]; action: (form: FormData) => Promise<void>; look: string }) {
   const shown = notices.filter((n) => !n.read);
   if (shown.length === 0) return null;
@@ -46,7 +46,10 @@ export function MarkAsRead({ notices, action, look }: { notices: Told[]; action:
   );
 }
 
-/** Proof that people heard about it: who was told what, when they opened it, and whether an email went out. */
+/**
+ * Who was notified, when they opened the notice, and whether an email was sent. This is the record that people were
+ * told.
+ */
 export function WhoWasTold({ told, people }: { told: (Told & { to: string; readAt: string | null })[]; people: Person[] }) {
   return (
     <ol className="mt-3 max-w-5xl border-t border-line">

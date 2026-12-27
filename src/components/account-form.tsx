@@ -8,10 +8,9 @@ import { useCodeInLink } from "./code-in-link";
 interface Field {
   name: "name" | "email" | "password";
   label: string;
-  /** What a password manager should do with it. */
+  /** The autocomplete value, which tells a password manager how to fill the field. */
   fill: "name" | "email" | "username" | "current-password" | "new-password";
   hint?: string;
-  /** What we know already. */
   value?: string;
 }
 
@@ -20,20 +19,23 @@ interface Props {
   fields: Field[];
   submit: string;
   busy: string;
-  /** Send the code from the link in the email along. */
+  /** Also sends the code from the emailed link. */
   fromLink?: boolean;
-  /** Shown in place of the form once it has worked. */
+  /** Replaces the form after the action succeeds. */
   next?: ReactNode;
 }
 
-/** The forms for accounts. A password can be shown while typing, because long ones are easy to get wrong. */
+/**
+ * The form behind the account pages, such as signing up and signing in. Passwords can be shown because long ones are
+ * easy to mistype.
+ */
 export function AccountForm({ action, fields, submit, busy, fromLink, next }: Props) {
   const [state, run, pending] = useActionState(action, null);
   const [shown, setShown] = useState(false);
   const code = useCodeInLink();
   const id = useId();
   const answer = useRef<HTMLParagraphElement>(null);
-  // The form is gone once it has worked, and the button that had the focus with it. The message takes it over.
+  // The form disappears after success, along with the focused button, so the focus moves to the message.
   useEffect(() => answer.current?.focus(), [state]);
   if (state?.ok) {
     return (

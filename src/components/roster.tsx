@@ -5,7 +5,7 @@ import { HOSPITAL, MEDICAL_GROUP } from "@/domain/policy";
 import type { Colleague, RosterLine, Standing } from "@/domain/roster";
 import type { Organization } from "@/domain/types";
 
-/** Everybody who works at an organization, and whether they may see members. */
+/** The staff of an organization, and whether each person may see members. */
 
 const COLOR: Record<Standing, string> = { held: "text-flag", in_network: "text-stamp", no_review: "", applying: "", invited: "", nobody: "text-wait", no_answer: "text-wait", out: "text-flag" };
 
@@ -18,7 +18,7 @@ const about = ({ facilityType }: Organization) =>
 
 interface Props {
   organization: Organization;
-  /** Is the organization itself in the network? */
+  /** Whether the organization itself is in the network. */
   open: boolean;
   people: Colleague[];
   ended: RosterLine[];

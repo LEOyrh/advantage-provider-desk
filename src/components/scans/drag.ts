@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { DragEvent } from "react";
 
-/** Our own type, so that a file or a text from somewhere else is not taken for one of the pages. */
+/** A custom type, so that files or text dragged from elsewhere aren't mistaken for a sample page. */
 export const DRAGGED = "text/x-page";
 
-/** For a picture that can be dragged to the place where pages are read. */
+/** The props that make a sample page draggable to the reading area. */
 export const dragPage = (id: string, draggable: boolean) => ({
   draggable,
   onDragStart: (event: DragEvent) => {

@@ -11,14 +11,14 @@ type Row = [asked: string, answer: string];
 const said = (value: string) => (value === "yes" ? "Yes" : value === "no" ? "No" : "");
 const jobDates = (job: Job) => `${monthName(job.from)} to ${job.to === "present" ? "now" : monthName(job.to)}`;
 
-/** Everything on a list: what it is, and next to it when, where or how much. */
+/** The entries of a list step. Each row has the dates, city or share first, and then the name. */
 export function listed(step: ListStep, a: Answers): Row[] {
   if (step === "work") return a.jobs.map((job) => [jobDates(job), job.place]);
   if (step === "sites") return a.sites.map((site) => [`${site.city}, Oklahoma`, site.name]);
   return a.owners.map((owner) => [`Owns ${owner.share}%`, owner.name]);
 }
 
-/** What was asked and what was answered, step by step. An empty answer is still open. */
+/** The questions and answers of one step. An empty answer means the question is still open. */
 export function rowsOf(step: StepId, a: Answers): Row[] {
   switch (step) {
     case "npi":
@@ -72,8 +72,8 @@ const Blank = () => (
 );
 
 /**
- * The form filling up beside the question, and the way to every part of it. The part being answered is under the marker.
- * Each title is a button of the form on this page, so whoever jumps to another part takes along what they have typed.
+ * The form as filled in so far, shown beside the question, with the current part highlighted. Each title is a submit
+ * button of the form on the page, so typed answers are sent when the applicant changes parts.
  */
 export function FormSoFar({ answers, now, today }: { answers: Answers; now: StepId; today: string }) {
   const part = (id: StepId) => {
@@ -136,7 +136,7 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
   );
 }
 
-/** Every question in full with its answer, and a way back to each one. */
+/** Every question with its answer and a link to change it, for the final check before signing. */
 export function AllAnswers({ answers, today }: { answers: Answers; today: string }) {
   return (
     <ol className="divide-y divide-line">

@@ -5,12 +5,12 @@ import type { Box } from "@/domain/page";
 export interface Spot {
   field: string;
   box: Box;
-  /** Found by the text reader, still open, or settled by a person. */
+  /** Confirmed by text recognition, still open, or settled by a person. */
   look: "found" | "open" | "person";
   strong?: boolean;
 }
 
-/** A page as a picture, with the places the values came from marked on it. The light runs only while an AI is reading. */
+/** A scanned page with the location of each value marked. The moving light appears only while an AI is reading. */
 export function ScanPicture({ scan, spots, reading = false }: { scan: { id: string; title: string; width: number; height: number }; spots: Spot[]; reading?: boolean }) {
   return (
     <div className="relative overflow-hidden border border-line bg-paper">

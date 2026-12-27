@@ -26,7 +26,7 @@ const PAGES = [
 ] as const;
 const INVITATIONS = ["/invitations", "Invitations"] as const;
 
-/** Whoever recruits sees the invitations and nothing else. Compliance sees both. */
+/** Recruiters see only the invitations. Compliance sees the staff pages and the invitations. */
 const pagesFor = (role: Role): readonly (readonly [string, string])[] =>
   role === "applicant" ? [] : role === "recruiter" ? [INVITATIONS] : role === "compliance" ? [...PAGES, INVITATIONS] : PAGES;
 
@@ -35,13 +35,15 @@ interface Props {
   people: Person[];
   today: string;
   owned: boolean;
-  /** The newest few notices of this person. */
   latest: Told[];
-  /** How many each person has not opened. */
+  /** The number of unread notices for each person. */
   unread: Record<string, number>;
 }
 
-/** The bar on top: where you are, what is new, who you are acting as, and a way to start over. What someone signed cannot be started over. */
+/**
+ * The top bar: navigation, notices, switching between people and starting over. A workspace that belongs to an account
+ * can't be started over.
+ */
 export function Shell({ person, people, today, owned, latest, unread }: Props) {
   const path = usePathname();
   return (
@@ -59,7 +61,8 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
             </span>
           )}
           {!owned && <StartGuide person={person} className="btn btn-quiet px-3 py-1.5 font-normal" />}
-          {/* A new key closes it: after a notice is opened, on another page, or for another person. One of the two is open at a time. */}
+          {/* The key changes when a notice is opened, the page changes or the person changes, and that closes the
+              menu. The shared name keeps only one menu open. */}
           <details key={`${person.id} ${path} ${unread[person.id] ?? 0}`} name="bar">
             <summary data-help={BUTTON_HELP.notices} className="btn btn-quiet list-none px-3 py-1.5 font-normal [&::-webkit-details-marker]:hidden">
               Notices
@@ -126,7 +129,6 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
   );
 }
 
-/** How many are new. Nothing at all when none are. */
 function Count({ of }: { of: number | undefined }) {
   if (!of) return null;
   return (
