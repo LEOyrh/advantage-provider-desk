@@ -47,7 +47,7 @@ Monthly monitoring covers every provider at once, so it has its own path. It loc
 ## How a change can be refused
 
 - **The form is not valid.** The person is asked to reload the page and try again.
-- **A rule does not allow it.** The app explains the reason in plain language. For example, it tells someone who worked on a file that another person has to decide it.
+- **A rule does not allow it.** The app explains the reason in plain language. For example, it tells someone who worked on a file that another person has to approve or decline the provider.
 - **The system fails.** The transaction rolls back and the error goes to the server log. The person sees that the change failed, without the technical details.
 
 ## Fingerprints

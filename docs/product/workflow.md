@@ -120,7 +120,7 @@ While the second review is open:
 - The chair can withdraw the decline.
 - If the evidence changes, the app cancels the decline and the file needs a new decision. The change can be a new document, a finding from monthly monitoring, or a check that has expired. It can also come from another file, for example when someone confirms there that the same person is on a federal list. The chair and the second reviewer both get a notice.
 
-Once the chair has signed a decline, only the committee can decide that file. This is also true after the decline was sent back, withdrawn or canceled, so that a medical director cannot undo the committee's vote alone.
+Once the chair has signed a decline, only the committee can approve or decline that provider. This is also true after the decline was sent back, withdrawn or canceled, so that a medical director cannot undo the committee's vote alone.
 
 Declines from before version 0.20.0 have no signature from the second reviewer, because the app did not ask for one yet. Their page names the reviewer the chair chose, and says that a signature was not required at the time.
 

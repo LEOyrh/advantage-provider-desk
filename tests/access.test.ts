@@ -35,14 +35,14 @@ describe("being refused", () => {
     await cmd.openRestricted(as("ruth"), "kessler", "claims_history");
     await cmd.decide(as("ruth"), "kessler", DECISION);
     await cmd.decide(as("ruth"), "kessler", DECISION);
-    expect((await looks()).map((l) => l.summary.replace(/ and was refused.+/, ""))).toEqual(["Tried to ask the applicant for something", "Tried to open a Data Bank result", "Tried to decide the file"]);
+    expect((await looks()).map((l) => l.summary.replace(/ and was refused.+/, ""))).toEqual(["Tried to ask the applicant for something", "Tried to open a Data Bank result", "Tried to approve or decline the provider"]);
   });
 
   it("covers a decision that is not theirs to make, and not one that is badly filled in", async () => {
     expect(await cmd.decide(as("brandt"), "fenwick", { ...DECISION, reason: "No." })).toMatchObject({ ok: false });
     expect(await looks()).toEqual([]);
     expect(await cmd.decide(as("brandt"), "fenwick", { ...DECISION, outcome: "declined" })).toMatchObject({ ok: false });
-    expect(await looks()).toMatchObject([{ who: "brandt", what: "refused", file: "fenwick", summary: 'Tried to decide the file and was refused. Message: "Only the committee can decline a provider."' }]);
+    expect(await looks()).toMatchObject([{ who: "brandt", what: "refused", file: "fenwick", summary: 'Tried to approve or decline the provider and was refused. Message: "Only the committee can decline a provider."' }]);
   });
 
   it.each([

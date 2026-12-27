@@ -255,7 +255,7 @@ export function AskColleague({ file, line, people, person }: { file: CaseFile; l
         <span className="label">Your question</span>
         <textarea name="question" className="field" rows={2} required minLength={15} maxLength={500} />
       </label>
-      <p className="text-soft">They have {CLOCK.colleague} days to answer. Answering counts as work on this file, so they will not be able to decide it.</p>
+      <p className="text-soft">They have {CLOCK.colleague} days to answer. Answering counts as work on this file, so they will not be able to approve or decline this provider.</p>
     </ActionForm>
   );
 }
@@ -286,7 +286,7 @@ export function Questions({ file, line, person, open, name }: { file: CaseFile; 
               <span className="label">Your answer</span>
               <textarea name="answer" className="field" rows={3} required minLength={15} maxLength={1000} />
             </label>
-            <p className="text-soft">Please answer by {longDate(e.dueOn)}. Answering counts as work on this file, so you will not be able to decide it.</p>
+            <p className="text-soft">Please answer by {longDate(e.dueOn)}. Answering counts as work on this file, so you will not be able to approve or decline this provider.</p>
           </ActionForm>
         </div>
       ) : (
@@ -301,7 +301,7 @@ export function LeftoverQuestions({ file, leftover, person, name }: { file: Case
   return (
     <section className="sheet mt-8 space-y-5 p-6">
       <h2>Open questions about removed items</h2>
-      <p className="max-w-[62ch]">These items are no longer part of the file. Before anyone can decide it, each question has to be answered or withdrawn.</p>
+      <p className="max-w-[62ch]">These items are no longer part of the file. Before anyone can approve or decline this provider, each question has to be answered or withdrawn.</p>
       {leftover.map((e) => (
         <div key={e.id} className="space-y-3 [&>.border-l-4]:pl-4">
           <p className="font-semibold">

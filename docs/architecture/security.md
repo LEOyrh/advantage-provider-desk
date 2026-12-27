@@ -81,7 +81,7 @@ An empty cell means that the database does not check the rule.
 | A person cannot approve their own note to the AI | Yes | Trigger |
 | An unavailable source never counts as a pass | Yes | |
 | A manual check is valid only after two people have done it | Yes, and their results have to match | Trigger, which checks that they are two different people |
-| A file is not decided while a colleague has an open question | Yes | Trigger |
+| A provider is not approved or declined while a colleague has an open question | Yes | Trigger |
 | Only the person who was asked can answer | Yes | Trigger |
 | Every result is reviewed by a named person | Yes | |
 | No item is open when a file is approved | Yes, in the same transaction | Trigger, from the saved evidence |
@@ -90,7 +90,7 @@ An empty cell means that the database does not check the rule.
 | A name match is resolved only by an identity check | Yes | Constraint |
 | Medical directors cannot sign a file that needs the committee | Yes | Trigger, from the saved evidence |
 | A person signs only what was on their page | Yes, by comparing the hash of the evidence | |
-| A person cannot decide a file they worked on | Yes | Trigger |
+| A person cannot approve or decline a provider if they worked on the file | Yes | Trigger |
 | A decline needs grounds, a vote and a second reviewer | Yes | Constraint and trigger |
 | A decline is final only when the second reviewer has confirmed it, for the same evidence | Yes | Trigger |
 | Nobody can approve a file while a decline waits for its second review | Yes | Trigger |

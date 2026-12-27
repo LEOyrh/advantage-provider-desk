@@ -62,7 +62,7 @@ A plan that builds a network has staff who ask providers to join. They need thre
 
 Recruiters do not see discipline, Data Bank results, or any result from a source. They need to know that a file is waiting, but not the reason, such as a lawsuit against a doctor.
 
-The person who recruited a provider does not work on or decide that provider's file, because they have an interest in seeing it approved.
+The person who recruited a provider does not work on that provider's file, and does not approve or decline the provider, because they have an interest in seeing it approved.
 
 ## Accounts
 

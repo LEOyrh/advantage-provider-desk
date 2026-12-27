@@ -132,7 +132,7 @@ describe("a question to a colleague", () => {
 
     const html = await kessler("ruth", {});
     expect(words(html)).toContain("Nora Pell asked you Does our policy want her answer in writing?");
-    expect(words(html)).toContain("you will not be able to decide it");
+    expect(words(html)).toContain("you will not be able to approve or decline this provider");
     const escalationId = /name="escalationId" value="([^"]+)"/.exec(html)![1];
     expect(await kessler("ike")).toContain("Withdraw the question");
     expect(await kessler("brandt")).not.toContain("Send my answer");

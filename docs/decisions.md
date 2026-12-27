@@ -104,7 +104,7 @@ A manual check can replace a missing response. It cannot overrule a result the s
 
 Questions between colleagues often end up in email, where they are hard to find later. Here a question belongs to one item and is addressed to one person, with one due date. The item stays open until the question is answered. The question and the answer are signed with the decision.
 
-**Cost:** a medical director who answers a question cannot decide that file, so a plan needs two of them. The form says so before the question is sent.
+**Cost:** answering a question counts as working on the file, so a medical director who answers one can no longer approve that provider. The plan needs a second medical director for that. The form says this before the question is sent.
 
 ### 17. No simulated results about real people
 

@@ -493,7 +493,7 @@ async function keepOwners(tx: Db, ws: string, { id, owners }: Organization, now:
  * until then it changes nothing outside of this file. See declines.ts.
  */
 export const decide = (ctx: Context, caseId: string, input: Signature) =>
-  onFile(ctx, "decide the file", caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
+  onFile(ctx, "approve or decline the provider", caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
     const people = await loadPeople(tx, ws);
     mustBeTheirs(refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), people, waitingDecline(file, state)));
     const reason = safeText(input.reason, 15, "The reason");

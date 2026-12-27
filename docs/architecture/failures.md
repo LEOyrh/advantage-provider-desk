@@ -48,10 +48,10 @@ After the item passes, its history stays on file: what failed, what was tried, b
 
 A coordinator who needs help can send a question about one item to one person: someone in compliance, a medical director, or another coordinator. The page suggests who most likely knows the answer.
 
-- The item stays open. It cannot be resolved or signed, and the file cannot be decided, until the question is answered or withdrawn.
+- The item stays open. It cannot be resolved or signed, and the provider cannot be approved or declined, until the question is answered or withdrawn.
 - The colleague sees the question at the top of their work queue, and answers on the item itself.
 - After three days without an answer, compliance and the person who asked are notified.
-- **Answering counts as work on the file.** A person who answers cannot decide that file. The form states this before the question is sent.
+- **Answering counts as work on the file.** A person who answers can no longer approve or decline that provider. The form states this before the question is sent.
 - **One medical director is always left out.** A decline needs a second review from someone who had no part in the file. If both medical directors had answered a question, neither could give that review, and the file could not be closed.
 - A question about a Data Bank result can go only to a medical director. Compliance sees that a question was asked, but not its content.
 

@@ -33,7 +33,7 @@ There are six roles. Each role sees different information and [receives differen
 
 ## Rules that apply to everyone
 
-- **A person cannot decide a file they worked on.** Reviewing, resolving, correcting, checking a source, asking the applicant and answering a colleague's question all count as work. The same rule applies to the second reviewer on a decline.
+- **A person cannot approve or decline a provider if they worked on the file.** Reviewing, resolving, correcting, checking a source, asking the applicant and answering a colleague's question all count as work. The same rule applies to the second reviewer on a decline.
 - **A decline needs two people.** It is final when the second reviewer has [confirmed it](workflow.md#when-the-committee-declines). Nobody else can do that for them.
 - **A provider cannot be approved** if they are confirmed to be on an exclusion list, or if their license is not in effect.
 - **A person cannot confirm their own manual check.** A second person has to repeat it.
