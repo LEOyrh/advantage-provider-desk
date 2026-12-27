@@ -963,8 +963,8 @@ const BREAKS: Break[] = [
     ["take a Social Security number in a letter", "safeText(text, 30, \"Your letter\")", "text"],
     ["put a question about a Data Bank result in the log", "(line.requirement.restricted ? \".\" : `: ${words}`)", "`: ${words}`"],
   ]),
-  ...inFile("src/components/evidence.tsx", [
-    ["show the second person what the first one saw", "if (line.hidden) return <p>", "if (Date.now() < 0) return <p>"],
+  ...inFile("src/components/evidence/from-source.tsx", [["show the second person what the first one saw", "if (line.hidden) return <p>", "if (Date.now() < 0) return <p>"]]),
+  ...inFile("src/components/evidence/problem.tsx", [
     ["show compliance why a Data Bank finding was settled", "{reads ? resolution.reason : \"The reason is visible only to people who review the file.\"}", "{resolution.reason}"],
   ]),
   ...inFile("src/components/remedy.tsx", [

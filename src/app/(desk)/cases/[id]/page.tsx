@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 import { ApplicantView } from "@/components/applicant";
-import { Evidence } from "@/components/evidence";
+import { Evidence } from "@/components/evidence/evidence";
 import { LeftoverQuestions } from "@/components/remedy";
 import { Follow } from "@/components/follow";
 import { History } from "@/components/history";
