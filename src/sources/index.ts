@@ -6,10 +6,13 @@ import { madeUpPaper, nothingPrepared } from "@/seed/made-up";
 import { ALL_PAPERS, CASES } from "@/seed/world";
 
 /**
- * Where the system asks the outside world. Everything behind `ask` is simulated in this prototype.
+ * Where the app looks things up in outside sources. Everything behind `ask` is simulated in this prototype.
  *
- * A real adapter could call a public API (NPI registry, SAM.gov), read a monthly file (OIG, CMS), use a
- * verification vendor, or be a person on the phone. They all return this same shape, so nothing else changes.
+ * A real source could be a public API (NPI registry, SAM.gov), a monthly file (OIG, CMS), a verification vendor or a person
+ * on the phone. The answer would have the same shape, so the rules and the pages would stay as they are, but the callers
+ * would change. `ask` is synchronous, and server/commands.ts and server/screening.ts call it inside an open transaction. A
+ * real source takes time to answer, so it has to be asked before the transaction starts. commands.ts already does that for
+ * the NPI registry, see registry.ts.
  */
 
 export interface Question {

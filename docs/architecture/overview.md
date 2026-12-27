@@ -53,7 +53,7 @@ The diagram covers evidence only, so accounts, applications and notices are list
 |---|---|---|---|
 | User identity | [Accounts](accounts.md) for applicants, and a menu for staff in the demo | The plan's sign-in for staff | [session.ts](../../src/server/session.ts) |
 | Reading | Recorded for the sample files. Live for [scans](reading.md#scans-and-handwriting) and for the sample documents you send when you apply yourself | Live reading for every document, with other models if needed | One line for each model in [readers.ts](../../src/extraction/readers.ts) |
-| A source | Simulated results, apart from the NPI registry | An API, a monthly file, a vendor or a person | One adapter behind [ask](../../src/sources/index.ts) |
+| A source | Simulated results, apart from the NPI registry | An API, a monthly file, a vendor or a person | One adapter behind [ask](../../src/sources/index.ts), and the commands that call it. A real source has to be asked before the database transaction starts, as the NPI registry already is |
 | Claims system | A simulated system with its own tables | The plan's claims system | [claims.ts](../../src/payer/claims.ts) |
 | Database | Neon | Any hosted Postgres with the pgvector extension. The app needs it to find the notes that staff wrote for the AI about similar pages | A connection string |
 
