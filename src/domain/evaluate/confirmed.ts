@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { REQUIREMENTS } from "../policy";
+import { fingerprintOf } from "../hash";
+import { REQUIREMENTS, type Requirement } from "../policy";
 import type { CaseFile, Elsewhere, Staff, Subject } from "../types";
-import { nameId, namesIn, type ListEntry } from "./checks";
+import { everHeard, nameId, namesIn, type ListEntry, type answersOn } from "./checks";
 import type { Line } from "./line";
 
 /** Matches on an exclusion list that somebody has confirmed or ruled out, on this file or on another one. */
@@ -17,7 +18,7 @@ export function staffOf(file: CaseFile): Staff[] {
 
 export const confirmedHere = (file: CaseFile, lineId: string, since = "") => file.resolutions.some((r) => r.findingId.startsWith(`${lineId}/`) && r.outcome === "same_person" && r.resolvedOn > since);
 /** What was confirmed about this line on another file, or on any file if it is over. */
-export const confirmedBefore = (file: CaseFile, lineId: string): Elsewhere | null =>
+const confirmedBefore = (file: CaseFile, lineId: string): Elsewhere | null =>
   subjectOf(file)?.confirmed?.find((one) => one.line === lineId && (one.over !== null || one.place !== null || !confirmedHere(file, lineId))) ?? null;
 /** What was confirmed on other files, and is not over. */
 export const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(file)?.confirmed ?? []).filter((one) => one.over === null && confirmedBefore(file, one.line) === one);
@@ -25,13 +26,37 @@ export const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(fi
  * Does it say anything new after that? Whoever confirmed it has answered for every name until then, and so has whoever let
  * them back in. On the day they are back somebody can have heard one after the decision, so that day counts.
  */
-export const isNewAfter = (one: Elsewhere | null | undefined, on: string) => !one || (one.over === null ? on > one.on : on >= one.over);
+const isNewAfter = (one: Elsewhere | null | undefined, on: string) => !one || (one.over === null ? on > one.on : on >= one.over);
 /**
  * Does it still count that somebody said "that is someone else"? Not if it was confirmed since then that it is them. After
  * that it counts for good, also when they are back. The file and the monthly check both go by this, or one of them holds a
  * name that the other one never shows to anybody.
  */
 export const stillRuledOut = (ruledOn: string, confirmedOn: string | null | undefined) => !confirmedOn || ruledOn > confirmedOn;
+
+/** Whether somebody on this line was confirmed before, on another file or on a roster, and whether that is over. */
+export function confirmationOf(file: CaseFile, requirement: Requirement, target: string | null, lineId: string) {
+  const confirmedOnce = confirmedBefore(file, lineId);
+  const elsewhere = confirmedOnce?.over === null ? confirmedOnce : null;
+  // Someone on a roster who was confirmed once, and for whom that is over.
+  const onRoster = requirement.per === "staff" ? staffOf(file).find((s) => s.id === target) : undefined;
+  const cleared = onRoster?.clearedOn ?? null;
+  const isNew = (on: string) => (cleared !== null ? on > cleared : isNewAfter(confirmedOnce, on));
+  return { confirmedOnce, elsewhere, onRoster, cleared, isNew, over: cleared ?? confirmedOnce?.over ?? null };
+}
+export type Confirmation = ReturnType<typeof confirmationOf>;
+
+/**
+ * Everything the sources have said about somebody that still has to be answered. `isOld` is for an answer that has a name
+ * and is from before the day an earlier match was over.
+ */
+export function heardOn(file: CaseFile, requirement: Requirement, who: string, { check, everything }: Pick<ReturnType<typeof answersOn>, "check" | "everything">, { isNew, over }: Confirmation) {
+  const isOld = over !== null && check?.answer != null && !isNew(check.checkedOn) && namesIn(check.answer, who).length > 0;
+  const heard = check?.answer ? everHeard(check, everything.filter((c) => (c === check && !isOld) || isNew(c.checkedOn)), requirement, who) : null;
+  const atWork = requirement.id === "exclusion" ? namedAtWork(subjectOf(file), file) : [];
+  for (const { what, on, place } of atWork) if (heard && !heard.names.some((one) => fingerprintOf(one.what) === fingerprintOf(what))) heard.names.push({ what, lastOn: on, place });
+  return { heard, atWork, isOld };
+}
 
 /**
  * The names the list had when it was asked for the places where somebody works, newest first, and nobody has answered for.

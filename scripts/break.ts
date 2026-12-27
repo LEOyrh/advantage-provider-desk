@@ -280,23 +280,29 @@ const BREAKS: Break[] = [
     ["read a signed file by who works there today", "file.decision ? file.decision.evidence.record : file.record", "file.record"],
   ]),
   ...inFile("src/domain/evaluate/evaluate-line.ts", [
-    ["leave nobody a way to ask the list again", "if (elsewhere && check?.answer && check.checkedOn <= elsewhere.on &&", "if (elsewhere && check?.answer && Date.now() < 0 &&"],
+    ["leave nobody a way to ask the list again", "if (elsewhere && check?.answer && check.checkedOn <= elsewhere.on)", "if (elsewhere && check?.answer && Date.now() < 0)"],
+    ["ask one board about a license from another", "(licenseState === null && last(checks)?.source) || ", ""],
+    ["hold it against a place for good that a nurse there was on the list once", "confirmedHere(file, id, confirmation.cleared ?? \"\")", "confirmedHere(file, id)"],
+    ["let a clean list wipe out what somebody confirmed on the file", "const confirmed = confirmedHere(file, id, confirmation.cleared ?? \"\");", "const confirmed = confirmedHere(file, id, confirmation.cleared ?? \"\") && check?.answer?.found !== false;"],
+    ["forget what a proof said once it is old", "const maxAgeDays = ageless ? null : requirement.maxAgeDays;", "const maxAgeDays = requirement.maxAgeDays;"],
+  ]),
+  ...inFile("src/domain/evaluate/findings.ts", [
     ["count what somebody compared before it was confirmed on another file", "stillRuledOut(r.resolvedOn, cleared ? onRoster!.confirmedOn : confirmedOnce?.on)", "true"],
     ["count what somebody at a place compared before it was confirmed", "cleared ? onRoster!.confirmedOn : confirmedOnce?.on", "confirmedOnce?.on"],
     ["ask again about somebody whom a person has compared between the confirmation and the day it was over", "cleared ? onRoster!.confirmedOn : confirmedOnce?.on", "cleared ?? confirmedOnce?.over ?? confirmedOnce?.on"],
     ["go by it for good that somebody said it is them", ": elsewhere !== null || isNew(r.resolvedOn))", ": true)"],
-    ["ask for every name again that was there before it was confirmed on another file", "(c === check && !isOld) || isNew(c.checkedOn)", "c !== null"],
     ["ask again about a name because something else has changed", "(r.sameAs && STAYS.includes(p.kind) ? r.sameAs === sameAs : ", "("],
-    ["ask one board about a license from another", "(licenseState === null && last(checks)?.source) || ", ""],
+  ]),
+  ...inFile("src/domain/evaluate/confirmed.ts", [
+    ["ask for every name again that was there before it was confirmed on another file", "(c === check && !isOld) || isNew(c.checkedOn)", "c !== null"],
     ["pay somebody whose name the list has when it is asked for a place where they work", "if (heard && !heard.names", "if (Date.now() < 0 && heard && !heard.names"],
-    ["approve a file about something else while nobody has compared a name from where they work", " || (requirement.id === \"exclusion\" && namedAtWork(subjectOf(file), file).length > 0);", ";"],
     ["let an old answer undo that somebody was let back in", "const isOld = over !== null &&", "const isOld = Date.now() < 0 && over !== null &&"],
-    ["hold it against a place for good that a nurse there was on the list once", "confirmedHere(file, id, cleared ?? \"\")", "confirmedHere(file, id)"],
-    ["let a clean list wipe out what somebody confirmed on the file", "const confirmed = confirmedHere(file, id, cleared ?? \"\");", "const confirmed = confirmedHere(file, id, cleared ?? \"\") && check?.answer?.found !== false;"],
-    ["forget what a proof said once it is old", "const maxAgeDays = ageless ? null : requirement.maxAgeDays;", "const maxAgeDays = requirement.maxAgeDays;"],
-    ["hold a former employee against a hospital for good", "if (!line.gone && line.confirmed)", "if (line.confirmed)"],
+  ]),
+  ...inFile("src/domain/evaluate/targets.ts", [
+    ["approve a file about something else while nobody has compared a name from where they work", " || (requirement.id === \"exclusion\" && namedAtWork(subjectOf(file), file).length > 0);", ";"],
     ["leave the staff out of a hospital's file", ' || (reason !== "monitoring" && !s.own && s.leftOn === null)', ""],
   ]),
+  ...inFile("src/domain/evaluate/line-state.ts", [["hold a former employee against a hospital for good", "if (!line.gone && line.confirmed)", "if (line.confirmed)"]]),
   ...inFile("src/domain/evaluate/checks.ts", [
     ["forget a name or an action once the source leaves it out", "for (const c of checks.slice(0, checks.indexOf(check) + 1).reverse())", "for (const c of [check])"],
     ["forget a suspension that two people saw", "check.answer !== null && wrong(check) ? countsFrom(", "check.answer !== null && check.method === \"automatic\" && wrong(check) ? countsFrom("],
@@ -400,20 +406,28 @@ const BREAKS: Break[] = [
     ["let the plan read again what somebody typed, once there is a new file", "reader: r.reader === file.record.id ? to : r.reader", "reader: r.reader"],
     ["leave behind what was read from a paper that comes along", "return documentId ? [{", `return documentId && ${NEVER} ? [{`],
   ]),
-  ...inFile("src/domain/evaluate/evaluate-line.ts", [
+  ...inFile("src/domain/evaluate/checks.ts", [
     ["take an answer from an earlier file for one from today", "const checks = about.filter((c) => !c.copyOf);", "const checks = about;"],
     ["forget what was wrong on an earlier file", "const earlier = about.filter((c) => c.copyOf);", "const earlier = about.slice(0, 0);"],
-    ["keep somebody on a new file who has left the place", "file.checks.some((c) => !c.copyOf && c.requirementId", "file.checks.some((c) => c.requirementId"],
-    ["hold a question about one thing against somebody when another thing is missing", "return wasAskedFor(request, theirs) ?", "return request ?"],
+  ]),
+  ...inFile("src/domain/evaluate/findings.ts", [
     ["settle the next action of a board with what was said about the first", "stored, ...(form ? [form] : [])]", "stored]"],
-    ["wait for a clear copy of a paper that nobody was asked for", "return wasAskedFor(request, unreadable) ?", "return request ?"],
-    ["let go of a revoked registration because they say they do without it", " || file.checks.some((check) => check.requirementId === requirement.id && isWrong(check))", ""],
-    ["ask for a certificate that they say they do without", "const needsDocument = needed && ", "const needsDocument = "],
-    ["leave what a source says out of what follows from a file, because of a bad paper", " || ageless;", ";"],
     ["ask again about a change because they signed once more", "\"claims_history\", \"changed\", ", "\"claims_history\", "],
     ["ask again about a sale because something else has changed", "\"claims_history\", \"changed\", \"taken_back\", \"owner_gone\"]", "\"claims_history\", \"changed\", \"taken_back\"]"],
+  ]),
+  ...inFile("src/domain/evaluate/evaluate-line.ts", [
+    ["ask for a certificate that they say they do without", "const needsDocument = needed && ", "const needsDocument = "],
+    ["leave what a source says out of what follows from a file, because of a bad paper", " || ageless;", ";"],
     ["wait for the papers of somebody in the network before looking at what a source says", "(documentIsGood || countsAlone)", "documentIsGood"],
     ["use a bad paper for the check of somebody in the network", "const copy = documentIsGood ? { value, documents } :", "const copy = documentIsGood || countsAlone ? { value, documents } :"],
+  ]),
+  ...inFile("src/domain/evaluate/targets.ts", [
+    ["keep somebody on a new file who has left the place", "file.checks.some((c) => !c.copyOf && c.requirementId", "file.checks.some((c) => c.requirementId"],
+    ["let go of a revoked registration because they say they do without it", " || file.checks.some((check) => check.requirementId === requirement.id && isWrong(check))", ""],
+  ]),
+  ...inFile("src/domain/evaluate/line-state.ts", [
+    ["hold a question about one thing against somebody when another thing is missing", "return wasAskedFor(request, theirs) ?", "return request ?"],
+    ["wait for a clear copy of a paper that nobody was asked for", "return wasAskedFor(request, unreadable) ?", "return request ?"],
     ["hide what a source says about somebody in the network behind a missing paper", '  if (line.check && open.some((f) => f.kind === "unreadable" || f.kind === "missing") && open.some((f) => f.settledBy.length > 0)) return "settle";\n', ""],
   ]),
   ...inFile("src/domain/evaluate/signed-form.ts", [
@@ -923,12 +937,14 @@ const BREAKS: Break[] = [
     ["forget what a source said when it does not answer the next time", "(said && inTime(said, maxAgeDays, today) ? said : last(checks))", "last(checks)"],
     ["go on with an old answer because the source is silent now", "(said && inTime(said, maxAgeDays, today) ? said : last(checks))", "(said ?? last(checks))"],
   ]),
-  ...inFile("src/domain/evaluate/evaluate-line.ts", [
-    ["show a single check by hand once it is old", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null && (maxAgeDays === null || addDays(check.checkedOn, maxAgeDays) >= today)"],
+  ...inFile("src/domain/evaluate/checks.ts", [
+    ["show a single check by hand once it is old", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null && inTime(check, maxAgeDays, today)"],
     ["hide a check by hand that two people did", "repeatOf(check, checks, maxAgeDays, check.checkedOn) === null", "repeat === null"],
+    ["hold files decided earlier to the new rule about checks by hand", "check?.method === \"by_hand\" && !file.decision;", "check?.method === \"by_hand\";"],
+  ]),
+  ...inFile("src/domain/evaluate/line-state.ts", [
     ["go on reading what nobody can read, after asking for a clear copy", "return wasAskedFor(request, unreadable) ? \"with_applicant\" : \"read\";", "return \"read\";"],
     ["go on while a colleague still has a question", "return line.escalation && [", "return false && ["],
-    ["hold files decided earlier to the new rule about checks by hand", "check?.method === \"by_hand\" && !file.decision;", "check?.method === \"by_hand\";"],
   ]),
   ...inFile("src/domain/evaluate/index.ts", [
     ["let a file be declined over an open question", ": !asked && (barred.length > 0", ": (barred.length > 0"],
@@ -1069,14 +1085,18 @@ const BREAKS: Break[] = [
     ["stretch the tribal exemption to people it does not employ", "location.tribalProgram && location.employed", "location.tribalProgram"],
     ["ignore owners who differ from the profile", "if (differences.length > 0)", `if (${NEVER})`],
   ]),
-  ...inFile("src/domain/evaluate/evaluate-line.ts", [
+  ...inFile("src/domain/evaluate/line-state.ts", [
     ["skip the human review", 'return line.review || line.findings.length > 0 ? "done" : "review"', 'return "done"'],
-    ["keep a review after the evidence changed", "r.lineId === id && r.fingerprint === fingerprint", "r.lineId === id"],
-    ["keep a settlement after the evidence changed", "r.findingId === findingId && r.fingerprint === fingerprint", "r.findingId === findingId"],
     ["finish a line when one of its problems is settled", 'if (open.length > 0) return "settle";', 'if (open.length > 0 && open.length === line.findings.length) return "settle";'],
-    ["raise only the first problem on a line", "const findings = problems.map(toFinding);", "const findings = problems.slice(0, 1).map(toFinding);"],
     ["approve a license that is not in effect", 'line.findings.some((f) => f.kind === "not_in_effect" && f.resolution)', NEVER],
     ["approve someone confirmed to be on an exclusion list", "if (!line.gone && line.confirmed)", "if (Date.now() < 0)"],
+  ]),
+  ...inFile("src/domain/evaluate/evaluate-line.ts", [["keep a review after the evidence changed", "r.lineId === id && r.fingerprint === fingerprint", "r.lineId === id"]]),
+  ...inFile("src/domain/evaluate/findings.ts", [
+    ["keep a settlement after the evidence changed", "r.findingId === findingId && r.fingerprint === fingerprint", "r.findingId === findingId"],
+    ["raise only the first problem on a line", "return problems.map(toFinding);", "return problems.slice(0, 1).map(toFinding);"],
+  ]),
+  ...inFile("src/domain/evaluate/targets.ts", [
     ["check only the first owner", "return ownersOf(file)\n", "return ownersOf(file).slice(0, 1)\n"],
     ["drop a requirement when the answer is not a clear no", 'r.value.toLowerCase() === "no")', "r.value !== null)"],
   ]),
@@ -1143,11 +1163,11 @@ const BREAKS: Break[] = [
     ["accept a letter instead of a license that was suspended", "stopsWork(status) && !(byLetter && RAN_OUT.test(status))", "stopsWork(status) && !byLetter"],
     ["decline a facility with a letter because an old license ran out", "const RAN_OUT = /^(expired|lapsed|inactive)$/i;", "const RAN_OUT = /^$/;"],
   ]),
-  ...inFile("src/domain/evaluate/evaluate-line.ts", [
+  ...inFile("src/domain/evaluate/checks.ts", [
     ["forget a revoked license because of what the state said in between", "c.answer?.status && !RAN_OUT.test(c.answer.status) &&", "c.answer?.status &&"],
     ["let an inactive license confirm that it was revoked, next to a letter", "(wrongFrom(c, everything, isTakenAway) !== null || itCounts", "(before.includes(c) || itCounts"],
-    ["use a letter for the license of a facility that sent the license", 'const byLetter = documents.at(-1)?.kind === "license_letter" && ', "const byLetter = "],
   ]),
+  ...inFile("src/domain/evaluate/evaluate-line.ts", [["use a letter for the license of a facility that sent the license", 'const byLetter = documents.at(-1)?.kind === "license_letter" && ', "const byLetter = "]]),
   ...inFile("src/domain/policy.ts", [
     ["give an urban Indian organization the coverage of a tribe", 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"])', 'LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"])'],
     ["keep the letter instead of a license from the committee", '  facility_exemption: "A letter instead of a state license, for a facility operated by the Indian Health Service, a tribe or tribal organization, or an urban Indian organization.",\n', ""],

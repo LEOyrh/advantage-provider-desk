@@ -3,7 +3,7 @@ import { daysBetween } from "../dates";
 import { fingerprintOf } from "../hash";
 import { person, plain } from "../names";
 import type { Requirement } from "../policy";
-import type { SourceAnswer, SourceCheck } from "../types";
+import type { CaseFile, SourceAnswer, SourceCheck } from "../types";
 import { last } from "./last";
 
 /** The answers of the sources and the checks by hand: what a status means, which answer counts, and what was said before it. */
@@ -60,7 +60,7 @@ export const wrongFrom = (check: SourceCheck, checks: SourceCheck[], wrong: (one
  * Everything that was wrong before this, and the last time of each. A license that is active again was still suspended, and
  * somebody has to weigh that. It does not matter how often it was fine since, who looked, or what else was wrong later.
  */
-export function saidBeforeThat(check: SourceCheck, checks: SourceCheck[], { shape }: Requirement): SourceCheck[] {
+function saidBeforeThat(check: SourceCheck, checks: SourceCheck[], { shape }: Requirement): SourceCheck[] {
   // An accreditation can lapse, and a survey stands in for it. The Data Bank says for itself what it still has.
   if (!["credential", "identity", "discipline"].includes(shape)) return [];
   const before = checks.slice(0, checks.indexOf(check)).filter((c) => wrongFrom(c, checks, isWrong) !== null);
@@ -102,13 +102,34 @@ const sinceItAnswered = (checks: SourceCheck[]) => checks.slice(checks.map(itAns
  * What a source says itself beats what people wrote down before it. A source that does not answer the next time takes
  * nothing back: not what it said before, until that is too old, and not what people have checked by hand since.
  */
-export function standing(checks: SourceCheck[], maxAgeDays: number | null, today: string): SourceCheck | null {
+function standing(checks: SourceCheck[], maxAgeDays: number | null, today: string): SourceCheck | null {
   const said = lastAnswered(checks);
   return last(sinceItAnswered(checks).filter((c) => c.method === "by_hand")) ?? (said && inTime(said, maxAgeDays, today) ? said : last(checks));
 }
 
-export const repeatOf = (check: SourceCheck, checks: SourceCheck[], maxAgeDays: number | null, today: string) =>
+const repeatOf = (check: SourceCheck, checks: SourceCheck[], maxAgeDays: number | null, today: string) =>
   check.method === "automatic" ? null : last(sinceItAnswered(checks).filter((c) => c.method === "by_hand" && c.checkedBy !== check.checkedBy && inTime(c, maxAgeDays, today)));
+
+/** The answers on a line, and which of them counts today. `byLetter` is for a letter that takes the place of the license. */
+export function answersOn(file: CaseFile, requirement: Requirement, target: string | null, { maxAgeDays, today, byLetter }: { maxAgeDays: number | null; today: string; byLetter: boolean }) {
+  const about = file.checks.filter((c) => c.requirementId === requirement.id && c.target === target);
+  const checks = about.filter((c) => !c.copyOf);
+  // An earlier file ended with a no. What was wrong then is still something to weigh, and it says nothing about today.
+  const earlier = about.filter((c) => c.copyOf);
+  const everything = [...earlier, ...checks];
+  const check = standing(checks, maxAgeDays, today);
+  const repeat = check && repeatOf(check, checks, maxAgeDays, today);
+  // A decided file was complete under the rules of that day.
+  const inDoubt = check?.method === "by_hand" && !file.decision;
+  const before = check ? saidBeforeThat(check, everything, requirement) : [];
+  // Next to a letter it is fine that a license has ended, so "Inactive" from a second person does not confirm "Revoked".
+  const isTakenAway = ({ answer }: SourceCheck) => answer?.status !== undefined && rulesOut(answer.status, byLetter);
+  const lastSaid = check && byLetter ? last(everything.slice(0, everything.indexOf(check)).filter((c) => c.answer?.status && !RAN_OUT.test(c.answer.status) && (wrongFrom(c, everything, isTakenAway) !== null || itCounts(c, everything)))) : null;
+  return {
+    checks, earlier, everything, check, repeat, inDoubt, before, lastSaid,
+    hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null,
+  };
+}
 
 /** What two people wrote down differently after looking at the same record. */
 export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>

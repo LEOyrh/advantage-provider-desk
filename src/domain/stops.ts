@@ -28,7 +28,7 @@ export interface Confirmed {
 
 const hasNames = ({ answer }: SourceCheck) => answer !== null && (answer.found || (answer.matches?.length ?? 0) > 0);
 
-/** The way evaluate/evaluate-line.ts writes the id of a match: the requirement, whom it is about, and which one if there are several. */
+/** The way evaluate/findings.ts writes the id of a match: the requirement, whom it is about, and which one if there are several. */
 const MATCH = /^(\w+)(?::(.+?))?(?:\/(\d+))?\/possible_match$/;
 
 /** Everybody who was compared with somebody on a list and turned out to be them. */

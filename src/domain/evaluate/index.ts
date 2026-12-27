@@ -3,10 +3,11 @@ import { addDays, daysBetween, longDate } from "../dates";
 import { CLOCK, NEEDS_COMMITTEE, SOURCE_NAMES } from "../policy";
 import type { CaseFile, Escalation } from "../types";
 import { confirmedElsewhere, hasLeft, isOver, listOf, staffOf, whichFile } from "./confirmed";
-import { evaluateLine, targetsFor } from "./evaluate-line";
-import type { Clock, Evaluation, Line, Stage } from "./line";
+import { evaluateLine } from "./evaluate-line";
+import type { Clock, Evaluation, Finding, Line, Stage } from "./line";
 import { openRequest } from "./requests";
 import { sawSale } from "./signed-form";
+import { targetsFor } from "./targets";
 
 /**
  * Reads the evidence on a file and says what is true about it today. No AI, no database, no clock of its own:
@@ -26,47 +27,11 @@ export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {})
   const lines = targetsFor(file, today).map((target) => evaluateLine(file, target, today, ageless));
   const findings = lines.flatMap((line) => line.findings);
 
-  const barred = lines
-    .filter((line) => line.state === "barred")
-    .map((line) => {
-      const source = SOURCE_NAMES[line.check!.source];
-      const notInEffect = line.findings.find((f) => f.kind === "not_in_effect");
-      return notInEffect
-        ? `${notInEffect.title}, according to the ${source}.`
-        : `${line.requirement.per === "owner" || line.requirement.per === "staff" ? line.targetName : file.record.subject.name} is on the ${source}, confirmed by Social Security number.`;
-    });
-  // Confirmed on another file. It counts at every place where they work, whatever anybody settles on this file.
-  const alreadyHere = new Set(lines.filter((line) => line.state === "barred").map((line) => line.target));
-  barred.push(...staffOf(file).filter((s) => s.excluded && !hasLeft(s, today) && !alreadyHere.has(s.id)).map((s) => `${s.name} is on the ${SOURCE_NAMES.oig_exclusions}. This was confirmed on another file.`));
-  // Who has sold has no line. A provider without one was not asked about yet, and neither was an owner this file does not name.
-  const elsewhere = confirmedElsewhere(file).flatMap((one) => {
-    const line = lines.find((l) => l.id === one.line);
-    const [, owner] = one.line.split(":");
-    if (!line && owner && sawSale(file, owner)) return [];
-    return [{ ...one, here: line, source: SOURCE_NAMES[listOf(one, file)], name: line?.targetName ?? (owner ? "An owner" : file.record.subject.name) }];
-  });
-  barred.push(...elsewhere.filter(({ on, here }) => here?.state !== "barred" && !isOver(on, here)).map((one) => `${one.name} is on the ${one.source}. This was confirmed on ${whichFile(one)} on ${longDate(one.on)}.`));
-
-  const routeReasons = [
-    ...(file.record.subject.kind === "organization" ? ["The committee decides on every facility."] : []),
-    // If a source was only down last month and is clean today, there is nothing for a committee to weigh.
-    ...(file.record.reason === "monitoring" && findings.length > 0 ? ["The committee decides on new findings about approved providers."] : []),
-    ...elsewhere.map((one) => `A match on the ${one.source} was confirmed on ${whichFile(one)} on ${longDate(one.on)}.`),
-    ...findings
-      .filter((f) => NEEDS_COMMITTEE[f.kind] || f.resolution?.outcome === "for_committee" || f.resolution?.outcome === "same_person")
-      .map((f) => `${f.title}.`),
-  ];
-
-  const done = lines.filter((line) => line.state === "done" || line.state === "barred").length;
+  const elsewhere = confirmedOnOthers(file, lines);
+  const barred = barredReasons(file, lines, elsewhere, today);
+  const routeReasons = committeeReasons(file, findings, elsewhere);
   const leftover = file.escalations.filter((e) => !e.reply && !lines.some((line) => line.id === e.lineId));
-  const asked = leftover.length > 0 || lines.some((line) => line.escalation);
-  const stage: Stage = file.decision
-    ? "decided"
-    : !asked && (barred.length > 0 || done === lines.length)
-      ? "ready"
-      : asked || lines.some((line) => !["done", "barred", "with_applicant"].includes(line.state))
-        ? "working"
-        : "with_applicant";
+  const stage = stageOf(file, lines, barred, leftover);
 
   const aging = lines
     .filter((line) => line.goodUntil)
@@ -84,10 +49,68 @@ export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {})
     leftover,
     clock: file.decision ? null : clockFor(file, lines, today),
     goodUntil: aging[0] ?? null,
-    progress: { done, total: lines.length },
+    progress: { done: lines.filter(isDone).length, total: lines.length },
     unfinished: stage !== "decided" && stage !== "ready" && isUnfinished(file, lines, today),
     decision: file.decision,
   };
+}
+
+const isDone = (line: Line) => line.state === "done" || line.state === "barred";
+
+/** What was confirmed on other files, each with its line on this one if there is one. */
+function confirmedOnOthers(file: CaseFile, lines: Line[]) {
+  // Who has sold has no line. A provider without one was not asked about yet, and neither was an owner this file does not name.
+  return confirmedElsewhere(file).flatMap((one) => {
+    const line = lines.find((l) => l.id === one.line);
+    const [, owner] = one.line.split(":");
+    if (!line && owner && sawSale(file, owner)) return [];
+    return [{ ...one, here: line, source: SOURCE_NAMES[listOf(one, file)], name: line?.targetName ?? (owner ? "An owner" : file.record.subject.name) }];
+  });
+}
+type ConfirmedOnOthers = ReturnType<typeof confirmedOnOthers>;
+
+/** Why nobody can approve this file, in full sentences. Empty when nothing rules it out. */
+function barredReasons(file: CaseFile, lines: Line[], elsewhere: ConfirmedOnOthers, today: string): string[] {
+  const barred = lines.filter((line) => line.state === "barred");
+  const here = barred.map((line) => {
+    const source = SOURCE_NAMES[line.check!.source];
+    const notInEffect = line.findings.find((f) => f.kind === "not_in_effect");
+    return notInEffect
+      ? `${notInEffect.title}, according to the ${source}.`
+      : `${line.requirement.per === "owner" || line.requirement.per === "staff" ? line.targetName : file.record.subject.name} is on the ${source}, confirmed by Social Security number.`;
+  });
+  // Confirmed on another file. It counts at every place where they work, whatever anybody settles on this file.
+  const alreadyHere = new Set(barred.map((line) => line.target));
+  return [
+    ...here,
+    ...staffOf(file).filter((s) => s.excluded && !hasLeft(s, today) && !alreadyHere.has(s.id)).map((s) => `${s.name} is on the ${SOURCE_NAMES.oig_exclusions}. This was confirmed on another file.`),
+    ...elsewhere.filter(({ on, here }) => here?.state !== "barred" && !isOver(on, here)).map((one) => `${one.name} is on the ${one.source}. This was confirmed on ${whichFile(one)} on ${longDate(one.on)}.`),
+  ];
+}
+
+/** Why the committee has to decide, in full sentences. Without a reason, a medical director can. */
+function committeeReasons(file: CaseFile, findings: Finding[], elsewhere: ConfirmedOnOthers): string[] {
+  return [
+    ...(file.record.subject.kind === "organization" ? ["The committee decides on every facility."] : []),
+    // If a source was only down last month and is clean today, there is nothing for a committee to weigh.
+    ...(file.record.reason === "monitoring" && findings.length > 0 ? ["The committee decides on new findings about approved providers."] : []),
+    ...elsewhere.map((one) => `A match on the ${one.source} was confirmed on ${whichFile(one)} on ${longDate(one.on)}.`),
+    ...findings
+      .filter((f) => NEEDS_COMMITTEE[f.kind] || f.resolution?.outcome === "for_committee" || f.resolution?.outcome === "same_person")
+      .map((f) => `${f.title}.`),
+  ];
+}
+
+/** An open question to a colleague keeps a file from being ready, also when nothing else is left to do. */
+function stageOf(file: CaseFile, lines: Line[], barred: string[], leftover: Escalation[]): Stage {
+  const asked = leftover.length > 0 || lines.some((line) => line.escalation);
+  return file.decision
+    ? "decided"
+    : !asked && (barred.length > 0 || lines.every(isDone))
+      ? "ready"
+      : asked || lines.some((line) => !["done", "barred", "with_applicant"].includes(line.state))
+        ? "working"
+        : "with_applicant";
 }
 
 /** Only what they were asked for counts, and only once the day to send it has passed. A slow plan is not their fault. */
