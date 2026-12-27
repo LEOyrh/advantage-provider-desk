@@ -445,7 +445,7 @@ describe("room for every visitor", () => {
     expect(row.fresh).toBe(true);
   });
   it("does not store the address", () => {
-    expect(addressMark("203.0.113.7")).not.toContain("203");
+    expect(addressMark("203.0.113.7")).toMatch(/^[0-9a-f]{64}$/);
     expect(addressMark("203.0.113.7")).not.toBe(addressMark("203.0.113.8"));
     const marks = ["AUTH_SECRET", "DATABASE_URL", "POSTGRES_URL"].map((name) => {
       vi.stubEnv(name, `only in ${name}`);

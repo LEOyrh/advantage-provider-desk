@@ -87,7 +87,7 @@ describe("a check by hand", () => {
     ok(await byHand("ike", { status: "On probation", expires: "2020-01-01", number: "WRONG-1", name: "Bob Stranger", reference: "Phoned the board, Ms. Perkins says it has run out" }));
     const { file, state } = await load("tillery");
     const first = state.lines.find((l) => l.id === LICENSE)!;
-    const told = JSON.stringify([first.findings, resolutionSteps(file, first, name), describeHowResolved(file, first, name), lineHistory(first, await loadAudit(db, ws, "tillery")), await loadAudit(db, ws, "tillery"), await heard("second_look")]);
+    const told = JSON.stringify([first.findings, resolutionSteps(file, first, name), describeHowResolved(file, first, name), lineHistory(first, await loadAudit(db, ws, "tillery")), await loadAudit(db, ws, "tillery"), await heard("second_look")]).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "id"); // a random id can contain 2020
     for (const secret of ["probation", "2020", "WRONG-1", "Stranger", "Perkins"]) expect(told).not.toContain(secret);
     expect(await heard("second_look")).toEqual([["nora", "Owen Tillery: Ike Sandoval verified an item manually. A second person has to repeat the check."]]);
 
