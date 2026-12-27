@@ -9,7 +9,7 @@ import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import { noteLook } from "./access";
 import { writeLog } from "./activity-log";
-import type { Context } from "./context";
+import type { Context, Refusal } from "./context";
 import { tellInviter } from "./notices";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
@@ -24,8 +24,7 @@ export const mayInvite = (role: Role) => MAY_INVITE.includes(role);
 /** For each desk. */
 export const MOST_INVITATIONS = 40;
 
-type No = { ok: false; error: string };
-const no = (error: string): No => ({ ok: false, error });
+const no = (error: string): Refusal => ({ ok: false, error });
 const NOT_YOURS = no("Your role does not have permission to do this.");
 async function notYours(ctx: Context, tried: string): Promise<typeof NOT_YOURS> {
   await noteLook(ctx, "refused", null, `Tried to ${tried}, which their role does not allow.`);
@@ -38,7 +37,7 @@ const CHANGED_ENOUGH = no(FULL);
 
 export type Found = Listed & { here: "invited" | "file" | null };
 
-export async function find(ctx: Context, typed: { last: string; first: string; city: string }): Promise<No | { ok: true; people: Found[]; more: boolean }> {
+export async function find(ctx: Context, typed: { last: string; first: string; city: string }): Promise<Refusal | { ok: true; people: Found[]; more: boolean }> {
   if (!mayInvite(ctx.person.role)) return notYours(ctx, "look up a provider");
   const digits = typed.last.replace(/[\s-]/g, "");
   if (/^\d+$/.test(digits)) return findByNumber(ctx, digits);
@@ -49,14 +48,14 @@ export async function find(ctx: Context, typed: { last: string; first: string; c
   return { ok: true, people: await markKnown(ctx, reply.people), more: reply.more };
 }
 
-async function findByNumber(ctx: Context, npi: string): Promise<No | { ok: true; people: Found[]; more: boolean }> {
+async function findByNumber(ctx: Context, npi: string): Promise<Refusal | { ok: true; people: Found[]; more: boolean }> {
   if (!couldBeReal(npi)) return no("This is not a valid NPI number. Check the digits for a typo.");
   const who = await lookUp(ctx, npi);
   if (!who.ok) return who;
   return { ok: true, people: await markKnown(ctx, [{ ...who.facts, npi, fits: true, alsoKnownAs: null }]), more: false };
 }
 
-async function lookUp(ctx: Context, npi: string): Promise<No | { ok: true; npi: string; facts: Facts }> {
+async function lookUp(ctx: Context, npi: string): Promise<Refusal | { ok: true; npi: string; facts: Facts }> {
   if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;
   const reply = await askRegistry(npi);
   if (reply.outcome === "down") return NO_ANSWER;
@@ -78,7 +77,7 @@ async function markKnown({ db, workspaceId }: Context, people: Listed[]): Promis
 
 const newCode = () => randomBytes(16).toString("base64url");
 
-export type Invited = No | { ok: true; name: string; code: string };
+export type Invited = Refusal | { ok: true; name: string; code: string };
 
 /** `npi` is null for a made-up doctor, so the whole path can be tried without a real person. */
 export async function invite(ctx: Context, npi: string | null): Promise<Invited> {
@@ -118,7 +117,7 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
 const writeDown = (tx: Db, { workspaceId, person, now }: Context, summary: string) =>
   writeLog(tx, workspaceId, now, { actor: person.id, action: "invited", caseId: null, summary });
 
-async function madeUp({ db, workspaceId, now }: Context): Promise<No | { ok: true; facts: Facts; npi: string }> {
+async function madeUp({ db, workspaceId, now }: Context): Promise<Refusal | { ok: true; facts: Facts; npi: string }> {
   const used = await db.query<{ npi: string }>("select npi from credentialing.invitation where workspace_id = $1", [workspaceId]);
   const doctor = SAMPLE_DOCTORS.find((d) => !used.some((u) => u.npi === d.npi));
   return doctor ? madeUpAs({ now }, doctor) : no("You have invited all of the sample doctors.");

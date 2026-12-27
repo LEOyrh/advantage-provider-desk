@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { Db } from "@/db/client";
 import { hasSsn } from "@/domain/ssn";
 import { RULES, type Auth } from "./auth";
-import type { Result } from "./context";
+import type { Refusal, Result } from "./context";
 import { TRIALS, isTrial, type Email } from "./email";
 
 /**
@@ -82,7 +82,7 @@ export async function writeEvent(
   return line.id;
 }
 
-const refusal = (error: string): Result => ({ ok: false, error });
+const refusal = (error: string): Refusal => ({ ok: false, error });
 const done = (message = ""): Result => ({ ok: true, message });
 const REST = refusal(`Too many attempts. Wait ${LIMITS.windowMinutes} minutes or reset your password.`);
 const LOCKED = refusal("Too many failed attempts. Reset your password to sign in.");
@@ -105,7 +105,7 @@ function codeOf(error: unknown): string {
  * counting: nobody looked at its password, and otherwise anyone could lock an account for good in a second. Someone who
  * is already over the limit is refused without a line, so nobody can fill the database by knocking.
  */
-async function countTry(desk: Desk, mark: string): Promise<{ tried: string; stop: Result | null }> {
+async function countTry(desk: Desk, mark: string): Promise<{ tried: string; stop: Refusal | null }> {
   const over = (account: number, address: number, wrong: number) =>
     wrong > LIMITS.wrongInARow ? LOCKED : account > LIMITS.triesPerAccount || address > LIMITS.triesPerAddress ? REST : null;
   const before = await tries(desk, mark);
@@ -477,7 +477,7 @@ export async function recentActivity(desk: Desk, account: Account): Promise<{ id
  * The password of someone who is signed in, once more, so a computer left open is not enough. Guesses count as anywhere
  * else. Someone who only looks around has it filled in, so theirs do not count for the address: a class shares one.
  */
-export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Result | null }> {
+export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Refusal | null }> {
   const counted = await countTry(isTrial(account) ? { ...desk, addressMark: null } : desk, emailMark(desk.secret, account.email));
   if (counted.stop) return counted;
   try {
@@ -490,14 +490,14 @@ export async function checkPassword(desk: Desk, account: Account, password: stri
 }
 
 /** Whoever signs types the password again, so that nobody else can sign for them. Null when it was the right one. */
-export async function passwordToSign(desk: Desk, account: Account, password: string): Promise<Extract<Result, { ok: false }> | null> {
+export async function passwordToSign(desk: Desk, account: Account, password: string): Promise<Refusal | null> {
   const [{ signed }] = await desk.db.query<{ signed: number }>(
     "select count(*)::int as signed from credentialing.account_event where account_id = $1 and what = 'password_confirmed' and at > now() - interval '1 day'",
     [account.id],
   );
   if (signed >= LIMITS.signaturesADay) return { ok: false, error: `You have reached the limit of ${LIMITS.signaturesADay} signing attempts for today. Try again tomorrow.` };
   const { tried, stop } = await checkPassword(desk, account, password);
-  if (stop) return stop as Extract<Result, { ok: false }>;
+  if (stop) return stop;
   await writeEvent(desk.db, "password_confirmed", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark, about: tried });
   return null;
 }

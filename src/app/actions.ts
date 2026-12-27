@@ -13,7 +13,7 @@ import * as again from "@/server/again";
 import * as commands from "@/server/commands";
 import * as declines from "@/server/declines";
 import { deliverSoon, getDesk, siteAddress } from "@/server/desk";
-import type { Result } from "@/server/context";
+import type { Refusal, Result } from "@/server/context";
 import { sendChanges } from "@/server/feed";
 import * as feed from "@/server/feed-commands";
 import * as invitations from "@/server/invitations";
@@ -24,7 +24,7 @@ import * as papers from "@/server/papers";
 import * as rosters from "@/server/rosters";
 import * as scans from "@/server/scans";
 import * as reviews from "@/server/sign-review";
-import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace } from "@/server/session";
+import { findSamples, findSession, getSession, opensFiles, rememberPerson, rememberWorkspace, type Session } from "@/server/session";
 import { STOPS } from "@/guide/stops";
 import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
@@ -50,7 +50,7 @@ function read<T extends z.ZodRawShape>(form: FormData, shape: T): z.infer<z.ZodO
 }
 
 const RECRUITER = "tessa";
-const UNREADABLE: Result = { ok: false, error: "That form was not complete. Reload the page and try again." };
+const UNREADABLE: Refusal = { ok: false, error: "That form was not complete. Reload the page and try again." };
 
 /** The change is in by now, whatever claims says to it. What does not get through is tried again later. */
 async function tellClaims() {
@@ -66,6 +66,17 @@ async function finish(work: Promise<Result>): Promise<Result> {
     deliverSoon();
   }
   return result;
+}
+
+/** What most forms do: read the fields, refuse if they are not right, and give them to one command. `otherwise` is what to say then. */
+async function saveForm<T extends z.ZodRawShape>(
+  form: FormData,
+  shape: T,
+  command: (session: Session, input: z.infer<z.ZodObject<T>>) => Promise<Result>,
+  otherwise = UNREADABLE.error,
+): Promise<Result> {
+  const input = read(form, shape);
+  return input ? finish(command(await getSession(), input)) : { ok: false, error: otherwise };
 }
 
 /** Opens the sample files: the ones this browser had before, or a fresh copy. */
@@ -147,28 +158,42 @@ export async function readNotices(form: FormData): Promise<void> {
 }
 
 export async function askSources(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, lineId: short });
-  if (!input) return UNREADABLE;
-  return finish(commands.runChecks(await getSession(), input.caseId, input.lineId || null));
+  return saveForm(
+    form,
+    { caseId: id, lineId: short },
+    (session, input) => commands.runChecks(session, input.caseId, input.lineId || null),
+  );
 }
 
 export async function recordHandCheck(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, lineId: id, name: short, number: short, status: short, expires: z.union([z.literal(""), z.iso.date()]), reference: text });
-  if (!input) return UNREADABLE;
-  return finish(commands.checkByHand(await getSession(), input.caseId, input.lineId, input));
+  return saveForm(
+    form,
+    {
+      caseId: id,
+      lineId: id,
+      name: short,
+      number: short,
+      status: short,
+      expires: z.union([z.literal(""), z.iso.date()]),
+      reference: text,
+    },
+    (session, input) => commands.checkByHand(session, input.caseId, input.lineId, input),
+  );
 }
 
 export async function recordReading(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, documentId: id, field: id, value: short, quote: text });
-  if (!input) return UNREADABLE;
-  return finish(commands.readByHand(await getSession(), input.caseId, input));
+  return saveForm(
+    form,
+    { caseId: id, documentId: id, field: id, value: short, quote: text },
+    (session, input) => commands.readByHand(session, input.caseId, input),
+  );
 }
 
 /** A refusal brings the page along too, because someone else may have changed it. */
 export type PageAnswer = { ok: true; page: scans.PageState; lessons: lessons.Lesson[] } | { ok: false; error: string; page?: scans.PageState };
 
 /** What the page looks like after one step, so the browser can go straight on to the next. */
-async function onPage(scan: unknown, step: (session: Awaited<ReturnType<typeof getSession>>, scan: string) => Promise<Result>): Promise<PageAnswer> {
+async function onPage(scan: unknown, step: (session: Session, scan: string) => Promise<Result>): Promise<PageAnswer> {
   const wanted = id.safeParse(scan);
   if (!wanted.success) return { ok: false, error: "Reload the page and try again." };
   const session = await getSession();
@@ -204,9 +229,9 @@ export async function sayWhatPageSays(form: { scan: string; readId: string; fiel
 export const putInFile = async (scan: string, read: string, upTo: number): Promise<PageAnswer> =>
   onPage(scan, async (session, page) => (readId.safeParse(read).success && Number.isSafeInteger(upTo) ? finish(scans.fileThePage(session, page, read, upTo)) : UNREADABLE));
 
-export type LessonAnswer = { ok: true; lessons: lessons.Lesson[] } | { ok: false; error: string };
+export type LessonAnswer = { ok: true; lessons: lessons.Lesson[] } | Refusal;
 
-async function onLessons(work: (session: Awaited<ReturnType<typeof getSession>>) => Promise<Result>): Promise<LessonAnswer> {
+async function onLessons(work: (session: Session) => Promise<Result>): Promise<LessonAnswer> {
   const session = await getSession();
   const result = await work(session);
   return result.ok ? { ok: true, lessons: await lessons.loadLessons(session.db, session.workspaceId) } : result;
@@ -220,22 +245,27 @@ export const approve = async (lesson: string): Promise<LessonAnswer> => (readId.
 export const stop = async (lesson: string): Promise<LessonAnswer> => (readId.safeParse(lesson).success ? onLessons((session) => lessons.stopNote(session, lesson)) : UNREADABLE);
 
 export async function review(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, lineId: id, fingerprint: id });
-  if (!input) return UNREADABLE;
-  return finish(commands.reviewLine(await getSession(), input.caseId, input.lineId, input.fingerprint));
+  return saveForm(
+    form,
+    { caseId: id, lineId: id, fingerprint: id },
+    (session, input) => commands.reviewLine(session, input.caseId, input.lineId, input.fingerprint),
+  );
 }
 
 export async function settle(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, {
-    caseId: id,
-    findingId: id,
-    fingerprint: id,
-    outcome: z.enum(["explained", "not_the_same_person", "same_person", "accepted_alternative", "for_committee"], { error: "Choose one." }),
-    reason: text,
-    identityCheck: text,
-  });
-  if (!input) return { ok: false, error: "Choose how to resolve this." };
-  return finish(commands.settleFinding(await getSession(), input.caseId, input));
+  return saveForm(
+    form,
+    {
+      caseId: id,
+      findingId: id,
+      fingerprint: id,
+      outcome: z.enum(["explained", "not_the_same_person", "same_person", "accepted_alternative", "for_committee"], { error: "Choose one." }),
+      reason: text,
+      identityCheck: text,
+    },
+    (session, input) => commands.settleFinding(session, input.caseId, input),
+    "Choose how to resolve this.",
+  );
 }
 
 export async function askApplicant(_: FormState, form: FormData): Promise<FormState> {
@@ -246,12 +276,14 @@ export async function askApplicant(_: FormState, form: FormData): Promise<FormSt
 }
 
 export async function sendDocument(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, requirementId: id, target: short });
-  if (!input) return UNREADABLE;
-  return finish(commands.sendDocument(await getSession(), input.caseId, input.requirementId, input.target || null));
+  return saveForm(
+    form,
+    { caseId: id, requirementId: id, target: short },
+    (session, input) => commands.sendDocument(session, input.caseId, input.requirementId, input.target || null),
+  );
 }
 
-const havePapersRead = async (session: Awaited<ReturnType<typeof getSession>>, caseId: string) => papers.readPapers(session, caseId, { openedFrom: await visitorMark() });
+const havePapersRead = async (session: Session, caseId: string) => papers.readPapers(session, caseId, { openedFrom: await visitorMark() });
 
 /** For someone who applied here. The paper counts as sent whether or not the AI answers. */
 export async function sendPaper(_: FormState, form: FormData): Promise<FormState> {
@@ -274,9 +306,7 @@ export async function sendAllPapers(_: FormState, form: FormData): Promise<FormS
 }
 
 export async function readPapers(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id });
-  if (!input) return UNREADABLE;
-  return finish(havePapersRead(await getSession(), input.caseId));
+  return saveForm(form, { caseId: id }, (session, input) => havePapersRead(session, input.caseId));
 }
 
 /** The form that the full review and applying again have in common. */
@@ -312,33 +342,42 @@ export async function signReview(_: FormState, form: FormData): Promise<FormStat
 }
 
 export async function askColleague(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, lineId: id, to: id, question: text });
-  if (!input) return { ok: false, error: "Choose who to ask." };
-  return finish(commands.askColleague(await getSession(), input.caseId, input.lineId, input));
+  return saveForm(
+    form,
+    { caseId: id, lineId: id, to: id, question: text },
+    (session, input) => commands.askColleague(session, input.caseId, input.lineId, input),
+    "Choose who to ask.",
+  );
 }
 
 export async function answerColleague(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, escalationId: id, answer: text });
-  if (!input) return UNREADABLE;
-  return finish(commands.answerColleague(await getSession(), input.caseId, input.escalationId, input.answer));
+  return saveForm(
+    form,
+    { caseId: id, escalationId: id, answer: text },
+    (session, input) => commands.answerColleague(session, input.caseId, input.escalationId, input.answer),
+  );
 }
 
 export async function takeBackQuestion(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, escalationId: id });
-  if (!input) return UNREADABLE;
-  return finish(commands.takeBackQuestion(await getSession(), input.caseId, input.escalationId));
+  return saveForm(
+    form,
+    { caseId: id, escalationId: id },
+    (session, input) => commands.takeBackQuestion(session, input.caseId, input.escalationId),
+  );
 }
 
 export async function writeLetter(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, requirementId: id, target: short, letter: text });
-  if (!input) return UNREADABLE;
-  return finish(commands.writeLetter(await getSession(), input.caseId, input.requirementId, input.target || null, input.letter));
+  return saveForm(
+    form,
+    { caseId: id, requirementId: id, target: short, letter: text },
+    (session, input) => commands.writeLetter(session, input.caseId, input.requirementId, input.target || null, input.letter),
+  );
 }
 
 const count = z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0).max(50)]);
 
 export async function decide(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, {
+  const shape = {
     caseId: id,
     fingerprint: id,
     declines: z.coerce.number().int().min(0).catch(0),
@@ -350,28 +389,39 @@ export async function decide(_: FormState, form: FormData): Promise<FormState> {
     votesAgainst: count,
     noConflicts: short,
     fairnessReviewer: short,
-  });
-  if (!input) return { ok: false, error: "Choose approve or decline, and check the numbers." };
-  const { caseId, noConflicts, fairnessReviewer, ...rest } = input;
-  return finish(commands.decide(await getSession(), caseId, { ...rest, noConflicts: noConflicts === "yes", fairnessReviewer: fairnessReviewer || null }));
+  };
+  return saveForm(
+    form,
+    shape,
+    (session, { caseId, noConflicts, fairnessReviewer, ...rest }) =>
+      commands.decide(session, caseId, { ...rest, noConflicts: noConflicts === "yes", fairnessReviewer: fairnessReviewer || null }),
+    "Choose approve or decline, and check the numbers.",
+  );
 }
 
 export async function confirmDecline(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, proposalId: id, reviewed: z.literal("yes") });
-  if (!input) return { ok: false, error: "Confirm that you reviewed this decline for discrimination." };
-  return finish(declines.confirmDecline(await getSession(), input.caseId, input.proposalId));
+  return saveForm(
+    form,
+    { caseId: id, proposalId: id, reviewed: z.literal("yes") },
+    (session, input) => declines.confirmDecline(session, input.caseId, input.proposalId),
+    "Confirm that you reviewed this decline for discrimination.",
+  );
 }
 
 export async function sendBackDecline(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, proposalId: id, reason: text });
-  if (!input) return UNREADABLE;
-  return finish(declines.sendBackDecline(await getSession(), input.caseId, input.proposalId, input.reason));
+  return saveForm(
+    form,
+    { caseId: id, proposalId: id, reason: text },
+    (session, input) => declines.sendBackDecline(session, input.caseId, input.proposalId, input.reason),
+  );
 }
 
 export async function withdrawDecline(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { caseId: id, proposalId: id });
-  if (!input) return UNREADABLE;
-  return finish(declines.withdrawDecline(await getSession(), input.caseId, input.proposalId));
+  return saveForm(
+    form,
+    { caseId: id, proposalId: id },
+    (session, input) => declines.withdrawDecline(session, input.caseId, input.proposalId),
+  );
 }
 
 /** What came of looking for someone. `typed` goes back to the form, so nothing has to be typed twice. */
@@ -379,14 +429,14 @@ export type FindState = Awaited<ReturnType<typeof invitations.find>> | null;
 
 export async function findProvider(_: FindState, form: FormData): Promise<FindState> {
   const input = read(form, { last: short, first: short, city: short });
-  if (!input) return UNREADABLE as Extract<FindState, { ok: false }>;
+  if (!input) return UNREADABLE;
   return invitations.find(await getSession(), input);
 }
 
 /** The link, once. After this only its hash is left. */
-export type LinkState = { ok: false; error: string } | { ok: true; name: string; from: string; link: string } | null;
+export type LinkState = Refusal | { ok: true; name: string; from: string; link: string } | null;
 
-async function linkFor(session: Awaited<ReturnType<typeof getSession>>, work: Promise<invitations.Invited>): Promise<LinkState> {
+async function linkFor(session: Session, work: Promise<invitations.Invited>): Promise<LinkState> {
   const made = await work;
   if (!made.ok) return made;
   refresh();
@@ -395,14 +445,14 @@ async function linkFor(session: Awaited<ReturnType<typeof getSession>>, work: Pr
 
 export async function inviteProvider(_: LinkState, form: FormData): Promise<LinkState> {
   const input = read(form, { npi: short });
-  if (!input) return UNREADABLE as Extract<LinkState, { ok: false }>;
+  if (!input) return UNREADABLE;
   const session = await getSession();
   return linkFor(session, invitations.invite(session, input.npi || null));
 }
 
 export async function newLink(_: LinkState, form: FormData): Promise<LinkState> {
   const input = read(form, { invitation: id });
-  if (!input) return UNREADABLE as Extract<LinkState, { ok: false }>;
+  if (!input) return UNREADABLE;
   const session = await getSession();
   return linkFor(session, invitations.renew(session, input.invitation));
 }
@@ -418,9 +468,11 @@ export async function compareList(_: rosters.Compared | null, form: FormData): P
 }
 
 export async function takeList(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { organizationId: id, text: list, whole: wholeList, mark: short, looked: short });
-  if (!input) return UNREADABLE;
-  return finish(rosters.updateRoster(await getSession(), input.organizationId, { ...input, whole: input.whole === "yes", looked: input.looked === "yes" }));
+  return saveForm(
+    form,
+    { organizationId: id, text: list, whole: wholeList, mark: short, looked: short },
+    (session, input) => rosters.updateRoster(session, input.organizationId, { ...input, whole: input.whole === "yes", looked: input.looked === "yes" }),
+  );
 }
 
 export async function sendAgain(): Promise<FormState> {
@@ -428,21 +480,23 @@ export async function sendAgain(): Promise<FormState> {
 }
 
 export async function correctClaims(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { key: id });
-  if (!input) return UNREADABLE;
-  return finish(feed.correctClaims(await getSession(), input.key));
+  return saveForm(form, { key: id }, (session, input) => feed.correctClaims(session, input.key));
 }
 
 export async function savePlace(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { placeId: id, street: short, zip: short, phone: short });
-  if (!input) return UNREADABLE;
-  return finish(feed.savePlace(await getSession(), input.placeId, input));
+  return saveForm(
+    form,
+    { placeId: id, street: short, zip: short, phone: short },
+    (session, input) => feed.savePlace(session, input.placeId, input),
+  );
 }
 
 export async function saveListing(_: FormState, form: FormData): Promise<FormState> {
-  const input = read(form, { providerId: id, accepting: short, languages: short, sex: short, lastName: short });
-  if (!input) return UNREADABLE;
-  return finish(feed.saveListing(await getSession(), input.providerId, input));
+  return saveForm(
+    form,
+    { providerId: id, accepting: short, languages: short, sex: short, lastName: short },
+    (session, input) => feed.saveListing(session, input.providerId, input),
+  );
 }
 
 export async function switchClaims(_: FormState, form: FormData): Promise<FormState> {

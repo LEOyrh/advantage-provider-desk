@@ -12,4 +12,5 @@ export interface Context {
   now: Date;
 }
 
-export type Result = { ok: true; message: string } | { ok: false; error: string };
+export type Refusal = { ok: false; error: string };
+export type Result = { ok: true; message: string } | Refusal;

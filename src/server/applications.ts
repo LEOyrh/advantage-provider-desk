@@ -18,7 +18,7 @@ import { newKey } from "@/seed/made-up";
 import { askRegistry, askRegistryForOrganization } from "@/sources/registry";
 import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk } from "./accounts";
 import { writeLog } from "./activity-log";
-import type { Result } from "./context";
+import type { Refusal } from "./context";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
 import { tellNews } from "./notices";
 import { deskOf } from "./workspace";
@@ -48,7 +48,7 @@ export const MOST = { lookups: 20, applications: 5 } as const;
 
 export type Saved = { ok: true; next: StepId | null } | { ok: false; problems: Problem[] };
 
-const refusal = (error: string): Result => ({ ok: false, error });
+const refusal = (error: string): Refusal => ({ ok: false, error });
 
 type DraftRow = { answers: Partial<Answers>; registry: RegistryNote | null };
 const draftOf = (row: DraftRow | undefined): Draft => ({ answers: { ...EMPTY, ...row?.answers }, registry: row?.registry ?? null, started: row !== undefined });
@@ -191,7 +191,7 @@ export async function fillInSample(db: Db, accountId: string, now = new Date(), 
  * Takes up an invitation: ties it to this account and fills in what the plan already knew. A draft somebody has started
  * is theirs, so nothing in it is ever replaced.
  */
-export async function startInvited(db: Db, accountId: string, code: string | undefined, now = new Date()): Promise<{ ok: true; next: StepId | null } | Extract<Result, { ok: false }>> {
+export async function startInvited(db: Db, accountId: string, code: string | undefined, now = new Date()): Promise<{ ok: true; next: StepId | null } | Refusal> {
   const today = dayIn(now);
   const no = (error: string) => ({ ok: false as const, error });
   const letter = await findByCode(db, code);
@@ -224,9 +224,9 @@ export interface Signing {
 
 const SIGNED_OUT = refusal("You were signed out. Sign in again. Your answers are still here.");
 
-export async function sign(desk: Desk, input: Signing, now = new Date()): Promise<{ ok: true; caseId: string } | Extract<Result, { ok: false }>> {
+export async function sign(desk: Desk, input: Signing, now = new Date()): Promise<{ ok: true; caseId: string } | Refusal> {
   const account = await findAccount(desk);
-  if (!account) return SIGNED_OUT as { ok: false; error: string };
+  if (!account) return SIGNED_OUT;
   const today = dayIn(now);
   const typedName = oneLine(input.typedName);
   const refused = (draft: Draft): string | null => {
@@ -246,7 +246,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
   if (wrong) return wrong;
 
   return desk.db.transaction(async (tx) => {
-    if (!(await stillSignedIn(tx, account))) return SIGNED_OUT as { ok: false; error: string };
+    if (!(await stillSignedIn(tx, account))) return SIGNED_OUT;
     const [row] = await tx.query<DraftRow>("select answers, registry from credentialing.application_draft where account_id = $1 for update", [account.id]);
     const draft = draftOf(row);
     const problem = refused(draft);

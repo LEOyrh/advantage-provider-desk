@@ -12,7 +12,7 @@ import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk as 
 import { writeLog } from "./activity-log";
 import { MOST, countSent, keepSignature } from "./applications";
 import { formOn, isNewer, startOf, stillWrong, takeAlong } from "./carry";
-import type { Context, Result } from "./context";
+import type { Context, Refusal } from "./context";
 import { must, onFile } from "./unit-of-work";
 import { tellNews } from "./notices";
 import { againMark, signedAnswers, typedOn, type SigningReview } from "./sign-review";
@@ -63,7 +63,7 @@ export function whyNotAgain(file: CaseFile, files: CaseFile[], member: Pick<Memb
   return null;
 }
 
-type Opened = { ok: true; caseId: string } | Extract<Result, { ok: false }>;
+type Opened = { ok: true; caseId: string } | Refusal;
 
 /** `account` is whoever is signed in, for a file somebody signed on this site. The sample files have none. */
 export async function applyAgain(ctx: Context, caseId: string, input: SigningReview, account: { account: Account; addressMark: string | null } | null = null): Promise<Opened> {
@@ -123,7 +123,7 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
 }
 
 /** The password of whoever signs on their own desk. */
-export async function confirmPassword(desk: AccountDesk, password: string): Promise<{ ok: true; account: Account; addressMark: string | null } | Extract<Result, { ok: false }>> {
+export async function confirmPassword(desk: AccountDesk, password: string): Promise<{ ok: true; account: Account; addressMark: string | null } | Refusal> {
   const account = await findAccount(desk);
   if (!account) return { ok: false, error: "You were signed out. Sign in again." };
   const wrong = await passwordToSign(desk, account, password);
