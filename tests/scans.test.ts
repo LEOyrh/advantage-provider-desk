@@ -300,7 +300,7 @@ describe("text recognition", () => {
   it("runs live, and the page and the log say so", async () => {
     ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: same }));
     expect((await page("fax")).text).toEqual({ how: "live", seconds: expect.any(Number) });
-    expect((await loadAudit(db, ws))[0].detail).toMatchObject({ textRecognition: "live" });
+    expect((await loadAudit(db, ws))[0]).toMatchObject({ summary: expect.stringMatching(/It copied 4 values\. The text recognition tool found 4 of them on the page\.$/), detail: { textRecognition: "live" } });
   });
   it("gets the picture of this page and its size", async () => {
     const asked = vi.fn<TextRecognition>(same);
@@ -319,7 +319,7 @@ describe("text recognition", () => {
   it("does not confirm a value from the saved words if it read something else this time", async () => {
     ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: other }));
     expect(await values()).toContain("one");
-    expect((await log())[0]).not.toContain("found 5 of them");
+    expect((await log())[0]).not.toContain("found 4 of them");
   });
   it("uses the saved words when it fails, and says so", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -327,7 +327,7 @@ describe("text recognition", () => {
     expect(quiet).toHaveBeenCalledWith("Text recognition did not read the page.", "no memory");
     quiet.mockRestore();
     expect((await page("fax")).text).toEqual({ how: "recorded", seconds: null });
-    expect((await loadAudit(db, ws))[0].detail).toMatchObject({ textRecognition: "recorded" });
+    expect((await loadAudit(db, ws))[0]).toMatchObject({ summary: expect.stringContaining("The text recognition tool was not available."), detail: { textRecognition: "recorded" } });
     expect(new Set(await values())).toEqual(new Set(["seen"]));
   });
   it("has its own count, so it takes nothing from what the AI may do", async () => {
@@ -440,7 +440,7 @@ describe("who may, and what stays", () => {
       'Reviewed "Drug registration, photographed on a desk" and could not find or read the expiry date.',
       'Reviewed "Drug registration, photographed on a desk": the registration number is OBN-DEMO-0029.',
       'Had a second AI read 2 values on "Drug registration, photographed on a desk" (a recorded result). The two agree on 2.',
-      'Had the AI read the page "Drug registration, photographed on a desk" (a recorded result). It copied 2 values. The text recognition tool found 0 of them on the page.',
+      'Had the AI read the page "Drug registration, photographed on a desk" (a recorded result). It copied 2 values. The text recognition tool was not available. The app found 0 of them in the words that the tool found on this page earlier.',
     ]);
   });
   it("lets nobody change an answer, or give the same one twice", async () => {

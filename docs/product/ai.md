@@ -44,7 +44,7 @@ Expires       June 30, 2027
 2. **The quote shows exactly this value.** If the AI says the license number is OK-DEMO-20471, the app rejects it, because the line says OK-DEMO-20417. Part of a number isn't enough either. If a form says that someone owns 12.5% of a clinic, the app rejects 12%.
 3. **The value comes after the right label.** This license has two dates. If the AI gives July 2, 2012 as the expiry date, the app rejects it, because the label in front of that date is "First issued". The app checks the label for dates, amounts, states, and yes or no answers. If there are two different dates after "Expires", it rejects both, because it can't tell which one is right.
 
-**If a value fails a check,** the app doesn't use it. A person finds the value in the document, types it in and copies the line that shows it. The app then makes the same three checks again, because people make mistakes too. On a scan, the second AI reads the value first, and a person then decides what the page says. The answers that providers type into [an application](applying.md) go through the same checks.
+**If a value fails a check,** the app doesn't use it. A person finds the value in the document, types it in and copies the line that shows it. The app then makes the same three checks again, because people make mistakes too. On a scan, Nemotron reads the value before a person does, and the person then decides what the page says. The answers that providers type into [an application](applying.md) go through the same checks.
 
 ## Accuracy
 

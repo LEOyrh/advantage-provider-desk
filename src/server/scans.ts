@@ -285,8 +285,12 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
       await saveWords(tx, ctx, readId, scan, words);
       const recorded = told.how === "live" ? "" : " (a recorded result)";
       const helped = told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from staff` : "";
-      const copied = `It copied ${count(told.said.length, "value")}. The text recognition tool found ${seen} of them on the page.`;
-      await log("page_read", `Had the AI read the page "${scan.title}"${recorded}${helped}. ${copied}`, {
+      const copied = `It copied ${count(told.said.length, "value")}.`;
+      const confirmed =
+        words.how === "live"
+          ? `The text recognition tool found ${seen} of them on the page.`
+          : `The text recognition tool was not available. The app found ${seen} of them in the words that the tool found on this page earlier.`;
+      await log("page_read", `Had the AI read the page "${scan.title}"${recorded}${helped}. ${copied} ${confirmed}`, {
         model: told.reader,
         how: told.how,
         prompt: SCAN_PROMPT_VERSION,

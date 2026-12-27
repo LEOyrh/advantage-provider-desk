@@ -9,7 +9,7 @@ December 27, 2026.
 **Changed**
 
 - On the **Read a scan** page, text recognition runs live now. [Tesseract](https://github.com/tesseract-ocr/tesseract) reads the page on our server at the same time as the first AI. Before, it had read the seven sample pages once, and the app looked up the saved words. The page shows whether Tesseract ran live and how long it took.
-- If Tesseract fails or takes too long, the app uses the saved words, and the page and the log say so.
+- If Tesseract fails, takes too long or is busy, the app uses the saved words, and the page and the log say so.
 - The words that Tesseract finds are saved with each reading, so it stays clear what a value was checked against.
 - The [Use of AI](product/ai.md) page explains the three checks on each value with a sample license. It also names the text recognition program, the companies that run Nemotron, and the two sample documents that contain a note to the AI.
 

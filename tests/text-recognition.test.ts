@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { readFile } from "node:fs/promises";
-import { describe, expect, it, vi } from "vitest";
+import { Worker } from "node:worker_threads";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { standing, type Said } from "@/domain/page";
 import { pageText } from "@/extraction/page-text";
 import recorded from "@/extraction/scans.json";
-import { recognizeText } from "@/extraction/text-recognition";
+import { PAGES_AT_ONCE, recognizeText } from "@/extraction/text-recognition";
 import { SCANS } from "@/seed/scans";
 
 /** The real program, on the pages of the demo. */
@@ -37,25 +38,55 @@ describe("text recognition", () => {
     await expect(recognizeText(Buffer.from("not a picture"), { width: 10, height: 10 })).rejects.toThrow();
   });
 
-  it("gives up when the program does not answer, and stops it", async () => {
-    const terminate = vi.fn(async () => {});
+  it("reads a few pages at the same time, and refuses one more until those are done", { timeout: 40_000 }, async () => {
+    const [picture, photo] = [await jpeg("photo"), SCANS.find((scan) => scan.id === "photo")!];
+    const all = await Promise.allSettled(Array.from({ length: PAGES_AT_ONCE + 1 }, () => recognizeText(picture, photo)));
+    expect(all.map((one) => one.status)).toEqual([...Array(PAGES_AT_ONCE).fill("fulfilled"), "rejected"]);
+    expect((await recognizeText(picture, photo)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("text recognition that goes wrong", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.doUnmock("node:worker_threads");
+  });
+
+  /** The same code, but its thread runs this in place of Tesseract. */
+  async function inPlace(program: string) {
+    const stopped = vi.fn();
     vi.resetModules();
-    vi.doMock("tesseract.js", () => ({ createWorker: async () => ({ recognize: () => new Promise(() => {}), terminate }) }));
-    const { recognizeText: slow } = await import("@/extraction/text-recognition");
-    const picture = await jpeg("photo");
+    vi.doMock("node:worker_threads", () => ({
+      Worker: class extends Worker {
+        constructor() {
+          super(`const { parentPort } = require("node:worker_threads"); parentPort.on("message", (asked) => { ${program} });`, { eval: true });
+          this.on("exit", stopped);
+        }
+      },
+    }));
+    const { recognizeText: changed } = await import("@/extraction/text-recognition");
+    return { read: async () => changed(await jpeg("photo"), { width: 10, height: 10 }), stopped };
+  }
+
+  it.each([
+    ["crashes", 'setTimeout(() => { throw new Error("out of memory"); });', "out of memory"],
+    ["ends too early", "process.exit(1);", "It stopped before it was done."],
+    ["says that it cannot start", 'parentPort.postMessage({ action: asked.action, status: "reject", data: "no language" });', "no language"],
+  ])("only refuses the page when the program %s, and leaves nothing running", async (_, program, message) => {
+    const { read, stopped } = await inPlace(program);
+    await expect(read()).rejects.toThrow(message);
+    await vi.waitFor(() => expect(stopped).toHaveBeenCalledOnce());
+  });
+
+  it("gives up when the program does not answer, and stops it", async () => {
+    const { read, stopped } = await inPlace("");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const reading = expect(slow(picture, { width: 10, height: 10 })).rejects.toThrow("It took too long.");
-      while (vi.getTimerCount() === 0) await new Promise((next) => setImmediate(next));
-      await vi.advanceTimersByTimeAsync(60_000);
-      await vi.waitFor(async () => {
-        await vi.advanceTimersByTimeAsync(60_000);
-        expect(terminate).toHaveBeenCalledOnce();
-      });
-      await reading;
-    } finally {
-      vi.useRealTimers();
-      vi.doUnmock("tesseract.js");
-    }
+    const reading = expect(read()).rejects.toThrow("It took too long.");
+    while (vi.getTimerCount() === 0) await new Promise((next) => setImmediate(next));
+    expect(stopped).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await reading;
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(stopped).toHaveBeenCalledOnce());
   });
 });
