@@ -4,10 +4,12 @@ import Link from "@/components/link";
 import { Fragment } from "react";
 import { runMonthly } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { deadlineColor } from "@/components/deadline";
 import { loadFiles, loadMemberships, loadRuns, loadSubjects } from "@/db/load";
 import { addDays, dayIn, daysBetween, longDate } from "@/domain/dates";
 import { fullName, nextSteps } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
+import { MONITORING_DAYS, mayRunMonitoring } from "@/domain/monitor";
 import { isGroup } from "@/domain/policy";
 import { opensOn, waitsForSignature } from "@/domain/review";
 import { waitingDecline } from "@/domain/second-review";
@@ -20,9 +22,7 @@ export default async function MonitoringPage() {
   const today = dayIn(now);
   const [runs, memberships, subjects] = await Promise.all([loadRuns(db, workspaceId), loadMemberships(db, workspaceId), loadSubjects(db, workspaceId)]);
   const [latest] = runs;
-  const dueOn = addDays(latest.ranOn, 30);
-  const left = daysBetween(today, dueOn);
-  const mayRun = person.role === "coordinator" || person.role === "compliance";
+  const dueOn = addDays(latest.ranOn, MONITORING_DAYS);
   const reviews = memberships.filter((m) => m.status === "active" && m.nextReviewOn && opensOn(m.nextReviewOn) <= today);
   const opened = new Map((await loadFiles(db, workspaceId)).filter((file) => !file.decision).map((file) => [file.record.subject.id, { file, state: evaluate(file, today) }]));
   const name = (id: string) => {
@@ -39,9 +39,9 @@ export default async function MonitoringPage() {
 
       <section data-guide="monthly" className="sheet mt-6 max-w-3xl p-6">
         <p className="mb-4">
-          Last run {longDate(latest.ranOn)}. The next one is due by <strong className={left < 0 ? "text-flag" : left <= 3 ? "text-wait" : ""}>{longDate(dueOn)}</strong>.
+          Last run {longDate(latest.ranOn)}. The next one is due by <strong className={deadlineColor(daysBetween(today, dueOn))}>{longDate(dueOn)}</strong>.
         </p>
-        {mayRun ? <ActionForm action={runMonthly} fields={{}} submit="Run now" busy="Checking all sources" /> : <p className="text-soft">A coordinator or compliance can run this.</p>}
+        {mayRunMonitoring(person) ? <ActionForm action={runMonthly} fields={{}} submit="Run now" busy="Checking all sources" /> : <p className="text-soft">A coordinator or compliance can run this.</p>}
       </section>
 
       {runs.map((run) => {

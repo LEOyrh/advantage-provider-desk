@@ -5,9 +5,14 @@ import type { Evaluation, Finding } from "./evaluate/line";
 import { fingerprintOf } from "./hash";
 import { REQUIREMENTS, isFor } from "./policy";
 import { confirmedOn } from "./stops";
-import type { CaseDocument, CaseFile, SourceCheck, SourceId, Subject } from "./types";
+import type { CaseDocument, CaseFile, Person, SourceCheck, SourceId, Subject } from "./types";
 
 /** The monthly look at everyone already in the network. */
+
+/** How long after one monthly run the next one is due. */
+export const MONITORING_DAYS = 30;
+
+export const mayRunMonitoring = (person: Person) => person.role === "coordinator" || person.role === "compliance";
 
 /** The last time all of it was looked at. A file the monthly check opened holds only what it found. */
 export const lastReview = (files: CaseFile[]) => files.filter((file) => file.decision?.outcome === "approved" && file.record.reason !== "monitoring").at(-1) ?? null;

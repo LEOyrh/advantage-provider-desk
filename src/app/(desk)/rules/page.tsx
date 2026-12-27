@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
+import { RuleText } from "@/components/rule-text";
+import { Table } from "@/components/table";
 import { NEEDS_COMMITTEE, PLAN, REQUIREMENTS, SOURCE_NAMES, type Requirement } from "@/domain/policy";
 import type { Practitioner } from "@/domain/types";
-import { COLUMN_HELP, STRENGTH_HELP } from "@/guide/texts";
+import { COLUMN_HELP } from "@/guide/texts";
 import { getStaffSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Rules" };
@@ -68,51 +70,40 @@ function RuleTable({ title, track }: { title: string; track: Requirement["track"
   return (
     <section className="mt-12">
       <h2>{title}</h2>
-      <div className="sheet mt-3 overflow-x-auto">
-        <table className="w-full min-w-[56rem] text-left">
-          <thead className="border-b border-line text-soft">
-            <tr>
-              <th className="px-4 py-2 font-normal">Requirement</th>
-              <th data-help={COLUMN_HELP.source} className="px-4 py-2 font-normal">
-                Source
-              </th>
-              <th data-help={COLUMN_HELP.validFor} className="px-4 py-2 font-normal">
-                Valid for
-              </th>
-              <th className="px-4 py-2 font-normal">Rule</th>
-            </tr>
-          </thead>
-          <tbody>
-            {REQUIREMENTS.filter((r) => r.track === track).map((r) => (
-              <tr key={r.id} className="border-b border-line align-top last:border-0">
-                <th scope="row" className="w-72 px-4 py-3 font-normal">
-                  <strong>{r.title}</strong>
-                  {r.per === "location" && <span className="text-soft"> for each location</span>}
-                  <span className="block text-soft">{r.asks}</span>
-                  {r.facilitiesOnly && <span className="block">Not for a medical group.</span>}
-                  {r.only === "initial" && <span className="block">First application only.</span>}
-                  {r.only === "recredentialing" && <span className="block">Recredentialing only.</span>}
-                </th>
-                <td className="w-52 px-4 py-3">{r.source ? (r.id === "license" ? "The state's licensing board" : r.id === "discipline" ? "Federation of State Medical Boards, or Nursys for nurses" : SOURCE_NAMES[r.source(DOCTOR, "OK")]) : "Staff review the document"}</td>
-                <td className="w-40 px-4 py-3">
-                  {age(r)}
-                  {r.monthly && <span className="block text-soft">Checked every month after approval</span>}
-                </td>
-                <td className="px-4 py-3">
-                  {r.rules.map((rule) => (
-                    <p key={rule.text} className="mb-1 last:mb-0">
-                      {rule.text}{" "}
-                      <span className="text-soft">
-                        {rule.cite} (<span data-help={STRENGTH_HELP[rule.strength]}>{rule.strength}</span>)
-                      </span>
-                    </p>
-                  ))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table
+        className="min-w-[56rem]"
+        heads={[
+          { name: "Requirement" },
+          { name: "Source", help: COLUMN_HELP.source },
+          { name: "Valid for", help: COLUMN_HELP.validFor },
+          { name: "Rule" },
+        ]}
+      >
+        {REQUIREMENTS.filter((r) => r.track === track).map((r) => (
+          <tr key={r.id} className="border-b border-line align-top last:border-0">
+            <th scope="row" className="w-72 px-4 py-3 font-normal">
+              <strong>{r.title}</strong>
+              {r.per === "location" && <span className="text-soft"> for each location</span>}
+              <span className="block text-soft">{r.asks}</span>
+              {r.facilitiesOnly && <span className="block">Not for a medical group.</span>}
+              {r.only === "initial" && <span className="block">First application only.</span>}
+              {r.only === "recredentialing" && <span className="block">Recredentialing only.</span>}
+            </th>
+            <td className="w-52 px-4 py-3">{r.source ? (r.id === "license" ? "The state's licensing board" : r.id === "discipline" ? "Federation of State Medical Boards, or Nursys for nurses" : SOURCE_NAMES[r.source(DOCTOR, "OK")]) : "Staff review the document"}</td>
+            <td className="w-40 px-4 py-3">
+              {age(r)}
+              {r.monthly && <span className="block text-soft">Checked every month after approval</span>}
+            </td>
+            <td className="px-4 py-3">
+              {r.rules.map((rule) => (
+                <p key={rule.text} className="mb-1 last:mb-0">
+                  <RuleText rule={rule} />
+                </p>
+              ))}
+            </td>
+          </tr>
+        ))}
+      </Table>
     </section>
   );
 }

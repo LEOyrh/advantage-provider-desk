@@ -6,7 +6,9 @@ import { keyOf } from "@/domain/feed";
 import { GROUNDS_NAMES } from "@/domain/labels";
 import { CLOCK } from "@/domain/policy";
 import type { CaseRecord, Decision, Person, ProposedDecline } from "@/domain/types";
+import { Fact } from "./fact";
 import { ClaimsState, inDirectory } from "./feed";
+import { nameIn } from "./people";
 
 interface Props {
   decision: Decision;
@@ -21,7 +23,7 @@ interface Props {
 
 /** A decision after it was signed, the notice that follows, and who else knows of it by now. */
 export function SignedDecision({ decision, confirmed, people, record, intact, told }: Props) {
-  const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
+  const name = nameIn(people);
   const approved = decision.outcome === "approved";
   // Taking someone out of the network carries more rights than turning down an application (42 CFR 422.202).
   const removed = record.reason !== "initial";
@@ -103,15 +105,6 @@ function Heard({ told }: { told: Change[] }) {
       <p className="mt-2">
         <Link href="/feed">Directory and claims</Link>
       </p>
-    </div>
-  );
-}
-
-function Fact({ term, children }: { term: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="text-soft">{term}</dt>
-      <dd>{children}</dd>
     </div>
   );
 }
