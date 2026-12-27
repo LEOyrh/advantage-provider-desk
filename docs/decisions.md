@@ -18,7 +18,7 @@ The model copies values from a document and must quote the words they came from.
 
 ### 3. Code and people check the AI readings
 
-The AI has to quote the words it took a value from. The app accepts the value only if those words are in the document and contain the value. The value must also be in a format the rules can use. For example, if a document says June 30, 2027, the AI has to return it as 2027-06-30. The app needs that format to tell whether the date has passed. Both checks are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
+The AI has to quote the words it took a value from. The app accepts the value only if those words are in the document and show the value. The value must also be in a format the rules can use. For example, if a document says June 30, 2027, the AI has to return it as 2027-06-30. The app needs that format to tell whether the date has passed. Both checks are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
 
 A scan has no text of its own, so a plain text recognition program supplies the text for this check. Values it can't find go to a second AI from another company, and then to a person, even if the two AIs agree. In our test on a blurred license, [both read the same wrong number](architecture/reading.md#test-results-for-the-two-ai-models), so a match between them doesn't count as verification.
 
@@ -30,9 +30,9 @@ Items are reviewed one at a time, with the evidence open. The last step of an it
 
 **Cost:** even a file without any problems takes about fourteen clicks, one for each item. If that turns out to be too slow, we would group items that share a source and still require someone to look at the evidence.
 
-### 5. All rules are in one list, with their sources
+### 5. All requirements are in one list, with their sources
 
-Every requirement is one entry in one file, [policy.ts](../src/domain/policy.ts). The entry states what is needed, which source confirms it, how old that proof may be, and which rule requires it. The Rules page shows the same list.
+Every requirement is one entry in one file, [policy.ts](../src/domain/policy.ts). The entry states what is needed, which source confirms it, how old that proof may be, and which rule requires it. The Rules page shows the same list. A few rules, such as which lists stop payment, are in the code that uses them.
 
 **Cost:** changing a rule still takes a code change and a review. If staff could change rules on a screen, the app would also have to ask for approval of each change and keep a record of it. We didn't build that.
 
@@ -74,7 +74,7 @@ A [library](https://better-auth.com) inside the app keeps people signed in and s
 
 ### 12. Each account has its own workspace
 
-The site is public and anyone can create an account. Each account has its own workspace, so nobody can see another person's application. Everyone gets the same pages, such as the work queue, the issues, the network and monthly monitoring, but each workspace has its own data. An account's workspace contains only the application that person signed and the plan's fictional staff. The person can send an application, switch to the plan's staff and review it.
+The site is public and anyone can create an account. Each account has its own workspace, so nobody can see another person's application. Everyone gets the same pages, such as the work queue, the issues, the network and monthly monitoring, but each workspace has its own data. An account's workspace contains only the applications that person signed and the plan's fictional staff. The person can send an application, switch to the plan's staff and review it.
 
 The sample files aren't part of anyone's account. Each visitor gets a private copy of them without signing in, so a change one visitor makes isn't shown to the others. An application and the sample files go through the same rules, reviews and decision.
 
@@ -104,7 +104,7 @@ If the source has already returned a result, a manual check can't replace it unt
 
 Questions between colleagues often end up in email, where they are hard to find later. Here a question belongs to one item and is addressed to one person, with one due date. The item stays open until the question is answered. When the medical director or the committee signs the decision, the question and the answer are part of what they sign.
 
-**Cost:** answering a question counts as working on the file, so a medical director who answers one can no longer approve that provider. Another medical director then has to sign the decision. The form says this before the question is sent.
+**Cost:** answering a question counts as working on the file, so a medical director who answers one can no longer approve that provider. Another medical director or the committee chair then has to sign the decision. The form says this before the question is sent.
 
 ### 17. No simulated results about real people
 

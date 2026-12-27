@@ -24,7 +24,7 @@ It covers everything: browser code, server code, database, tests, visual design,
 
 The packages this project uses keep their own licenses. Most are MIT. The database driver is in the public domain (Unlicense), and the database that runs inside tests is Apache 2.0. The fonts, Atkinson Hyperlegible Next and Mrs Saint Delafield, are under the SIL Open Font License.
 
-Laws and regulations are public, so nobody owns the rules this prototype follows, including me.
+Laws and regulations are public, so nobody owns the rules this prototype follows, including us.
 
 ## What a license cannot do
 

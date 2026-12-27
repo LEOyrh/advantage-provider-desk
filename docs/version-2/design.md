@@ -73,7 +73,7 @@ The person who recruited a provider does not work on that provider's file, and d
 | How they get in | Sign up, confirm their email | Invited by an administrator, for one role |
 | Sign in with | A passkey, or a password and an authenticator code | The same, and always both steps |
 | Signed out after | 30 minutes idle, 24 hours at most | 15 minutes idle, 12 hours at most |
-| Sign in again before | Signing the application | Deciding a file, opening a Data Bank result |
+| Sign in again before | Signing the application | Approving or declining a provider, opening a Data Bank result |
 
 Federal guidance ([NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)) says a code sent by email does not count as a second step. Email is therefore used only to confirm an address and to recover an account.
 

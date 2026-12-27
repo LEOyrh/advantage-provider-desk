@@ -74,7 +74,7 @@ stateDiagram-v2
 | With a colleague | The colleague who was asked | A coordinator asked a question about this item. Nobody can sign the item until the question is answered, but work on the rest of the file can continue |
 | Review | Coordinator | The result is fine, and a person still has to look at it and sign |
 | Complete | No one | All steps are done |
-| Cannot be approved | Committee chair | Someone confirmed that the provider is on an exclusion list, or a license isn't in effect. The committee can only decline, unless that changes before the decision |
+| Cannot be approved | Committee chair | Someone confirmed that the provider is on an exclusion list, or a license or Medicare agreement isn't in effect. The committee can only decline, unless that changes before the decision |
 
 There are two ways out of "Cannot be approved". If the board reinstates the license, a coordinator checks the board again, and the committee can approve the provider after looking at both results. If the problem is an excluded person at an organization, the committee can approve it after that person has left.
 
