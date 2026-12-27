@@ -56,7 +56,7 @@ if (chosen.length === 0) throw new Error("There is nothing to break.");
 function copyProject(to: string) {
   const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: ROOT }).toString().split("\0").filter(Boolean);
   for (const file of files.filter((f) => existsSync(path.join(ROOT, f)))) cpSync(path.join(ROOT, file), path.join(to, file));
-  // Text recognition looks for what it needs in the project's own folder, and nowhere else.
+  // Text recognition looks for what it needs to know about English in the project's own folder, and nowhere else.
   const language = "node_modules/@tesseract.js-data/eng/4.0.0_best_int";
   cpSync(path.join(ROOT, language), path.join(to, language), { recursive: true });
 }

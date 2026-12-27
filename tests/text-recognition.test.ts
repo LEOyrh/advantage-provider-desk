@@ -49,20 +49,17 @@ describe("text recognition", () => {
 describe("text recognition that goes wrong", () => {
   afterEach(() => {
     vi.useRealTimers();
-    vi.doUnmock("node:worker_threads");
+    vi.doUnmock(START);
   });
+
+  const START = "tesseract.js/src/worker/node/spawnWorker.js";
 
   /** The same code, but its thread runs this in place of Tesseract. */
   async function inPlace(program: string) {
     const stopped = vi.fn();
     vi.resetModules();
-    vi.doMock("node:worker_threads", () => ({
-      Worker: class extends Worker {
-        constructor() {
-          super(`const { parentPort } = require("node:worker_threads"); parentPort.on("message", (asked) => { ${program} });`, { eval: true });
-          this.on("exit", stopped);
-        }
-      },
+    vi.doMock(START, () => ({
+      default: () => new Worker(`const { parentPort } = require("node:worker_threads"); parentPort.on("message", (asked) => { ${program} });`, { eval: true }).on("exit", stopped),
     }));
     const { recognizeText: changed } = await import("@/extraction/text-recognition");
     return { read: async () => changed(await jpeg("photo"), { width: 10, height: 10 }), stopped };

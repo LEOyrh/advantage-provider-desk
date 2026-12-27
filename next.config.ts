@@ -26,7 +26,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector"],
+  serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "tesseract.js"],
   outputFileTracingIncludes: {
     "/scans": [
       // The server sends these pictures to the AI readers, so they have to be there next to it too.

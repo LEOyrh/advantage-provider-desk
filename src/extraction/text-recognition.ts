@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import path from "node:path";
-import { Worker } from "node:worker_threads";
 import type { Page } from "tesseract.js";
 import type { PageText, Word } from "@/domain/page";
 
@@ -25,10 +24,8 @@ const PATIENCE_MS = 20_000;
 /** How many pages one server reads at the same time. Each one needs about 100 MB of memory. */
 export const PAGES_AT_ONCE = 3;
 
-const PACKAGES = path.join(process.cwd(), "node_modules");
-const PROGRAM = path.join(PACKAGES, "tesseract.js", "src", "worker-script", "node", "index.js");
 /** What Tesseract needs to know about English. It comes with the app, so nothing is downloaded. */
-const ENGLISH = path.join(PACKAGES, "@tesseract.js-data", "eng", "4.0.0_best_int");
+const ENGLISH = path.join(process.cwd(), "node_modules", "@tesseract.js-data", "eng", "4.0.0_best_int");
 
 let running = 0;
 
@@ -59,7 +56,8 @@ interface Message {
  * this, createWorker, but with that one a crash of the thread stops the whole server.
  */
 async function runTesseract(image: Uint8Array): Promise<Page> {
-  const thread = new Worker(/* turbopackIgnore: true */ PROGRAM);
+  const [{ default: start }, { default: options }] = await Promise.all([import("tesseract.js/src/worker/node/spawnWorker.js"), import("tesseract.js/src/worker/node/defaultOptions.js")]);
+  const thread = start(options);
   let clock: NodeJS.Timeout | undefined;
   const broken = new Promise<never>((_, refuse) => {
     thread.on("error", refuse);
