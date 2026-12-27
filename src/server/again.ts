@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
-import { loadMemberships, type Membership } from "@/db/load";
+import { loadMemberships } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import type { Answers } from "@/domain/application";
 import { evaluate } from "@/domain/evaluate";
 import { SAID_ANEW, againStatement, askedNow, printReview, reviewReadings } from "@/domain/review";
-import type { CaseFile, CaseReason } from "@/domain/types";
+import type { CaseFile, CaseReason, Membership } from "@/domain/types";
 import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk as AccountDesk } from "./accounts";
 import { MOST, countSent, keepSignature } from "./applications";
 import { formOn, isNewer, startOf, stillWrong, takeAlong } from "./carry";

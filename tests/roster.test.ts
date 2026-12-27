@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { couldBeReal } from "@/domain/application";
 import { evaluate } from "@/domain/evaluate";
+import { knownBy } from "@/domain/known";
 import { monthlyQuestions } from "@/domain/monitor";
 import { MEDICAL_GROUP, REQUIREMENTS, isFor } from "@/domain/policy";
 import { colleagues, needsOwnReview, type Around, type Held, type Known, type RosterLine } from "@/domain/roster";
@@ -10,7 +11,6 @@ import { CAN_BE_SUPERVISED, MOST_ROWS, compareRoster, contradictions, markOf, re
 import type { CaseFile, Organization, Outcome, SourceAnswer, SourceCheck, Staff } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { COTTONWOOD, DEMO_DATE, PERSIMMON, ROSTERS, SAMPLE_LIST } from "@/seed/world";
-import { knownBy } from "@/server/colleagues";
 import { doctor, file as fileOf, member } from "./support/world";
 
 /** Reading a list, comparing it, and what the rules make of the people on it. No database. */

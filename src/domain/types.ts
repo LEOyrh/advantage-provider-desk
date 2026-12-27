@@ -353,3 +353,11 @@ export interface CaseFile {
   proposedDeclines: ProposedDecline[];
   decision: Decision | null;
 }
+
+export interface Membership {
+  providerId: string;
+  status: "active" | "ended";
+  since: string;
+  nextReviewOn: string | null;
+  endedOn: string | null;
+}

@@ -226,7 +226,9 @@ const BREAKS: Break[] = [
     ["forget an excluded person once their own file is closed", "of confirmedIn(file)) {", "of file.decision ? [] : confirmedIn(file)) {"],
     ["keep the exclusion of a doctor from the places they work at", "isPerson(subject) ? requirementId === \"exclusion\" && subject.npi :", "isPerson(subject) ? false :"],
     ["hold nobody back before the numbers are compared", "f.kind === \"possible_match\" && !f.resolution", "f.kind === \"possible_match\" && f.resolution?.outcome === \"same_person\""],
-    ["let someone see members again because the check got old", "of momentOf(file, today).state.lines) {", "of evaluate(file, today).lines) {"],
+    ["let someone see members again because the check got old", "of evaluate(file, today, { ageless: true }).lines) {", "of evaluate(file, today).lines) {"],
+  ]),
+  ...inFile("src/domain/known.ts", [
     ["let a license reach back to before the review that had it", "before[state] ?? review.decision!.decidedOn", "\"\""],
     ["start the time of a license again with every review", "before[state] ?? review.decision!.decidedOn", "review.decision!.decidedOn"],
     ["go on with a license that the last review did not have", "licensesOn(review, today).map((state) =>", "[...Object.keys(before), ...licensesOn(review, today)].map((state) =>"],
@@ -719,7 +721,7 @@ const BREAKS: Break[] = [
   ...inFile("src/seed/world.ts", [["open the demo with a recredentialing that the last run should have opened", 'nextReviewOn: "2027-06-04"', 'nextReviewOn: "2027-05-04"']]),
   ...inFile("src/app/(desk)/overview/page.tsx", [["call a new finding recredentialing on the overview", "due === again ? ", "due > 0 ? "]]),
   ...inFile("src/app/(desk)/rules/page.tsx", [["say twice that a rule is for each owner", 'r.per === "location" && ', '(r.per === "location" || r.per === "owner") && '], ["leave out that a license is for each location", 'r.per === "location" && ', 'r.per === "subject" && ']]),
-  ...inFile("src/seed/build.ts", [
+  ...inFile("src/domain/remedy.ts", [
     ["leave nobody a way to ask an accreditor again", "line.requirement.shape === \"accreditation\" && ", "line.requirement.shape === \"accreditation\" && false && "],
     ["leave nobody a way to ask the board again before the committee meets", "line.state === \"barred\" ? !line.confirmed :", "line.state === \"barred\" ? false :"],
   ]),

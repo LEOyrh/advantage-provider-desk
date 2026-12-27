@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Row } from "@/db/client";
-import type { Membership } from "@/db/load";
 import * as rows from "@/db/rows";
 import type { Table } from "@/db/rows";
 import { concernsMembers, entriesOf, type Listing, type Place } from "@/domain/feed";
+import { knownBy } from "@/domain/known";
 import type { Moment } from "@/domain/notices";
 import type { RosterLine } from "@/domain/roster";
-import type { Subject } from "@/domain/types";
-import { knownBy } from "@/server/colleagues";
+import type { Membership, Subject } from "@/domain/types";
 import { MORE_CONTACTS, MORE_LISTINGS } from "./network";
 import { DEMO_DATE } from "./world";
 

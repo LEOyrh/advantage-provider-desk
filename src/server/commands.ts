@@ -10,15 +10,18 @@ import { evaluate, openRequest, ownership, peopleWhoWorkedOn, problemOf, request
 import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { waitingDecline } from "@/domain/second-review";
-import { REVIEWERS, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter } from "@/domain/remedy";
+import {
+  REVIEWERS, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter,
+} from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { lastReview, monthlyQuestions } from "@/domain/monitor";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import { couldBeReal } from "@/domain/application";
 import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Escalation, Grounds, Organization, Outcome, Owner, Person, ProposedDecline, Role, SourceAnswer, SourceCheck } from "@/domain/types";
-import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
+import { readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
+import { askSource } from "@/sources/ask-source";
 import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
 import { noteLook } from "./access";
 import { bringUpToDate } from "./feed";

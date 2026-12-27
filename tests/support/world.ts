@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Membership } from "@/db/load";
 import { evaluate } from "@/domain/evaluate";
 import { entriesOf, momentOf, type Place, type World } from "@/domain/feed";
 import type { RosterLine } from "@/domain/roster";
-import type { CaseFile, Organization, Outcome, Practitioner, SourceAnswer, SourceCheck, SourceId, Subject } from "@/domain/types";
+import type {
+  CaseFile, Membership, Organization, Outcome, Practitioner, SourceAnswer, SourceCheck, SourceId, Subject,
+} from "@/domain/types";
 
 /** One doctor in the network with a file or two, a hospital and a group. No database. */
 

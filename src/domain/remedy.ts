@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { canStillDecline } from "./decide";
-import { awaitedOn, hasKind, isAbout, notAsked, onlyTheirs, peopleWhoWorkedOn, readable, wasAskedFor, type Finding, type Line } from "./evaluate";
+import {
+  awaitedOn, hasKind, isAbout, notAsked, onlyTheirs, peopleWhoWorkedOn, readable, wasAskedFor, type Finding, type Line,
+} from "./evaluate";
 import { label } from "./fields";
 import { questionFor } from "./form";
 import { SOURCE_NAMES, TRIES } from "./policy";
@@ -71,6 +73,20 @@ export const canRequest = (line: Line, file: CaseFile) =>
   (line.state === "ask_applicant" ||
     line.state === "read" ||
     (line.state === "settle" && questionOn(file, line).length > 0));
+
+/** Lines a source can be asked about now. Nothing is asked until the document side is in order. */
+export const canAsk = (line: Line) => line.source !== null && line.state === "check";
+/**
+ * The source answered and something is wrong with it. It may have changed since, so a person can ask again. A check by
+ * hand is a stand-in, so the source can always be asked for its own answer. A board can give a license back while the file
+ * waits for the committee, and an accreditor while the plan waits for a survey.
+ */
+export const canAskAgain = (line: Line) =>
+  line.source !== null &&
+  line.check !== null &&
+  (["settle", "with_colleague"].includes(line.state) ||
+    (line.requirement.shape === "accreditation" && ["ask_applicant", "with_applicant"].includes(line.state)) ||
+    (line.state === "barred" ? !line.confirmed : line.check.method === "by_hand"));
 
 /** Any open line, one question at a time. */
 export const canAskColleague = (line: Line) => !["done", "barred"].includes(line.state) && line.escalation === null;

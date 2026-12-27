@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Membership } from "@/db/load";
 import { addDays, longDate } from "./dates";
 import { evaluate, namedAtWork, sawSale, stillRuledOut, type Line, type ListEntry } from "./evaluate";
 import { sha256 } from "./hash";
@@ -9,7 +8,7 @@ import { has, later, presenceAt, without, type Closed, type Host } from "./prese
 import { reachedOn, type Known, type RosterLine } from "./roster";
 import { confirmedIn, lapseOf, openNames, type Confirmed } from "./stops";
 import { taxonomyOf } from "./taxonomy";
-import type { CaseFile, Subject } from "./types";
+import type { CaseFile, Membership, Subject } from "./types";
 
 /**
  * What the member directory and the claims system have to know, worked out from decisions, rosters and findings. Nobody

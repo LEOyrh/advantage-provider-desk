@@ -8,6 +8,7 @@ import type {
   Escalation,
   LineReview,
   Location,
+  Membership,
   Owner,
   Person,
   ProposedDecline,
@@ -203,14 +204,6 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
       decision,
     };
   });
-}
-
-export interface Membership {
-  providerId: string;
-  status: "active" | "ended";
-  since: string;
-  nextReviewOn: string | null;
-  endedOn: string | null;
 }
 
 export async function loadMemberships(db: Db, ws: string): Promise<Membership[]> {

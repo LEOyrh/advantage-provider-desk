@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays } from "@/domain/dates";
-import { evaluate, type Line } from "@/domain/evaluate";
-import type { CaseDocument, CaseFile, Reading, SourceCheck } from "@/domain/types";
+import { evaluate } from "@/domain/evaluate";
+import type { CaseDocument, CaseFile, Reading } from "@/domain/types";
 import type { AuditEntry } from "@/db/rows";
+import { canAsk } from "@/domain/remedy";
 import { checkReadings } from "@/extraction/extract";
 import recorded from "@/extraction/recorded.json";
-import { ask } from "@/sources";
+import { askSource } from "@/sources/ask-source";
 import type { Paper } from "./papers";
 import { CASES, type SeedCase } from "./world";
 
@@ -41,44 +42,6 @@ export function readPaper(paper: Paper): Reading[] {
     reader: `${recorded.model}, prompt ${PROMPTS[paper.key]}`,
   }));
 }
-
-export function askSource(file: CaseFile, line: Line, on: string, id: string, askedBy: string | null): SourceCheck {
-  const reply = ask({
-    source: line.source!,
-    requirementId: line.requirement.id,
-    subject: file.record.subject,
-    target: line.target,
-    name: line.targetName ?? undefined,
-    attempt: line.tries.filter((check) => check.method === "automatic").length,
-    on,
-  });
-  return {
-    id,
-    requirementId: line.requirement.id,
-    target: line.target,
-    source: line.source!,
-    outcome: reply.outcome,
-    answer: reply.outcome === "answered" ? reply.answer : null,
-    checkedOn: on,
-    method: "automatic",
-    reference: null,
-    checkedBy: askedBy,
-  };
-}
-
-/** Lines a source can be asked about now. Nothing is asked until the document side is in order. */
-export const canAsk = (line: Line) => line.source !== null && line.state === "check";
-/**
- * The source answered and something is wrong with it. It may have changed since, so a person can ask again. A check by
- * hand is a stand-in, so the source can always be asked for its own answer. A board can give a license back while the file
- * waits for the committee, and an accreditor while the plan waits for a survey.
- */
-export const canAskAgain = (line: Line) =>
-  line.source !== null &&
-  line.check !== null &&
-  (["settle", "with_colleague"].includes(line.state) ||
-    (line.requirement.shape === "accreditation" && ["ask_applicant", "with_applicant"].includes(line.state)) ||
-    (line.state === "barred" ? !line.confirmed : line.check.method === "by_hand"));
 
 export function buildCase(seed: SeedCase): { file: CaseFile; events: AuditEntry[] } {
   const file: CaseFile = {

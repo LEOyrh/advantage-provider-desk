@@ -8,9 +8,11 @@ import { readable, targetNameOf, type Finding, type Line } from "@/domain/evalua
 import { hint, label } from "@/domain/fields";
 import { ROLE_NAMES } from "@/domain/labels";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
-import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, missingQuestions, storyOf, waysOut, type Way } from "@/domain/remedy";
+import {
+  REVIEWERS, bestToAsk, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, hasToStayOut, missingQuestions, storyOf,
+  waysOut, type Way,
+} from "@/domain/remedy";
 import type { CaseFile, Escalation, Outcome, Person } from "@/domain/types";
-import { canAsk, canAskAgain } from "@/seed/build";
 import { ActionForm } from "./action-form";
 import { when } from "./history";
 
