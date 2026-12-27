@@ -56,9 +56,9 @@ If the medical board does not respond, the check counts as neither a pass nor a 
 
 ### 9. Data Bank results are kept separate
 
-Under federal law, the plan can use these reports only for the review they were requested for. The page shows only that a report exists, or that the name on it differs. Opening a report is logged. Applicants and compliance staff cannot open it, and it is never sent to the model or written to the log.
+Under federal law, the plan can use these reports only for the review they were requested for. The page shows only that a report exists, or that the name on it differs. Only coordinators, the medical director and the committee chair can open the report, and the log shows who opened it and when. The content is never sent to the AI or written to the log.
 
-**Cost:** reviewers need one more click to open a report. Whether compliance should have access is a question for counsel, and the prototype uses the stricter option.
+**Cost:** reviewers need one more click to open a report. Compliance staff cannot open one at all in the prototype. The plan's lawyer would have to say whether they may.
 
 ### 10. One Next.js app and one Postgres
 
