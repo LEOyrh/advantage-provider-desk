@@ -39,7 +39,7 @@ export function correctionsNeeded({ last, directory, places, wrong, today }: Kno
     .map((record) => ({
       record,
       change: last.find(({ entry }) => entry.npi === record.npi)!,
-      // Medicare numbers what is wrong with a provider P…, and what is wrong with an address A….
+      // Medicare's codes for a provider start with P, and its codes for an address with A.
       found: (problems.get(record.npi) ?? []).filter(({ code }) => code.startsWith("P")),
       needsLastName: unnamed.has(record.npi),
     }))
