@@ -128,7 +128,7 @@ A hospital has its own license, Medicare agreement and inspections, so the plan 
 
 ### 20. Decisions update claims and the directory automatically
 
-In many plans someone reads the decision and types it into the claims system and the directory. As a result, a removed doctor can stay in the directory and an excluded one can still be paid. Here the app creates [the updates](architecture/feed.md) itself and saves them together with the change that caused them, so one is never saved without the other. It keeps each update until the claims system confirms it, and sends it again if there is no response. The alternative is to send the update at the moment someone presses the button. If the claims system is unavailable right then, either the decision is delayed or the update is lost.
+In many plans, someone reads the decision and types it into the claims system and the directory manually. If they forget or do it late, members still find a doctor in the directory who was removed from the network, and the plan may still pay a doctor who is on the federal exclusion list. Here the app creates [the updates](architecture/feed.md) itself and saves them together with the change that caused them, so one is never saved without the other. It keeps each update until the claims system confirms it, and sends it again if there is no response. The alternative is to send the update at the moment someone presses the button. If the claims system is unavailable right then, either the decision is delayed or the update is lost.
 
 **Cost:** after each change the app calculates the status of everyone in the workspace. With ten providers that takes a twentieth of a second, but with thousands it would have to look only at those the change can affect.
 
