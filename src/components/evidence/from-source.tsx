@@ -28,7 +28,10 @@ export function FromSource({ caseId, line, source, person, mayCheck, name }: Pro
       <p className="text-soft">
         {SOURCE_NAMES[source]}
         {line.check && `, ${line.check.outcome === "down" ? "tried" : "checked"} ${longDate(line.check.checkedOn)}`}
-        {line.check?.checkedBy && (line.check.method === "by_hand" ? ` by ${[line.repeat?.checkedBy, line.check.checkedBy].filter((who) => who != null).map(name).join(" and ")}` : `, requested by ${name(line.check.checkedBy)}`)}
+        {line.check?.checkedBy &&
+          (line.check.method === "by_hand"
+            ? ` by ${[line.repeat?.checkedBy, line.check.checkedBy].filter((who) => who != null).map(name).join(" and ")}`
+            : `, requested by ${name(line.check.checkedBy)}`)}
       </p>
       {line.check?.reference && line.state !== "confirm" && !line.hidden && <p className="mt-1">Method: {line.check.reference}</p>}
       <div className="mt-3">
@@ -49,7 +52,9 @@ export function FromSource({ caseId, line, source, person, mayCheck, name }: Pro
       {mayCheck && canAskAgain(line) && (
         <div className="mt-4">
           <p className="mb-2 max-w-[62ch] text-soft">
-            {line.check!.method === "by_hand" ? "A manual check is used until the source responds. The source's own result then replaces it." : "This can change before the committee meets. If it does, the committee will see both results."}
+            {line.check!.method === "by_hand"
+              ? "A manual check is used until the source responds. The source's own result then replaces it."
+              : "This can change before the committee meets. If it does, the committee will see both results."}
           </p>
           <ActionForm action={askSources} fields={{ caseId, lineId: line.id }} submit="Check the source again" busy="Checking" quiet />
         </div>
@@ -78,7 +83,10 @@ function Said({ line, name }: { line: Line; name: (id: string) => string }) {
 }
 
 function Answer({ answer, shape }: { answer: SourceAnswer; shape: string }) {
-  if (!answer.found) return <p className="font-semibold">{answer.found === undefined ? "The result is empty." : shape === "list" ? "Not on the list." : "No record found."}</p>;
+  if (!answer.found) {
+    const says = answer.found === undefined ? "The result is empty." : shape === "list" ? "Not on the list." : "No record found.";
+    return <p className="font-semibold">{says}</p>;
+  }
   const rows: [string, string | undefined][] = [
     ["Name", answer.name],
     ["Number", answer.number],

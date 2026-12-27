@@ -58,7 +58,9 @@ export function ApplicantView({ file, state, owned, since = { endedOn: null, app
         )}
       </section>
 
-      {since.appliedAgainOn && <p className="mt-6">You applied again on {longDate(since.appliedAgainOn)}. That application has its own page.</p>}
+      {since.appliedAgainOn && (
+        <p className="mt-6">You applied again on {longDate(since.appliedAgainOn)}. That application has its own page.</p>
+      )}
       {again && <ApplyAgain caseId={file.record.id} {...again} />}
       <PapersToSend file={file} wanted={papers} />
 
@@ -81,15 +83,26 @@ function Decided({ file, decision, endedOn }: { file: CaseFile; decision: Decisi
   const wasIn = file.record.reason !== "initial";
   return (
     <>
-      <h2>{decision.outcome === "declined" ? (wasIn ? "The plan has ended your place in the network" : "Your application was declined") : left ? "Your place in the network has ended" : file.record.reason === "recredentialing" ? "Your recredentialing is complete" : "You are in the network"}</h2>
+      <h2>
+        {decision.outcome === "declined"
+          ? (wasIn ? "The plan has ended your place in the network" : "Your application was declined")
+          : left
+            ? "Your place in the network has ended"
+            : file.record.reason === "recredentialing"
+              ? "Your recredentialing is complete"
+              : "You are in the network"}
+      </h2>
       {left ? (
         <p className="mt-2">
-          Approved on {longDate(decision.decidedOn)}, and ended on {longDate(endedOn)}. You should have received a letter with the reason and your right to a hearing.
+          Approved on {longDate(decision.decidedOn)}, and ended on {longDate(endedOn)}. You should have received a letter with the reason
+          and your right to a hearing.
         </p>
       ) : decision.outcome === "approved" ? (
         <p className="mt-2">
           Approved on {longDate(decision.decidedOn)}.{" "}
-          {wasIn ? "You stay in the network." : `Your claims are paid as in-network from ${longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the latest.`}
+          {wasIn
+            ? "You stay in the network."
+            : `Your claims are paid as in-network from ${longDate(addDays(decision.decidedOn, CLOCK.payableWithin))} at the latest.`}
           {file.record.reason !== "monitoring" && ` Your next recredentialing is in ${decision.reviewInMonths} months.`}
         </p>
       ) : (
@@ -117,11 +130,17 @@ function SignReview({ file, review, signBy }: { file: CaseFile; review: NonNulla
         {review.before.length > 0
           ? `Our review took too long. You signed on ${longDate(review.before[0].receivedOn)}, and that signature is now too old to use for a decision. `
           : `Every plan has to review its doctors, hospitals and clinics at least every three years. Yours is due by ${longDate(review.dueOn)}. `}
-        Review your information, answer {subject.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network during the review.
+        Review your information, answer {subject.kind === "organization" ? "two" : "seven"} questions and sign. You stay in the network
+        during the review.
       </p>
       {signBy && <p className="mt-2 font-semibold">Please sign by {longDate(signBy)}.</p>}
       <div className="mt-8 max-w-[66ch]">
-        <ReviewForm {...review} caseId={file.record.id} again={false} before={review.before.length > 0 && <SignedBefore forms={review.before} />} />
+        <ReviewForm
+          {...review}
+          caseId={file.record.id}
+          again={false}
+          before={review.before.length > 0 && <SignedBefore forms={review.before} />}
+        />
       </div>
     </>
   );
@@ -141,7 +160,9 @@ function InProgress({ state, needed, real }: { state: Evaluation; needed: boolea
       </p>
       {real && (
         <p className="mt-3 max-w-[62ch]">
-          <strong>This application stops here,</strong> because the NPI number on it can belong to a real person. This prototype does not accept real documents or create sample results for real people. To see the next steps, apply again with the button that fills in a sample provider.
+          <strong>This application stops here,</strong> because the NPI number on it can belong to a real person. This prototype does not
+          accept real documents or create sample results for real people. To see the next steps, apply again with the button that fills in a
+          sample provider.
         </p>
       )}
     </>
@@ -154,7 +175,8 @@ const placeName = (file: CaseFile, target: string | null) => file.record.subject
 function RequestCard({ file, request, explains, owned }: { file: CaseFile; request: ApplicantRequest; explains: boolean; owned: boolean }) {
   const requirement = REQUIREMENTS.find((r) => r.id === request.requirementId)!;
   const place = placeName(file, request.target);
-  const sample = !owned && CASES.find((c) => c.id === file.record.id)?.held.some((h) => h.requirementId === request.requirementId && h.target === request.target);
+  const held = CASES.find((c) => c.id === file.record.id)?.held;
+  const sample = !owned && held?.some((h) => h.requirementId === request.requirementId && h.target === request.target);
   const fields = { caseId: file.record.id, requirementId: request.requirementId, target: request.target ?? "" };
   return (
     <section className="sheet mt-4 p-6">
@@ -175,7 +197,9 @@ function RequestCard({ file, request, explains, owned }: { file: CaseFile; reque
           </label>
         </ActionForm>
       ) : (
-        <p className="border-t border-line pt-3">{owned ? "This document cannot be sent here." : "The demo does not have a sample for this document."}</p>
+        <p className="border-t border-line pt-3">
+          {owned ? "This document cannot be sent here." : "The demo does not have a sample for this document."}
+        </p>
       )}
     </section>
   );
@@ -185,7 +209,9 @@ function InformationGiven({ file }: { file: CaseFile }) {
   return (
     <section className="mt-10">
       <h2>Information you gave us</h2>
-      <p className="mt-1 max-w-[62ch] text-soft">You can review all of it here. If something is wrong, contact the credentialing office and we will correct it.</p>
+      <p className="mt-1 max-w-[62ch] text-soft">
+        You can review all of it here. If something is wrong, contact the credentialing office and we will correct it.
+      </p>
       <ul className="sheet mt-3 divide-y divide-line">
         {file.documents.map((document) => (
           <li key={document.id} className="px-5 py-3">
@@ -196,7 +222,11 @@ function InformationGiven({ file }: { file: CaseFile }) {
                 <span className="text-soft"> received {longDate(document.receivedOn)}</span>
               </summary>
               <div className="mt-3">
-                <Paper document={document} readings={[]} typed={file.readings.some((r) => r.documentId === document.id && r.reader === file.record.id)} />
+                <Paper
+                  document={document}
+                  readings={[]}
+                  typed={file.readings.some((r) => r.documentId === document.id && r.reader === file.record.id)}
+                />
               </div>
             </details>
           </li>

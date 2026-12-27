@@ -39,7 +39,8 @@ export function OnRosters({ listedBy, subjects }: { listedBy: RosterLine[]; subj
                 {organization.name}
               </Link>
               <span className="block text-soft">
-                {organization.locations.find((place) => place.id === l.locationId)?.name}, {l.endedOn ? `until ${longDate(l.endedOn)}` : `since ${longDate(l.startedOn)}`}
+                {organization.locations.find((place) => place.id === l.locationId)?.name},{" "}
+                {l.endedOn ? `until ${longDate(l.endedOn)}` : `since ${longDate(l.startedOn)}`}
               </span>
             </li>
           );
@@ -57,7 +58,9 @@ export function Owners({ owners }: { owners: Organization["owners"] }) {
         {owners.map((o) => (
           <li key={o.id} className="border-t-2 border-ink pt-2">
             <h3>{o.name}</h3>
-            <p className="text-soft">{o.share > 0 ? `Owns ${o.share}%` : "Reported that they sold their share. Checked every month until the sale is confirmed."}</p>
+            <p className="text-soft">
+              {o.share > 0 ? `Owns ${o.share}%` : "Reported that they sold their share. Checked every month until the sale is confirmed."}
+            </p>
           </li>
         ))}
       </ul>

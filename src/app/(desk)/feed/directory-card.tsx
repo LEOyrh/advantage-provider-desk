@@ -8,7 +8,8 @@ export function DirectoryCard({ providers, locations, fileId }: { providers: num
       <h2>Member directory</h2>
       <p className="mt-2">
         {providers} providers at {locations} locations. A medical group
-        is not counted separately, because its doctors are counted. Medicare allows {DAYS_TO_PUBLISH} days to update the directory after a change, and this app updates it immediately.
+        is not counted separately, because its doctors are counted. Medicare allows {DAYS_TO_PUBLISH} days to update the directory after a
+        change, and this app updates it immediately.
       </p>
       {fileId === null ? (
         <p className="mt-2 text-soft">Your own workspace does not have a public file.</p>

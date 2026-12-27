@@ -62,7 +62,9 @@ export function PageViewer({ ref, sample, page, busy, pointed, mayRead, coordina
           {!over && "Two AI models and a text recognition tool will read it."}
         </p>
       ) : (
-        <p className="max-w-[32ch] text-soft">Only a coordinator can read pages. Switch to {coordinator} at the top of the page to try it.</p>
+        <p className="max-w-[32ch] text-soft">
+          Only a coordinator can read pages. Switch to {coordinator} at the top of the page to try it.
+        </p>
       )}
     </div>
   );

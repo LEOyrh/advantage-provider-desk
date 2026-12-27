@@ -29,8 +29,16 @@ export function Providers({ title, middle, children }: { title: string; middle: 
   );
 }
 
-/** One provider. `files` are the files of everybody, and what goes into the second column is the child. */
-export function ProviderRow({ subject, membership: m, files, children }: { subject: Subject; membership: Membership | undefined; files: CaseFile[]; children: ReactNode }) {
+interface RowProps {
+  subject: Subject;
+  membership: Membership | undefined;
+  /** The files of everybody. */
+  files: CaseFile[];
+  /** What goes into the second column. */
+  children: ReactNode;
+}
+
+export function ProviderRow({ subject, membership: m, files, children }: RowProps) {
   const open = files.find((f) => f.record.subject.id === subject.id && !f.decision);
   const declined = files.some((f) => f.record.subject.id === subject.id && f.decision?.outcome === "declined");
   return (

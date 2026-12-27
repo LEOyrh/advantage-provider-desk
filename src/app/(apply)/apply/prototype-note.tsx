@@ -9,7 +9,8 @@ export function PrototypeNote({ signedIn, replaces }: { signedIn: boolean; repla
   return (
     <div className="mt-8 bg-marker p-4">
       <p>
-        <strong>This is a prototype, not a real plan,</strong> so nothing you submit is used for credentialing. Please do not enter private information. You can also fill in the form with a sample doctor or hospital.{replaces && " That replaces your answers."}
+        <strong>This is a prototype, not a real plan,</strong> so nothing you submit is used for credentialing. Please do not enter private
+        information. You can also fill in the form with a sample doctor or hospital.{replaces && " That replaces your answers."}
       </p>
       {signedIn ? (
         <form action={fillIn} className="mt-3 flex flex-wrap gap-3">
@@ -23,7 +24,10 @@ export function PrototypeNote({ signedIn, replaces }: { signedIn: boolean; repla
       ) : (
         <div className="mt-3">
           <ActionForm action={tryOut} fields={{}} submit="Look around without an account" busy="One moment" quiet />
-          <p className="mt-2">You can fill in the application without an email address or a password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.</p>
+          <p className="mt-2">
+            You can fill in the application without an email address or a password. It closes after a day, or
+            after {RULES.idleMinutes} minutes of inactivity.
+          </p>
         </div>
       )}
     </div>

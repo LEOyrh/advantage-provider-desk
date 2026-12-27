@@ -51,9 +51,18 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
 
       <div className="divide-y divide-line [&>*]:px-5 [&>*]:py-4">
         {line.findings.map((finding) => (
-          <Problem key={finding.fingerprint} finding={finding} name={name} reads={!requirement.restricted || REVIEWERS.includes(person.role)} />
+          <Problem
+            key={finding.fingerprint}
+            finding={finding}
+            name={name}
+            reads={!requirement.restricted || REVIEWERS.includes(person.role)}
+          />
         ))}
-        {!line.needed && <p className="max-w-[62ch] text-soft">The provider reported that they no longer need this. The item is still listed because of what the source showed.</p>}
+        {!line.needed && (
+          <p className="max-w-[62ch] text-soft">
+            The provider reported that they no longer need this. The item is still listed because of what the source showed.
+          </p>
+        )}
         <Questions file={file} line={line} person={person} open={open} name={name} />
         {failed && <Remedy file={file} line={line} people={people} person={person} works={works} name={name} />}
         {(failed || putRight(file, line, name).length > 0) && <Story line={line} events={events} name={name} />}
@@ -61,7 +70,9 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         {line.letters.map((letter) => (
           <div key={letter.id}>
             <h3>{letter.title}</h3>
-            <p className="mb-2 text-soft">Received {longDate(letter.receivedOn)}. This is the applicant&rsquo;s statement and does not count as verification.</p>
+            <p className="mb-2 text-soft">
+              Received {longDate(letter.receivedOn)}. This is the applicant&rsquo;s statement and does not count as verification.
+            </p>
             <Paper document={letter} readings={[]} typed={false} />
           </div>
         ))}
@@ -70,7 +81,9 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
           <FromDocument key={document.id} file={file} line={line} document={document} works={works} name={name} />
         ))}
 
-        {line.source && <FromSource caseId={caseId} line={line} source={line.source} person={person} mayCheck={works && !failed} name={name} />}
+        {line.source && (
+          <FromSource caseId={caseId} line={line} source={line.source} person={person} mayCheck={works && !failed} name={name} />
+        )}
 
         {line.review && (
           <p>
@@ -86,7 +99,9 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
             </Link>
           </p>
         )}
-        {!works && open && line.state !== "done" && person.role !== "coordinator" && <p className="text-soft">Current status: {LINE_STATES[line.state].toLowerCase()}.</p>}
+        {!works && open && line.state !== "done" && person.role !== "coordinator" && (
+          <p className="text-soft">Current status: {LINE_STATES[line.state].toLowerCase()}.</p>
+        )}
       </div>
     </section>
   );

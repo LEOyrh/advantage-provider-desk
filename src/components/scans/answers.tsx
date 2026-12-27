@@ -61,7 +61,14 @@ export function Answers({ sample, page, open, busy, mayRead, point, lessons, lea
       {page && (
         <ul className="mt-5 border-t border-line">
           {values.map((v) => (
-            <li key={v.field} className="border-b border-line py-3" onMouseEnter={() => point(v.field)} onMouseLeave={() => point(null)} onFocus={() => point(v.field)} onBlur={() => point(null)}>
+            <li
+              key={v.field}
+              className="border-b border-line py-3"
+              onMouseEnter={() => point(v.field)}
+              onMouseLeave={() => point(null)}
+              onFocus={() => point(v.field)}
+              onBlur={() => point(null)}
+            >
               <Value value={v} page={page} waits={busy === "second"} />
               {current?.field === v.field ? (
                 <Decide
@@ -88,7 +95,9 @@ export function Answers({ sample, page, open, busy, mayRead, point, lessons, lea
                       {v.person ? "Review again" : "Review this value"}
                     </button>
                   )}
-                  {asksPerson && wrongFirst(v) && !lessons.some((l) => l.field === v.field) && <Teach readId={page.readId} field={v.field} label={v.label} missed={!v.first} run={learn} />}
+                  {asksPerson && wrongFirst(v) && !lessons.some((l) => l.field === v.field) && (
+                    <Teach readId={page.readId} field={v.field} label={v.label} missed={!v.first} run={learn} />
+                  )}
                 </div>
               )}
             </li>
@@ -100,7 +109,8 @@ export function Answers({ sample, page, open, busy, mayRead, point, lessons, lea
         <div ref={current ? undefined : next} tabIndex={-1} className="outline-none">
           {page.filed ? (
             <p className="mt-4 font-semibold text-stamp">
-              This page is in the file of {sample.file?.name}. {sample.file && <Link href={sample.file.link}>Open the item it belongs to</Link>}
+              This page is in the file
+              of {sample.file?.name}. {sample.file && <Link href={sample.file.link}>Open the item it belongs to</Link>}
             </p>
           ) : (
             page.next === "file" &&

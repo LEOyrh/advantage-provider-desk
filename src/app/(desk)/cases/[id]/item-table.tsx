@@ -72,7 +72,12 @@ function LineRow({ line, caseId, people, chosen }: { line: Line; caseId: string;
           </span>
           {line.targetName && <span className="block text-sm text-soft">{line.targetName}</span>}
           {(waiting || line.state === "barred") && (
-            <span data-help={LINE_STATE_HELP[line.state]} className={`w-fit block text-sm font-semibold ${line.state === "barred" || line.state === "settle" ? "text-flag" : "text-wait"}`}>{LINE_STATES[line.state]}</span>
+            <span
+              data-help={LINE_STATE_HELP[line.state]}
+              className={`w-fit block text-sm font-semibold ${line.state === "barred" || line.state === "settle" ? "text-flag" : "text-wait"}`}
+            >
+              {LINE_STATES[line.state]}
+            </span>
           )}
         </Link>
       </th>

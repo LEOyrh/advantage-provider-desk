@@ -51,7 +51,9 @@ export function FromDocument({ file, line, document, works, name }: Props) {
               <td className={`py-1 pr-3 font-semibold ${usable(r) ? "" : "text-flag line-through"}`}>{pretty(r.value)}</td>
               <td className="py-1 text-sm">
                 <q className={usable(r) ? "quoted" : ""}>{r.quote}</q>
-                {r.readBy === "person" && <span className="ml-2 text-pen">{r.reader === caseId ? "Typed" : "Read"} by {name(r.reader)}</span>}
+                {r.readBy === "person" && (
+                  <span className="ml-2 text-pen">{r.reader === caseId ? "Typed" : "Read"} by {name(r.reader)}</span>
+                )}
               </td>
             </tr>
           ))}

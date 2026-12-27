@@ -34,12 +34,19 @@ export function ClaimsCard({ answers, waiting, refused, forAddress, may }: Props
         </p>
       ))}
       <div className="mt-3 space-y-4">
-        {may && waiting.length + refused.length > forAddress.length && <ActionForm action={sendAgain} fields={{}} submit="Send again" busy="Sending" />}
+        {may && waiting.length + refused.length > forAddress.length && (
+          <ActionForm action={sendAgain} fields={{}} submit="Send again" busy="Sending" />
+        )}
         {may && (
           <details>
             <summary>This is a simulated claims system. You can turn it off to see how the app handles an outage.</summary>
             <div className="mt-3">
-              <ActionForm action={switchClaims} fields={{ on: answers ? "no" : "yes" }} submit={answers ? "Turn it off" : "Turn it on again"} quiet />
+              <ActionForm
+                action={switchClaims}
+                fields={{ on: answers ? "no" : "yes" }}
+                submit={answers ? "Turn it off" : "Turn it on again"}
+                quiet
+              />
             </div>
           </details>
         )}

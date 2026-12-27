@@ -15,7 +15,11 @@ export const metadata: Metadata = { title: "Network" };
 
 export default async function NetworkPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const { db, workspaceId, now } = await getStaffSession();
-  const [subjects, memberships, files] = await Promise.all([loadSubjects(db, workspaceId), loadMemberships(db, workspaceId), loadFiles(db, workspaceId)]);
+  const [subjects, memberships, files] = await Promise.all([
+    loadSubjects(db, workspaceId),
+    loadMemberships(db, workspaceId),
+    loadFiles(db, workspaceId),
+  ]);
   const rosters = await loadColleagues(db, workspaceId, dayIn(now), { subjects, memberships, files });
   const member = new Map(memberships.map((m) => [m.providerId, m]));
   const everyone = [...subjects.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -27,7 +31,8 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
   const kind = spots.find((spot) => spot.kind === askedKind)?.kind ?? null;
   const perCounty = countBy(spots.filter((spot) => kind === null || spot.kind === kind), "county");
   const perKind = countBy(spots.filter((spot) => county === null || spot.county === county), "kind");
-  const counted = new Set(spots.filter((spot) => (kind === null || spot.kind === kind) && (county === null || spot.county === county)).map(({ id }) => id)).size;
+  const chosen = spots.filter((spot) => (kind === null || spot.kind === kind) && (county === null || spot.county === county));
+  const counted = new Set(chosen.map(({ id }) => id)).size;
   const all = everyone.filter((subject) => (county === null || countiesOf(subject).includes(county)) && (kind === null || kindOf(subject) === kind));
   const organizations = all.filter((s) => s.kind === "organization");
   const people = all.filter((s) => s.kind === "practitioner");
@@ -35,7 +40,10 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
   return (
     <>
       <h1>Network</h1>
-      <p className="mt-2 max-w-[62ch] text-soft">Providers, organizations and locations are listed separately, because a doctor can work at several clinics with different requirements.</p>
+      <p className="mt-2 max-w-[62ch] text-soft">
+        Providers, organizations and locations are listed separately, because a doctor can work at several clinics with different
+        requirements.
+      </p>
 
       <CountyCounts county={county} kind={kind} counted={counted} perCounty={perCounty} perKind={perKind} notPlaced={notPlaced} />
 

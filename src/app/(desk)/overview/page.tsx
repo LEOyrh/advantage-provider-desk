@@ -45,12 +45,22 @@ export default async function OverviewPage() {
   return (
     <>
       <h1>Overview</h1>
-      <p className="mt-2 max-w-[66ch] text-soft">These are the stages a provider goes through, from the invitation or application to monthly monitoring. Each box is one item in a file.</p>
+      <p className="mt-2 max-w-[66ch] text-soft">
+        These are the stages a provider goes through, from the invitation or application to monthly monitoring. Each box is one item in a
+        file.
+      </p>
 
       <ol data-guide="path" className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_2.3fr_1fr_1fr]">
         <Stage name="Invited" help={STAGE_HELP.invited} count={invited.waiting}>
-          <p>{invited.waiting === 0 ? "There are no open invitations." : "These providers have a link but have not submitted the form yet."}</p>
-          {invited.quiet > 0 && <p className="mt-2 font-semibold text-wait">{invited.quiet === 1 ? "One provider has" : `${invited.quiet} providers have`} had no activity for a week. Call them to follow up.</p>}
+          <p>
+            {invited.waiting === 0 ? "There are no open invitations." : "These providers have a link but have not submitted the form yet."}
+          </p>
+          {invited.quiet > 0 && (
+            <p className="mt-2 font-semibold text-wait">
+              {invited.quiet === 1 ? "One provider has" : `${invited.quiet} providers have`} had no activity for a week. Call them to follow
+              up.
+            </p>
+          )}
         </Stage>
         <Stage name="Being checked" help={STAGE_HELP.checking} count={checking.length}>
           <Files items={checking} empty="No open files." columns />

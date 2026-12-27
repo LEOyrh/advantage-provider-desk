@@ -45,7 +45,8 @@ export default async function FeedPage() {
     <>
       <h1>Directory and claims</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
-        Members use the directory to find a doctor, and the claims system pays the bills. Both are updated automatically when a decision, a roster change or a new finding is saved.
+        Members use the directory to find a doctor, and the claims system pays the bills. Both are updated automatically when a decision, a
+        roster change or a new finding is saved.
       </p>
 
       <div data-guide="systems" className="mt-6 grid max-w-5xl gap-6 md:grid-cols-2">
@@ -57,7 +58,9 @@ export default async function FeedPage() {
         <h2>Needs correction</h2>
         {nothing && <p className="mt-2 text-soft">There is nothing to correct. The directory is complete and matches the claims system.</p>}
         <CorrectionList corrections={corrections} subjects={subjects} listings={listings} may={may} />
-        {wrong === null && <p className="mt-3 text-wait">The claims system is not responding, so the records cannot be compared right now.</p>}
+        {wrong === null && (
+          <p className="mt-3 text-wait">The claims system is not responding, so the records cannot be compared right now.</p>
+        )}
       </section>
 
       <section className="mt-12">
@@ -67,7 +70,9 @@ export default async function FeedPage() {
 
       <section className="mt-12">
         <h2>Updates sent</h2>
-        <p className="mt-1 max-w-[66ch] text-soft">The newest updates are first. Each one is kept as it was sent, together with its receipt.</p>
+        <p className="mt-1 max-w-[66ch] text-soft">
+          The newest updates are first. Each one is kept as it was sent, together with its receipt.
+        </p>
         <UpdatesSent changes={history} />
         {history.length === SHOWN && <p className="mt-3 text-soft">These are the newest {SHOWN}.</p>}
       </section>

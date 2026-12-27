@@ -52,7 +52,11 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   const next = nextItem(state.lines, person, chosen);
   const proposed = waitingDecline(file, state);
   const refusal = cannotDecide(state, person, peopleWhoWorkedOn(file), proposed);
-  const [events, told, changes] = await Promise.all([loadAudit(db, workspaceId, id), loadToldAbout(db, workspaceId, id), file.decision ? loadChanges(db, workspaceId, 100, id) : []]);
+  const [events, told, changes] = await Promise.all([
+    loadAudit(db, workspaceId, id),
+    loadToldAbout(db, workspaceId, id),
+    file.decision ? loadChanges(db, workspaceId, 100, id) : [],
+  ]);
 
   return (
     <>
@@ -105,9 +109,13 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
         </Follow>
       </div>
 
-      {!file.decision && state.leftover.length > 0 && <LeftoverQuestions file={file} leftover={state.leftover} person={person} name={nameIn(people)} />}
+      {!file.decision && state.leftover.length > 0 && (
+        <LeftoverQuestions file={file} leftover={state.leftover} person={person} name={nameIn(people)} />
+      )}
 
-      {!file.decision && <DecisionSection file={file} state={state} people={people} person={person} proposed={proposed} refusal={refusal} />}
+      {!file.decision && (
+        <DecisionSection file={file} state={state} people={people} person={person} proposed={proposed} refusal={refusal} />
+      )}
 
       <section className="mt-12">
         <h2>File history</h2>

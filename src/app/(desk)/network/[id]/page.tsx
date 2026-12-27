@@ -38,7 +38,10 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   ]);
   const today = dayIn(now);
   const told = last.filter(({ entry }) => entry.npi === subject.npi);
-  const people = subject.kind === "organization" ? ((await loadColleagues(db, workspaceId, today, { subjects, memberships, files: allFiles })).get(id) ?? []) : [];
+  const people =
+    subject.kind === "organization"
+      ? ((await loadColleagues(db, workspaceId, today, { subjects, memberships, files: allFiles })).get(id) ?? [])
+      : [];
   const listedBy = subject.kind === "practitioner" ? lines.filter((l) => l.npi === subject.npi && l.endedWhy !== "changed") : [];
   const membership = memberships.find((m) => m.providerId === id);
   const files = allFiles.filter((f) => f.record.subject.id === id);
@@ -64,7 +67,15 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
         />
       )}
 
-      {told.length > 0 && <DirectoryStatus subject={subject} told={told} listing={listings.get(id)} places={places} mayEdit={mayMendFeed(session.person.role)} />}
+      {told.length > 0 && (
+        <DirectoryStatus
+          subject={subject}
+          told={told}
+          listing={listings.get(id)}
+          places={places}
+          mayEdit={mayMendFeed(session.person.role)}
+        />
+      )}
 
       <div className="mt-10 grid max-w-5xl gap-10 md:grid-cols-2">
         <Locations subject={subject} />

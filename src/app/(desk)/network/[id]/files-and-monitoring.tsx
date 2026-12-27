@@ -15,7 +15,9 @@ export function Files({ files, group, today }: { files: CaseFile[]; group: boole
       <h2>Files</h2>
       {files.length === 0 && (
         <p className="mt-2 text-soft">
-          {group ? "None. A medical group has a contract, and each of its providers has a file." : "Approved before this system was in use. The earlier file is on paper."}
+          {group
+            ? "None. A medical group has a contract, and each of its providers has a file."
+            : "Approved before this system was in use. The earlier file is on paper."}
         </p>
       )}
       <ul className="mt-3 space-y-3">
@@ -40,7 +42,9 @@ export function MonthlyResults({ results }: { results: (MonitoringResult & { ran
         {results.map((w) => (
           <li key={w.ranOn}>
             <strong>{longDate(w.ranOn)}</strong>
-            <span className={`block ${w.hits.length ? "text-flag" : "text-soft"}`}>{w.hits.length ? w.hits.join(" ") : `${w.asked} checks, no new findings.`}</span>
+            <span className={`block ${w.hits.length ? "text-flag" : "text-soft"}`}>
+              {w.hits.length ? w.hits.join(" ") : `${w.asked} checks, no new findings.`}
+            </span>
           </li>
         ))}
       </ul>

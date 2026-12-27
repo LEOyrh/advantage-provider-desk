@@ -11,7 +11,12 @@ export function ReviewItem({ file, line, people, person }: { file: CaseFile; lin
     <div>
       <h3>Do these match?</h3>
       <p className="mt-1 mb-3 max-w-[62ch]">{question(line)}</p>
-      <ActionForm action={review} fields={{ caseId: file.record.id, lineId: line.id, fingerprint: line.fingerprint }} submit="Mark as reviewed" busy="Signing" />
+      <ActionForm
+        action={review}
+        fields={{ caseId: file.record.id, lineId: line.id, fingerprint: line.fingerprint }}
+        submit="Mark as reviewed"
+        busy="Signing"
+      />
       <details className="mt-4">
         <summary className="text-pen">Not sure? Ask a colleague</summary>
         <div className="mt-3">

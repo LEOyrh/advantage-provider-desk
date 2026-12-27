@@ -25,7 +25,8 @@ export function CorrectionList({ corrections: { addresses, records, claims }, su
       {addresses.map(({ place, affected }) => (
         <Task key={place.id} title={`${place.name} in ${place.city} has no street address`} due={affected.map((one) => one.madeOn).sort()[0]}>
           <p>
-            The claims system cannot pay for care at this location, and members cannot find it in the directory. This affects {affected.map(({ entry }) => entry.name).join(", ")}.
+            The claims system cannot pay for care at this location, and members cannot find it in the directory. This
+            affects {affected.map(({ entry }) => entry.name).join(", ")}.
           </p>
           {may && <PlaceForm place={place} />}
         </Task>
@@ -35,9 +36,16 @@ export function CorrectionList({ corrections: { addresses, records, claims }, su
         return (
           <Task key={npi} title={subject.name} href={`/network/${subject.id}`} due={change.madeOn}>
             {found.length > 0 && (
-              <p>{found.map(({ says, code, weight }) => `${says.replace(/\.$/, "")} (Medicare code ${code}${weight === "hidden" ? ", which rejects the provider" : ""}).`).join(" ")}</p>
+              <p>
+                {found.map(({ says, code, weight }) => `${says.replace(/\.$/, "")} (Medicare code ${code}${weight === "hidden" ? ", which rejects the provider" : ""}).`).join(" ")}
+              </p>
             )}
-            {needsLastName && <p>Medicare requires the last name in its own field, and it has not been confirmed for this provider. The file currently has &ldquo;{name!.last}&rdquo;.</p>}
+            {needsLastName && (
+              <p>
+                Medicare requires the last name in its own field, and it has not been confirmed for this provider. The file currently has
+                &ldquo;{name!.last}&rdquo;.
+              </p>
+            )}
             {may && <ListingForm subject={subject} listing={listings.get(subject.id)} />}
           </Task>
         );

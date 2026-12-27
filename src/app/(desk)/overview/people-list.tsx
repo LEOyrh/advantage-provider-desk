@@ -20,7 +20,11 @@ export function PeopleList({ people, person, items, monthly, owned }: Props) {
   return (
     <section data-guide="people">
       <h2>People and roles</h2>
-      {!owned && <p className="text-soft">In this demo you can switch to any of these people. In a real system, each person would sign in with their own account.</p>}
+      {!owned && (
+        <p className="text-soft">
+          In this demo you can switch to any of these people. In a real system, each person would sign in with their own account.
+        </p>
+      )}
       <ul className="sheet mt-3 divide-y divide-line">
         {people.map((one) => {
           const waits = waitsForPerson(one, items, monthly);

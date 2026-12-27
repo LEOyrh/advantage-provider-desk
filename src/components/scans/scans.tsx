@@ -88,7 +88,16 @@ export function Scans({ samples, pages, lessons, mayRead, coordinator, me, other
           ) : (
             <>
               <p className="mt-1 text-soft">{sample.hard}.</p>
-              <Image {...dragPage(sample.id, mayRead && !working)} src={`/scans/${sample.id}.jpg`} alt={`The page: ${sample.title}`} width={sample.width} height={sample.height} unoptimized loading="eager" className={`mt-4 max-h-[30rem] w-auto border border-line ${mayRead ? "cursor-grab" : ""}`} />
+              <Image
+                {...dragPage(sample.id, mayRead && !working)}
+                src={`/scans/${sample.id}.jpg`}
+                alt={`The page: ${sample.title}`}
+                width={sample.width}
+                height={sample.height}
+                unoptimized
+                loading="eager"
+                className={`mt-4 max-h-[30rem] w-auto border border-line ${mayRead ? "cursor-grab" : ""}`}
+              />
               <Source of={sample} />
               {mayRead && (
                 <button type="button" className="btn mt-4" disabled={working} onClick={() => reading.read(sample.id)}>

@@ -11,9 +11,19 @@ export function Staffing({ people, open }: { people: Colleague[]; open: boolean 
   const held = count("held") - excluded;
   return (
     <>
-      {open ? `${people.filter((p) => p.may).length} of ${people.length} can see members` : `${people.length} people. No one can see members there yet`}
-      {excluded > 0 && <span className="block text-flag">{excluded === 1 ? "One person is" : `${excluded} people are`} excluded from federal health programs</span>}
-      {held > 0 && <span className="block text-flag">{held === 1 ? "One person has" : `${held} people have`} the same name as someone on the exclusion list</span>}
+      {open
+        ? `${people.filter((p) => p.may).length} of ${people.length} can see members`
+        : `${people.length} people. No one can see members there yet`}
+      {excluded > 0 && (
+        <span className="block text-flag">
+          {excluded === 1 ? "One person is" : `${excluded} people are`} excluded from federal health programs
+        </span>
+      )}
+      {held > 0 && (
+        <span className="block text-flag">
+          {held === 1 ? "One person has" : `${held} people have`} the same name as someone on the exclusion list
+        </span>
+      )}
       {never > 0 && <span className="block text-wait">{never === 1 ? "One person has" : `${never} people have`} not applied</span>}
       {out > 0 && <span className="block text-flag">{out === 1 ? "One person is" : `${out} people are`} out of the network</span>}
     </>

@@ -20,14 +20,24 @@ export const metadata: Metadata = { title: "Apply" };
 
 /** Who can apply here. */
 const WHO: Record<Applicant, { title: string; who: string; other: string }> = {
-  person: { title: "I am a doctor or a nurse practitioner", who: `For yourself, in ${PERSON_STEPS.length} short parts`, other: "Apply for yourself instead" },
-  organization: { title: "I am applying for an organization", who: `For a hospital, a clinic or an agency, in ${ORGANIZATION_STEPS.length} short parts`, other: "Apply for an organization instead" },
+  person: {
+    title: "I am a doctor or a nurse practitioner",
+    who: `For yourself, in ${PERSON_STEPS.length} short parts`,
+    other: "Apply for yourself instead",
+  },
+  organization: {
+    title: "I am applying for an organization",
+    who: `For a hospital, a clinic or an agency, in ${ORGANIZATION_STEPS.length} short parts`,
+    other: "Apply for an organization instead",
+  },
 };
 
 export default async function Apply() {
   const account = await currentAccount();
   const db = account && (await getDb());
-  const [draft, sent, news] = db ? await Promise.all([loadDraft(db, account.id), loadSigned(db, account.id), loadNews(db, account.id)]) : [null, [], []];
+  const [draft, sent, news] = db
+    ? await Promise.all([loadDraft(db, account.id), loadSigned(db, account.id), loadNews(db, account.id)])
+    : [null, [], []];
   const today = dayIn(new Date());
   const applicant = draft?.answers.applicant ?? "person";
   const other = applicant === "person" ? "organization" : "person";
@@ -50,25 +60,39 @@ export default async function Apply() {
         {invited && account && (
           <section className="sheet p-6 sm:p-8">
             <h1>{invited.letter.from} invited you</h1>
-            <p className="mt-3 mb-6 max-w-[56ch] text-lg">Your name, NPI number and specialty are already filled in. The rest should take about ten minutes, and each answer is saved.</p>
+            <p className="mt-3 mb-6 max-w-[56ch] text-lg">
+              Your name, NPI number and specialty are already filled in. The rest should take about ten minutes, and each answer is saved.
+            </p>
             <ActionForm action={acceptInvitation} fields={{ code: invited.code }} submit="Start my application" busy="One moment" />
           </section>
         )}
         <section className="sheet p-6 sm:p-8">
-          <h1 className={invited && account ? "text-2xl" : undefined}>{done > 0 ? "Welcome back" : invited && account ? "Or start without the invitation" : sent.length > 0 ? "Submit another application" : "Join the plan’s network"}</h1>
+          <h1 className={invited && account ? "text-2xl" : undefined}>
+            {done > 0
+              ? "Welcome back"
+              : invited && account
+                ? "Or start without the invitation"
+                : sent.length > 0
+                  ? "Submit another application"
+                  : "Join the plan’s network"}
+          </h1>
           {done > 0 ? (
             <p className="mt-3 text-lg">
-              {done} of {steps.length} parts {about && `for ${about} `}are done. {next ? "You can continue where you stopped." : "The only steps left are to review it and sign."}
+              {done} of {steps.length} parts {about && `for ${about} `}are
+              done. {next ? "You can continue where you stopped." : "The only steps left are to review it and sign."}
             </p>
           ) : (
             <p className="mt-3 max-w-[56ch] text-lg">
-              The application should take about ten minutes. With an account, each answer is saved, so you can stop at any point and return later.
+              The application should take about ten minutes. With an account, each answer is saved, so you can stop at any point and return
+              later.
             </p>
           )}
           {!account && (
             <ol className="mt-4 list-decimal space-y-1 pl-6">
               <li>Create an account so that only you can sign your application.</li>
-              <li>Complete the short parts. A practitioner has {PERSON_STEPS.length} and an organization has {ORGANIZATION_STEPS.length}.</li>
+              <li>
+                Complete the short parts. A practitioner has {PERSON_STEPS.length} and an organization has {ORGANIZATION_STEPS.length}.
+              </li>
               <li>Review and sign. The plan’s staff then review your application.</li>
             </ol>
           )}
@@ -86,7 +110,10 @@ export default async function Apply() {
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
               {account ? (
                 <>
-                  <Link href={next ? `/apply/${next}` : "/apply/check"} className={invited ? "btn btn-quiet px-6 py-3 text-lg text-ink no-underline" : "btn px-6 py-3 text-lg text-white no-underline"}>
+                  <Link
+                    href={next ? `/apply/${next}` : "/apply/check"}
+                    className={invited ? "btn btn-quiet px-6 py-3 text-lg text-ink no-underline" : "btn px-6 py-3 text-lg text-white no-underline"}
+                  >
                     Continue
                   </Link>
                   <form action={startAs}>

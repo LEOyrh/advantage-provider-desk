@@ -28,11 +28,21 @@ export function PagePicker({ samples, pages, chosen, working, mayRead, choose }:
           >
             <input type="radio" name="page" className="sr-only" checked={s.id === chosen} onChange={() => choose(s.id)} />
             <span className="grid h-32 place-items-center overflow-hidden bg-ground">
-              <Image src={`/scans/${s.id}-small.jpg`} alt="" width={s.width} height={s.height} unoptimized draggable={false} className="max-h-32 w-auto" />
+              <Image
+                src={`/scans/${s.id}-small.jpg`}
+                alt=""
+                width={s.width}
+                height={s.height}
+                unoptimized
+                draggable={false}
+                className="max-h-32 w-auto"
+              />
             </span>
             <span className="mt-2 font-semibold leading-snug">{s.title}</span>
             <span className="text-sm text-soft">{s.hard}</span>
-            {pages[s.id] && <span className="mt-auto pt-1 text-sm font-semibold text-pencil">{pages[s.id].filed ? "In the file" : "Read"}</span>}
+            {pages[s.id] && (
+              <span className="mt-auto pt-1 text-sm font-semibold text-pencil">{pages[s.id].filed ? "In the file" : "Read"}</span>
+            )}
           </label>
         ))}
       </div>

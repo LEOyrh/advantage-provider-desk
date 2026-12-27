@@ -37,7 +37,11 @@ export function Truth({ sample, values, two }: { sample: Sample; values: ValueSt
               <dd className="inline">
                 <strong>{value === null ? "not on the page" : longDate(value)}</strong>.{" "}
                 <span className={right[0] && (!asked || right[1]) ? "text-soft" : "font-semibold text-flag"}>
-                  {asked ? (right[0] && right[1] ? "Both AI models were correct." : !right[0] && !right[1] ? "Both AI models were wrong." : `Only the ${right[0] ? "first" : "second"} AI was correct.`) : right[0] ? "The AI was correct." : "The AI was wrong."}
+                  {asked
+                    ? (right[0] && right[1] ? "Both AI models were correct." : !right[0] && !right[1] ? "Both AI models were wrong." : `Only the ${right[0] ? "first" : "second"} AI was correct.`)
+                    : right[0]
+                      ? "The AI was correct."
+                      : "The AI was wrong."}
                 </span>
               </dd>
             </div>
