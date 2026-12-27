@@ -6,31 +6,35 @@ import { isWrong } from "./checks";
 import { hasLeft, namedAtWork, staffOf, subjectOf } from "./confirmed";
 import { everyOwner, onForm, ownersOf } from "./signed-form";
 
-/** Which lines a file has: one for each requirement that applies, and for each location, owner or person it is about. */
+/**
+ * Which items a file has: one for each requirement that applies, and for each location, owner or staff member it
+ * covers.
+ */
 
 export interface Target {
   requirement: Requirement;
   target: string | null;
   targetName: string | null;
   location: Location | null;
-  /** They do not work there any more. */
+  /** The person has left the organization. */
   gone?: boolean;
   needed?: boolean;
 }
 
-/** Which requirements apply, once for the subject or once for each location, owner or person on the roster. */
 export function targetsFor(file: CaseFile, today: string): Target[] {
   const { subject, reason } = file.record;
-  // Only a clear "no" on the form takes a requirement away. An answer nobody could read does not.
+  // Only a clear "no" on the form removes a requirement. An unreadable answer doesn't.
   const saysNo = (field: string) => onForm(file, field).some((r) => r.value.toLowerCase() === "no");
   const doesWithout = ({ id }: Requirement) => (id === "board_certification" ? saysNo("board_certified") : ["dea", "state_drug_registration"].includes(id) && saysNo("prescribes_controlled"));
 
   const applies = (requirement: Requirement) => {
     if (!isFor(requirement, subject)) return false;
     if (requirement.only && requirement.only !== reason) return false;
-    // A file about something else can still not be approved over a name that nobody has compared.
+    // A monitoring file about something else still can't be approved while a name on the exclusion list hasn't been
+    // compared.
     if (reason === "monitoring") return file.checks.some((check) => check.requirementId === requirement.id) || (requirement.id === "exclusion" && namedAtWork(subjectOf(file), file).length > 0);
-    // Whoever lost a registration can say that they do without it now. What the source said about it stays.
+    // A provider who lost a registration can say they no longer need it. A problem that the source reported stays on
+    // the file.
     return !doesWithout(requirement) || file.checks.some((check) => check.requirementId === requirement.id && isWrong(check));
   };
   const inScope = (requirement: Requirement, target: string) =>
@@ -48,7 +52,7 @@ export function targetsFor(file: CaseFile, today: string): Target[] {
         .map((owner) => ({ requirement, target: owner.id, targetName: owner.name, location: null }));
     }
     if (requirement.per === "staff" && subject.kind === "organization") {
-      // What was asked stays on the file after someone has left.
+      // A person who was checked stays on the file after leaving.
       const asked = (id: string) => file.checks.some((c) => !c.copyOf && c.requirementId === requirement.id && c.target === id);
       return staffOf(file)
         .filter((s) => asked(s.id) || (reason !== "monitoring" && !s.own && s.leftOn === null))
@@ -61,7 +65,7 @@ export function targetsFor(file: CaseFile, today: string): Target[] {
   });
 }
 
-/** The person or the place that an item is about, also when a newer form or a newer list has taken it off the file. */
+/** The name of the person or location an item is about, even if a newer form or roster has removed it from the file. */
 export function targetNameOf(file: CaseFile, lineId: string): string | null {
   const target = lineId.slice(lineId.indexOf(":") + 1);
   return [...everyOwner(file), ...staffOf(file), ...file.record.subject.locations].find(({ id }) => id === target)?.name ?? null;

@@ -6,34 +6,35 @@ import type { CaseDocument, CaseFile, Owner, Reading } from "../types";
 import { last } from "./last";
 import { latestReadings } from "./readings";
 
-/** What the applicant says on the signed form, and who owns the facility according to it. */
+/** What the applicant says on the signed form, including who owns the organization. */
 
 const formFor = (file: CaseFile) => REQUIREMENTS.find((r) => r.track === file.record.subject.kind && r.shape === "statement")!;
-/** Every form that was signed on this file, oldest first. When the plan is slow, a review is signed more than once. */
+/** Every signed form on this file, oldest first. A provider may have to sign again if the plan takes too long. */
 export const formsOn = (file: CaseFile): CaseDocument[] => file.documents.filter((doc) => formFor(file).documents.includes(doc.kind)).sort((a, b) => a.receivedOn.localeCompare(b.receivedOn));
 const newestForm = (file: CaseFile) => formsOn(file).slice(-1);
 
-/** What the signed form says for one field. Nothing counts unless the words are on the page and can be used. */
+/** The usable readings of one field on the signed form. */
 export const onForm = (file: CaseFile, field: string, forms = newestForm(file)): Reading[] =>
   forms.flatMap((doc) => latestReadings(file, doc, formFor(file))).filter((r) => r.field === field && usable(r));
 
-/** Values that most forms do not have. So nobody is asked to read them. */
+/** Values that most forms don't have, so nobody is asked to read them when they are missing. */
 export const alsoSaid = (file: CaseFile, documents: CaseDocument[], field: string) => file.readings.filter((r) => r.field === field && usable(r) && documents.some((doc) => doc.id === r.documentId));
 
 const FACILITY_FORM = REQUIREMENTS.find((r) => r.track === "organization" && r.shape === "statement")!;
-/** Whoever the form says does not own a part any more. */
+/** Owners who, according to the form, have sold their share. */
 export const formerOwners = (file: CaseFile) => alsoSaid(file, newestForm(file), "owner_gone").map((r) => r.value);
 export const listedOwners = (file: CaseFile) => onForm(file, "owner").flatMap((r) => readOwner(r.value) ?? []);
 
 /**
- * Each sale is a question of its own, so the database can tell whose it was and which form has it. Somebody can sell, buy
- * back and sell again before a review is over, and the proof of the first sale says nothing about the second. See saw_sale in 016.
+ * The ID of a sale, which contains the owner and the form. An owner can sell, buy back and sell again during one
+ * review, and proof of the first sale doesn't cover the second. The database checks the same ID, see saw_sale in
+ * migration 016.
  */
 export const saleOf = (file: CaseFile, ownerId: string) => `${FACILITY_FORM.id}/${ownerId}/owner_gone/${newestForm(file)[0]?.id}`;
-/** Somebody has seen proof that this owner has sold their part, since the newest form was signed. */
+/** True if a person has reviewed proof of this owner's sale since the newest form was signed. */
 export const sawSale = (file: CaseFile, ownerId: string) => last(file.resolutions.filter((r) => r.findingId === saleOf(file, ownerId)))?.outcome === "explained";
 
-/** The owners in the profile, and anyone else the signed form names, also whoever it says has sold. */
+/** The owners in the profile and everyone the signed form names, including owners it says have sold. */
 export function everyOwner(file: CaseFile): Owner[] {
   const { subject } = file.record;
   if (subject.kind !== "organization") return [];
@@ -42,31 +43,38 @@ export function everyOwner(file: CaseFile): Owner[] {
   return [...subject.owners, ...new Map(added.map((o) => [o.id, o])).values()];
 }
 
-/** All of them are checked. Somebody who has sold their part is too, until a person has seen proof of it. */
+/** The owners to check. An owner who has sold is still checked until a person has reviewed proof of the sale. */
 export function ownersOf(file: CaseFile): Owner[] {
   const former = formerOwners(file);
   return everyOwner(file).filter(({ id, name }) => !(former.some((one) => same(one, name)) && sawSale(file, id)));
 }
 
-/** With the share that the signed form gives them. It is 0 for somebody who says that they have sold theirs. */
+/** The owners with their share on the signed form. It is 0 for an owner who has sold. */
 function sharesOn(file: CaseFile, owners: Owner[]): Owner[] {
   const former = formerOwners(file);
   const listed = listedOwners(file);
   return owners.map((o) => ({ ...o, share: former.some((name) => same(name, o.name)) ? 0 : (listed.find((one) => same(one.name, o.name))?.share ?? o.share) }));
 }
-/** An approval takes these over into the profile. Whoever has sold without proof stays there with nothing, so the monthly check goes on. */
+/**
+ * An approval copies these owners into the profile. An owner without proof of sale stays with a share of 0, so monthly
+ * monitoring keeps checking them.
+ */
 export const ownership = (file: CaseFile) => sharesOn(file, ownersOf(file));
-/** The next form starts from these. Somebody saw proof of a sale on this file only, so the next one has to ask about it again. */
+/**
+ * The next form starts with these owners. Proof of a sale only counts on this file, so the next form asks about the
+ * sale again.
+ */
 export const ownersSaid = (file: CaseFile) => sharesOn(file, everyOwner(file));
 
 /**
- * What the applicant has answered with yes, of the questions that a committee reads, on any form of this file. A no on the
- * second one does not take back what is on the first. Whoever approved the file has read all of them, and the last one is
- * what they said yes to.
+ * The committee questions that were answered yes on any form of this file. A no on a later form doesn't remove an
+ * earlier yes. After an approval only the newest form counts, because the committee has seen the others.
  */
 export function saidYes(file: CaseFile): string[] {
   const forms = file.decision?.outcome === "approved" ? newestForm(file) : formsOn(file);
   return Object.keys({ ...DECLARED, ...DECLARED_BY_ORGANIZATION }).filter((field) => onForm(file, field, forms).some((r) => r.value.toLowerCase() === "yes"));
 }
-/** Everything they wrote about what has changed. A new form has what was on the one before it. */
+/**
+ * The changes the applicant described. Each new form repeats the ones from the form before it, so the newest is enough.
+ */
 export const saidChanged = (file: CaseFile): string[] => alsoSaid(file, newestForm(file), "changes").map((r) => r.value);

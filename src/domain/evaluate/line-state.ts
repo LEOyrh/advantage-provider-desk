@@ -5,34 +5,33 @@ import type { ApplicantRequest, SourceCheck } from "../types";
 import type { Line, LineState } from "./line";
 import { onlyTheirs, wasAskedFor } from "./requests";
 
-/** What has to happen next on a line, and how long its proof is good for. */
+/** Works out the status of an item, which says what has to happen next, and how long its check is valid. */
 
 export function stateOf(line: Omit<Line, "state" | "goodUntil">, request: ApplicantRequest | null): LineState {
   const own = stateWithoutColleague(line, request);
-  // Whoever asked a colleague wants to hear the answer before signing. Work that is still missing can go on.
+  // Nobody can sign the item until the colleague has answered. Requesting documents and checking sources can continue.
   return line.escalation && ["settle", "review", "done"].includes(own) ? "with_colleague" : own;
 }
 
 function stateWithoutColleague(line: Omit<Line, "state" | "goodUntil">, request: ApplicantRequest | null): LineState {
   const open = line.findings.filter((f) => !f.resolution);
-  // An excluded person rules out the place they work at for as long as they work there.
+  // An excluded person rules out approval of an organization for as long as they work there.
   if (!line.gone && line.confirmed) return "barred";
-  // A license that is not in effect rules out approval once a person has looked at it, whoever is deciding. If the
-  // record may belong to someone else, that has to be answered first.
+  // A license that isn't in effect rules out approval once a person has reviewed it. If the record may belong to
+  // someone else, that has to be resolved first.
   if (line.findings.some((f) => f.kind === "not_in_effect" && f.resolution) && !open.some((f) => f.kind === "mismatch")) return "barred";
-  // Something a source says about somebody in the network does not wait for their papers.
+  // A problem reported about a provider who is in the network can be resolved before the documents arrive.
   if (line.check && open.some((f) => f.kind === "unreadable" || f.kind === "missing") && open.some((f) => f.settledBy.length > 0)) return "settle";
   const unreadable = open.filter((f) => f.kind === "unreadable");
   if (unreadable.length > 0) return wasAskedFor(request, unreadable) ? "with_applicant" : "read";
-  // Whoever was asked about something else on this line has not been asked for it.
+  // An earlier request about a different problem on this item doesn't count.
   const theirs = onlyTheirs(line);
   if (theirs.length > 0) return wasAskedFor(request, theirs) ? "with_applicant" : "ask_applicant";
   if (line.source && !line.check) return "check";
   if (open.some((f) => f.kind === "second_look" || f.kind === "hands_differ")) return "confirm";
   if (open.some((f) => ["source_down", "out_of_date", "not_found", "unclear", "expired"].includes(f.kind))) return "check";
   if (open.length > 0) return "settle";
-  // By now every problem is settled. Settling one means the person had the evidence in front of them, so it counts as
-  // reviewing the line.
+  // Every problem is resolved now. The person who resolved one saw the evidence, so that counts as the review.
   return line.review || line.findings.length > 0 ? "done" : "review";
 }
 
