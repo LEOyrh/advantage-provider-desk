@@ -8,9 +8,9 @@ Each choice had a real alternative, and the entries below give the reason for th
 
 ### 1. Status is calculated from the evidence
 
-The database has no "verified" column. Each time a page loads, `evaluate` reads the evidence and calculates the current status. A check that is 121 days old no longer counts, and this does not depend on a nightly job.
+The database does not store that an item is verified. Each time a page loads, the app looks at the evidence and calculates the status as of that day (`evaluate`). For example, a license check counts for 120 days, so on day 121 the app stops counting it. No nightly job is needed for that.
 
-**Cost:** every page load repeats the calculation, and a queue of thousands of files would need a cache. A small plan has hundreds of files.
+**Cost:** the app repeats the calculation on every page load. A small plan has hundreds of files. With thousands, the app would have to keep the results for a while instead (a cache).
 
 ### 2. AI only reads documents
 
@@ -20,7 +20,7 @@ The model copies values from a document and must quote the words they came from.
 
 ### 3. Code and people check the AI readings
 
-A reading counts only if its quote is in the document and the quote shows the value. The value must also be in a format the rules can use. For example, "June 30, 2027" compared as text would never expire. Both checks are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
+The AI has to quote the words it took a value from. The app accepts the value only if those words are in the document and contain the value. The value must also be in a format the rules can use. For example, a date has to be written as 2027-06-30, because the app could not tell from the text "June 30, 2027" when that day has passed. Both checks are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
 
 A scan has no text of its own, so a plain text recognition program supplies the text for this check. Values it cannot find go to a second AI from another company, and then to a person, even if the two AIs agree. In our test on a blurred license, [both read the same wrong number](architecture/reading.md#test-results-for-the-two-ai-models), so a match between them does not count as verification.
 
@@ -32,9 +32,9 @@ Items are reviewed one at a time, with the evidence open. If one button signed f
 
 **Cost:** a clean file takes about fourteen clicks. If that turns out to be too slow, we would group items that share a source and still require someone to look at the evidence.
 
-### 5. The rules are data with citations
+### 5. All rules are in one list, with their sources
 
-Every requirement is one entry in [policy.ts](../src/domain/policy.ts). The entry states what is needed, who confirms it, how old it may be, and which rule requires it. The Rules page prints the same list.
+Every requirement is one entry in one file, [policy.ts](../src/domain/policy.ts). The entry states what is needed, who confirms it, how old it may be, and which rule requires it. The Rules page shows the same list.
 
 **Cost:** changing a rule still takes a code change and a review. We chose this for now, because an editing screen would need its own approvals and history.
 
@@ -46,19 +46,19 @@ The app checks every rule first and explains the result in plain language. The d
 
 ### 7. Issues can only be resolved in ways the policy allows
 
-A name match can only be resolved as "same person" or "not the same person". A coordinator cannot resolve a license that is not in effect with an explanation. A new check can clear it, or the coordinator can pass it to the committee, which can then only decline. The list is in `SETTLED_BY`.
+A name match can only be resolved as "same person" or "not the same person". If a license is not in effect, the coordinator cannot resolve the issue by writing an explanation. Either a new check shows that the license is in effect again, or the coordinator passes the issue to the committee, which can then only decline. The options for each kind of issue are listed in `SETTLED_BY`.
 
-**Cost:** a case will come up that the list does not cover. Judgment calls can be left for the committee. Anything beyond that needs a policy change.
+**Cost:** at some point there will be a case that the list does not cover. If it is a judgment call, the coordinator can leave it to the committee. Anything else needs a change to the rules.
 
 ### 8. A source that does not respond has its own status
 
-If the medical board does not respond, the check counts as neither a pass nor a fail. The file stays open, and the coordinator can try again or phone the board and record who they spoke to. That manual check carries the coordinator's name, and they can no longer decide the file.
+If the medical board does not respond, the check counts as neither a pass nor a fail. The file stays open, and the coordinator can try again or phone the board and record who they spoke to. The result of that call is saved with the coordinator's name. It counts once a second person has done the same check and recorded the same result ([choice 15](#15-a-manual-check-takes-two-people)). Neither of them approves or declines the provider, because that is up to the medical director or the committee.
 
 ### 9. Data Bank results are kept separate
 
-Federal law limits these reports to the review they were requested for. The page shows only that a report exists, or that the name on it differs. Opening a report is logged. Applicants and compliance staff cannot open it, and it is never sent to the model or written to the log.
+Under federal law, the plan can use these reports only for the review they were requested for. The page shows only that a report exists, or that the name on it differs. Opening a report is logged. Applicants and compliance staff cannot open it, and it is never sent to the model or written to the log.
 
-**Cost:** reviewers need one more click. Whether compliance should have access is a question for counsel, and the prototype uses the stricter option.
+**Cost:** reviewers need one more click to open a report. Whether compliance should have access is a question for counsel, and the prototype uses the stricter option.
 
 ### 10. One Next.js app and one Postgres
 
@@ -70,7 +70,7 @@ There is no message broker, workflow engine or set of microservices. Emails wait
 
 A [library](https://better-auth.com) inside the app hashes passwords and creates sessions. The users are stored in the same Postgres as everything else, so no other company holds the list and there is no second service to pay for.
 
-**Cost:** we have to write and maintain the limits on guesses, the idle sign-out and the log. A hosted service includes them. A plan with its own sign-in would use that for staff.
+**Cost:** we have to write and maintain the limits on wrong passwords, the sign-out after 30 minutes without activity, and the sign-in log. A hosted service includes them. A plan with its own sign-in would use that for staff.
 
 ### 12. Each account has its own workspace
 
@@ -80,7 +80,7 @@ A signed application goes into a workspace that belongs to the applicant's accou
 
 ### 13. The second AI is an open model
 
-NVIDIA publishes Nemotron 3.5 Super VL for anyone to run, so a plan could keep it inside its own systems. It cost about three times as much for each page as Claude Haiku 5.5, so we did not choose it for the price. It comes from another company, so it is less likely to fail in the same places. On our pages it found a value that Haiku left out.
+NVIDIA publishes Nemotron 3.5 Super VL for anyone to run, so a plan could keep it inside its own systems. It cost about three times as much for each page as Claude Haiku 5.5, so we did not choose it for the price. It comes from another company, so it is less likely to make the same mistakes. On our pages it found a value that Haiku left out.
 
 **Cost:** one more company receives the page. The demo reaches the model through Vercel, which passes a page only to a host that agreed not to keep it. Before real documents are used, the plan has to decide [who may see them](version-2/costs.md#choosing-the-ai-model).
 
@@ -106,9 +106,9 @@ Questions between colleagues often end up in email, where they are hard to find 
 
 ### 17. No simulated results about real people
 
-A number that passes the NPI check digit can belong to a real person. The app looks it up in the real registry and does not check it against the simulated boards and lists.
+If someone types a valid NPI number, it can belong to a real person. The app looks that number up in the real registry, but it does not check it against the simulated boards and lists, because the results would be made up.
 
-**Cost:** a file with a real number cannot be finished in this prototype. A fictional number shows the whole process.
+**Cost:** a file with a real number cannot be finished in this prototype. To see the whole process, use a fictional number.
 
 ### 18. One set of rules for the browser and the server
 
@@ -120,43 +120,43 @@ The rules for a valid answer are plain functions. The browser runs them while so
 
 A hospital has its own license, Medicare agreement and inspections, so the plan reviews the hospital. A medical group has none of these. Members need to know whether each of its doctors is qualified, so each doctor has a file and the group has none. The group, its owners and its other staff are checked against the exclusion lists each month.
 
-**Cost:** a group with 40 doctors needs 40 files. Plans often delegate that work to the group and audit it, which is [left out](#left-out-and-why).
+**Cost:** a group with 40 doctors needs 40 files. Plans often let the group do that work itself and audit it. The prototype [does not include that](#left-out-and-why).
 
 ### 20. Decisions update claims and the directory automatically
 
-In many plans someone reads the decision and types it into the claims system and the directory. As a result, a removed doctor can stay in the directory and an excluded one can still be paid. Here [the updates](architecture/feed.md) are calculated from the files and saved in the same transaction as the change. They are kept until there is a receipt and can be sent again. The alternative is to send the update when the button is pressed. If the claims system is unavailable at that moment, either the decision is delayed or the update is lost.
+In many plans someone reads the decision and types it into the claims system and the directory. As a result, a removed doctor can stay in the directory and an excluded one can still be paid. Here the app creates [the updates](architecture/feed.md) itself and saves them together with the change that caused them, so one is never saved without the other. It keeps each update until the claims system confirms it, and sends it again if there is no response. The alternative is to send the update at the moment someone presses the button. If the claims system is unavailable right then, either the decision is delayed or the update is lost.
 
 **Cost:** after each change the app calculates the status of everyone in the workspace. With ten providers that takes a twentieth of a second, but with thousands it would have to look only at those the change can affect.
 
 ### 21. An unconfirmed exclusion match holds payment but not the directory listing
 
-Most matches with the exclusion list are a different person with the same name. Until someone has compared the numbers, the claims system holds the bills and members can still find the doctor. A suspended license is treated differently, because the board has confirmed it and it concerns care. The doctor is removed from the directory at once.
+Most matches with the exclusion list are a different person with the same name. Until someone has compared the numbers, the claims system holds payment and the doctor stays in the directory. With a suspended license, the doctor is removed from the directory at once, because the board has confirmed it and it concerns the care of members.
 
 **Cost:** for some days, members can make an appointment with someone who turns out to be excluded. A plan can choose the other option in one line of [feed.ts](../src/domain/feed.ts).
 
 ### 22. Applying again creates a new file
 
-After a decline, the old file could have been opened again. The decision would then no longer close the file, and the evidence the committee saw that day would change after it was signed. So the app creates a new file that names the old one. The documents are copied to it, because a license is still valid evidence when it is submitted again. Source results and reviews are not copied, because they apply to an earlier date.
+When someone who was declined applies again, the app creates a new file that refers to the old one. If it opened the old file again, the evidence in it would change after the committee had signed, and the file would no longer show what the committee saw that day. The documents are copied to the new file, because a license is still valid evidence when it is submitted again. Source results and reviews are not copied, because they apply to an earlier date.
 
 The exception is a source result that showed a problem. Our first version did not copy these either, so someone with a suspended license could have been approved on a new file in a week when the board did not respond. Now the new file has a copy of the result with its original date. A copy can raise an issue, but it never counts as a current result.
 
-**Cost:** the coordinator reviews every item again, including those where nothing has changed. Someone who was declined for a reason that ended long ago needs to have it resolved once more.
+**Cost:** the coordinator reviews every item again, including those where nothing has changed. If someone was declined for a reason that ended long ago, that issue has to be resolved once more.
 
 ### 23. Yes or no answers are never carried over
 
-The first form for applying again asked only what had changed. A felony written into that box raised no issue, because the rules do not read free text. So every question is asked again, on the same form as recredentialing, and the rules check the answers.
+Our first version of the form for applying again asked only what had changed. A felony written into that box raised no issue, because the rules do not read free text. So every question is asked again, on the same form as recredentialing, and the rules check the answers.
 
 **Cost:** a doctor who only had to finish a course gives seven more answers.
 
 ### 24. A former owner stays on the form until there is proof of the sale
 
-A home health agency whose owner is on the exclusion list can sell that share and apply again. It could also leave the name off the form without a sale, and the app cannot tell the difference. So a name that was once on the form stays on the next one, with a share of 0. It is checked like all the others until a coordinator has recorded what proof they saw.
+A home health agency whose owner is on the exclusion list can sell that share and apply again. It could also leave the name off the form without a sale, and the app cannot tell the difference. So the app puts every earlier owner on the next form, with a share of 0. It checks that person like all the other owners until a coordinator has recorded what proof of the sale they saw.
 
 **Cost:** an agency whose owner did sell has to send one more document. The app does not read that document and relies on the person who does.
 
 ### 25. The second reviewer of a decline signs too
 
-At first, the chair chose a second reviewer from a list, and that closed the file. The person on the list was never asked, so the record only showed what the chair had entered. Now the chair signs first, and the decline is final when the second reviewer has confirmed it under their own name. If the evidence changes in between, the app cancels the decline, because the two would have signed for different things.
+In our first version, the chair chose a second reviewer from a list, and that closed the file. The person on the list was never asked, so the record only showed what the chair had entered. Now the chair signs first, and the decline is final when the second reviewer has confirmed it under their own name. If the evidence changes in between, the app cancels the decline, because the two people would have signed on different evidence.
 
 Federal rules forbid discrimination against providers because of their type of license ([42 CFR 422.205](https://www.ecfr.gov/current/title-42/section-422.205)). They do not ask for a second reviewer. That step, and what this person has to look at, is our own choice.
 
@@ -169,23 +169,23 @@ Federal rules forbid discrimination against providers because of their type of l
 | The plan follows NCQA time limits, whether or not it is accredited | They are stricter than CMS, so they are safe either way | Compliance |
 | License checks count for 120 days | Sources disagree on 120 or 180. The prototype uses the stricter one | Compliance |
 | The signed application of a doctor or nurse practitioner counts for 120 days | NCQA allows an accredited plan 180. We chose a stricter limit | Compliance |
-| Oklahoma's credentialing clock is a target and not a legal duty | Federal rules may replace it for Medicare Advantage | Counsel |
+| Oklahoma's time limit for credentialing is a target and not a legal duty | Federal rules may replace it for Medicare Advantage | Counsel |
 | The malpractice minimum is $1 million per claim and $3 million a year | CMS leaves the amount to the plan | Medical director, risk |
 | Owners of 5% or more are checked against the exclusion list | OIG found plans paying providers whose excluded owners were missed | Compliance |
 | Every facility goes to the committee | This is common practice and not a rule | Medical director |
 | Staff who need no review are checked against the exclusion list too | The rule is about places that employ an excluded person, and it does not state how a plan finds out | Compliance |
 | The contract with a medical group is reviewed every three years | We chose this number. No rule read for this sets one | Contracting |
 | The day of the decision is the first day in the network | A contract with the provider can set another day | Contracting |
-| Bills are held while a license is suspended, or while a name on a list has not been compared | The rules state when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
+| Bills are held while a license is suspended, or while nobody has checked whether a name on the exclusion list or a similar list is the same person | The rules state when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
 | Recredentialing opens 180 days before the last review expires | A signature counts for 120 days for a doctor or nurse practitioner and 180 for an organization, so a form that is signed as soon as recredentialing opens may have to be signed again. Other plans write to their providers at about the same time | Compliance |
 | Only the committee can end a provider's participation when a review was not finished | Some plans end it automatically on the due date. No rule read for this requires that | Medical director, counsel |
 | A signed sale is enough proof that an owner has left | No rule read for this defines what counts | Compliance, counsel |
 | Someone who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
 | A committee vote needs at least three members | No rule read for this sets a number | Medical director |
-| Federal tort coverage and tribal license exemptions need a person | The law allows them, but the facts have to be confirmed each time | Counsel |
+| A person has to confirm federal tort coverage and tribal license exemptions | The law allows them, but the facts have to be confirmed each time | Counsel |
 | The plan can accept a letter instead of a facility's state license when the Indian Health Service, a tribe or tribal organization, or an urban Indian organization operates it | 25 U.S.C. 1647a is about taking part in federal health care programs. No rule we read says how a Medicare Advantage plan has to apply it, and parts of the law speak only of care for Indians | Counsel |
 | The facility's own letter is enough to show that it meets the state's standards | The law requires that it meets them, and does not say how a plan finds out | Compliance, counsel |
-| An expired license does not rule out the letter | The law names suspended and revoked licenses only. The committee sees the expired license | Counsel |
+| A facility with an expired state license can still use that letter | The law names suspended and revoked licenses only. The committee sees the expired license | Counsel |
 | An urban Indian organization sends a liability policy | Its federal coverage comes from another law, which the prototype does not check | Counsel, risk |
 
 ## Left out, and why
@@ -193,7 +193,7 @@ Federal rules forbid discrimination against providers because of their type of l
 | Left out | Why | What it would take |
 |---|---|---|
 | Site visits by the plan | They can replace a lapsed accreditation, and need their own form and visitor | One more kind of evidence on the accreditation item |
-| Closing a first application that is never finished | An applicant who never answers, or withdraws, stays in the queue. [Recredentialing](product/reviews.md#unfinished-reviews) can be ended, because the provider is already in the network and can be removed | An end state that is not a decision, with its own notice |
+| Closing a first application that is never finished | An applicant who never answers, or withdraws, stays in the queue. [Recredentialing](product/reviews.md#unfinished-reviews) can be ended, because the provider is already in the network and can be removed | A way to close a file without a decision, with its own notice |
 | The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
 | Sign-in for staff | In the demo you can act as anyone, which shows the roles better. Staff sign-in is needed before real use | [Invitations and a second step](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
 | Live source checks, apart from the NPI registry | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
@@ -202,5 +202,5 @@ Federal rules forbid discrimination against providers because of their type of l
 | Appeals and hearings | They start after a decision and have their own rules | A second kind of file |
 | Delegated credentialing | It is mainly oversight work, with little work on individual files | Audits of the delegate, in its own section |
 | A real claims system | Each has its own format, and the plan's is not known here | One file, [claims.ts](../src/payer/claims.ts), and a week with whoever runs it |
-| Letters to members whose doctor leaves | They start from a list of members and their visits | Data from the claims system about which member saw which doctor |
+| Letters to members whose doctor leaves | The plan has to know which members saw that doctor | Data from the claims system about which member saw which doctor |
 | Ten-year retention | Evidence can only be added, but demo copies are deleted after 14 days | Backups, legal holds and a retention schedule |
