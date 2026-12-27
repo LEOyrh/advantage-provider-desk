@@ -5,7 +5,10 @@ export interface Found extends Section {
   excerpt: string;
 }
 
-/** Sections that contain every word. A word in a title counts most, then in a heading, then in the text. */
+/**
+ * Finds sections that contain every search word. Matches in the title count most, then in the heading, then in the
+ * text.
+ */
 export function rank(sections: Section[], typed: string, limit = 12): Found[] {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];

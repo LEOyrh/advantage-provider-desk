@@ -7,7 +7,10 @@ import type { CaseFile } from "@/domain/types";
 import type { Wanted } from "@/server/papers";
 import { ActionForm } from "./action-form";
 
-/** What somebody still has to send, if the sample files have nothing prepared for them. Each paper is made up, right or with a mistake in it. */
+/**
+ * The documents an applicant still has to send when the sample data has none prepared. The app creates each one, either
+ * correct or with an error.
+ */
 export function PapersToSend({ file, wanted }: { file: CaseFile; wanted: Wanted[] }) {
   if (wanted.length === 0) return null;
   const caseId = file.record.id;

@@ -10,7 +10,10 @@ import type { Run } from "../lessons";
 
 const LOST = "That did not work. Check your connection, reload the page and try again.";
 
-/** What a person says about one value: which reader is right, or what they typed. With neither, they could not find or read it. */
+/**
+ * A person's answer for one value: the reader that is right, or a typed value. Neither means the person couldn't find
+ * or read it.
+ */
 export type Say = { field: string; right?: Step; written?: string };
 
 interface Start {
@@ -18,24 +21,21 @@ interface Start {
   pages: Record<string, PageState>;
   lessons: Lesson[];
   mayRead: boolean;
-  /** Called when the first reader starts on a page. */
   onStart: () => void;
 }
 
-/** Which page is chosen, what is known about each page, and every step that reads one or settles a value on it. */
 export function useScanReading({ firstPage, pages: before, lessons: known, mayRead, onStart }: Start) {
   const [chosen, setChosen] = useState(firstPage);
   const [pages, setPages] = useState(before);
   const [lessons, setLessons] = useState(known);
   const [work, setWork] = useState<{ id: string; step: Step } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** The value that is highlighted on the picture, because the pointer or the keyboard is on it in the list. */
+  /** The value highlighted on the picture while the pointer or the focus is on it in the list. */
   const [pointed, setPointed] = useState<string | null>(null);
 
   const busy = work?.id === chosen ? work.step : null;
-  /** While a page is read again, what was known about it is out of sight. If that fails, it is still there. */
+  /** Hide the earlier results while the page is read again. They reappear if the new reading fails. */
   const page = busy === "first" ? undefined : pages[chosen];
-  /** The values that still need a person, or the second reader. */
   const open = page?.values.filter((v) => v.standing !== "seen" && !v.person) ?? [];
 
   const choose = (id: string) => {
@@ -60,7 +60,7 @@ export function useScanReading({ firstPage, pages: before, lessons: known, mayRe
     keep(await askSecondReader(id, readId));
   }
 
-  /** The first reader, and right after it the second one if anything is still open. */
+  /** Runs the first reader, then the second one if any value is still open. */
   async function read(id: string) {
     if (work || !mayRead) return;
     choose(id);
@@ -76,7 +76,6 @@ export function useScanReading({ firstPage, pages: before, lessons: known, mayRe
     }
   }
 
-  /** Any other step on the chosen page. If the connection is lost, the page says so. */
   async function step(work: () => Promise<unknown>) {
     setError(null);
     try {

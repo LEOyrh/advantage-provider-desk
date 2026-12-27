@@ -8,13 +8,12 @@ interface Props {
   samples: Sample[];
   pages: Record<string, PageState>;
   chosen: string;
-  /** A page is being read, so no other one can be chosen. */
+  /** A page is being read, so no other page can be selected. */
   working: boolean;
   mayRead: boolean;
   choose: (id: string) => void;
 }
 
-/** The row of sample pages. Each can be chosen, and dragged to where it is read. */
 export function PagePicker({ samples, pages, chosen, working, mayRead, choose }: Props) {
   return (
     <fieldset disabled={working} className="mt-6 min-w-0">

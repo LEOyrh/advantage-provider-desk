@@ -6,7 +6,6 @@ import type { Change } from "@/db/load";
 import { longDate } from "@/domain/dates";
 import { keyOf } from "@/domain/feed";
 
-/** What both systems have now, for each provider at each location. */
 export function StatusTable({ changes }: { changes: Change[] }) {
   return (
     <Table className="min-w-[52rem] table-fixed" heads={[{ name: "Provider" }, { name: "Location" }, { name: "Claims" }, { name: "Directory" }]}>

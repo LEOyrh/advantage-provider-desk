@@ -18,7 +18,6 @@ import { SubmittedApplications } from "./submitted-applications";
 
 export const metadata: Metadata = { title: "Apply" };
 
-/** Who can apply here. */
 const WHO: Record<Applicant, { title: string; who: string; other: string }> = {
   person: {
     title: "I am a doctor or a nurse practitioner",

@@ -8,27 +8,29 @@ import type { Grounds } from "@/domain/types";
 
 interface Props {
   caseId: string;
-  /** Hash of the evidence on this page. If it changes before they sign, the server refuses. */
+  /** Hash of the evidence shown on this page. The server refuses the signature if the evidence has changed since. */
   fingerprint: string;
-  /** How many earlier declines this page shows. If there is another one before they sign, the server refuses. */
+  /** Number of earlier declines shown on this page. The server refuses the signature if another one was added since. */
   declines: number;
-  /** This file needs a committee vote whatever the outcome. */
   committee: boolean;
-  /** Only the committee chair can record a decline. */
+  /** The signer is the committee chair, who is the only person who can record a decline. */
   chair: boolean;
-  /** The monthly check opened this file, so approving it keeps the date of the next full review. */
+  /** Monthly monitoring opened this file, so an approval doesn't change the date of the next full review. */
   monitoring: boolean;
-  /** Why this file cannot be approved, if it cannot. */
+  /** The reason this file can't be approved, or null. */
   barred: string | null;
-  /** The day a full review was due that the provider did not finish. Then there is one thing left to decide. */
+  /**
+   * The due date of a full review that the provider didn't finish. The only possible decision is then a removal from
+   * the network.
+   */
   unfinished: string | null;
   reviewers: { id: string; name: string }[];
   signer: string;
 }
 
 /**
- * The form a medical director or committee chair signs. The server checks all of it again. The database checks who
- * signed, the vote, the grounds and the second reviewer once more.
+ * The form a medical director or committee chair signs. The server repeats all of these checks. The database also
+ * checks the signer, the vote, the reason category and the second reviewer.
  */
 export function DecisionForm({ caseId, fingerprint, declines, committee, chair, monitoring, barred, unfinished, reviewers, signer }: Props) {
   const [state, run, pending] = useActionState(decide, null);

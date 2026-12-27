@@ -4,8 +4,6 @@ import { sameValue } from "@/domain/page";
 import type { ValueState } from "@/server/scans";
 import type { Sample } from "./sample";
 
-/** What is known about a sample page before anybody reads it: who made it, and what it really says. */
-
 export const Source = ({ of: { source } }: { of: Sample }) => (
   <p className="mt-3 text-sm text-soft">
     {source ? (
@@ -21,7 +19,7 @@ export const Source = ({ of: { source } }: { of: Sample }) => (
   </p>
 );
 
-/** These pages are samples, so the right answers are known. That is how the readers were scored. */
+/** The correct values of a sample page. The AI models were scored against these. */
 export function Truth({ sample, values, two }: { sample: Sample; values: ValueState[]; two: boolean }) {
   return (
     <details className="mt-5">

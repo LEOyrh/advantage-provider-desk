@@ -5,7 +5,6 @@ import { OPERATED } from "@/domain/form";
 import { OPERATORS, isGroup } from "@/domain/policy";
 import type { Subject } from "@/domain/types";
 
-/** The NPI number, what kind of provider it is, and since when they are in the network. */
 export function ProfileFacts({ subject, membership }: { subject: Subject; membership: Membership | undefined }) {
   const facts: [string, string][] = [
     ["NPI", subject.npi],

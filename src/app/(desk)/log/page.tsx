@@ -37,7 +37,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
         <Choice name="file" label="File" value={wanted.file} all="Every file" options={[...files]} />
         {all && <Choice name="kind" label="What" value={wanted.kind} all="Everything" options={[["changes", "Changes only"], ...Object.entries(LOOKS)]} />}
         <button className="btn btn-quiet">Show</button>
-        {/* A plain link. Next.js would fetch one of its own ahead of time, and every download is a line in the log. */}
+        {/* A plain link, because Next.js would prefetch its own link and every request is logged as a download. */}
         {all && (
           <a href={`/log/download?${chosen}`} className="py-2">
             Download as a spreadsheet

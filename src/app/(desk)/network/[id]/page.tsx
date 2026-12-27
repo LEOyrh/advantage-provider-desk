@@ -23,8 +23,8 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   const { db, workspaceId, now } = await getSession();
   const subjects = await loadSubjects(db, workspaceId);
   const subject = subjects.get(id);
-  // The name is part of the line in the log. The same line is not written twice within ten minutes, so without the name,
-  // someone who tries one profile after the other would leave only one.
+  // The log entry includes the provider's name. Identical entries are saved only once in ten minutes, so without the
+  // name, opening many profiles in a row would leave a single entry.
   const session = await getStaffSession(subject ? `open the profile of ${subject.name}, NPI ${subject.npi}` : "open a profile that was not found", id);
   if (!subject) notFound();
   const [memberships, allFiles, runs, lines, last, places, listings] = await Promise.all([

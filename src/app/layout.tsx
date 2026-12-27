@@ -4,9 +4,12 @@ import { Atkinson_Hyperlegible_Next, Mrs_Saint_Delafield } from "next/font/googl
 import { Help } from "@/guide/help";
 import "./globals.css";
 
-/** Drawn by the Braille Institute so that 0 and O, or 1 and l, never look alike. License numbers need that. */
+/**
+ * This font from the Braille Institute makes 0 and O, and 1 and l, easy to tell apart, which matters for license
+ * numbers.
+ */
 const text = Atkinson_Hyperlegible_Next({ variable: "--font-text", subsets: ["latin"] });
-/** Only for a name signed under a decision. */
+/** Only for names in a signature. */
 const signature = Mrs_Saint_Delafield({ variable: "--font-hand", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {

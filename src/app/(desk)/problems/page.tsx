@@ -19,7 +19,6 @@ interface Item {
   line: Line;
 }
 
-/** Every line that failed, on every file: what is wrong, what to do next, and how the ones that pass now were put right. */
 export default async function ProblemsPage() {
   const { db, workspaceId, person, people, now } = await getStaffSession("open the issues");
   const name = nameIn(people);

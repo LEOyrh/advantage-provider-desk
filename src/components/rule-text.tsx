@@ -2,7 +2,6 @@
 import type { Requirement } from "@/domain/policy";
 import { STRENGTH_HELP } from "@/guide/texts";
 
-/** What a rule says, where it comes from, and how binding it is. */
 export const RuleText = ({ rule }: { rule: Requirement["rules"][number] }) => (
   <>
     {rule.text}{" "}

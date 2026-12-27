@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { Step } from "@/extraction/readers";
 import type { Heard, PageState } from "@/server/scans";
 
-/** What it looks like the reader is doing. Shown only while it really is working. */
+/** Progress messages shown while an AI is reading. They are illustrative and don't report the actual step. */
 const WORK: Record<Step, string[]> = {
   first: [
     "Preparing the page",
@@ -18,7 +18,10 @@ const WORK: Record<Step, string[]> = {
   second: ["Starting a second reading", "Reading the page separately", "Checking the unclear parts", "Reading the handwriting", "Copying the values"],
 };
 
-/** What each reader did, in the order it happened. `asked` is how many values they looked for, and `open` how many still need a person. */
+/**
+ * What each reader did, in order. `asked` is the number of values they looked for, and `open` is how many still need a
+ * person.
+ */
 export function ReaderSteps({ page, busy, asked, open }: { page: PageState | undefined; busy: Step | null; asked: number; open: number }) {
   const values = page?.values ?? [];
   const found = values.filter((v) => v.standing === "seen").length;
@@ -74,7 +77,7 @@ const Told = ({ by, did }: { by: Heard; did: string }) => (
   </>
 );
 
-/** The seconds are measured. The words only show that something is going on. */
+/** The elapsed time is measured, but the messages only show that the AI is still working. */
 function Working({ step }: { step: Step }) {
   const [tenths, setTenths] = useState(0);
   useEffect(() => {

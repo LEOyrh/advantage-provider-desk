@@ -23,12 +23,12 @@ interface Props {
   line: Line;
   people: Person[];
   person: Person;
-  /** They are a coordinator, and the file is still open. */
+  /** The viewer is a coordinator and the file is still open. */
   works: boolean;
   name: (id: string) => string;
 }
 
-/** What to do about a line that failed: every way out, in the order to try them, each with its form. */
+/** The ways to resolve an item with an issue, in the order to try them, each with its form. */
 export function Remedy(props: Props) {
   const { file, line, works, name } = props;
   const steps = resolutionSteps(file, line, name);
@@ -194,7 +194,7 @@ function ReadByHand({ caseId, documentId, fields }: { caseId: string; documentId
 }
 
 function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
-  // A training letter has no number and never ends, so the form does not ask for either.
+  // Some documents, such as a training letter, have no number or expiry date, so the form asks only for what applies.
   const has = (part: RegExp) => line.requirement.fields.some((field) => part.test(field));
   return (
     <ActionForm action={recordHandCheck} fields={{ caseId, lineId: line.id }} submit="Record and sign" busy="Signing">
@@ -240,7 +240,7 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
   );
 }
 
-/** Anyone on the staff who may be asked about this line, with whoever most likely knows chosen already. */
+/** Asks a colleague about this item. The role most likely to know the answer is preselected. */
 export function AskColleague({ file, line, people, person }: { file: CaseFile; line: Line; people: Person[]; person: Person }) {
   if (!canAskColleague(line)) return null;
   const could = people.filter((p) => canBeAsked(p, person, line) && !mustStayIndependent(p, file, people));
@@ -265,7 +265,6 @@ export function AskColleague({ file, line, people, person }: { file: CaseFile; l
   );
 }
 
-/** Questions about this line and what came back. Whoever was asked can answer right here. */
 export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Pick<Line, "id" | "requirement">; person: Person; open: boolean; name: (id: string) => string }) {
   const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
   if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>A question was asked about this result. It is visible only to people who review the file.</p>;
@@ -301,7 +300,10 @@ export function Questions({ file, line, person, open, name }: { file: CaseFile; 
   ));
 }
 
-/** Questions about items that are not on the file any more. Nobody can decide the file before they are closed, so they have to be somewhere. */
+/**
+ * Questions about items that are no longer part of the file. They are listed here because the file can't be decided
+ * while one is open.
+ */
 export function LeftoverQuestions({ file, leftover, person, name }: { file: CaseFile; leftover: Escalation[]; person: Person; name: (id: string) => string }) {
   return (
     <section className="sheet mt-8 space-y-5 p-6">
@@ -321,7 +323,6 @@ export function LeftoverQuestions({ file, leftover, person, name }: { file: Case
   );
 }
 
-/** Everything that was tried on a line that failed at some point, in order. */
 export function Story({ line, events, name }: { line: Line; events: AuditEvent[]; name: (id: string) => string }) {
   const beats = lineHistory(line, events);
   const over = line.state === "done";

@@ -2,7 +2,6 @@
 import { fullName } from "@/domain/describe";
 import type { Location, Subject } from "@/domain/types";
 
-/** Every place where these people work, with who works there. */
 export function LocationList({ people }: { people: Subject[] }) {
   const places = new Map<string, { place: Location; who: string[] }>();
   for (const subject of people) {

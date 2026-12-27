@@ -8,18 +8,20 @@ import { sendEverywhere } from "@/server/feed";
 import { remindEveryone } from "@/server/notices";
 
 /**
- * What has to happen when nobody is here. It is for a host to call every hour, with a secret only it and this site know.
- * It may call twice, or not at all, so each step only does what is still left to do. On the demo nothing calls it yet.
+ * Runs the background work: reminders, claims updates, emails and cleanup. The host is meant to call it every hour with
+ * a secret. A call can be repeated or missed, so each step does only what is still left. Nothing calls it on the demo
+ * yet.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
-  // Hashes have one length, which the comparison needs, and it takes the same time however much of a guess is right.
+  // timingSafeEqual needs values of equal length, so both are hashed. Its timing doesn't reveal how much of a guess is
+  // right.
   const same = (a: string, b: string) => timingSafeEqual(Buffer.from(sha256(a)), Buffer.from(sha256(b)));
   if (!secret || !same(request.headers.get("authorization") ?? "", `Bearer ${secret}`)) return new Response("This is not for you.", { status: 401 });
 
   const db = await getDb();
   const failed: string[] = [];
-  /** One that fails must not keep the next one from running. The host marks the run as failed all the same. */
+  /** If a step fails, the next ones still run. The response is then an error, so the host records the run as failed. */
   const step = async <T,>(name: string, work: Promise<T>) =>
     work.catch((error) => {
       console.error(`The hourly ${name} did not finish.`, error);

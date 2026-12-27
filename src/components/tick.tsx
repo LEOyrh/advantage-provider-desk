@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
-/** This box is filled in the way it should be. It is not a check mark on the evidence: only a source can give one of those. */
+/** Marks a form field as filled in correctly. It doesn't mean verified, because only a source can verify a value. */
 export function Tick({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden className={className}>

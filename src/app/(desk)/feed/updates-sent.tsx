@@ -6,7 +6,6 @@ import type { Change } from "@/db/load";
 import { longDate } from "@/domain/dates";
 import { inWords } from "@/domain/feed";
 
-/** Every update as it was sent, with what the claims system did with it. */
 export function UpdatesSent({ changes }: { changes: Change[] }) {
   return (
     <Table className="min-w-[52rem] table-fixed" heads={[{ name: "Day" }, { name: "About" }, { name: "Update" }, { name: "Claims" }]}>

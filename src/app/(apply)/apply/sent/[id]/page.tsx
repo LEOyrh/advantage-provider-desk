@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Sent" };
 
 const time = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "America/Chicago" });
 
-/** Every organization goes to the committee. */
+/** The next steps. Organizations are always decided by the committee. */
 const next = (organization: boolean, real: boolean) =>
   [
     ...(real ? [] : [[`${organization ? "Its" : "Your"} documents are the next step`, `${organization ? "Start with the license of each location, the accreditation and the" : "Start with your license, the letter about your training and your"} insurance. Your file lists every document we need, and you can send them right away. This demo uses sample documents.`] as const]),

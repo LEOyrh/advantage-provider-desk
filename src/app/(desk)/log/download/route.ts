@@ -6,12 +6,14 @@ import { findSession } from "@/server/session";
 import { LIMITS } from "@/server/workspace";
 import { wantedFrom } from "../wanted";
 
-/** Next.js would run GET for this, and that would write a line about a copy nobody got. */
+/** Without this, Next.js would answer HEAD by running GET, which would log a download that didn't happen. */
 export const HEAD = () => new Response(null, { status: 405, headers: { Allow: "GET" } });
 
-/** The log as a spreadsheet, for an auditor. The line about the download is written first. Without it there is no copy. */
+/**
+ * Downloads the log as a spreadsheet for an auditor. The download is logged first, and if that fails, no file is sent.
+ */
 export async function GET(request: Request) {
-  // A link on another site would write a line in the name of whoever opens it.
+  // Only accept requests from this site. A link elsewhere could otherwise log a download in the visitor's name.
   if (!["same-origin", "none", null].includes(request.headers.get("sec-fetch-site"))) return new Response("Open the log and download it there.", { status: 403 });
   const session = await findSession();
   if (!session || !mayReadLooks(session.person.role)) {

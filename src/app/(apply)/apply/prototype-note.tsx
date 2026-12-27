@@ -4,7 +4,10 @@ import { RULES } from "@/server/auth";
 import { tryOut } from "../../(account)/actions";
 import { useMadeUp as fillIn } from "../actions";
 
-/** Says that this is not a real plan, and offers a sample to fill in the form. `replaces` says that there are answers a sample would replace. */
+/**
+ * Says that this isn't a real plan and offers sample data. `replaces` means the sample would overwrite existing
+ * answers.
+ */
 export function PrototypeNote({ signedIn, replaces }: { signedIn: boolean; replaces: boolean }) {
   return (
     <div className="mt-8 bg-marker p-4">

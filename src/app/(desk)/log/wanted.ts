@@ -2,7 +2,7 @@
 import type { Person } from "@/domain/types";
 import { LOOKS, type Wanted } from "@/server/access";
 
-/** What the address asks for. Anything that is not on a list counts as not asked. */
+/** The log filters in the address. Unknown values are ignored. */
 export function wantedFrom(query: Record<string, string | string[] | undefined>, people: Person[], files: Map<string, string>): Wanted {
   const { who, file, kind } = query;
   return {

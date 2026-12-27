@@ -6,9 +6,9 @@ import { LISTS, isListStep, type Problem, type StepId } from "@/domain/applicati
 import { PART, caution, problemsTyped, type Lists } from "@/domain/typed";
 
 /**
- * Checks a part of the application while someone fills it in, with the rules the server uses. A box is looked at when
- * someone leaves it, and again with every key once something is wrong with it. An empty box is only pointed out when
- * they try to go on. The server checks everything again, so a browser that skips all this gains nothing.
+ * Checks a part of the application in the browser with the server's rules. A field is checked when it loses focus, and
+ * on every change while it has an error. Empty fields are reported only when the applicant tries to continue. The
+ * server checks everything again, so bypassing these checks has no effect.
  */
 
 export type StepState = { problems: Problem[] } | null;
@@ -23,10 +23,10 @@ const isEmpty = (box: HTMLElement) =>
 export function useChecked(action: Save, step: StepId, today: string, lists: Lists = NONE) {
   const [state, run, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
-  /** What the browser has found since the server last answered: a problem, or null where a box is right. */
+  /** Browser results since the last server response: an error text, or null for a field that is correct. */
   const [found, setFound] = useState<Record<string, string | null>>({});
   const [cautions, setCautions] = useState<Record<string, string | null>>({});
-  /** Where someone wanted to go while something they typed was wrong. */
+  /** The part the applicant tried to open while an answer was invalid. */
   const [heldBackFrom, setHeldBackFrom] = useState<string | null>(null);
   const [stops, setStops] = useState(0);
 
@@ -45,7 +45,10 @@ export function useChecked(action: Save, step: StepId, today: string, lists: Lis
     for (const p of problemsTyped(step, data, lists, today)) all[keyOf(p)] ??= p.text;
     return all;
   };
-  /** One box, and whatever was looked at before, because the end of a job can be wrong because of its start. */
+  /**
+   * Checks one field again, along with every field checked before, because the end date of a job depends on its start
+   * date.
+   */
   const lookAt = (key: string) => {
     const now = look(new FormData(form.current!));
     setFound((before) => Object.fromEntries([...new Set([...Object.keys(before), key])].map((k) => [k, now[k] ?? null])));
@@ -63,7 +66,7 @@ export function useChecked(action: Save, step: StepId, today: string, lists: Lis
     const key = boxOf(event.target)?.dataset.field;
     if (!key) return;
     const target = event.target as unknown as HTMLInputElement;
-    // Nobody has to read about a name that is only half typed. A number says by itself when it is complete.
+    // Don't warn about a half-typed name. An NPI number has a fixed length, so it can be checked while typing.
     if (key === "npi" || key === "orgNpi" || cautions[key]) setCautions((before) => ({ ...before, [key]: caution(key, target.value) }));
     if (problem(key) || target.type === "radio") lookAt(key);
   };
@@ -75,9 +78,9 @@ export function useChecked(action: Save, step: StepId, today: string, lists: Lis
     const wrong = look(data);
     const leaving = by?.name === "to";
     if (leaving) {
-      // Going somewhere else is always fine. Losing something without a word is not.
+      // The applicant can always leave this part, but has to be told if an answer they typed won't be saved.
       const typed = new Set([...form.current!.querySelectorAll<HTMLElement>("[data-field]")].filter((box) => !isEmpty(box)).map((box) => box.dataset.field!));
-      // The boxes of a job belong together: half a job is something someone typed. The same goes for a place or an owner.
+      // The fields of a job, location or owner are checked as a group, so a partly filled entry also counts as typed.
       const together: readonly string[] = isListStep(step) ? LISTS[step].boxes : [];
       if (together.some((key) => typed.has(key))) together.forEach((key) => typed.add(key));
       for (const key of Object.keys(wrong)) if (!typed.has(key) || "anyway" in by.dataset) delete wrong[key];

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { rank, type Found } from "./rank";
 import type { Section } from "./read";
 
-/** Search over every section of the docs. The list is fetched once, the first time someone opens it. */
+/** Searches every section of the docs. The index is fetched once, when the search is first opened. */
 export function Search() {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -47,7 +47,7 @@ export function Search() {
       event.preventDefault();
       setAt((i) => Math.max(0, Math.min(found.length - 1, i + (event.key === "ArrowDown" ? 1 : -1))));
     } else if (event.key === "Escape") {
-      event.preventDefault(); // the browser would only empty the box
+      event.preventDefault(); // otherwise the browser only clears the field
       dialog.current?.close();
     } else if (event.key === "Enter" && found[at]) {
       event.preventDefault();

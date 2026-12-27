@@ -1,7 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { DAYS_TO_PUBLISH } from "@/domain/directory";
 
-/** How much is in the member directory, and its two public files. `fileId` is null in a workspace that belongs to an account, which has none. */
+/**
+ * The size of the member directory and links to its two public files. `fileId` is null for a workspace that belongs to
+ * an account, because those have no public files.
+ */
 export function DirectoryCard({ providers, locations, fileId }: { providers: number; locations: number; fileId: string | null }) {
   return (
     <section className="sheet p-5">

@@ -5,7 +5,6 @@ import { longDate } from "@/domain/dates";
 import { reasonOf } from "@/domain/describe";
 import type { otherFiles } from "@/server/again";
 
-/** Links to the other files about the same provider, with how each of them ended. */
 export function OtherFiles({ others }: { others: Awaited<ReturnType<typeof otherFiles>> }) {
   return (
     <p className="mt-2">

@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
 /**
- * The tour: one way through the whole app, as everybody who uses it. It only looks. Nothing on the way is changed, so it
- * can be taken at any time, and the sample files are the same afterwards.
+ * The stops of the guided tour, which shows the whole app through the people who use it. The tour changes no data, so
+ * it can be taken at any time.
  */
 export interface Stop {
-  /** Whoever sees this page. Null is whoever is there already. */
+  /** The person who views this page. Null keeps the current person. */
   as: string | null;
   page: string;
-  /** What to point at: an element with this `data-guide`. Null puts the words in the middle. */
+  /** The `data-guide` value of the element to highlight. Null shows the text in the middle of the page. */
   at: string | null;
   title: string;
   words: string;

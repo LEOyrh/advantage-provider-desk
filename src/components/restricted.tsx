@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { openRestricted } from "@/app/actions";
 import { longDate } from "@/domain/dates";
 
-/** A Data Bank result. Nothing about it is on the page until someone opens it, and opening it is logged. */
+/** A Data Bank result. The page contains nothing about it until someone opens it, and each opening is logged. */
 export function Restricted({ caseId, lineId, allowed }: { caseId: string; lineId: string; allowed: boolean }) {
   const [state, open, pending] = useActionState(openRestricted, null);
   const { answer } = state ?? {};

@@ -7,16 +7,13 @@ import type { Person } from "@/domain/types";
 
 interface Props {
   people: Person[];
-  /** Who is looking at the page. */
   person: Person;
   items: Moment[];
-  /** The next monthly run. */
   monthly: { dueOn: string; daysLeft: number };
-  /** The workspace belongs to an account, and is not the demo. */
+  /** The workspace belongs to an account, so it isn't the demo. */
   owned: boolean;
 }
 
-/** Everybody in this workspace, what they do, what waits for them, and the button to continue as one of them. */
 export function PeopleList({ people, person, items, monthly, owned }: Props) {
   return (
     <section data-guide="people">

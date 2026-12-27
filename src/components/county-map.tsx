@@ -3,7 +3,7 @@ import Link from "@/components/link";
 import { plural } from "@/domain/labels";
 import { COUNTIES, MAP } from "@/geo/counties";
 
-/** One color, darker for more. The number is on the county too, so nobody has to tell the shades apart. */
+/** Darker shades mean more providers. Each county also shows its number, so the shade is never the only information. */
 const NONE = "#e8edf0";
 const STEPS = [
   { from: 4, fill: "#2346b5", ink: "#ffffff", says: "4 or more" },
@@ -12,7 +12,10 @@ const STEPS = [
 ];
 const stepFor = (count: number) => STEPS.find(({ from }) => count >= from);
 
-/** Oklahoma with the number of providers in each county. A county that has some opens the list of them. */
+/**
+ * Map of Oklahoma with the number of providers in each county. Selecting a county filters the page, and selecting it
+ * again clears the filter.
+ */
 export function CountyMap({ counts, chosen, linkTo }: { counts: ReadonlyMap<string, number>; chosen: string | null; linkTo: (county: string | null) => string }) {
   return (
     <svg viewBox={`0 0 ${MAP.width} ${MAP.height}`} role="group" aria-label="Map of the counties of Oklahoma with the number of providers in each" className="block h-auto w-full">

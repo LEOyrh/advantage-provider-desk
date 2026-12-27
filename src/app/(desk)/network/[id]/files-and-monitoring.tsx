@@ -7,8 +7,6 @@ import { evaluate } from "@/domain/evaluate";
 import { waitingDecline } from "@/domain/second-review";
 import type { CaseFile } from "@/domain/types";
 
-/** What has been checked about a provider: their files, and every monthly run. */
-
 export function Files({ files, group, today }: { files: CaseFile[]; group: boolean; today: string }) {
   return (
     <section>

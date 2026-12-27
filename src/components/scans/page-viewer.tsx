@@ -13,15 +13,14 @@ interface Props {
   sample: Sample;
   page: PageState | undefined;
   busy: Step | null;
-  /** The value that is highlighted. */
   pointed: string | null;
   mayRead: boolean;
   coordinator: string;
-  /** Someone dropped something here that says it is one of the pages. */
+  /** Receives the dropped id. It isn't validated here, so the caller has to check it. */
   onDrop: (id: string) => void;
 }
 
-/** The page with a mark around each value. Before it has been read, this is the place to drop one. */
+/** The page with each value marked. Until it has been read, this is the area to drop a page on. */
 export function PageViewer({ ref, sample, page, busy, pointed, mayRead, coordinator, onDrop }: Props) {
   const [over, setOver] = useState(false);
   const shown = Boolean(page || busy);

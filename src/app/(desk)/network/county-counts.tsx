@@ -7,14 +7,13 @@ import { COUNTIES } from "@/geo/counties";
 const TIMES_AND_DISTANCES = "https://www.ecfr.gov/current/title-42/section-422.116";
 
 interface Props {
-  /** What is chosen. Null is every county, or every specialty. */
+  /** The selected county and specialty. Null means all of them. */
   county: string | null;
   kind: string | null;
-  /** How many approved providers there are in what is chosen. */
   counted: number;
   perCounty: [string, number][];
   perKind: [string, number][];
-  /** Locations in a town that the map does not have. */
+  /** Locations in towns whose county the app doesn't know. */
   notPlaced: string[];
 }
 
@@ -23,7 +22,6 @@ const linkTo = (to: { county: string | null; kind: string | null }) => {
   return query ? `/network?${query}` : "/network";
 };
 
-/** The map with the number of approved providers in each county, and the list with the number in each specialty. */
 export function CountyCounts({ county, kind, counted, perCounty, perKind, notPlaced }: Props) {
   return (
     <section aria-labelledby="counties" data-guide="counties" className="sheet mt-6 p-5 sm:p-6">
@@ -34,8 +32,8 @@ export function CountyCounts({ county, kind, counted, perCounty, perKind, notPla
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-8">
         <div className="relative">
           <CountyMap counts={new Map(perCounty)} chosen={county} linkTo={(name) => linkTo({ county: name, kind })} />
-          {/* The map is empty below the panhandle of Oklahoma, so the button lies there. On a phone there is no room for it,
-              so it is under the map. */}
+          {/* The button covers the empty area of the map below the panhandle. A phone has no room for that, so
+              there it goes under the map. */}
           {(county !== null || kind !== null) && (
             <Link href="/network" scroll={false} className="btn btn-quiet inline-block no-underline max-sm:mt-3 sm:absolute sm:left-0 sm:top-[40%]">
               Reset the map

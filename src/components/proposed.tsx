@@ -7,7 +7,10 @@ import { ActionForm } from "./action-form";
 import { Fact } from "./fact";
 import { nameIn } from "./people";
 
-/** A decline between its two signatures: what the committee chair signed, and what this person can do about it. */
+/**
+ * A decline that the committee chair has signed and the second reviewer hasn't confirmed yet, with the actions open to
+ * this person.
+ */
 export function WaitingDecline({ proposed, record, people, person }: { proposed: ProposedDecline; record: CaseRecord; people: Person[]; person: Person }) {
   const name = nameIn(people);
   const fields = { caseId: record.id, proposalId: proposed.id };
@@ -60,7 +63,7 @@ export function WaitingDecline({ proposed, record, people, person }: { proposed:
   );
 }
 
-/** What became of the declines that did not go through. Whoever decides next has to know what the last reviewer said. */
+/** Earlier declines that didn't become final. The next decision maker needs to know what the second reviewer said. */
 export function EndedDeclines({ declines, people }: { declines: ProposedDecline[]; people: Person[] }) {
   const name = nameIn(people);
   if (declines.length === 0) return null;

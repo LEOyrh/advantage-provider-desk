@@ -24,7 +24,7 @@ export default async function QueuePage() {
     .map((file) => ({ file, state: evaluate(file, today) }))
     .sort(byDeadline);
 
-  // A decline between its two signatures is nobody's to decide, so it is in none of the other lists.
+  // A decline waiting for its second signature can't be decided by anyone else, so it is left out of the other lists.
   const second = items.filter(({ file, state }) => waitingDecline(file, state) !== null);
   const toReview = toConfirm(person, second);
   const [heading, lists] = queueFor(person, items.filter((i) => !second.includes(i)));
@@ -53,7 +53,6 @@ export default async function QueuePage() {
 
 type Section = [title: string, items: Moment[], empty: string];
 
-/** The same files, sorted by what this person can do about them. */
 function queueFor(person: Person, items: Moment[]): [string, Section[]] {
   const at = (...stages: Evaluation["stage"][]) => items.filter((i) => stages.includes(i.state.stage));
   if (isDecider(person)) {

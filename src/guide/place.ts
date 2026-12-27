@@ -3,23 +3,26 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 
-/** How far somebody is on the tour. This browser tab remembers it, so a page can be loaded again in the middle. */
+/** The visitor's progress on the tour. It is stored for this browser tab, so reloading a page doesn't lose it. */
 export interface Place {
   stop: number;
-  /** False after they closed it. They can go on from the same stop. */
+  /** False after the visitor closed the tour. They can continue from the same stop. */
   open: boolean;
-  /** Who they were before the tour. */
+  /** The person the visitor was before the tour. */
   before?: string;
-  /** The page and the person they had when they pressed the last button. Until that changes, the next page is on its way. */
+  /**
+   * The page and person when the visitor last pressed a button. While they are unchanged, the next page is still
+   * loading.
+   */
   leaving?: string;
 }
 
 const KEY = "desk-tour";
-/** Once somebody has seen the welcome, or turned it down, it does not come up by itself any more. */
+/** Set after the visitor has seen or skipped the welcome, so it doesn't open automatically again. */
 const SEEN = "desk-tour-seen";
 const listeners = new Set<() => void>();
 
-/** A browser can refuse to store anything. Then there is no tour, and everything else works. */
+/** Browsers can block storage. The tour is then unavailable, and the rest of the app still works. */
 const attempt = <T,>(what: () => T): T | null => {
   try {
     return what();

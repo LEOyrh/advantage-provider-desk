@@ -4,8 +4,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The code in a link we sent. It sits after the # in the address, which a browser does not send by itself, so it never
- * lands in a request log. Null until the page is up in a browser.
+ * The code from an emailed link. It is in the part of the address after the #, which browsers don't send to the server,
+ * so it never appears in request logs. Null until the page runs in a browser.
  */
 export function useCodeInLink(): string | null {
   return useSyncExternalStore(

@@ -18,15 +18,14 @@ interface Props {
   samples: Sample[];
   pages: Record<string, PageState>;
   lessons: Lesson[];
-  /** Only a coordinator has pages read. */
+  /** Only a coordinator can start a reading. */
   mayRead: boolean;
   coordinator: string;
-  /** Who is looking, if they are a coordinator, and who else is one. */
+  /** The viewer's name if they are a coordinator, and the names of the other coordinators. */
   me: string | null;
   others: string[];
 }
 
-/** Choose a sample page, have it read, and settle what the readers could not confirm. */
 export function Scans({ samples, pages, lessons, mayRead, coordinator, me, others }: Props) {
   const viewer = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -36,7 +35,7 @@ export function Scans({ samples, pages, lessons, mayRead, coordinator, me, other
     lessons,
     mayRead,
     onStart: () => {
-      // The button that was pressed goes away, so whoever uses the keyboard goes on from the heading.
+      // The clicked button disappears, so the keyboard focus moves to the heading.
       title.current?.focus({ preventScroll: true });
       viewer.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     },
@@ -116,7 +115,7 @@ export function Scans({ samples, pages, lessons, mayRead, coordinator, me, other
   );
 }
 
-/** For someone who uses a screen reader. `open` is how many values still need to be confirmed. */
+/** The status text for screen readers. `open` is the number of values that still need to be confirmed. */
 function spokenStatus(page: PageState | undefined, busy: "first" | "second" | null, open: number): string {
   if (busy === "first") return "The first AI is reading the page.";
   if (busy === "second") return "A second AI is reading the remaining values.";

@@ -17,7 +17,7 @@ const GROUPS: [Standing["group"], string, string][] = [
 
 export default async function Invitations() {
   const session = await getRecruitingSession();
-  // People act in real time, on the made-up days of the demo too.
+  // Invitations use the real date, because the invited person acts in real time. The rest of the demo has its own date.
   const today = dayIn(new Date());
   const [invitations, uninvited] = await Promise.all([loadInvitations(session), loadUninvited(session)]);
   const all = invitations.map((invitation) => ({ invitation, state: standing(invitation, today) }));

@@ -12,20 +12,22 @@ import { nameIn } from "./people";
 
 interface Props {
   decision: Decision;
-  /** What the committee chair signed and the second reviewer confirmed. Null on an approval, and on declines from before the second reviewer had to sign. */
+  /**
+   * The decline as signed by the committee chair and confirmed by the second reviewer. Null for approvals, and for
+   * declines from before a second signature was required.
+   */
   confirmed: ProposedDecline | null;
   people: Person[];
   record: CaseRecord;
   intact: boolean;
-  /** What the directory and claims were told because of it, newest first. */
+  /** The updates sent to the directory and the claims system because of this decision, newest first. */
   told: Change[];
 }
 
-/** A decision after it was signed, the notice that follows, and who else knows of it by now. */
 export function SignedDecision({ decision, confirmed, people, record, intact, told }: Props) {
   const name = nameIn(people);
   const approved = decision.outcome === "approved";
-  // Taking someone out of the network carries more rights than turning down an application (42 CFR 422.202).
+  // A provider who is removed from the network has more rights than an applicant who is declined (42 CFR 422.202).
   const removed = record.reason !== "initial";
   return (
     <section data-guide="decision" className="sheet mt-6 max-w-3xl p-6">
@@ -86,7 +88,7 @@ function Signature({ name, children }: { name: string; children: React.ReactNode
   );
 }
 
-/** The last word on each provider and place. A file that waited for weeks can have told both systems more than once. */
+/** The latest update for each provider and location. One decision can cause several updates to the same location. */
 function Heard({ told }: { told: Change[] }) {
   const last = [...new Map(told.toReversed().map((change) => [keyOf(change.entry), change])).values()];
   return (

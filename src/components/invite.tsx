@@ -6,8 +6,6 @@ import { findProvider, inviteProvider, newLink, type LinkState } from "@/app/act
 import { messageFor, withLetters } from "@/domain/invitation";
 import type { Uninvited } from "@/server/rosters";
 
-/** Finding someone, inviting them, and the message to send. The answers come back in place, so the list never jumps away. */
-
 const HERE = { invited: "Already invited", file: "Already has a file" } as const;
 
 export function FindForm() {
@@ -71,9 +69,10 @@ function howMany(found: number, more: boolean): string {
   return found === 1 ? "One result." : `${found} people.`;
 }
 
-/** They work at a hospital or group we have a contract with, and they never applied. */
+/** Staff of contracted hospitals and groups who have never applied. */
 export function FromRosters({ people }: { people: Uninvited[] }) {
-  // Somebody just invited is not in the list any more, and their link is shown only once. So they stay until the page is opened again.
+  // An invited provider drops off this list, but their link is shown only once. The row stays until the page is
+  // reloaded.
   const [seen, setSeen] = useState(people);
   const fresh = people.filter((p) => !seen.some((s) => s.npi === p.npi));
   if (fresh.length > 0) setSeen([...seen, ...fresh]);
@@ -97,7 +96,7 @@ export function FromRosters({ people }: { people: Uninvited[] }) {
   );
 }
 
-/** Without a number it invites a made-up doctor. */
+/** Without an NPI number, this invites a sample doctor. */
 export function InviteButton({ npi = "", label, name }: { npi?: string; label: string; name?: string }) {
   const [state, run, pending] = useActionState(inviteProvider, null);
   if (state?.ok) return <Letter made={state} />;
@@ -132,7 +131,7 @@ export function NewLink({ invitation, name }: { invitation: string; name: string
   );
 }
 
-/** What to send. The link is in this message and nowhere else, so it says so. */
+/** The message to send. The link can't be shown again later, so the text says so. */
 function Letter({ made }: { made: Extract<NonNullable<LinkState>, { ok: true }> }) {
   const message = messageFor(made.name, made.from, made.link);
   const text = useRef<HTMLTextAreaElement>(null);
