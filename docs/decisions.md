@@ -186,21 +186,22 @@ The second reviewer checks the decline for discrimination. For example, a plan m
 | The plan follows NCQA time limits, whether or not it is accredited | They are stricter than CMS, so they are safe either way | Compliance |
 | License checks count for 120 days | Sources disagree on 120 or 180. The prototype uses the stricter one | Compliance |
 | The signed application of a doctor or nurse practitioner counts for 120 days | NCQA allows an accredited plan 180. We chose a stricter limit | Compliance |
-| Oklahoma's time limit for credentialing is a target and not a legal duty | Federal rules may replace it for Medicare Advantage | Counsel |
+| Oklahoma's time limit for credentialing is a target we set ourselves, and not a legal duty | Federal rules may replace it for Medicare Advantage | Counsel |
 | The malpractice minimum is $1 million per claim and $3 million a year | CMS leaves the amount to the plan | Medical director, risk |
 | Owners of 5% or more are checked against the exclusion list | OIG found plans paying providers whose excluded owners were missed | Compliance |
 | Every facility goes to the committee | This is common practice and not a rule | Medical director |
-| Staff who need no review are checked against the exclusion list too | The rule is about places that employ an excluded person, and it does not state how a plan finds out | Compliance |
-| The contract with a medical group is reviewed every three years | We chose this number. No rule read for this sets one | Contracting |
+| Staff who need no review are checked against the exclusion list too | A plan may not contract with a place that employs an excluded person, but the rule does not say how the plan has to find out | Compliance |
+| The contract with a medical group is reviewed every three years | We chose this number, because we found no rule that sets one | Contracting |
 | The day of the decision is the first day in the network | A contract with the provider can set another day | Contracting |
 | Bills are held while a license is suspended, or while nobody has checked whether a name on the exclusion list or a similar list is the same person | The rules state when a plan may not pay. They do not mention a hold, and the contract limits how long one can last | Claims, counsel |
-| Recredentialing opens 180 days before the last review expires | A signature counts for 120 days for a doctor or nurse practitioner and 180 for an organization, so a form that is signed as soon as recredentialing opens may have to be signed again. Other plans write to their providers at about the same time | Compliance |
-| Only the committee can end a provider's participation when a review was not finished | Some plans end it automatically on the due date. No rule read for this requires that | Medical director, counsel |
-| A signed sale is enough proof that an owner has left | No rule read for this defines what counts | Compliance, counsel |
-| Someone who was declined can apply again on any day | No rule read for this sets a waiting time. Some plans have one | Medical director |
-| A committee vote needs at least three members | No rule read for this sets a number | Medical director |
+| A coordinator has one day to compare a name on the exclusion list before the doctor leaves the directory | We chose this number, because we found no rule that sets one | Compliance, medical director |
+| Recredentialing opens 180 days before the last review expires | A signature counts for 120 days for a doctor or nurse practitioner and 180 for an organization, so a form that is signed on the first day may have to be signed again. Other plans write to their providers at about the same time | Compliance |
+| Only the committee can end a provider's participation when a review was not finished | Some plans end it automatically on the due date, but we found no rule that requires it | Medical director, counsel |
+| A signed sale is enough proof that an owner has left | We found no rule that says what counts as proof | Compliance, counsel |
+| Someone who was declined can apply again on any day | Some plans have a waiting time, but we found no rule that sets one | Medical director |
+| A committee vote needs at least three members | We chose this number, because we found no rule that sets one | Medical director |
 | A person has to confirm federal tort coverage and tribal license exemptions | The law allows them, but the facts have to be confirmed each time | Counsel |
-| The plan can accept a letter instead of a facility's state license when the Indian Health Service, a tribe or tribal organization, or an urban Indian organization operates it | 25 U.S.C. 1647a is about taking part in federal health care programs. No rule we read says how a Medicare Advantage plan has to apply it, and parts of the law speak only of care for Indians | Counsel |
+| The plan can accept a letter instead of a facility's state license when the Indian Health Service, a tribe or tribal organization, or an urban Indian organization operates it | 25 U.S.C. 1647a is about taking part in federal health care programs. We found no rule that says how a Medicare Advantage plan has to apply it, and parts of the law speak only of care for Indians | Counsel |
 | The facility's own letter is enough to show that it meets the state's standards | The law requires that it meets them, and does not say how a plan finds out | Compliance, counsel |
 | A facility with an expired state license can still use that letter | The law names suspended and revoked licenses only. The committee sees the expired license | Counsel |
 | An urban Indian organization sends a liability policy | Its federal coverage comes from another law, which the prototype does not check | Counsel, risk |
@@ -216,8 +217,8 @@ The second reviewer checks the decline for discrimination. For example, a plan m
 | Live source checks, apart from the NPI registry | They need contracts, accounts and real people's data | One adapter per source, or one verification vendor, behind [sources](../src/sources/index.ts) |
 | Reading your own document live | The site is open to everyone, and a real license has a real person's details on it. The [seven pages](architecture/reading.md#the-pages) are read live | [Uploads](version-2/design.md#reading-real-documents), with a virus scan and an account behind each one |
 | Sending letters | The deadlines are tracked, but the letters are not sent | Templates approved by Compliance, and certified mail for some of them |
-| Appeals and hearings | They start after a decision and have their own rules | A second kind of file |
+| Appeals and hearings | They start after a decision and have their own rules | A separate kind of file for an appeal |
 | Delegated credentialing | It is mainly oversight work, with little work on individual files | Audits of the delegate, in its own section |
-| A real claims system | Each has its own format, and the plan's is not known here | One file, [claims.ts](../src/payer/claims.ts), and a week with whoever runs it |
+| A real claims system | Each has its own format, and the plan's is not known here | A new version of one file, [claims.ts](../src/payer/claims.ts), written together with the people who run the claims system |
 | Letters to members whose doctor leaves | The plan has to know which members saw that doctor | Data from the claims system about which member saw which doctor |
 | Ten-year retention | Evidence can only be added, but demo copies are deleted after 14 days | Backups, legal holds and a retention schedule |
