@@ -36,7 +36,7 @@ Every value goes through three checks. They are ordinary code and don't use AI.
 
 1. **The quote is in the document.** It has to match letter for letter, apart from spaces, capital letters and quotation marks.
 2. **The quote shows the value.** Every word, number and date in the value has to be in the quote, so "25%" doesn't match "35%". A number has to appear in one piece. A license number can't be put together from two lines, and 12% can't come from a page that says 12.5%.
-3. **The value has the right format and is in the right place.** A date has to be in the format that the rules use, such as 2027-06-30. A date, an amount, or a yes or no also has to come right after its label, such as "Expires". If two different dates follow the same label, the app doesn't accept either of them, because it can't tell which one is meant. This keeps the AI from copying the date a license was issued as the date it expires.
+3. **The value has the right format and is in the right place.** A date has to be in the format that the rules use, such as 2027-06-30. A date, an amount, or a yes or no also has to come right after its label, such as "Expires". If two different dates follow the same label, the app doesn't accept either of them, because it can't tell which one is meant. Otherwise the app could accept the date a license was issued as the date it expires.
 
 If a value fails one of these checks, a person reads it. The same checks apply when a person reads a document, and to the answers someone types into [an application](applying.md), because the app stores each answer with the line of the form that shows it.
 

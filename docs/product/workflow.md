@@ -71,7 +71,7 @@ stateDiagram-v2
 | Check the source | Coordinator | The source hasn't been checked yet, didn't respond, or returned a result with a problem |
 | Second manual check | Another coordinator | One person verified the item manually, and a second person has to do the same check. If their results differ, one of them checks again |
 | Resolve | Coordinator | There is an issue, and a person has to decide what it means |
-| With a colleague | The colleague who was asked | A coordinator asked a question about this item. Nobody can sign the item until it is answered, but work on the rest of the file can continue |
+| With a colleague | The colleague who was asked | A coordinator asked a question about this item. Nobody can sign the item until the question is answered, but work on the rest of the file can continue |
 | Review | Coordinator | The result is fine, and a person still has to look at it and sign |
 | Complete | No one | All steps are done |
 | Cannot be approved | Committee chair | Someone confirmed that the provider is on an exclusion list, or a license isn't in effect. The committee can only decline, unless that changes before the decision |
