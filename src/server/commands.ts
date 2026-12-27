@@ -391,23 +391,21 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     // Everybody who comes in was checked with the rest. This comes first, because the database looks at it when it takes the decision.
     if (subject.kind === "organization") await keepOwners(tx, ws, subject, ownership(file));
     await insert(tx, "decision", [
-      {
-        workspace_id: ws,
-        case_id: caseId,
+      rows.decisionRow(ws, caseId, {
         outcome: "approved",
         route: committee ? "committee" : "medical_director",
-        decided_by: ctx.person.id,
-        decided_on: today,
+        decidedBy: ctx.person.id,
+        decidedOn: today,
         reason,
         grounds: null,
-        review_in_months: input.reviewInMonths,
-        votes_for: committee ? input.votesFor : null,
-        votes_against: committee ? input.votesAgainst : null,
-        no_conflicts: input.noConflicts,
-        fairness_reviewer: null,
-        evidence_hash: hash,
+        reviewInMonths: input.reviewInMonths,
+        votesFor: committee ? input.votesFor : null,
+        votesAgainst: committee ? input.votesAgainst : null,
+        noConflicts: input.noConflicts,
+        fairnessReviewer: null,
+        evidenceHash: hash,
         evidence,
-      },
+      }),
     ]);
     // A file the monthly check opened looks at one finding. It can bring the full review forward, never push it back.
     await tx.query(

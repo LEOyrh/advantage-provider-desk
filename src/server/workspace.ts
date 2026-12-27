@@ -13,6 +13,7 @@ import { newsOn, remindersOn } from "@/domain/notices";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { feedRows, receiptsOf } from "@/seed/feed";
+import { invitedRow, progressRows } from "@/seed/invitations";
 import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE, ROSTERS } from "@/seed/world";
 
 /** Every desk has a directory of its own and a claims system of its own to talk to. */
@@ -97,8 +98,8 @@ export async function createWorkspace(db: Db, openedFrom: string | null, { looku
     for (const [table, list] of feed) await insert(tx, table, list);
 
     const invited = INVITED.map((person) => ({ person, id: randomUUID() }));
-    await insert(tx, "invitation", invited.map(({ person, id }) => rows.invitedRow(ws, id, person)));
-    await insert(tx, "invitation_progress", invited.flatMap(({ person, id }) => rows.progressRows(ws, id, person)));
+    await insert(tx, "invitation", invited.map(({ person, id }) => invitedRow(ws, id, person)));
+    await insert(tx, "invitation_progress", invited.flatMap(({ person, id }) => progressRows(ws, id, person)));
     await insert(
       tx,
       "audit_event",
