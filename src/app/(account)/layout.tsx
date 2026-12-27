@@ -5,9 +5,8 @@ import { Closed } from "@/components/closed";
 import { Notice } from "@/components/notice";
 import { accountsOpen } from "@/server/desk";
 
-/** One narrow column, so there is one thing to do on each page. */
 export default async function AccountLayout({ children }: LayoutProps<"/">) {
-  await connection(); // whether accounts are open is a question for each visit, and must not be answered while building
+  await connection(); // render on each request, because whether accounts are open must not be decided at build time
   return (
     <>
       <main className="mx-auto max-w-lg px-5 pt-10 sm:pt-16">

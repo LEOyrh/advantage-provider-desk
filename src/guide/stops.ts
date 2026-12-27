@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
 /**
- * The tour: one way through the whole app, as everybody who uses it. It only looks. Nothing on the way is changed, so it
- * can be taken at any time, and the sample files are the same afterwards.
+ * The stops of the guided tour, which shows the whole app through the people who use it. The tour changes no data, so
+ * it can be taken at any time.
  */
 export interface Stop {
-  /** Whoever sees this page. Null is whoever is there already. */
+  /** The person who views this page. Null keeps the current person. */
   as: string | null;
   page: string;
-  /** What to point at: an element with this `data-guide`. Null puts the words in the middle. */
+  /** The `data-guide` value of the element to highlight. Null shows the text in the middle of the page. */
   at: string | null;
   title: string;
   words: string;
@@ -104,7 +104,7 @@ export const STOPS: Stop[] = [
     page: "/feed",
     at: "systems",
     title: "Updating the directory and claims",
-    words: "When a decision is saved, the app updates the member directory and the claims system. If the claims system does not respond, the update is saved and can be sent again. The directory file uses the format Medicare asks for.",
+    words: "When a decision is saved, the app updates the member directory and the claims system. If the claims system is offline, the update waits and can be sent when the system is back online. The directory file uses the format Medicare asks for.",
   },
   {
     as: "nora",

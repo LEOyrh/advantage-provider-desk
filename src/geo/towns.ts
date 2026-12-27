@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
 /**
- * The county of each town in the sample data. A town that lies in more than one, such as Broken Arrow or Oklahoma City,
- * has its main county here. A real system would work out the county from the street address.
+ * The county of each town in the sample data. A town in several counties, such as Broken Arrow or Oklahoma City, is
+ * listed under its main one. A real system would find the county from the street address.
  */
 const COUNTY_OF: Record<string, string> = {
   Ada: "Pontotoc",
@@ -41,5 +41,5 @@ const COUNTY_OF: Record<string, string> = {
 const key = (town: string) => town.trim().toLowerCase();
 const known = new Map(Object.entries(COUNTY_OF).map(([town, county]) => [key(town), county]));
 
-/** Null for a town that is not in the list, so the page can say so. */
+/** Null if the town isn't in the list. The page then shows it as not on the map. */
 export const countyOf = ({ city, state }: { city: string; state: string }): string | null => (state === "OK" ? (known.get(key(city)) ?? null) : null);

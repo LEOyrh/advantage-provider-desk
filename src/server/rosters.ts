@@ -5,22 +5,23 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
+import { isPerson, knownBy } from "@/domain/known";
 import { HOSPITAL } from "@/domain/policy";
 import { needsOwnReview, type RosterLine } from "@/domain/roster";
 import { compareRoster, contradictions, markOf, readRoster, sumUp, type Comparison } from "@/domain/roster-list";
 import type { Organization, Role } from "@/domain/types";
-import { noteLook } from "./access";
-import { isPerson, knownBy } from "./colleagues";
-import { bringUpToDate } from "./feed";
-import { COORDINATOR, must, onDesk, type Context, type Result } from "./commands";
+import { logAccess } from "./access";
+import { syncNetworkChanges } from "./feed";
+import type { Context, Result } from "./context";
+import { COORDINATOR, must, onDesk } from "./unit-of-work";
 import { mayInvite } from "./invitations";
-import { tell } from "./tell";
-import { holdFiles } from "./outbox";
+import { createNotices } from "./tell";
+import { lockFiles } from "./locks";
 import { screenNew } from "./screening";
 
 /**
- * The list of people who work at a hospital or a medical group. It is sent by the organization, read as a whole,
- * compared with what the plan has, and taken over only after somebody has seen what that would change.
+ * Updates the list of people who work at a hospital or medical group. The organization sends the list. The app compares
+ * it with the current roster and saves it after a coordinator has seen what would change.
  */
 
 export const mayUpdateRoster = (role: Role) => COORDINATOR.includes(role);
@@ -29,11 +30,13 @@ export interface Uninvited {
   npi: string;
   name: string;
   profession: string;
-  /** The organizations that list them. */
   at: string[];
 }
 
-/** Who is on a roster, needs a review and was never asked to apply. For whoever recruits, and it says nothing about anybody's file. */
+/**
+ * People on a roster who need their own review and were never invited. This is for recruiters, so it reveals nothing
+ * about anyone's file.
+ */
 export async function loadUninvited({ db, workspaceId, person }: Context): Promise<Uninvited[]> {
   if (!mayInvite(person.role)) return [];
   const lines = await db.query<Pick<RosterLine, "npi" | "name" | "profession" | "worksAs" | "listed"> & { at: string }>(
@@ -45,10 +48,15 @@ export async function loadUninvited({ db, workspaceId, person }: Context): Promi
      order by r.name, o.name`,
     [workspaceId],
   );
-  return [...Map.groupBy(lines.filter(needsOwnReview), (l) => l.npi).values()].map((mine) => ({ npi: mine[0].npi, name: mine[0].name, profession: mine[0].profession, at: [...new Set(mine.map((l) => l.at))] }));
+  return [...Map.groupBy(lines.filter(needsOwnReview), (l) => l.npi).values()].map((mine) => ({
+    npi: mine[0].npi,
+    name: mine[0].name,
+    profession: mine[0].profession,
+    at: [...new Set(mine.map((l) => l.at))],
+  }));
 }
 
-/** What a list would change. `mark` comes back with the yes, and shows that nothing has moved since. */
+/** What a list would change. `mark` is sent back with the confirmation and shows that nothing has changed since. */
 export type Compared = { ok: false; problems: string[] } | { ok: true; organization: Organization; comparison: Comparison; mark: string };
 
 async function compareOn(db: Db, ws: string, organizationId: string, text: string, whole: boolean, today: string): Promise<Compared> {
@@ -67,26 +75,26 @@ async function compareOn(db: Db, ws: string, organizationId: string, text: strin
   return { ok: true, organization, comparison, mark: markOf(organizationId, roster, comparison) };
 }
 
-/** Changes nothing. The same role may ask as may say yes. */
+/** Compares a list without changing anything. It needs the same role as the update. */
 export async function compareList(ctx: Context, organizationId: string, text: string, whole: boolean): Promise<Compared> {
   if (mayUpdateRoster(ctx.person.role)) return compareOn(ctx.db, ctx.workspaceId, organizationId, text, whole, dayIn(ctx.now));
-  await noteLook(ctx, "refused", null, "Tried to compare a roster, which their role does not allow.");
+  await logAccess(ctx, "refused", null, "Tried to compare a roster, which their role does not allow.");
   return { ok: false, problems: ["Your role does not have permission to do this."] };
 }
 
-/** The first ten. A list can have hundreds. */
 const some = (names: string[]) => (names.length > 10 ? `${names.slice(0, 10).join(", ")} and ${names.length - 10} more` : names.join(", "));
 
 /**
- * Takes the list over. Whoever is new or changed, and not in the network, is looked up on the exclusion list in the same
- * step: a plan may not work with a place that employs an excluded person, and the monthly check can be weeks away.
+ * Saves a list as the new roster. New or changed people who aren't in the network are checked against the exclusion
+ * list in the same step. A plan may not work with an organization that employs an excluded person, and the next monthly
+ * monitoring can be weeks away.
  */
 export const updateRoster = (ctx: Context, organizationId: string, input: { text: string; whole: boolean; mark: string; looked: boolean }): Promise<Result> =>
   onDesk(ctx, "update a roster", COORDINATOR, (change) =>
     change(async ({ tx, log }) => {
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);
-      await holdFiles(tx, ws);
+      await lockFiles(tx, ws);
       const compared = await compareOn(tx, ws, organizationId, input.text, input.whole, today);
       must(compared.ok, compared.ok ? "" : compared.problems[0]);
       const { organization, comparison, mark } = compared;
@@ -109,11 +117,14 @@ export const updateRoster = (ctx: Context, organizationId: string, input: { text
         comparison.left.length > 0 && `Left: ${names(comparison.left)}.`,
         comparison.changed.length > 0 && `Changed: ${names(comparison.changed.map((c) => c.now))}.`,
       ].filter(Boolean);
-      await log("roster", `Updated the roster of ${organization.name}: ${sumUp(comparison)}. ${said.join(" ")}`, { organization: organizationId, left: comparison.left.map((l) => l.id), changed: comparison.changed.map((c) => c.was.id), lookedAt: comparison.look });
+      const left = comparison.left.map((l) => l.id);
+      const changed = comparison.changed.map((c) => c.was.id);
+      const detail = { organization: organizationId, left, changed, lookedAt: comparison.look };
+      await log("roster", `Updated the roster of ${organization.name}: ${sumUp(comparison)}. ${said.join(" ")}`, detail);
 
       const found = await screenNew(tx, ctx, organizationId, [...comparison.added, ...comparison.changed.map((c) => c.now)].map((row) => row.npi));
       await tellRecruiters(tx, ctx, organization, comparison);
-      await bringUpToDate(tx, ws, ctx.now);
+      await syncNetworkChanges(tx, ws, ctx.now);
       return [`The roster of ${organization.name} is up to date: ${sumUp(comparison)}.`, found].filter(Boolean).join(" ");
     }),
   );
@@ -125,5 +136,5 @@ async function tellRecruiters(tx: Db, ctx: Context, organization: Organization, 
   if (fresh.length === 0) return;
   const recruiters = (await loadPeople(tx, ctx.workspaceId)).filter((p) => p.role === "recruiter");
   const says = `${organization.name} added ${fresh.length === 1 ? "someone" : `${fresh.length} people`} who ${fresh.length === 1 ? "has" : "have"} to apply: ${some(fresh.map((one) => one.name))}.`;
-  await tell(tx, ctx.workspaceId, recruiters.map((p) => ({ to: p.id, kind: "roster", caseId: null, about: `${organization.id} ${sha256(fresh.map((one) => one.npi))}`, says })), ctx.now);
+  await createNotices(tx, ctx.workspaceId, recruiters.map((p) => ({ to: p.id, kind: "roster", caseId: null, about: `${organization.id} ${sha256(fresh.map((one) => one.npi))}`, says })), ctx.now);
 }

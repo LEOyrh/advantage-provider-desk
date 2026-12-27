@@ -6,38 +6,42 @@ import { z } from "zod";
 import type { Db } from "@/db/client";
 import { hasSsn } from "@/domain/ssn";
 import { RULES, type Auth } from "./auth";
-import type { Result } from "./commands";
+import type { Refusal, Result } from "./context";
 import { TRIALS, isTrial, type Email } from "./email";
 
 /**
- * What an account may do, around the sign-in library: how many guesses someone gets, when they are signed out, and a
- * line in the log for each. Nothing here tells a stranger whether an email has an account.
+ * Account rules on top of the sign-in library: limits on attempts, sign-out, and a log entry for each event. No
+ * response reveals whether an email address has an account.
  */
 
 export const LIMITS = {
-  /** Wrong guesses at one account, and tries from one address, in any 15 minutes. An office shares an address. */
+  /**
+   * Failed attempts per account, and attempts per IP address, within `windowMinutes`. An office can share one IP
+   * address.
+   */
   triesPerAccount: 10,
   triesPerAddress: 50,
   windowMinutes: 15,
-  /** NIST SP 800-63B-4 stops at 100 wrong in a row. After that only a new password helps. */
+  /** NIST SP 800-63B-4 allows at most 100 wrong passwords in a row. After that, the password has to be reset. */
   wrongInARow: 100,
-  /** Right passwords, entered to sign something. Each one is a line that nobody can delete. */
+  /**
+   * Correct passwords entered to sign something, per account per day. Each one adds a log entry that can't be deleted.
+   */
   signaturesADay: 20,
-  /** Emails of one kind: to one person in an hour, and asked for from one address in a day. */
+  /** Emails of one kind: per person per hour, and per IP address per day. */
   mailPerPerson: 3,
   mailPerAddress: 10,
   /**
-   * The email service stops at 100 a day. Links and new passwords have 75 of them, and sign-ups stop earlier, so people
-   * who have an account can still get in. Notices have their own 15. With one count for both, a single visitor could
-   * make enough news to keep everybody else from a new password.
+   * The email service allows 100 emails a day. Links and password resets get 75 of them. Sign-ups stop at 60, so people
+   * who already have an account can still get in. Notices have a separate limit of 15, because one visitor could
+   * otherwise cause enough notices to block everyone's password resets.
    */
   mailADay: 75,
   signUpMailADay: 60,
   noticeMailADay: 15,
   leakCheckSeconds: 5,
-  /** Someone who never confirms their email is forgotten after this. */
   unconfirmedDays: 7,
-  /** Accounts for looking around, opened in a day: from one address, and by everyone. */
+  /** Trial accounts opened per day, per IP address and in total. */
   trialsPerAddress: 30,
   trialsADay: 300,
 } as const;
@@ -54,22 +58,34 @@ export interface Desk {
   db: Db;
   auth: Auth;
   secret: string;
-  /** Tells one address from another for a day. Never the address. */
+  /** Identifies the visitor's IP address for one day. The address itself is never stored. */
   addressMark: string | null;
-  /** The visitor's cookies, for finding their session. */
   headers: Headers;
-  /** Finishes work after the page has been answered. How long an answer takes then says nothing about who has an account. */
+  /** Runs work after the response is sent, so the response time doesn't reveal whether an account exists. */
   later: (work: Promise<unknown>) => void;
 }
 
 type Ask = "sign_up_asked" | "link_asked" | "reset_asked";
-type Event = Ask | "trial_opened" | "mail_sent" | "notice_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
-/** What the account page can show. A try that nothing came of was a wrong password. */
+type Event =
+  | Ask
+  | "trial_opened"
+  | "mail_sent"
+  | "notice_sent"
+  | "sign_in_tried"
+  | "refused"
+  | "confirmed"
+  | "signed_in"
+  | "signed_out"
+  | "timed_out"
+  | "password_changed"
+  | "password_confirmed"
+  | "deleted";
+/** Events the account page can show. An attempt without a successful result is shown as a wrong password. */
 export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "notice_sent" | "trial_opened" | "deleted"> | "wrong_password";
 
 export const emailMark = (secret: string, email: string) => createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex");
 
-/** `about` is the try or the request that this came of. Returns the number of the new line. */
+/** Returns the id of the new event. `about` is the id of the attempt or request that led to it. */
 export async function writeEvent(
   db: Db,
   what: Event,
@@ -82,30 +98,33 @@ export async function writeEvent(
   return line.id;
 }
 
-const refusal = (error: string): Result => ({ ok: false, error });
+const refusal = (error: string): Refusal => ({ ok: false, error });
 const done = (message = ""): Result => ({ ok: true, message });
 const REST = refusal(`Too many attempts. Wait ${LIMITS.windowMinutes} minutes or reset your password.`);
 const LOCKED = refusal("Too many failed attempts. Reset your password to sign in.");
 const BUSY = refusal("Too many emails were requested from your location. Try again tomorrow.");
 const BUSY_TODAY = refusal("We cannot send more emails today. Try again tomorrow.");
-/** One answer for a wrong password and for an unconfirmed email. The second alone would say the email was free. */
+/**
+ * The same message for a wrong password and an unconfirmed email. A separate message for the second would reveal that
+ * the email had no account before.
+ */
 const WRONG = refusal("We could not sign you in. The email and password do not match, or the email is not confirmed yet. Check your inbox for a confirmation link.");
 const NOT_YOURS = refusal("This is not the password you chose when you signed up. Try again, or sign up again.");
 const OLD_LINK = refusal("This link is too old or was already used.");
 
-/** The code the library gives for a refusal, or a rethrow when it was not a refusal at all. */
-function codeOf(error: unknown): string {
+/** Returns the library's error code for a refusal, and rethrows any other error. */
+function rethrowUnlessRefusal(error: unknown): string {
   const code = (error as { body?: { code?: unknown } } | null)?.body?.code;
   if (typeof code !== "string") throw error;
   return code;
 }
 
 /**
- * Counts one try. It is written down before it is counted, so a hundred at once are all counted. A refused one stops
- * counting: nobody looked at its password, and otherwise anyone could lock an account for good in a second. Someone who
- * is already over the limit is refused without a line, so nobody can fill the database by knocking.
+ * Records an attempt and then counts, so a hundred attempts at once are all counted. A refused attempt doesn't count,
+ * because its password was never checked and anyone could otherwise lock an account permanently in a second. A visitor
+ * who is already over the limit is refused without a new row, so nobody can fill the database with attempts.
  */
-async function countTry(desk: Desk, mark: string): Promise<{ tried: string; stop: Result | null }> {
+async function countTry(desk: Desk, mark: string): Promise<{ tried: string; stop: Refusal | null }> {
   const over = (account: number, address: number, wrong: number) =>
     wrong > LIMITS.wrongInARow ? LOCKED : account > LIMITS.triesPerAccount || address > LIMITS.triesPerAddress ? REST : null;
   const before = await tries(desk, mark);
@@ -119,12 +138,12 @@ async function countTry(desk: Desk, mark: string): Promise<{ tried: string; stop
 }
 
 interface Tries {
-  /** In the last 15 minutes, without the refused ones and with them. */
+  /** Attempts in the last 15 minutes. The `Lines` fields include the refused ones. */
   account: number;
   accountLines: number;
   address: number;
   addressLines: number;
-  /** Since someone last got in or changed the password. */
+  /** Wrong passwords since the last correct one or the last password change. */
   wrong: number;
 }
 
@@ -147,10 +166,12 @@ async function tries({ db, addressMark }: Desk, mark: string): Promise<Tries> {
 }
 
 /**
- * Counts one request for an email, the same way. "enough" means this person got several in the last hour. The links in
- * them still work, so the answer stays the same and nothing more goes out: nobody can fill an inbox, and nobody can keep
- * its owner from getting a link either. Each kind has its own count. With one count for all, the number of sign-ups left
- * would tell whether a new link was sent, and that would tell whether the email was free.
+ * Counts a request for an email in the same way. "enough" means this person already got several in the last hour. Those
+ * links still work, so the response stays the same and no email is sent. Nobody can flood an inbox, and nobody can keep
+ * its owner from getting a link.
+ *
+ * Each kind of email has its own count. With one shared count, the number of sign-ups left would reveal whether a new
+ * link was sent, and therefore whether the email was free.
  */
 async function countMail(desk: Desk, what: Ask, mark: string, about: string | null = null): Promise<"send" | "enough" | Result> {
   const verdict = (person: number, address: number, sent: number) =>
@@ -172,13 +193,16 @@ async function countMail(desk: Desk, what: Ask, mark: string, about: string | nu
 }
 
 interface Mails {
-  /** To this person in the last hour, or since they changed their password. Without the refused ones and with them. */
+  /**
+   * Emails to this person in the last hour, or since their last password change. `personLines` includes the refused
+   * ones.
+   */
   person: number;
   personLines: number;
-  /** Asked for from this address in a day. */
+  /** Emails requested from this IP address in the last day. `addressLines` includes the refused ones. */
   address: number;
   addressLines: number;
-  /** Everything that went out in a day. */
+  /** All emails sent in the last day. */
   sent: number;
 }
 
@@ -193,20 +217,26 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
      )
      select count(*) filter (where mine and not refused)::int as person, count(*) filter (where mine)::int as "personLines",
             count(*) filter (where here and not refused)::int as address, count(*) filter (where here)::int as "addressLines",
-            ${wentOut("mail_sent")} as sent
+            ${sentInLastDaySql("mail_sent")} as sent
      from ask`,
     [mark, addressMark, what],
   );
   return n;
 }
 
-/** Emails of one kind in the last day. One that failed has a refusal that names it, and does not count. */
-export const wentOut = (what: "mail_sent" | "notice_sent") =>
-  `(select count(*)::int from credentialing.account_event line where what = '${what}' and at > now() - interval '1 day' and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
+/**
+ * SQL that counts the emails of one kind in the last day. A failed email has a `refused` event that points to it, and
+ * doesn't count.
+ */
+export const sentInLastDaySql = (what: "mail_sent" | "notice_sent") =>
+  `(select count(*)::int from credentialing.account_event line
+    where what = '${what}' and at > now() - interval '1 day'
+      and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
 
 /**
- * Wraps the email service for the daily limits. The line is written before the email goes out, or many at the same moment
- * would pass a limit together. One that fails is taken back, or a day without an email service would use up the next one.
+ * Wraps the email service with the daily limits. The event is written before the email is sent, because many at once
+ * could otherwise pass the limit together. A failed email is marked as refused, so a day without an email service
+ * doesn't use up the next day's limit.
  */
 export const countingMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => async (email: Email, what: "mail_sent" | "notice_sent" = "mail_sent") => {
   if (isTrial({ email: email.to })) return;
@@ -219,13 +249,16 @@ export const countingMail = (db: Db, secret: string, send: (email: Email) => Pro
   }
 };
 
-/** For links. A failure is written down here, with its reason and without the address. The person can ask again. */
+/** For emails with links. A failure is logged with its reason but without the address, and the person can ask again. */
 export const linkMail = (db: Db, secret: string, send: (email: Email) => Promise<void>) => {
   const counted = countingMail(db, secret, send);
   return (email: Email) => counted(email).catch((error) => console.error("An email was not sent.", error));
 };
 
-/** Removes what is no longer of use. Sessions and links stop working by themselves. This takes the rows away too. */
+/**
+ * Deletes expired sessions and links, unconfirmed accounts and old trial accounts. Expired sessions and links already
+ * stop working without this.
+ */
 export async function tidy(db: Db) {
   await db.query("delete from credentialing.account_session where expires_at < now() or last_seen_at < now() - make_interval(mins => $1::int)", [RULES.idleMinutes]);
   await db.query("delete from credentialing.one_time_code where expires_at < now()");
@@ -236,14 +269,15 @@ export async function tidy(db: Db) {
 const canGetMail = (email: string) => z.email().max(254).safeParse(email).success && !isTrial({ email });
 
 /**
- * Worked out from the site's secret each time, so only its hash is stored. Null for the account of a person. The capital
- * letter keeps it apart from emailMark, which uses the same secret on whatever someone types, in small letters.
+ * The password of a trial account, or null for any other account. It is derived from the site's secret, so only its
+ * hash is stored. The capital letter in "Trial" keeps the input different from any input to `emailMark`, which uses the
+ * same secret on lowercase text.
  */
 export const trialPassword = (secret: string, { email }: { email: string }) => (isTrial({ email }) ? createHmac("sha256", secret).update(`Trial ${email}`).digest("base64url") : null);
 
 /**
- * An account for someone who only wants to look around. It has no email, and lasts as long as one session.
- * Otherwise it is like any account: it signs with a password, and sees its own desk and no other.
+ * Opens a trial account for a visitor who only wants to look around. It has no email address and lasts as long as one
+ * session. Otherwise it works like any account: it signs with a password and sees only its own workspace.
  */
 export async function tryOut(desk: Desk): Promise<Result> {
   const { db, auth, secret, addressMark, headers } = desk;
@@ -259,8 +293,9 @@ export async function tryOut(desk: Desk): Promise<Result> {
 }
 
 /**
- * Takes one of the day's places. One visitor at a time, so that a crowd gets exactly what is left. Only someone who gets
- * in is written down: otherwise one computer that presses 400 times at once would use up the day for everyone.
+ * Takes one of the day's trial accounts. The lock lets in one visitor at a time, so the limit is exact. Only visitors
+ * who get in are recorded, because one computer sending 400 requests at once could otherwise use up the day for
+ * everyone.
  */
 async function roomForTrial({ db, addressMark }: Desk): Promise<boolean> {
   const full = async (inside: Db) => {
@@ -270,7 +305,7 @@ async function roomForTrial({ db, addressMark }: Desk): Promise<boolean> {
     );
     return n.here >= LIMITS.trialsPerAddress || n.all >= LIMITS.trialsADay;
   };
-  // Asked first without the lock, so that nobody waits in line for a no.
+  // Check without the lock first, so visitors who will be refused don't wait for it.
   if (await full(db)) return false;
   return db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('trial_opened'))");
@@ -281,8 +316,9 @@ async function roomForTrial({ db, addressMark }: Desk): Promise<boolean> {
 }
 
 /**
- * What is wrong with a new password, if anything. It is looked up among leaked ones, and only the first five characters
- * of its hash leave this server. When the lookup is down nobody can set a password, which is rare and better than a guess.
+ * The problem with a new password, or null. It is compared with leaked passwords, and only the first five characters of
+ * its hash leave this server. If that service is down, no password can be set. This is rare, and safer than accepting
+ * an unchecked password.
  */
 async function problemWith(password: string): Promise<string | null> {
   if ([...password].length < RULES.passwordMin) return `That password is too short. Use at least ${RULES.passwordMin} characters.`;
@@ -297,8 +333,8 @@ async function problemWith(password: string): Promise<string | null> {
 }
 
 /**
- * The same answer whether or not the email already has an account. If it has one, its owner gets an email saying so. An
- * account nobody confirmed gives way to a new one, so a stranger who used your email first is not in your way.
+ * Gives the same response whether or not the email has an account. If it has one, the owner gets an email about the
+ * attempt. An unconfirmed account is replaced, so a stranger who used the address first can't block its owner.
  */
 export async function signUp(desk: Desk, input: { name: string; email: string; password: string }): Promise<Result> {
   const name = input.name.trim();
@@ -322,19 +358,19 @@ async function startAccount({ db, auth }: Desk, body: { name: string; email: str
   try {
     await auth.api.signUpEmail({ body });
   } catch (error) {
-    codeOf(error);
-    // Two sign-ups at once, and the other one won. Anything else is a real failure.
+    rethrowUnlessRefusal(error);
+    // If the account exists now, another sign-up for the same email finished first. Anything else is a real failure.
     if ((await db.query("select id from credentialing.account where email = $1", [body.email])).length === 0) throw error;
   }
 }
 
-/** Tries a password. A sign-in that began before the password changed does not survive it. */
+/** Tries a password. If the password was changed after the attempt began, the new session is deleted. */
 async function enter(desk: Desk, email: string, password: string, mark: string, tried: string): Promise<{ id: string } | "unconfirmed" | "wrong"> {
   let entered;
   try {
     entered = await desk.auth.api.signInEmail({ body: { email, password }, headers: desk.headers });
   } catch (error) {
-    return codeOf(error) === "EMAIL_NOT_VERIFIED" ? "unconfirmed" : "wrong";
+    return rethrowUnlessRefusal(error) === "EMAIL_NOT_VERIFIED" ? "unconfirmed" : "wrong";
   }
   const changed = await desk.db.query("select id from credentialing.account_event where email_mark = $1 and what = 'password_changed' and id > $2::bigint", [mark, tried]);
   if (changed.length === 0) return { id: entered.user.id };
@@ -361,7 +397,7 @@ async function sendNewLink(desk: Desk, email: string, mark: string, tried: strin
   if ((await countMail(desk, "link_asked", mark, tried)) === "send") await desk.auth.api.sendVerificationEmail({ body: { email } });
 }
 
-/** Whose link this is. Null when it is too old, or when this site did not make it. */
+/** The email address a link was made for. Null if the link has expired or wasn't made by this site. */
 async function emailIn(secret: string, token: string): Promise<string | null> {
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), { algorithms: ["HS256"] });
@@ -372,8 +408,9 @@ async function emailIn(secret: string, token: string): Promise<string | null> {
 }
 
 /**
- * The link proves someone reads that inbox. The password proves they are the one who signed up. Both are needed:
- * otherwise a stranger could sign up with your email, wait for you to click, and be inside an account with your name.
+ * Confirms an account. The link proves access to the inbox, and the password proves that this is the person who signed
+ * up. Without the password, a stranger could sign up with someone else's email and use the account once its owner
+ * clicked the link.
  */
 export async function confirm(desk: Desk, input: { token: string; password: string }): Promise<Result> {
   const email = await emailIn(desk.secret, input.token);
@@ -386,7 +423,7 @@ export async function confirm(desk: Desk, input: { token: string; password: stri
     try {
       await desk.auth.api.verifyEmail({ query: { token: input.token } });
     } catch (error) {
-      codeOf(error);
+      rethrowUnlessRefusal(error);
       return OLD_LINK;
     }
     entered = await enter(desk, email, input.password, mark, tried);
@@ -397,7 +434,7 @@ export async function confirm(desk: Desk, input: { token: string; password: stri
   return done();
 }
 
-/** The same answer whether or not there is such an account. */
+/** Gives the same response whether or not the account exists. */
 export async function askReset(desk: Desk, input: string): Promise<Result> {
   const email = input.trim().toLowerCase();
   if (!canGetMail(email)) return refusal("That does not look like an email address.");
@@ -407,7 +444,7 @@ export async function askReset(desk: Desk, input: string): Promise<Result> {
   return done(`If ${email} has an account, we sent it a link. It may take a minute to arrive and works for ${RULES.linkMinutes} minutes.`);
 }
 
-/** Signs out everywhere else too. The library calls back with whose password it was, and that goes to passwordChanged. */
+/** Sets a new password and signs out every session. The library then calls `passwordChanged` with the account. */
 export async function reset(desk: Desk, input: { token: string; password: string }): Promise<Result> {
   const problem = await problemWith(input.password);
   if (problem) return refusal(problem);
@@ -415,15 +452,15 @@ export async function reset(desk: Desk, input: { token: string; password: string
     await desk.auth.api.resetPassword({ body: { token: input.token, newPassword: input.password } });
     return done("Your password is changed, and you are signed out everywhere. Sign in with the new one.");
   } catch (error) {
-    codeOf(error);
+    rethrowUnlessRefusal(error);
     return OLD_LINK;
   }
 }
 
 /**
- * After a new password. The line in the log comes first, because a sign-in that is under way looks for it. Then
- * everything the old password or an older link could still open is closed. The owner always gets an email about it
- * (NIST SP 800-63B-4, section 4.2). The database writes that one itself, together with the new password.
+ * Runs after a password change. The event is written first, because a sign-in in progress looks for it. Then every
+ * session and link from before the change is deleted. The owner always gets an email about the change (NIST SP
+ * 800-63B-4, section 4.2). A database trigger queues it together with the new password.
  */
 export async function passwordChanged(db: Db, secret: string, { id, email }: { id: string; email: string }): Promise<void> {
   await writeEvent(db, "password_changed", { account: id, mark: emailMark(secret, email) });
@@ -432,8 +469,8 @@ export async function passwordChanged(db: Db, secret: string, { id, email }: { i
 }
 
 /**
- * Who is signed in. The library ends a session after a day. This ends it sooner when nobody has used it for a while,
- * and it does so in the database, so a copied cookie stops working too.
+ * The signed-in account. The library ends a session after a day. This ends it earlier when it was idle too long, and
+ * deletes it in the database, so a copied cookie stops working too.
  */
 export async function findAccount(desk: Desk): Promise<Account | null> {
   const found = await desk.auth.api.getSession({ headers: desk.headers, query: { disableRefresh: true } });
@@ -451,13 +488,16 @@ export async function findAccount(desk: Desk): Promise<Account | null> {
   return { id: found.user.id, name: found.user.name, email: found.user.email, signedInAt: found.session.createdAt, sessionId: id };
 }
 
-/** Asked inside a change, this also keeps a sign-out, a new password or a deleted account waiting until the change is done. */
+/**
+ * Inside a transaction, this also locks the account and its session. A sign-out, a new password or an account deletion
+ * then waits until the transaction ends.
+ */
 export const stillSignedIn = async (tx: Db, { sessionId }: Account) =>
   (await tx.query("select 1 from credentialing.account a join credentialing.account_session s on s.account_id = a.id where s.id = $1 for key share", [sessionId])).length > 0;
 
 /**
- * What happened on this account, newest first, and nothing from an earlier account with the same email. What a stranger
- * can cause has a share of its own, so nobody can push a sign-in off the list by guessing.
+ * Recent events on this account, newest first, without events from an earlier account with the same email. Events that
+ * a stranger can cause have their own limit, so wrong passwords can't push a sign-in off the list.
  */
 export async function recentActivity(desk: Desk, account: Account): Promise<{ id: number; at: Date; what: Activity }[]> {
   return desk.db.query(
@@ -474,35 +514,41 @@ export async function recentActivity(desk: Desk, account: Account): Promise<{ id
 }
 
 /**
- * The password of someone who is signed in, once more, so a computer left open is not enough. Guesses count as anywhere
- * else. Someone who only looks around has it filled in, so theirs do not count for the address: a class shares one.
+ * Asks a signed-in person for their password again, in case the computer was left open. Wrong passwords count toward
+ * the usual limits. For a trial account the password is filled in, so its attempts don't count toward the IP address,
+ * which a whole class may share.
  */
-export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Result | null }> {
+export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Refusal | null }> {
   const counted = await countTry(isTrial(account) ? { ...desk, addressMark: null } : desk, emailMark(desk.secret, account.email));
   if (counted.stop) return counted;
   try {
     await desk.auth.api.verifyPassword({ body: { password }, headers: desk.headers });
     return counted;
   } catch (error) {
-    codeOf(error);
+    rethrowUnlessRefusal(error);
     return { ...counted, stop: refusal("That is not your password.") };
   }
 }
 
-/** Whoever signs types the password again, so that nobody else can sign for them. Null when it was the right one. */
-export async function passwordToSign(desk: Desk, account: Account, password: string): Promise<Extract<Result, { ok: false }> | null> {
+/** Asks for the password before signing, so nobody else can sign for this person. Returns null if it is correct. */
+export async function passwordToSign(desk: Desk, account: Account, password: string): Promise<Refusal | null> {
   const [{ signed }] = await desk.db.query<{ signed: number }>(
     "select count(*)::int as signed from credentialing.account_event where account_id = $1 and what = 'password_confirmed' and at > now() - interval '1 day'",
     [account.id],
   );
   if (signed >= LIMITS.signaturesADay) return { ok: false, error: `You have reached the limit of ${LIMITS.signaturesADay} signing attempts for today. Try again tomorrow.` };
   const { tried, stop } = await checkPassword(desk, account, password);
-  if (stop) return stop as Extract<Result, { ok: false }>;
+  if (stop) return stop;
   await writeEvent(desk.db, "password_confirmed", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark, about: tried });
   return null;
 }
 
-/** The log stays, and names nobody. */
+/**
+ * Deletes the account. The log stays and names nobody. The deletion and its event are one transaction, because without
+ * the event a later account with the same email would see this account's history. The sign-out runs first and
+ * separately, because the library uses its own connection. If the rest fails, the person is signed out but still has
+ * the account.
+ */
 export async function deleteAccount(desk: Desk, password: string): Promise<Result> {
   const account = await findAccount(desk);
   if (!account) return refusal("You were signed out. Sign in and try again.");
@@ -510,9 +556,11 @@ export async function deleteAccount(desk: Desk, password: string): Promise<Resul
   const { tried, stop } = await checkPassword(desk, account, password);
   if (stop) return stop;
   await desk.auth.api.signOut({ headers: desk.headers });
-  await desk.db.query("delete from credentialing.one_time_code where value = $1", [account.id]);
-  await desk.db.query("delete from credentialing.account where id = $1", [account.id]);
-  await writeEvent(desk.db, "deleted", { account: account.id, mark, address: desk.addressMark, about: tried });
+  await desk.db.transaction(async (tx) => {
+    await tx.query("delete from credentialing.one_time_code where value = $1", [account.id]);
+    await tx.query("delete from credentialing.account where id = $1", [account.id]);
+    await writeEvent(tx, "deleted", { account: account.id, mark, address: desk.addressMark, about: tried });
+  });
   return done();
 }
 

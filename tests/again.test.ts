@@ -10,7 +10,7 @@ import { reasonOf } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { DECLARED, DECLARED_BY_ORGANIZATION } from "@/domain/policy";
-import { storyOf } from "@/domain/remedy";
+import { lineHistory } from "@/domain/remedy";
 import { BEFORE, profileOf } from "@/domain/review";
 import type { CaseFile, Organization, Practitioner, SourceCheck } from "@/domain/types";
 import { LIMITS, writeEvent } from "@/server/accounts";
@@ -18,6 +18,7 @@ import { applyAgain, confirmPassword, otherFiles, whyNotAgain } from "@/server/a
 import { addTo, fillInSample } from "@/server/applications";
 import { startOf, stillWrong } from "@/server/carry";
 import * as cmd from "@/server/commands";
+import type { Context } from "@/server/context";
 import { readPapers, sendAll, sendPaper } from "@/server/papers";
 import type { SigningReview } from "@/server/sign-review";
 import { createWorkspace } from "@/server/workspace";
@@ -64,7 +65,7 @@ const CHANGED = (changed: string) => ({ typed: { stillRight: "no", changed } });
 function desk(workspaceId: string) {
   const { db } = here.site;
   const load = async (id: string) => (await loadFiles(db, workspaceId, id))[0];
-  const as = async (id: string, now = NOW): Promise<cmd.Context> => ({ db, workspaceId, person: (await loadPeople(db, workspaceId)).find((p) => p.id === id)!, now });
+  const as = async (id: string, now = NOW): Promise<Context> => ({ db, workspaceId, person: (await loadPeople(db, workspaceId)).find((p) => p.id === id)!, now });
   const lines = async (id: string) => evaluate(await load(id), TODAY).lines;
   return {
     load,
@@ -454,7 +455,7 @@ describe("what was wrong on the file before", () => {
   it("is told on the line and in the log", async () => {
     const { at, again, caseId } = await refused();
     const id = await again(caseId);
-    expect(storyOf(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "There was an issue here on an earlier file that was declined.", went: "wrong" }]);
+    expect(lineHistory(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "There was an issue here on an earlier file that was declined.", went: "wrong" }]);
     expect((await at.log(id)).at(-1)).toMatchObject({ action: "received", summary: expect.stringMatching(/2 source results that raised an issue on that file were copied too\.$/) });
   });
 

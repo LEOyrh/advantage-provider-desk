@@ -9,8 +9,8 @@ import { Tick } from "./tick";
 import { useChecked, type Save } from "./use-checked";
 
 /**
- * The forms of the guided application. They work before the page has finished loading and without JavaScript, because
- * each one is a real form. The browser checks every box with the rules of the server, and the server checks again.
+ * The forms of the guided application. Each one is a real HTML form, so it works without JavaScript and before the page
+ * has finished loading. The browser checks each field with the server's rules, and the server checks again.
  */
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -23,7 +23,7 @@ function Wrong({ id, children }: { id: string; children?: string }) {
   );
 }
 
-/** What the browser says about a box: that it is right, or something to look at twice. */
+/** The result of checking a field in the browser. A caution is a value that may be wrong but is allowed. */
 interface Seen {
   wrong?: string;
   right?: boolean;
@@ -46,7 +46,10 @@ function Label({ children, right, id }: { children: string; right?: boolean; id?
   );
 }
 
-/** Someone wanted to go to another part while something here was wrong. They decide, and nothing gets lost quietly. */
+/**
+ * Shown when the applicant tries to leave a part that has invalid answers. They can correct the answers or continue
+ * without saving them.
+ */
 function HeldBack({ to }: { to: string | null }) {
   if (!to) return null;
   return (
@@ -60,7 +63,7 @@ function HeldBack({ to }: { to: string | null }) {
   );
 }
 
-/** A month and a year, and a day when it is asked for. A calendar is a slow way to get to 1984. */
+/** Month and year, plus the day for a birthday. A calendar picker is slow for dates that are decades ago. */
 function DateInputs({ name, value, wrong, about, birthday }: { name: string; value: string; wrong: boolean; about?: string; birthday?: boolean }) {
   const [year = "", month = "", day = ""] = value.split("-");
   const shared = { "aria-invalid": wrong, "aria-describedby": about, className: "field" };
@@ -96,10 +99,10 @@ export interface Ask {
   label: string;
   hint?: string;
   value: string;
-  /** Text on one line unless it says otherwise. */
+  /** A single line of text if not set. */
   kind?: "digits" | "number" | "birthday" | "note" | "choice";
   options?: Record<string, string>;
-  /** What the browser may fill in by itself. */
+  /** The autocomplete value of the field. */
   fill?: string;
 }
 
@@ -185,14 +188,17 @@ interface Question {
   today: string;
   name: string;
   value: string;
-  /** What to ask after a yes. Without it, a yes is all there is to say. */
+  /** The follow-up question after "Yes". Without it, choosing "Yes" submits the form. */
   after?: { name: string; label: string; hint?: string; value: string };
 }
 
-/** The next question appears where the last one was. A second tap on that one must not answer this one before anyone has read it. */
+/**
+ * The next question appears in the same place, so an accidental double click could answer it unread. Clicks in this
+ * first period are ignored.
+ */
 const READ_FIRST_MS = 700;
 
-/** One question, two buttons of the same size. A yes that needs a sentence asks for it right there. */
+/** A yes or no question. If "Yes" needs an explanation, the text field opens below the buttons. */
 export function QuestionForm({ action, step, today, name, value, after }: Question) {
   const { props, pending, problem, isRight, heldBackFrom } = useChecked(action, step, today);
   const [yes, setYes] = useState(value === "yes" && Boolean(after));
@@ -235,7 +241,8 @@ export function QuestionForm({ action, step, today, name, value, after }: Questi
       </div>
       {after && yes && (
         <div className="mt-6 space-y-4" data-field={after.name}>
-          {/* For whoever goes to another part from here: the yes is said. It stands behind the two buttons, so a no still counts first. */}
+          {/* Keeps the "Yes" when the applicant moves to another part. It comes after the two buttons, so "No" is
+              read first when clicked. */}
           <input type="hidden" name={name} value="yes" />
           <div>
             <Label id={id} right={isRight(after.name)}>
@@ -261,7 +268,7 @@ export function QuestionForm({ action, step, today, name, value, after }: Questi
 
 type See = (part: string) => Seen;
 
-/** One job at a time. They are put in order for you. */
+/** The fields for one job. Jobs can be entered in any order, because the app sorts them. */
 function JobFields({ see }: { see: See }) {
   const [still, setStill] = useState(false);
   const id = useId();
@@ -315,7 +322,10 @@ const ADDED = {
   owners: { one: "owner", Fields: OwnerFields },
 } as const;
 
-/** Nobody owns a nonprofit or a county hospital. An empty list does not say that, so somebody has to. */
+/**
+ * Nonprofits and county hospitals have no owners. An empty list doesn't confirm that, so the applicant has to check
+ * this box.
+ */
 function Nobody({ none, onChange }: { none: boolean; onChange: (none: boolean) => void }) {
   return (
     <label className="flex w-fit items-center gap-2" data-field="owners">
@@ -325,7 +335,7 @@ function Nobody({ none, onChange }: { none: boolean; onChange: (none: boolean) =
   );
 }
 
-/** What is added to a list and the question about a gap are one form, so whatever was typed is sent with either button. */
+/** A list step. The new entry and the question about a gap share one form, so both are sent with either button. */
 export function ListForm({ action, step, today, lists, gap, nobody = false }: { action: Save; step: ListStep; today: string; lists: Lists; gap?: Ask; nobody?: boolean }) {
   const { props, pending, problem, isRight, heldBackFrom } = useChecked(action, step, today, lists);
   const [open, setOpen] = useState(false);
@@ -366,16 +376,21 @@ export function ListForm({ action, step, today, lists, gap, nobody = false }: { 
   );
 }
 
-/** The signature. The name appears in ink while it is typed, so nobody signs without noticing. */
 interface SignFormProps {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   shown: string;
   agrees: string;
-  /** The name on the form. Another one cannot sign it. */
+  /** The name on the form. The typed name has to match it. */
   signer: string;
-  /** Filled in for someone who looks around without an account of their own. Not asked for at all on the sample files, where nobody has one. */
+  /**
+   * Prefilled for a visitor who looks around without an account of their own. The sample files have no accounts, so
+   * they don't ask for one.
+   */
   password: string | null | "not asked";
-  /** For a form with questions of its own above the signature. True keeps it from being sent. It says itself what is wrong. */
+  /**
+   * Checks the questions above the signature, if the form has any. Return true to stop the submission; the caller shows
+   * the errors.
+   */
   stopsAt?: (data: FormData) => boolean;
   children: ReactNode;
 }

@@ -2,6 +2,30 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.7
+
+December 27, 2026.
+
+**Changed**
+
+- When a name matches someone on a federal exclusion list, a coordinator now has until the end of the next day to compare the Social Security number. The provider stays in the member directory until then, and payments are on hold. After that, the app takes the provider out of the directory until someone has compared the number. If the birth date or the NPI number matches too, the provider leaves the directory right away. Before, there was no time limit, so members could have kept booking appointments with an excluded doctor. In the demo, this affects James Calloway, a cardiologist who has the same name as an excluded person. He isn't in the directory until someone compares his number.
+- The app says "approve or decline the provider" where it used to say "decide the file".
+- We rewrote the [Decisions](decisions.md) page and the pages on [coverage](coverage.md), the [workflow](product/workflow.md), the [use of AI](product/ai.md), [building or buying](product/build-or-buy.md), the [system](architecture/overview.md), [failures](architecture/failures.md) and [security](architecture/security.md). They now say who does what in shorter and simpler sentences. For our own choices, the Decisions page gives the reason.
+- We corrected small mistakes on other pages. For example, the page about the [directory](architecture/feed.md) now says when a provider who was removed after a name match is listed again.
+- The [rules](reference/rules.md) page has a second source for the 120-day limit on license checks. It also has the new rules for the directory from 2028, NCQA's draft standards for AI, and two kinds of clinic that Medicare's manual lists and the app has no separate type for yet.
+- The [README](https://github.com/LEOyrh/advantage-provider-desk#readme) lists the files to read first and says what's in each folder.
+- The code is easier to read, and this didn't change how the app works. We split the largest files into smaller ones by topic: the credentialing rules, the code for the changes a person can make, and the largest pages. Rules that were in the code of a page or of the database are now with the other rules. Many functions have plainer names, and the comments are rewritten.
+
+**Fixed**
+
+- When someone turned the simulated claims system back on, waiting updates were sometimes sent right away, and **Send again** was gone. Updates now wait until someone presses **Send again** or saves a change.
+- On the **Read a scan** page, **Review again** did nothing, so nobody could correct an answer they had given about a value. It opens the form again now.
+- When someone deleted their account and the log entry couldn't be saved, the account was gone but the log didn't show it. The app now deletes the account and saves the log entry together, or does neither.
+
+**How it was checked**
+
+- All 2,312 tests passed. To see whether splitting the code changed anything on the screen, we also compared 788 views of the app's pages from before and after the split. Two were different, and both show the form that **Review again** opens now.
+
 ## 0.20.6
 
 December 26, 2026.

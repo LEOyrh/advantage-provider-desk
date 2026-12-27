@@ -3,8 +3,8 @@ import { PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler, type Data
 import type { Db } from "./client";
 
 /**
- * Lets the sign-in library use the same connection as everything else, hosted or in-process. It writes its queries
- * with Kysely, so this hands each finished query to our own Db.
+ * Lets the sign-in library use the app's own database connection, hosted or in-process. The library builds its queries
+ * with Kysely, and this passes each finished query to `Db`.
  */
 export function dialectFor(db: Db): Dialect {
   const connection: DatabaseConnection = {
@@ -16,7 +16,7 @@ export function dialectFor(db: Db): Dialect {
       throw new Error("Streaming is not used here.");
     },
   };
-  // The library runs without transactions unless it is told it has them, and it is not.
+  // The library uses transactions only if it is configured to, and here it isn't.
   const none = async () => {
     throw new Error("Transactions go through Db, not through Kysely.");
   };

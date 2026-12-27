@@ -2,16 +2,15 @@
 import type { StepId } from "@/domain/application";
 import { FACILITY_QUESTIONS, QUESTIONS, type FacilityQuestion, type Question } from "@/domain/form";
 
-/** The yes and no questions, with what to say around them. The first application and the full review both ask them. */
+/** The yes or no questions and their help texts, used by both the first application and the full review. */
 
 export const HELD = "Answering yes does not automatically lead to a decline. A committee of clinicians reviews your explanation.";
 
 interface Words {
   question: Question | FacilityQuestion;
-  /** A yes goes to the committee, and people should know that before they answer. */
+  /** "Yes" sends the file to the committee, and the applicant is told this before answering. */
   held?: true;
   help?: string;
-  /** What to ask after a yes. */
   after?: { label: string; hint: string };
 }
 

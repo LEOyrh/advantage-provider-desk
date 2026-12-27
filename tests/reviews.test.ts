@@ -11,6 +11,7 @@ import type { SourceAnswer } from "@/domain/types";
 import { DEMO_DATE } from "@/seed/world";
 import { confirmPassword } from "@/server/again";
 import * as cmd from "@/server/commands";
+import type { Context, Result } from "@/server/context";
 import { remind } from "@/server/notices";
 import { readPapers, sendAll } from "@/server/papers";
 import { startOf } from "@/server/carry";
@@ -44,9 +45,9 @@ beforeEach(async () => {
   await dueOn("lindqvist", DUE); // Close to the end, so she gets the two weeks and can be late.
 });
 
-const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
-const no = (result: cmd.Result, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
-const as = async (id: string, day = DEMO_DATE): Promise<cmd.Context> => ({ db: here.site.db, workspaceId: ws, person: (await loadPeople(here.site.db, ws)).find((p) => p.id === id)!, now: new Date(`${day}T18:00:00Z`) });
+const ok = (result: Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const no = (result: Result, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
+const as = async (id: string, day = DEMO_DATE): Promise<Context> => ({ db: here.site.db, workspaceId: ws, person: (await loadPeople(here.site.db, ws)).find((p) => p.id === id)!, now: new Date(`${day}T18:00:00Z`) });
 const load = async (id: string) => (await loadFiles(here.site.db, ws, id))[0];
 const state = async (id: string, day = DEMO_DATE) => evaluate(await load(id), day);
 const monthly = async (day = DEMO_DATE) => ok(await cmd.runMonthly(await as("ruth", day)));

@@ -8,6 +8,7 @@ import type {
   Escalation,
   LineReview,
   Location,
+  Membership,
   Owner,
   Person,
   ProposedDecline,
@@ -21,7 +22,7 @@ import type { Entry, Listing, Place } from "@/domain/feed";
 import type { RosterLine, StaffAnswer } from "@/domain/roster";
 import type { Db } from "./client";
 
-/** Reads whole files back out. Every query is limited to one workspace. */
+/** Loads complete files from the database. Every query is limited to one workspace. */
 
 const S = "credentialing";
 
@@ -29,7 +30,9 @@ const group = <T, K extends string>(rows: (T & Record<K, string>)[], key: K): Ma
   const map = new Map<string, T[]>();
   for (const row of rows) {
     const { [key]: owner, ...rest } = row;
-    map.set(owner, [...(map.get(owner) ?? []), rest as T]);
+    const theirs = map.get(owner);
+    if (theirs) theirs.push(rest as T);
+    else map.set(owner, [rest as T]);
   }
   return map;
 };
@@ -38,7 +41,13 @@ export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
   return db.query<Person>(`select id, name, role, case_id as "caseId" from ${S}.person where workspace_id = $1`, [ws]);
 }
 
-export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subject>> {
+/**
+ * Loads every provider with their locations, owners and roster, or only the provider of one file. Both include findings
+ * about the provider from other files, because the queries search the whole workspace.
+ */
+export async function loadSubjects(db: Db, ws: string, caseId: string | null = null): Promise<Map<string, Subject>> {
+  const only = [ws, caseId];
+  const isWanted = (id: string) => `($2::text is null or ${id} = (select provider_id from ${S}.credential_case where workspace_id = $1 and id = $2::text))`;
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
       `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType", operated_by as "operatedBy",
@@ -53,18 +62,19 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
                 from ${S}.source_check s join ${S}.credential_case c on c.workspace_id = $1 and c.id = s.case_id join ${S}.provider o on o.workspace_id = $1 and o.id = c.provider_id
                 where s.workspace_id = $1 and s.requirement_id = 'staff_exclusion' and s.copy_of is null and s.target = p.npi and s.answer -> 'found' = 'true'
               ) end as "namedAtWork"
-       from ${S}.provider p where workspace_id = $1`,
-      [ws],
+       from ${S}.provider p where workspace_id = $1 and ${isWanted("p.id")}`,
+      only,
     ),
     db.query<Location & { providerId: string }>(
       `select pl.provider_id as "providerId", l.id, l.name, l.city, l.state, l.tribal_program as "tribalProgram", pl.employed
        from ${S}.provider_location pl join ${S}.location l on l.workspace_id = pl.workspace_id and l.id = pl.location_id
-       where pl.workspace_id = $1 order by pl.position`,
-      [ws],
+       where pl.workspace_id = $1 and ${isWanted("pl.provider_id")} order by pl.position`,
+      only,
     ),
     db.query<Owner & { providerId: string }>(
-      `select provider_id as "providerId", id, name, share::float8 as share from ${S}.owner where workspace_id = $1 order by share desc`,
-      [ws],
+      // Also sort by id. Owners with the same share need a stable order, because signatures cover a hash of this data.
+      `select provider_id as "providerId", id, name, share::float8 as share from ${S}.owner where workspace_id = $1 and ${isWanted("provider_id")} order by share desc, id`,
+      only,
     ),
     db.query<Staff & { providerId: string }>(
       `select r.organization_id as "providerId", r.npi as id, (array_agg(r.name order by r.seq desc))[1] as name,
@@ -75,8 +85,8 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
               not ${S}.excluded_person($1, r.npi) and exists (
                 select from ${S}.provider p join ${S}.membership m on m.workspace_id = p.workspace_id and m.provider_id = p.id
                 where p.workspace_id = $1 and p.npi = r.npi and p.kind = 'practitioner' and m.status = 'active') as own
-       from ${S}.roster_line r where r.workspace_id = $1 group by r.organization_id, r.npi order by 3, r.npi`,
-      [ws],
+       from ${S}.roster_line r where r.workspace_id = $1 and ${isWanted("r.organization_id")} group by r.organization_id, r.npi order by 3, r.npi`,
+      only,
     ),
   ]);
   const worksAt = group<Staff, "providerId">(staff, "providerId");
@@ -89,14 +99,37 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
       const { confirmed, namedAtWork } = p as Record<string, object | null>;
       const subject =
         kind === "practitioner"
-          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }), ...(namedAtWork && { namedAtWork }) }
-          : { kind, id, name, npi, facilityType: p.facilityType, ...(operatedBy ? { operatedBy } : {}), locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
+          ? {
+              kind,
+              id,
+              name,
+              npi,
+              formerNames: p.formerNames,
+              birthDate: p.birthDate,
+              profession: p.profession,
+              specialty: p.specialty,
+              locations: places,
+              ...(confirmed && { confirmed }),
+              ...(namedAtWork && { namedAtWork }),
+            }
+          : {
+              kind,
+              id,
+              name,
+              npi,
+              facilityType: p.facilityType,
+              ...(operatedBy ? { operatedBy } : {}),
+              locations: places,
+              owners: ownedBy.get(id) ?? [],
+              staff: worksAt.get(id) ?? [],
+              ...(confirmed && { confirmed }),
+            };
       return [id, subject as Subject];
     }),
   );
 }
 
-/** Every line there ever was, for one organization or for all of them. */
+/** All roster entries, including ended ones, for one organization or for all. */
 export const loadRoster = (db: Db, ws: string, organizationId: string | null = null): Promise<RosterLine[]> =>
   db.query<RosterLine>(
     `select id, organization_id as "organizationId", npi, name, profession, location_id as "locationId", works_as as "worksAs", listed,
@@ -105,7 +138,10 @@ export const loadRoster = (db: Db, ws: string, organizationId: string | null = n
     [ws, organizationId],
   );
 
-/** What the exclusion list said last about people on a roster, by their number. If it did not answer, there is nothing here. */
+/**
+ * The latest exclusion list result for people on a roster, by NPI number. People are left out if the list didn't
+ * respond.
+ */
 export async function loadStaffAnswers(db: Db, ws: string): Promise<Map<string, StaffAnswer>> {
   const last = await db.query<Omit<StaffAnswer, "found"> & { npi: string; found: boolean | null }>(
     `select distinct on (npi) npi, name, asked_on::text as "on", found from ${S}.staff_answer where workspace_id = $1 order by npi, seq desc`,
@@ -118,7 +154,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   const only = [ws, caseId];
   const where = "where workspace_id = $1 and ($2::text is null or case_id = $2::text)";
   const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, escalations, proposed, decisions] = await Promise.all([
-    loadSubjects(db, ws),
+    loadSubjects(db, ws, caseId),
     db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string; follows: string | null; dueOn: string | null }>(
       `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo", follows, due_on::text as "dueOn"
        from ${S}.credential_case where workspace_id = $1 and ($2::text is null or id = $2::text) order by received_on, id`,
@@ -177,7 +213,8 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   const by = {
     documents: group<CaseDocument, "caseId">(documents, "caseId"),
     readings: group<Reading, "caseId">(readings, "caseId"),
-    // Only on a copy. What was signed before there were any has no such word in it.
+    // Set `copyOf` only on copies. Evidence signed before copies existed doesn't have this field, and adding it would
+    // change the hash.
     checks: group<SourceCheck, "caseId">(checks.map(({ copyOf, ...check }) => ({ ...check, ...(copyOf && { copyOf }) })), "caseId"),
     reviews: group<LineReview, "caseId">(reviews, "caseId"),
     resolutions: group<Resolution, "caseId">(resolutions, "caseId"),
@@ -188,7 +225,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   };
   return cases.map((c) => {
     const decision = by.decisions.get(c.id)?.[0] ?? null;
-    // A decided file keeps the profile it was decided on. The provider's own profile can change after that.
+    // A decided file keeps the profile from its decision, because the provider's current profile can change later.
     const subject = decision?.evidence.record?.subject ?? subjects.get(c.providerId)!;
     return {
       record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject, ...(c.follows && { follows: c.follows }), ...(c.dueOn && { dueOn: c.dueOn }) },
@@ -205,14 +242,6 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   });
 }
 
-export interface Membership {
-  providerId: string;
-  status: "active" | "ended";
-  since: string;
-  nextReviewOn: string | null;
-  endedOn: string | null;
-}
-
 export async function loadMemberships(db: Db, ws: string): Promise<Membership[]> {
   return db.query<Membership>(
     `select provider_id as "providerId", status, since::text as since, next_review_on::text as "nextReviewOn", ended_on::text as "endedOn"
@@ -221,7 +250,21 @@ export async function loadMemberships(db: Db, ws: string): Promise<Membership[]>
   );
 }
 
-/** Every place on this desk, with an empty street, ZIP code and phone number where nobody has written them down. */
+/**
+ * The provider's name for each file id, in the order of `loadFiles`. A decided file keeps the name from its decision.
+ */
+export async function loadFileNames(db: Db, ws: string): Promise<Map<string, string>> {
+  const files = await db.query<{ id: string; name: string }>(
+    `select c.id, coalesce(d.evidence -> 'record' -> 'subject' ->> 'name', p.name) as name
+     from ${S}.credential_case c join ${S}.provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id
+       left join ${S}.decision d on d.workspace_id = c.workspace_id and d.case_id = c.id
+     where c.workspace_id = $1 order by c.received_on, c.id`,
+    [ws],
+  );
+  return new Map(files.map(({ id, name }) => [id, name]));
+}
+
+/** Every location in the workspace. The street, ZIP code and phone number are empty if they haven't been entered. */
 export async function loadPlaces(db: Db, ws: string): Promise<Map<string, Place>> {
   const places = await db.query<Place>(
     `select l.id, l.name, l.city, l.state, coalesce(c.street, '') as street, coalesce(c.zip, '') as zip, coalesce(c.phone, '') as phone
@@ -233,32 +276,36 @@ export async function loadPlaces(db: Db, ws: string): Promise<Map<string, Place>
 
 export async function loadListings(db: Db, ws: string): Promise<Map<string, Listing>> {
   const listings = await db.query<Listing & { id: string; last_name: string | null }>(`select provider_id as id, accepting, languages, sex, last_name from ${S}.listing where workspace_id = $1`, [ws]);
-  // What was published before the last name was asked about does not have it either. With a null, every provider would look changed.
+  // Leave out a missing last name. Older published entries don't have this field, so a null would make every provider
+  // look changed.
   return new Map(listings.map(({ id, last_name, ...listing }) => [id, { ...listing, ...(last_name !== null && { lastName: last_name }) }]));
 }
 
-/** One thing that the directory and claims were told. */
+/** One update for the directory and the claims system. */
 export interface Change {
   id: string;
-  /** Later changes have higher numbers. */
+  /** Later updates have higher numbers. */
   seq: number;
   entry: Entry;
   caseId: string | null;
   madeOn: string;
   claims: "not_needed" | "waiting" | "taken" | "refused" | "replaced";
   tries: number;
-  /** What claims said when it did not take it. */
+  /** The reason the claims system gave for not accepting the update. */
   answer: string | null;
   receipt: string | null;
 }
 const CHANGE = `id, seq::int as seq, entry, case_id as "caseId", made_on::text as "madeOn", claims, tries, answer, receipt`;
 
 export interface LastChange extends Change {
-  /** The last day on which members could see a difference in this provider, at any place. Null if they never saw them. */
+  /**
+   * The last day on which this provider's public listing changed at any location. Null if members never saw the
+   * provider.
+   */
   shownOn: string | null;
 }
 
-/** The last one for each provider at each place. That is what both systems go by. */
+/** The latest update for each provider at each location, which is what both systems currently use. */
 export const loadLastChanges = (db: Db, ws: string): Promise<LastChange[]> =>
   db.query<LastChange>(
     `select distinct on (npi, location_id) ${CHANGE}, (max(made_on) filter (where for_members) over (partition by npi))::text as "shownOn"
@@ -266,19 +313,18 @@ export const loadLastChanges = (db: Db, ws: string): Promise<LastChange[]> =>
     [ws],
   );
 
-/** Newest first, of the whole desk or because of one file. */
 export const loadChanges = (db: Db, ws: string, limit: number, caseId: string | null = null): Promise<Change[]> =>
   db.query<Change>(`select ${CHANGE} from ${S}.network_change where workspace_id = $1 and ($3::text is null or case_id = $3::text) order by seq desc limit $2`, [ws, limit, caseId]);
 
 export interface MonitoringResult {
   providerId: string;
   asked: number;
-  /** What came back that was not clear. Empty is good news. */
+  /** Results that need a person. Empty if there are no findings. */
   hits: string[];
-  /** Hits a person already cleared, so nobody has to clear them again each month. */
+  /** Matches that a person has already ruled out, so they don't have to be resolved again every month. */
   knownHits: string[];
   caseId: string | null;
-  /** The full review that was opened with this run. */
+  /** The recredentialing file that this run opened. */
   reviewId?: string;
 }
 

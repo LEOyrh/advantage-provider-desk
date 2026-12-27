@@ -1,15 +1,18 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Evaluation, Line } from "./evaluate";
+import type { Evaluation, Line } from "./evaluate/line";
 import { sha256 } from "./hash";
 import { RULES_VERSION } from "./policy";
 import type { CaseFile, Escalation, Resolution, SourceCheck } from "./types";
 
 /**
- * What a decision rests on, written down at the moment it is signed. The fingerprint stored with a decision is the
- * hash of exactly this record, so anyone can compute it again from what is stored and see whether it still matches.
+ * The evidence behind a decision, recorded when it is signed. The decision stores the hash of this record, so anyone
+ * can recompute it and see whether the evidence still matches.
  */
 
-/** Data Bank answers are not copied, and neither is what people wrote to each other about one. Their hash is, so a change would still show. */
+/**
+ * Data Bank results, and what people wrote about them, aren't copied into the record. Their hash is, so a change would
+ * still be noticed.
+ */
 const seal = (check: SourceCheck) => ({ ...check, answer: { sealed: sha256(check.answer) } });
 const sealed = (line: Line): (Omit<SourceCheck, "answer"> & { answer: unknown }) | null =>
   line.check && line.requirement.restricted ? seal(line.check) : line.check;
@@ -42,8 +45,8 @@ export type EvidenceRecord = ReturnType<typeof evidenceRecord>;
 export const evidenceHash = (record: EvidenceRecord) => sha256(record);
 
 /**
- * Is a signed file still what was signed? The stored record has to give the stored hash, and every row it was made
- * from has to be there, unchanged.
+ * True if a signed file hasn't changed. The stored record has to match the stored hash, and every row it was built from
+ * has to exist unchanged.
  */
 export function stillMatches(file: CaseFile): boolean {
   const { decision } = file;
@@ -56,9 +59,9 @@ export function stillMatches(file: CaseFile): boolean {
     lines.every(
       ({ check, readings, findings, review, ...later }) =>
         same(check, isSealed(check) ? file.checks.map(seal) : file.checks) &&
-        // Files signed before version 0.12 do not have these two.
+        // Files signed before version 0.12 don't have `repeat` or `asked`.
         same(later.repeat ?? null, file.checks) &&
-        // Only files of somebody who applied again have these.
+        // Only files of providers who applied again have `earlier`.
         (later.earlier ?? []).every((one) => same(one, isSealed(one) ? file.checks.map(seal) : file.checks)) &&
         (later.asked ?? []).every((asked) => same(asked, typeof asked.question === "string" ? file.escalations : file.escalations.map(sealWords))) &&
         same(review, file.reviews) &&

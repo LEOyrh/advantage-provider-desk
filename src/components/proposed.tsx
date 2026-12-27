@@ -1,13 +1,16 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { confirmDecline, sendBackDecline, withdrawDecline } from "@/app/actions";
 import { longDate } from "@/domain/dates";
-import { GROUNDS_NAMES } from "@/domain/describe";
+import { GROUNDS_NAMES } from "@/domain/labels";
 import type { CaseRecord, Person, ProposedDecline } from "@/domain/types";
 import { ActionForm } from "./action-form";
+import { Fact } from "./fact";
+import { nameIn } from "./people";
 
-const nameIn = (people: Person[]) => (id: string) => people.find((p) => p.id === id)?.name ?? id;
-
-/** A decline between its two signatures: what the committee chair signed, and what this person can do about it. */
+/**
+ * A decline that the committee chair has signed and the second reviewer hasn't confirmed yet, with the actions open to
+ * this person.
+ */
 export function WaitingDecline({ proposed, record, people, person }: { proposed: ProposedDecline; record: CaseRecord; people: Person[]; person: Person }) {
   const name = nameIn(people);
   const fields = { caseId: record.id, proposalId: proposed.id };
@@ -16,26 +19,14 @@ export function WaitingDecline({ proposed, record, people, person }: { proposed:
       <h3>{record.reason === "initial" ? "Decline" : "Removal from the network"}, waiting for the second review</h3>
       <p className="mt-2 max-w-[66ch]">{proposed.reason}</p>
       <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-        <div>
-          <dt className="text-soft">Committee vote</dt>
-          <dd>
-            {proposed.votesFor} for, {proposed.votesAgainst} against. No conflicts of interest.
-          </dd>
-        </div>
-        <div>
-          <dt className="text-soft">Reason category</dt>
-          <dd>{GROUNDS_NAMES[proposed.grounds]}</dd>
-        </div>
-        <div>
-          <dt className="text-soft">Signed by</dt>
-          <dd>
-            {name(proposed.by)}, {longDate(proposed.on)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-soft">Second reviewer</dt>
-          <dd>{name(proposed.reviewer)}</dd>
-        </div>
+        <Fact term="Committee vote">
+          {proposed.votesFor} for, {proposed.votesAgainst} against. No conflicts of interest.
+        </Fact>
+        <Fact term="Reason category">{GROUNDS_NAMES[proposed.grounds]}</Fact>
+        <Fact term="Signed by">
+          {name(proposed.by)}, {longDate(proposed.on)}
+        </Fact>
+        <Fact term="Second reviewer">{name(proposed.reviewer)}</Fact>
       </dl>
       {person.id === proposed.reviewer ? (
         <div className="mt-6 space-y-6 border-t border-line pt-5">
@@ -72,7 +63,7 @@ export function WaitingDecline({ proposed, record, people, person }: { proposed:
   );
 }
 
-/** What became of the declines that did not go through. Whoever decides next has to know what the last reviewer said. */
+/** Earlier declines that didn't become final. The next decision maker needs to know what the second reviewer said. */
 export function EndedDeclines({ declines, people }: { declines: ProposedDecline[]; people: Person[] }) {
   const name = nameIn(people);
   if (declines.length === 0) return null;

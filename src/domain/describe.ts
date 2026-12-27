@@ -1,34 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { needsCommittee, openQuestions, type Clock, type Evaluation, type Line, type LineState } from "./evaluate";
-import type { CaseReason, CaseRecord, Grounds, Outcome, Person, ProposedDecline, Role, Subject } from "./types";
+import { needsCommittee, openQuestions } from "./evaluate";
+import type { Clock, Evaluation, Line, LineState } from "./evaluate/line";
+import { plural } from "./labels";
+import type { CaseReason, CaseRecord, Outcome, ProposedDecline, Subject } from "./types";
 
-/** The words the screens use for things the rules work out. */
+/** The words the pages use for what the rules work out. */
 
-export const stateName = (code: string) => ({ OK: "Oklahoma", TX: "Texas" })[code] ?? code;
-
-export const ROLE_NAMES: Record<Role, string> = {
-  coordinator: "Credentialing coordinator",
-  medical_director: "Medical director",
-  committee_chair: "Committee chair",
-  compliance: "Compliance",
-  recruiter: "Provider recruiting",
-  applicant: "Applicant",
-};
-
-/** What each of them does here, in a sentence or two. */
-export const ROLE_DOES: Record<Role, string> = {
-  coordinator: "Prepares the file by reviewing documents, checking sources and resolving issues. Cannot approve or decline.",
-  medical_director: "Approves files that do not need a committee decision. Cannot approve a file they worked on.",
-  committee_chair: "Records the committee's decisions. The committee can decide any file, and only the committee can decline a provider.",
-  compliance: "Runs monthly monitoring and reviews the activity log. Can view every file but cannot approve or decline.",
-  recruiter: "Finds and invites providers. Can see each provider's progress but cannot open their file.",
-  applicant: "Completes the application, sends documents and answers questions. Can see only their own file.",
-};
-
-/** In the log. Applicants choose their own name, and it can be the name of someone at the plan. */
-export const nameInLog = ({ name, role }: Person): string => (role === "applicant" ? `${name}, applicant` : name);
-
-/** Why there is a file, in a few words. */
 export const reasonOf = ({ reason, follows }: { reason: CaseReason; follows?: CaseRecord["follows"] | null }): string => (follows ? "New application after a decision" : REASON_NAMES[reason]);
 
 export const REASON_NAMES: Record<CaseReason, string> = {
@@ -45,23 +22,14 @@ export const OUTCOME_NAMES: Record<Outcome, string> = {
   for_committee: "Referred to the committee",
 };
 
-export const GROUNDS_NAMES: Record<Grounds, string> = {
-  excluded: "Excluded from federal health programs",
-  license: "No active license",
-  conduct: "Professional conduct",
-  standards: "Does not meet the plan's standards",
-  unfinished: "Recredentialing was not completed in time",
-  board_certification_only: "Only the lack of board certification",
-};
-
 export const what = (subject: Subject) =>
   subject.kind === "practitioner" ? subject.specialty : subject.facilityType;
 
 export const fullName = (subject: Subject) => (subject.kind === "practitioner" ? `${subject.name}, ${subject.profession}` : subject.name);
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** What to do next on a file, in the order it should happen. `waiting` is a decline that waits for its second reviewer. */
+/**
+ * What to do next on a file, in the order it should happen. `waiting` is a decline that still needs its second review.
+ */
 export function nextSteps(state: Evaluation, waiting: ProposedDecline | null): string[] {
   if (state.stage === "decided") return [state.decision!.outcome === "approved" ? "Approved" : "Declined"];
   if (waiting) return ["Second review of the decline"];
@@ -99,11 +67,14 @@ export const LINE_STATES: Record<LineState, string> = {
 
 export const lineName = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
-/** Something was wrong here on an earlier file, and the source has not answered since. Until then it raises no problem. */
+/**
+ * An earlier file had a problem with this item, and the source hasn't responded since. The problem isn't shown as a
+ * finding until it does.
+ */
 export const comesUpAgain = (line: Line) => line.earlier.length > 0 && line.check?.outcome !== "answered";
 export const WRONG_BEFORE = "There was an issue here on an earlier file. It will be shown again after the source is checked.";
 
-/** Why this goes to the committee, or that nothing calls for it. */
+/** Why the file goes to the committee, or that it doesn't have to. */
 export function routeWords(state: Evaluation): string {
   const reasons = state.voted ? [...state.routeReasons, "The committee chair has signed a decision to decline this provider before, so the committee has to decide again."] : state.routeReasons;
   if (reasons.length > 0) return [...new Set(reasons)].join(" ");
@@ -116,11 +87,3 @@ export function due(clock: Clock): string {
   if (clock.daysLeft === 0) return "Due today";
   return `${plural(clock.daysLeft, "day")} left`;
 }
-
-export const initials = (name: string) =>
-  name
-    .replace(/^Dr\.? /, "")
-    .split(/[\s-]+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 3);

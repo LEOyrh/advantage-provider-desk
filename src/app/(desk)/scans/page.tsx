@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
-import { Scans, type Sample } from "@/components/scans";
+import type { Sample } from "@/components/scans/sample";
+import { Scans } from "@/components/scans/scans";
 import { loadFiles } from "@/db/load";
 import { label } from "@/domain/fields";
 import { loadLessons } from "@/server/lessons";

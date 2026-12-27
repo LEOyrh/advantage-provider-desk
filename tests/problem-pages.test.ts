@@ -75,7 +75,7 @@ const LICENSE = "license:muskogee";
 const line = { caseId: "tillery", lineId: LICENSE };
 const file = (who: string) => page(who, "case", { id: "tillery" }, { line: LICENSE });
 const phoned = { ...line, name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: "Phoned the board, licensing desk, 10:40 AM" };
-const waysOut = (html: string) => part(html, 'id="ways-out"', "</section>");
+const resolutionSteps = (html: string) => part(html, 'id="ways-out"', "</section>");
 
 it("says who decides about a file, and why", async () => {
   expect(words(await file("nora"))).toContain("Medical director decision So far, this file does not need a committee decision. ");
@@ -84,9 +84,9 @@ it("says who decides about a file, and why", async () => {
 
 describe("a source that never answers", () => {
   it("goes from failed to passed on the screen, one step after the other", async () => {
-    expect(words(waysOut(await file("ike")))).toMatch(/How to resolve this .*Check the Oklahoma Board of Osteopathic Examiners again We checked once and got no response\./);
+    expect(words(resolutionSteps(await file("ike")))).toMatch(/How to resolve this .*Check the Oklahoma Board of Osteopathic Examiners again We checked once and got no response\./);
     await send("ike", actions.askSources, line);
-    const twice = words(waysOut(await file("ike")));
+    const twice = words(resolutionSteps(await file("ike")));
     expect(twice).toMatch(/Done: Check the .* again We checked twice and got no response\./);
     expect(twice).toContain("Verify it manually by phone or on the source's website");
     // A status that is already chosen would be recorded by whoever forgets the list.
@@ -132,7 +132,7 @@ describe("a question to a colleague", () => {
 
     const html = await kessler("ruth", {});
     expect(words(html)).toContain("Nora Pell asked you Does our policy want her answer in writing?");
-    expect(words(html)).toContain("you will not be able to decide it");
+    expect(words(html)).toContain("you will not be able to approve or decline this provider");
     const escalationId = /name="escalationId" value="([^"]+)"/.exec(html)![1];
     expect(await kessler("ike")).toContain("Withdraw the question");
     expect(await kessler("brandt")).not.toContain("Send my answer");
@@ -219,6 +219,6 @@ it("shows nobody a form who cannot use it", async () => {
   for (const who of ["brandt", "ruth", "osei"]) {
     const html = await file(who);
     expect(html).toContain('id="ways-out"');
-    expect(waysOut(html)).not.toContain("<form");
+    expect(resolutionSteps(html)).not.toContain("<form");
   }
 });

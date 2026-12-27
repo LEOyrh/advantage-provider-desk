@@ -2,8 +2,12 @@
 import type { DocumentKind, FindingKind, Operator, Outcome, Practitioner, SourceId, Subject } from "./types";
 
 /**
- * What the plan requires, written as data. Compliance can read this file, the Rules page prints it,
- * and `evaluate` applies it. Nothing about a requirement lives anywhere else.
+ * The plan's requirements, written as data. The Rules page prints them and `evaluate` applies them, so the compliance
+ * team can review the rules here.
+ *
+ * A few rules are in the code that uses them: which lists stop payment (`NO_PAY` in feed.ts), that the committee
+ * decides on every facility (evaluate/index.ts), and which license statuses rule out approval (evaluate/checks.ts).
+ *
  * Sources for every rule: docs/reference/rules.md
  */
 
@@ -16,13 +20,13 @@ export interface Citation {
 }
 
 export type Shape =
-  | "statement" // only the applicant can say it
+  | "statement" // only the applicant can provide it
   | "work_history"
-  | "credential" // a source confirms it is real and in effect
+  | "credential" // a source confirms that it is real and in effect
   | "discipline"
   | "cover" // an insurance document
   | "claims"
-  | "list" // exclusion-type list: no record is the good answer
+  | "list" // an exclusion list or similar, where no record is the good result
   | "accreditation"
   | "identity"
   | "performance"; // the plan's own quality and complaint records
@@ -34,29 +38,29 @@ export interface Requirement {
   track: Subject["kind"];
   per: "subject" | "location" | "owner" | "staff";
   shape: Shape;
-  /** Documents that can supply the applicant's side, best first. Empty when nothing is needed from them. */
+  /** Documents that can meet this requirement, best first. Empty when the applicant doesn't have to send any. */
   documents: DocumentKind[];
   fields: string[];
-  /** Null when CMS accepts the document itself. Then a person confirms the reading against the page. */
+  /** Null when CMS accepts the document itself. A person then confirms the reading against the page. */
   source: ((subject: Subject, state: string) => SourceId) | null;
-  /** How old the proof may be on the day of the decision. */
+  /** The maximum age of a check or signature on the day of the decision. */
   maxAgeDays: number | null;
-  /** Not for a medical group. The plan reviews its people instead. */
+  /** Doesn't apply to a medical group, because the plan reviews the group's people instead. */
   facilitiesOnly?: boolean;
-  /** Leave out to apply to both a first application and a later full review. */
+  /** Set when the requirement applies only to a first application or only to recredentialing. */
   only?: "initial" | "recredentialing";
   /** Checked again every month after approval. */
   monthly: boolean;
-  /** Data Bank results: hidden from applicants, never sent to a model. */
+  /** Data Bank results. Applicants can't see them, and they are never sent to an AI model. */
   restricted?: boolean;
   rules: Citation[];
 }
 
-/** Stored with every decision, so an auditor knows which rules it was made under. Change it with the rules. */
+/** Stored with every decision, so an auditor can see which rules applied. Update it whenever the rules change. */
 export const RULES_VERSION = "2026-12-24.1";
 
 export const PLAN = {
-  /** Assumption: the plan's own malpractice minimum. CMS leaves the amount to the plan. */
+  /** An assumption. CMS lets each plan set its own malpractice minimum. */
   minimumCover: { perClaim: 1_000_000, aggregate: 3_000_000 },
   workHistoryYears: 5,
   longestUnexplainedGapMonths: 6,
@@ -65,7 +69,7 @@ export const PLAN = {
   closerReviewMonths: 12,
 } as const;
 
-/** Oklahoma's clock (36 O.S. 4405.1), kept as the plan's own service target. */
+/** Deadlines in days, from Oklahoma law (36 O.S. 4405.1). The plan uses them as its own targets. */
 export const CLOCK = {
   tellApplicant: 10,
   startChecks: 7,
@@ -73,14 +77,22 @@ export const CLOCK = {
   whole: 180,
   denialNotice: 10,
   payableWithin: 31,
-  /** Our choice: how long a colleague has to answer a question about a line. */
+  /** The plan's choice: how long a colleague has to answer a question about an item. */
   colleague: 3,
+  /**
+   * The plan's choice: how long a provider stays in the directory when their name is on an exclusion list and the
+   * Social Security number hasn't been compared yet.
+   */
+  compareName: 1,
 } as const;
 
-/** Our choice: after this many tries without an answer, the next step is a person on the phone. */
+/** The plan's choice: after this many attempts without a response, the next step is a manual check. */
 export const TRIES = 2;
 
-/** A yes to one of these does not rule anyone out. It has to reach the committee, with what the person wrote about it. */
+/**
+ * Answering yes to one of these doesn't rule out approval. The committee has to see the answer and the applicant's
+ * explanation.
+ */
 export const DECLARED: Record<string, string> = {
   discipline_disclosed: "action against a license",
   privileges_lost: "lost or limited privileges",
@@ -125,7 +137,7 @@ export const licensingBoard = (subject: Subject, state: string): SourceId => {
 };
 const from = (id: SourceId) => () => id;
 
-/** The requirement of an item, from the id of the item. */
+/** The ID of an item starts with the ID of its requirement. */
 export const requirementOf = (lineId: string): Requirement => REQUIREMENTS.find((r) => r.id === lineId.split(":")[0])!;
 
 export const REQUIREMENTS: Requirement[] = [
@@ -137,7 +149,7 @@ export const REQUIREMENTS: Requirement[] = [
     per: "subject",
     shape: "statement",
     documents: ["application"],
-    // Certification and controlled drugs decide which other lines apply, so a file cannot move on until they are read.
+    // These two answers decide which other items apply, so the file can't move on until they are read.
     fields: ["full_name", "attestation_date", "board_certified", "prescribes_controlled", ...Object.keys(DECLARED)],
     source: null,
     maxAgeDays: 120,
@@ -537,11 +549,13 @@ export const REQUIREMENTS: Requirement[] = [
 ];
 
 export const HOSPITAL = "Hospital";
-/** Not a facility: federal rules ask the plan to review each of its people (42 CFR 422.204(b)(2)). */
+/** Not a facility. Federal rules require the plan to review each person in the group (42 CFR 422.204(b)(2)). */
 export const MEDICAL_GROUP = "Medical group";
 export const isGroup = (subject: Subject) => subject.kind === "organization" && subject.facilityType === MEDICAL_GROUP;
 
-/** The kinds that can apply on this site, and what the choice is called. The state health department licenses the first five. */
+/**
+ * The organization types that can apply, with the label for each. The state health department licenses the first five.
+ */
 export const FACILITY_TYPES: Record<string, string> = {
   [HOSPITAL]: "Hospital",
   "Home health agency": "Home health agency",
@@ -551,7 +565,10 @@ export const FACILITY_TYPES: Record<string, string> = {
   [MEDICAL_GROUP]: "Medical group or clinic",
 };
 
-/** What an organization can answer when we ask who operates it. The first three are stored, and the last one says that no exception applies. */
+/**
+ * The choices for who operates an organization. The first three are stored. "None of these" means that no exception
+ * applies.
+ */
 export const OPERATORS: Record<Operator, string> = {
   ihs: "The Indian Health Service",
   tribe: "A tribe or tribal organization",
@@ -560,11 +577,11 @@ export const OPERATORS: Record<Operator, string> = {
 export const OPERATED_BY: Record<string, string> = { ...OPERATORS, other: "None of these" };
 export const isOperator = (answer: string): answer is Operator => Object.hasOwn(OPERATORS, answer);
 
-/** Whose facilities can have a letter in place of a state license (25 U.S.C. 1647a(a)(2)). */
+/** Operators whose facilities can use a letter instead of a state license (25 U.S.C. 1647a(a)(2)). */
 export const LETTER_FOR_LICENSE: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"]);
 /**
- * Whose facilities the Federal Tort Claims Act covers. An urban Indian organization is not in 25 U.S.C. 5321(d). It can be
- * covered under another law, and this app has no rule for that.
+ * Operators whose facilities are covered by the Federal Tort Claims Act. Urban Indian organizations aren't named in 25
+ * U.S.C. 5321(d). They can be covered under another law, but the app has no rule for that.
  */
 export const LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"]);
 
@@ -595,16 +612,16 @@ export const SOURCE_NAMES: Record<SourceId, string> = {
   plan_records: "Plan quality and complaint records",
 };
 
-/** What a person records after a manual check when the source does not have the facility at all. */
+/** What a person records after a manual check when the source has no record of the facility. */
 export const NO_RECORD = "No record";
 
-/** Without one of these in effect, federal rules leave the plan no choice (42 CFR 422.204(b)). */
+/** Federal rules don't let the plan approve a provider unless these are in effect (42 CFR 422.204(b)). */
 export const MUST_BE_IN_EFFECT: ReadonlySet<string> = new Set(["license", "facility_license", "medicare_agreement"]);
 
 /**
- * How each kind of problem can be settled by a person. A kind that is not listed can only be fixed with new evidence,
- * so nobody can wave through ended insurance or a source that is down. A license that is not in effect can go to the
- * committee, but only to be declined: once a person has confirmed it, the file cannot be approved.
+ * The ways a person can resolve each kind of issue. A kind that isn't listed needs new evidence, so nobody can approve
+ * expired insurance or a source that didn't respond. A license that isn't in effect can go to the committee, but once a
+ * person has confirmed it, the committee can only decline.
  */
 export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   mismatch: ["explained", "for_committee"],
@@ -626,7 +643,9 @@ export const SETTLED_BY: Partial<Record<FindingKind, Outcome[]>> = {
   accreditation_lapsed: ["accepted_alternative", "for_committee"],
 };
 
-/** Settling one of these takes judgment, so the file stops being clean and goes to the committee. The Rules page prints this list. */
+/**
+ * Issues that need the committee's judgment, even after a person has resolved them. The Rules page prints this list.
+ */
 export const NEEDS_COMMITTEE: Partial<Record<FindingKind, string>> = {
   not_in_effect: "A license or Medicare agreement that is not in effect. In this case, the committee can only decline the provider.",
   board_action: "Any action by a board or agency, past or current.",

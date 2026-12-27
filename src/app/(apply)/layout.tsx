@@ -5,7 +5,6 @@ import { Closed } from "@/components/closed";
 import { Notice } from "@/components/notice";
 import { accountsOpen, currentAccount } from "@/server/desk";
 
-/** The guided application. Wide enough to keep the form in sight beside the question. */
 export default async function ApplyLayout({ children }: LayoutProps<"/">) {
   await connection();
   const account = await currentAccount();

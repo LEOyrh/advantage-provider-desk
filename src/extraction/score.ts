@@ -2,7 +2,7 @@
 import type { Paper } from "@/seed/papers";
 import { checkReadings } from "./extract";
 
-/** Compares what the model said with what each sample document really says. */
+/** Compares the model's readings with the known values of each sample document. */
 
 export interface Miss {
   paper: string;
@@ -16,13 +16,13 @@ export interface Score {
   documents: number;
   values: number;
   correct: number;
-  /** Values the document has and the model left out. */
+  /** Values in the document that the model left out. */
   missed: Miss[];
-  /** Wrong values the quote check stopped. A person is asked to read these. */
+  /** Wrong values that the quote check stopped. A person is asked to read these. */
   caught: Miss[];
-  /** Wrong values that got past the quote check. Only the person reviewing the line can catch these. */
+  /** Wrong values that passed the quote check. Only the person reviewing the item can catch these. */
   slipped: Miss[];
-  /** Right values the quote check refused, which costs a person a look. */
+  /** Correct values that the quote check rejected, so a person has to read them. */
   refused: Miss[];
 }
 

@@ -3,13 +3,18 @@ import type { ReactNode } from "react";
 import { answerColleague, askApplicant, askColleague, askSources, recordHandCheck, recordReading, settle, takeBackQuestion } from "@/app/actions";
 import type { AuditEvent } from "@/db/load";
 import { longDate } from "@/domain/dates";
-import { ROLE_NAMES, lineName } from "@/domain/describe";
-import { readable, targetNameOf, type Finding, type Line } from "@/domain/evaluate";
+import { lineName } from "@/domain/describe";
+import type { Finding, Line } from "@/domain/evaluate/line";
+import { readable } from "@/domain/evaluate/readings";
+import { targetNameOf } from "@/domain/evaluate/targets";
 import { hint, label } from "@/domain/fields";
+import { ROLE_NAMES } from "@/domain/labels";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
-import { REVIEWERS, bestToAsk, canAskColleague, canBeAsked, canRequest, hasToStayOut, missingQuestions, storyOf, waysOut, type Way } from "@/domain/remedy";
+import {
+  REVIEWERS, bestToAsk, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, mustStayIndependent, missingQuestions, lineHistory,
+  resolutionSteps, type Way,
+} from "@/domain/remedy";
 import type { CaseFile, Escalation, Outcome, Person } from "@/domain/types";
-import { canAsk, canAskAgain } from "@/seed/build";
 import { ActionForm } from "./action-form";
 import { when } from "./history";
 
@@ -18,15 +23,15 @@ interface Props {
   line: Line;
   people: Person[];
   person: Person;
-  /** They are a coordinator, and the file is still open. */
+  /** The viewer is a coordinator and the file is still open. */
   works: boolean;
   name: (id: string) => string;
 }
 
-/** What to do about a line that failed: every way out, in the order to try them, each with its form. */
+/** The ways to resolve an item with an issue, in the order to try them, each with its form. */
 export function Remedy(props: Props) {
   const { file, line, works, name } = props;
-  const steps = waysOut(file, line, name);
+  const steps = resolutionSteps(file, line, name);
   if (steps.length === 0) return null;
   return (
     <div>
@@ -189,7 +194,7 @@ function ReadByHand({ caseId, documentId, fields }: { caseId: string; documentId
 }
 
 function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
-  // A training letter has no number and never ends, so the form does not ask for either.
+  // Some documents, such as a training letter, have no number or expiry date, so the form asks only for what applies.
   const has = (part: RegExp) => line.requirement.fields.some((field) => part.test(field));
   return (
     <ActionForm action={recordHandCheck} fields={{ caseId, lineId: line.id }} submit="Record and sign" busy="Signing">
@@ -235,10 +240,10 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
   );
 }
 
-/** Anyone on the staff who may be asked about this line, with whoever most likely knows chosen already. */
+/** Asks a colleague about this item. The role most likely to know the answer is preselected. */
 export function AskColleague({ file, line, people, person }: { file: CaseFile; line: Line; people: Person[]; person: Person }) {
   if (!canAskColleague(line)) return null;
-  const could = people.filter((p) => canBeAsked(p, person, line) && !hasToStayOut(p, file, people));
+  const could = people.filter((p) => canBeAsked(p, person, line) && !mustStayIndependent(p, file, people));
   return (
     <ActionForm action={askColleague} fields={{ caseId: file.record.id, lineId: line.id }} submit="Send the question" busy="Sending" quiet>
       <label className="block">
@@ -255,12 +260,11 @@ export function AskColleague({ file, line, people, person }: { file: CaseFile; l
         <span className="label">Your question</span>
         <textarea name="question" className="field" rows={2} required minLength={15} maxLength={500} />
       </label>
-      <p className="text-soft">They have {CLOCK.colleague} days to answer. Answering counts as work on this file, so they will not be able to decide it.</p>
+      <p className="text-soft">They have {CLOCK.colleague} days to answer. Answering counts as work on this file, so they will not be able to approve or decline this provider.</p>
     </ActionForm>
   );
 }
 
-/** Questions about this line and what came back. Whoever was asked can answer right here. */
 export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Pick<Line, "id" | "requirement">; person: Person; open: boolean; name: (id: string) => string }) {
   const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
   if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>A question was asked about this result. It is visible only to people who review the file.</p>;
@@ -286,7 +290,7 @@ export function Questions({ file, line, person, open, name }: { file: CaseFile; 
               <span className="label">Your answer</span>
               <textarea name="answer" className="field" rows={3} required minLength={15} maxLength={1000} />
             </label>
-            <p className="text-soft">Please answer by {longDate(e.dueOn)}. Answering counts as work on this file, so you will not be able to decide it.</p>
+            <p className="text-soft">Please answer by {longDate(e.dueOn)}. Answering counts as work on this file, so you will not be able to approve or decline this provider.</p>
           </ActionForm>
         </div>
       ) : (
@@ -296,12 +300,15 @@ export function Questions({ file, line, person, open, name }: { file: CaseFile; 
   ));
 }
 
-/** Questions about items that are not on the file any more. Nobody can decide the file before they are closed, so they have to be somewhere. */
+/**
+ * Questions about items that are no longer part of the file. They are listed here because the file can't be decided
+ * while one is open.
+ */
 export function LeftoverQuestions({ file, leftover, person, name }: { file: CaseFile; leftover: Escalation[]; person: Person; name: (id: string) => string }) {
   return (
     <section className="sheet mt-8 space-y-5 p-6">
       <h2>Open questions about removed items</h2>
-      <p className="max-w-[62ch]">These items are no longer part of the file. Before anyone can decide it, each question has to be answered or withdrawn.</p>
+      <p className="max-w-[62ch]">These items are no longer part of the file. Before anyone can approve or decline this provider, each question has to be answered or withdrawn.</p>
       {leftover.map((e) => (
         <div key={e.id} className="space-y-3 [&>.border-l-4]:pl-4">
           <p className="font-semibold">
@@ -316,9 +323,8 @@ export function LeftoverQuestions({ file, leftover, person, name }: { file: Case
   );
 }
 
-/** Everything that was tried on a line that failed at some point, in order. */
 export function Story({ line, events, name }: { line: Line; events: AuditEvent[]; name: (id: string) => string }) {
-  const beats = storyOf(line, events);
+  const beats = lineHistory(line, events);
   const over = line.state === "done";
   return (
     <details open={over}>

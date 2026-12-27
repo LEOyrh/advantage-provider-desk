@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { ROLE_NAMES } from "@/domain/describe";
+import { ROLE_NAMES } from "@/domain/labels";
 import type { Person, Role } from "@/domain/types";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { LIMITS } from "./workspace";
 
 /**
- * The other half of the log. Changes write their own line, together with the change. This is about looking: who opened
- * a file, who was refused, who acted as somebody else, and who took a copy of the log.
+ * The access log: who opened a file, was refused, acted as someone else, or downloaded the log. Changes are logged
+ * separately, together with the change itself.
  */
 
 export const LOOKS = {
@@ -17,14 +17,15 @@ export const LOOKS = {
 } as const;
 export type Look = keyof typeof LOOKS;
 
-/** Who looked at what can say something about a colleague. Only compliance reads it. */
+/** Only compliance may read the access log, because it shows what individual colleagues do. */
 export const mayReadLooks = (role: Role) => role === "compliance";
 
 /**
- * Writes one line. Opening the same page, or being refused the same thing, within ten minutes is one line, so reloading
- * does not bury the rest. A file that does not exist is left out, because its name is whatever somebody typed.
+ * Writes one entry. Opening the same page or being refused the same action again within ten minutes adds no new entry,
+ * so reloads don't crowd out the rest. The file is left empty if it doesn't exist, because its id is only what the
+ * visitor typed.
  */
-export async function noteLook({ db, workspaceId, person, now }: Context, what: Look, caseId: string | null, summary: string): Promise<void> {
+export async function logAccess({ db, workspaceId, person, now }: Context, what: Look, caseId: string | null, summary: string): Promise<void> {
   await db.query(
     `insert into credentialing.access_event (workspace_id, at, person_id, role, what, case_id, summary)
      select $1::uuid, $2::timestamptz, $3::text, $4::text, $5::text, (select id from credentialing.credential_case where workspace_id = $1 and id = $6), $7::text
@@ -37,13 +38,16 @@ export async function noteLook({ db, workspaceId, person, now }: Context, what: 
   );
 }
 
-/** A desk of the demo keeps so many of these and no more. From then on the log is not complete, and has to say so. */
+/**
+ * True if this demo workspace has reached its limit of access entries. The log is incomplete from then on, and the page
+ * has to say so.
+ */
 export const looksAreFull = async ({ db, workspaceId }: Context): Promise<boolean> =>
   (await db.query("select 1 from credentialing.access_event where workspace_id = $1 offset $2 limit 1", [workspaceId, LIMITS.looks - 1])).length > 0;
 
 export const LOOKS_FULL = `Newer views are not listed. The demo records up to ${LIMITS.looks.toLocaleString("en-US")} views in each workspace, and this one has reached that number. The record of changes is still complete.`;
 
-/** What to show. Null means all of it. */
+/** The filters. Null means no filter. */
 export interface Wanted {
   who: string | null;
   file: string | null;
@@ -53,10 +57,10 @@ export interface Wanted {
 export interface LogLine {
   key: string;
   at: string;
-  /** When the row was really written. The desk of the demo has a date of its own. */
+  /** The real time the row was written. `at` uses the demo's own date. */
   writtenAt: string;
   actor: string;
-  /** What they were then, for a look. A change does not say, and there it is what they are now. */
+  /** The person's role at the time of an access entry. Null for a change, where the current role is shown. */
   role: Role | null;
   what: string;
   caseId: string | null;
@@ -65,7 +69,9 @@ export interface LogLine {
 
 const utc = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
-/** Changes and looks in one list, newest first. Someone who may not read the looks gets the changes only. */
+/**
+ * Changes and access entries in one list, newest first. A person who may not read the access log gets the changes only.
+ */
 export async function loadLog({ db, workspaceId, person }: Context, { who, file, kind }: Wanted, limit: number): Promise<LogLine[]> {
   const looks = mayReadLooks(person.role) && kind !== "changes";
   const changes = kind === null || kind === "changes" || !mayReadLooks(person.role);
@@ -81,14 +87,25 @@ export async function loadLog({ db, workspaceId, person }: Context, { who, file,
   );
 }
 
-/** A spreadsheet runs a cell that starts with one of these, and some take the wide ones of Asian keyboards too. */
+/**
+ * Spreadsheets run a cell that starts with one of these characters as a formula. Some also accept the full-width
+ * versions from Asian keyboards.
+ */
 const cell = (text: string) => `"${(/^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
 
 export function asCsv(lines: LogLine[], people: Person[], files: Map<string, string>): string {
   const rows = lines.map((line) => {
     const person = people.find((p) => p.id === line.actor);
     const role = line.role ?? person?.role;
-    return [line.at, line.writtenAt, line.actor === "system" ? "System" : (person?.name ?? line.actor), role ? ROLE_NAMES[role] : "", line.what, line.caseId ? (files.get(line.caseId) ?? line.caseId) : "", line.summary];
+    return [
+      line.at,
+      line.writtenAt,
+      line.actor === "system" ? "System" : (person?.name ?? line.actor),
+      role ? ROLE_NAMES[role] : "",
+      line.what,
+      line.caseId ? (files.get(line.caseId) ?? line.caseId) : "",
+      line.summary,
+    ];
   });
   return [["Time (UTC)", "Recorded (UTC)", "Who", "Role", "What", "File", "Details"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }

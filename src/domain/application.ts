@@ -2,20 +2,21 @@
 import { addMonths, isDate, monthName } from "./dates";
 import { NOBODY } from "./fields";
 import { findGaps, type Gap } from "./gaps";
-import { person, plain } from "./names";
+import { normalizePersonName, plain } from "./names";
 import {
   FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, answerLine, dateLine, facilityAnswerLine, jobLine, legalNameLine, nameLine, npiLine, ownerLine, printFacilityForm, printForm, siteLine,
   type FacilityForm, type Form, type Job, type Owned, type Site,
 } from "./form";
+import { npiProblem } from "./npi";
 import { FACILITY_TYPES, OPERATED_BY, OPERATORS, PLAN, isOperator } from "./policy";
 import { hasSsn } from "./ssn";
 
 /**
- * The application as a list of questions: what is asked, what a good answer looks like, and what is still open. The
- * page shows one step at a time, and signing asks the same rules again, so nothing depends on the page having asked.
+ * The application as a list of questions: what is asked, which answers are valid, and what is still missing. The page
+ * shows one step at a time. Signing applies the same rules again, so it doesn't rely on what the page checked.
  *
- * One clinician and one organization fill in different parts. Both sets of answers are kept, so somebody who picked the
- * wrong one can go back without losing anything. Only the answers of the one who applies are checked and sent.
+ * A person and an organization answer different questions. Both sets of answers are kept, so an applicant who chose the
+ * wrong type can switch without losing anything. Only the answers for the chosen type are checked and sent.
  */
 
 export type YesNo = "yes" | "no";
@@ -25,7 +26,7 @@ export interface Answers {
   applicant: Applicant;
   npi: string;
   name: string;
-  /** Another name they have worked under. Boards keep the old one. */
+  /** Another name the applicant has worked under. Licensing boards may still have the old one. */
   otherName: string;
   birthDate: string;
   profession: string;
@@ -35,7 +36,6 @@ export interface Answers {
   employed: string;
   tribal: string;
   jobs: Job[];
-  /** Why there is a gap in the jobs, when there is one. */
   gapNote: string;
   boardCertified: string;
   controlledDrugs: string;
@@ -56,7 +56,7 @@ export interface Answers {
   operatedBy: string;
   sites: Site[];
   owners: Owned[];
-  /** "yes" once somebody says so. Leaving the list empty says nothing. */
+  /** "yes" if the applicant confirms that nobody owns enough to be listed. An empty list alone doesn't show that. */
   noOwners: string;
   officer: string;
   officerTitle: string;
@@ -130,8 +130,8 @@ export const PERSON_STEPS = [
 ] as const satisfies readonly Step[];
 
 /**
- * An organization is not asked what its papers show, such as the number of its license or who accredited it. It would
- * be one more thing to type and one more thing that can differ. The papers are asked for once the form is in.
+ * The application doesn't ask an organization for details that its documents show, such as the license number. Typing
+ * them would be extra work and could create differences. The documents are requested after the form is signed.
  */
 export const ORGANIZATION_STEPS = [
   { id: "number", title: "NPI number", fields: ["orgNpi"] },
@@ -145,7 +145,6 @@ export const ORGANIZATION_STEPS = [
 
 export const STEPS = [...PERSON_STEPS, ...ORGANIZATION_STEPS];
 
-/** The parts under the headings people think in. */
 const CHAPTERS = {
   person: [
     { title: "You", steps: ["npi", "you", "place"] },
@@ -166,7 +165,7 @@ type Who = Pick<Answers, "applicant">;
 export const stepsFor = ({ applicant }: Who) => (applicant === "organization" ? ORGANIZATION_STEPS : PERSON_STEPS);
 export const chaptersFor = ({ applicant }: Who) => CHAPTERS[applicant];
 
-/** The answers that are a list. Something is added to one at a time, and these are the boxes for it. */
+/** Steps whose answer is a list. The applicant adds one entry at a time with these inputs. */
 export const LISTS = {
   work: { field: "jobs", boxes: ["place", "from", "to"] },
   sites: { field: "sites", boxes: ["siteName", "siteCity"] },
@@ -180,30 +179,23 @@ export const isListStep = (step: string): step is ListStep => Object.hasOwn(LIST
 
 export interface Problem {
   field: keyof Answers;
-  /** Which box it is about, for something that is added to a list. */
+  /** The input that the problem is about, for a list entry. */
   part?: Box;
   text: string;
 }
 
-/** Twenty owners of 5% are all there can be. */
+/** At 5% each, there can be at most 20 owners. */
 export const MOST = 20;
 export const OWNER_FROM = 5;
 const EARLIEST_JOB = "1950-01";
 const LONGEST = { line: 120, note: 1000 };
 
 /**
- * A number that passes the official check digit (Luhn, with 80840 in front) can belong to a real person. Nothing here
- * may ever be made up about one of those.
+ * Checks one line of text for the form. Line breaks aren't allowed, because the text after one could look like the next
+ * line of the form.
  */
-export function couldBeReal(npi: string): boolean {
-  if (!/^\d{10}$/.test(npi)) return false;
-  const digits = `80840${npi}`.split("").map(Number).reverse();
-  return digits.reduce((sum, digit, i) => sum + (i % 2 === 0 ? digit : digit * 2 > 9 ? digit * 2 - 9 : digit * 2), 0) % 10 === 0;
-}
-
-/** One line of text for a form. A line break in a name could pass itself off as the next line of the form. */
 function line(text: string, empty: string): string | null {
-  // A row of stars is no name either. Nothing could be looked up with it, and nobody could sign it.
+  // Text without letters or digits, such as a row of stars, also counts as empty.
   if (plain(text) === "") return empty;
   if (/[\p{Cc}\u2028\u2029]/u.test(text)) return "Enter this on one line.";
   if (text.length > LONGEST.line) return `Use at most ${LONGEST.line} characters.`;
@@ -220,10 +212,9 @@ const ssn = (text: string) => (hasSsn(text) ? "This looks like a Social Security
 export const yesNo = (value: string) => (value === "yes" || value === "no" ? null : "Choose yes or no.");
 const isMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 
-/** As the rules read a job, and as the reading of a typed application stores it. */
+/** The format in which the rules read a job and in which it is stored. */
 export const jobText = (job: Job) => `${job.from} to ${job.to} at ${job.place.trim()}`;
 
-/** Everything that is wrong with one job, each with the box it is about. */
 export function jobProblems(job: Job, today: string): { part: Box; text: string }[] {
   const month = today.slice(0, 7);
   const ended = job.to !== "present";
@@ -251,25 +242,26 @@ const wrongIn = (boxes: [part: Box, text: string | null][]) => boxes.flatMap(([p
 
 const siteProblems = (site: Site) => wrongIn([["siteName", line(site.name, "Enter the name of this location.")], ["siteCity", line(site.city, "Enter the city.")]]);
 
-/** What is wrong with a share, whoever has it and however small it is. */
+/** Checks a share without the 5% minimum. */
 export const numberProblem = (share: string, empty: string) => (!/^\d{1,3}(\.\d{1,2})?$/.test(share) ? empty : Number(share) > 100 ? "The share cannot be more than 100%." : null);
 const shareProblem = (share: string) => numberProblem(share, "Enter the share as a number, such as 35.") ?? (Number(share) < OWNER_FROM ? `Only list owners with ${OWNER_FROM}% or more.` : null);
-/** What the owners have together. Someone can own part of it through a company that is on the list too, so it can be more than 100. */
+/**
+ * The total of all shares. It can be more than 100, because a person can own a part through a company that is also
+ * listed.
+ */
 export const sharesOf = (owners: Owned[]) => Math.round(owners.reduce((sum, owner) => sum + Number(owner.share), 0) * 100) / 100;
 export const ownerProblems = (owner: Owned) => wrongIn([["ownerName", line(owner.name, "Enter the name of the person or company.")], ["ownerShare", shareProblem(owner.share)]]);
 
-/** Everything that is wrong with one thing before it goes on its list. */
 export const itemProblems = (step: ListStep, item: Item, today: string) =>
   step === "work" ? jobProblems(item as Job, today) : step === "sites" ? siteProblems(item as Site) : ownerProblems(item as Owned);
 
-/** One thing on a list in words. Taking it off again goes by these. */
+/** A list entry as text. Removing an entry identifies it by this text. */
 export const itemText = (step: ListStep, item: Item) => (step === "work" ? jobText(item as Job) : step === "sites" ? siteLine(item as Site) : ownerLine(item as Owned));
 
-/** The same answers with another list. */
 export const withItems = (answers: Answers, step: ListStep, items: Item[], today: string): Answers =>
   step === "work" ? withJobs(answers, items as Job[], today) : tidy({ ...answers, [LISTS[step].field]: items }, today);
 
-/** The gaps an applicant is asked about. The same rule decides later whether the file has any. */
+/** The gaps that the applicant has to explain. The evaluation of the file uses the same rule later. */
 export function gapsIn(jobs: Job[], today: string): Gap[] {
   const gaps = jobs.length > 0 ? findGaps(jobs.map(jobText), today) : [];
   return gaps === "unreadable" ? [] : gaps;
@@ -278,17 +270,18 @@ export function gapsIn(jobs: Job[], today: string): Gap[] {
 /** "from March 2020 to May 2021, and from ..." */
 export const gapText = (gaps: Gap[]) => gaps.map((gap) => `from ${monthName(gap.from)} to ${monthName(gap.to)}`).join(", and ");
 
-/** The same answers with another list of jobs. What someone wrote about a gap is not an answer about a different one. */
+/** Replaces the jobs. The explanation of a gap is removed if the gaps change, because it was about different dates. */
 export function withJobs(answers: Answers, jobs: Job[], today: string): Answers {
   const next = tidy({ ...answers, jobs }, today);
   return gapText(gapsIn(next.jobs, today)) === gapText(gapsIn(answers.jobs, today)) ? next : { ...next, gapNote: "" };
 }
 
-/** "Reyes, Dana" or "Dana Reyes, MD". Nobody could tell later which part is the last name, and Medicare asks for each. */
+/**
+ * Matches "Reyes, Dana" and "Dana Reyes, MD". With a comma, it isn't clear which part is the last name, and Medicare's
+ * directory needs both parts.
+ */
 const TURNED = /,(?!\s*(?:jr|sr|ii|iii|iv)\.?\s*$)|[;\uFF0C\u060C\u3001]/i;
-const npiProblem = (npi: string) => (/^\d{10}$/.test(npi) ? null : `An NPI number has 10 digits.${/^\d+$/.test(npi) ? ` This one has ${npi.length}.` : ""}`);
 
-/** What is wrong with a whole list, one thing at a time. */
 function listProblem(step: ListStep, a: Answers, today: string, what: string, empty: string): string | null {
   const items: Item[] = a[LISTS[step].field];
   if (items.length === 0) return empty;
@@ -316,7 +309,7 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
       if (a.owners.length === 0 && a.noOwners === "yes") return null;
       return listProblem("owners", a, today, "Owner", `Add everyone who owns ${OWNER_FROM}% or more, or check the box that says nobody does.`) ?? twice(a.owners.map((owner) => owner.name));
     case "noOwners":
-      return null; // asked together with the list
+      return null; // checked together with the list
     case "officer":
       return line(a.officer, "Enter the name of the person who will sign.");
     case "officerTitle":
@@ -344,7 +337,7 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
     case "jobs":
       return listProblem("work", a, today, "Job", `Add at least one job from the last ${PLAN.workHistoryYears} years.`);
     case "gapNote": {
-      if (a.jobs.length === 0 || check("jobs", a, today)) return null; // one thing at a time
+      if (a.jobs.length === 0 || check("jobs", a, today)) return null; // the jobs have to be valid first
       const gaps = gapsIn(a.jobs, today);
       return gaps.length > 0 ? note(a.gapNote, `No job is listed ${gapText(gaps)}. Describe in a sentence what you did during that time.`) : null;
     }
@@ -363,7 +356,6 @@ function check(field: keyof Answers, a: Answers, today: string): string | null {
   }
 }
 
-/** What is wrong with the answers of one step. Empty when it is done. */
 export const problemsIn = (step: StepId, answers: Answers, today: string): Problem[] =>
   STEPS.find((s) => s.id === step)!.fields.flatMap((field) => {
     const text = check(field, answers, today);
@@ -372,7 +364,10 @@ export const problemsIn = (step: StepId, answers: Answers, today: string): Probl
 
 export const isDone = (step: StepId, answers: Answers, today: string) => problemsIn(step, answers, today).length === 0;
 
-/** What someone agrees to when they sign. Changing a word makes a new version. The plan's counsel has the last say on it. */
+/**
+ * The statement the applicant agrees to by signing. Any change to the wording needs a new version. The plan's counsel
+ * has the final say on the text.
+ */
 export interface Statement {
   version: string;
   says: string;
@@ -383,7 +378,6 @@ export const STATEMENT: Statement = {
   says: "I attest that the information in this application is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to decline it. The plan may contact licensing boards, schools, insurers and other sources to verify this information.",
   agrees: "I agree to sign this form electronically. My typed name is my signature.",
 };
-/** For someone who signs for an organization. */
 export const ORGANIZATION_STATEMENT: Statement = {
   version: "organization-2026-12-23.2",
   says: "I am authorized to sign for this organization. I attest that the information in this application is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to decline it. The plan may contact licensing agencies, Medicare, accreditors, insurers and other sources to verify this information, and may check everyone I named against the federal exclusion list.",
@@ -391,25 +385,28 @@ export const ORGANIZATION_STATEMENT: Statement = {
 };
 export const statementFor = ({ applicant }: Who): Statement => (applicant === "organization" ? ORGANIZATION_STATEMENT : STATEMENT);
 
-/** Without the characters that show nothing. Nobody can check or sign what they cannot see. */
+/** Removes invisible characters, because nobody can check or sign what they can't see. */
 const visible = (text: string) => text.replace(/[\p{Cf}\p{DI}\u2800]/gu, "");
-/** The form puts two spaces between a question and its answer. A wide gap in a note could pass for that. */
+/**
+ * Reduces wide gaps to one space. The form puts two spaces between a question and its answer, so a wide gap in a note
+ * could look like an answer.
+ */
 const spaced = (text: string) => visible(text).replace(/\p{Zs}+/gu, " ").trim();
 export const oneLine = (text: string) => spaced(text.replace(/[\p{Cc}\u2028\u2029]+/gu, " "));
 
-/** The first name that is there twice, in any spelling. The rules compare owners in the same way. */
+/** Finds a name that is listed twice, even with different spelling. The rules compare owners in the same way. */
 export function twice(names: string[]): string | null {
   const again = names.find((name, i) => names.slice(0, i).some((before) => plain(before) === plain(name)));
   return again ? `${again} is listed twice.` : null;
 }
-/** What people write names with. A name on the form that has something else in it can be typed exactly as it is. */
+/** Characters that are common in names. A typed name with any other character has to match the form exactly. */
 const NAME = /^[\p{L}\p{M}\p{Pd} .,'\u2018\u2019()]{1,120}$/u;
-/** Doctors write their name with "Dr." in front or a title behind it, and without. All of it is their name. */
-export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && person(typed) !== "" && person(typed) === person(name);
+/** True if the typed signature matches the name on the form. "Dr." and titles such as MD are ignored. */
+export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && normalizePersonName(typed) !== "" && normalizePersonName(typed) === normalizePersonName(name);
 
 /**
- * The answers as they are stored: without wide gaps or characters nobody can see, and without a note that no question
- * asks for any more. A note left behind by a changed answer would be stored without ever being checked.
+ * The answers in the form they are stored: without wide gaps, invisible characters or notes that no longer belong to a
+ * question. A note left over from a changed answer would otherwise be stored without being checked.
  */
 export function tidy(answers: Answers, today: string): Answers {
   const tidied = { ...answers, jobs: answers.jobs.map((job) => ({ ...job, place: spaced(job.place) })).sort((a, b) => `${b.to}${b.from}`.localeCompare(`${a.to}${a.from}`)) };
@@ -425,7 +422,6 @@ export function tidy(answers: Answers, today: string): Answers {
   return tidied;
 }
 
-/** The answers as the printed form. */
 export function formOf(a: Answers, signedOn: string | null): Form {
   const yes: Form["yes"] = {};
   for (const { answer } of QUESTIONS) if (a[answer] === "yes") yes[answer] = answer === "boardCertified" || answer === "controlledDrugs" ? "" : a[`${answer}Note`];
@@ -451,7 +447,9 @@ export function formOf(a: Answers, signedOn: string | null): Form {
   };
 }
 
-/** The answer about who operates it, in words that say enough without the other choices next to them. */
+/**
+ * The operator as printed on the form. "None of these" is written out, because the form doesn't show the other choices.
+ */
 export const operatorText = (operatedBy: string) => (isOperator(operatedBy) ? OPERATORS[operatedBy] : operatedBy === "other" ? "Someone other than the Indian Health Service, a tribe or tribal organization, or an urban Indian organization" : "");
 
 export function facilityFormOf(a: Answers, signedOn: string | null): FacilityForm {
@@ -472,13 +470,13 @@ export function facilityFormOf(a: Answers, signedOn: string | null): FacilityFor
   };
 }
 
-/** The form of whoever applies, in the words that get signed. */
+/** The printed form for a person or an organization, with the exact words that are signed. */
 export const printed = (a: Answers, signedOn: string | null): string => (a.applicant === "organization" ? printFacilityForm(facilityFormOf(a, signedOn)) : printForm(formOf(a, signedOn)));
 
-/** Who applies, under which number, and whose name has to be under it. For a clinician all of that is one person. */
+/** The applicant's name and NPI, and the person who has to sign. For a clinician, that is the same person. */
 export const aboutWhom = (a: Answers) => (a.applicant === "organization" ? { name: a.orgName, npi: a.orgNpi, signer: a.officer } : { name: a.name, npi: a.npi, signer: a.name });
 
-/** Each typed answer, next to the words on the form that show it. The same shape as what AI copies from a paper. */
+/** Each typed answer with the words on the form that show it, in the same format as an AI reading. */
 export function typedReadings(a: Answers, signedOn: string): { field: string; value: string; quote: string }[] {
   if (a.applicant === "organization") {
     const { yes } = facilityFormOf(a, signedOn);
@@ -500,7 +498,10 @@ export function typedReadings(a: Answers, signedOn: string): { field: string; va
   ];
 }
 
-/** Nobody has these numbers: they fail the check digit. Several, so that one account can send more than one. */
+/**
+ * Fictional doctors. Their NPIs fail the check digit, so they can't belong to anyone. There are several, so that one
+ * account can send more than one application.
+ */
 export const SAMPLE_DOCTORS = [
   { npi: "1990000300", name: "Robin Ashby" },
   { npi: "1990000318", name: "Casey Merrill" },
@@ -509,7 +510,7 @@ export const SAMPLE_DOCTORS = [
   { npi: "1990000342", name: "Quinn Halloran" },
 ];
 
-/** Someone who does not exist, with a gap in the work history so the plan has something to look at. */
+/** A fictional applicant with a gap in the work history, so that the plan has an issue to review. */
 export function sampleAnswers(today: string, doctor = SAMPLE_DOCTORS[0]): Answers {
   const monthsAgo = (months: number) => addMonths(`${today.slice(0, 7)}-01`, -months).slice(0, 7);
   return {
@@ -537,7 +538,7 @@ export function sampleAnswers(today: string, doctor = SAMPLE_DOCTORS[0]): Answer
   };
 }
 
-/** Two that do not exist. The first has something in its record for the plan to look at, and no single owner. */
+/** Fictional organizations. The first one has an agency action to review and no owner with 5% or more. */
 export const SAMPLE_ORGANIZATIONS: Partial<Answers>[] = [
   {
     orgNpi: "1990000359",
@@ -567,5 +568,5 @@ export const SAMPLE_ORGANIZATIONS: Partial<Answers>[] = [
 ];
 export const sampleOrganization = (which = SAMPLE_ORGANIZATIONS[0]): Answers => ({ ...EMPTY, ...which, applicant: "organization" });
 
-/** Where to go on, or null when every question that applies has a good answer and the application can be signed. */
+/** The first step that still has a problem, or null when the application can be signed. */
 export const openStep = (answers: Answers, today: string): StepId | null => stepsFor(answers).find((step) => !isDone(step.id, answers, today))?.id ?? null;

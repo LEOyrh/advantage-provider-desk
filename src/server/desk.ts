@@ -11,14 +11,14 @@ import { linksIn, sendWithResend, type Email } from "./email";
 import { deliver } from "./notices";
 import { visitorMark } from "./visitor";
 
-/** Puts the account rules together with this site: its database, its address, its cookies and its email service. */
+/** Connects the account rules to this site's database, address, cookies and email service. */
 
 const HOSTED = Boolean(process.env.VERCEL);
 export const siteAddress = HOSTED ? "https://advantage-provider-desk.leoyrh.com" : (process.env.SITE_URL || "http://localhost:3000");
 const SECRET = process.env.AUTH_SECRET || (HOSTED ? null : "only-on-this-computer-0123456789-0123456789");
 const MAIL_KEY = process.env.RESEND_API_KEY;
 
-/** Without a secret or a way to send the confirmation, nobody could finish signing up. The pages say so instead. */
+/** False without a secret or an email service, because nobody could finish signing up. The pages say so instead. */
 export const accountsOpen = () => SECRET !== null && (Boolean(MAIL_KEY) || !HOSTED);
 
 async function sendNow(email: Email) {
@@ -27,7 +27,7 @@ async function sendNow(email: Email) {
   console.log(`\nTo: ${email.to}\nSubject: ${email.subject}\n\n${email.text}\n`);
 }
 
-/** Sends what is waiting in the outbox. A failure stays there, and is tried again. */
+/** Sends the emails waiting in the outbox. A failed email stays there and is retried. */
 export async function deliverMail() {
   if (SECRET === null) return { sent: 0, failed: 0 };
   const db = await getDb();
@@ -49,10 +49,10 @@ function authFor(db: Db, secret: string): Auth {
   return shared.deskAuth.auth;
 }
 
-/** The page has been answered by then, so all that is left to do about a failure is to write it down. */
+/** The response has already been sent, so a failure can only be logged. */
 const later = (work: Promise<unknown>) => after(work.catch((error) => console.error("Could not finish something for an account.", error)));
 
-/** After any change: it may have written an email, and it is a good moment to try an older one again. */
+/** Runs after any change, which may have queued an email. It also retries older ones. */
 export const deliverSoon = () => after(() => deliverMail().catch((error) => console.error("Could not look into the outbox.", error)));
 
 export async function getDesk(): Promise<Desk> {
@@ -61,5 +61,5 @@ export async function getDesk(): Promise<Desk> {
   return { db, auth: authFor(db, SECRET), secret: SECRET, addressMark: await visitorMark(), headers: await headers(), later };
 }
 
-/** Asked once for each page, however many parts of the page want to know. */
+/** Cached for each request, so several parts of a page can call it. */
 export const currentAccount = cache(async () => (accountsOpen() ? findAccount(await getDesk()) : null));

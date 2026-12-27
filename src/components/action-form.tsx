@@ -13,14 +13,13 @@ interface Props {
   children?: ReactNode;
 }
 
-/** A form that runs one action and says, in place, what happened. */
 export function ActionForm({ action, fields, submit, busy = "Working", quiet, children }: Props) {
   const [state, run, pending] = useActionState(action, null);
   return (
     <form
       action={run}
       className="space-y-3"
-      // React clears a form after its action runs. Keep what the person typed when the answer was no.
+      // React resets a form after its action runs. This keeps the typed values when the action is refused.
       onReset={(event) => event.preventDefault()}
     >
       {Object.entries(fields).map(([name, value]) => (

@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/domain/dates";
-import { evaluate, nameId, type Line } from "@/domain/evaluate";
+import { evaluate } from "@/domain/evaluate";
+import { nameId } from "@/domain/evaluate/checks";
+import type { Line } from "@/domain/evaluate/line";
 import { entriesOf } from "@/domain/feed";
 import { readMonth, sortAnswers } from "@/domain/monitor";
+import { canAsk, canAskAgain } from "@/domain/remedy";
 import type { RosterLine } from "@/domain/roster";
 import { compareRoster, type Row } from "@/domain/roster-list";
 import { confirmedIn } from "@/domain/stops";
 import type { CaseFile, Elsewhere, NamedAtWork, Outcome, SourceAnswer, SourceCheck, Subject } from "@/domain/types";
-import { canAsk, canAskAgain } from "@/seed/build";
 import { doctor, file, group, hospital, license, line, member, named, said, says, world } from "./support/world";
 
 /**
@@ -294,7 +296,8 @@ describe("every short history of a name on two files", () => {
     const state = evaluate(about(), today);
     return {
       is: [state.findings.filter((f) => f.kind === "possible_match" && !f.resolution).length, ...says(world({ files: [about(), theirs], today, subjects: new Map([about().record.subject, hospital, group].map((s) => [s.id, s])) })).a],
-      should: [open.length, ...(open.length > 0 ? ["on_hold", open[0], true] : ["in_network", JOINED, true])],
+      // Members find her for one more day. Two steps are further apart than that, so it only holds for a name from the last one.
+      should: [open.length, ...(open.length > 0 ? ["on_hold", open[0], open[0] === today] : ["in_network", JOINED, true])],
       isDone: state.lines.find((l) => l.id === "exclusion")!.state === "done",
     };
   }

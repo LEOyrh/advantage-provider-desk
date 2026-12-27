@@ -1,16 +1,17 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db } from "@/db/client";
-import type { ClaimsRecord, Status } from "@/domain/feed";
+import type { ClaimsRecord } from "@/domain/claims-comparison";
+import type { Status } from "@/domain/feed";
 
 /**
- * A stand-in for the claims system of a health plan, which pays the bills and belongs to another team or another
- * company. It is here so that the hard parts can be seen: it can be down, refuse a message, hear one twice, or hear two in
- * the wrong order. A real one takes a file or an API call of its own format, and only this file would change.
+ * A simulated claims system. In a real health plan, it pays the bills and belongs to another team or company. This one
+ * can be down, refuse a message, receive one twice, or receive two in the wrong order, so the app's handling can be
+ * shown and tested. A real system would take a file or an API call in its own format, and only this file would change.
  */
 
-/** Only what claims needs. The reason for a hold is nobody's business there. */
+/** Only what the claims system needs. The reason for a hold isn't sent. */
 export interface ToClaims {
-  /** The same message sent twice has the same id. */
+  /** A message that is sent again keeps its id. */
   id: string;
   /** Later messages have higher numbers. */
   version: number;
@@ -36,13 +37,13 @@ export const receive = (db: Db, ws: string, message: ToClaims): Promise<ClaimsRe
     const [before] = await tx.query<{ receipt: string }>("select receipt from credentialing.claims_message where workspace_id = $1 and id = $2::uuid", [ws, message.id]);
     if (before) return { taken: true, receipt: before.receipt };
     const { place } = message;
-    // It needs an address to pay somebody, and none to stop.
+    // The claims system needs an address to start paying a provider, but not to stop.
     if (!place.street && message.status === "in_network") return { taken: false, says: `The address of ${place.name} has no street.` };
 
     const [{ receipts }] = await tx.query<{ receipts: number }>("update credentialing.claims_system set receipts = receipts + 1 where workspace_id = $1 returning receipts", [ws]);
     const receipt = `CL-${String(receipts).padStart(6, "0")}`;
     await tx.query("insert into credentialing.claims_message (workspace_id, id, receipt) values ($1, $2::uuid, $3)", [ws, message.id, receipt]);
-    // An older message that comes late changes nothing.
+    // An older message that arrives late changes nothing.
     await tx.query(
       `insert into credentialing.claims_record as r (workspace_id, npi, place_id, name, place_name, status, since, version) values ($1, $2, $3, $4, $5, $6, $7::date, $8::bigint)
        on conflict (workspace_id, npi, place_id) do update set name = excluded.name, place_name = excluded.place_name, status = excluded.status, since = excluded.since, version = excluded.version
@@ -52,7 +53,10 @@ export const receive = (db: Db, ws: string, message: ToClaims): Promise<ClaimsRe
     return { taken: true, receipt };
   });
 
-/** Everything it has. A plan asks for this every so often and compares, because messages get lost in ways nobody thought of. */
+/**
+ * Every record in the claims system. The plan compares them with its own from time to time, because messages can get
+ * lost.
+ */
 export const recordsOf = (db: Db, ws: string): Promise<ClaimsRecord[]> =>
   db.transaction(async (tx) => {
     await mustAnswer(tx, ws);
@@ -62,6 +66,6 @@ export const recordsOf = (db: Db, ws: string): Promise<ClaimsRecord[]> =>
     );
   });
 
-/** For the demo: turns it off, so that everybody can see what happens then. */
+/** Turns the claims system off or on, to show in the demo what happens when it is down. */
 export const setAnswers = async (tx: Db, ws: string, answers: boolean) => void (await tx.query("update credentialing.claims_system set answers = $2 where workspace_id = $1", [ws, answers]));
 export const doesAnswer = async (db: Db, ws: string) => (await db.query<{ answers: boolean }>("select answers from credentialing.claims_system where workspace_id = $1", [ws]))[0]?.answers ?? true;

@@ -4,11 +4,11 @@ import type { Entry } from "./feed";
 import { plain } from "./names";
 
 /**
- * The file from which Medicare's own site takes a plan's directory. The layout is the one plans publish for plan year
- * 2027, from the guide of CMS of September 4, 2026. The problems have the numbers of CMS, so that a letter from CMS and this page speak of the same thing.
+ * Builds the directory file that Medicare's own site imports from a plan. The format is the one for plan year 2027,
+ * from the CMS guide of September 4, 2026. Problems use CMS's codes, so they match the letters that CMS sends.
  */
 
-/** Made up. A real one is the contract, the plan and the segment, as CMS gave them out. */
+/** Fictional. A real ID has the contract, plan and segment numbers from CMS. */
 export const PLAN_ID = "H9999-001-000";
 const PLAN_YEAR = "2027";
 const NETWORK = "Advantage Provider Desk sample network";
@@ -32,18 +32,17 @@ export interface DirectoryRecord {
   }[];
 }
 
-/** What was published, and when. */
 export interface Published {
   entry: Entry;
   on: string;
 }
 
-/** The only ones that CMS takes, and how it writes them. */
+/** The only prefixes and suffixes CMS accepts, in its spelling. */
 const PREFIXES = ["Mr.", "Mrs.", "Miss", "Ms.", "Dr."];
 const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV"];
 const among = (list: string[], word: string) => list.find((one) => plain(one) === plain(word));
 
-/** The application takes a name with the first name first, and behind a comma only Jr. and the like. */
+/** Splits a name. The application requires the first name first and allows only suffixes such as Jr. after a comma. */
 function wordsOf(name: string) {
   const [main, ...rest] = name.split(",").map((part) => part.split(/\s+/).filter(Boolean));
   const words = [...main, ...rest.flat().filter((word) => among(SUFFIXES, word))];
@@ -55,25 +54,31 @@ function wordsOf(name: string) {
   return { prefix, words, suffix };
 }
 
-/** No last name starts with an initial. At the end it can be all of it, or a number as in "John Smith V". */
+/**
+ * An initial can't start a last name, unless it is the final word. That can be the whole last name, or a number as in
+ * "John Smith V".
+ */
 const INITIAL = /^\p{L}\.?$/u;
 
 /**
- * Every last name that somebody with this name can have, the shortest one first. If there is more than one, only a person
- * can say. A rule that gets "Maria de la Cruz" right gets "Maria del Carmen Reyes" wrong.
+ * Every possible last name in this name, shortest first. If there is more than one, a person has to choose, because a
+ * rule that works for "Maria de la Cruz" fails for "Maria del Carmen Reyes".
  */
 export const lastNames = (name: string): string[] => {
   const { words } = wordsOf(name);
   return words.flatMap((word, i) => (i === 0 || (INITIAL.test(word) && i < words.length - 1) ? [] : [words.slice(i).join(" ")])).reverse();
 };
 
-/** Nobody has said yet where the last name starts. An answer counts for as long as the name ends with it. */
+/**
+ * True if a person still has to say where the last name starts. An earlier answer counts as long as the name still ends
+ * with it.
+ */
 export const asksLastName = ({ person, name, listing }: Pick<Entry, "person" | "name" | "listing">): boolean => {
   const all = lastNames(name);
   return person && all.length > 1 && !all.includes(listing.lastName ?? "");
 };
 
-/** Until somebody has said it, the last word is the last name. */
+/** Uses the last word as the last name until a person has confirmed it. */
 function nameParts(name: string, said = ""): NonNullable<DirectoryRecord["name"]> {
   const { prefix, words, suffix } = wordsOf(name);
   const last = lastNames(name).includes(said) ? said : (words.at(-1) ?? "");
@@ -81,7 +86,6 @@ function nameParts(name: string, said = ""): NonNullable<DirectoryRecord["name"]
   return { ...(prefix && { prefix }), first: words[0] ?? "", ...(middle && { middle }), last, ...(suffix && { suffix }) };
 }
 
-/** One record for each provider, with every place where members can find them. */
 export function directoryOf(published: Published[]): DirectoryRecord[] {
   const byProvider = Map.groupBy(published.filter(({ entry }) => entry.listed), ({ entry }) => entry.npi);
   return [...byProvider.values()].map((mine) => {
@@ -108,15 +112,17 @@ export function directoryOf(published: Published[]): DirectoryRecord[] {
 }
 
 export interface Problem {
-  /** The number CMS uses. */
   code: string;
-  /** Hidden means that Medicare's site leaves the provider out. A remark has to be put right as well, but they stay in. */
+  /**
+   * "hidden" means that Medicare's site leaves the provider out. "remark" also needs a correction, but the provider is
+   * still shown.
+   */
   weight: "hidden" | "remark";
   npi: string;
   says: string;
 }
 
-/** The checks of CMS that a plan can make on its own, before CMS makes them. */
+/** The CMS checks that a plan can run itself before sending the file. */
 export function problemsIn(records: DirectoryRecord[], today: string): Problem[] {
   return records.flatMap((record) => {
     const { npi } = record;
@@ -149,5 +155,5 @@ export function problemsIn(records: DirectoryRecord[], today: string): Problem[]
   });
 }
 
-/** A plan has 30 days to publish a change (42 CFR 422.111(m) and 422.120). */
+/** A plan has to publish a change within 30 days (42 CFR 422.111(m) and 422.120). */
 export const DAYS_TO_PUBLISH = 30;

@@ -163,7 +163,8 @@ describe("what the pages have to mention", () => {
   it("is a real safeguard on every row of the proof page", () => {
     const proof = page("reference/proof").split("\n## Not done yet")[0];
     const rows = proof.split("\n").filter((line) => /^\| (?!Rule |-)/.test(line) && !line.startsWith("|---"));
-    const broken = new Set([...read("scripts/break.ts").matchAll(/\["([^"]+)", /g)].map(([, name]) => name));
+    const lists = filesIn("scripts/safeguards", /\.ts$/).map(read).join("\n");
+    const broken = new Set([...lists.matchAll(/\["([^"]+)", /g)].map(([, name]) => name));
     expect(rows.length).toBeGreaterThan(30);
     for (const row of rows) {
       const named = [...row.split("|").at(-2)!.matchAll(/`([^`]+)`/g)].map(([, name]) => name);

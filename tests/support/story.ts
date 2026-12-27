@@ -10,6 +10,7 @@ import { applyAgain, whyNotAgain } from "@/server/again";
 import { addTo, fillInSample } from "@/server/applications";
 import { startOf } from "@/server/carry";
 import * as cmd from "@/server/commands";
+import type { Context } from "@/server/context";
 import { papersToSend, readPapers, sendAll, unreadPapers } from "@/server/papers";
 import { signReview } from "@/server/sign-review";
 import { NOW, here, someone, sql } from "./applicants";
@@ -31,7 +32,7 @@ export function story(ws: string) {
   const { db } = here.site;
   const files = () => loadFiles(db, ws);
   const load = async (id: string) => (await loadFiles(db, ws, id))[0];
-  const as = async (id: string, day: string): Promise<cmd.Context> => ({ db, workspaceId: ws, person: (await loadPeople(db, ws)).find((p) => p.id === id)!, now: new Date(`${day}T18:00:00Z`) });
+  const as = async (id: string, day: string): Promise<Context> => ({ db, workspaceId: ws, person: (await loadPeople(db, ws)).find((p) => p.id === id)!, now: new Date(`${day}T18:00:00Z`) });
   const state = async (id: string, day: string) => evaluate(await load(id), day);
   const coordinator = async (id: string) => ((await load(id)).record.subject.kind === "organization" ? "ike" : "nora");
   const start = async (id: string) => startOf(db, ws, await load(id));

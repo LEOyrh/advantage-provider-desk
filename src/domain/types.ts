@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { EvidenceRecord } from "./evidence";
 
-/** The words this system uses. Everything here is plain data, so the rules can be tested without a database. */
+/** The types that the rules use. They are plain data, so the rules can be tested without a database. */
 
 export type Role = "coordinator" | "medical_director" | "committee_chair" | "compliance" | "recruiter" | "applicant";
 
@@ -9,7 +9,7 @@ export interface Person {
   id: string;
   name: string;
   role: Role;
-  /** Set only for applicants: the one case they may open. */
+  /** Applicants only: the one file they can open. */
   caseId: string | null;
 }
 
@@ -20,7 +20,7 @@ export interface Location {
   state: string;
   /** Run by a tribal health program under a self-determination contract or compact. */
   tribalProgram: boolean;
-  /** Is the practitioner employed there? The tribal license exemption covers employees only. */
+  /** The tribal license exemption only covers a practitioner who is employed there. */
   employed: boolean;
 }
 
@@ -38,23 +38,29 @@ export interface Practitioner {
   namedAtWork?: NamedAtWork[];
 }
 
-/** The exclusion list was asked about somebody for a place where they work, and it had the name. That says as much on a file of their own. */
+/**
+ * A result from the exclusion list that had this person's name while checking an organization where they work. It also
+ * counts on the person's own file.
+ */
 export interface NamedAtWork {
   place: string;
   on: string;
   answer: SourceAnswer;
-  /** The names that somebody compared there, or on a file of their own, and ruled out, by `Finding.sameAs`, and the day of it. */
+  /**
+   * The names that a person ruled out, there or on the provider's own file, with the date. `sameAs` is
+   * `Finding.sameAs`.
+   */
   ruledOut: { sameAs: string; on: string }[];
 }
 
-/** Somebody confirmed on a file that a provider, or an owner, is on a list. If it happened more than once, this is the last time. */
+/** The last confirmed match of a provider or an owner on a list, from any file. */
 export interface Elsewhere {
-  /** The line it belongs to on a file about them. */
+  /** The ID of the matching item on a file about this provider. */
   line: string;
-  /** Where they work, if it was on the file of that place. Null for an earlier file of their own. */
+  /** The organization whose file has the confirmation. Null if it was an earlier file of the same provider. */
   place: string | null;
   on: string;
-  /** The day the committee let them back in. Null while it is not over. */
+  /** The day the committee approved the provider again. Null while the match is in effect. */
   over: string | null;
 }
 
@@ -64,22 +70,22 @@ export interface Owner {
   share: number;
 }
 
-/** Somebody on the roster of an organization. Their number is their id. */
+/** A person on an organization's roster. The ID is their NPI. */
 export interface Staff {
   id: string;
   name: string;
-  /** In the network themselves. Then the plan checks them there, and not once more here. */
+  /** True if the person is in the network. They are then checked on their own and not again here. */
   own: boolean;
-  /** Confirmed on the exclusion list on any file, and that is not over. */
+  /** A match on the exclusion list was confirmed on any file and hasn't ended. */
   excluded: boolean;
-  /** The last day on which somebody confirmed them on that list. */
+  /** The last day on which a person confirmed that match. */
   confirmedOn: string | null;
-  /** They were confirmed once, and since this day that is over. */
+  /** The day an earlier confirmed match ended. */
   clearedOn: string | null;
   leftOn: string | null;
 }
 
-/** The operators of a facility for which federal law has rules of its own (25 U.S.C. 1647a, 5321(d)). */
+/** Facility operators with special rules in federal law (25 U.S.C. 1647a, 5321(d)). */
 export type Operator = "ihs" | "tribe" | "urban";
 
 export interface Organization {
@@ -88,7 +94,7 @@ export interface Organization {
   name: string;
   npi: string;
   facilityType: string;
-  /** What the application says about who operates it. Left out for everybody else, and for whoever was never asked. */
+  /** The operator named in the application. Missing if it is someone else or the question was never asked. */
   operatedBy?: Operator;
   locations: Location[];
   owners: Owner[];
@@ -104,12 +110,11 @@ export interface CaseRecord {
   id: string;
   reason: CaseReason;
   receivedOn: string;
-  /** The coordinator who works the file. */
   assignedTo: string;
   subject: Subject;
-  /** The decided file they applied with before, for a new application after a no. */
+  /** The earlier decided file, when a provider applies again after a decline. */
   follows?: string;
-  /** For a full review: the day the last one runs out. */
+  /** Recredentialing only: the day it is due. */
   dueOn?: string;
 }
 
@@ -134,15 +139,14 @@ export interface CaseDocument {
   id: string;
   kind: DocumentKind;
   title: string;
-  /** Which location or owner this document is about, when that matters. */
+  /** The location or owner this document is about, if it isn't about the whole file. */
   target: string | null;
   body: string;
   receivedOn: string;
-  /** The request it answers, if someone asked for it. */
   requestId: string | null;
 }
 
-/** A value copied out of a document, with the words it came from. */
+/** A value copied from a document, with the words it came from. */
 export interface Reading {
   id: string;
   documentId: string;
@@ -150,7 +154,7 @@ export interface Reading {
   value: string;
   quote: string;
   readBy: "ai" | "person";
-  /** Model and prompt version for AI, person id for a person. */
+  /** Model and prompt version for AI, or the ID of the person who read it. */
   reader: string;
   grounded: boolean;
 }
@@ -179,13 +183,13 @@ export type SourceId =
   | "plan_records";
 
 /**
- * What a source said. An answer that leaves out something the rules need is not a pass, so an adapter that has no
- * actions to report says `actions: []`, and never leaves them out.
+ * A result from a source. A missing field that the rules need counts as a problem, so a source without any actions must
+ * return `actions: []` and not leave it out.
  */
 export interface SourceAnswer {
-  /** Is there a record? For exclusion lists this means a name matched. */
+  /** Whether there is a record. For exclusion lists, true means that a name matched. */
   found: boolean;
-  /** Whose record it is, as the source writes it. */
+  /** The name on the record, as the source writes it. */
   name?: string;
   number?: string;
   status?: string;
@@ -193,8 +197,8 @@ export interface SourceAnswer {
   expires?: string;
   detail?: string;
   actions?: { on: string; text: string }[];
-  /** `since` is the first day on the list, where the list says it. */
-  matches?: { name: string; birthDate?: string; since?: string; text: string }[];
+  /** `since` is the first day on the list, if the list shows it. */
+  matches?: { name: string; birthDate?: string; npi?: string; since?: string; text: string }[];
 }
 
 export interface SourceCheck {
@@ -202,20 +206,22 @@ export interface SourceCheck {
   requirementId: string;
   target: string | null;
   source: SourceId;
-  /** "down" is an answer about the source, never about the provider. */
+  /** "down" means that the source didn't respond. It says nothing about the provider. */
   outcome: "answered" | "down";
   answer: SourceAnswer | null;
   checkedOn: string;
   method: "automatic" | "by_hand";
-  /** How a person did it, when done by hand. */
+  /** Manual checks only: how the person did it. */
   reference: string | null;
-  /** The person who asked, or who did it by hand. Null for the checks that were made before the demo opens. */
+  /** The person who started the check or did it manually. Null for checks in the sample data. */
   checkedBy: string | null;
-  /** The check on an earlier file that this is a copy of. It says what was wrong then, and is no answer for today. */
+  /**
+   * The check on an earlier file that this was copied from. It shows a problem from then and isn't a result for today.
+   */
   copyOf?: string;
 }
 
-/** A named person confirming one line of the file. Tied to the evidence they saw. */
+/** A named person's review of one item, tied to the evidence they saw. */
 export interface LineReview {
   id: string;
   lineId: string;
@@ -257,13 +263,13 @@ export type Outcome = "explained" | "not_the_same_person" | "same_person" | "acc
 export interface Resolution {
   id: string;
   findingId: string;
-  /** Hash of the evidence the person was looking at. If the evidence changes, this stops counting. */
+  /** Hash of the evidence the person saw. The resolution stops counting when the evidence changes. */
   fingerprint: string;
-  /** The name, or the action, that it is about, see `Finding.sameAs`. Rows from before version 0.15 do not have it. */
+  /** The name or action it is about, see `Finding.sameAs`. Rows from before version 0.15 don't have it. */
   sameAs?: string | null;
   outcome: Outcome;
   reason: string;
-  /** Record of the Social Security number check. Required to settle a possible exclusion match. */
+  /** How the Social Security number was compared. Required to resolve a possible match on the exclusion list. */
   identityCheck: string | null;
   resolvedBy: string;
   resolvedOn: string;
@@ -277,13 +283,15 @@ export interface ApplicantRequest {
   sentBy: string;
   sentOn: string;
   dueOn: string;
-  /** The problems that were open on its line that day. It counts for no other. Null for one from before this was kept, which counts for all. */
+  /**
+   * The problems that this request covers. Null for requests from before this was stored, which cover every problem on
+   * the item.
+   */
   about?: string[] | null;
-  /** The day all of that was settled. It stays over, whatever goes wrong there later. */
+  /** The day all of those problems were resolved. The request stays closed, even if a new problem appears later. */
   endedOn?: string | null;
 }
 
-/** A question about one line, for one colleague. */
 export interface Escalation {
   id: string;
   lineId: string;
@@ -292,37 +300,40 @@ export interface Escalation {
   askedBy: string;
   askedOn: string;
   dueOn: string;
-  /** What came of it. Null while the colleague has not answered. */
+  /** Null until the colleague answers or the question is withdrawn. */
   reply: { kind: "answered" | "taken_back"; says: string | null; by: string; on: string } | null;
 }
 
 export type Grounds = "excluded" | "license" | "conduct" | "standards" | "unfinished" | "board_certification_only";
 
 export interface Decision {
-  /** Later decisions have higher numbers, also on the same day. The database gives it. */
+  /** Set by the database. A later decision has a higher number, even on the same day. */
   seq?: number;
   outcome: "approved" | "declined";
   route: "medical_director" | "committee";
   decidedBy: string;
   decidedOn: string;
   reason: string;
-  /** Declines only: what the decision rests on. */
+  /** Declines only: the category of the reason. */
   grounds: Grounds | null;
-  /** Approvals only: when the next full review is due. */
+  /** Approvals only: the number of months until recredentialing is due. */
   reviewInMonths: number | null;
   /** Committee only. */
   votesFor: number | null;
   votesAgainst: number | null;
-  /** Declines only: the second reviewer. This person has confirmed it, see `ProposedDecline`. On declines from before that step, the chair only named them. */
+  /**
+   * Declines only: the second reviewer, who confirmed the decline, see `ProposedDecline`. On declines from before that
+   * step existed, the chair only named this person.
+   */
   fairnessReviewer: string | null;
-  /** The whole file as it stood when this was signed, and the hash of exactly that. */
+  /** The whole file as it was when the decision was signed, and the hash of that record. */
   evidence: EvidenceRecord;
   evidenceHash: string;
 }
 
 /**
- * A decline that the committee chair has signed. It is no decision until the second reviewer has confirmed it, so
- * nobody outside the plan hears of it, and nothing in the network changes.
+ * A decline signed by the committee chair. It isn't final until the second reviewer confirms it, so nobody outside the
+ * plan is notified and nothing in the network changes.
  */
 export interface ProposedDecline {
   id: string;
@@ -332,11 +343,10 @@ export interface ProposedDecline {
   grounds: Grounds;
   votesFor: number;
   votesAgainst: number;
-  /** The one person who can confirm it or send it back. */
   reviewer: string;
   /** Hash of all the evidence on the day the chair signed. */
   evidenceHash: string;
-  /** What came of it. Null while it waits. When the evidence has changed, it is over without anybody signing that. */
+  /** How it ended, or null while it waits. "lapsed" means that the evidence changed, so nobody had to sign the end. */
   end: { kind: "confirmed" | "sent_back" | "withdrawn" | "lapsed"; reason: string | null; by: string | null; on: string } | null;
 }
 
@@ -349,7 +359,15 @@ export interface CaseFile {
   resolutions: Resolution[];
   requests: ApplicantRequest[];
   escalations: Escalation[];
-  /** Oldest first. Only one at a time can be without an end. */
+  /** Oldest first. Only one at a time can be open. */
   proposedDeclines: ProposedDecline[];
   decision: Decision | null;
+}
+
+export interface Membership {
+  providerId: string;
+  status: "active" | "ended";
+  since: string;
+  nextReviewOn: string | null;
+  endedOn: string | null;
 }

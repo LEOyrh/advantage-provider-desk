@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-/** On a phone the evidence sits below the list, so choosing a line has to bring it into view. */
+/** Scrolls to the evidence when an item is selected, because on a phone it is below the list. */
 export function Follow({ watch, children }: { watch: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const seen = useRef(watch);

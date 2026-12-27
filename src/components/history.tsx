@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "@/components/link";
 import type { AuditEvent } from "@/db/load";
-import { nameInLog } from "@/domain/describe";
+import { nameInLog } from "@/domain/labels";
 import type { Person } from "@/domain/types";
 
 export const when = (at: string) =>
   new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).format(new Date(at));
 
-/** The log, newest first: when, who, and what they did in plain words. */
 export function History({ events, people, files }: { events: (Omit<AuditEvent, "seq" | "action" | "detail"> & { seq: number | string })[]; people: Person[]; files?: Map<string, string> }) {
   const name = (id: string) => {
     const person = people.find((p) => p.id === id);

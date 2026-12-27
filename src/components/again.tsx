@@ -8,7 +8,7 @@ import { ReviewForm } from "./review-form";
 export interface AgainProps {
   caseId: string;
   known: Known;
-  /** What they signed so far, newest first. */
+  /** The forms the applicant has signed so far, newest first. */
   before: CaseDocument[];
   today: string;
   signer: string;
@@ -16,7 +16,6 @@ export interface AgainProps {
   password: string | null | "not asked";
 }
 
-/** Each form they have signed so far, to open and read. */
 export const SignedBefore = ({ forms }: { forms: CaseDocument[] }) =>
   forms.map((form) => (
     <details key={form.id} className="mt-4">
@@ -27,7 +26,10 @@ export const SignedBefore = ({ forms }: { forms: CaseDocument[] }) =>
     </details>
   ));
 
-/** After a no, or after the end of their place in the network. They read what they sent, answer the questions again and sign. */
+/**
+ * Lets a provider apply again after a decline or after leaving the network. They review their data, answer the
+ * questions again and sign.
+ */
 export function ApplyAgain({ known, before, ...rest }: AgainProps) {
   const { says, agrees } = againStatement(known.subject.kind === "organization");
   return (

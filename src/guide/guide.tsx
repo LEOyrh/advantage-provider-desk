@@ -5,7 +5,7 @@ import { driver } from "driver.js";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { leaveTour, showStop } from "@/app/actions";
-import { ROLE_NAMES } from "@/domain/describe";
+import { ROLE_NAMES } from "@/domain/labels";
 import type { Person } from "@/domain/types";
 import { goTo, isNew, usePlace, type Place } from "./place";
 import { STOPS } from "./stops";
@@ -14,8 +14,8 @@ import "driver.js/dist/driver.css";
 import "./guide.css";
 
 /**
- * Takes people from page to page, as one person after the other, and points at what matters. `driver.js` greys out the
- * page and places the words. Which page, and as whom, is decided here.
+ * The guided tour. It moves through the pages as different people and highlights one element at each stop. This
+ * component chooses the page and the person, and `driver.js` dims the page and places the text.
  */
 export function Guide({ person, people }: { person: Person; people: Person[] }) {
   const path = usePathname();
@@ -40,7 +40,8 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
     if (before !== person.id) move(() => leaveTour(before));
   };
 
-  // They went to another page or switched to somebody else. The tour waits for them, and after its last stop it is over.
+  // The visitor opened another page or switched to another person. The tour pauses, or ends if this was the first or
+  // last stop.
   const left = place?.open === true && !here && !moving && place.leaving !== now;
   useEffect(() => {
     if (!left) return;
@@ -48,12 +49,12 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
     return () => clearTimeout(wait);
   }, [left, at, place]);
 
-  // They have arrived. If they now go back to the page before, they have left the tour.
+  // The new page has opened. If the visitor now returns to the page before it, they have left the tour.
   useEffect(() => {
     if (open && place?.leaving) goTo({ ...place, leaving: undefined });
   }, [open, place]);
 
-  // The first time somebody is here, the welcome comes up by itself.
+  // Show the welcome automatically on the first visit.
   useEffect(() => {
     if (path === "/overview" && isNew()) goTo({ stop: 0, open: true });
   }, [path]);
@@ -83,7 +84,7 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
       onNextClick: () => (at + 1 < STOPS.length ? go(at + 1) : end()),
       onPrevClick: () => (at === 0 ? end() : go(at - 1)),
       onPopoverRender: ({ previousButton }) => {
-        // On the first stop there is nothing to go back to, and the library switches the button off. Here it says no.
+        // The library disables the back button on the first stop. Here that button skips the tour, so enable it again.
         previousButton.disabled = false;
         previousButton.classList.remove("driver-popover-btn-disabled");
       },
@@ -96,7 +97,7 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
       leaving = true;
       tour.destroy();
     };
-    // `go`, `end`, `place` and `people` are made again on each render and mean the same.
+    // `go`, `end`, `place` and `people` are recreated on each render but stay equivalent, so they are left out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, at]);
 
@@ -118,16 +119,17 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
   );
 }
 
-/** Who somebody was before the tour. Whoever has switched to another person by hand since then meant to be that person. */
+/**
+ * The person to switch back to after the tour. If the visitor has switched to another person since then, that choice is
+ * kept.
+ */
 const whoBefore = (place: Place | null, person: Person) => (place?.before && (STOPS[place.stop]?.as ?? person.id) === person.id ? place.before : person.id);
 
-/** Whose page this is, above the words. */
 function who(people: Person[], id: string | null): string {
   const person = people.find((p) => p.id === id);
   return person ? `<p class="guide-who">You are viewing this page as <strong>${person.name}</strong>, ${ROLE_NAMES[person.role].toLowerCase()}</p>` : "";
 }
 
-/** Starts the tour from the beginning, wherever somebody is. */
 export function StartGuide({ person, className }: { person: Person; className: string }) {
   const path = usePathname();
   const place = usePlace();

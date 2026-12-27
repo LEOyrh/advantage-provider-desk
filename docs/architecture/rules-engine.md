@@ -89,7 +89,7 @@ An item can have several issues, and each one is resolved separately. This way, 
 | An owner who reports a sale | Explained once someone has seen proof, or for the committee |
 | Missing, unreadable, too old, or source unavailable | Only new evidence resolves it |
 
-When a coordinator accepts an item, the committee still decides on the file.
+If a coordinator chooses "Accepted" for one of these issues, the committee still has to approve or decline the provider.
 
 The list is `SETTLED_BY` in the policy. A command refuses any resolution that is not on it.
 

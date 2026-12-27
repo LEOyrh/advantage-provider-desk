@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { createHash } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { signIn, signUp, writeEvent, emailMark } from "@/server/accounts";
+import type { Db } from "@/db/client";
+import { deleteAccount, emailMark, signIn, signUp, writeEvent } from "@/server/accounts";
 import { RULES } from "@/server/auth";
 import { linksIn, sendWithResend, withButtons, type Email } from "@/server/email";
 import { LEAKED, OTHER, PASSWORD, SECRET, SITE, no, ok, openSite, token } from "./support/accounts";
@@ -355,6 +356,29 @@ describe("the account page", () => {
     expect(await rows("select id from credentialing.account where email = 'delete@example.com'")).toEqual([]);
     expect(await rows("select c.id from credentialing.credential c left join credentialing.account a on a.id = c.account_id where a.id is null")).toEqual([]);
     expect(await site.events("delete@example.com")).toContain("deleted");
+  });
+
+  it("keeps the account when the line in the log cannot be written", async () => {
+    const dana = await site.member("half@example.com");
+    const failing = (db: Db): Db => ({
+      ...db,
+      query: async (sql, params) => {
+        if (sql.includes("insert into credentialing.account_event") && params?.[0] === "deleted") throw new Error("no room for this line");
+        return db.query(sql, params);
+      },
+      transaction: (work) => db.transaction((tx) => work(failing(tx))),
+    });
+    const desk = dana.desk();
+    await expect(deleteAccount({ ...desk, db: failing(desk.db) }, PASSWORD)).rejects.toThrow("no room for this line");
+    expect(await rows("select email from credentialing.account where email = 'half@example.com'")).toHaveLength(1);
+    expect(await site.events("half@example.com")).not.toContain("deleted");
+
+    // They are signed out, and can sign in and try again.
+    expect(await dana.who()).toBeNull();
+    ok(await dana.signIn("half@example.com"));
+    ok(await dana.remove());
+    expect(await rows("select email from credentialing.account where email = 'half@example.com'")).toEqual([]);
+    expect(await site.events("half@example.com")).toContain("deleted");
   });
 
   it("shows nothing of an earlier account with the same email", async () => {

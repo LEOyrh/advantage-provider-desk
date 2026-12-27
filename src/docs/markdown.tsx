@@ -8,7 +8,9 @@ import { CopyButton } from "./copy-button";
 import { drawDiagram } from "./diagram";
 import { headingsOf, siteLink } from "./read";
 
-/** One Markdown page as React. Diagrams and code colors are made on the server, so the browser gets no extra script. */
+/**
+ * Renders a Markdown page. Diagrams and code colors are produced on the server, so they add no script to the browser.
+ */
 export function Markdown({ page, source }: { page: string; source: string }) {
   const ids = new Map(headingsOf(source).map((h) => [h.line, h.id]));
   const heading = (Tag: "h2" | "h3" | "h4") =>
@@ -58,7 +60,10 @@ async function Code({ text, language }: { text: string; language: string }) {
   );
 }
 
-/** The first line of a diagram is a comment that says what it shows. GitHub ignores it, screen readers get it here. */
+/**
+ * The first line of a diagram is a comment that describes it. GitHub ignores the comment, and here it becomes the text
+ * for screen readers.
+ */
 function Diagram({ text }: { text: string }) {
   const says = /^\s*%%\s*(.+)$/m.exec(text)?.[1];
   const svg = drawDiagram(text);

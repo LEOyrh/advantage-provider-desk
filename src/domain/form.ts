@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
 /**
- * The application as a printed form. The sample files, the guided application and the rules all take the questions from
- * here, so the words on the screen are the words that get signed.
+ * The application as a printed form. The sample files, the online application and the rules all use these questions, so
+ * the signed form has the same words as the page.
  */
 
 /**
- * The first two decide which papers are needed. CMS wants a statement about the other five, apart from the last, which
- * comes from NCQA (Medicare Managed Care Manual ch. 6, 60.3, and NCQA CR 3).
+ * The first two answers decide which documents are needed. CMS requires a statement about the next four, and NCQA about
+ * the last one (Medicare Managed Care Manual ch. 6, 60.3, and NCQA CR 3).
  */
 export const QUESTIONS = [
   { answer: "boardCertified", field: "board_certified", text: "Are you certified by a specialty board?" },
@@ -25,7 +25,7 @@ export const QUESTIONS = [
 
 export type Question = (typeof QUESTIONS)[number]["answer"];
 
-/** What an organization is asked. Medicare asks both of every facility that enrolls (form CMS-855A, section 3). */
+/** Questions for an organization. Medicare asks both of every facility that enrolls (form CMS-855A, section 3). */
 export const FACILITY_QUESTIONS = [
   {
     answer: "agencyAction",
@@ -41,7 +41,6 @@ export const FACILITY_QUESTIONS = [
 
 export type FacilityQuestion = (typeof FACILITY_QUESTIONS)[number]["answer"];
 
-/** The question that this value answers, as it is printed on the form. */
 export const questionFor = (field: string): string | undefined => [...QUESTIONS, ...FACILITY_QUESTIONS].find((q) => q.field === field)?.text;
 
 export interface Job {
@@ -52,13 +51,12 @@ export interface Job {
   place: string;
 }
 
-/** A place where an organization sees members. */
 export interface Site {
   name: string;
   city: string;
 }
 
-/** Someone who owns part of it. The share is in percent, as typed. */
+/** A person or company that owns part of an organization. The share is a percentage, as typed. */
 export interface Owned {
   name: string;
   share: string;
@@ -67,14 +65,12 @@ export interface Owned {
 export interface Form {
   name: string;
   npi: string;
-  /** Anything else about the person, as a label and what they wrote. */
   about?: [label: string, value: string][];
   jobs: Job[];
-  /** The questions answered with yes, with what the person wrote about it. Every other answer is no. */
+  /** The questions answered yes, with the applicant's explanation. Every other answer is no. */
   yes: Partial<Record<Question, string>>;
   comments?: string;
   statement: string;
-  /** The line under the title. */
   copy?: string;
   /** Null until it is signed. */
   signedOn: string | null;
@@ -84,12 +80,12 @@ export interface FacilityForm {
   name: string;
   npi: string;
   type: string;
-  /** Who operates it. Left out where nobody was asked. */
+  /** Missing if the operator was never asked for. */
   operatedBy?: string;
   sites: Site[];
   owners: Owned[];
   yes: Partial<Record<FacilityQuestion, string>>;
-  /** Who signs, with their title. */
+  /** The person who signs, with their title. */
   officer: string;
   statement: string;
   copy?: string;
@@ -119,7 +115,6 @@ export const facilityAnswerLine = (question: FacilityQuestion, yes: FacilityForm
 export const OPERATED = "Operated by";
 
 const details = (what: string | undefined) => (what ? [`    Details: ${what}`] : []);
-/** Every question with its answer, and what the person wrote about a yes. */
 export const questionLines = (yes: Form["yes"]) => QUESTIONS.flatMap(({ answer }) => [answerLine(answer, yes), ...details(yes[answer])]);
 export const facilityQuestionLines = (yes: FacilityForm["yes"]) => FACILITY_QUESTIONS.flatMap(({ answer }) => [facilityAnswerLine(answer, yes), ...details(yes[answer])]);
 

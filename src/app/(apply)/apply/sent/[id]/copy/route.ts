@@ -4,7 +4,10 @@ import { dayIn } from "@/domain/dates";
 import { loadSigned } from "@/server/applications";
 import { currentAccount } from "@/server/desk";
 
-/** In Oklahoma, a record that the signer cannot store or print does not hold against them (12A O.S. 15-108). */
+/**
+ * Lets the signer download the signed application. Under Oklahoma law, a record the signer can't store or print isn't
+ * enforceable against them (12A O.S. 15-108).
+ */
 export async function GET(_: Request, { params }: RouteContext<"/apply/sent/[id]/copy">) {
   const account = await currentAccount();
   const { id } = await params;

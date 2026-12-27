@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { problemsIn, sameName, sampleOrganization } from "@/domain/application";
 import { isGrounded } from "@/domain/ground";
 import { wrongWith } from "@/domain/lesson";
-import { person, plain, withoutAccents, wordsIn } from "@/domain/names";
+import { normalizePersonName, plain, withoutAccents, wordsIn } from "@/domain/names";
 import { ask } from "@/sources";
 import type { Organization } from "@/domain/types";
 
@@ -38,8 +38,8 @@ describe("a name", () => {
     expect(withoutAccents("\u0439\u0451"), "Cyrillic letters lose their accents too").toBe("\u0438\u0435");
   });
   it("of a person is the same with a title and without, and that of a company is not", () => {
-    for (const one of ["Dr. Ana Ruiz", "DR ANA RUIZ", "Ana Ruiz, MD", "Dr. Ana Ruiz, M.D., Ph.D.", "Ana Ruiz, MD, MPH"]) expect(person(one), one).toBe("ana ruiz");
-    expect(person("Ana Ruiz, Jr.")).toBe("ana ruiz jr");
+    for (const one of ["Dr. Ana Ruiz", "DR ANA RUIZ", "Ana Ruiz, MD", "Dr. Ana Ruiz, M.D., Ph.D.", "Ana Ruiz, MD, MPH"]) expect(normalizePersonName(one), one).toBe("ana ruiz");
+    expect(normalizePersonName("Ana Ruiz, Jr.")).toBe("ana ruiz jr");
     expect(plain("Reyes, MD, PLLC")).not.toBe(plain("Reyes, MD, Family Trust"));
     expect(plain("Dr. Ana Ruiz")).not.toBe(plain("Ana Ruiz"));
   });

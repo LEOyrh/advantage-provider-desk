@@ -10,6 +10,7 @@ import { opensOn } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
+import type { Context, Result } from "@/server/context";
 import { createWorkspace } from "@/server/workspace";
 import type { Question, Reply } from "@/sources";
 
@@ -36,12 +37,12 @@ beforeEach(async () => {
 });
 
 const JANUARY = "2027-01-27";
-const as = (id: string, day = DEMO_DATE): cmd.Context => ({ db, workspaceId: ws, person: PEOPLE.find((p) => p.id === id)!, now: new Date(`${day}T15:00:00Z`) });
+const as = (id: string, day = DEMO_DATE): Context => ({ db, workspaceId: ws, person: PEOPLE.find((p) => p.id === id)!, now: new Date(`${day}T15:00:00Z`) });
 const load = async (id: string, day = DEMO_DATE) => {
   const [file] = await loadFiles(db, ws, id);
   return { file, state: evaluate(file, day) };
 };
-const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const ok = (result: Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
 const approval: DecisionInput = { outcome: "approved", reason: "Everything was checked at the source and is in order.", grounds: null, reviewInMonths: 36, votesFor: null, votesAgainst: null, noConflicts: false, fairnessReviewer: null };
 const vote = { votesFor: 4, votesAgainst: 1, noConflicts: true };
 const decide = async (who: string, id: string, input: DecisionInput) => {

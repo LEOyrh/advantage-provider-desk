@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { openRequest } from "@/domain/evaluate";
+import { openRequest } from "@/domain/evaluate/requests";
 import { asWritten, fits, label, valueIn } from "@/domain/fields";
 import { findOnPage, standing, textOf, type Box, type Said, type Standing } from "@/domain/page";
 import type { Reading } from "@/domain/types";
@@ -14,17 +14,18 @@ import { SCAN_PROMPT_VERSION, costOf, type Answer, type Note, type PageReader } 
 import recorded from "@/extraction/scans.json";
 import { pageText } from "@/extraction/page-text";
 import { SCANS, documentId, scanOf, type Scan } from "@/seed/scans";
-import { COORDINATOR, must, noSsn, onDesk, onFile, openFile, type Context, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { COORDINATOR, must, noSsn, onDesk, onFile, openFile } from "./unit-of-work";
 import { notesFor } from "./recall";
 
 /**
- * A page on its way into a file. One AI reads it, and a text reader looks for each value on the page. What it cannot
- * find goes to a second AI, from another company, that is not told what the first one said. What is still open then
- * goes to a person. Only a page with nothing open can be put into a file.
+ * Reads a scanned page before it is added to a file. One AI model reads it, and text recognition looks for each value
+ * on the page. Values it can't find go to a second AI model from another company, which isn't told what the first one
+ * read. A person resolves the rest, and only then can the page be added to a file.
  */
 
 export const READ_LIMITS = {
-  /** Pages read live, counted per call: one or two for each page. After that the recorded answers are shown. */
+  /** Live calls to an AI model, one or two per page. Above these limits, the recorded answers are shown. */
   perDesk: 60,
   perAddressADay: 150,
   fromEveryoneADay: 1200,
@@ -33,11 +34,9 @@ export const READ_LIMITS = {
 interface Told extends Answer {
   reader: string;
   how: "live" | "recorded";
-  /** What people had written down for it. */
   notes: Note[];
 }
 
-/** One AI's answer, for people to look at. */
 export interface Heard {
   name: string;
   from: string;
@@ -53,11 +52,11 @@ export interface ValueState {
   standing: Standing;
   first: Said | null;
   second: Said | null;
-  /** Where to look: where the text reader found it, or else where an AI says it is. */
+  /** Where to look on the page: the position from text recognition, or else the one an AI model gave. */
   place: Box | null;
-  /** For someone who types it. */
+  /** The instruction for a person who types the value. */
   ask: string;
-  /** What a person said. A null value means that they could not find it or read it. */
+  /** A person's answer. A null value means they couldn't find or read it. */
   person: { value: string | null; written: string; id: string; by: string } | null;
 }
 
@@ -67,9 +66,8 @@ export interface PageState {
   first: Heard;
   second: Heard | null;
   values: ValueState[];
-  /** The number of the newest answer in it. Someone who files the page says up to which one they have seen. */
+  /** The number of the newest answer. When a person adds the page to a file, this shows which answers they had seen. */
   upTo: number;
-  /** What comes next. */
   next: "second" | "person" | "file" | "done";
   filed: boolean;
 }
@@ -85,7 +83,6 @@ interface Row {
   scan: string;
   step: Step | "person";
   reader: string;
-  /** Their name, if it was a person. */
   person: string | null;
   how: "live" | "recorded" | "person";
   said: unknown;
@@ -131,12 +128,20 @@ function stateOf(answers: Row[], filed: ReadonlySet<string>): PageState | null {
   });
   const open = values.filter((v) => v.standing !== "seen" && !v.person);
   const isFiled = filed.has(documentId(scan.id));
-  return { readId: answers[0].readId, scan: scan.id, first: heard(first), second: second && heard(second), values, upTo: answers.at(-1)!.seq, next: open.length === 0 ? (scan.belongs && !isFiled ? "file" : "done") : second ? "person" : "second", filed: isFiled };
+  return {
+    readId: answers[0].readId,
+    scan: scan.id,
+    first: heard(first),
+    second: second && heard(second),
+    values,
+    upTo: answers.at(-1)!.seq,
+    next: open.length === 0 ? (scan.belongs && !isFiled ? "file" : "done") : second ? "person" : "second",
+    filed: isFiled,
+  };
 }
 
 const filedOn = async (db: Db, ws: string) => new Set((await db.query<{ id: string }>("select id from credentialing.document where workspace_id = $1 and id like 'scan/%'", [ws])).map((d) => d.id));
 
-/** The newest reading of each page on this desk. */
 export async function loadPages(db: Db, ws: string): Promise<Record<string, PageState>> {
   const [answers, filed] = await Promise.all([load(db, ws, { newest: true }), filedOn(db, ws)]);
   const states = SCANS.map((scan) => stateOf(answers.filter((a) => a.scan === scan.id), filed)).filter((state) => state !== null);
@@ -145,14 +150,14 @@ export async function loadPages(db: Db, ws: string): Promise<Record<string, Page
 
 const CHANGED = "This page has changed since you opened it. Please review it again.";
 
-/** The newest reading of a page, if this is it. An older one cannot be worked on any more. */
+/** Returns the page if this is its newest reading, and refuses otherwise. An older reading can't be changed. */
 export async function newest(db: Db, ws: string, readId: string): Promise<PageState> {
   const state = Object.values(await loadPages(db, ws)).find((page) => page.readId === readId);
   must(state, CHANGED);
   return state;
 }
 
-/** Counted under one lock before the call is made, so many at once cannot slip past the limit together. */
+/** Counts a call before it is made, under a lock, so calls at the same time can't exceed the limit together. */
 export async function mayCall(db: Db, ws: string, openedFrom: string | null, model: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('credentialing.model_call'))");
@@ -168,7 +173,7 @@ export async function mayCall(db: Db, ws: string, openedFrom: string | null, mod
   });
 }
 
-/** Only the names of our own pages get here, so nobody can ask for another file. */
+/** `scan` always comes from the app's own list, so no other file can be read. */
 const picture = async (scan: Scan) => (await readFile(path.join(process.cwd(), "public", "scans", `${scan.id}.jpg`))).toString("base64");
 
 export interface Outside {
@@ -176,13 +181,19 @@ export interface Outside {
   openedFrom?: string | null;
 }
 
-/** Live if it can be, and otherwise what the same model said when it was recorded. Either way it says which. */
+/** Asks the model live if possible, and otherwise returns its recorded answer. The result says which one it is. */
 async function askReader(ctx: Context, scan: Scan, step: Step, fields: string[], notes: Note[], { readers = readersFor(), openedFrom = null }: Outside): Promise<Told> {
   const reader = readers[step];
   const only = (answer: Pick<Answer, "said">) => answer.said.filter((s) => fields.includes(s.field));
   if (reader.ready() && (await mayCall(ctx.db, ctx.workspaceId, openedFrom, reader.model))) {
     try {
-      const answer = await reader.read({ jpeg: await picture(scan), width: scan.width, height: scan.height, fields: Object.fromEntries(fields.map((f) => [f, scan.fields[f]])), ...(notes.length > 0 && { notes }) });
+      const answer = await reader.read({
+        jpeg: await picture(scan),
+        width: scan.width,
+        height: scan.height,
+        fields: Object.fromEntries(fields.map((f) => [f, scan.fields[f]])),
+        ...(notes.length > 0 && { notes }),
+      });
       return { ...answer, said: only(answer), reader: reader.model, how: "live", notes };
     } catch (error) {
       console.error(`${reader.name} did not read the page.`, error instanceof Error ? error.message : error);
@@ -195,10 +206,23 @@ async function askReader(ctx: Context, scan: Scan, step: Step, fields: string[],
 
 const save = (tx: Db, ctx: Context, readId: string, scan: Scan, step: Step, told: Told) =>
   insert(tx, "page_answer", [
-    { workspace_id: ctx.workspaceId, read_id: readId, scan: scan.id, step, reader: told.reader, how: told.how, said: told.said, ms: Math.round(told.ms), tokens_in: told.tokensIn, tokens_out: told.tokensOut, notes: told.notes.map((n) => n.id), at: ctx.now.toISOString() },
+    {
+      workspace_id: ctx.workspaceId,
+      read_id: readId,
+      scan: scan.id,
+      step,
+      reader: told.reader,
+      how: told.how,
+      said: told.said,
+      ms: Math.round(told.ms),
+      tokens_in: told.tokensIn,
+      tokens_out: told.tokensOut,
+      notes: told.notes.map((n) => n.id),
+      at: ctx.now.toISOString(),
+    },
   ]);
 
-/** Whoever changes what is known about a page waits for whoever is filing it, and the other way around. */
+/** Locks the file, so a page can't change while another person adds it to the file. */
 const holdFile = (tx: Db, ws: string, scan: Scan) =>
   tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for no key update", [ws, scan.belongs?.caseId ?? null]);
 
@@ -218,12 +242,23 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
       await holdFile(tx, ctx.workspaceId, scan);
       must(!(await filedOn(tx, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);
       await save(tx, ctx, randomUUID(), scan, "first", told);
-      await log("page_read", `Had the AI read the page "${scan.title}"${told.how === "live" ? "" : " (a recorded result)"}${told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from staff` : ""}. It copied ${count(told.said.length, "value")}. The text recognition tool found ${seen} of them on the page.`, { model: told.reader, how: told.how, prompt: SCAN_PROMPT_VERSION, notes: told.notes.map((n) => n.id) });
+      const recorded = told.how === "live" ? "" : " (a recorded result)";
+      const helped = told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from staff` : "";
+      const copied = `It copied ${count(told.said.length, "value")}. The text recognition tool found ${seen} of them on the page.`;
+      await log("page_read", `Had the AI read the page "${scan.title}"${recorded}${helped}. ${copied}`, {
+        model: told.reader,
+        how: told.how,
+        prompt: SCAN_PROMPT_VERSION,
+        notes: told.notes.map((n) => n.id),
+      });
       return "Read.";
     });
   });
 
-/** What was asked of the first reader is asked again. That it is a second look, and what the first one said, is left out. */
+/**
+ * Asks the second model for the values that are still open. It isn't told that this is a second reading or what the
+ * first model read.
+ */
 export const readAgain = (ctx: Context, readId: string, outside: Outside = {}): Promise<Result> =>
   onDesk(ctx, "have a page read again", COORDINATOR, async (change) => {
     const state = await newest(ctx.db, ctx.workspaceId, readId);
@@ -241,13 +276,16 @@ export const readAgain = (ctx: Context, readId: string, outside: Outside = {}): 
     });
   });
 
-/** Someone looks at the page. Either one of the readers is right, or they type what is written there, or it is not there at all. */
+/**
+ * A person's decision about a value: one of the models is right, they type what the page says, or the value isn't
+ * there.
+ */
 export type Verdict = { right: Step } | { written: string } | { absent: true };
 
-/** What someone typed, with the words in front of it that a reader copied, and as it is. */
+/** The typed value with the label each model copied in front of it, and the typed value alone. */
 const linesOf = (v: ValueState, written: string) => [v.first?.label ?? "", v.second?.label ?? "", ""].map((before) => (written.startsWith(before) ? written : `${before} ${written}`));
 
-/** The words for the file. */
+/** The quote to save in the file, or null if none is valid for this field. */
 const quoteFor = (v: ValueState, value: string, written: string) => linesOf(v, written).find((quote) => fits(v.field, { value, quote })) ?? null;
 
 export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdict: Verdict): Promise<Result> =>
@@ -275,7 +313,18 @@ export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdi
       must(!scan.belongs || answer.value === null || quoteFor(value, answer.value, answer.written), `This is not a valid value. ${value.ask}`);
       const { title } = scan;
       const said = answer.value;
-      await insert(tx, "page_answer", [{ workspace_id: ctx.workspaceId, read_id: readId, scan: state.scan, step: "person", reader: ctx.person.id, how: "person", said: answer, at: ctx.now.toISOString() }]);
+      await insert(tx, "page_answer", [
+        {
+          workspace_id: ctx.workspaceId,
+          read_id: readId,
+          scan: state.scan,
+          step: "person",
+          reader: ctx.person.id,
+          how: "person",
+          said: answer,
+          at: ctx.now.toISOString(),
+        },
+      ]);
       await log("page_answered", said === null ? `Reviewed "${title}" and could not find or read the ${label(field)}.` : `Reviewed "${title}": the ${label(field)} is ${said}.`, {
         first: value.first?.value ?? null,
         second: value.second?.value ?? null,
@@ -285,7 +334,7 @@ export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdi
     }),
   );
 
-/** Puts the page into the file it belongs to, with every value and who read it. `upTo` is the last answer they saw. */
+/** Adds the page to its file, with every value and who read it. `upTo` is the last answer the person had seen. */
 export async function fileThePage(ctx: Context, scanId: string, readId: string, upTo: number): Promise<Result> {
   const scan = scanOf(scanId);
   const tried = "add a page to a file";
@@ -302,7 +351,15 @@ export async function fileThePage(ctx: Context, scanId: string, readId: string, 
     must(!now.filed, IN_THE_FILE);
     must(now.upTo === upTo, CHANGED);
     must(now.next === "file", "Some values still need to be reviewed by a person.");
-    const document = { id: documentId(scan.id), kind: scan.kind!, title: scan.title, target, body: textOf(pageText(scan.id)), receivedOn: today, requestId: openRequest(file, requirementId, target)?.id ?? null };
+    const document = {
+      id: documentId(scan.id),
+      kind: scan.kind!,
+      title: scan.title,
+      target,
+      body: textOf(pageText(scan.id)),
+      receivedOn: today,
+      requestId: openRequest(file, requirementId, target)?.id ?? null,
+    };
     const reader = (await load(tx, ws, { read: readId })).find((row) => row.step === "first")!.reader;
     const readings = now.values.flatMap((v): Reading[] => {
       if (v.person?.value === null) return [];
@@ -314,7 +371,9 @@ export async function fileThePage(ctx: Context, scanId: string, readId: string, 
     await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, caseId, reading)));
     const byHand = readings.filter((r) => r.readBy === "person").length;
     const left = now.values.length - readings.length;
-    await log("filed", `Added the page "${scan.title}" to the file. The AI read ${count(readings.length - byHand, "value")}, and a person read ${byHand}.${left ? ` ${left === 1 ? "One value" : `${left} values`} could not be read.` : ""}`, { document: document.id });
+    const whoRead = `The AI read ${count(readings.length - byHand, "value")}, and a person read ${byHand}.`;
+    const summary = `Added the page "${scan.title}" to the file. ${whoRead}${left ? ` ${left === 1 ? "One value" : `${left} values`} could not be read.` : ""}`;
+    await log("filed", summary, { document: document.id });
     return "Added to the file.";
   });
 }

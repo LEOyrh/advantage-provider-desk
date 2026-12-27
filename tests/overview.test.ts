@@ -7,7 +7,8 @@ import { migrate, openEmbedded, type Db } from "@/db/client";
 import { loadFiles, loadMemberships, loadSubjects } from "@/db/load";
 import { insert, personRow } from "@/db/rows";
 import { evaluate } from "@/domain/evaluate";
-import { waitsForPerson, workLeft, WORK, type Item } from "@/domain/overview";
+import type { Moment } from "@/domain/evaluate/line";
+import { waitsForPerson, workLeft, WORK } from "@/domain/overview";
 import type { Location, Subject } from "@/domain/types";
 import { COUNTIES, MAP } from "@/geo/counties";
 import { countBy, countiesOf, spotsOf } from "@/geo/coverage";
@@ -54,7 +55,7 @@ beforeEach(async () => {
 
 const person = (id: string) => PEOPLE.find((p) => p.id === id)!;
 const MONTHLY = { dueOn: "2026-12-31", daysLeft: 3 };
-const itemsNow = async (): Promise<Item[]> => (await loadFiles(db, ws)).map((file) => ({ file, state: evaluate(file, DEMO_DATE) }));
+const itemsNow = async (): Promise<Moment[]> => (await loadFiles(db, ws)).map((file) => ({ file, state: evaluate(file, DEMO_DATE) }));
 
 describe("the open work", () => {
   it("has every line of the open files that waits for something, once", async () => {
@@ -68,7 +69,7 @@ describe("the open work", () => {
   });
 
   it("leaves a decided file out", async () => {
-    const decided = (await itemsNow()).map((item): Item => ({ ...item, state: { ...item.state, stage: "decided" } }));
+    const decided = (await itemsNow()).map((item): Moment => ({ ...item, state: { ...item.state, stage: "decided" } }));
     expect(workLeft(decided)).toEqual([]);
   });
 });

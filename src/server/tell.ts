@@ -4,8 +4,8 @@ import type { Db } from "@/db/client";
 import { ASKS, EMAILED, type Notice, type NoticeKind } from "@/domain/notices";
 import { queueMail } from "./outbox";
 
-/** Part of the change it is about: call it inside the same transaction. */
-export async function tell(tx: Db, ws: string, notices: Notice[], now: Date): Promise<void> {
+/** Saves notices and queues their emails. Call it in the transaction of the change they are about. */
+export async function createNotices(tx: Db, ws: string, notices: Notice[], now: Date): Promise<void> {
   if (notices.length === 0) return;
   const told = await tx.query<{ id: string; kind: NoticeKind; accountId: string | null }>(
     `with new as (
@@ -18,7 +18,7 @@ export async function tell(tx: Db, ws: string, notices: Notice[], now: Date): Pr
      from new join credentialing.person p on p.workspace_id = $1 and p.id = new.person_id join credentialing.workspace w on w.id = $1`,
     [ws, JSON.stringify(notices.map((n) => ({ ...n, id: randomUUID() }))), now.toISOString()],
   );
-  // Only an applicant with an account has an inbox here. The staff are made up.
+  // Only an applicant with an account has a real inbox. The staff are fictional.
   const mailed = told.filter((n) => EMAILED[n.kind] && n.accountId !== null);
   if (mailed.length === 0) return;
   const outboxId = await queueMail(tx, mailed[0].accountId!, mailed.some((n) => ASKS.includes(n.kind)) ? "asks" : "news");

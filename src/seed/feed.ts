@@ -1,20 +1,25 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Row } from "@/db/client";
-import type { Membership } from "@/db/load";
 import * as rows from "@/db/rows";
 import type { Table } from "@/db/rows";
+import type { Moment } from "@/domain/evaluate/line";
 import { concernsMembers, entriesOf, type Listing, type Place } from "@/domain/feed";
-import type { Moment } from "@/domain/notices";
+import { knownBy } from "@/domain/known";
 import type { RosterLine } from "@/domain/roster";
-import type { Subject } from "@/domain/types";
-import { knownBy } from "@/server/colleagues";
+import type { Membership, Subject } from "@/domain/types";
 import { MORE_CONTACTS, MORE_LISTINGS } from "./network";
 import { DEMO_DATE } from "./world";
 
-/** What the directory and the claims system had been told before the demo opens. Streets and phone numbers are made up. */
+/**
+ * The updates the directory and the claims system received before the demo opens. Streets and phone numbers are
+ * fictional.
+ */
 
 const at = (street: string, zip: string, phone: string) => ({ street, zip, phone });
-/** Every place has a street. Claims rejects a change for a place without one, and then the demo would start with a rejected change. */
+/**
+ * Every location needs a street. Otherwise the claims system rejects its change, and the demo would start with a
+ * rejected change.
+ */
 const CONTACTS: Record<string, Pick<Place, "street" | "zip" | "phone">> = {
   riverside: at("1410 Sample River Drive", "74104", "9185550111"),
   okmulgee: at("220 Sample Square", "74447", "9185550122"),
@@ -32,7 +37,7 @@ const CONTACTS: Record<string, Pick<Place, "street" | "zip" | "phone">> = {
 };
 
 const listing = (accepting: boolean | null, sex: Listing["sex"], ...languages: string[]): Listing => ({ accepting, sex, languages: languages.length > 0 ? languages : ["english"] });
-/** Nobody has asked Colleen Rusk yet whether they take new patients. */
+/** Colleen Rusk hasn't been asked yet whether they accept new patients. */
 const LISTINGS: Record<string, Listing> = {
   fenwick: listing(true, "Female"),
   marsh: listing(true, "Male"),
@@ -50,7 +55,7 @@ const LISTINGS: Record<string, Listing> = {
   ...MORE_LISTINGS,
 };
 
-/** Left the network years ago, before this system. Nobody told claims, and claims still pays. */
+/** Left the network years ago, before this system existed. The claims system was never told and still pays. */
 const FORGOTTEN = { npi: "1990000607", name: "Warren Tibbs", place_id: "heartland", place_name: "Heartland Cardiology", status: "in_network", since: "2016-05-02", version: 0 };
 
 interface Sample {
@@ -58,7 +63,7 @@ interface Sample {
   memberships: Membership[];
   moments: Moment[];
   roster: RosterLine[];
-  /** The day everything before the demo is dated to. */
+  /** The date given to everything that happened before the demo. */
   on: string;
 }
 
@@ -91,5 +96,5 @@ export function feedRows(ws: string, { subjects, memberships, moments, roster, o
   ];
 }
 
-/** So that the first receipt of a visitor does not look like one from before. */
+/** The number of receipts already used, so a visitor's first receipt continues the count. */
 export const receiptsOf = (feed: [Table, Row[]][]) => feed.find(([table]) => table === "claims_message")![1].length;

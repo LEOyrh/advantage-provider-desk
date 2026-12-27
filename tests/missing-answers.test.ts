@@ -2,10 +2,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { evaluate, readable } from "@/domain/evaluate";
+import { evaluate } from "@/domain/evaluate";
+import { readable } from "@/domain/evaluate/readings";
 import { isNotAsked } from "@/domain/fields";
 import { questionFor } from "@/domain/form";
-import { waysOut } from "@/domain/remedy";
+import { resolutionSteps } from "@/domain/remedy";
 import type { CaseFile, Reading } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
@@ -32,7 +33,7 @@ function form(fields: string[], ...changes: (RegExp | ((reading: Reading) => Rea
   file.readings = file.readings.filter((r) => r.documentId !== paper.id || !fields.includes(r.field)).map((r) => (r.documentId === paper.id ? readings.reduce((one, to) => to(one), r) : r));
   const line = evaluate(file, DEMO_DATE).lines.find((l) => l.requirement.id === FORM)!;
   const page = () => renderToStaticMarkup(createElement(Remedy, { file, line, people: PEOPLE, person: PEOPLE.find((p) => p.id === "nora")!, works: true, name: (id: string) => id }));
-  return { line, paper, page, says: line.findings.map((f) => `${f.title}. ${f.detail}`).join(), ways: waysOut(file, line, (id) => id).map((step) => `${step.stands}: ${step.says}`) };
+  return { line, paper, page, says: line.findings.map((f) => `${f.title}. ${f.detail}`).join(), ways: resolutionSteps(file, line, (id) => id).map((step) => `${step.stands}: ${step.says}`) };
 }
 
 describe("a form with an answer that nobody has read", () => {

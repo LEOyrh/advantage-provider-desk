@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
 /**
- * The trade terms this app uses. Rest the pointer on one, on any page, and its explanation appears.
- * docs/reference/glossary.md prints the same list, and a test keeps the two the same.
+ * The terms explained by the app. An explanation appears when the pointer rests on a term on any page.
+ * docs/reference/glossary.md has the same list, and a test keeps the two equal.
  */
 export interface Term {
-  /** What it is called in the glossary. */
   name: string;
-  /** How it appears on a page. A word in small letters also matches with a capital first letter and as a plural. */
+  /** The forms to find on a page. A lowercase word also matches with a capital first letter and as a plural. */
   words: string[];
   says: string;
 }
@@ -66,7 +65,7 @@ export interface Spot {
   term: Term;
 }
 
-/** Every trade term in a piece of text, the longest name first where two overlap. */
+/** Finds every term in a text. If two overlap, the longer one is used. */
 export function termsIn(text: string): Spot[] {
   return [...text.matchAll(ANY)].map((found) => {
     const word = found[0].toLowerCase();
@@ -74,5 +73,4 @@ export function termsIn(text: string): Spot[] {
   });
 }
 
-/** The term at one place in the text, or null. */
 export const termAt = (text: string, offset: number): Spot | null => termsIn(text).find((spot) => spot.start <= offset && offset <= spot.end) ?? null;

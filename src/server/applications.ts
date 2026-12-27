@@ -4,33 +4,38 @@ import type { Db } from "@/db/client";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import {
-  EMPTY, LISTS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, aboutWhom, couldBeReal, itemProblems, itemText, oneLine, openStep, printed, problemsIn, sameName, sampleAnswers, sampleOrganization,
-  statementFor, stepsFor, tidy, typedReadings, withItems,
-  type Answers, type Applicant, type Item, type ListStep, type Problem, type Statement, type StepId,
+  EMPTY, LISTS, SAMPLE_DOCTORS, SAMPLE_ORGANIZATIONS, STEPS, aboutWhom, itemProblems, itemText, oneLine, openStep, printed,
+  problemsIn, sameName, sampleAnswers, sampleOrganization, statementFor, stepsFor, tidy, typedReadings, withItems, type Answers,
+  type Applicant, type Item, type ListStep, type Problem, type Statement, type StepId,
 } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
 import { isGrounded } from "@/domain/ground";
 import { sha256 } from "@/domain/hash";
+import { couldBeReal } from "@/domain/npi";
 import { isOperator } from "@/domain/policy";
 import { tidyItem, type Typed } from "@/domain/typed";
 import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain/types";
 import { newKey } from "@/seed/made-up";
 import { askRegistry, askRegistryForOrganization } from "@/sources/registry";
 import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk } from "./accounts";
-import type { Result } from "./commands";
+import { writeLog } from "./activity-log";
+import type { Refusal } from "./context";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
-import { tellNews } from "./notices";
-import { deskOf } from "./workspace";
+import { notifyAboutChange } from "./notices";
+import { coordinatorFor, deskOf } from "./workspace";
 
 /**
- * The guided application, from the first answer to the signature. Answers are saved as they come. Signing turns them
- * into a file on the desk, with the signed form as its first document, and from there it is handled like any other.
+ * The guided application, from the first answer to the signature. Each answer is saved as it is entered. Signing
+ * creates a file in the workspace, with the signed form as its first document.
  */
 
-/** What the registry said about one number. Asked by the server and kept with the draft, so a browser cannot make it up. */
+/**
+ * The registry's answer for one NPI number. The server requests it and stores it with the draft, so a browser can't
+ * forge it.
+ */
 export interface RegistryNote {
   npi: string;
-  /** The day it was asked, which can be long before the application is signed. */
+  /** The day of the lookup, which can be long before the application is signed. */
   askedOn: string;
   outcome: "answered" | "down";
   answer: SourceAnswer | null;
@@ -42,12 +47,12 @@ export interface Draft {
   started: boolean;
 }
 
-/** So that one account cannot keep the registry busy through us, or fill the database. */
+/** Limits per account, to protect the registry and the database. */
 export const MOST = { lookups: 20, applications: 5 } as const;
 
 export type Saved = { ok: true; next: StepId | null } | { ok: false; problems: Problem[] };
 
-const refusal = (error: string): Result => ({ ok: false, error });
+const refusal = (error: string): Refusal => ({ ok: false, error });
 
 type DraftRow = { answers: Partial<Answers>; registry: RegistryNote | null };
 const draftOf = (row: DraftRow | undefined): Draft => ({ answers: { ...EMPTY, ...row?.answers }, registry: row?.registry ?? null, started: row !== undefined });
@@ -57,7 +62,7 @@ export async function loadDraft(db: Db, accountId: string): Promise<Draft> {
   return draftOf(row);
 }
 
-/** One change at a time, so two open tabs cannot undo each other. */
+/** Makes one change at a time, so two open tabs can't overwrite each other. */
 async function change(db: Db, accountId: string, today: string, edit: (draft: Draft) => Pick<Draft, "answers"> & Partial<Draft>): Promise<Draft> {
   return db.transaction(async (tx) => {
     await tx.query("insert into credentialing.application_draft (account_id) values ($1) on conflict do nothing", [accountId]);
@@ -69,20 +74,23 @@ async function change(db: Db, accountId: string, today: string, edit: (draft: Dr
       JSON.stringify(after.answers),
       after.registry && JSON.stringify(after.registry),
     ]);
-    // An invitation is always for a person.
+    // Invitations are only for individuals.
     if (after.answers.applicant === "person") await noteProgress(tx, accountId, after.answers, today);
     return after;
   });
 }
 
-/** Who applies. The answers of the other one are kept, in case somebody picked the wrong one. */
+/**
+ * Sets whether a person or an organization applies. The other kind's answers are kept, in case the first choice was a
+ * mistake.
+ */
 export const chooseApplicant = (db: Db, accountId: string, applicant: Applicant, now = new Date()): Promise<Draft> =>
   change(db, accountId, dayIn(now), ({ answers, registry }) => {
     const next = { ...answers, applicant };
     return { answers: next, registry: registry?.npi === aboutWhom(next).npi ? registry : null };
   });
 
-/** The two steps that ask for a number, and whose it has to be. */
+/** The two steps that ask for an NPI number, with the lookup each one needs. */
 const NUMBER = {
   npi: { field: "npi", ask: askRegistry, notTheirs: "This number belongs to an organization. Use your own." },
   number: { field: "orgNpi", ask: askRegistryForOrganization, notTheirs: "This number belongs to a person. Enter the organization's own number." },
@@ -92,8 +100,8 @@ const asksNumber = (step: StepId): step is keyof typeof NUMBER => Object.hasOwn(
 const stepOf = (field: keyof Answers): StepId => STEPS.find((step) => (step.fields as readonly string[]).includes(field))!.id;
 
 /**
- * Saves the answers of one step. An answer with a problem is not saved, so a Social Security number typed into the
- * wrong box never reaches the database.
+ * Saves the answers of one step. An invalid answer is never saved, so a Social Security number typed into the wrong
+ * field doesn't reach the database.
  */
 export async function saveStep(db: Db, accountId: string, step: StepId, typed: Typed, now = new Date()): Promise<Saved> {
   const today = dayIn(now);
@@ -106,7 +114,7 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: T
     const { field, ask, notTheirs } = NUMBER[step];
     const npi = tidy({ ...EMPTY, ...given }, today)[field];
     if (await alreadySent(db, accountId, npi)) return { ok: false, problems: [{ field, text: ALREADY_SENT }] };
-    // A made-up number is not looked up. A real one is, and only here and nowhere else in this prototype.
+    // Only a number that could be real is looked up. This registry is the only real source in the prototype.
     const before = (await loadDraft(db, accountId)).registry;
     const alreadyKnown = before?.npi === npi && before.outcome === "answered";
     const reply = !couldBeReal(npi) || alreadyKnown || !(await mayLookUp(db, accountId)) ? null : await ask(npi);
@@ -118,7 +126,7 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: T
 
   let problems: Problem[] = [];
   const after = await change(db, accountId, today, (draft) => {
-    // The number of a doctor is looked up in another way than that of a hospital, and neither may end up with the other.
+    // People and organizations have different lookups, so refuse a step that isn't part of this application.
     if (!(stepsFor(draft.answers) as readonly { id: StepId }[]).some((one) => one.id === step)) {
       problems = [{ field: fields[0], text: "This question is not on your application. Reload the page." }];
       return draft;
@@ -127,7 +135,7 @@ export async function saveStep(db: Db, accountId: string, step: StepId, typed: T
     problems = problemsIn(step, next, today);
     for (const { field } of problems) Object.assign(next, { [field]: draft.answers[field] });
     if (!asksNumber(step)) return { answers: next };
-    // What someone typed or corrected themselves stays, unless it was about another number.
+    // Keep what the applicant typed or corrected, unless the NPI number changed.
     const number = NUMBER[step].field;
     const another = draft.answers[number] !== "" && next[number] !== draft.answers[number];
     for (const [field, value] of Object.entries(known) as ["name", string][]) {
@@ -144,7 +152,10 @@ const ALREADY_SENT = "You already sent an application with this NPI number. If i
 const alreadySent = async (db: Db, accountId: string, npi: string) =>
   (await db.query("select 1 from credentialing.provider p join credentialing.workspace w on w.id = p.workspace_id where w.account_id = $1 and p.npi = $2", [accountId, npi])).length > 0;
 
-/** Not when this draft has asked too often. Nobody is asked then, so nothing goes on record. */
+/**
+ * Counts a lookup, and returns false when this draft has reached its limit. The registry is not asked then, so no
+ * result is recorded.
+ */
 async function mayLookUp(db: Db, accountId: string): Promise<boolean> {
   const [{ lookups }] = await db.query<{ lookups: number }>(
     "insert into credentialing.application_draft (account_id, lookups) values ($1, 1) on conflict (account_id) do update set lookups = application_draft.lookups + 1 returning lookups",
@@ -153,7 +164,7 @@ async function mayLookUp(db: Db, accountId: string): Promise<boolean> {
   return lookups <= MOST.lookups;
 }
 
-/** Jobs, places and owners are added one at a time. Jobs go newest first, so nobody has to sort them. */
+/** Adds one job, location or owner. Jobs are sorted newest first. */
 export async function addTo(db: Db, accountId: string, step: ListStep, item: Item, now = new Date()): Promise<Saved> {
   const today = dayIn(now);
   const { field } = LISTS[step];
@@ -168,7 +179,7 @@ export async function addTo(db: Db, accountId: string, step: ListStep, item: Ite
   return problems.length > 0 ? { ok: false, problems } : { ok: true, next: openStep(after.answers, today) };
 }
 
-/** By what it says and not by its place in the list, which another tab may have changed. */
+/** Removes an item by its text. Its position may have changed in another tab. */
 export async function removeFrom(db: Db, accountId: string, step: ListStep, text: string, now = new Date()): Promise<void> {
   const today = dayIn(now);
   await change(db, accountId, today, ({ answers }) => {
@@ -177,7 +188,9 @@ export async function removeFrom(db: Db, accountId: string, step: ListStep, text
   });
 }
 
-/** Fills in everything for a doctor or a hospital that does not exist, so a visitor can see the whole path without typing. */
+/**
+ * Fills in the application for a fictional doctor or hospital, so a visitor can see the whole process without typing.
+ */
 export async function fillInSample(db: Db, accountId: string, now = new Date(), applicant: Applicant = "person"): Promise<void> {
   const today = dayIn(now);
   const samples = applicant === "organization" ? SAMPLE_ORGANIZATIONS.map(sampleOrganization) : SAMPLE_DOCTORS.map((doctor) => sampleAnswers(today, doctor));
@@ -187,10 +200,10 @@ export async function fillInSample(db: Db, accountId: string, now = new Date(), 
 }
 
 /**
- * Takes up an invitation: ties it to this account and fills in what the plan already knew. A draft somebody has started
- * is theirs, so nothing in it is ever replaced.
+ * Accepts an invitation: links it to this account and fills in what the plan already knows. Answers already in the
+ * draft are never replaced.
  */
-export async function startInvited(db: Db, accountId: string, code: string | undefined, now = new Date()): Promise<{ ok: true; next: StepId | null } | Extract<Result, { ok: false }>> {
+export async function startInvited(db: Db, accountId: string, code: string | undefined, now = new Date()): Promise<{ ok: true; next: StepId | null } | Refusal> {
   const today = dayIn(now);
   const no = (error: string) => ({ ok: false as const, error });
   const letter = await findByCode(db, code);
@@ -210,22 +223,22 @@ export async function startInvited(db: Db, accountId: string, code: string | und
   return { ok: true, next: openStep(answers, today) };
 }
 
-/** A mark of what the applicant has in front of them. If an answer or the wording changes in the meantime, it no longer fits. */
+/** A hash of what the applicant sees before signing. It changes if an answer or the wording changes. */
 export const shownMark = (answers: Answers) => sha256([statementFor(answers), answers, printed(answers, null)]);
 
 export interface Signing {
   typedName: string;
   password: string;
   agreed: boolean;
-  /** The mark of the answers on the page they signed. */
+  /** The hash from the page they signed. */
   shown: string;
 }
 
 const SIGNED_OUT = refusal("You were signed out. Sign in again. Your answers are still here.");
 
-export async function sign(desk: Desk, input: Signing, now = new Date()): Promise<{ ok: true; caseId: string } | Extract<Result, { ok: false }>> {
+export async function sign(desk: Desk, input: Signing, now = new Date()): Promise<{ ok: true; caseId: string } | Refusal> {
   const account = await findAccount(desk);
-  if (!account) return SIGNED_OUT as { ok: false; error: string };
+  if (!account) return SIGNED_OUT;
   const today = dayIn(now);
   const typedName = oneLine(input.typedName);
   const refused = (draft: Draft): string | null => {
@@ -245,7 +258,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
   if (wrong) return wrong;
 
   return desk.db.transaction(async (tx) => {
-    if (!(await stillSignedIn(tx, account))) return SIGNED_OUT as { ok: false; error: string };
+    if (!(await stillSignedIn(tx, account))) return SIGNED_OUT;
     const [row] = await tx.query<DraftRow>("select answers, registry from credentialing.application_draft where account_id = $1 for update", [account.id]);
     const draft = draftOf(row);
     const problem = refused(draft);
@@ -261,7 +274,6 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
   });
 }
 
-/** Whom the file is about, from what they answered. */
 function subjectOf(key: string, answers: Answers): Subject {
   if (answers.applicant === "organization") {
     const organization: Organization = {
@@ -273,7 +285,7 @@ function subjectOf(key: string, answers: Answers): Subject {
       ...(isOperator(answers.operatedBy) && { operatedBy: answers.operatedBy }),
       locations: answers.sites.map((site, i) => ({ id: `${key}-place-${i + 1}`, name: site.name, city: site.city, state: "OK", tribalProgram: false, employed: false })),
       owners: answers.owners.map((owner, i) => ({ id: `${key}-owner-${i + 1}`, name: owner.name, share: Number(owner.share) })),
-      staff: [], // the roster comes later, from the coordinator
+      staff: [], // the coordinator adds the roster later
     };
     return organization;
   }
@@ -291,7 +303,6 @@ function subjectOf(key: string, answers: Answers): Subject {
   return practitioner;
 }
 
-/** Puts a signed application on the desk: who it is about, the form, what it says, and what the registry said. */
 async function receive(tx: Db, ws: string, account: Account, { answers, registry }: Draft, typedName: string, addressMark: string | null, now: Date): Promise<string> {
   const today = dayIn(now);
   const key = newKey(randomUUID().slice(0, 8));
@@ -302,13 +313,13 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   await insert(tx, "location", rows.locationRows(ws, subject));
   await insert(tx, "provider_location", rows.providerLocationRows(ws, subject));
   await insert(tx, "owner", rows.ownerRows(ws, subject));
-  await insert(tx, "credential_case", [rows.caseRow(ws, { id: key, reason: "initial", receivedOn: today, assignedTo: organization ? "ike" : "nora", subject })]);
+  await insert(tx, "credential_case", [rows.caseRow(ws, { id: key, reason: "initial", receivedOn: today, assignedTo: coordinatorFor(subject.kind), subject })]);
   await insert(tx, "person", [rows.personRow(ws, { id: key, name: signer, role: "applicant", caseId: key })]);
 
   const form = organization ? { kind: "ownership" as const, title: "Facility application and owners" } : { kind: "application" as const, title: "Application" };
   const document = { id: `${key}-form`, ...form, target: null, body: printed(answers, today), receivedOn: today, requestId: null };
   await insert(tx, "document", [rows.documentRow(ws, key, document)]);
-  // They typed it, so no AI has to read it. It still has to be on the page, like any other reading.
+  // The applicant typed these values, so no AI reads them. Each one still has to appear on the form.
   const readings = typedReadings(answers, today).map((reading, i) => ({
     ...reading,
     id: `${document.id}-r${i + 1}`,
@@ -319,18 +330,42 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   }));
   await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, key, reading)));
 
-  const at = now.toISOString();
   const statement = statementFor(answers);
-  const events: rows.AuditEntry[] = [{ at, actor: key, action: "received", caseId: key, summary: "Signed the application and sent it.", detail: { document: document.id, statement: statement.version } }];
+  const lines: Omit<rows.AuditEntry, "at">[] = [
+    {
+      actor: key,
+      action: "received",
+      caseId: key,
+      summary: "Signed the application and sent it.",
+      detail: { document: document.id, statement: statement.version },
+    },
+  ];
   if (registry?.npi === npi) {
-    const check = { id: randomUUID(), requirementId: organization ? "facility_identity" : "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
+    const check = {
+      id: randomUUID(),
+      requirementId: organization ? "facility_identity" : "identity",
+      target: null,
+      source: "nppes" as const,
+      outcome: registry.outcome,
+      answer: registry.answer,
+      checkedOn: registry.askedOn,
+      method: "automatic" as const,
+      reference: null,
+      checkedBy: null,
+    };
     await insert(tx, "source_check", [rows.checkRow(ws, key, check)]);
-    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "It did not respond." : "It returned a result."}`, detail: { check: check.id } });
+    lines.push({
+      actor: "system",
+      action: "checked",
+      caseId: key,
+      summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "It did not respond." : "It returned a result."}`,
+      detail: { check: check.id },
+    });
   }
-  await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
-  await tellNews(tx, ws, key, null, now);
+  await writeLog(tx, ws, now, ...lines);
+  await notifyAboutChange(tx, ws, key, null, now);
 
-  await keepSignature(tx, ws, key, { accountId: account.id, typedName, statement, answers, document: document.body, signedAt: at, addressMark });
+  await keepSignature(tx, ws, key, { accountId: account.id, typedName, statement, answers, document: document.body, signedAt: now.toISOString(), addressMark });
   return key;
 }
 
@@ -344,7 +379,7 @@ interface Signed {
   addressMark: string | null;
 }
 
-/** The applications this account has sent. The plan asks for a full review, so signing one uses up none of them. */
+/** Counts the applications this account has sent. Recredentialing forms don't count, because the plan asks for them. */
 export async function countSent(tx: Db, accountId: string): Promise<number> {
   const [{ sent }] = await tx.query<{ sent: number }>(
     `select count(*)::int as sent from credentialing.signed_application s join credentialing.credential_case c on c.workspace_id = s.workspace_id and c.id = s.case_id
@@ -354,7 +389,7 @@ export async function countSent(tx: Db, accountId: string): Promise<number> {
   return sent;
 }
 
-/** What was signed, by whom, when and how, with a fingerprint of all of it. */
+/** Stores what was signed, by whom, when and how, with a hash of all of it. */
 export async function keepSignature(tx: Db, ws: string, caseId: string, { statement, ...rest }: Signed): Promise<void> {
   const signed = { ...rest, statementVersion: statement.version, statement: `${statement.says} ${statement.agrees}` };
   await insert(tx, "signed_application", [
@@ -377,22 +412,21 @@ export async function keepSignature(tx: Db, ws: string, caseId: string, { statem
 export interface SignedApplication {
   workspaceId: string;
   caseId: string;
-  /** Whom it is about. For a clinician that is the person who signed. */
+  /** The provider's name. For an individual, this is also the person who signed. */
   about: string;
   organization: boolean;
-  /** Can its NPI number belong to somebody real? Then no paper is ever made up for it. */
+  /** True if the NPI number could belong to a real provider. The app never makes up documents for one. */
   real: boolean;
   typedName: string;
   statement: string;
   document: string;
-  /** To the millisecond, as it went into the hash. */
+  /** In milliseconds, because the hash includes the exact value. */
   signedAt: string;
   hash: string;
-  /** Is every part still what was signed? */
+  /** True if the stored record still matches its hash. */
   intact: boolean;
 }
 
-/** What this account has signed, newest first. */
 export async function loadSigned(db: Db, accountId: string): Promise<SignedApplication[]> {
   const found = await db.query<SignedApplication & { accountId: string; statementVersion: string; answers: Answers; addressMark: string | null }>(
     `select workspace_id as "workspaceId", case_id as "caseId", account_id as "accountId", typed_name as "typedName", statement_version as "statementVersion", statement,

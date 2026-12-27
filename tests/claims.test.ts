@@ -42,7 +42,7 @@ const rosters = await import("@/server/rosters");
 const feed = await import("@/server/feed-commands");
 const { applyAgain } = await import("@/server/again");
 const { signingAgain } = await import("./support/signing");
-const { bringUpToDate, FEED, sendChanges } = await import("@/server/feed");
+const { syncNetworkChanges, FEED, sendChanges } = await import("@/server/feed");
 const { directoryFrom, directoryId } = await import("@/server/directory");
 const { loadTray, remind } = await import("@/server/notices");
 const actions = await import("@/app/actions");
@@ -109,7 +109,7 @@ const listed = (caseId: string, target: string | null, on: string, answer: objec
 const loseStreet = async () => {
   await db.query("delete from credentialing.place_contact where workspace_id = $1 and location_id = 'muskogee'", [ws]);
   await db.query("delete from credentialing.claims_record where workspace_id = $1 and place_id = 'muskogee'", [ws]);
-  await db.transaction((tx) => bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
+  await db.transaction((tx) => syncNetworkChanges(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
   expect(await sendChanges(db, ws)).toBe(0);
 };
 const openGroupFile = () => db.query("insert into credentialing.credential_case (workspace_id, id, provider_id, reason, received_on, assigned_to) values ($1, 'group-file', 'cottonwood', 'monitoring', '2026-12-20', 'nora')", [ws]);
@@ -127,7 +127,7 @@ const declineHartwell = async () => {
 describe("a new desk", () => {
   it("has told both systems everything its files say, and nothing is new", async () => {
     const before = await count();
-    await db.transaction((tx) => bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
+    await db.transaction((tx) => syncNetworkChanges(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
     expect(await count()).toBe(before);
     expect(await sendChanges(db, ws)).toBe(0);
   });
@@ -182,7 +182,7 @@ describe("a signed decision", () => {
     await expect(db.transaction((tx) => tx.query(end, [ws]))).rejects.toThrow("the directory and claims still have this provider in the network");
     await db.transaction(async (tx) => {
       await tx.query(end, [ws]);
-      await bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`));
+      await syncNetworkChanges(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`));
     });
     expect(await about("Peter Amadi")).toMatchObject({ okmulgee: ["out", DEMO_DATE, false, "waiting"] });
   });
@@ -211,7 +211,7 @@ describe("what the monthly check finds", () => {
     expect(await inClaims("Lena Hartwell")).toEqual({ claremore: ["out", DEMO_DATE] });
   });
   it("puts someone back in once the name on the list turns out to be another person", async () => {
-    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2026-12-15", true, "taken"] });
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2026-12-15", false, "taken"] });
     const match = evaluate((await loadFiles(db, ws, "calloway"))[0], DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;
     ok(await settle("calloway", match.id, "not_the_same_person", "Compared the Social Security number online."));
     expect(await about("James Calloway")).toMatchObject({ heartland: ["in_network", "2018-02-06", true, "waiting"] });
@@ -291,7 +291,7 @@ describe("a stop", () => {
       await listed("group-file", "1990000102", "2026-12-21", { found: true, matches: [{ name: "Peter Amadi", text: "Reno." }] });
       await listed("amadi-look", null, "2027-01-04", { found: false });
       await remind(db, ws, new Date("2027-01-04T18:00:00Z"));
-      expect((await about("Peter Amadi")).okmulgee).toEqual(["on_hold", "2026-12-21", true, "waiting"]);
+      expect((await about("Peter Amadi")).okmulgee).toEqual(["on_hold", "2026-12-21", false, "waiting"]);
     });
     it("holds them at once when there is no file of their own, and lets go when somebody has compared it there", async () => {
       const [, since] = (await about("Peter Amadi")).okmulgee;
@@ -568,7 +568,7 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     expect(await names(), "nobody has compared the second one, and it is gone from the list").toEqual(["open", "not_the_same_person"]);
     expect(await about("James Calloway")).toMatchObject({ heartland: ["in_network", "2018-02-06", true, "waiting"] });
     await remind(db, ws, new Date(`${LATER}T18:00:00Z`));
-    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2027-01-20", true, "waiting"] });
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2027-01-20", false, "waiting"] });
   });
   it("for a suspended license that the board gives back while the committee waits: ask again, and the committee sees both", async () => {
     const LICENSE = "license:claremore";
@@ -664,7 +664,7 @@ describe("a new roster", () => {
     ok(await update(start("1/14/2027"), false, "2027-01-04"));
     await db.transaction(async (tx) => {
       await tx.query("update credentialing.membership set status = 'ended', ended_on = '2027-01-11' where workspace_id = $1 and provider_id = 'cottonwood'", [ws]);
-      await bringUpToDate(tx, ws, new Date("2027-01-11T15:00:00Z"));
+      await syncNetworkChanges(tx, ws, new Date("2027-01-11T15:00:00Z"));
     });
     // The list puts right what the group said before. It does not make him somebody whom we only heard of after that.
     ok(await update(start("1/8/2027"), false, "2027-01-18"));
@@ -737,7 +737,7 @@ describe("a claims system that does not answer", () => {
   it("gets only the last word on a provider when two decisions waited for it", async () => {
     await db.transaction(async (tx) => {
       await tx.query("update credentialing.membership set status = 'ended', ended_on = '2026-12-28' where workspace_id = $1 and provider_id = 'fenwick'", [ws]);
-      await bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T16:00:00Z`));
+      await syncNetworkChanges(tx, ws, new Date(`${DEMO_DATE}T16:00:00Z`));
     });
     expect((await loadChanges(db, ws, 2)).map((c) => [c.entry.status, c.claims])).toEqual([["out", "waiting"], ["in_network", "replaced"]]);
     await setAnswers(db, ws, true);
@@ -950,7 +950,7 @@ describe("in the database", () => {
     await expect(add({}, { npi: "1990000011" }), "still applying").rejects.toThrow(none);
     await db.transaction(async (tx) => {
       await tx.query("update credentialing.membership set status = 'ended', ended_on = '2026-12-28' where workspace_id = $1 and provider_id = 'amadi'", [ws]);
-      await bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`));
+      await syncNetworkChanges(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`));
     });
     for (const status of ["in_network", "on_hold"]) await expect(add({ status }), status).rejects.toThrow(none);
     await add({ status: "out" });
@@ -977,7 +977,7 @@ describe("the public directory", () => {
     const names = JSON.parse(text).map((r: { name?: { last: string }; facilityName?: string }) => r.name?.last ?? r.facilityName);
     const rest = restOfTheNetwork(DEMO_DATE).map(({ subject }) => (subject.kind === "practitioner" ? subject.name.split(" ").at(-1)! : subject.name));
     expect(rest.length).toBeGreaterThan(40);
-    expect(names.sort()).toEqual(["Amadi", "Calloway", "Cedar Fork Dialysis Center", "Hartwell", "Lindqvist", "Rusk", ...rest].sort());
+    expect(names.sort(), "nobody has compared the number of James Calloway for two weeks").toEqual(["Amadi", "Cedar Fork Dialysis Center", "Hartwell", "Lindqvist", "Rusk", ...rest].sort());
     expect(text).not.toMatch(/on_hold|exclusion|1978|birth/i);
   });
   it("changes the moment something is decided", async () => {
@@ -1022,7 +1022,7 @@ describe("the public directory", () => {
     await db.transaction(async (tx) => {
       await tx.query("select pg_sleep(0.05)");
       await tx.query("update credentialing.listing set accepting = false where workspace_id = $1 and provider_id = 'amadi'", [ws]);
-      await bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`));
+      await syncNetworkChanges(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`));
       expect(await tx.query("select told_at >= now() + interval '50 milliseconds' as late from credentialing.network_change where workspace_id = $1 order by seq desc limit 1", [ws])).toEqual([{ late: true }]);
     });
   });
@@ -1076,7 +1076,7 @@ describe("on the pages", () => {
   it("asks once where a last name starts, and never about a hospital or two words", async () => {
     await db.query("update credentialing.provider set name = 'Maria del Carmen Reyes' where workspace_id = $1 and id = 'hartwell'", [ws]);
     await db.query("update credentialing.provider set name = 'Dr. Peter Q. Amadi Jr.' where workspace_id = $1 and id = 'amadi'", [ws]);
-    await db.transaction((tx) => bringUpToDate(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
+    await db.transaction((tx) => syncNetworkChanges(tx, ws, new Date(`${DEMO_DATE}T15:00:00Z`)));
     const asked = "it has not been confirmed for this provider";
     const html = await show(FeedPage());
     expect(text(html).split(asked)).toHaveLength(2);
@@ -1155,7 +1155,12 @@ describe("on the pages", () => {
     expect(says).toContain("The claims system is not responding. 3 changes have not been received yet.");
     expect(says).toContain("The claims system has not responded. Tried once.");
     expect(says).toContain("the records cannot be compared right now");
+    // Also when they are due by then, or the button to send them would be gone for whoever takes longer than a minute.
+    await later();
     ok((await actions.switchClaims(null, form({ on: "yes" })))!);
+    const on = text(await show(FeedPage()));
+    expect(on).toContain("The claims system is online. 3 changes have not been received yet.");
+    expect(on).toContain("Send again");
     expect(await actions.sendAgain()).toEqual({ ok: true, message: "The claims system accepted 3 changes." });
     expect(text(await show(FeedPage()))).toContain("All changes have been received.");
     expect(await actions.switchClaims(null, form({ on: "perhaps" }))).toMatchObject({ ok: false });

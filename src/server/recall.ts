@@ -3,17 +3,20 @@ import type { Db } from "@/db/client";
 import { pageVector } from "@/extraction/page-vector";
 import type { Note } from "@/extraction/scan";
 
-/** Finds what people wrote down on pages like the one the AI is about to read. */
+/** Finds approved notes from pages similar to the one the AI is about to read. */
 
 export const LESSON_LIMITS = {
   perDesk: 40,
-  /** More would drown the question. */
+  /** More notes would distract the model from the question. */
   perPage: 4,
-  /** From 0 to 1. The 1945 license and its blurred copy are at 0.79. The next pair, two pages of one nurse, is at 0.70, and all others are below 0.55. */
+  /**
+   * The minimum similarity, from 0 to 1. The 1945 license and its blurred copy score 0.79. The next pair, two pages of
+   * the same nurse, scores 0.70, and all other pairs are below 0.55.
+   */
   alike: 0.6,
 } as const;
 
-/** Approved and not stopped, for this field, learned on a page like this one. The most alike first. */
+/** The approved notes in use for these fields, from pages similar to this one. The most similar come first. */
 export const notesFor = (db: Db, ws: string, scan: string, fields: string[]) =>
   db.query<Note>(
     `select id, field, note from credentialing.lesson l

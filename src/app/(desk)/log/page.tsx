@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import { History } from "@/components/history";
-import { loadFiles } from "@/db/load";
+import { loadFileNames } from "@/db/load";
 import { LOOKS, LOOKS_FULL, loadLog, looksAreFull, mayReadLooks } from "@/server/access";
 import { getStaffSession } from "@/server/session";
 import { wantedFrom } from "./wanted";
@@ -13,7 +13,7 @@ const SHOWN = 300;
 export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const [session, query] = await Promise.all([getStaffSession("open the log"), searchParams]);
   const { db, workspaceId, person, people } = session;
-  const files = new Map((await loadFiles(db, workspaceId)).map((f) => [f.record.id, f.record.subject.name]));
+  const files = await loadFileNames(db, workspaceId);
   const wanted = wantedFrom(query, people, files);
   const lines = await loadLog(session, wanted, SHOWN);
   const all = mayReadLooks(person.role);
@@ -37,7 +37,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
         <Choice name="file" label="File" value={wanted.file} all="Every file" options={[...files]} />
         {all && <Choice name="kind" label="What" value={wanted.kind} all="Everything" options={[["changes", "Changes only"], ...Object.entries(LOOKS)]} />}
         <button className="btn btn-quiet">Show</button>
-        {/* A plain link. Next.js would fetch one of its own ahead of time, and every download is a line in the log. */}
+        {/* A plain link, because Next.js would prefetch its own link and every request is logged as a download. */}
         {all && (
           <a href={`/log/download?${chosen}`} className="py-2">
             Download as a spreadsheet

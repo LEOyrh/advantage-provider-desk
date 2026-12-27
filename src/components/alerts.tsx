@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { SampleAlert } from "@/seed/alerts";
 import { when } from "./history";
 
-/** Part of the mock-up. What someone writes here stays in their browser and is gone when the page is. */
+/** Part of the mock-up. Nothing is sent to the server, so changes are lost when the page closes. */
 export function Alerts({ alerts, me, now }: { alerts: SampleAlert[]; me: string; now: string }) {
   const [done, setDone] = useState<Record<string, string>>({});
   const all = alerts.map((a) => (done[a.id] ? { ...a, handled: { by: me, at: now, did: done[a.id] } } : a));

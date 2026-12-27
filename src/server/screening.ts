@@ -4,36 +4,40 @@ import type { Db } from "@/db/client";
 import { loadFiles, loadMemberships, loadPeople, loadSubjects, type MonitoringResult } from "@/db/load";
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
-import { couldBeReal } from "@/domain/application";
 import { dayIn, longDate } from "@/domain/dates";
-import { isNews, lettersFor, sayHit, sortAnswers, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
+import { isNews, lettersFor, describeHit, sortAnswers, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
+import { couldBeReal } from "@/domain/npi";
 import type { CaseFile, Person, SourceCheck, Subject } from "@/domain/types";
 import { ask } from "@/sources";
+import { writeLog } from "./activity-log";
 import { takeAlong } from "./carry";
-import type { Context } from "./commands";
-import { tell } from "./tell";
+import type { Context } from "./context";
+import { createNotices } from "./tell";
 
-/** Asking the sources between two full reviews: every month, when a roster changes, and when somebody loses their place. */
+/**
+ * Source checks between two full reviews: every month, when a roster changes, and when a person is excluded or leaves
+ * the network.
+ */
 
 interface Look {
   subject: Subject;
-  /** Everybody's files, open and closed. */
+  /** All files of all providers, open and closed. */
   files: CaseFile[];
   questions: MonthlyQuestion[];
   people: Person[];
-  /** What made us ask, for the log. */
   because: "monthly monitoring" | "a new roster" | "a check on someone who works there";
 }
 
 /**
- * Asks about a provider between two full reviews. Anything new goes onto the file that is open, or opens one. Whoever
- * calls this holds the desk and its files.
+ * Checks a provider between two full reviews. New findings go on the open file, or open a new one. The caller must hold
+ * the locks on the workspace and its files.
  */
-export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, people, because }: Look): Promise<MonitoringResult> {
+export async function recordMonitoringChecks(tx: Db, ctx: Context, { subject, files, questions, people, because }: Look): Promise<MonitoringResult> {
   const ws = ctx.workspaceId;
   const today = dayIn(ctx.now);
-  // Somebody confirmed or decided something, and the app asked further on its own. Whoever that was has not worked on the file
-  // where the answer goes. The chair who takes out a doctor can still decide about the hospital.
+  // These checks follow automatically from a decision or a confirmed match elsewhere. The person behind it hasn't
+  // worked on this file, so their name isn't recorded here. For example, the chair who removes a doctor can still
+  // decide about the hospital.
   const askedBy = because === "a check on someone who works there" ? null : ctx.person.id;
   const checks = questions.map((q): SourceCheck => {
     const reply = ask({ ...q, subject, attempt: 0, on: today });
@@ -52,17 +56,17 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
   });
   const { fresh, cleared, open, says, owedFor, needsPerson, add } = sortAnswers(subject, checks, files, today);
 
-  // Two files on one day is rare, and possible when the first one is decided at once.
+  // A second file on the same day is possible if the first one was decided at once, so it needs a different id.
   const taken = files.filter((f) => f.record.subject.id === subject.id && f.record.id.startsWith(`${subject.id}-${today}`)).length;
   const caseId = open?.record.id ?? `${subject.id}-${today}${taken > 0 ? `-${taken + 1}` : ""}`;
   const news = [
     ...(owedFor ? [`A match on the exclusion list was confirmed on the file of ${owedFor.place} on ${longDate(owedFor.on)}. A decision about their place in the network is needed.`] : []),
-    ...fresh.filter((hit) => add.includes(hit.check) && (!says || isNews(hit.check, says))).map(sayHit),
+    ...fresh.filter((hit) => add.includes(hit.check) && (!says || isNews(hit.check, says))).map(describeHit),
   ];
   if (add.length > 0) {
     if (!open) {
       await insert(tx, "credential_case", [rows.caseRow(ws, { id: caseId, reason: "monitoring", receivedOn: today, assignedTo: "nora", subject })]);
-      // Without the letter, the new file would ask for a state license that this facility does not need.
+      // Without the letter, the new file would ask for a state license that this facility doesn't need.
       const kept = lettersFor(subject, files);
       const along = kept && takeAlong(kept.file, kept.letters, caseId);
       await insert(tx, "document", (along?.documents ?? []).map((document) => rows.documentRow(ws, caseId, document)));
@@ -72,18 +76,21 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
   }
   if (news.length > 0) {
     const Because = because[0].toUpperCase() + because.slice(1);
-    await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? `${Because} added to this file` : `Opened a file because of ${because}`}: ${news.join(" ")}` }),
-    ]);
+    const what = open ? `${Because} added to this file` : `Opened a file because of ${because}`;
+    await writeLog(tx, ws, ctx.now, { actor: "system", action: "found", caseId, summary: `${what}: ${news.join(" ")}` });
     const told = new Set([open?.record.assignedTo ?? "nora", ...people.filter((p) => ["compliance", "medical_director"].includes(p.role)).map((p) => p.id)]);
-    await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `There is a new finding about ${subject.name} from ${because}.` })), ctx.now);
+    await createNotices(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `There is a new finding about ${subject.name} from ${because}.` })), ctx.now);
   }
   await keepAnswers(tx, ws, subject, checks.filter((check) => !add.includes(check)));
-  // What the file says already is no news, and it is still something that needs a person.
-  return { providerId: subject.id, asked: checks.length, hits: [...new Set([...news, ...fresh.map(sayHit)])], knownHits: cleared.map(sayHit), caseId: needsPerson ? caseId : null };
+  // Findings that are already on the file aren't logged again, but they still count as hits because a person has to
+  // handle them.
+  return { providerId: subject.id, asked: checks.length, hits: [...new Set([...news, ...fresh.map(describeHit)])], knownHits: cleared.map(describeHit), caseId: needsPerson ? caseId : null };
 }
 
-/** What the list said about people on a roster and no file needed. The database writes down what did go on a file. */
+/**
+ * Saves the exclusion list results for people on a roster that no file needed. A database trigger saves the results
+ * that did go on a file.
+ */
 async function keepAnswers(tx: Db, ws: string, subject: Subject, checks: SourceCheck[]) {
   if (subject.kind !== "organization") return;
   const names = new Map(subject.staff.map((s) => [s.id, s.name]));
@@ -97,18 +104,28 @@ const loadAll = async (tx: Db, ws: string) => {
 };
 
 /**
- * Asks the exclusion list about people on the roster of one organization. Whoever is in the network is left out, because
- * the plan checks them itself. An organization that has left, and has not come back, is no business of the plan.
+ * Checks people on an organization's roster against the exclusion list. People in the network are left out, because the
+ * plan checks them directly. An organization that is not in the network and has no open file isn't checked.
  */
-async function screen(tx: Db, ctx: Context, { subjects, files, memberships, people }: Awaited<ReturnType<typeof loadAll>>, organizationId: string, wanted: Set<string>, because: Look["because"]): Promise<MonitoringResult | null> {
+async function screen(
+  tx: Db,
+  ctx: Context,
+  { subjects, files, memberships, people }: Awaited<ReturnType<typeof loadAll>>,
+  organizationId: string,
+  wanted: Set<string>,
+  because: Look["because"],
+): Promise<MonitoringResult | null> {
   const subject = subjects.get(organizationId)!;
   const theirs = files.filter((f) => f.record.subject.id === organizationId);
   const concerns = theirs.some((f) => !f.decision) || memberships.some((m) => m.providerId === organizationId && m.status === "active");
   const questions = concerns ? staffQuestions(subject, (npi) => wanted.has(npi)) : [];
-  return questions.length > 0 ? takeIn(tx, ctx, { subject, files, questions, people, because }) : null;
+  return questions.length > 0 ? recordMonitoringChecks(tx, ctx, { subject, files, questions, people, because }) : null;
 }
 
-/** After a new list. Returns what to say about it. The exclusion list is made up, so nobody at a real place is asked about. */
+/**
+ * Runs after a roster update, and returns the text to show about it. The exclusion list is fictional, so nobody at an
+ * organization that could be real is checked.
+ */
 export async function screenNew(tx: Db, ctx: Context, organizationId: string, npis: string[]): Promise<string | null> {
   const all = await loadAll(tx, ctx.workspaceId);
   if (couldBeReal(all.subjects.get(organizationId)!.npi)) return "No one on the list was checked, because this organization's number can be a real one and the exclusion list in this demo is simulated.";
@@ -119,15 +136,21 @@ export async function screenNew(tx: Db, ctx: Context, organizationId: string, np
 }
 
 /**
- * When someone loses their place in the network, or turns out to be excluded, nobody checks them on their own any more.
- * From then on it matters to every place that lists them, so it is asked there the same day. If it was confirmed at one of
- * those places, their own place in the network needs a decision too.
+ * Runs when a person leaves the network or is confirmed as excluded. They are no longer checked on their own, so the
+ * organizations that list them are checked on the same day. If an organization's file confirmed the match, their own
+ * place in the network needs a decision too.
  */
 export async function screenWhereTheyWork(tx: Db, ctx: Context, npi: string) {
   const all = await loadAll(tx, ctx.workspaceId);
   const self = [...all.subjects.values()].find((s) => s.kind === "practitioner" && s.npi === npi);
   if (self?.confirmed?.some((one) => one.line === "exclusion" && one.place !== null && one.over === null) && all.memberships.some((m) => m.providerId === self.id && m.status === "active")) {
-    await takeIn(tx, ctx, { subject: self, files: all.files, people: all.people, questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }], because: "a check on someone who works there" });
+    await recordMonitoringChecks(tx, ctx, {
+      subject: self,
+      files: all.files,
+      people: all.people,
+      questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }],
+      because: "a check on someone who works there",
+    });
   }
   for (const subject of all.subjects.values())
     if (subject.kind === "organization" && subject.staff.some((s) => s.id === npi)) await screen(tx, ctx, all, subject.id, new Set([npi]), "a check on someone who works there");

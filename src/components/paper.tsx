@@ -5,7 +5,10 @@ import { pageText } from "@/extraction/page-text";
 import { scanIn } from "@/seed/scans";
 import { ScanPicture } from "./scan-picture";
 
-/** A document as it arrived, with the words behind each reading highlighted. `typed` is for one someone filled in here. */
+/**
+ * A document as received, with the quoted text of each reading highlighted. `typed` means it was filled in on this
+ * site.
+ */
 export function Paper({ document, readings, typed }: { document: CaseDocument; readings: Reading[]; typed: boolean }) {
   const scan = scanIn(document.id);
   if (scan)
@@ -34,7 +37,10 @@ export function Paper({ document, readings, typed }: { document: CaseDocument; r
   );
 }
 
-/** Splits text into quoted and plain parts. Spacing in a quote may differ from the page, words may not. */
+/**
+ * Splits text into quoted and plain parts. White space in a quote may differ from the document, but the words have to
+ * match.
+ */
 export function highlight(body: string, quotes: string[]): { text: string; quoted: boolean }[] {
   const spans = quotes
     .map((quote) => {

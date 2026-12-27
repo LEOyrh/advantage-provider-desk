@@ -1,18 +1,17 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db } from "@/db/client";
 import { loadFiles } from "@/db/load";
-import * as rows from "@/db/rows";
-import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
 import { lapsedNews } from "@/domain/notices";
 import { openDecline, stillStands } from "@/domain/second-review";
-import { tell } from "./tell";
+import { writeLog } from "./activity-log";
+import { createNotices } from "./tell";
 
 /**
- * Ends every proposed decline whose evidence has changed since the committee chair signed it, and tells the two people
- * it was between. What changed can be on this file, on another one, or only the date. So this looks at all of them, after
- * every change and once a day. Two at once can find the same one, and then the first of them writes it down.
+ * Cancels every open decline whose evidence has changed since the committee chair signed it, and notifies the chair and
+ * the second reviewer. The change can be on this file, on another file, or only in the date, so this checks all open
+ * declines after every change and once a day. If two runs find the same decline, only the first one records it.
  */
 export async function endLapsed(tx: Db, ws: string, now: Date): Promise<void> {
   const waiting = await tx.query<{ caseId: string }>(
@@ -32,9 +31,13 @@ export async function endLapsed(tx: Db, ws: string, now: Date): Promise<void> {
       [ws, proposed.id, caseId, today],
     );
     if (ended.length === 0) continue;
-    await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at: now.toISOString(), actor: "system", action: "lapsed", caseId, summary: "Canceled the decline, because the evidence changed before the second review. The file needs a new decision.", detail: { proposal: proposed.id } }),
-    ]);
-    await tell(tx, ws, lapsedNews(file, proposed), now);
+    await writeLog(tx, ws, now, {
+      actor: "system",
+      action: "lapsed",
+      caseId,
+      summary: "Canceled the decline, because the evidence changed before the second review. The file needs a new decision.",
+      detail: { proposal: proposed.id },
+    });
+    await createNotices(tx, ws, lapsedNews(file, proposed), now);
   }
 }

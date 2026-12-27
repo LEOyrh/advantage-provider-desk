@@ -4,12 +4,12 @@ import type { Listing, Place } from "@/domain/feed";
 import type { Location, Organization, Practitioner, Subject } from "@/domain/types";
 
 /**
- * The rest of the sample network, so that it has the size and the spread of a small plan. Everybody here was approved
- * before the demo opens and has nothing open. All of them are made up: the towns and the ZIP codes are real, the clinics
- * and streets are not, and the NPI numbers fail the official check digit.
+ * The rest of the sample network, which gives it the size and spread of a small plan. Everyone here was approved before
+ * the demo opens and has no open file. All of them are fictional. The towns and ZIP codes are real, but the clinics and
+ * streets aren't, and the NPI numbers fail the official check digit.
  */
 
-/** Three years after the last review, and it is due again after the demo. */
+/** Months between full reviews. The next one is always after the demo date. */
 const CYCLE = 36;
 function nextReview(since: string, today: string): string {
   let next = addMonths(since, CYCLE);
@@ -113,7 +113,6 @@ export const restOfTheNetwork = (today: string): { subject: Subject; since: stri
     ...FACILITIES,
   ].map(({ subject, since }) => ({ subject, since, nextReviewOn: nextReview(since, today) }));
 
-/** Street, ZIP code and phone number of each clinic, for the directory. */
 export const MORE_CONTACTS: Record<string, Pick<Place, "street" | "zip" | "phone">> = Object.fromEntries(Object.entries(CLINICS).map(([id, { street, zip, phone }]) => [id, { street, zip, phone }]));
 
 export const MORE_LISTINGS: Record<string, Listing> = Object.fromEntries([

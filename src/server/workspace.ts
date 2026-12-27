@@ -13,9 +13,10 @@ import { newsOn, remindersOn } from "@/domain/notices";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { feedRows, receiptsOf } from "@/seed/feed";
+import { invitedRow, progressRows } from "@/seed/invitations";
 import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE, ROSTERS } from "@/seed/world";
 
-/** Every desk has a directory of its own and a claims system of its own to talk to. */
+/** Each workspace has its own directory and its own simulated claims system. */
 async function openFeed(tx: Db, ws: string, receipts = 0) {
   await insert(tx, "feed", [{ workspace_id: ws, directory_id: randomUUID() }]);
   await insert(tx, "claims_system", [{ workspace_id: ws, answers: true, receipts }]);
@@ -24,30 +25,37 @@ async function openFeed(tx: Db, ws: string, receipts = 0) {
 /** Each visitor gets a private copy of the sample files, so nobody sees or changes anyone else's. */
 
 export const LIMITS = {
-  /** A copy nobody has opened for this long goes away. */
+  /** A copy that nobody has opened for this many days is deleted. */
   keepDays: 14,
-  /** Over this many, copies that have been idle for a day make room. One in use is never taken away. */
+  /** Above this number, copies that were idle for a day are deleted. A copy in use is never deleted. */
   workspaces: 400,
-  /** One office can share an address, so this leaves room for a full meeting. */
+  /** An office can share one IP address, so this leaves room for a full meeting. */
   fromOneAddressADay: 40,
   fromEveryoneAMinute: 60,
-  /** Questions from one desk to the real NPI registry. */
+  /** Lookups in the real NPI registry, per workspace. */
   lookups: 60,
-  /** Lines in the log of one desk. Every change writes one, so this is also how much a desk can change. */
+  /** Log entries per workspace. Every change writes one, so this also limits the number of changes. */
   changes: 2000,
-  /** Lines of rosters, and answers about the people on them. One change can add hundreds. */
+  /** Roster entries plus exclusion results for people on them. One change can add hundreds. */
   people: 3000,
-  /** Lines about who looked. After that a desk stops writing them. A real one never would. */
+  /** Access log entries. The demo stops recording them at this number, which a real system must never do. */
   looks: 3000,
 } as const;
 
-/** What a new copy takes over from the one it replaces: what that one has asked, and when it and the ones before it were opened. */
+/**
+ * What a new copy takes over from the one it replaces: its registry lookups, and when it and earlier copies were
+ * opened.
+ */
 type Replaced = { lookups: number; opened: string };
 
 export async function createWorkspace(db: Db, openedFrom: string | null, { lookups, opened }: Replaced = { lookups: 0, opened: "{}" }): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, opened_at, reminded_on) values ($1, $2, $3, $4::text::timestamptz[] || now(), $5)", [ws, openedFrom, lookups, opened, DEMO_DATE]);
+    await tx.query(
+      `insert into credentialing.workspace (id, opened_from, lookups, opened_at, reminded_on)
+       values ($1, $2, $3, $4::text::timestamptz[] || now(), $5)`,
+      [ws, openedFrom, lookups, opened, DEMO_DATE],
+    );
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -97,13 +105,19 @@ export async function createWorkspace(db: Db, openedFrom: string | null, { looku
     for (const [table, list] of feed) await insert(tx, table, list);
 
     const invited = INVITED.map((person) => ({ person, id: randomUUID() }));
-    await insert(tx, "invitation", invited.map(({ person, id }) => rows.invitedRow(ws, id, person)));
-    await insert(tx, "invitation_progress", invited.flatMap(({ person, id }) => rows.progressRows(ws, id, person)));
+    await insert(tx, "invitation", invited.map(({ person, id }) => invitedRow(ws, id, person)));
+    await insert(tx, "invitation_progress", invited.flatMap(({ person, id }) => progressRows(ws, id, person)));
     await insert(
       tx,
       "audit_event",
       [
-        ...INVITED.map(({ name, npi, invited }) => ({ at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`, actor: "tessa", action: "invited", caseId: null, summary: `Invited ${name}, NPI ${npi}, to apply.` })),
+        ...INVITED.map(({ name, npi, invited }) => ({
+          at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`,
+          actor: "tessa",
+          action: "invited",
+          caseId: null,
+          summary: `Invited ${name}, NPI ${npi}, to apply.`,
+        })),
         ...built.flatMap(({ events }) => events),
         { at: `${lastRun}T15:00:00Z`, actor: "ruth", action: "monitored", caseId: null, summary: `Ran ${questions} checks on ${MEMBERS.length} providers. No new findings.` },
       ]
@@ -115,7 +129,7 @@ export async function createWorkspace(db: Db, openedFrom: string | null, { looku
   return ws;
 }
 
-/** What everyone on the sample desk was told before it opened. Whatever they have acted on since, they have read. */
+/** The notices that exist when a sample workspace opens. Notices that were already acted on are marked as read. */
 function sampleNotices(built: ReturnType<typeof buildCases>, invited: { person: (typeof INVITED)[number]; id: string }[]): rows.NoticeEntry[] {
   const files = built.flatMap(({ file, events }) => {
     const now = { file, state: evaluate(file, DEMO_DATE) };
@@ -126,18 +140,26 @@ function sampleNotices(built: ReturnType<typeof buildCases>, invited: { person: 
   });
   const joined = invited
     .filter(({ person }) => person.sent)
-    .map(({ person, id }) => ({ to: "tessa", kind: "invited" as const, caseId: null, about: `${id} sent`, says: `${person.name} sent the application you invited them to.`, at: `${addDays(DEMO_DATE, -person.moved!)}T14:02:00Z`, read: false }));
-  // Two lines can wait for the same source. That is one notice.
+    .map(({ person, id }) => ({
+      to: "tessa",
+      kind: "invited" as const,
+      caseId: null,
+      about: `${id} sent`,
+      says: `${person.name} sent the application you invited them to.`,
+      at: `${addDays(DEMO_DATE, -person.moved!)}T14:02:00Z`,
+      read: false,
+    }));
+  // Two items can wait for the same source, which needs only one notice.
   return [...new Map([...files, ...joined].map((n) => [`${n.to} ${n.kind} ${n.about}`, n])).values()].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /**
- * Tells one address from another for one day. The address itself is never stored. Without a secret in the mark, someone
- * with the table could try all four billion addresses in a few hours.
+ * Identifies an IP address for one day without storing it. The hash includes a secret, because someone with the table
+ * could otherwise try all four billion addresses in a few hours.
  */
 export const addressMark = (address: string, now = new Date()) => sha256([process.env.AUTH_SECRET || process.env.DATABASE_URL || process.env.POSTGRES_URL || "", now.toISOString().slice(0, 10), address]);
 
-/** Counts a question to the real registry. Counted before asking, so two at once cannot slip through. */
+/** Counts a lookup in the real registry. It is counted before the request, so two at once can't exceed the limit. */
 export async function mayAskRegistry(db: Db, ws: string): Promise<boolean> {
   const [{ lookups }] = await db.query<{ lookups: number }>("update credentialing.workspace set lookups = lookups + 1 where id = $1 returning lookups", [ws]);
   return lookups <= LIMITS.lookups;
@@ -153,7 +175,10 @@ export async function mayChange(db: Db, ws: string): Promise<boolean> {
   return !full;
 }
 
-/** Copies of the sample files: all of them, the newest, and what one address has opened in the last 24 hours. Starting over is one more. */
+/**
+ * Counts copies of the sample files: all of them, those from the last minute, and those opened from one IP address in
+ * the last 24 hours. Starting over counts as opening one.
+ */
 async function countCopies(db: Db, openedFrom: string | null) {
   const [n] = await db.query<{ all: number; recent: number; same: number }>(
     `select count(*)::int as "all",
@@ -165,19 +190,21 @@ async function countCopies(db: Db, openedFrom: string | null) {
   return n;
 }
 
-/** Is there room for one more? One address opening them in a loop uses up its own share and nobody else's. */
+/**
+ * True if another copy can be opened. The limit per IP address keeps one visitor from using up the room for everyone.
+ */
 export async function hasRoom(db: Db, openedFrom: string | null): Promise<boolean> {
   await sweepOldWorkspaces(db);
   const n = await countCopies(db, openedFrom);
   return n.all < LIMITS.workspaces && n.recent < LIMITS.fromEveryoneAMinute && n.same < LIMITS.fromOneAddressADay;
 }
-/** The new copy takes the place of the old one, so only the address can have had too many. */
+/** The new copy replaces the old one, so only the limit per IP address applies. */
 export const mayStartOver = async (db: Db, openedFrom: string | null) => (await countCopies(db, openedFrom)).same < LIMITS.fromOneAddressADay;
 
 /**
- * A fresh copy in place of this one. Both count toward the same address, and the new one cannot ask the registry more
- * often than the old one could. Each counts for a day, or somebody who shows the demo every day would run out of it. Null
- * when the old one is gone already, as after a double click.
+ * Replaces this copy with a new one. The registry lookups carry over, so starting over doesn't raise that limit. Both
+ * copies count toward the IP address for one day only, so someone who shows the demo every day doesn't reach the limit.
+ * Returns null if the old copy is already gone, for example after a double click.
  */
 export async function startOver(db: Db, ws: string, openedFrom: string | null): Promise<string | null> {
   const [old] = await db.query<Replaced>(
@@ -188,7 +215,7 @@ export async function startOver(db: Db, ws: string, openedFrom: string | null): 
   return old ? createWorkspace(db, openedFrom, old) : null;
 }
 
-/** The desk of an account, made the first time it is needed. The plan's people are on it, and none of the sample files. */
+/** The workspace of an account, created on first use. It has the plan's staff but none of the sample files. */
 export async function deskOf(tx: Db, accountId: string): Promise<string> {
   const [found] = await tx.query<{ id: string }>("select id from credentialing.workspace where account_id = $1", [accountId]);
   if (found) return found.id;
@@ -199,7 +226,7 @@ export async function deskOf(tx: Db, accountId: string): Promise<string> {
   return ws;
 }
 
-/** Copies that belong to an account are never swept away. They go when the account does. */
+/** Deletes old sample copies. A workspace that belongs to an account is deleted only with the account. */
 async function sweepOldWorkspaces(db: Db) {
   await db.query(
     `delete from credentialing.workspace where account_id is null and (last_used_at < now() - make_interval(days => $1::int)
@@ -208,7 +235,10 @@ async function sweepOldWorkspaces(db: Db) {
   );
 }
 
-/** The demo starts on DEMO_DATE and time passes normally from there, so deadlines look the same to every visitor. */
+/** The coordinator for a new file. One works on facilities, the other on individuals. */
+export const coordinatorFor = (kind: Subject["kind"]) => (kind === "organization" ? "ike" : "nora");
+
+/** The demo starts on DEMO_DATE and time passes normally from there, so every visitor sees the same deadlines. */
 export const demoTime = (createdAt: Date, realNow = new Date()) =>
   new Date(Date.parse(`${DEMO_DATE}T15:00:00Z`) + Math.max(0, realNow.getTime() - createdAt.getTime()));
 
@@ -219,9 +249,9 @@ export async function findWorkspace(db: Db, id: string | undefined): Promise<{ i
     `select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt", account_id as "accountId", reminded_on::text as "remindedOn" from credentialing.workspace where id = $1`,
     [id],
   );
-  // Real people sign on real days, so an account's desk keeps real time.
+  // Real people sign on real dates, so an account's workspace uses the real time.
   return row ? { id, now: row.accountId ? new Date() : demoTime(new Date(row.createdAt)), accountId: row.accountId, remindedOn: row.remindedOn } : null;
 }
 
-/** What time it is on a desk, for a change that began on another one. */
+/** The current time in another workspace, for a change that started elsewhere. */
 export const deskClock = async (db: Db, id: string): Promise<Date> => (await findWorkspace(db, id))!.now;

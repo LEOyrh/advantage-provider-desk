@@ -4,7 +4,7 @@ import path from "node:path";
 import GithubSlugger from "github-slugger";
 import { DOC_PAGES, REPOSITORY, docHref } from "./nav";
 
-/** Reads the Markdown files in `docs`. This only runs while the site is being built, and in tests. */
+/** Reads a Markdown file from `docs`. This runs only during the build and in tests. */
 
 export const readDoc = (page: string) =>
   readFileSync(path.join(/* turbopackIgnore: true */ process.cwd(), "docs", `${page}.md`), "utf8").replace(/\r\n/g, "\n");
@@ -13,12 +13,12 @@ export interface Heading {
   id: string;
   text: string;
   level: number;
-  /** Line in the file, counted from 1. */
+  /** Line number in the file, starting at 1. */
   line: number;
 }
 
 const FENCE = /^\s*```/;
-/** The words of a line, without the marks around them. */
+/** Removes the Markdown formatting from a line. */
 const plain = (markdown: string) =>
   markdown
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -28,7 +28,7 @@ const plain = (markdown: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Headings with the same ids GitHub gives them, so a link works in both places. */
+/** Creates the same heading ids as GitHub, so links to a section work in both places. */
 export function headingsOf(source: string): Heading[] {
   const slugger = new GithubSlugger();
   let inCode = false;
@@ -48,7 +48,6 @@ export interface Section {
   text: string;
 }
 
-/** Every section of every page, for search. */
 export const searchIndex = (): Section[] =>
   DOC_PAGES.flatMap(({ path: page, title, about, live }): Section[] => {
     if (live) return [{ href: docHref(page), page: title, heading: title, text: about }];
@@ -70,7 +69,7 @@ export const searchIndex = (): Section[] =>
     });
   });
 
-/** A link as written in the file, turned into one that works on the site. */
+/** Converts a link in a Markdown file to an address on the site. */
 export function siteLink(from: string, href: string): string {
   if (/^([a-z]+:|#|\/)/i.test(href)) return href;
   const [file, hash] = href.split("#");

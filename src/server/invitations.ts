@@ -1,35 +1,34 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
-import * as rows from "@/db/rows";
-import { insert } from "@/db/rows";
-import { SAMPLE_DOCTORS, couldBeReal, problemsIn, sampleAnswers, tidy, EMPTY, type Answers } from "@/domain/application";
+import { EMPTY, SAMPLE_DOCTORS, problemsIn, sampleAnswers, tidy, type Answers } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
 import { PARTS, QUIET_DAYS, partOf, type Invitation } from "@/domain/invitation";
+import { couldBeReal } from "@/domain/npi";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
-import { noteLook } from "./access";
-import type { Context } from "./commands";
+import { logAccess } from "./access";
+import { writeLog } from "./activity-log";
+import type { Context, Refusal } from "./context";
 import { tellInviter } from "./notices";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /**
- * Finding a provider in the public registry, inviting them, and following how far they are. Whoever recruits has no part
- * in the file that comes of it: the role can do nothing else.
+ * Finds providers in the public registry, invites them and tracks their progress. A recruiter takes no part in the file
+ * that follows, because the role has no other permissions.
  */
 
 const MAY_INVITE: Role[] = ["recruiter", "compliance"];
 export const mayInvite = (role: Role) => MAY_INVITE.includes(role);
 
-/** For each desk. */
+/** Per workspace. */
 export const MOST_INVITATIONS = 40;
 
-type No = { ok: false; error: string };
-const no = (error: string): No => ({ ok: false, error });
+const no = (error: string): Refusal => ({ ok: false, error });
 const NOT_YOURS = no("Your role does not have permission to do this.");
 async function notYours(ctx: Context, tried: string): Promise<typeof NOT_YOURS> {
-  await noteLook(ctx, "refused", null, `Tried to ${tried}, which their role does not allow.`);
+  await logAccess(ctx, "refused", null, `Tried to ${tried}, which their role does not allow.`);
   return NOT_YOURS;
 }
 const NO_ANSWER = no("The national registry did not respond. Try again in a minute.");
@@ -39,7 +38,7 @@ const CHANGED_ENOUGH = no(FULL);
 
 export type Found = Listed & { here: "invited" | "file" | null };
 
-export async function find(ctx: Context, typed: { last: string; first: string; city: string }): Promise<No | { ok: true; people: Found[]; more: boolean }> {
+export async function find(ctx: Context, typed: { last: string; first: string; city: string }): Promise<Refusal | { ok: true; people: Found[]; more: boolean }> {
   if (!mayInvite(ctx.person.role)) return notYours(ctx, "look up a provider");
   const digits = typed.last.replace(/[\s-]/g, "");
   if (/^\d+$/.test(digits)) return findByNumber(ctx, digits);
@@ -50,14 +49,14 @@ export async function find(ctx: Context, typed: { last: string; first: string; c
   return { ok: true, people: await markKnown(ctx, reply.people), more: reply.more };
 }
 
-async function findByNumber(ctx: Context, npi: string): Promise<No | { ok: true; people: Found[]; more: boolean }> {
+async function findByNumber(ctx: Context, npi: string): Promise<Refusal | { ok: true; people: Found[]; more: boolean }> {
   if (!couldBeReal(npi)) return no("This is not a valid NPI number. Check the digits for a typo.");
   const who = await lookUp(ctx, npi);
   if (!who.ok) return who;
   return { ok: true, people: await markKnown(ctx, [{ ...who.facts, npi, fits: true, alsoKnownAs: null }]), more: false };
 }
 
-async function lookUp(ctx: Context, npi: string): Promise<No | { ok: true; npi: string; facts: Facts }> {
+async function lookUp(ctx: Context, npi: string): Promise<Refusal | { ok: true; npi: string; facts: Facts }> {
   if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;
   const reply = await askRegistry(npi);
   if (reply.outcome === "down") return NO_ANSWER;
@@ -79,9 +78,12 @@ async function markKnown({ db, workspaceId }: Context, people: Listed[]): Promis
 
 const newCode = () => randomBytes(16).toString("base64url");
 
-export type Invited = No | { ok: true; name: string; code: string };
+export type Invited = Refusal | { ok: true; name: string; code: string };
 
-/** `npi` is null for a made-up doctor, so the whole path can be tried without a real person. */
+/**
+ * Invites a provider. If `npi` is null, a fictional doctor is invited, so the process can be tried without a real
+ * person.
+ */
 export async function invite(ctx: Context, npi: string | null): Promise<Invited> {
   if (!mayInvite(ctx.person.role)) return notYours(ctx, "invite a provider");
   const { db, workspaceId: ws, person } = ctx;
@@ -90,7 +92,7 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
   const who = sample ? madeUpAs(ctx, sample) : npi === null ? await madeUp(ctx) : await lookUp(ctx, npi);
   if (!who.ok) return who;
   const { facts, npi: number } = who;
-  // The same rules as for something the applicant types. A field that breaks one is left for them to fill in.
+  // Apply the same rules as to the applicant's own answers. A field that breaks one is left empty for the applicant.
   const answers = tidy({ ...EMPTY, name: facts.name, specialty: facts.specialty, city: facts.city }, dayIn(ctx.now));
   const bad = new Set([...problemsIn("you", answers, dayIn(ctx.now)), ...problemsIn("place", answers, dayIn(ctx.now))].map((p) => p.field));
   if (bad.has("name")) return no("The registry does not have a usable name for this number.");
@@ -117,9 +119,9 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
 }
 
 const writeDown = (tx: Db, { workspaceId, person, now }: Context, summary: string) =>
-  insert(tx, "audit_event", [rows.auditRow(workspaceId, { at: now.toISOString(), actor: person.id, action: "invited", caseId: null, summary })]);
+  writeLog(tx, workspaceId, now, { actor: person.id, action: "invited", caseId: null, summary });
 
-async function madeUp({ db, workspaceId, now }: Context): Promise<No | { ok: true; facts: Facts; npi: string }> {
+async function madeUp({ db, workspaceId, now }: Context): Promise<Refusal | { ok: true; facts: Facts; npi: string }> {
   const used = await db.query<{ npi: string }>("select npi from credentialing.invitation where workspace_id = $1", [workspaceId]);
   const doctor = SAMPLE_DOCTORS.find((d) => !used.some((u) => u.npi === d.npi));
   return doctor ? madeUpAs({ now }, doctor) : no("You have invited all of the sample doctors.");
@@ -130,7 +132,10 @@ function madeUpAs({ now }: Pick<Context, "now">, doctor: (typeof SAMPLE_DOCTORS)
   return { ok: true, npi, facts: { name, profession, specialty, city } };
 }
 
-/** A new link for someone who lost theirs. The old one stops working, and whoever has the new one can start with it. */
+/**
+ * Creates a new link for someone who lost theirs. The old link stops working, and anyone with the new one can start
+ * with it.
+ */
 export async function renew(ctx: Context, id: string): Promise<Invited> {
   if (!mayInvite(ctx.person.role)) return notYours(ctx, "make a new link for a provider");
   const code = newCode();
@@ -157,7 +162,10 @@ export async function loadInvitations({ db, workspaceId, person }: Context): Pro
   return db.query<Invitation>(`select ${COLUMNS} from ${WITH_PROGRESS} where i.workspace_id = $1 order by coalesce(p.moved_on, i.invited_on) desc, i.name`, [workspaceId]);
 }
 
-/** How many have not sent the form yet, and how many of them have been quiet. A number, for the roles that may not see who it is. */
+/**
+ * How many people haven't sent the form yet, and how many of them have been inactive. Only counts, for roles that may
+ * not see the names.
+ */
 export async function countInvited(db: Db, ws: string): Promise<{ waiting: number; quiet: number }> {
   const [counts] = await db.query<{ waiting: number; quiet: number }>(
     `select count(*)::int as waiting, (count(*) filter (where coalesce(p.moved_on, i.invited_on) <= $2::date - $3::int))::int as quiet
@@ -169,36 +177,41 @@ export async function countInvited(db: Db, ws: string): Promise<{ waiting: numbe
 
 export type Letter = Invitation & {
   from: string;
-  /** Whoever started, with this link or an older one. */
+  /** The account that started with this link or an older one. */
   accountId: string | null;
-  /** Did somebody start with this very link? */
+  /** True if someone has started with this exact link. */
   used: boolean;
 };
 const LETTER = `select ${COLUMNS}, who.name as "from", p.account_id as "accountId", coalesce(p.code_hash = i.code_hash, false) as used
   from ${WITH_PROGRESS} join credentialing.person who on who.workspace_id = i.workspace_id and who.id = i.invited_by`;
 
-/** The invitation behind a link. */
 export async function findByCode(db: Db, code: string | undefined): Promise<Letter | null> {
   if (!code || !/^[\w-]{22}$/.test(code)) return null;
   const [found] = await db.query<Letter>(`${LETTER} where i.code_hash = $1`, [sha256(code)]);
   return found ?? null;
 }
 
-/** The invitation this account took up for this number, if there is one. */
+/** The invitation this account accepted for this NPI number, or null. */
 export async function findTakenUp(db: Db, accountId: string, npi: string): Promise<Letter | null> {
   const [found] = await db.query<Letter>(`${LETTER} where p.account_id = $1 and p.npi = $2`, [accountId, npi]);
   return found ?? null;
 }
 
-/** One person per link: the first one to start. False when somebody else was faster, or when a newer link replaced it. */
+/**
+ * Links the invitation to the first account that starts with it. Returns false if another account was first, or if a
+ * newer link replaced this one.
+ */
 export async function takeUp(db: Db, code: string, accountId: string, today: string): Promise<boolean> {
   return db.transaction(async (tx) => {
-    // Everyone who wants this invitation waits here, and so does a new link. What is read next is true until the end.
-    const [i] = await tx.query<{ ws: string; id: string; npi: string; hash: string }>("select workspace_id as ws, id, npi, code_hash as hash from credentialing.invitation where code_hash = $1 for update", [sha256(code)]);
+    // This lock makes other accounts and `renew` wait, so the values read here stay valid until the end.
+    const [i] = await tx.query<{ ws: string; id: string; npi: string; hash: string }>(
+      "select workspace_id as ws, id, npi, code_hash as hash from credentialing.invitation where code_hash = $1 for update",
+      [sha256(code)],
+    );
     if (!i) return false;
     const [other] = await tx.query("select 1 from credentialing.invitation_progress where workspace_id = $1 and invitation_id = $2 and code_hash = $3 and account_id is distinct from $4", [i.ws, i.id, i.hash, accountId]);
     if (other) return false;
-    // Another desk may have invited the same person. The last one they answer follows them, and they are told its name.
+    // Another workspace may have invited the same person. Only the invitation they accepted last tracks their progress.
     await tx.query("delete from credentialing.invitation_progress where account_id = $1 and npi = $2 and invitation_id <> $3 and sent_on is null", [accountId, i.npi, i.id]);
     const taken = await tx.query(
       `insert into credentialing.invitation_progress as p (workspace_id, invitation_id, account_id, npi, code_hash, part, moved_on) values ($1, $2, $3, $4, $5, 'npi', $6)
@@ -211,8 +224,8 @@ export async function takeUp(db: Db, code: string, accountId: string, today: str
 }
 
 /**
- * Called with every saved answer. How far, and nothing about what was said. It never goes back: a yes needs a few words
- * more than a no, so a step back from the signature would give it away.
+ * Runs with every saved answer. It records how far the applicant is, but not what they answered. The progress never
+ * moves back, because a "yes" needs an explanation and a step back from the signature would reveal it.
  */
 export const noteProgress = (tx: Db, accountId: string, answers: Answers, today: string) =>
   tx.query(
@@ -222,16 +235,29 @@ export const noteProgress = (tx: Db, accountId: string, answers: Answers, today:
   );
 
 const TELL = 'returning workspace_id as ws, invitation_id as "id"';
-/** The inviter's desk before the invitation, which is the order in which a desk is deleted. See holdOwner. */
-const holdDesks = (tx: Db, where: string, values: string[]) => tx.query(`select 1 from credentialing.workspace where id in (select workspace_id from credentialing.invitation_progress where ${where}) order by id for key share`, values);
+/**
+ * Locks the inviter's workspace before the invitation, in the same order as when a workspace is deleted. See
+ * `lockOwner`.
+ */
+const holdDesks = (tx: Db, where: string, values: string[]) => {
+  const theirs = `select workspace_id from credentialing.invitation_progress where ${where}`;
+  return tx.query(`select 1 from credentialing.workspace where id in (${theirs}) order by id for key share`, values);
+};
 
 export async function noteSent(tx: Db, accountId: string, npi: string, today: string): Promise<void> {
   await holdDesks(tx, "account_id = $1 and npi = $2 and sent_on is null", [accountId, npi]);
-  const sent = await tx.query<{ ws: string; id: string }>(`update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null ${TELL}`, [accountId, npi, today]);
+  const sent = await tx.query<{ ws: string; id: string }>(
+    `update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3
+     where account_id = $1 and npi = $2 and sent_on is null ${TELL}`,
+    [accountId, npi, today],
+  );
   for (const invitation of sent) await tellInviter(tx, invitation, "sent");
 }
 
-/** That it was decided, and not how. The file may be on this desk, or on the desk of the account that was invited from another one. */
+/**
+ * Records that there is a decision, but not the outcome. The invitation can be in this workspace, or in another one
+ * that invited this workspace's account.
+ */
 export async function noteDecision(tx: Db, ws: string, npi: string): Promise<void> {
   const theirs = "npi = $2 and sent_on is not null and not decided and (workspace_id = $1 or account_id = (select account_id from credentialing.workspace where id = $1))";
   await holdDesks(tx, theirs, [ws, npi]);

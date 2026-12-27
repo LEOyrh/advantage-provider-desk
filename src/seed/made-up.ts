@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { couldBeReal } from "@/domain/application";
 import { addMonths, daysBetween } from "@/domain/dates";
 import { plain } from "@/domain/names";
+import { couldBeReal } from "@/domain/npi";
 import { LETTER_FOR_LICENSE, LETTER_FOR_POLICY, OPERATORS } from "@/domain/policy";
 import type { Location, Operator, Organization, Practitioner, Subject } from "@/domain/types";
 import * as p from "./papers";
@@ -9,47 +9,54 @@ import type { Paper } from "./papers";
 import { CASES, MEMBERS } from "./world";
 
 /**
- * Papers for somebody who applied on this site, or who is in the network without a file here. Nobody can send their own,
- * so the app makes one up that fits what the plan has about them. The simulated sources go by the same facts, so a right copy passes and one with a mistake does not.
+ * Sample documents for a provider who applied on this site, or who is in the network without a file here. Applicants
+ * can't upload their own documents, so the app creates one that fits the plan's data. The simulated sources use the
+ * same facts, so a correct copy passes and a faulty one doesn't.
  *
- * Everything follows from the NPI number, the application and the day it is sent. A source that is asked a month later
- * has to have the same number as the paper from before, and an end that is not earlier.
+ * Everything is derived from the NPI number, the application and the day it is sent. A source that is checked a month
+ * later must return the same number as the earlier document, and an end date that isn't earlier.
  */
 
-/** The start of the key of every file that arrived through this site. */
+/** The id of every file that was opened through this site starts with this. */
 const KEY = "application-";
 export const newKey = (random: string) => `${KEY}${random}`;
-/** Did they apply here? Then nothing on their file was prepared, and every paper is made up when it is sent. */
+/**
+ * True if the provider applied on this site. Their file has no prepared documents, so each one is created when it is
+ * sent.
+ */
 export const appliedHere = (subject: Pick<Subject, "id">) => subject.id.startsWith(KEY);
 
 const PREPARED = new Set(CASES.map((one) => one.subject.id));
 const FROM_OLD_RECORDS = new Set(MEMBERS.map((one) => one.subject.id).filter((id) => !PREPARED.has(id)));
-/** They applied here, or they are in the network from the plan's old records and have no file. */
+/** True if the provider applied here, or is in the network from the plan's old records without a file. */
 export const nothingPrepared = (subject: Pick<Subject, "id">) => appliedHere(subject) || FROM_OLD_RECORDS.has(subject.id);
 
-/** What to send: a copy that is right, or one with a mistake for the plan to find. */
+/** Which copy to send: a correct one, or one with a mistake for the plan to find. */
 export type Copy = "right" | "wrong";
 
 export interface MadeUp {
   paper: Paper;
-  /** What is wrong with it, for the person who sends it. The plan's side is never told. */
+  /** What is wrong with the copy. Only the applicant sees this. */
   mistake: string | null;
 }
 
-/** When a paper ends, and for how many years it is renewed after that. */
+/** The first end date of each document, and the number of years each renewal adds. */
 const ENDS = { license: ["2027-12-31", 1], stateDrugs: ["2027-10-31", 1], dea: ["2028-06-30", 3], accreditation: ["2028-05-31", 3], board: ["2030-12-31", 10] } as const;
 
-/** The end on a paper that somebody sends on this day. Whoever is about to run out has renewed two months before. */
+/** The end date on a document sent on this day. A document that would expire within 60 days is already renewed. */
 function endOf(what: keyof typeof ENDS, on: string): string {
   const [first, years] = ENDS[what];
   let end: string = first;
   while (daysBetween(on, end) < 60) end = addMonths(end, 12 * years);
   return end;
 }
-/** The first day of the month this many months before. */
+/** The first day of the month, this many months earlier. */
 const monthsBefore = (on: string, months: number) => addMonths(`${on.slice(0, 7)}-01`, -months);
 
-/** Null when no such paper exists, or when one would be about a person or an organization that can be real. */
+/**
+ * Creates the document. Returns null if there is no such document, or if the NPI number could belong to a real
+ * provider.
+ */
 export function madeUpPaper(subject: Subject, requirementId: string, target: string | null, copy: Copy, on: string): MadeUp | null {
   if (!nothingPrepared(subject) || couldBeReal(subject.npi)) return null;
   const place = subject.locations.find((l) => l.id === target) ?? null;
@@ -62,10 +69,10 @@ type Common = Parameters<typeof p.license>[0];
 type Maker = (common: Common, wrong: boolean) => MadeUp | null;
 
 const DIGIT = "One digit of the number is wrong.";
-/** The same number with its last digit changed. */
+/** Changes the last digit of a number. */
 const slip = (number: string) => number.replace(/\d(?=\D*$)/, (digit) => String((Number(digit) + 1) % 10));
 
-/** A copy on which one value cannot be read. */
+/** A copy with one value that can't be read. */
 function smudge(paper: Paper, field: string): Paper {
   const { [field]: gone, ...truth } = paper.truth;
   const words = p.waysToWrite(gone as string).find((text) => paper.body.includes(text));
@@ -82,12 +89,12 @@ const BOARDS = {
 };
 
 const cover = (name: string, npi: string, on: string, common: Common, wrong: boolean): MadeUp => ({
-  // No source knows the policy. So its year only has to be running, with half of it left.
+  // No source can verify the policy, so it only has to be current, with about half of the year left.
   paper: p.insurance(common, { name, carrier: "Prairie States Mutual", policy: `PL-${npi.slice(-5)}`, starts: monthsBefore(on, 5), ends: monthsBefore(on, -7), ...(wrong && { perClaim: 500_000, aggregate: 1_000_000 }) }),
   mistake: wrong ? "The insurance is lower than the plan asks for." : null,
 });
 
-/** Employers that have nothing to do with anybody here. */
+/** Employers that no provider in the demo works for. */
 const ELSEWHERE = ["Redbird Creek Health Center", "Clear Fork Tribal Clinic"];
 
 function forPerson(who: Practitioner, place: Location | null, on: string): Record<string, Maker> {
@@ -122,7 +129,7 @@ const LICENSED_AS: Record<string, string> = {
   Hospice: "Hospice",
 };
 
-/** Why the law covers the care. Only for the two in `LETTER_FOR_POLICY`. */
+/** Why federal law covers the care. Only for the operators in `LETTER_FOR_POLICY`. */
 const COVERED_AS: Partial<Record<Operator, string>> = {
   ihs: "The Indian Health Service operates this facility, and its staff are federal employees.",
   tribe: "This facility provides care under a self-determination contract with the Indian Health Service.",

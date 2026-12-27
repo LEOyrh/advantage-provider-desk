@@ -10,6 +10,7 @@ import type { Outcome } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
+import type { Context, Result } from "@/server/context";
 import { LIMITS, addressMark, createWorkspace, demoTime, findWorkspace, hasRoom, mayAskRegistry, mayStartOver, startOver } from "@/server/workspace";
 import { decideFully, signedTwice } from "./support/decline";
 
@@ -27,13 +28,13 @@ beforeEach(async () => {
   ws = await createWorkspace(db, null);
 });
 
-const as = (id: string, space = ws): cmd.Context => ({ db, workspaceId: space, person: PEOPLE.find((p) => p.id === id)!, now });
+const as = (id: string, space = ws): Context => ({ db, workspaceId: space, person: PEOPLE.find((p) => p.id === id)!, now });
 const load = async (id: string) => {
   const [file] = await loadFiles(db, ws, id);
   return { file, state: evaluate(file, DEMO_DATE) };
 };
-const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
-const no = (result: cmd.Result, message: RegExp) => {
+const ok = (result: Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const no = (result: Result, message: RegExp) => {
   expect(result.ok).toBe(false);
   expect((result as { error: string }).error).toMatch(message);
 };
@@ -199,14 +200,14 @@ describe("rules people cannot get around", () => {
   it("sends a file with discipline to the committee and not the medical director", async () => {
     await settleKessler();
     no(await decide("brandt", "kessler", approval), /needs a committee decision/);
-    expect(await refusals()).toEqual(['Tried to decide the file and was refused. Message: "This file needs a committee decision."']);
+    expect(await refusals()).toEqual(['Tried to approve or decline the provider and was refused. Message: "This file needs a committee decision."']);
     ok(await decide("osei", "kessler", { ...approval, ...vote, reviewInMonths: 12 }));
     expect((await loadMemberships(db, ws)).find((m) => m.providerId === "kessler")?.nextReviewOn).toBe("2027-12-28");
   });
   it("keeps someone who worked on a file from deciding it, and writes down that they tried", async () => {
     await db.query("insert into credentialing.line_review (workspace_id, id, case_id, line_id, fingerprint, reviewed_by, reviewed_on) values ($1, 'x', 'fenwick', 'dea', 'f', 'brandt', $2::date)", [ws, DEMO_DATE]);
     no(await decide("brandt", "fenwick", approval), /You worked on this file/);
-    expect(await refusals()).toEqual(['Tried to decide the file and was refused. Message: "You worked on this file, so someone else has to make the decision."']);
+    expect(await refusals()).toEqual(['Tried to approve or decline the provider and was refused. Message: "You worked on this file, so someone else has to make the decision."']);
   });
   it("closes the file once it is decided", async () => {
     ok(await decide("brandt", "fenwick", approval));

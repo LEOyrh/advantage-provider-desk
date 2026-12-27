@@ -7,7 +7,7 @@ import type { Lesson } from "@/server/lessons";
 
 export type Run = (work: () => Promise<LessonAnswer>) => Promise<boolean>;
 
-/** For whoever just settled a value that the first AI got wrong. */
+/** Lets a coordinator write a note for the AI after correcting a value the first AI got wrong. */
 export function Teach({ readId, field, label, missed, run }: { readId: string; field: string; label: string; missed: boolean; run: Run }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -48,7 +48,7 @@ export function Teach({ readId, field, label, missed, run }: { readId: string; f
   );
 }
 
-/** Every note, who stands behind it, and whether the AI gets it. */
+/** All notes, who wrote and approved each one, and whether the AI currently receives it. */
 export function Lessons({ lessons, me, others, run }: { lessons: Lesson[]; me: string | null; others: string[]; run: Run }) {
   const [pending, setPending] = useState<string | null>(null);
   const act = async (id: string, work: () => Promise<LessonAnswer>) => {
