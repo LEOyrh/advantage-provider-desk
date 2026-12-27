@@ -211,7 +211,7 @@ describe("what the monthly check finds", () => {
     expect(await inClaims("Lena Hartwell")).toEqual({ claremore: ["out", DEMO_DATE] });
   });
   it("puts someone back in once the name on the list turns out to be another person", async () => {
-    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2026-12-15", true, "taken"] });
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2026-12-15", false, "taken"] });
     const match = evaluate((await loadFiles(db, ws, "calloway"))[0], DEMO_DATE).findings.find((f) => f.kind === "possible_match")!;
     ok(await settle("calloway", match.id, "not_the_same_person", "Compared the Social Security number online."));
     expect(await about("James Calloway")).toMatchObject({ heartland: ["in_network", "2018-02-06", true, "waiting"] });
@@ -291,7 +291,7 @@ describe("a stop", () => {
       await listed("group-file", "1990000102", "2026-12-21", { found: true, matches: [{ name: "Peter Amadi", text: "Reno." }] });
       await listed("amadi-look", null, "2027-01-04", { found: false });
       await remind(db, ws, new Date("2027-01-04T18:00:00Z"));
-      expect((await about("Peter Amadi")).okmulgee).toEqual(["on_hold", "2026-12-21", true, "waiting"]);
+      expect((await about("Peter Amadi")).okmulgee).toEqual(["on_hold", "2026-12-21", false, "waiting"]);
     });
     it("holds them at once when there is no file of their own, and lets go when somebody has compared it there", async () => {
       const [, since] = (await about("Peter Amadi")).okmulgee;
@@ -568,7 +568,7 @@ describe("every stop has a way out, and the days in between are not paid", () =>
     expect(await names(), "nobody has compared the second one, and it is gone from the list").toEqual(["open", "not_the_same_person"]);
     expect(await about("James Calloway")).toMatchObject({ heartland: ["in_network", "2018-02-06", true, "waiting"] });
     await remind(db, ws, new Date(`${LATER}T18:00:00Z`));
-    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2027-01-20", true, "waiting"] });
+    expect(await about("James Calloway")).toMatchObject({ heartland: ["on_hold", "2027-01-20", false, "waiting"] });
   });
   it("for a suspended license that the board gives back while the committee waits: ask again, and the committee sees both", async () => {
     const LICENSE = "license:claremore";
@@ -977,7 +977,7 @@ describe("the public directory", () => {
     const names = JSON.parse(text).map((r: { name?: { last: string }; facilityName?: string }) => r.name?.last ?? r.facilityName);
     const rest = restOfTheNetwork(DEMO_DATE).map(({ subject }) => (subject.kind === "practitioner" ? subject.name.split(" ").at(-1)! : subject.name));
     expect(rest.length).toBeGreaterThan(40);
-    expect(names.sort()).toEqual(["Amadi", "Calloway", "Cedar Fork Dialysis Center", "Hartwell", "Lindqvist", "Rusk", ...rest].sort());
+    expect(names.sort(), "nobody has compared the number of James Calloway for two weeks").toEqual(["Amadi", "Cedar Fork Dialysis Center", "Hartwell", "Lindqvist", "Rusk", ...rest].sort());
     expect(text).not.toMatch(/on_hold|exclusion|1978|birth/i);
   });
   it("changes the moment something is decided", async () => {

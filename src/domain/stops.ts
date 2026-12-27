@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate } from "./dates";
-import { countsFrom, nameId, namesIn, rulesOut, stopsWork, wrongFrom, type Line } from "./evaluate";
+import { countsFrom, nameId, namesIn, rulesOut, stopsWork, wrongFrom, type Line, type ListEntry } from "./evaluate";
 import { fingerprintOf } from "./hash";
 import { MUST_BE_IN_EFFECT } from "./policy";
 import type { CaseFile, SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
@@ -62,13 +62,13 @@ export function confirmedOn(files: CaseFile[], subject: Subject, { requirementId
 }
 
 /**
- * The day of the first answer with a name that nobody has compared yet. Asking again does not start it anew, and the days on
- * which there was only somebody else's name are none of it.
+ * The names on a line that nobody has compared yet, starting with the first answer that had one. Checking the list again
+ * does not restart the time, and days with only somebody else's name do not count.
  */
-export function namedSince({ id, findings, tries, atWork, check }: Pick<Line, "id" | "findings" | "tries" | "atWork" | "check">, who: string): string {
+export function openNames({ id, findings, tries, atWork }: Pick<Line, "id" | "findings" | "tries" | "atWork">, who: string): { what: ListEntry; on: string }[] {
   const open = new Set(findings.filter((f) => f.kind === "possible_match" && !f.resolution).map((f) => f.sameAs));
   const said = [...tries.flatMap(({ answer, checkedOn: on }) => (answer ? namesIn(answer, who).map((what) => ({ what, on })) : [])), ...atWork];
-  return said.filter(({ what }) => open.has(nameId(id, what))).map(({ on }) => on).sort()[0] ?? check!.checkedOn;
+  return said.filter(({ what }) => open.has(nameId(id, what))).sort((a, b) => a.on.localeCompare(b.on));
 }
 
 /** A license or an agreement that was not in effect at some time. */

@@ -579,7 +579,7 @@ const FROM_THE_FORM: FindingKind[] = ["disclosed", "not_disclosed"];
 /** What only a person can answer. It stays on the file until somebody has, whatever a later answer says or leaves out. */
 const STAYS: FindingKind[] = ["possible_match", "board_action", "claims_history", "changed", "taken_back", "owner_gone"];
 
-type ListEntry = NonNullable<SourceAnswer["matches"]>[number];
+export type ListEntry = NonNullable<SourceAnswer["matches"]>[number];
 type Action = NonNullable<SourceAnswer["actions"]>[number];
 /** One thing a source said. `lastOn` is the day of the last answer that had it, if the one that counts does not. */
 interface Heard<T> {

@@ -1,4 +1,7 @@
 {
+  "overlook that the list has the NPI number of the doctor": "feed",
+  "leave a doctor in the directory who has the birth date of the person on the list": "feed",
+  "leave a doctor in the directory whose name nobody compares": "feed",
   "accept a committee of one": "commands",
   "accept a letter instead of a license that was suspended": "tribal",
   "accept a quote that is not in the document": "extraction",

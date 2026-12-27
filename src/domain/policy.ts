@@ -75,6 +75,8 @@ export const CLOCK = {
   payableWithin: 31,
   /** Our choice: how long a colleague has to answer a question about a line. */
   colleague: 3,
+  /** Our choice: how long members still find a provider whose name is on an exclusion list and has not been compared. */
+  compareName: 1,
 } as const;
 
 /** Our choice: after this many tries without an answer, the next step is a person on the phone. */

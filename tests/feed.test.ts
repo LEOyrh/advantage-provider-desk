@@ -193,7 +193,7 @@ describe("a name on a list", () => {
   });
   it("holds from the first day of two lists, when nobody has compared either name", () => {
     const on = (exclusion: string, preclusion: string) => says(world({ files: [file(doctor, [said("exclusion", named("2014-09-18"), { on: exclusion }), said("preclusion", named("2014-09-18"), { source: "cms_preclusion", on: preclusion })])] })).a;
-    expect([on("2026-12-15", "2026-12-08"), on("2026-12-08", "2026-12-15")]).toEqual([["on_hold", "2026-12-08", true], ["on_hold", "2026-12-08", true]]);
+    expect([on("2026-12-15", "2026-12-08"), on("2026-12-08", "2026-12-15")]).toEqual([["on_hold", "2026-12-08", false], ["on_hold", "2026-12-08", false]]);
   });
   it("counts from the day of the one who was compared, when two on the list have the name", () => {
     const files = [file(doctor, [said("exclusion", named("2009-01-01", "2025-03-20"))], { settled: { "exclusion/possible_match": "not_the_same_person", "exclusion/2/possible_match": "same_person" } })];
@@ -214,10 +214,21 @@ describe("a name on a list", () => {
     const later = file(doctor, [said("exclusion", nobody, { on: "2026-12-21" })], { decision: { outcome: "approved", decidedOn: "2026-12-22" } });
     expect(says(world({ files: [...files, later], memberships })).a).toEqual(["in_network", "2026-12-22", true]);
   });
-  it("holds the bills while nobody has compared the number, and leaves them in the directory", () => {
-    const one = (work: Work = {}) => says(world({ files: [file(doctor, [said("exclusion", named())], work)] })).a;
-    expect(one()).toEqual(["on_hold", "2026-12-15", true]);
-    expect(one({ settled: { "exclusion/possible_match": "not_the_same_person" } })).toEqual(["in_network", "2024-01-01", true]);
+  it("holds the bills while nobody has compared the number, and lets members find them for one more day", () => {
+    const one = (today: string, work: Work = {}) => says(world({ today, files: [file(doctor, [said("exclusion", named())], work)] })).a;
+    expect(one("2026-12-15")).toEqual(["on_hold", "2026-12-15", true]);
+    expect(one("2026-12-16")).toEqual(["on_hold", "2026-12-15", true]);
+    expect(one("2026-12-17")).toEqual(["on_hold", "2026-12-15", false]);
+    expect(one(TODAY, { settled: { "exclusion/possible_match": "not_the_same_person" } })).toEqual(["in_network", "2024-01-01", true]);
+  });
+  it("takes them out of the directory at once when the birth date or the NPI number is the same too", () => {
+    const listed = (more: { birthDate?: string; npi?: string }) => {
+      const [entry] = named().matches!;
+      return says(world({ today: "2026-12-15", files: [file(doctor, [said("exclusion", { found: true, matches: [{ ...entry, ...more }] })])] })).a[2];
+    };
+    expect(listed({ birthDate: doctor.birthDate })).toBe(false);
+    expect(listed({ npi: doctor.npi })).toBe(false);
+    expect(listed({ birthDate: "1950-01-01", npi: "1990000999" }), "somebody else on every count that the list has").toBe(true);
   });
   it("holds them from the first answer with the name, however often somebody asks again", () => {
     const on = (day: string, answer: SourceAnswer | null) => said("exclusion", answer, { on: day });
@@ -258,7 +269,7 @@ describe("a name on a list", () => {
   it("on an organization reaches its people when nobody may pay it, and not when its bills are on hold", () => {
     const both = (work?: Work) => says(world({ memberships: [member("dana"), member("hosp")], roster: [line("hosp", "h")], files: [file(hospital, [said("facility_exclusion", named())], work)] })).h;
     expect(both({ settled: { "facility_exclusion/possible_match": "same_person" } })[0]).toBe("out");
-    expect(both()).toEqual(["in_network", "2025-05-05", true]);
+    expect(both()).toEqual(["in_network", "2025-05-05", false]);
   });
 });
 
@@ -497,7 +508,7 @@ describe("the file for Medicare", () => {
     expect(directoryOf([{ entry: { ...entry, name, listing: { ...entry.listing, lastName: "Fenwick" } }, on: TODAY }])).toEqual(directoryOf([{ entry: { ...entry, name }, on: TODAY }]));
   });
   it("never says why somebody is on hold", () => {
-    const held = entriesOf(world({ files: [file(doctor, [said("exclusion", named())])] }));
+    const held = entriesOf(world({ files: [file(doctor, [said("exclusion", named(), { on: TODAY })])] }));
     expect(held[0]).toMatchObject({ listed: true, status: "on_hold" });
     expect(JSON.stringify(directoryOf(held.map((entry) => ({ entry, on: TODAY }))))).not.toMatch(/hold|list|exclu|1980/i);
   });

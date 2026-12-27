@@ -4,7 +4,7 @@ This page lists the design choices, the assumptions behind them, and what was le
 
 ## Choices
 
-Each choice had a real alternative, and the entries below give the reason for the choice and what it costs.
+For each choice, this page explains what we did, why, and what the downside is.
 
 ### 1. Status is calculated from the evidence
 
@@ -16,7 +16,7 @@ The database does not store that an item is verified. Each time a page loads, th
 
 The model copies values from a document and must quote the words they came from. It cannot set a status, resolve an issue or suggest a decision, because the table it writes to has no field for any of these. It is never shown the results from the sources, so they cannot influence how it reads a document.
 
-**Cost:** people do more reviewing than they would with an "AI recommends approval" button. An auditor will ask who approved a provider and on what evidence, and "the model suggested it" would not be a good answer.
+**Cost:** people do more reviewing than they would with an "AI recommends approval" button. We accept that, because an auditor will ask who approved a provider and on what evidence, and that has to be a person.
 
 ### 3. Code and people check the AI readings
 
@@ -58,7 +58,7 @@ If the medical board does not respond, the check counts as neither a pass nor a 
 
 Under federal law, the plan can use these reports only for the review they were requested for. The page shows only that a report exists, or that the name on it differs. Only coordinators, the medical director and the committee chair can open the report, and the log shows who opened it and when. The content is never sent to the AI or written to the log.
 
-**Cost:** reviewers need one more click to open a report. Compliance staff cannot open one at all in the prototype. The plan's lawyer would have to say whether they may.
+**Cost:** reviewers need one more click to open a report. In the prototype, compliance staff cannot open one at all, and the plan's lawyer would have to decide whether they should.
 
 ### 10. One Next.js app and one Postgres
 
@@ -136,11 +136,18 @@ If the claims system is down at that moment, the decision is still saved. The up
 
 **Cost:** after each change the app calculates the status of everyone in the workspace. With ten providers that takes a twentieth of a second, but with thousands it would have to look only at those the change can affect.
 
-### 21. An unconfirmed exclusion match holds payment but not the directory listing
+### 21. A coordinator has one day to check a name on the exclusion list
 
-Most matches with the exclusion list are a different person with the same name. Until someone has compared the numbers, the claims system holds payment and the doctor stays in the directory. With a suspended license, the doctor is removed from the directory at once, because the board has confirmed it and it concerns the care of members.
+When a doctor's name is on the federal exclusion list, it is usually a different person with the same name. To be sure, a coordinator has to compare the Social Security number. The app cannot do this itself, because the government only offers that check [on its website](https://oig.hhs.gov/exclusions/tips.asp), for one person at a time.
 
-**Cost:** for some days, members can make an appointment with someone who turns out to be excluded. A plan can choose the other option in one line of [feed.ts](../src/domain/feed.ts).
+The claims system holds payment from the day the match is found. What happens in the directory depends on the match:
+
+- **Only the name is the same.** Members can still find the doctor that day and the next. If nobody has compared the number by then, the app takes the doctor out of the directory until someone has.
+- **The birth date or the NPI number is the same too.** The app takes the doctor out of the directory right away.
+
+A suspended license also takes a doctor out of the directory right away, because the medical board has already confirmed it.
+
+**Cost:** if the coordinators are late, members cannot find a doctor who did nothing wrong. A plan can allow more days in one line of [policy.ts](../src/domain/policy.ts).
 
 ### 22. Applying again creates a new file
 
@@ -148,25 +155,27 @@ When someone who was declined applies again, the app creates a new file that ref
 
 The exception is a source result that showed a problem. Our first version did not copy these either, so someone with a suspended license could have been approved on a new file in a week when the board did not respond. Now the new file has a copy of the result with its original date. A copy can raise an issue, but it never counts as a current result.
 
-**Cost:** the coordinator reviews every item again, including those where nothing has changed. If someone was declined for a reason that ended long ago, that issue has to be resolved once more.
+**Cost:** the coordinator has to review every item again, even if nothing about it has changed. If a source showed a problem that ended long ago, someone has to resolve that issue again too.
 
-### 23. Yes or no answers are never carried over
+### 23. Anyone who applies again answers every yes or no question again
 
-Our first version of the form for applying again asked only what had changed. A felony written into that box raised no issue, because the rules do not read free text. So every question is asked again, on the same form as recredentialing, and the rules check the answers.
+Our first version of this form only had a text box that asked what had changed. If a doctor wrote about a felony there, the app did not raise an issue, because its rules cannot read free text. Now the form asks every yes or no question again, as it does for recredentialing, and the rules check each answer.
 
-**Cost:** a doctor who only had to finish a course gives seven more answers.
+**Cost:** a doctor who was declined for one thing, such as unfinished training, still has to answer all seven yes or no questions when they apply again.
 
 ### 24. A former owner stays on the form until there is proof of the sale
 
 A home health agency whose owner is on the exclusion list can sell that share and apply again. It could also leave the name off the form without a sale, and the app cannot tell the difference. So the app puts every earlier owner on the next form, with a share of 0. It checks that person like all the other owners until a coordinator has recorded what proof of the sale they saw.
 
-**Cost:** an agency whose owner did sell has to send one more document. The app does not read that document and relies on the person who does.
+**Cost:** if the owner really did sell, the agency has to send proof of the sale. The app does not read that document, so a coordinator has to check it.
 
-### 25. The second reviewer of a decline signs too
+### 25. A second reviewer has to confirm every decline
 
-In our first version, the chair chose a second reviewer from a list, and that closed the file. The person on the list was never asked, so the record only showed what the chair had entered. Now the chair signs first, and the decline is final when the second reviewer has confirmed it under their own name. If the evidence changes in between, the app cancels the decline, because the two people would have signed on different evidence.
+A decline needs two people, the committee chair and a second reviewer. In our first version, the chair picked the second reviewer's name from a list, and the file was closed right away. The second reviewer did not have to open the file or confirm anything, so their name could be on a decision they knew nothing about.
 
-Federal rules forbid discrimination against providers because of their type of license ([42 CFR 422.205](https://www.ecfr.gov/current/title-42/section-422.205)). They do not ask for a second reviewer. That step, and what this person has to look at, is our own choice.
+Now the chair signs first, and the decline is only final after the second reviewer has confirmed it under their own name. If the evidence changes in between, the app cancels the decline, because the two people would have signed on different evidence.
+
+The second reviewer checks the decline for discrimination. For example, a plan may not turn a provider down only because of the type of license they have ([42 CFR 422.205](https://www.ecfr.gov/current/title-42/section-422.205)). Federal rules do not require a second person to check this. We added that step ourselves.
 
 **Cost:** a decline takes longer, and the provider stays in the network until the second person has signed. If a board has suspended the license, the doctor does not stay in the directory during that time, because [the app removes them as soon as monitoring finds it](architecture/feed.md#effects-of-each-event).
 

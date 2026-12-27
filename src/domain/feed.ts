@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Membership } from "@/db/load";
-import { longDate } from "./dates";
-import { evaluate, namedAtWork, sawSale, stillRuledOut, type Line } from "./evaluate";
+import { addDays, longDate } from "./dates";
+import { evaluate, namedAtWork, sawSale, stillRuledOut, type Line, type ListEntry } from "./evaluate";
 import { sha256 } from "./hash";
 import type { Moment } from "./notices";
-import { SOURCE_NAMES, isGroup, licensingBoard } from "./policy";
+import { CLOCK, SOURCE_NAMES, isGroup, licensingBoard } from "./policy";
 import { has, later, presenceAt, without, type Closed, type Host } from "./presence";
 import { reachedOn, type Known, type RosterLine } from "./roster";
-import { confirmedIn, lapseOf, namedSince, type Confirmed } from "./stops";
+import { confirmedIn, lapseOf, openNames, type Confirmed } from "./stops";
 import { taxonomyOf } from "./taxonomy";
 import type { CaseFile, Subject } from "./types";
 
@@ -128,6 +128,9 @@ export function neverPaid(npi: string, { subjects, files }: Pick<World, "subject
   return works.length > 0 ? confirmedAbout([], atWork).never : null;
 }
 
+/** The name is the same, and so is the birth date or the NPI number. A person still has to compare the Social Security number. */
+const isLikely = (entry: ListEntry, subject: Subject) => entry.npi === subject.npi || (subject.kind === "practitioner" && entry.birthDate === subject.birthDate);
+
 /** Where a provider stands with the plan. At one place it can be different from another, because a license is for one state. */
 function standingAt({ today, place, subject, member, files, atWork }: About): Standing {
   const { never, owner, ended, lastOn } = confirmedAbout(files.map(({ file }) => file), atWork);
@@ -155,7 +158,6 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
   const [lapse] = lapses.filter((one) => one.since && !one.decision).sort((a, b) => a.since!.localeCompare(b.since!));
   if (lapse) return { status: "on_hold", since: later(member.since, lapse.since!), listed: false, why: `${lapse.says}, according to the ${SOURCE_NAMES[lapse.source]}.${lapse.back ? " It is active again, and the file still needs a decision." : ""}` };
 
-  // Members can still find them. A name alone has nothing to do with their care, and most such matches are someone else.
   const listed = !isGroup(subject);
   // One that was ruled out on an earlier file is someone else on this one too, also before anybody has said so again.
   const ruledOut = new Set(files.flatMap(({ file }) => file.resolutions.filter((r) => r.outcome === "not_the_same_person" && stillRuledOut(r.resolvedOn, lastOn)).map((r) => r.sameAs)));
@@ -165,10 +167,20 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
     .filter((line) => NO_PAY.includes(line.requirement.id))
     .map((line) => ({ ...line, findings: line.findings.filter((f) => f.kind === "possible_match" && !f.resolution && !ruledOut.has(f.sameAs)) }))
     .filter((line) => line.findings.length > 0)
-    .map((line) => ({ source: line.check!.source, since: namedSince(line, subject.name) }));
+    .map((line) => ({ source: line.check!.source, names: openNames(line, subject.name), checkedOn: line.check!.checkedOn }))
+    .map(({ source, names, checkedOn }) => ({ source, since: names[0]?.on ?? checkedOn, likely: names.some(({ what }) => isLikely(what, subject)) }));
   // What the list said about them for a place where they work counts as well, with or without a file of their own.
-  const [named] = [...onFile, ...namedAtWork(subject).map(({ on }) => ({ source: "oig_exclusions" as const, since: on }))].sort((a, b) => a.since.localeCompare(b.since));
-  if (named) return { status: "on_hold", since: later(member.since, named.since), listed, why: `Their name matches an entry on the ${SOURCE_NAMES[named.source]}. The Social Security number has not been compared yet.` };
+  const names = [...onFile, ...namedAtWork(subject).map(({ on, what }) => ({ source: "oig_exclusions" as const, since: on, likely: isLikely(what, subject) }))].sort((a, b) => a.since.localeCompare(b.since));
+  const [named] = names;
+  if (named) {
+    // Most matches are someone else, so members can still find them until a coordinator has had time to compare the number.
+    const compareBy = addDays(named.since, CLOCK.compareName);
+    const isFound = listed && today <= compareBy && !names.some((one) => one.likely);
+    const next = isFound ? `Someone has to compare the Social Security number by ${longDate(compareBy)}. After that day, members cannot find them in the directory until it is done.`
+      : listed ? "Members cannot find them in the directory until someone has compared the Social Security number."
+      : "The Social Security number has not been compared yet.";
+    return { status: "on_hold", since: later(member.since, named.since), listed: isFound, why: `Their name matches an entry on the ${SOURCE_NAMES[named.source]}. ${next}` };
+  }
 
   // Nobody pays for the days of a stop once it is over. They are back from the day the board or a decision says so.
   const back = lapses.flatMap((one) => (one.since === null ? [one.back!] : one.decision?.outcome === "approved" ? [one.decision.decidedOn] : []));

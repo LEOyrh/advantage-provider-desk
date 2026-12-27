@@ -294,7 +294,8 @@ describe("every short history of a name on two files", () => {
     const state = evaluate(about(), today);
     return {
       is: [state.findings.filter((f) => f.kind === "possible_match" && !f.resolution).length, ...says(world({ files: [about(), theirs], today, subjects: new Map([about().record.subject, hospital, group].map((s) => [s.id, s])) })).a],
-      should: [open.length, ...(open.length > 0 ? ["on_hold", open[0], true] : ["in_network", JOINED, true])],
+      // Members find her for one more day. Two steps are further apart than that, so it only holds for a name from the last one.
+      should: [open.length, ...(open.length > 0 ? ["on_hold", open[0], open[0] === today] : ["in_network", JOINED, true])],
       isDone: state.lines.find((l) => l.id === "exclusion")!.state === "done",
     };
   }
