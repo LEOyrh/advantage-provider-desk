@@ -19,13 +19,13 @@ import { notifyAboutChange } from "./notices";
 import { coordinatorFor } from "./workspace";
 
 /**
- * The full review. The monthly check opens it six months before the last one runs out. The provider reads what the plan
- * has, answers the questions again and signs. From there it is a file like any other: every source is asked again.
+ * Recredentialing. Monthly monitoring opens it six months before the current approval ends. The provider checks the
+ * plan's information, answers the questions again and signs. Every source is then checked again, as on any other file.
  */
 
 /**
- * Opens the reviews that are due. Whoever has another file open waits until it is closed, and the next monthly check
- * opens theirs. Whoever calls this holds the desk and its files. Returns the new files by provider.
+ * Opens the recredentialing files that are due, and returns them by provider. A provider with another open file is
+ * skipped until a later run of monthly monitoring. The caller must hold the locks on the workspace and its files.
  */
 export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, string>> {
   const ws = ctx.workspaceId;
@@ -36,7 +36,7 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
     if (status !== "active" || !nextReviewOn || opensOn(nextReviewOn) > today) continue;
     const subject = subjects.get(providerId)!;
     const theirs = files.filter((file) => file.record.subject.id === providerId);
-    // A medical group has a contract, and its people have the files.
+    // The group itself isn't recredentialed. Its doctors and nurse practitioners have their own files.
     if (isGroup(subject) || theirs.some((file) => !file.decision)) continue;
 
     const last = lastReview(theirs);
@@ -49,7 +49,7 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
       dueOn: nextReviewOn,
     };
     await insert(tx, "credential_case", [rows.caseRow(ws, record)]);
-    // For an organization this is the officer who signed before, as long as nobody else has.
+    // For an organization, start with the officer who signed last time. Another officer can sign instead.
     await insert(tx, "person", [rows.personRow(ws, { id: record.id, name: people.find((p) => p.caseId === last?.record.id)?.name ?? subject.name, role: "applicant", caseId: record.id })]);
     const papers = last ? takeAlong(last, papersOf(last), record.id) : { documents: [], readings: [] };
     await insert(tx, "document", papers.documents.map((document) => rows.documentRow(ws, record.id, document)));
@@ -86,7 +86,10 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
 
 const EMPTY_FILE = { documents: [], readings: [], checks: [], reviews: [], resolutions: [], requests: [], escalations: [], proposedDeclines: [], decision: null };
 
-/** Without the form, which gets signed again, and without what is asked once in a lifetime. */
+/**
+ * The documents to carry over. The signed form is left out because it is signed again, and so are items that are
+ * checked only on the first application.
+ */
 function papersOf(file: CaseFile) {
   const { lines } = evaluate(file, file.decision!.decidedOn);
   const form = lines.find((line) => line.requirement.shape === "statement")?.documents ?? [];

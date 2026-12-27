@@ -38,7 +38,7 @@ import { screenWhereTheyWork, recordMonitoringChecks } from "./screening";
 import { COORDINATOR, NotAllowed, attempt, must, throwIfRefused, noSsn, onFile, openFile, safeText } from "./unit-of-work";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
-/** Everything a person can do to a file, and the monthly check. What every command has in common is in unit-of-work.ts. */
+/** Every action on a file, and monthly monitoring. The steps that all commands share are in unit-of-work.ts. */
 
 function lineOf(state: Evaluation, lineId: string): Line {
   const line = state.lines.find((l) => l.id === lineId);
@@ -46,7 +46,10 @@ function lineOf(state: Evaluation, lineId: string): Line {
   return line;
 }
 
-/** What a question is about. A newer form may have taken the item off the file since, and the question still has to be closed. */
+/**
+ * What a question to a colleague is about. A newer form may have removed the item from the file, but the question still
+ * has to be closed.
+ */
 type Asked = Pick<Line, "requirement" | "targetName">;
 const askedAbout = (file: CaseFile, state: Evaluation, { lineId }: Escalation): Asked =>
   state.lines.find((line) => line.id === lineId) ?? { requirement: requirementOf(lineId), targetName: targetNameOf(file, lineId) };
@@ -54,8 +57,8 @@ const askedAbout = (file: CaseFile, state: Evaluation, { lineId }: Escalation): 
 const nameOf = (line: Asked) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
 /**
- * The other sources are simulated, and nothing may be made up about a real person. So a number that could belong to one
- * goes to the real registry and nowhere else. The registry is asked before the file is locked, because it can be slow.
+ * Checks the real NPI registry when the number could belong to a real person. The other sources are simulated, and the
+ * app must not invent results about real people. The registry can be slow, so this runs before the file is locked.
  */
 async function askForReal(ctx: Context, caseId: string, lineId: string | null): Promise<RegistryReply | OrganizationReply | "too often" | null> {
   if (!COORDINATOR.includes(ctx.person.role)) return null;
@@ -72,7 +75,10 @@ async function askForReal(ctx: Context, caseId: string, lineId: string | null): 
   return file.record.subject.kind === "organization" ? askRegistryForOrganization(row.npi) : askRegistry(row.npi);
 }
 
-/** What the registry said, for the file. A number that belongs to the other kind of applicant is not a record of this one. */
+/**
+ * Turns the registry's reply into a source result. If the number belongs to the other kind of applicant (person or
+ * organization), it counts as not found.
+ */
 function answerOf(reply: RegistryReply | OrganizationReply): SourceAnswer | null {
   if (reply.outcome === "answered") return reply.answer;
   return reply.outcome === "down" ? null : { found: false, detail: `The registry has this number for ${reply.outcome === "person" ? "a person" : "an organization"}.` };
@@ -117,7 +123,7 @@ export const runChecks = async (ctx: Context, caseId: string, lineId: string | n
 };
 
 export interface HandCheck {
-  /** Whose record it is, as the source has it. Copied from the source, so a different name shows. */
+  /** The name on the source's record. The coordinator copies it from there, so a different name shows up. */
   name: string;
   number: string;
   status: string;
@@ -126,8 +132,8 @@ export interface HandCheck {
 }
 
 /**
- * A person phoned or looked it up themselves, and says how. It counts once a second person has done the same and wrote
- * down the same. Until then nobody is shown what the first one wrote.
+ * Records a manual check, such as a phone call or a lookup, and how it was done. It counts once a second person has
+ * done the same check with the same result. Until then, the first person's entry is hidden.
  */
 export const checkByHand = (ctx: Context, caseId: string, lineId: string, input: HandCheck) =>
   onFile(ctx, "verify an item manually", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
@@ -174,7 +180,7 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
     return after.repeat ? "Recorded. The two checks do not match." : "Recorded under your name. A second person now has to do the same check.";
   });
 
-/** A person reads a value the AI missed or got wrong. The first reading stays on file. */
+/** A coordinator enters a value that the AI missed or got wrong. The AI's reading stays on file. */
 export const readByHand = (ctx: Context, caseId: string, input: { documentId: string; field: string; value: string; quote: string }) =>
   onFile(ctx, "correct a reading", caseId, COORDINATOR, async ({ tx, ws, file, state, log }) => {
     openFile(file);
@@ -232,7 +238,8 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
     must(finding.settledBy.includes(input.outcome), "This issue cannot be resolved that way.");
     const line = lineOf(state, finding.lineId);
     must(!line.escalation, "A question to a colleague about this item is open. Wait for the answer or withdraw the question.");
-    // What was compared up to that day does not count any more, so nobody should do it for nothing.
+    // Another file's confirmation overrides every comparison made up to that day, so a comparison today would not
+    // count.
     must(!(input.outcome === "not_the_same_person" && line.elsewhere && today <= line.elsewhere.on), "This match was confirmed on another file today. Check the list again tomorrow and compare the new result.");
     const reason = safeText(input.reason, 15, "The reason");
     const identityCheck = finding.kind === "possible_match" ? safeText(input.identityCheck, 10, "How you compared the number") : null;
@@ -284,10 +291,12 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
     return "Sent. The applicant can see it now.";
   });
 
-/** Compliance reads the log, and may not see what the Data Bank says. */
+/**
+ * Keeps the text about a restricted item out of the log, because compliance reads the log but may not see Data Bank
+ * results.
+ */
 const inTheLog = (line: Asked, words: string) => (line.requirement.restricted ? "." : `: ${words}`);
 
-/** The usual steps did not help, or it takes someone who knows more. One named person gets the question, and a day to answer by. */
 export const askColleague = (ctx: Context, caseId: string, lineId: string, input: { to: string; question: string }) =>
   onFile(ctx, "ask a colleague", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
@@ -314,7 +323,7 @@ const openQuestion = (file: CaseFile, id: string): Escalation => {
   return asked;
 };
 
-/** Advice, with a name on it. What it means for the line is still the coordinator's to say. */
+/** Saves the colleague's answer. The coordinator still decides what it means for the item. */
 export const answerColleague = (ctx: Context, caseId: string, escalationId: string, answer: string) =>
   onFile(ctx, "answer a question about a file", caseId, ["coordinator", "medical_director", "compliance"], async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
@@ -337,7 +346,7 @@ export const takeBackQuestion = (ctx: Context, caseId: string, escalationId: str
     return "Question withdrawn.";
   });
 
-/** The applicant answers a request. In the demo the document is one of the samples kept back for this. */
+/** The applicant sends a requested document. In the demo, it is one of the sample documents set aside for this. */
 export const sendDocument = (ctx: Context, caseId: string, requirementId: string, target: string | null) =>
   onFile(ctx, "send a document", caseId, ["applicant"], async ({ tx, ws, today, file, log }) => {
     openFile(file);
@@ -354,7 +363,10 @@ export const sendDocument = (ctx: Context, caseId: string, requirementId: string
     return "Sent. The credentialing team can see it now.";
   });
 
-/** The applicant explains something in their own words. It is what they say, so a person still has to weigh it. */
+/**
+ * The applicant explains something in a letter. It is only their own statement, so a coordinator still has to assess
+ * it.
+ */
 export const writeLetter = (ctx: Context, caseId: string, requirementId: string, target: string | null, text: string) =>
   onFile(ctx, "write a letter", caseId, ["applicant"], async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
@@ -385,7 +397,7 @@ export const writeLetter = (ctx: Context, caseId: string, requirementId: string,
 export interface Signature extends DecisionInput {
   /** Hash of all the evidence on the page the person is signing. */
   fingerprint: string;
-  /** How many earlier declines of this file the page showed. Without it, none. */
+  /** How many earlier declines of this file the page showed. Counts as 0 if missing. */
   declines?: number;
 }
 
@@ -398,8 +410,8 @@ async function keepOwners(tx: Db, ws: string, { id, owners }: Organization, now:
 }
 
 /**
- * Signs an approval, which counts at once, or a decline. That one waits until the second reviewer has confirmed it, and
- * until then it changes nothing outside of this file. See declines.ts.
+ * Signs an approval, which takes effect at once, or a decline. A decline changes nothing outside this file until the
+ * second reviewer has confirmed it. See declines.ts.
  */
 export const decide = (ctx: Context, caseId: string, input: Signature) =>
   onFile(ctx, "approve or decline the provider", caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
@@ -411,9 +423,10 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     const evidence = evidenceRecord(file, state);
     const hash = evidenceHash(evidence);
     must(input.fingerprint === hash, "The evidence changed while this page was open. Reload the page and review it again.");
-    // Why a decline came back is not evidence, so the hash is the same on a page from before.
+    // The hash doesn't cover what happened to earlier declines, so compare their number too.
     must((input.declines ?? 0) === file.proposedDeclines.length, "Someone signed a decision to decline this provider after you opened this page. Reload the page to see what happened to it.");
-    // One that waits and no longer fits its evidence is over, and the database has to know that before it takes another.
+    // If the evidence changed, an earlier decline may still be open. End it first, because the database allows only one
+    // open decline.
     await endLapsed(tx, ws, ctx.now);
     if (input.outcome === "declined") {
       const reviewer = people.find((p) => p.id === input.fairnessReviewer)!;
@@ -438,8 +451,9 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
       });
       return `Signed. The decline becomes final when ${reviewer.name} has confirmed it.`;
     }
-    // From now on the profile has the owners and the shares of the signed form, and the monthly check asks about them.
-    // Everybody who comes in was checked with the rest. This comes first, because the database looks at it when it takes the decision.
+    // Save the owners and shares from the signed form to the profile, where monthly monitoring finds them. New owners
+    // were already checked as part of this file. This must happen before the decision is saved, because a database
+    // guard then compares it with the owners.
     if (subject.kind === "organization") await keepOwners(tx, ws, subject, ownership(file));
     await insert(tx, "decision", [
       rows.decisionRow(ws, caseId, {
@@ -458,7 +472,8 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
         evidence,
       }),
     ]);
-    // A file the monthly check opened looks at one finding. It can bring the full review forward, never push it back.
+    // A file opened by monthly monitoring covers one finding only. It can move the next full review earlier but never
+    // later.
     await tx.query(
       `insert into credentialing.membership as m (workspace_id, provider_id, status, since, next_review_on) values ($1, $2, 'active', $3::date, $4::date)
        on conflict (workspace_id, provider_id) do update
@@ -472,7 +487,10 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     return "Approved and signed.";
   }, "all");
 
-/** Data Bank results are hidden until someone with a reason to see them opens one, and each opening is logged. */
+/**
+ * Shows a Data Bank result to someone who has a reason to see it. Results stay hidden until then, and each opening is
+ * logged.
+ */
 export const openRestricted = async (ctx: Context, caseId: string, lineId: string): Promise<{ result: Result; answer: SourceAnswer | null }> => {
   let answer: SourceAnswer | null = null;
   const result = await onFile(ctx, "open a Data Bank result", caseId, REVIEWERS, async ({ state, log }) => {
@@ -489,11 +507,12 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
 };
 
 /**
- * Asks the monthly lists and boards about everyone in the network. Anything new goes onto the provider's open file, or
- * opens one. It holds every open file until it is done, so nobody can sign a file while a suspension is on its way in.
+ * Checks everyone in the network against the monthly lists and boards. A new finding goes on the provider's open file,
+ * or opens a new one. All files stay locked until the end, so nobody can sign one while a new suspension is being
+ * recorded.
  */
 export const runMonthly = (ctx: Context) =>
-  // Not through onDesk. That asks about the limit before it takes any lock, and in the meantime somebody could sign a file.
+  // This doesn't use `onDesk`, which checks the limit before it takes any lock. Someone could sign a file in that gap.
   attempt(ctx, "run monthly monitoring", null, async () => {
     if (!mayRunMonitoring(ctx.person)) throw new NotAllowed("Your role does not have permission to do this.");
     return ctx.db.transaction(async (tx) => {

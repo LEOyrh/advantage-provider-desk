@@ -4,9 +4,11 @@ import { addDays, dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
 import type { Invited } from "./world";
 
-/** The rows of the sample invitations. */
 
-/** A sample invitation, counted back from now. Nobody has its link, so its code is a hash of nothing. */
+/**
+ * The dates of a sample invitation are counted back from today. No link exists for it, so its code is a hash that no
+ * link can match.
+ */
 const nobodysLink = (id: string) => sha256(["nobody has this link", id]);
 
 export const invitedRow = (ws: string, id: string, i: Invited, today = dayIn(new Date())): Row => ({
@@ -22,7 +24,7 @@ export const invitedRow = (ws: string, id: string, i: Invited, today = dayIn(new
   code_hash: nobodysLink(id),
 });
 
-/** None for someone who has not started. */
+/** Empty for a person who hasn't started. */
 export function progressRows(ws: string, id: string, i: Invited, today = dayIn(new Date())): Row[] {
   if (i.moved === null) return [];
   const moved = addDays(today, -i.moved);

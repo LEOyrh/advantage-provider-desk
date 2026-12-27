@@ -20,8 +20,8 @@ import { lockFiles } from "./locks";
 import { screenNew } from "./screening";
 
 /**
- * The list of people who work at a hospital or a medical group. It is sent by the organization, read as a whole,
- * compared with what the plan has, and taken over only after somebody has seen what that would change.
+ * Updates the list of people who work at a hospital or medical group. The organization sends the list. The app compares
+ * it with the current roster and saves it after a coordinator has seen what would change.
  */
 
 export const mayUpdateRoster = (role: Role) => COORDINATOR.includes(role);
@@ -30,11 +30,13 @@ export interface Uninvited {
   npi: string;
   name: string;
   profession: string;
-  /** The organizations that list them. */
   at: string[];
 }
 
-/** Who is on a roster, needs a review and was never asked to apply. For whoever recruits, and it says nothing about anybody's file. */
+/**
+ * People on a roster who need their own review and were never invited. This is for recruiters, so it reveals nothing
+ * about anyone's file.
+ */
 export async function loadUninvited({ db, workspaceId, person }: Context): Promise<Uninvited[]> {
   if (!mayInvite(person.role)) return [];
   const lines = await db.query<Pick<RosterLine, "npi" | "name" | "profession" | "worksAs" | "listed"> & { at: string }>(
@@ -54,7 +56,7 @@ export async function loadUninvited({ db, workspaceId, person }: Context): Promi
   }));
 }
 
-/** What a list would change. `mark` comes back with the yes, and shows that nothing has moved since. */
+/** What a list would change. `mark` is sent back with the confirmation and shows that nothing has changed since. */
 export type Compared = { ok: false; problems: string[] } | { ok: true; organization: Organization; comparison: Comparison; mark: string };
 
 async function compareOn(db: Db, ws: string, organizationId: string, text: string, whole: boolean, today: string): Promise<Compared> {
@@ -73,19 +75,19 @@ async function compareOn(db: Db, ws: string, organizationId: string, text: strin
   return { ok: true, organization, comparison, mark: markOf(organizationId, roster, comparison) };
 }
 
-/** Changes nothing. The same role may ask as may say yes. */
+/** Compares a list without changing anything. It needs the same role as the update. */
 export async function compareList(ctx: Context, organizationId: string, text: string, whole: boolean): Promise<Compared> {
   if (mayUpdateRoster(ctx.person.role)) return compareOn(ctx.db, ctx.workspaceId, organizationId, text, whole, dayIn(ctx.now));
   await logAccess(ctx, "refused", null, "Tried to compare a roster, which their role does not allow.");
   return { ok: false, problems: ["Your role does not have permission to do this."] };
 }
 
-/** The first ten. A list can have hundreds. */
 const some = (names: string[]) => (names.length > 10 ? `${names.slice(0, 10).join(", ")} and ${names.length - 10} more` : names.join(", "));
 
 /**
- * Takes the list over. Whoever is new or changed, and not in the network, is looked up on the exclusion list in the same
- * step: a plan may not work with a place that employs an excluded person, and the monthly check can be weeks away.
+ * Saves a list as the new roster. New or changed people who aren't in the network are checked against the exclusion
+ * list in the same step. A plan may not work with an organization that employs an excluded person, and the next monthly
+ * monitoring can be weeks away.
  */
 export const updateRoster = (ctx: Context, organizationId: string, input: { text: string; whole: boolean; mark: string; looked: boolean }): Promise<Result> =>
   onDesk(ctx, "update a roster", COORDINATOR, (change) =>

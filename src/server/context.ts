@@ -2,13 +2,16 @@
 import type { Db } from "@/db/client";
 import type { Person } from "@/domain/types";
 
-/** What every command is given, and what it gives back. This file imports nothing from the server, so any other one can use it. */
+/**
+ * The input and the result of every command. This file imports nothing from the server folder, so any server file can
+ * import it.
+ */
 
 export interface Context {
   db: Db;
   workspaceId: string;
   person: Person;
-  /** Demo time. */
+  /** The current time in the demo. */
   now: Date;
 }
 

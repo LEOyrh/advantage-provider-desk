@@ -13,9 +13,9 @@ import { noteDecision } from "./invitations";
 import { screenWhereTheyWork } from "./screening";
 
 /**
- * What can happen to a decline after the committee chair has signed it. Signing it is `decide`, in commands.ts. All of
- * them hold every file, as `decide` and the monthly check do, so one of two people who act at once always sees what the
- * other one did.
+ * What can happen to a decline after the committee chair has signed it with `decide` in commands.ts. Each command locks
+ * all files, as `decide` and monthly monitoring do, so two people who act at the same time can't miss each other's
+ * change.
  */
 
 const REVIEWERS: Role[] = ["medical_director", "committee_chair"];
@@ -23,7 +23,7 @@ const REVIEWERS: Role[] = ["medical_director", "committee_chair"];
 const end = ({ tx, ws, file, today }: Desk, proposed: ProposedDecline, kind: "confirmed" | "sent_back" | "withdrawn", by: Person, reason: string | null = null) =>
   insert(tx, "proposed_decline_end", [proposedEndRow(ws, file.record.id, proposed.id, { kind, reason, by: by.id, on: today })]);
 
-/** The second reviewer signs too, and from now on it is a decision. `proposalId` is the decline that was on their page. */
+/** The second reviewer confirms the decline, which makes it final. `proposalId` is the decline shown on their page. */
 export const confirmDecline = (ctx: Context, caseId: string, proposalId: string) =>
   onFile(ctx, "confirm the decline", caseId, REVIEWERS, async (desk) => {
     const { tx, ws, today, file, state, log } = desk;
@@ -46,7 +46,7 @@ export const confirmDecline = (ctx: Context, caseId: string, proposalId: string)
         noConflicts: true,
         fairnessReviewer: proposed.reviewer,
         evidenceHash: proposed.evidenceHash,
-        // As the chair saw it. It has not changed since, or this could not be confirmed.
+        // The evidence as the chair saw it. If it had changed since, the decline couldn't be confirmed.
         evidence: evidenceRecord(file, evaluate(file, proposed.on)),
       }),
     ]);
@@ -64,7 +64,7 @@ export const confirmDecline = (ctx: Context, caseId: string, proposalId: string)
     return `Confirmed. The decline is final. The written notice is due by ${longDate(noticeDueOn)}.`;
   }, "all");
 
-/** The second reviewer does not confirm it, and says why. The chair decides again. */
+/** The second reviewer sends the decline back with a reason, and the committee has to decide again. */
 export const sendBackDecline = (ctx: Context, caseId: string, proposalId: string, reason: string) =>
   onFile(ctx, "send the decline back", caseId, REVIEWERS, async (desk) => {
     const { tx, ws, file, state, log } = desk;
@@ -78,7 +78,7 @@ export const sendBackDecline = (ctx: Context, caseId: string, proposalId: string
     return `Sent back to ${chair}.`;
   }, "all");
 
-/** The chair takes it back before the second reviewer has answered. */
+/** The chair withdraws the decline before the second reviewer has answered. */
 export const withdrawDecline = (ctx: Context, caseId: string, proposalId: string) =>
   onFile(ctx, "withdraw the decline", caseId, ["committee_chair"], async (desk) => {
     const { file, log } = desk;

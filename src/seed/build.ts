@@ -27,8 +27,8 @@ export const toDocument = (paper: Paper): CaseDocument => ({
 });
 
 /**
- * What the model read in this document, each value checked against the page. The model ran once and its answers were
- * saved, so the demo is free and the same every time. A live version would call the model here and nowhere else.
+ * The model's readings of a document, each value checked against the text. The model ran once and its answers were
+ * saved, so the demo is free and always the same. A live version would call the model here and nowhere else.
  */
 export function readPaper(paper: Paper): Reading[] {
   const document = toDocument(paper);

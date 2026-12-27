@@ -5,12 +5,12 @@ import type { DocumentKind } from "@/domain/types";
 import { ReadingsSchema, SYSTEM_PROMPT, userPrompt } from "./extract";
 import { PATIENCE_MS } from "./scan";
 
-/** Reads a paper that is text, live. It gets the same words as the recorded run over the sample files. */
+/** Reads a text document live, with the same prompt as the recorded run over the sample files. */
 export interface TextReader {
   model: string;
-  /** Is there a way in? Without one a person reads the paper. */
+  /** False if there are no credentials. A person then reads the document. */
   ready(): boolean;
-  /** As the model said it. Nothing counts before `checkReadings` has compared it with the paper. */
+  /** The model's raw answer. It must go through `checkReadings` before it is used. */
   read(kind: DocumentKind, body: string): Promise<unknown>;
 }
 
@@ -20,7 +20,7 @@ export const textReader: TextReader = {
   model: MODEL,
   ready: () => Boolean(process.env.ANTHROPIC_API_KEY),
   async read(kind, body) {
-    // One try. A second one would double the wait, and a person can read it.
+    // Don't retry. That would double the wait, and a person can read the document instead.
     const client = new Anthropic({ maxRetries: 0, timeout: PATIENCE_MS });
     const response = await client.messages.parse({
       model: MODEL,

@@ -13,30 +13,28 @@ import { createNotices } from "./tell";
 import { deskClock } from "./workspace";
 
 /**
- * Tells the member directory and the claims system what the plan decided. What is new is written down in the same
- * transaction as the change it comes from, so neither can be there without the other. It is sent after that, and sent
- * again until there is a receipt.
+ * Tells the member directory and the claims system what the plan decided. Each update is saved in the same transaction
+ * as the change that caused it. It is sent afterwards and retried until the claims system returns a receipt.
  */
 
 export const FEED = {
-  /** After this many tries without an answer, a person hears of it. It goes on trying. */
+  /** After this many tries without a response, the coordinators get a notice. The retries continue. */
   tellAfter: 3,
-  /** Minutes until the next try. The last one repeats. */
+  /** Minutes until the next try. The last value repeats. */
   wait: [1, 5, 15, 60],
-  /** What one run sends at most. */
+  /** The most updates one run sends for a workspace. */
   atOnce: 100,
 } as const;
 
-/** The last thing that was said about each provider at each place. */
 export const lastOf = <C extends Change>(changes: C[]) => new Map(changes.map((change) => [keyOf(change.entry), change]));
 export const entriesIn = (last: Map<string, Change>) => new Map([...last].map(([key, { entry }]) => [key, entry]));
 
 /**
- * Works out what is new and writes it down. Call it at the end of every change that can matter to a provider in the
- * network. Two at once take turns on the row of this desk, which is always the last thing anybody takes.
+ * Works out what changed for the directory and the claims system, and saves it. Call it at the end of every change that
+ * can affect a provider in the network. It locks the workspace's feed row, which is always the last lock taken.
  */
 export async function syncNetworkChanges(tx: Db, ws: string, now: Date, caseId: string | null = null): Promise<void> {
-  // The same change can take the evidence away under a decline that waits for its second reviewer.
+  // The same change can also alter the evidence behind a decline that is waiting for its second reviewer.
   await endLapsed(tx, ws, now);
   await tx.query("select 1 from credentialing.feed where workspace_id = $1 for update", [ws]);
   const today = dayIn(now);
@@ -51,10 +49,12 @@ export async function syncNetworkChanges(tx: Db, ws: string, now: Date, caseId: 
   if (news.length === 0) return;
   const forClaims = (entry: Entry) => {
     const before = told.get(keyOf(entry));
-    // What claims has not taken yet goes along with the new one. So the last change always says how far claims is.
+    // If the claims system hasn't accepted the previous update, send this one too. The latest update then always shows
+    // whether claims is up to date.
     return concernsClaims(before?.entry, entry) || before?.claims === "waiting" || before?.claims === "refused";
   };
-  // A day that has come can bring news about others along. Only what has to do with this file goes on it.
+  // Updates for other providers can come up in the same run, for example because a date has passed. Only updates about
+  // this file's provider or its staff are linked to the file.
   const about = files.find((file) => file.record.id === caseId)?.record.subject;
   const isAbout = ({ providerId, npi }: Entry) => about !== undefined && (providerId === about.id || (about.kind === "organization" && (about.staff ?? []).some((one) => one.id === npi)));
   for (const [on, part] of [[caseId, news.filter(isAbout)], [null, news.filter((entry) => !isAbout(entry))]] as const) {
@@ -63,18 +63,19 @@ export async function syncNetworkChanges(tx: Db, ws: string, now: Date, caseId: 
 }
 
 /**
- * Every change comes through here: the older ones for the same place are done with, and there is a line in the log.
- * Whoever calls it holds the row of this desk.
+ * Saves updates, replaces older ones for the same provider and location, and writes the log entry. The caller must hold
+ * the lock on the workspace's feed row.
  */
 export async function writeChanges(tx: Db, ws: string, now: Date, news: { entry: Entry; claims: boolean; members: boolean }[], caseId: string | null) {
-  // What nobody has taken yet is out of date now. If claims did hear it, the new one has a higher number.
+  // Updates that claims hasn't accepted are now outdated. If one did arrive, the new update has a higher version and
+  // wins.
   await tx.query(
     `update credentialing.network_change c set claims = 'replaced'
      from jsonb_to_recordset($2::text::jsonb) n(npi text, place text) where c.workspace_id = $1 and c.npi = n.npi and c.location_id = n.place and c.claims in ('waiting', 'refused')`,
     [ws, JSON.stringify(news.filter((n) => n.claims).map(({ entry }) => ({ npi: entry.npi, place: entry.place.id })))],
   );
-  // A program that has the directory asks by the second whether it changed. So no two changes share one, and none is dated
-  // to before it waited for its turn.
+  // The directory reports its last change in whole seconds, so each batch gets a second of its own. `clock_timestamp()`
+  // gives the time after the wait for the lock, while `now()` would give the start of the transaction.
   const [{ at }] = await tx.query<{ at: string }>("select greatest(clock_timestamp(), max(told_at) + interval '1 second')::text as at from credentialing.network_change where workspace_id = $1", [ws]);
   const made = news.map(({ entry, claims, members }) => ({
     ...rows.changeRow(ws, { entry, claims: claims ? "waiting" : "not_needed", forMembers: members, caseId, madeOn: dayIn(now) }),
@@ -92,9 +93,11 @@ export async function writeChanges(tx: Db, ws: string, now: Date, news: { entry:
   });
 }
 
-/** Sends what is due on one desk. Safe to run at any time, and by several at once. Returns how many got a receipt. */
+/**
+ * Sends the updates that are due in one workspace, and returns how many got a receipt. Several runs at once are safe.
+ */
 export async function sendChanges(db: Db, ws: string): Promise<number> {
-  // Taken by pushing the next try ahead. If this run dies here, that is when the next one picks it up.
+  // Claim each update by moving its next try ahead. If this run stops halfway, a later run picks it up at that time.
   const due = await db.query<{ id: string; seq: number; entry: Entry; tries: number; caseId: string | null }>(
     `update credentialing.network_change c set tries = c.tries + 1, try_after = now() + make_interval(mins => ($3::int[])[least(c.tries + 1, cardinality($3::int[]))])
      where c.workspace_id = $1 and c.id in (
@@ -108,7 +111,7 @@ export async function sendChanges(db: Db, ws: string): Promise<number> {
     const { npi, name, status, since } = entry;
     const { id: placeId, name: placeName, street, city, state, zip } = entry.place;
     try {
-      // One silence is enough to know that the others would wait as well.
+      // After one failed response, don't wait for the claims system again in this run.
       if (down) throw new ClaimsDown();
       const reply = await receive(db, ws, { id, version: seq, npi, name, place: { id: placeId, name: placeName, street, city, state, zip }, status, since });
       if (reply.taken) taken += 1;
@@ -124,7 +127,7 @@ export async function sendChanges(db: Db, ws: string): Promise<number> {
   return taken;
 }
 
-/** Only while it is still waiting: a newer change can have replaced it in the meantime. */
+/** Changes the update only while it is still waiting, because a newer one may have replaced it. */
 const note = (db: Db, ws: string, id: string, { claims, receipt = null, answer = null }: { claims: Change["claims"]; receipt?: string | null; answer?: string | null }) =>
   db.query("update credentialing.network_change set claims = $3, receipt = $4, answer = $5 where workspace_id = $1 and id = $2::uuid and claims = 'waiting'", [ws, id, claims, receipt, answer]);
 
@@ -135,11 +138,11 @@ async function tellCoordinators(db: Db, ws: string, caseId: string | null, about
   });
 }
 
-/** Every desk with something that is due. For the hourly run. */
+/** Sends what is due in every workspace. For the hourly run. */
 export async function sendEverywhere(db: Db): Promise<number> {
   const desks = await db.query<{ ws: string }>("select distinct workspace_id as ws from credentialing.network_change where claims = 'waiting' and try_after <= now() limit 200");
   let taken = 0;
-  // One desk that fails must not keep the others from being sent.
+  // A failure in one workspace must not stop the others.
   for (const { ws } of desks) taken += await sendChanges(db, ws).catch((error) => (console.error("Could not send the changes of a desk.", error), 0));
   return taken;
 }

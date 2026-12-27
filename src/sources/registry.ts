@@ -6,11 +6,12 @@ import { facilityTypeOf } from "@/domain/taxonomy";
 import type { SourceAnswer } from "@/domain/types";
 
 /**
- * The NPI registry, for real. It is public, free and needs no key (https://npiregistry.cms.hhs.gov/api-page). Every
- * other source in this prototype is simulated, so this is the only one that is ever asked about a real person.
+ * Looks up providers in the real NPI registry. It is public, free and needs no key
+ * (https://npiregistry.cms.hhs.gov/api-page). Every other source in this prototype is simulated, so this is the only
+ * one that is ever checked for a real person.
  */
 
-/** What the registry already knows, so nobody has to type it. */
+/** Details from the registry that fill in the form. */
 export interface Facts {
   name: string;
   profession: string;
@@ -23,29 +24,32 @@ export type RegistryReply =
   | { outcome: "organization" }
   | { outcome: "down" };
 
-/** Who may sign for it is in the registry too, and often years out of date. So that stays a question. */
+/** The registry also names an authorized signer, but this is often years out of date, so the form asks for it. */
 export interface OrganizationFacts {
   orgName: string;
   orgType: string;
 }
 export type OrganizationReply = { outcome: "answered"; answer: SourceAnswer; facts: OrganizationFacts | null } | { outcome: "person" } | { outcome: "down" };
 
-/** Someone the registry found by name. */
+/** A person found by name. */
 export interface Listed extends Facts {
   npi: string;
-  /** A doctor or a nurse practitioner. The form is for nobody else yet. */
+  /** True for doctors and nurse practitioners. The form doesn't support other professions yet. */
   fits: boolean;
-  /** Another last name they are registered under, when that is the one that was searched for. */
+  /** Another last name in the registry, if the search matched that one. */
   alsoKnownAs: string | null;
 }
 
 export type SearchReply = { outcome: "answered"; people: Listed[]; more: boolean } | { outcome: "down" };
 
 const WAIT_MS = 4000;
-/** The most the registry gives at once, and how many of those fit on a page. */
+/** The most results the registry returns at once, and how many of them the page shows. */
 const ASKED = 200;
 const SHOWN = 20;
-/** On one line, without what nobody can see, and never a page long. The application itself takes 120 characters. */
+/**
+ * Puts the text on one line, removes invisible characters and limits the length. The application itself accepts 120
+ * characters.
+ */
 const text = z.string().nullish().transform((value) => oneLine(value ?? "").slice(0, 200));
 
 const Entry = z.object({
@@ -59,18 +63,18 @@ const Entry = z.object({
 type Entry = z.infer<typeof Entry>;
 const Answer = z.object({ results: z.array(z.unknown()) });
 
-/** The registry writes in capitals. */
+/** Names in the registry are in capital letters. */
 const cased = (name: string) => name.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (start) => start.toUpperCase());
 
 const ABBREVIATED = /\b(llc|pllc|pc|lp|llp|dba)\b/gi;
 const casedOrganization = (name: string) => cased(name).replace(ABBREVIATED, (word) => word.toUpperCase());
 
-/** The main one of the codes that say what someone does (https://taxonomy.nucc.org). */
+/** The primary taxonomy code, which describes the provider's profession (https://taxonomy.nucc.org). */
 const mainOf = ({ taxonomies }: Entry) => taxonomies.find((t) => t.primary) ?? taxonomies[0];
 
 /**
- * One in ten leaves the letters after the name out, and APRN can also be a nurse anesthetist. So the code goes first
- * for nurse practitioners. It does not tell an MD from a DO.
+ * Works out the profession. About one in ten entries has no credential, and APRN can also mean a nurse anesthetist, so
+ * the taxonomy code is checked first for nurse practitioners. The code doesn't distinguish an MD from a DO.
  */
 function professionFrom(entry: Entry): string {
   if (mainOf(entry)?.code.startsWith("363L")) return "NP";
@@ -80,7 +84,7 @@ function professionFrom(entry: Entry): string {
   return words.some((word) => /^(C?NP|FNP|FNPC|AGNP)$/.test(word)) ? "NP" : "";
 }
 
-/** Codes that start with 20 are for doctors. */
+/** Taxonomy codes that start with 20 are for doctors. */
 const fitsForm = (entry: Entry) => professionFrom(entry) !== "" || (mainOf(entry)?.code.startsWith("20") ?? false);
 
 function factsOf(entry: Entry): Facts {
@@ -94,14 +98,16 @@ function factsOf(entry: Entry): Facts {
   };
 }
 
-/** Throws when it is too slow, unreachable, or in a shape we do not know. None of those says anything about a person. */
+/**
+ * Throws if the registry is slow, unreachable or returns an unknown format. None of these says anything about the
+ * person.
+ */
 async function ask(question: Record<string, string>): Promise<unknown[]> {
   const response = await fetch(`https://npiregistry.cms.hhs.gov/api/?${new URLSearchParams({ version: "2.1", ...question })}`, { signal: AbortSignal.timeout(WAIT_MS), cache: "no-store" });
   if (!response.ok) throw new Error("The registry did not respond.");
   return Answer.parse(await response.json()).results;
 }
 
-/** Nothing at all when nobody has this number. */
 const findNumber = async (npi: string) => z.array(Entry).parse(await ask({ number: npi })).find((entry) => entry.number === npi);
 
 export async function askRegistryForOrganization(npi: string): Promise<OrganizationReply> {
@@ -136,12 +142,12 @@ export async function askRegistry(npi: string): Promise<RegistryReply> {
   }
 }
 
-/** Letters, and what else can be in a name. To the registry a star means "anything", so that never gets through. */
+/** Keeps only characters that can be part of a name. A star is a wildcard in the registry, so it is always removed. */
 const forSearch = (typed: string) => withoutAccents(typed).replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{M}\p{N}' -]/gu, " ").replace(/ +/g, " ").trim();
 
 /**
- * People with a practice in Oklahoma, by last name. The registry also finds former names, in no useful order. The ones
- * we can invite come first, and of those the ones who have this name today.
+ * Finds people with a practice in Oklahoma by last name. The registry also matches former names and returns no useful
+ * order. People who can be invited come first, and among them those whose current name matches.
  */
 export async function searchRegistry(typed: { last: string; first: string; city: string }): Promise<SearchReply> {
   const [last, first, city] = [typed.last, typed.first, typed.city].map(forSearch);

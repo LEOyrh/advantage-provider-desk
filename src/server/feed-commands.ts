@@ -10,11 +10,13 @@ import type { Context, Result } from "./context";
 import { COORDINATOR, must, onDesk } from "./unit-of-work";
 import { syncNetworkChanges, entriesIn, lastOf, sendChanges, writeChanges } from "./feed";
 
-/** What people can do about the directory and the claims system: put an address right, send again, compare, correct. */
+/**
+ * Commands for the directory and the claims system: change an address or listing, resend updates, compare records and
+ * correct them.
+ */
 
 export const mayMendFeed = (role: Role) => COORDINATOR.includes(role);
 
-/** Does not wait for the next try. */
 export const sendAgain = (ctx: Context): Promise<Result> =>
   onDesk(ctx, "resend the changes to the claims system", COORDINATOR, async (change) => {
     await change(async ({ tx, log }) => {
@@ -30,7 +32,7 @@ export const sendAgain = (ctx: Context): Promise<Result> =>
     const refused = left.filter(({ claims }) => claims === "refused");
     const waiting = left.length - refused.length;
     const some = (n: number) => (n === 1 ? "one change" : `${n} changes`);
-    // Sending a refused change again does not help until its cause is corrected. So the cause is part of the message.
+    // Resending a refused change fails again until its cause is corrected, so the message includes the cause.
     return [
       taken > 0 ? `The claims system accepted ${some(taken)}.` : refused.length === 0 && "The claims system did not accept any changes.",
       refused.length > 0 && `${taken > 0 ? "It" : "The claims system"} rejected ${some(refused.length)}.`,
@@ -41,11 +43,11 @@ export const sendAgain = (ctx: Context): Promise<Result> =>
       .join(" ");
   });
 
-/** `onItsWay` when claims has not taken the last change yet. Then there is nothing to correct. */
+/** `onItsWay` is true if the claims system hasn't accepted the latest update yet. There is nothing to correct then. */
 export type Wrong = Difference & { onItsWay: boolean };
 const ON_ITS_WAY: Change["claims"][] = ["waiting", "refused"];
 
-/** What claims has wrong, or null when it does not answer. Changes nothing. */
+/** The records that are wrong in the claims system, or null if it doesn't respond. Changes nothing. */
 export async function compareClaims({ db, workspaceId }: Pick<Context, "db" | "workspaceId">): Promise<Wrong[] | null> {
   try {
     const records = await recordsOf(db, workspaceId);
@@ -58,7 +60,7 @@ export async function compareClaims({ db, workspaceId }: Pick<Context, "db" | "w
   }
 }
 
-/** Tells claims again about one line that it has wrong. */
+/** Resends the correct data for one record that is wrong in the claims system. */
 export const correctClaims = (ctx: Context, key: string): Promise<Result> =>
   onDesk(ctx, "correct the claims system", COORDINATOR, async (change) => {
     const wrong = (await compareClaims(ctx))?.find((one) => one.key === key);
@@ -82,19 +84,19 @@ export const correctClaims = (ctx: Context, key: string): Promise<Result> =>
       await log("corrected_claims", `Corrected the claims system: ${wrong.name} at ${wrong.placeName}. It had ${had}.`, detail);
     });
     await sendChanges(ctx.db, ctx.workspaceId);
-    // A receipt says that claims took the message. Only what it has now says whether that helped.
+    // A receipt only shows that the claims system took the message, so compare again to see whether the record is now
+    // correct.
     const now = await compareClaims(ctx);
     const still = now?.find((one) => one.key === key);
     if (!now || still?.onItsWay) return "Sent. The claims system has not accepted it yet.";
     return still ? `The claims system accepted the change but is still incorrect. ${sayDifference(still)} Contact the team that runs it.` : "The claims system is now correct.";
   });
 
-/** The address and the phone number of a place, for every provider who works there. */
 export const savePlace = (ctx: Context, placeId: string, input: { street: string; zip: string; phone: string }): Promise<Result> =>
   onDesk(ctx, "change the address of a place", COORDINATOR, async (change) => {
     const street = input.street.trim().replace(/\s+/g, " ");
     const [zip, phone] = [input.zip.trim(), input.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")];
-    // Medicare's site cannot find a box on a map, and neither can a member.
+    // Neither Medicare's website nor a member can find a PO box on a map.
     must(!/^p\.?\s*o\.?\s*box/i.test(street), "Enter the street address that members visit. A PO box is not accepted.");
     must(/^\d+\w?\s+\S.{2,}$/.test(street) && street.length <= 120, "Enter the number and street, such as 1200 East 15th Street.");
     must(/^\d{5}$/.test(zip), "A ZIP code has five digits.");
@@ -116,7 +118,6 @@ export const savePlace = (ctx: Context, placeId: string, input: { street: string
 
 const LANGUAGE = /^\p{L}[\p{L} ()-]{1,30}$/u;
 
-/** What members ask about a provider. */
 export const saveListing = (ctx: Context, providerId: string, input: { accepting: string; languages: string; sex: string; lastName: string }): Promise<Result> =>
   onDesk(ctx, "change the directory details", COORDINATOR, async (change) => {
     const languages = [...new Set(input.languages.split(/[,;]/).map((l) => l.trim().toLowerCase()).filter(Boolean))];
@@ -145,7 +146,7 @@ export const saveListing = (ctx: Context, providerId: string, input: { accepting
     return "Saved.";
   });
 
-/** Only in the demo: takes the claims system away, so that everybody can see what happens then. */
+/** Only for the demo: turns the claims system off or on, to show what happens when it is down. */
 export const switchClaims = (ctx: Context, on: boolean): Promise<Result> =>
   onDesk(ctx, "turn the claims system on or off", COORDINATOR, (change) =>
     change(async ({ tx, log }) => {

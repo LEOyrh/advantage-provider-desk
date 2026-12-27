@@ -5,35 +5,39 @@ import { sentInLastDaySql } from "./accounts";
 import { isTrial, type Says } from "./email";
 
 /**
- * The emails that have to go out. A row is written in the same transaction as the change it is about, so there is never
- * a change without its email, or an email about a change that did not happen. Sending comes after.
+ * Emails waiting to be sent. Each row is written in the same transaction as the change it reports, so a change is never
+ * saved without its email.
  *
- * A row is claimed before it is sent, so two senders never take the same one. If the site stops in the middle, the claim
- * runs out and the row is sent again under the same key, which the email service drops as a copy.
+ * A sender claims a row before sending it, so two senders never take the same one. If the process stops halfway, the
+ * claim expires and the row is sent again with the same key. The email service uses the key to drop duplicates.
  */
 
 export const OUTBOX = {
-  /** How long one sender has a row to itself. After every failed try the wait doubles, up to the longest. */
+  /** How long a sender's claim on a row lasts. The wait doubles after each failed try, up to `longestWaitMinutes`. */
   claimMinutes: 5,
   longestWaitMinutes: 240,
-  /** The email service forgets a key after 24 hours. Trying after that could send a second copy, so it stops before. */
+  /**
+   * The email service forgets a key after 24 hours. Retrying after that could send a duplicate, so the app gives up
+   * earlier.
+   */
   giveUpHours: 20,
   /**
-   * The one about a new password has tries and not hours, about a week of them. A second copy does no harm, nobody else
-   * would tell its owner, and when nobody has used the site for days it still deserves its next try.
+   * Emails about a new password are limited by tries, which last about a week, because a duplicate does no harm and
+   * nothing else would tell the account owner. Counting tries also keeps an email alive when nobody has used the site
+   * for days.
    */
   passwordTries: 45,
-  /** Notices for one person in a day. More wait until the next day, and go out as one. */
+  /** Notices per person per day. Any more wait until the next day and go out as one email. */
   perPersonADay: 10,
-  /** After this many days without a single try, because of the limits, a person has to call. */
+  /** If the sending limits have blocked the first try for this many days, a person has to call instead. */
   heldDays: 2,
-  /** What one run sends at most. */
+  /** The most emails one run sends. */
   atOnce: 20,
 } as const;
 
 /**
- * Adds an email, or joins one for this person that has not been tried yet and still will be: it says there is something
- * new, and that covers both. Returns its id, or null for someone who only looks around and has no address.
+ * Queues an email. If this person already has an unsent notice that hasn't been tried, that one covers the new event
+ * too. Returns the email's id, or null for a trial visitor, who has no address.
  */
 export async function queueMail(tx: Db, accountId: string, says: Says): Promise<string | null> {
   const [account] = await tx.query<{ email: string }>("select email from credentialing.account where id = $1", [accountId]);
@@ -55,11 +59,11 @@ export interface Waiting {
   id: string;
   to: string;
   says: Says;
-  /** Tried for so long that the email service may have forgotten its key. */
+  /** True if it was retried for so long that the email service may have forgotten its key. */
   tooLate: boolean;
 }
 
-/** Takes the next email that is due, and keeps every other sender off it for a while. */
+/** Claims the next email that is due, so no other sender takes it until the claim expires. */
 export async function nextMail(db: Db, most: { aDay: number; noticesADay: number }): Promise<Waiting | null> {
   const [mail] = await db.query<Waiting>(
     `update credentialing.outbox o
@@ -80,7 +84,7 @@ export async function nextMail(db: Db, most: { aDay: number; noticesADay: number
   return mail ?? null;
 }
 
-/** Notices that the limits have kept from going out for too long. */
+/** Notices that the sending limits have held back for `heldDays`. */
 export const heldBack = (db: Db) =>
   db.query<{ id: string }>("select id from credentialing.outbox where sent_at is null and gave_up_at is null and tries = 0 and says <> 'password' and written_at < now() - make_interval(days => $1::int) order by written_at limit $2::int", [
     OUTBOX.heldDays,
@@ -91,6 +95,6 @@ export const noteMailSent = (db: Db, id: string) => db.query("update credentiali
 
 export const noteMailFailed = (db: Db, id: string, because: string) => db.query("update credentialing.outbox set failed_because = $2 where id = $1", [id, because]);
 
-/** `held` is for one that was never tried. False when another sender was faster, and then there is nothing to give up. */
+/** Pass `held` for an email that was never tried. Returns false if another sender has already handled it. */
 export const giveUpOn = async (db: Db, id: string, held: boolean) =>
   (await db.query("update credentialing.outbox set gave_up_at = now() where id = $1 and sent_at is null and gave_up_at is null and (tries = 0 or not $2::boolean) returning id", [id, held])).length > 0;

@@ -2,26 +2,26 @@
 import type { DocumentKind } from "@/domain/types";
 
 /**
- * Pages that are hard to read, for the live reader. Four were made for this demo. The others are real papers
- * from museums and libraries, older than eighty years. Nobody can add a page of their own, because this site is open to everyone
- * and real papers have real people on them.
+ * Pages that are hard to read, for the Read a scan page. Four were made for this demo. The others are real documents
+ * from museums and libraries, more than eighty years old. Visitors can't add their own pages, because the site is
+ * public and real documents contain real people's data.
  */
 
 export interface Scan {
   id: string;
   title: string;
-  /** What makes this page hard. */
+  /** What makes this page hard to read. */
   hard: string;
   width: number;
   height: number;
   kind: DocumentKind | null;
-  /** What to look for, in the words the model gets. */
+  /** The values to look for, described as in the prompt. */
   fields: Record<string, string>;
-  /** What the page really says. Only the scoring reads this, never the reader. */
+  /** The correct values. Only the scoring uses them, and the model never sees them. */
   truth: Record<string, string>;
-  /** Where a real page comes from. Null for one that was made up. */
+  /** The origin of a real page. Null for a fictional one. */
   source: { who: string; link: string; rights: string } | null;
-  /** The line of a file this page can fill. */
+  /** The item this page can provide a document for. */
   belongs: { caseId: string; requirementId: string; target: string | null } | null;
 }
 
@@ -135,6 +135,6 @@ export const SCANS: Scan[] = [
 
 export const scanOf = (id: string) => SCANS.find((scan) => scan.id === id) ?? null;
 
-/** A page that was put into a file is known by this name there. */
+/** The id of the page's document once it is in a file. */
 export const documentId = (scan: string) => `scan/${scan}`;
 export const scanIn = (document: string) => (document.startsWith("scan/") ? scanOf(document.slice(5)) : null);

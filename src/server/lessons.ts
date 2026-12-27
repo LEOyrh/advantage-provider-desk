@@ -13,15 +13,14 @@ import { LESSON_LIMITS } from "./recall";
 import { newest } from "./scans";
 
 /**
- * People correct the AI, and the AI gets better at pages like that one. Whoever settles a value the first AI got wrong
- * can leave a note. A second person approves it. From then on it goes along whenever that AI reads a page that looks
- * like the one it was learned on. It changes what the AI is told and nothing else: every check still comes after it.
+ * Notes that help the first AI model with similar pages. A coordinator who corrects one of its values can write a note,
+ * and a second person approves it. The note is then included whenever that model reads a similar page. It changes only
+ * the prompt, so every check still runs afterwards.
  */
 
 export interface Lesson {
   id: string;
   scan: string;
-  /** The page it was learned on. */
   title: string;
   field: string;
   label: string;
@@ -29,7 +28,7 @@ export interface Lesson {
   by: { id: string; name: string };
   approvedBy: string | null;
   stoppedBy: string | null;
-  /** How many readings it went along with. */
+  /** How many readings included this note. */
   given: number;
 }
 

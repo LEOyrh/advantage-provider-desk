@@ -9,9 +9,9 @@ import { writeLog } from "./activity-log";
 import { createNotices } from "./tell";
 
 /**
- * Ends every proposed decline whose evidence has changed since the committee chair signed it, and tells the two people
- * it was between. What changed can be on this file, on another one, or only the date. So this looks at all of them, after
- * every change and once a day. Two at once can find the same one, and then the first of them writes it down.
+ * Cancels every open decline whose evidence has changed since the committee chair signed it, and notifies the chair and
+ * the second reviewer. The change can be on this file, on another file, or only in the date, so this checks all open
+ * declines after every change and once a day. If two runs find the same decline, only the first one records it.
  */
 export async function endLapsed(tx: Db, ws: string, now: Date): Promise<void> {
   const waiting = await tx.query<{ caseId: string }>(

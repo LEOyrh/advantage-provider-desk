@@ -4,19 +4,19 @@ import { isGrounded } from "@/domain/ground";
 import type { DocumentKind } from "@/domain/types";
 
 /**
- * The one job AI does here: copy named values out of a document, each with the exact words it came from.
- * It is never told what the right answer is, what the case is about, or what a source said, and it is never asked
- * whether someone should be approved.
+ * The AI's only task with text documents: copy named values, each with the exact words it came from. The model is never
+ * told the right answer, what the file is about or what a source said, and it is never asked whether someone should be
+ * approved.
  */
 
-/** The fields are part of the prompt, so a new field makes a new version for that kind of document only. */
+/** The fields are part of the prompt, so a new field changes the version for that kind of document only. */
 const CHANGED: Partial<Record<DocumentKind, string>> = { application: "2026-12-22.1", ownership: "2026-12-23.1", license_letter: "2026-12-24.1" };
 export const promptVersion = (kind: DocumentKind) => CHANGED[kind] ?? "2026-12-21.2";
 
 /**
- * What each field means. This text goes to the model, so it is part of the prompt version.
- * Formats are described in words, never with a made-up value: version 1 used "Name, 25%" as an example and the
- * model once copied the 25 instead of reading the document.
+ * The meaning of each field. This text goes to the model, so it is part of the prompt version. Formats are described in
+ * words, never with an example value. Version 1 used "Name, 25%" as an example, and the model once copied the 25
+ * instead of reading the document.
  */
 const FIELDS: Partial<Record<DocumentKind, Record<string, string>>> = {
   application: {
@@ -117,7 +117,7 @@ export interface CheckedReading {
   grounded: boolean;
 }
 
-/** Everything the model says passes through here. Fields nobody asked for are dropped. */
+/** Checks everything the model returns, and drops fields that weren't requested. */
 export function checkReadings(kind: DocumentKind, body: string, raw: unknown): CheckedReading[] {
   const { readings } = ReadingsSchema.parse(raw);
   const asked = new Set(fieldsFor(kind));
