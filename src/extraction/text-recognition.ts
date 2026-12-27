@@ -18,7 +18,7 @@ export type TextRecognition = (jpeg: Buffer, size: Size) => Promise<PageText>;
 export const TEXT_TOOL = "tesseract";
 
 /** How long each of its two steps, starting and reading, may take. */
-const PATIENCE_MS = 10_000;
+const PATIENCE_MS = 15_000;
 
 /** What Tesseract needs to know about English. It comes with the app, so nothing is downloaded. */
 const ENGLISH = path.join(process.cwd(), "node_modules", "@tesseract.js-data", "eng", "4.0.0_best_int");

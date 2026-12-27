@@ -11,6 +11,11 @@ export const server: Safeguard[] = [
     ["point at a place that is off the scan", " && right <= width * 1.05 && bottom <= height * 1.05", ""],
     ["take an error for an answer about a scan", "if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);", ""],
   ]),
+  ...inFile("src/extraction/text-recognition.ts", [
+    ["wait forever for text recognition", "return await Promise.race([work, late]);", "return await work;"],
+    ["leave text recognition running after it was too slow", "void starting.then((worker) => worker.terminate()).catch(() => {});", ""],
+    ["mark a word on a slanted page in the wrong place", "turnedBack(size, data.rotateRadians ?? 0)", "turnedBack(size, 0)"],
+  ]),
   ...inFile("src/geo/coverage.ts", [
     ["show a provider on the map who is not in the network", "inNetwork.has(subject.id) && ", ""],
     ["count a medical group as well as its doctors", " && !isGroup(subject)", ""],
@@ -434,6 +439,11 @@ export const server: Safeguard[] = [
     ["let everyone together read scans without end", " || n.all >= READ_LIMITS.fromEveryoneADay", ""],
     ["forget to count a call about a scan", '    await tx.query("insert into credentialing.model_call (workspace_id, opened_from, model) values ($1, $2, $3)", [ws, openedFrom, model]);\n', ""],
     ["pass a recorded answer about a scan off as live", 'reader: saved.model, how: "recorded"', 'reader: saved.model, how: "live"'],
+    ["say that text recognition ran live when the saved words were used", 'return { how: "recorded", lines: pageText(scan.id), ms: null };', 'return { how: "live", lines: pageText(scan.id), ms: 0 };'],
+    ["check a scan against the saved words after text recognition read it live", '(answers.find((a) => a.step === "text")?.said as PageText | undefined) ?? pageText(scan.id)', "pageText(scan.id)"],
+    ["count text recognition as a call to an AI", "[ws, openedFrom, model === TEXT_TOOL],", "[ws, openedFrom, false],"],
+    ["run text recognition without counting it", "if (recognize && (await mayCall(ctx.db, ctx.workspaceId, openedFrom, TEXT_TOOL))) {", "if (recognize) {"],
+    ["leave out of the log how text recognition read a scan", "        textRecognition: words.how,\n", ""],
     ["keep an answer about a scan that nobody asked for", "answer.said.filter((s) => fields.includes(s.field))", "answer.said"],
     ["ask the second reader of a scan about everything", 'state.values.filter((v) => v.standing !== "seen").map((v) => v.field);', "state.values.map((v) => v.field);"],
     ["file a scan that still has something open", 'must(now.next === "file", "Some values still need to be reviewed by a person.");', ""],
