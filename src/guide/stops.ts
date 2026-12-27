@@ -104,7 +104,7 @@ export const STOPS: Stop[] = [
     page: "/feed",
     at: "systems",
     title: "Updating the directory and claims",
-    words: "When a decision is saved, the app updates the member directory and the claims system. If the claims system does not respond, the update is saved and can be sent again. The directory file uses the format Medicare asks for.",
+    words: "When a decision is saved, the app updates the member directory and the claims system. If the claims system is offline, the update waits and can be sent when the system is back online. The directory file uses the format Medicare asks for.",
   },
   {
     as: "nora",

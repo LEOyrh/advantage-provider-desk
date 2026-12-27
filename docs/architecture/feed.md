@@ -94,7 +94,7 @@ flowchart TD
 
 **The claims system does not receive the reason.** It receives the number, the name, the place, the status and the date. A coordinator can see the reason for a hold, which billing staff do not need.
 
-In the demo, waiting messages are sent again when someone saves a change or presses **Send again**, because [the hourly run is off](../engineering/deploying.md#the-hourly-run). With the hourly run on, they are sent again at least once an hour.
+**Waiting updates are sent when the claims system is back.** In the demo, that happens when someone presses **Send again** or saves another change, because [the hourly run is off](../engineering/deploying.md#the-hourly-run). With the hourly run on, the app sends them within about an hour and nobody has to press a button.
 
 ## Comparing records with the claims system
 

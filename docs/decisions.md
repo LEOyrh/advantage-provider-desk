@@ -128,7 +128,11 @@ A hospital has its own license, Medicare agreement and inspections, so the plan 
 
 ### 20. Decisions update claims and the directory automatically
 
-In many plans, someone reads the decision and types it into the claims system and the directory manually. If they forget or do it late, members still find a doctor in the directory who was removed from the network, and the plan may still pay a doctor who is on the federal exclusion list. Here the app creates [the updates](architecture/feed.md) itself and saves them together with the change that caused them, so one is never saved without the other. It keeps each update until the claims system confirms it, and sends it again if there is no response. The alternative is to send the update at the moment someone presses the button. If the claims system is unavailable right then, either the decision is delayed or the update is lost.
+In many plans, someone reads the decision and types it into the claims system and the directory manually. If they forget or do it late, members still find a doctor in the directory who was removed from the network, and the plan may still pay a doctor who is on the federal exclusion list.
+
+Here nobody has to type anything. When a decision or a monthly check changes a provider's status, the app creates [the updates](architecture/feed.md) itself, saves them together with that change and sends them.
+
+If the claims system is down at that moment, the decision is still saved. The update waits in a queue until the claims system is back, so it is not lost. In the demo, a coordinator then presses **Send again**, or the update goes out with the next change someone saves. In real use, a job would send the waiting updates every hour. That job is already written, but it is [switched off in the demo](engineering/deploying.md#the-hourly-run).
 
 **Cost:** after each change the app calculates the status of everyone in the workspace. With ten providers that takes a twentieth of a second, but with thousands it would have to look only at those the change can affect.
 
