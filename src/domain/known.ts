@@ -5,7 +5,7 @@ import type { CaseFile, Membership, Practitioner, Subject } from "./types";
 
 export const isPerson = (subject: Subject): subject is Practitioner => subject.kind === "practitioner";
 
-/** What the plan knows about people from their own files, by their number. */
+/** What the plan knows about people from their own files, by NPI. */
 export function knownBy(subjects: Subject[], memberships: Membership[], files: CaseFile[], today: string): Map<string, Known> {
   return new Map(
     subjects.filter(isPerson).map((subject): [string, Known] => {
@@ -30,7 +30,10 @@ export function knownBy(subjects: Subject[], memberships: Membership[], files: C
   );
 }
 
-/** The states on the licenses of the last review, and since when. Someone from the old records has a license where they work. */
+/**
+ * The states of the licenses on the last full review, each with the first review in the unbroken series that included
+ * it. For a member without a review in this app, assume a license in each state where they work.
+ */
 function licensesOf(subject: Practitioner, member: Membership | undefined, theirs: CaseFile[], today: string): Record<string, string> {
   const old = Object.fromEntries(subject.locations.map((l) => [l.state, member?.since ?? ""]));
   const reviews = theirs.filter((f) => f.decision?.outcome === "approved" && f.record.reason !== "monitoring");

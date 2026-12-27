@@ -4,9 +4,9 @@ import { datesIn } from "./ground";
 import type { Reading } from "./types";
 
 /**
- * Every value that can be copied from a document: what to call it, and what it has to look like before a rule may
- * use it. "June 30, 2020" is really on the page, but a rule that compares it with today's date as text would never
- * see it expire. So a value in the wrong form is treated like one nobody has read.
+ * Every value that can be read from a document: its label, and the format it needs before a rule can use it. For
+ * example, comparing the text "June 30, 2020" with today's date would never show that it has expired. A value in the
+ * wrong format is treated as unread.
  */
 
 const FREE = {
@@ -16,9 +16,9 @@ const FREE = {
 };
 
 /**
- * A document can hold several of these, and a bare one says little. A "No" could answer any question on the form, and a
- * date could be the day something was issued. So each field names the words in front of its value. After those words, the
- * quote may hold this one value and no other. `all` finds every one in a text, in the form the rules use.
+ * A document can have several values of these kinds, so a value alone proves little. A "No" could answer any question,
+ * and a date could be the issue date. Each field therefore names the words that come before its value, and the quote
+ * may have only one such value after them. `all` finds every value in a text, in the format the rules use.
  */
 const INTRODUCED = {
   date: { all: (text: string) => [...datesIn(text)].filter(isDate), hint: "Write it as 2027-06-30, and copy the whole line it is on.", such: "October 31, 2027" },
@@ -27,7 +27,7 @@ const INTRODUCED = {
   state: { all: (text: string) => text.match(/\b[A-Z]{2}\b/g) ?? [], hint: "Use the two-letter code, such as OK, and copy the whole line it is on.", such: "OK" },
 };
 
-/** `beside` are the printed words that stand next to a name or number. Only a scan needs them. */
+/** `beside` matches the printed label next to a name or number. Only scans use it. */
 type Field = { label: string } & ({ format: keyof typeof FREE; about?: undefined; beside?: RegExp } | { format: keyof typeof INTRODUCED; about: RegExp });
 
 const ENDS = /expires|ends on|valid until|valid through|accredited through/i;
@@ -88,16 +88,21 @@ const FIELDS: Record<string, Field> = {
 export const label = (field: string) => FIELDS[field]?.label ?? field;
 export const hint = (field: string) => (FIELDS[field] ? { ...FREE, ...INTRODUCED }[FIELDS[field].format].hint : "");
 
-/** Lists have several readings for one document. One line of a list cannot be corrected by hand, only sent again. */
+/**
+ * These fields have several readings per document. A single entry can't be corrected manually, so the applicant has to
+ * send the list again.
+ */
 export const isList = (field: string) => field === "job" || field === "owner";
 
-/** An answer can only be read next to its question. Is this one the answer to a question that the text does not contain? */
+/**
+ * True if this field answers a question that the text doesn't contain. Without the question, the answer can't be read.
+ */
 export const isNotAsked = (field: string, text: string): boolean => {
   const known = FIELDS[field];
   return known?.format === "yes_no" && !known.about.test(text.replace(/\s+/g, " "));
 };
 
-/** Is this in a form the rules can use, and is it the value that belongs to these words? */
+/** True if the value has a format the rules can use, and it is the only value after the words for this field. */
 export function fits(field: string, { value, quote }: Pick<Reading, "value" | "quote">): boolean {
   const known = FIELDS[field];
   if (known === undefined) return false;
@@ -108,7 +113,7 @@ export function fits(field: string, { value, quote }: Pick<Reading, "value" | "q
 
 const plain = (text: string) => text.replace(/[$,]/g, "").replace(/^(yes|no)$/i, (answer) => answer.toLowerCase());
 
-/** Every value on this line that follows the words for this field. Nothing for a field that has no such words. */
+/** Every value that follows this field's words in the text. Empty for a field without such words. */
 export function answersOn(field: string, text: string): string[] {
   const known = FIELDS[field];
   if (!known?.about) return [];
@@ -117,10 +122,16 @@ export function answersOn(field: string, text: string): string[] {
   return words ? [...new Set(INTRODUCED[known.format].all(line.slice(words.index + words[0].length)).map(plain))] : [];
 }
 
-/** Is this a name or a number, for which any words would do? Then these are the words that have to stand next to it on a scan. */
+/**
+ * The label that has to be next to a name or number on a scan. "none" if no label is known, and null for fields that
+ * are checked by the words before them.
+ */
 export const wordsBeside = (field: string): RegExp | "none" | null => (FIELDS[field]?.about ? null : (FIELDS[field]?.beside ?? "none"));
 
-/** For someone who types what they see on a page. The rules need the words in front of a date, so without them we ask for the whole line. */
+/**
+ * Tells a person how to type what a page shows. The rules need the words before a date, so without them the person
+ * types the whole line.
+ */
 export function asWritten(field: string, before: string[]): string {
   const known = FIELDS[field];
   if (!known?.about) return "Type it exactly as it appears on the page.";
@@ -128,7 +139,7 @@ export function asWritten(field: string, before: string[]): string {
   return before.some((words) => known.about.test(words)) ? `Type it exactly as it appears on the page, such as ${such}.` : `Type the whole line, including the words before the ${known.label}.`;
 }
 
-/** The value in what someone copied from a page, in the form the rules use: "October 31, 2027" is 2027-10-31. */
+/** The value in text copied from a page, in the format the rules use: "October 31, 2027" becomes 2027-10-31. */
 export function valueIn(field: string, written: string): string | null {
   const known = FIELDS[field];
   if (!known) return null;
@@ -139,13 +150,13 @@ export function valueIn(field: string, written: string): string | null {
   return found.length === 1 ? (known.format === "money" ? `$${found[0]}` : found[0]) : null;
 }
 
-/** The one test every rule goes through: the words are on the page, and the value can be used. */
+/** Every rule uses this check: the quote is in the document, and the value can be used. */
 export const usable = (reading: Reading) => reading.grounded && fits(reading.field, reading);
 
-/** What a form says that has no owner to name, such as that of a nonprofit. */
+/** The value for a form that says there is no owner, such as the form of a nonprofit. */
 export const NOBODY = "nobody";
 
-/** "Name, 35%" as a name and a share. */
+/** Splits "Name, 35%" into a name and a share. */
 export function readOwner(value: string): { name: string; share: number } | null {
   const [, name, share] = /^(.*\S)\s*,\s*(\d{1,3}(?:\.\d+)?)\s*%$/.exec(value) ?? [];
   return name && Number(share) > 0 && Number(share) <= 100 ? { name, share: Number(share) } : null;

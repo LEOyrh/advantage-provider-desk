@@ -12,11 +12,11 @@ import { waitingDecline } from "./second-review";
 import type { ApplicantRequest, CaseFile, Person, ProposedDecline } from "./types";
 
 /**
- * Who hears about what. A file is compared with how it was before a change, so a new command cannot forget to tell
- * anyone. Reminders come from the same file and the date. No AI, no database, no clock of its own.
+ * Works out who is notified about what. It compares a file before and after a change, so a new command can't forget to
+ * notify someone. Reminders are worked out from the file and the date.
  */
 
-/** Every kind of notice, and whether it goes out by email too. */
+/** Every kind of notice, and whether it is also sent by email. */
 export const EMAILED = {
   signed: true,
   asked: true,
@@ -39,17 +39,20 @@ export const EMAILED = {
 } as const;
 export type NoticeKind = keyof typeof EMAILED;
 
-/** These wait for whoever gets them. Their email says so, and no more. */
+/** Notices that ask the recipient to do something. The email says so without giving details. */
 export const ASKS: readonly NoticeKind[] = ["asked", "deadline"];
 
-/** A deadline this many days away is worth a notice. */
+/** Send a reminder when a deadline is this many days away or less. */
 export const SOON = 5;
 
 export interface Notice {
   to: string;
   kind: NoticeKind;
   caseId: string | null;
-  /** Nobody is told the same thing about the same thing twice. It starts with the file, because two can have the same deadline. */
+  /**
+   * Prevents duplicate notices about the same thing. It starts with the file ID, because two files can have the same
+   * deadline.
+   */
   about: string;
   says: string;
 }
@@ -58,14 +61,17 @@ const listed = (requests: ApplicantRequest[]) => [...new Set(requests.map((r) =>
 
 const applicantOf = ({ file }: Moment, people: Person[]) => people.filter((p) => p.caseId === file.record.id).map((p) => p.id);
 
-/** Whoever could sign this file today: the chair for the committee, or a medical director when the file is clean. */
+/**
+ * The people who can decide this file today: the committee chair, or a medical director if it doesn't need the
+ * committee.
+ */
 const decidersOf = ({ file, state }: Moment, people: Person[]) =>
   people.filter((p) => p.role === (needsCommittee(state) ? "committee_chair" : "medical_director") && cannotDecide(state, p, peopleWhoWorkedOn(file), waitingDecline(file, state)) === null).map((p) => p.id);
 
 const about = (caseId: string, news: Notice[]) => (to: string[], kind: NoticeKind, what: string, says: string) =>
   void news.push(...to.map((one) => ({ to: one, kind, caseId, about: `${caseId} ${what}`, says })));
 
-/** What changed on one file, and who has to know. `before` is null for a file that just came in. */
+/** The notices for a change on one file. `before` is null for a new file. */
 export function newsOn(before: Moment | null, after: Moment, people: Person[]): Notice[] {
   const { file, state } = after;
   const { id, subject, assignedTo } = file.record;
@@ -85,7 +91,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   if (opened) tell(applicant, "asked", asked[0].id, `Your recredentialing is due. Please review your information, answer the questions and sign by ${longDate(asked[0].dueOn)}.`);
   else if (asked.length > 0) tell(applicant, "asked", asked[0].id, `We need something from you by ${longDate(asked[0].dueOn)}: ${listed(asked)}.`);
 
-  // Somebody can sign a review once more before anybody has asked them to.
+  // A provider can sign the recredentialing form again without being asked.
   const signed = before ? formsOn(file) : [];
   for (const document of added(file.documents, before?.file.documents).filter((d) => d.requestId !== null || signed.includes(d))) tell([assignedTo], "answered", document.id, `${subject.name} sent "${document.title}".`);
 
@@ -99,11 +105,11 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
     tell(people.filter((p) => p.role === "coordinator" && p.id !== check.checkedBy).map((p) => p.id), "second_look", check.id, `${subject.name}: ${name(check.checkedBy!)} verified an item manually. A second person has to repeat the check.`);
   }
 
-  // New evidence can open a finished file again. Once it is finished for the second time, that is news again.
+  // New evidence can reopen a file that was ready, so its hash is part of the ID. The deciders are then notified again.
   if (state.stage === "ready" && before?.state.stage !== "ready")
     tell(decidersOf(after, people), "ready", evidenceHash(evidenceRecord(file, state)), `${subject.name}: the file is ready for ${needsCommittee(state) ? "the committee" : "a medical director"}.`);
 
-  // Only the two of them. Nobody else hears of a decline before it is final.
+  // Only the chair and the second reviewer are notified before a decline is final.
   for (const proposed of file.proposedDeclines) {
     const was = before?.file.proposedDeclines.find((p) => p.id === proposed.id);
     if (!was) tell([proposed.reviewer], "second_review", proposed.id, `${name(proposed.by)} signed a decision to decline ${subject.name} and asks you to review it for discrimination.`);
@@ -126,7 +132,7 @@ export function newsOn(before: Moment | null, after: Moment, people: Person[]): 
   return news;
 }
 
-/** The evidence changed while a decline was waiting. Said to the two people it was between. */
+/** The notices for the chair and the second reviewer when the evidence changed during the second review. */
 export function lapsedNews(file: CaseFile, proposed: ProposedDecline): Notice[] {
   const { id, subject } = file.record;
   const news: Notice[] = [];
@@ -136,7 +142,10 @@ export function lapsedNews(file: CaseFile, proposed: ProposedDecline): Notice[] 
   return news;
 }
 
-/** A reminder is stored under the name its deadline had first. A better name must not send it a second time. */
+/**
+ * Reminders are stored under the first name each deadline had. This keeps a renamed deadline from sending its reminder
+ * twice.
+ */
 const STORED_AS: Record<string, string> = {
   "Complete recredentialing": "Finish the review",
   "Complete the file": "Finish the whole file",
@@ -145,7 +154,7 @@ const STORED_AS: Record<string, string> = {
   "Make a decision": "Decide",
 };
 
-/** What nobody did yet, and who could. Asked once a day for each file. */
+/** Reminders about open work, for the people who can do it. This runs once a day for each file. */
 export function remindersOn(now: Moment, today: string, people: Person[]): Notice[] {
   const { file, state } = now;
   const { id, subject, assignedTo } = file.record;
@@ -159,7 +168,8 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
 
   const { clock } = state;
   const waiting = waitingDecline(file, state);
-  // The time goes on. Both of them can do something about it: one confirms or sends it back, and the other can withdraw it.
+  // The deadline still applies during the second review. The reviewer can confirm it or send it back, and the chair can
+  // withdraw it.
   if (waiting) {
     if (clock && clock.daysLeft <= SOON) tell([waiting.reviewer, waiting.by], "deadline", `Second review ${clock.dueOn}`, `${subject.name}: the decline still needs its second review, and the decision is due by ${longDate(clock.dueOn)}.`);
   } else if (clock && clock.daysLeft <= SOON) {
@@ -174,7 +184,7 @@ export function remindersOn(now: Moment, today: string, people: Person[]): Notic
   for (const e of file.escalations) {
     if (e.reply || e.dueOn > today) continue;
     tell([e.to], "deadline", `Answer ${e.id}`, `${subject.name}: a question needs your answer. It was due ${longDate(e.dueOn)}.`);
-    // Late, so it does not stay between the two of them.
+    // A late answer is also reported to the person who asked and to compliance.
     if (e.dueOn < today) tell([...new Set([e.askedBy, ...people.filter((p) => p.role === "compliance").map((p) => p.id)])].filter((who) => who !== e.to), "deadline", `Late ${e.id}`, `${subject.name}: a question to ${people.find((p) => p.id === e.to)?.name} has not been answered since ${longDate(e.askedOn)}.`);
   }
 

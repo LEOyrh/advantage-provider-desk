@@ -7,13 +7,13 @@ import { couldBeReal } from "./npi";
 import { WORKS_AS, type Known, type RosterLine, type WorksAs } from "./roster";
 import { hasSsn } from "./ssn";
 
-/** Reading a list that an organization sent, and comparing it with the roster the plan has. */
+/** Reads a roster that an organization sent and compares it with the one the plan has. */
 
 // Titles -------------------------------------------------------------------------
 
 /**
- * Who can work under someone's direct supervision, and so without a review. Anything that is not here stops the list: a
- * physician can be written as "M.D.", "Surgeon" and in ten other ways. The database holds the same titles.
+ * Titles that can work under direct supervision, and so without their own review. The database has the same list. Any
+ * other title stops the import, because "physician" can be written in many ways, such as "M.D." or "Surgeon".
  */
 export const CAN_BE_SUPERVISED = [
   "RN", "LPN", "LVN", "CNA", "MA", "CMA", "RMA", "PA", "PA-C", "NP", "APRN", "CNP", "FNP", "CNS", "BSN", "MSN", "DNP",
@@ -37,11 +37,11 @@ const IN_WORDS: Record<string, string> = {
   "registered dietitian": "RD",
   pharmacist: "RPH",
 };
-/** Letters that can stand after a name. */
+/** Titles and degrees that can follow a name. */
 const LETTERS = new Set([...CAN_BE_SUPERVISED, ...PHYSICIAN, "DDS", "DMD", "DPM", "OD", "DC", "PHD", "FACP", "FACS", "FAAFP"]);
 
 const withoutDots = (word: string) => word.toUpperCase().replace(/[.’']/g, "");
-/** "M.D., Ph.D." is MD and PHD. A word we do not know stays as it is, so that it cannot pass for a title we do. */
+/** "M.D., Ph.D." gives MD and PHD. An unknown word is kept, so that it can't pass as a known title. */
 function titlesIn(text: string): string[] {
   const word = IN_WORDS[plain(text)];
   if (word) return [word];
@@ -49,12 +49,12 @@ function titlesIn(text: string): string[] {
 }
 const isPhysician = (titles: string[]) => titles.some((t) => PHYSICIAN.includes(t)) || (titles.length === 1 && PHYSICIAN_IN_WORDS.includes(titles[0].toLowerCase()));
 
-/** Written the way titles are, which "Md" in "Md Rahman" is not. */
+/** True if the word is written the way a title is. "Md" in "Md Rahman" isn't. */
 const looksLikeLetters = (word: string) => LETTERS.has(withoutDots(word)) && (/\./.test(word) || word === word.toUpperCase() || word === word.toLowerCase() || word === "PhD" || word === "PharmD");
 
 /**
- * "Rusk, Colleen, NP", "Colleen Rusk NP" and "Dr. Colleen Rusk" hold more than a name. The rest is kept apart, because it
- * can say that someone is a physician when the title says something else.
+ * Separates titles from the name in "Rusk, Colleen, NP", "Colleen Rusk NP" and "Dr. Colleen Rusk". The titles are kept,
+ * because they can show that a person is a physician when the title column says otherwise.
  */
 function nameFrom(typed: string): { name: string; titles: string[] } {
   const titles: string[] = [];
@@ -65,7 +65,7 @@ function nameFrom(typed: string): { name: string; titles: string[] } {
     .filter(Boolean);
   while (parts.length > 1 && parts.at(-1)!.split(" ").every(looksLikeLetters)) titles.unshift(...titlesIn(parts.pop()!));
   if (parts.length === 0) return { name: "", titles };
-  // Where everything is in capitals, "LINH DO" and "ANNA MA" are names.
+  // When all letters have the same case, "LINH DO" and "ANNA MA" are names, not titles.
   const oneCase = typed === typed.toUpperCase() || typed === typed.toLowerCase();
   const words = parts.at(-1)!.split(" ");
   while (words.length > 1 && looksLikeLetters(words.at(-1)!) && !(oneCase && /^(do|ma|pa|ot|od)$/i.test(words.at(-1)!))) titles.unshift(...titlesIn(words.pop()!));
@@ -75,7 +75,7 @@ function nameFrom(typed: string): { name: string; titles: string[] } {
 
 // Reading ------------------------------------------------------------------------
 
-/** One row of the list, once every word of it is understood. */
+/** One row of the list, after every value was recognized. */
 export interface Row {
   npi: string;
   name: string;
@@ -87,9 +87,9 @@ export interface Row {
 }
 
 export const MOST_ROWS = 500;
-/** Longer than any name, place or title. */
+/** Longer than any real name, location or title. */
 const MOST_IN_A_CELL = 200;
-/** A later start is a year typed wrong, and it would keep the person at that place until then. */
+/** A start date further ahead is probably a mistyped year. It would keep the person on the roster until then. */
 const MOST_DAYS_AHEAD = 180;
 
 const COLUMNS = {
@@ -106,11 +106,14 @@ const COLUMNS = {
 } as const;
 type Column = keyof typeof COLUMNS;
 
-/** A value in quotes can hold a comma or a line break. Null when a quote is opened and never closed. */
+/**
+ * Splits the text into rows and cells. A quoted value can contain the separator or a line break. Null if a quotation
+ * mark is never closed.
+ */
 function tableFrom(text: string, between: string): string[][] | null {
   const table = [[""]];
   let quoted = false;
-  /** Something other than a space stands in this cell already. A quote after that is only a quote. */
+  /** The cell already has text, so a quotation mark after it is an ordinary character. */
   let begun = false;
   const write = (more: string) => {
     table.at(-1)![table.at(-1)!.length - 1] += more;
@@ -139,7 +142,7 @@ function dateFrom(typed: string): string | null {
   return isDate(date) ? date : null;
 }
 
-/** The whole word or nothing. "Unsupervised" and "supervisor" have the same letters in them. */
+/** Matches the whole value, because "Unsupervised" and "supervisor" also contain "supervis". */
 function worksAsFrom(typed: string): WorksAs | null {
   const said = plain(typed);
   if (said === "" || /^(independent|own|on their own)$/.test(said)) return "independent";
@@ -151,21 +154,21 @@ function worksAsFrom(typed: string): WorksAs | null {
 export interface ListOf {
   hospital: boolean;
   places: { id: string; name: string }[];
-  /** The titles on the roster today, by number. For a list that has no column for them. */
+  /** The titles on the current roster by NPI, used when the list has no title column. */
   titles: Map<string, string>;
   today: string;
 }
 
 export interface List {
   rows: Row[];
-  /** Columns we have no use for. They can say that somebody has left. */
+  /** Columns the app doesn't use. One of them may say that a person has left. */
   unread: string[];
   problems: string[];
 }
 
 /**
- * Reads the whole list or none of it. A number with a typing mistake would otherwise take the right person off the
- * roster, so one row that cannot be read stops the rest.
+ * Reads the whole list or nothing. An NPI with a typing mistake would otherwise remove the right person from the
+ * roster, so one unreadable row stops the import.
  */
 export function readRoster(text: string, { hospital, places, titles, today }: ListOf): List {
   const stop = (...problems: string[]): List => ({ rows: [], unread: [], problems });
@@ -202,10 +205,11 @@ export function readRoster(text: string, { hospital, places, titles, today }: Li
     const wrong = (says: string) => void problems.push(`Row ${number}: ${says}`);
     if (row.some((one) => one.length > MOST_IN_A_CELL)) return wrong(`one of the cells has more than ${MOST_IN_A_CELL} characters.`);
     if (row.slice(heads.length).some(Boolean)) return wrong("this row has more columns than the first row.");
-    // Nine digits can be a slip or a Social Security number, so what stands there is never repeated.
+    // Nine digits can be a mistyped NPI or a Social Security number, so the error message never repeats the value.
     const npi = cell("npi").replace(/[\s-]/g, "");
     if (!/^\d{10}$/.test(npi)) return wrong(npi === "" ? "the NPI number is missing." : `an NPI number has 10 digits, and this one has ${npi.replace(/\D/g, "").length}.`);
-    // The exclusion list here is made up, and whoever is on a roster is looked up on it.
+    // Everyone on a roster is checked against the simulated exclusion list, so a real person's NPI must not be
+    // accepted.
     if (couldBeReal(npi)) return wrong(`NPI ${npi} can belong to a real person, and this prototype only accepts sample data. Change its last digit.`);
     if (hasSsn(row.join(","))) return wrong("this looks like a Social Security number. Remove that column, because we do not need it.");
 
@@ -257,7 +261,7 @@ export function readRoster(text: string, { hospital, places, titles, today }: Li
   return problems.length > 0 ? stop(...problems) : { rows, unread, problems };
 }
 
-/** What the plan knows and the list gets wrong. Nobody can say yes to these. */
+/** Conflicts between the list and what the plan knows. These can't be accepted and must be corrected in the list. */
 export function contradictions(rows: Row[], known: Map<string, Known>, organizations: Map<string, string>): string[] {
   return rows.flatMap((row) => {
     const of = organizations.get(row.npi);
@@ -271,30 +275,30 @@ export function contradictions(rows: Row[], known: Map<string, Known>, organizat
 
 export interface Comparison {
   added: Row[];
-  /** `stillAt` has the other places where the list still has them. */
+  /** `stillAt` has the other locations where the list still has this person. */
   left: (RosterLine & { stillAt: string[] })[];
   changed: { was: RosterLine; now: Row; what: string[] }[];
   same: number;
-  /** Not wrong for certain, and somebody has to look before the list is taken over. */
+  /** Warnings that a person has to check before accepting the list. */
   look: string[];
 }
 
 const keyOf = ({ npi, locationId }: { npi: string; locationId: string }) => `${npi} ${locationId}`;
 const alike = (a: string, b: string) => plain(a) === plain(b);
 
-/** One digit is another one, or two next to each other have changed places. */
+/** True if the numbers differ in one digit, or in two neighboring digits that are swapped. */
 function nearly(a: string, b: string): boolean {
   const at = [...a].flatMap((digit, i) => (digit === b[i] ? [] : [i]));
   return at.length === 1 || (at.length === 2 && at[1] === at[0] + 1 && a[at[0]] === b[at[1]] && a[at[1]] === b[at[0]]);
 }
 
 export interface Elsewhere {
-  /** Every line on the rosters of other organizations, and whose roster it is. */
+  /** Entries on the rosters of other organizations, with the name of the organization. */
   others?: (RosterLine & { of: string })[];
   unread?: string[];
 }
 
-/** `whole` says that anyone missing from the list has left. Without it, nobody does. */
+/** `whole` means that the list is complete, so anyone missing from it has left. Otherwise nobody is removed. */
 export function compareRoster(roster: RosterLine[], rows: Row[], whole: boolean, knownBy: Map<string, Known>, { others = [], unread = [] }: Elsewhere = {}): Comparison {
   const current = new Map(roster.filter((l) => l.endedOn === null).map((l) => [keyOf(l), l]));
   const listed = new Set(rows.map(keyOf));
@@ -319,10 +323,10 @@ export function compareRoster(roster: RosterLine[], rows: Row[], whole: boolean,
 
 type Found = Pick<Comparison, "added" | "left" | "changed"> & { roster: RosterLine[]; rows: Row[]; knownBy: Map<string, Known>; others: (RosterLine & { of: string })[] };
 
-/** A number belongs to one person for life, and a person has one number. Whatever does not fit that is worth a question. */
+/** Finds rows that conflict with the rule that each person has one NPI for life. Each one is a warning. */
 function oddThings({ roster, rows, added, left, changed, knownBy, others }: Found): string[] {
   const odd: string[] = [];
-  // Another name on a line that was corrected since is no news.
+  // Skip corrected entries, because the old name on them is already known to be wrong.
   const lines = [...roster.map((l) => ({ ...l, where: "here" })), ...others.map((l) => ({ ...l, where: `at ${l.of}` }))].filter((l) => l.endedWhy !== "changed");
   const byNumber = Map.groupBy(lines, (l) => l.npi);
   const byName = Map.groupBy(lines, (l) => plain(l.name));
@@ -359,7 +363,10 @@ function oddThings({ roster, rows, added, left, changed, knownBy, others }: Foun
   return odd;
 }
 
-/** What somebody looked at before saying yes. If the roster or the list is another one by then, the mark is too. */
+/**
+ * Identifies the comparison that a person saw before accepting it. If the roster or the list changes in the meantime,
+ * the mark changes too.
+ */
 export const markOf = (organizationId: string, roster: RosterLine[], comparison: Comparison) =>
   sha256([organizationId, roster.filter((l) => l.endedOn === null).map((l) => l.id).sort(), comparison]);
 

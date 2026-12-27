@@ -5,11 +5,15 @@ import { plain } from "./names";
 import type { Location } from "./types";
 
 /**
- * Who works at an organization, and what the plan has to do about each of them. A hospital or a medical group sends its
- * list. Being on it does not let anyone see members: everybody who practices on their own needs a review of their own.
+ * Who works at an organization, and what the plan still has to do about each person. A hospital or medical group sends
+ * its roster. Being on it doesn't allow a person to see members, because everyone who practices independently needs
+ * their own review.
  */
 
-/** The last three need none (Medicare Managed Care Manual, chapter 6, section 60.3). */
+/**
+ * The last three don't need their own review unless they are in the directory (Medicare Managed Care Manual, chapter 6,
+ * section 60.3).
+ */
 export const WORKS_AS = {
   independent: "Sees members on their own",
   supervised: "Works only under someone's direct supervision",
@@ -18,7 +22,7 @@ export const WORKS_AS = {
 } as const;
 export type WorksAs = keyof typeof WORKS_AS;
 
-/** One person at one place. A change ends the line and starts a new one, so nothing the roster ever said is lost. */
+/** One person at one location. A change ends the entry and adds a new one, so the roster keeps its full history. */
 export interface RosterLine {
   id: string;
   organizationId: string;
@@ -27,47 +31,52 @@ export interface RosterLine {
   profession: string;
   locationId: string;
   worksAs: WorksAs;
-  /** Can members find them in the plan's directory? */
+  /** Whether members can find the person in the directory. */
   listed: boolean;
-  /** What the organization says. */
+  /** The start date that the organization reported. */
   startedOn: string;
-  /** The day the plan heard that they are there. A correction does not change it. Null for lines from before version 0.15. */
+  /**
+   * The day the plan was told that the person works there. A correction doesn't change it. Null for entries from before
+   * version 0.15.
+   */
   addedOn: string | null;
   endedOn: string | null;
   endedWhy: "left" | "changed" | null;
 }
 
-/** Whoever members can find in the directory needs a review, whatever else they do there. */
+/** Anyone listed in the directory needs their own review, whatever their role is. */
 export const needsOwnReview = ({ worksAs, listed }: Pick<RosterLine, "worksAs" | "listed">) => worksAs === "independent" || listed;
 
-/** What the plan knows about someone from their own file. */
+/** What the plan knows about a person from their own files. */
 export interface Known {
   providerId: string;
   name: string;
   formerNames: string[];
   profession: string;
-  /** In the network since. */
   since: string | null;
-  /** The file that is open now. */
+  /** The ID of the open file. */
   openCase: string | null;
-  /** When the plan last said no, or took them out of the network. */
+  /** The day the plan last declined the person or removed them from the network. */
   outSince: string | null;
-  /** The places in their profile. Their own review was about these. */
+  /** The locations in their profile, which their own review covered. */
   places: string[];
-  /** The states of the licenses the plan has checked, each with the first day of the reviews in a row that had it. */
+  /**
+   * The states of the licenses on the last full review. The date is the start of the unbroken series of reviews that
+   * included that state.
+   */
   licensedIn: Record<string, string>;
 }
 
-/** Their name is on the exclusion list, and nobody has found that it means someone else. */
+/** The person's name matches an entry on the exclusion list, and it hasn't been ruled out. */
 export interface Held {
   caseId: string;
-  /** The line of that file where it stands. */
+  /** The item on that file with the match. */
   line: string;
-  /** Somebody compared the number, and it is them. */
+  /** A person compared the Social Security number and confirmed the match. */
   confirmed: boolean;
 }
 
-/** What the exclusion list said when the plan last asked it about someone. */
+/** The last result from the exclusion list for a person on the roster. */
 export interface StaffAnswer {
   name: string;
   on: string;
@@ -80,20 +89,19 @@ export interface Colleague {
   npi: string;
   name: string;
   profession: string;
-  /** `not` says why they cannot see members at this one place, whatever is true elsewhere. */
+  /** `not` says why the person can't see members at this location, or null if they can. */
   lines: (RosterLine & { not: string | null })[];
   needsReview: boolean;
   standing: Standing;
   says: string;
-  /** What that means. */
   more: string;
-  /** May see members today, at one of these places or more. */
+  /** Whether the person can see members today at one or more of these locations. */
   may: boolean;
   known: Known | null;
   held: Held | null;
 }
 
-/** Only these two may see members. */
+/** The only two statuses that allow a person to see members. */
 const MAY: Standing[] = ["in_network", "no_review"];
 
 interface About {
@@ -110,7 +118,7 @@ function standingOf({ held, known, needsReview, answer, invitedOn, how }: About)
   if (held) return { standing: "held", says: "Same name as someone on the exclusion list", more: "Cannot see members until the Social Security number has been compared." };
   if (known?.since) return { standing: "in_network", says: `In network since ${longDate(known.since)}`, more: "" };
   if (known?.openCase) return { standing: "applying", says: "Applying", more: "Cannot see members until they are approved." };
-  // Somebody the plan turned down stays out, whatever the list says they do there now.
+  // A person the plan declined stays out, whatever role the roster gives them now.
   if (known?.outSince) return { standing: "out", says: `Not in the network since ${longDate(known.outSince)}`, more: "Cannot see members. Notify the organization." };
   if (needsReview && invitedOn) return { standing: "invited", says: `Invited on ${longDate(invitedOn)}`, more: "Cannot see members yet." };
   if (needsReview) return { standing: "nobody", says: "Has not applied", more: "Cannot see members. They are on the recruiting list." };
@@ -119,8 +127,8 @@ function standingOf({ held, known, needsReview, answer, invitedOn, how }: About)
 }
 
 /**
- * The first day on which somebody could see members at a place, as far as their license goes. Empty for a place in their
- * profile, which was part of their review. Any other one is reached only by a license from the same state. Null if there is none.
+ * The first day on which the person's license covers a location. Empty for a location in their profile, because their
+ * own review covered it. Any other location needs a license from the same state. Null if there is none.
  */
 export const reachedOn = ({ places, licensedIn }: Pick<Known, "places" | "licensedIn">, place: Pick<Location, "id" | "state">): string | null => (places.includes(place.id) ? "" : (licensedIn[place.state] ?? null));
 
@@ -132,18 +140,17 @@ function whyNotHere(line: RosterLine, known: Known | null, places: Map<string, L
   return `Cannot see members here. ${states.length > 0 ? `Their license is from ${states.map(stateName).join(" and ")}` : "We do not have a license on file"}, and this is ${stateName(place.state)}.`;
 }
 
-/** Everything the plan knows that a roster does not say, by the number of the person. */
+/** What the plan knows beyond the roster, by NPI. */
 export interface Around {
   known: Map<string, Known>;
   invited: Map<string, string>;
   held: Map<string, Held>;
   answers: Map<string, StaffAnswer>;
-  /** By the id of the place. */
   places: Map<string, Location>;
   today: string;
 }
 
-/** Everybody who works there now, those who need something first. */
+/** Everyone who works there now, sorted so that people who need action come first. */
 export function colleagues(lines: RosterLine[], around: Around): Colleague[] {
   const by = Map.groupBy(lines.filter((l) => l.endedOn === null), (l) => l.npi);
   const order: Standing[] = ["held", "out", "nobody", "no_answer", "invited", "applying", "in_network", "no_review"];
@@ -153,7 +160,7 @@ export function colleagues(lines: RosterLine[], around: Around): Colleague[] {
       const known = around.known.get(npi) ?? null;
       const held = around.held.get(npi) ?? null;
       const needsReview = mine.some(needsOwnReview);
-      // An answer about another name says nothing about this one.
+      // A result for a different name doesn't count for this person.
       const last = around.answers.get(npi);
       const answer = last && plain(last.name) === plain(name) ? last : null;
       const here = mine.map((line) => ({ ...line, not: whyNotHere(line, known, around.places, around.today) }));

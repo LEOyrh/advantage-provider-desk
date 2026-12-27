@@ -2,7 +2,10 @@
 import { addMonths, monthIndex } from "./dates";
 import { PLAN } from "./policy";
 
-/** Time that no job covers. The page asks about it while someone types, and the rules look for it again on the signed form. */
+/**
+ * Finds periods without a job. The application page uses it while the applicant types, and the rules use it again on
+ * the signed form.
+ */
 
 export interface Gap {
   from: string;
@@ -10,7 +13,7 @@ export interface Gap {
   months: number;
 }
 
-/** Every gap longer than the limit in the last five years. */
+/** Every gap in the last five years that is longer than the limit. */
 export function findGaps(jobs: string[], receivedOn: string): Gap[] | "unreadable" {
   const end = receivedOn.slice(0, 7);
   const start = addMonths(receivedOn, -12 * PLAN.workHistoryYears).slice(0, 7);
