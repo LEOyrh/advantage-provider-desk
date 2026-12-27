@@ -16,7 +16,6 @@ export interface Target {
   target: string | null;
   targetName: string | null;
   location: Location | null;
-  /** The person has left the organization. */
   gone?: boolean;
   needed?: boolean;
 }

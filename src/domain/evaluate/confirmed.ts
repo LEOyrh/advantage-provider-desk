@@ -23,7 +23,6 @@ export const confirmedHere = (file: CaseFile, lineId: string, since = "") => fil
  */
 const confirmedBefore = (file: CaseFile, lineId: string): Elsewhere | null =>
   subjectOf(file)?.confirmed?.find((one) => one.line === lineId && (one.over !== null || one.place !== null || !confirmedHere(file, lineId))) ?? null;
-/** Matches confirmed on other files that haven't ended. */
 export const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(file)?.confirmed ?? []).filter((one) => one.over === null && confirmedBefore(file, one.line) === one);
 /**
  * True if a result from this day isn't covered by an earlier confirmation. The person who confirmed the match reviewed
@@ -32,9 +31,9 @@ export const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(fi
  */
 const isNewAfter = (one: Elsewhere | null | undefined, on: string) => !one || (one.over === null ? on > one.on : on >= one.over);
 /**
- * True if ruling out a name still counts. It has to be later than the last confirmed match, and it then keeps counting
- * after the provider is approved again. Files and monthly monitoring both use this function. If they differed, one of
- * them could hold a provider over a name that the other never shows to anyone.
+ * True if ruling out a name still counts, which means that no match was confirmed on that day or later. Files and
+ * monthly monitoring must both use this function. Otherwise one could hold a provider over a name that the other never
+ * shows to anyone.
  */
 export const stillRuledOut = (ruledOn: string, confirmedOn: string | null | undefined) => !confirmedOn || ruledOn > confirmedOn;
 
@@ -42,7 +41,6 @@ export const stillRuledOut = (ruledOn: string, confirmedOn: string | null | unde
 export function confirmationOf(file: CaseFile, requirement: Requirement, target: string | null, lineId: string) {
   const confirmedOnce = confirmedBefore(file, lineId);
   const elsewhere = confirmedOnce?.over === null ? confirmedOnce : null;
-  // A person on a roster whose confirmed match has ended.
   const onRoster = requirement.per === "staff" ? staffOf(file).find((s) => s.id === target) : undefined;
   const cleared = onRoster?.clearedOn ?? null;
   const isNew = (on: string) => (cleared !== null ? on > cleared : isNewAfter(confirmedOnce, on));

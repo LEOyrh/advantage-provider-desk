@@ -3,13 +3,11 @@ import type { ApplicantRequest, CaseFile, FindingKind } from "../types";
 import { last } from "./last";
 import type { Evaluation, Finding, Line } from "./line";
 
-/** What the applicant was asked to send, and which requests are still open. */
-
 /**
- * Identifies a problem so that a request can still find it months later. A finding's ID isn't enough, because its
- * number changes when another problem comes or goes. A problem that only new evidence can fix occurs once per item, so
- * its ID works. Other problems use the title, because a different name, amount or month is still the same question. A
- * yes about discipline on a newer form can be about something else, so the form is included.
+ * Identifies a problem so that a request can still find it months later. The number in a finding's ID can change, so
+ * the ID is only used for problems that need new evidence, which occur once per item. Other problems use the title,
+ * because a different name, amount or month is still the same question. The form is included because a yes on a newer
+ * form can be about something else.
  */
 export const problemOf = (f: Finding) => (f.settledBy.length > 0 ? `${f.lineId}/${f.kind}/${SEVERAL.includes(f.kind) ? f.sameAs : f.storedAs}${f.form ? `/${f.form}` : ""}` : f.id);
 /** Several of these can have the same title, so each is identified by its content. */
@@ -21,9 +19,9 @@ export const wasAskedFor = (request: ApplicantRequest | null, findings: Finding[
 export const hasKind = (problem: string, kind: FindingKind) => problem.split("/").includes(kind);
 
 /**
- * True if something this request was about may still be open. A problem can be hidden for a while, because an expired
- * check doesn't show whose name it has. A hidden problem therefore counts as open while anything else could be hiding
- * it. Unreadable documents are never hidden.
+ * True if something this request was about may still be open. A problem can be hidden, because an expired check doesn't
+ * show whose name it has. So a problem that isn't shown counts as open while something else could be hiding it.
+ * Unreadable documents are never hidden.
  */
 function stillOpen(request: ApplicantRequest, { findings }: Pick<Line, "findings">): boolean {
   const open = findings.filter((f) => !f.resolution);
@@ -44,7 +42,6 @@ export function awaitedOn(file: CaseFile, line: Pick<Line, "requirement" | "targ
   return request && stillOpen(request, line) ? request : null;
 }
 
-/** Every request that the applicant still has to answer. */
 export const awaited = (file: CaseFile, { lines }: Pick<Evaluation, "lines">): ApplicantRequest[] => {
   const waiting = lines.map((line) => awaitedOn(file, line)?.id);
   return file.requests.filter((r) => waiting.includes(r.id));

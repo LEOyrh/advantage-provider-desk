@@ -20,7 +20,6 @@ import { targetsFor } from "./targets";
  */
 export const needsCommittee = (state: Evaluation) => state.route === "committee" || state.voted;
 
-/** Questions to colleagues that haven't been answered or withdrawn. */
 export const openQuestions = (state: Evaluation): Escalation[] => [...state.lines.flatMap((line) => line.escalation ?? []), ...state.leftover];
 
 /**

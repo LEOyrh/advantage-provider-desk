@@ -44,7 +44,6 @@ export interface AtPlace {
 
 export const later = (a: string, b: string) => (a > b ? a : b);
 export const has = ({ from, to }: Days, day: string) => from <= day && (to === null || day < to);
-/** The days that are in both periods. */
 export function shared(a: Days, b: Days): Days[] {
   const from = later(a.from, b.from);
   const to = [a.to, b.to].filter((day) => day !== null).sort()[0] ?? null;

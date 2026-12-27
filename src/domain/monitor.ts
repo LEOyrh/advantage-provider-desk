@@ -7,8 +7,6 @@ import { REQUIREMENTS, isFor } from "./policy";
 import { confirmedOn } from "./stops";
 import type { CaseDocument, CaseFile, Person, SourceCheck, SourceId, Subject } from "./types";
 
-/** Monthly monitoring of every provider in the network. */
-
 export const MONITORING_DAYS = 30;
 
 export const mayRunMonitoring = (person: Person) => person.role === "coordinator" || person.role === "compliance";
@@ -69,11 +67,10 @@ export interface Hit {
 }
 
 /**
- * Finds what a person has to review in this month's results. The results go through the same rules as a file, so
- * anything that would stop an approval is found here too. Issues that were resolved before don't come back: a problem
- * that was accepted in an approval, or a name that was ruled out. A confirmed excluded person always comes back,
- * because a hospital can hire them again, and because an earlier comparison may have wrongly ruled them out. The date
- * of an action doesn't matter, because boards report late.
+ * Finds what a person has to review in this month's results, using the same rules as a file. Problems accepted in an
+ * approval and names that were ruled out don't come back. A confirmed excluded person always does, because a hospital
+ * can hire them again and an earlier comparison may have wrongly ruled them out. The date of an action doesn't matter,
+ * because boards report late.
  */
 export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFile[], today: string): { fresh: Hit[]; cleared: Hit[] } {
   const theirs = files.filter((file) => file.record.subject.id === subject.id);
@@ -101,7 +98,6 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
 export const describeHit = ({ finding }: Hit) => `${finding.title}. ${finding.detail}`;
 
 const lineFor = (check: SourceCheck, open: Evaluation) => open.lines.find((l) => l.requirement.id === check.requirementId && l.target === check.target);
-/** True if this result differs from the one on the file. */
 export const isNews = (check: SourceCheck, open: Evaluation) => fingerprintOf(lineFor(check, open)?.check?.answer) !== fingerprintOf(check.answer);
 
 /** A match that was confirmed on the file of an organization where the person works, and hasn't ended. */

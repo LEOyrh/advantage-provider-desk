@@ -86,7 +86,6 @@ function nameParts(name: string, said = ""): NonNullable<DirectoryRecord["name"]
   return { ...(prefix && { prefix }), first: words[0] ?? "", ...(middle && { middle }), last, ...(suffix && { suffix }) };
 }
 
-/** One record for each provider, with every location where members can find them. */
 export function directoryOf(published: Published[]): DirectoryRecord[] {
   const byProvider = Map.groupBy(published.filter(({ entry }) => entry.listed), ({ entry }) => entry.npi);
   return [...byProvider.values()].map((mine) => {

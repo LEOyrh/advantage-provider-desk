@@ -7,9 +7,9 @@ import { MUST_BE_IN_EFFECT } from "./policy";
 import type { CaseFile, SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
 
 /**
- * What stops a provider from being paid or listed. A check on a file expires after 30 to 180 days, but a stop doesn't.
- * So stops are worked out from what people and sources reported, regardless of the age of the check. Each stop ends
- * with a decision or with a result that shows it is over.
+ * What stops a provider from being paid or listed. A check expires after 30 to 180 days, but a stop doesn't, so stops
+ * are worked out regardless of the age of the check. Each stop ends with a decision or with a result that shows it is
+ * over.
  */
 
 /** A match that a person confirmed by comparing the Social Security number. */
@@ -33,7 +33,6 @@ const hasNames = ({ answer }: SourceCheck) => answer !== null && (answer.found |
  */
 const MATCH = /^(\w+)(?::(.+?))?(?:\/(\d+))?\/possible_match$/;
 
-/** Every confirmed match on this file. */
 export function confirmedIn({ resolutions, checks }: Pick<CaseFile, "resolutions" | "checks">): Confirmed[] {
   return resolutions.flatMap((r) => {
     const [, requirementId, target = null, nth = "1"] = MATCH.exec(r.findingId) ?? [];

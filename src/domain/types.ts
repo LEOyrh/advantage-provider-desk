@@ -292,7 +292,6 @@ export interface ApplicantRequest {
   endedOn?: string | null;
 }
 
-/** A question about one item for one colleague. */
 export interface Escalation {
   id: string;
   lineId: string;
@@ -344,7 +343,6 @@ export interface ProposedDecline {
   grounds: Grounds;
   votesFor: number;
   votesAgainst: number;
-  /** The only person who can confirm it or send it back. */
   reviewer: string;
   /** Hash of all the evidence on the day the chair signed. */
   evidenceHash: string;

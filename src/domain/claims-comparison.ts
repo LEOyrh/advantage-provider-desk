@@ -2,9 +2,8 @@
 import { longDate } from "./dates";
 import { OPEN, STATUS_NAMES, inWords, type Entry, type Never, type Status } from "./feed";
 
-/** Compares what the claims system has with what it was told, and says what it has wrong. */
+/** Compares the records in the claims system with what was sent to it, and lists the differences. */
 
-/** One line in the claims system, as it gives it back. */
 export interface ClaimsRecord {
   npi: string;
   name: string;
@@ -12,7 +11,7 @@ export interface ClaimsRecord {
   placeName: string;
   status: Status;
   since: string;
-  /** The number of the last message it took over. 0 for a line that did not come from here. */
+  /** The number of the last message the claims system applied. 0 for a record that didn't come from this app. */
   version: number;
 }
 
@@ -22,11 +21,13 @@ export interface Difference {
   name: string;
   placeName: string;
   claims: Says | null;
-  /** What it should say. Null when it should have nothing on this provider at this place. */
+  /**
+   * What the record should be. Null when the claims system shouldn't have a record for this provider at this location.
+   */
   ours: Says | null;
 }
 
-/** Everything the claims system has wrong. A line for someone who is out is fine without a line for them there. */
+/** Everything that is wrong in the claims system. A provider who is out of the network doesn't need a record there. */
 export function differences(told: Map<string, Entry>, records: ClaimsRecord[], never: Never): Difference[] {
   const theirs = new Map(records.map((r) => [`${r.npi} ${r.placeId}`, r]));
   const wrong: Difference[] = [];
@@ -36,7 +37,8 @@ export function differences(told: Map<string, Entry>, records: ClaimsRecord[], n
     const same = claims ? (Object.keys(ours) as (keyof Says)[]).every((what) => claims[what] === ours[what]) : status === "out";
     if (!same) wrong.push({ key, name, placeName: place.name, claims, ours });
   }
-  // If claims pays nothing to someone nobody here knows, somebody there had a reason. Ending that could only let money out.
+  // Leave a payment stop for an unknown provider in place. The claims team may have a reason for it, and removing it
+  // could only cause wrong payments.
   for (const [key, claims] of theirs) {
     const { npi, name, placeName, status } = claims;
     if (told.has(key) || status === "do_not_pay") continue;
@@ -46,7 +48,6 @@ export function differences(told: Map<string, Entry>, records: ClaimsRecord[], n
   return wrong;
 }
 
-/** The difference in words, for whoever has to correct it. */
 export function sayDifference({ claims, ours }: Pick<Difference, "claims" | "ours">): string {
   if (!claims) return `The claims system has no record. Should be: ${inWords(ours!)}.`;
   if (!ours) return `This provider is not in the network at this location, but the claims system lists them as “${STATUS_NAMES[claims.status]}” with a start date of ${longDate(claims.since)}.`;

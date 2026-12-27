@@ -9,8 +9,6 @@ import { checkName, knownAs, type Add, type Value } from "./finding-text";
 import { last } from "./last";
 import { onForm } from "./signed-form";
 
-/** Finds the problems in a source's result, both on its own and compared with the documents. */
-
 interface AnswerContext {
   file: CaseFile;
   requirement: Requirement;
@@ -177,7 +175,6 @@ function compareDisclosure(file: CaseFile, shown: boolean, source: string, add: 
     add("disclosed", { now: "Reported discipline not found", was: "The applicant reports discipline that no board shows" }, { now: `${says} has no record of it. Ask the applicant what happened and where.`, was: `${says} has nothing. Ask what happened, and where.` });
 }
 
-/** Checks that the record is about the person or organization on this file. */
 function checkWhose(answer: SourceAnswer, { requirement, subject, source, unclear, add }: { requirement: Requirement; subject: Subject; source: string; unclear: (what: string) => void; add: Add }) {
   if (!answer.name) unclear("The result does not show whose record it is.");
   else if (requirement.restricted) {

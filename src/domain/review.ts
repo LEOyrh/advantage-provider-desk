@@ -31,8 +31,8 @@ import type { CaseFile, Location, Organization, Practitioner, Subject } from "./
 /**
  * The form for a provider the plan already knows, used for recredentialing and for applying again. Federal rules
  * require recredentialing at least every three years, with updated information and a new signature (42 CFR
- * 422.204(b)(2)(ii), Medicare Managed Care Manual ch. 6, 60.3). The provider reviews what the plan has, corrects it and
- * answers the questions again. Training and earlier jobs don't change, so the form doesn't ask for them.
+ * 422.204(b)(2)(ii), Medicare Managed Care Manual ch. 6, 60.3). Training and earlier jobs don't change, so the form
+ * doesn't ask for them again.
  */
 
 /**
@@ -95,7 +95,6 @@ export type ReviewAnswers = Answers & {
 
 export const shareBox = (i: number) => `owns${i + 1}`;
 export const NEW_OWNERS = [1, 2, 3].map((n) => ({ name: `newOwner${n}`, share: `newShare${n}` }));
-/** Every input of the form, for both kinds of provider. */
 export const BOXES: string[] = [
   "stillRight",
   "changed",
@@ -230,7 +229,6 @@ export interface Signing {
   before: string[];
 }
 
-/** The printed form, with the exact words that are signed. */
 export function printReview(known: Known, a: ReviewAnswers, signedOn: string, { again, before }: Signing): string {
   const { subject } = known;
   const organization = subject.kind === "organization";
@@ -259,7 +257,6 @@ export function printReview(known: Known, a: ReviewAnswers, signedOn: string, { 
   ].join("\n");
 }
 
-/** Each answer with the words on the form that show it. */
 export const reviewReadings = (a: ReviewAnswers, signedOn: string) => [
   ...typedReadings(a, signedOn),
   ...a.changedBefore.map((text) => ({ field: "changes", value: text, quote: `${WROTE}: ${text}` })),

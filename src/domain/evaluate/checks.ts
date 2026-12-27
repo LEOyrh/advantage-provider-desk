@@ -26,7 +26,6 @@ export const isWrong = ({ answer }: SourceCheck) => Boolean(answer?.status) && !
 
 const inTime = (check: SourceCheck, maxAgeDays: number | null, on: string) => maxAgeDays === null || daysBetween(check.checkedOn, on) <= maxAgeDays;
 const itAnswered = (check: SourceCheck) => check.method === "automatic" && check.outcome === "answered";
-/** The last result that came from the source itself. */
 const lastAnswered = (checks: SourceCheck[]) => last(checks.filter(itAnswered));
 
 const byOthers = (check: SourceCheck, checks: SourceCheck[]) => checks.filter((other) => other.method === "by_hand" && other.checkedBy !== check.checkedBy && other.answer !== null);
@@ -89,7 +88,6 @@ export const namesIn = ({ found, matches }: SourceAnswer, who: string): ListEntr
 /** The same name on the same item always gives the same value, see `Finding.sameAs`. */
 export const nameId = (lineId: string, entry: ListEntry) => fingerprintOf([lineId, "possible_match", entry]);
 
-/** Every name and action from this result and the earlier ones. */
 export function collectReported(check: SourceCheck, checks: SourceCheck[], { shape }: Requirement, who: string) {
   const all = <T>(read: (answer: SourceAnswer) => T[]): Heard<T>[] => {
     const found = new Map<string, Heard<T>>();

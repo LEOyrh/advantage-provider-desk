@@ -3,8 +3,9 @@ import { openStep, type Answers } from "./application";
 import { daysBetween } from "./dates";
 
 /**
- * What staff who recruit get to know about the people they invited: how far they are, and what helps when someone gets
- * stuck. Never an answer, and never which of the yes-or-no questions someone stopped at, because that gives it away.
+ * What recruiters can see about the providers they invited: how far each one is, and advice for when a provider gets
+ * stuck. They never see an answer. They also don't see at which yes-or-no question a provider stopped, because that
+ * could reveal the answer.
  */
 
 export const PARTS = {
@@ -25,9 +26,8 @@ export interface Invitation {
   specialty: string;
   city: string;
   invitedBy: string;
-  /** Days, not moments. */
   invitedOn: string;
-  /** Null until they start. */
+  /** Null until the provider starts. */
   part: Part | null;
   movedOn: string | null;
   sentOn: string | null;
@@ -40,7 +40,7 @@ export function partOf(answers: Answers, today: string): Part {
   return open === "npi" || open === "you" || open === "place" || open === "work" ? open : "questions";
 }
 
-/** After this many days without a step forward, somebody should call. */
+/** After this many days without progress, someone should call the provider. */
 export const QUIET_DAYS = 7;
 
 export function ago(day: string, today: string): string {
@@ -60,9 +60,7 @@ const HELPS: Record<Part, string> = {
 export interface Standing {
   group: "call" | "going" | "arrived";
   says: string;
-  /** What to say when someone has been quiet. */
   help: string | null;
-  /** The day it last changed. */
   since: string;
 }
 
@@ -77,9 +75,8 @@ export function standing(i: Invitation, today: string): Standing {
 
 export const withLetters = ({ name, profession }: { name: string; profession: string }) => (profession ? `${name}, ${profession}` : name);
 
-/** "Dana" from "Dana O'Brien-Reed". Everyone in the registry has one. */
 const firstName = (name: string) => name.trim().split(/\s+/)[0];
 
-/** A message to paste into an email or a text. The app sends nothing by itself. */
+/** A message that the recruiter can paste into an email or text. The app doesn't send it. */
 export const messageFor = (name: string, from: string, link: string) =>
   `Hi ${firstName(name)}, this is ${from}. We would like to invite you to join our network. You can apply here:\n\n${link}\n\nIt should take about ten minutes, and you can stop and come back. Please have your work history for the last five years ready. Call me if you have any questions.`;

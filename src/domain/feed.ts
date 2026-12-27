@@ -15,8 +15,8 @@ import type { CaseFile, Membership, Subject } from "./types";
 
 /**
  * Works out what the member directory and the claims system need to know from decisions, rosters and findings. Nobody
- * enters it manually, so it always matches the files. A stop that protects members takes effect immediately, but
- * removing a provider from the network permanently needs a decision.
+ * enters it manually, so it always matches the files. A stop that protects members takes effect immediately, but ending
+ * a provider's place in the network needs a decision.
  */
 
 export type Status = "in_network" | "on_hold" | "do_not_pay" | "out";
@@ -47,13 +47,11 @@ export interface Entry {
   /** Null for an NPI that is in the claims system but unknown to the plan. */
   providerId: string | null;
   person: boolean;
-  /** National taxonomy codes. */
   taxonomy: string[];
   place: Place;
   status: Status;
   /** The first day this status applies. */
   since: string;
-  /** Whether members can find the provider in the directory. */
   listed: boolean;
   listing: Listing;
   /** The reason, for staff. It isn't sent to the directory or the claims system. */
@@ -122,7 +120,6 @@ function confirmedAbout(files: CaseFile[], atWork: Confirmed[]) {
   };
 }
 
-/** The confirmed matches for one person from the files of the organizations where they work. */
 const atWorkIn = (confirmed: Confirmed[], npi: string) => confirmed.filter((one) => one.requirementId === "staff_exclusion" && one.target === npi);
 
 /**
@@ -299,7 +296,6 @@ export const OPEN: Status[] = ["in_network", "on_hold"];
 const gone = (stands: Standing, since: string, why: string): Standing =>
   OPEN.includes(stands.status) || (stands.status === "out" && since < stands.since) ? { status: "out", since, listed: false, why } : stands;
 
-/** Returns the confirmed match that stops payment for an NPI, see `neverPaid`. */
 export type Never = (npi: string) => Confirmed | null;
 
 /**
@@ -342,7 +338,6 @@ const forMembers = (entry: Entry | undefined) => (entry?.listed ? [entry.name, e
 
 export const STATUS_NAMES: Record<Status, string> = { in_network: "In network", on_hold: "On hold", do_not_pay: "Do not pay", out: "Out of network" };
 
-/** What the claims system does with a bill, in one sentence. */
 export const inWords = ({ status, since }: Pick<Entry, "status" | "since">) =>
   ({
     in_network: `Pays for care starting ${longDate(since)}`,

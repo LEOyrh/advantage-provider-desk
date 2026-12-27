@@ -14,7 +14,6 @@ export interface Finding {
   kind: FindingKind;
   title: string;
   detail: string;
-  /** The title used in stored records, see `Text`. */
   storedAs: string;
   /** The ways a person can resolve it. Empty if only new evidence can. */
   settledBy: Outcome[];
@@ -64,7 +63,6 @@ export interface Line {
   atWork: { what: ListEntry; on: string; place: string }[];
   /** One person checked this manually and nobody has repeated it yet, so the result is hidden from everyone. */
   hidden: boolean;
-  /** A question to a colleague that is still open. */
   escalation: Escalation | null;
   findings: Finding[];
   fingerprint: string;
@@ -103,10 +101,7 @@ export interface Evaluation {
    * signed.
    */
   voted: boolean;
-  /**
-   * Open questions to colleagues about items that are no longer on the file, for example because a newer form removed
-   * them.
-   */
+  /** Open questions to colleagues about items that a newer form or roster removed from the file. */
   leftover: Escalation[];
   clock: Clock | null;
   goodUntil: { on: string; line: string } | null;

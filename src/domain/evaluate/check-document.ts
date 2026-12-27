@@ -11,8 +11,6 @@ import { checkName, shown, stored, type Add, type Text, type Value } from "./fin
 import { notAsked, unread } from "./readings";
 import { alsoSaid, everyOwner, formerOwners, listedOwners, saleOf } from "./signed-form";
 
-/** Finds the problems in the documents of an item. */
-
 const LIMITS = /n't\b|\b(not|no|never|none|cannot|fails?|failed|except(ion|ions|ing)?|excluding|other than|apart from|aside from|besides|but|unless|until|once|if|pending|some|most|nearly|almost|doubt|doubtful)\b/i;
 /**
  * True if the letter clearly says that the facility meets all of the state's standards. A sentence with a word such as

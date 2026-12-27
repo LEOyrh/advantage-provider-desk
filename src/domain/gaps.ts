@@ -13,7 +13,6 @@ export interface Gap {
   months: number;
 }
 
-/** Every gap in the last five years that is longer than the limit. */
 export function findGaps(jobs: string[], receivedOn: string): Gap[] | "unreadable" {
   const end = receivedOn.slice(0, 7);
   const start = addMonths(receivedOn, -12 * PLAN.workHistoryYears).slice(0, 7);

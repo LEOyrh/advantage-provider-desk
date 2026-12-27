@@ -4,9 +4,8 @@ import type { Clock, Evaluation, Line, LineState } from "./evaluate/line";
 import { plural } from "./labels";
 import type { CaseReason, CaseRecord, Outcome, ProposedDecline, Subject } from "./types";
 
-/** The words the screens use for things the rules work out. */
+/** The words the pages use for what the rules work out. */
 
-/** Why there is a file, in a few words. */
 export const reasonOf = ({ reason, follows }: { reason: CaseReason; follows?: CaseRecord["follows"] | null }): string => (follows ? "New application after a decision" : REASON_NAMES[reason]);
 
 export const REASON_NAMES: Record<CaseReason, string> = {
@@ -28,7 +27,9 @@ export const what = (subject: Subject) =>
 
 export const fullName = (subject: Subject) => (subject.kind === "practitioner" ? `${subject.name}, ${subject.profession}` : subject.name);
 
-/** What to do next on a file, in the order it should happen. `waiting` is a decline that waits for its second reviewer. */
+/**
+ * What to do next on a file, in the order it should happen. `waiting` is a decline that still needs its second review.
+ */
 export function nextSteps(state: Evaluation, waiting: ProposedDecline | null): string[] {
   if (state.stage === "decided") return [state.decision!.outcome === "approved" ? "Approved" : "Declined"];
   if (waiting) return ["Second review of the decline"];
@@ -66,11 +67,14 @@ export const LINE_STATES: Record<LineState, string> = {
 
 export const lineName = (line: Line) => (line.targetName ? `${line.requirement.title}, ${line.targetName}` : line.requirement.title);
 
-/** Something was wrong here on an earlier file, and the source has not answered since. Until then it raises no problem. */
+/**
+ * An earlier file had a problem with this item, and the source hasn't responded since. The problem isn't shown as a
+ * finding until it does.
+ */
 export const comesUpAgain = (line: Line) => line.earlier.length > 0 && line.check?.outcome !== "answered";
 export const WRONG_BEFORE = "There was an issue here on an earlier file. It will be shown again after the source is checked.";
 
-/** Why this goes to the committee, or that nothing calls for it. */
+/** Why the file goes to the committee, or that it doesn't have to. */
 export function routeWords(state: Evaluation): string {
   const reasons = state.voted ? [...state.routeReasons, "The committee chair has signed a decision to decline this provider before, so the committee has to decide again."] : state.routeReasons;
   if (reasons.length > 0) return [...new Set(reasons)].join(" ");

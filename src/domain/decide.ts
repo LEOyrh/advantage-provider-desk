@@ -34,7 +34,6 @@ export const NOT_ALLOWED = {
   signer: "Only the person who signed this decline can withdraw it.",
 } as const;
 
-/** The two roles that can decide files. `cannotDecide` says which files each of them can decide. */
 export const isDecider = (person: Person) => person.role === "medical_director" || person.role === "committee_chair";
 
 /**

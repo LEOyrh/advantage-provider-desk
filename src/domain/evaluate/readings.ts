@@ -5,8 +5,6 @@ import type { CaseDocument, CaseFile, Location, Reading } from "../types";
 import { last } from "./last";
 import type { Line } from "./line";
 
-/** Which documents belong to an item, what was read from them, and what a person still has to read. */
-
 /** The documents for this item. A document about this exact location is preferred over a general one. */
 export function documentsFor(file: CaseFile, requirement: Requirement, target: string | null, location: Location | null) {
   const candidates = file.documents.filter(

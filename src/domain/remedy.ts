@@ -85,9 +85,9 @@ export const canRequest = (line: Line, file: CaseFile) =>
 /** A source can only be checked after the documents for the item are in order. */
 export const canAsk = (line: Line) => line.source !== null && line.state === "check";
 /**
- * A source can be checked again after it returned a problem, because its record may have changed. After a manual check,
- * the source can always be tried again. This also works while a file waits for the committee or for a survey, because a
- * board can reinstate a license and an accreditor can renew.
+ * A source can be checked again after it returned a problem or after a manual check, because its record may have
+ * changed. This includes a file that waits for the committee or for a survey, because a board can reinstate a license
+ * and an accreditor can renew.
  */
 export const canAskAgain = (line: Line) =>
   line.source !== null &&
@@ -122,7 +122,6 @@ const CLINICAL: FindingKind[] = ["board_action", "not_disclosed", "disclosed", "
 /** The role most likely to know the answer. The coordinator can choose someone else. */
 export const bestToAsk = (line: Line): Role => (line.requirement.restricted || line.findings.some((f) => CLINICAL.includes(f.kind)) ? "medical_director" : "compliance");
 
-/** True if this person can take the next step on this item. */
 export function canActOn(person: Person, line: Line): boolean {
   if (line.escalation?.to === person.id) return true;
   if (person.role !== "coordinator" || ["done", "barred", "with_applicant", "with_colleague"].includes(line.state)) return false;
@@ -141,7 +140,6 @@ export function isResponsibleFor(person: Person, file: CaseFile, line: Line, peo
 
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 
-/** The full text of the questions that are missing from the applicant's form. */
 export const missingQuestions = (line: Line) => line.documents.flatMap((doc) => notAsked(line, doc).map((field) => questionFor(field)!));
 
 /** Every way to fix a problem on this item, in the order to try them. Empty when there is no open problem. */
@@ -207,7 +205,6 @@ export function describeHowResolved(file: CaseFile, line: Line, name: (id: strin
   return says;
 }
 
-/** The fields of an activity log entry that are needed here. */
 export interface Logged {
   seq: number;
   at: string;

@@ -31,9 +31,7 @@ export interface RosterLine {
   profession: string;
   locationId: string;
   worksAs: WorksAs;
-  /** Whether members can find the person in the directory. */
   listed: boolean;
-  /** The start date that the organization reported. */
   startedOn: string;
   /**
    * The day the plan was told that the person works there. A correction doesn't change it. Null for entries from before
@@ -47,14 +45,12 @@ export interface RosterLine {
 /** Anyone listed in the directory needs their own review, whatever their role is. */
 export const needsOwnReview = ({ worksAs, listed }: Pick<RosterLine, "worksAs" | "listed">) => worksAs === "independent" || listed;
 
-/** What the plan knows about a person from their own files. */
 export interface Known {
   providerId: string;
   name: string;
   formerNames: string[];
   profession: string;
   since: string | null;
-  /** The ID of the open file. */
   openCase: string | null;
   /** The day the plan last declined the person or removed them from the network. */
   outSince: string | null;
@@ -70,7 +66,6 @@ export interface Known {
 /** The person's name matches an entry on the exclusion list, and it hasn't been ruled out. */
 export interface Held {
   caseId: string;
-  /** The item on that file with the match. */
   line: string;
   /** A person compared the Social Security number and confirmed the match. */
   confirmed: boolean;

@@ -156,7 +156,6 @@ export const usable = (reading: Reading) => reading.grounded && fits(reading.fie
 /** The value for a form that says there is no owner, such as the form of a nonprofit. */
 export const NOBODY = "nobody";
 
-/** Splits "Name, 35%" into a name and a share. */
 export function readOwner(value: string): { name: string; share: number } | null {
   const [, name, share] = /^(.*\S)\s*,\s*(\d{1,3}(?:\.\d+)?)\s*%$/.exec(value) ?? [];
   return name && Number(share) > 0 && Number(share) <= 100 ? { name, share: Number(share) } : null;

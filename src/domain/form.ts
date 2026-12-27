@@ -41,7 +41,6 @@ export const FACILITY_QUESTIONS = [
 
 export type FacilityQuestion = (typeof FACILITY_QUESTIONS)[number]["answer"];
 
-/** The printed question that this field answers. */
 export const questionFor = (field: string): string | undefined => [...QUESTIONS, ...FACILITY_QUESTIONS].find((q) => q.field === field)?.text;
 
 export interface Job {
@@ -52,7 +51,6 @@ export interface Job {
   place: string;
 }
 
-/** A location where an organization sees members. */
 export interface Site {
   name: string;
   city: string;
@@ -67,14 +65,12 @@ export interface Owned {
 export interface Form {
   name: string;
   npi: string;
-  /** Other details about the person, as a label and a value. */
   about?: [label: string, value: string][];
   jobs: Job[];
   /** The questions answered yes, with the applicant's explanation. Every other answer is no. */
   yes: Partial<Record<Question, string>>;
   comments?: string;
   statement: string;
-  /** The line below the title. */
   copy?: string;
   /** Null until it is signed. */
   signedOn: string | null;
@@ -119,7 +115,6 @@ export const facilityAnswerLine = (question: FacilityQuestion, yes: FacilityForm
 export const OPERATED = "Operated by";
 
 const details = (what: string | undefined) => (what ? [`    Details: ${what}`] : []);
-/** Every question with its answer, and the explanation for each yes. */
 export const questionLines = (yes: Form["yes"]) => QUESTIONS.flatMap(({ answer }) => [answerLine(answer, yes), ...details(yes[answer])]);
 export const facilityQuestionLines = (yes: FacilityForm["yes"]) => FACILITY_QUESTIONS.flatMap(({ answer }) => [facilityAnswerLine(answer, yes), ...details(yes[answer])]);
 

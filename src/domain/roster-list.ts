@@ -37,7 +37,6 @@ const IN_WORDS: Record<string, string> = {
   "registered dietitian": "RD",
   pharmacist: "RPH",
 };
-/** Titles and degrees that can follow a name. */
 const LETTERS = new Set([...CAN_BE_SUPERVISED, ...PHYSICIAN, "DDS", "DMD", "DPM", "OD", "DC", "PHD", "FACP", "FACS", "FAAFP"]);
 
 const withoutDots = (word: string) => word.toUpperCase().replace(/[.’']/g, "");

@@ -6,8 +6,6 @@ import type { CaseDocument, CaseFile, Owner, Reading } from "../types";
 import { last } from "./last";
 import { latestReadings } from "./readings";
 
-/** What the applicant says on the signed form, including who owns the organization. */
-
 const formFor = (file: CaseFile) => REQUIREMENTS.find((r) => r.track === file.record.subject.kind && r.shape === "statement")!;
 /** Every signed form on this file, oldest first. A provider may have to sign again if the plan takes too long. */
 export const formsOn = (file: CaseFile): CaseDocument[] => file.documents.filter((doc) => formFor(file).documents.includes(doc.kind)).sort((a, b) => a.receivedOn.localeCompare(b.receivedOn));
