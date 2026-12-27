@@ -4,7 +4,9 @@ import { answerColleague, askApplicant, askColleague, askSources, recordHandChec
 import type { AuditEvent } from "@/db/load";
 import { longDate } from "@/domain/dates";
 import { lineName } from "@/domain/describe";
-import { readable, targetNameOf, type Finding, type Line } from "@/domain/evaluate";
+import { targetNameOf } from "@/domain/evaluate/evaluate-line";
+import type { Finding, Line } from "@/domain/evaluate/line";
+import { readable } from "@/domain/evaluate/readings";
 import { hint, label } from "@/domain/fields";
 import { ROLE_NAMES } from "@/domain/labels";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";

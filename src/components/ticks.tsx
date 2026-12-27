@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Evaluation, LineState } from "@/domain/evaluate";
 import { lineName, LINE_STATES } from "@/domain/describe";
+import type { Evaluation, LineState } from "@/domain/evaluate/line";
 import { LINE_STATE_HELP } from "@/guide/texts";
 
 /** A line that is done is filled in. A problem is red, and everything else is still an empty box. */

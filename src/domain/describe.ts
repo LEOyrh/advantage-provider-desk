@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { needsCommittee, openQuestions, type Clock, type Evaluation, type Line, type LineState } from "./evaluate";
+import { needsCommittee, openQuestions } from "./evaluate";
+import type { Clock, Evaluation, Line, LineState } from "./evaluate/line";
 import { plural } from "./labels";
 import type { CaseReason, CaseRecord, Outcome, ProposedDecline, Subject } from "./types";
 

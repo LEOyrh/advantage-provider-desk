@@ -21,7 +21,7 @@ import {
   type StepId,
 } from "./application";
 import { addDays, longDate } from "./dates";
-import type { Evaluation } from "./evaluate";
+import type { Evaluation } from "./evaluate/line";
 import { FACILITY_QUESTIONS, NOBODY_OWNS, OPERATED, QUESTIONS, dateLine, facilityQuestionLines, ownerLine, questionLines, type Owned } from "./form";
 import { stateName } from "./labels";
 import { plain } from "./names";

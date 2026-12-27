@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/domain/dates";
-import { evaluate, nameId, type Line } from "@/domain/evaluate";
+import { evaluate } from "@/domain/evaluate";
+import { nameId } from "@/domain/evaluate/checks";
+import type { Line } from "@/domain/evaluate/line";
 import { entriesOf } from "@/domain/feed";
 import { readMonth, sortAnswers } from "@/domain/monitor";
 import { canAsk, canAskAgain } from "@/domain/remedy";

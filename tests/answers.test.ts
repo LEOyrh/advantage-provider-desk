@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/domain/dates";
-import { awaitedOn, evaluate, type Line } from "@/domain/evaluate";
+import { evaluate } from "@/domain/evaluate";
+import type { Line } from "@/domain/evaluate/line";
+import { awaitedOn } from "@/domain/evaluate/requests";
 import { fingerprintOf } from "@/domain/hash";
 import type { CaseFile, Reading, Resolution, SourceAnswer } from "@/domain/types";
 import { buildCases } from "@/seed/build";

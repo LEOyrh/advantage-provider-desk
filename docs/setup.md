@@ -51,7 +51,7 @@ Vercel adds a few variables of its own, such as `VERCEL_ENV` and `VERCEL_DEPLOYM
 ## Folder structure
 
 ```text
-src/domain       The rules. No AI, no database, no clock. Start with evaluate.ts
+src/domain       The rules. No AI, no database, no clock. Start with evaluate/index.ts
 src/extraction   What the AI is asked, how its answer is checked, what it said
 src/server       Everything a person can do, each in one transaction with its log entry
 src/sources      Simulated boards and federal lists, and the real NPI registry
@@ -65,6 +65,6 @@ src/docs, docs   This documentation, and the pages it is made from
 
 1. [types.ts](../src/domain/types.ts) defines the terms the system uses.
 2. [policy.ts](../src/domain/policy.ts) lists what the plan requires, as data.
-3. [evaluate.ts](../src/domain/evaluate.ts) takes the evidence and returns the status and issues.
+3. [evaluate](../src/domain/evaluate/index.ts) takes the evidence and returns the status and issues.
 4. [commands.ts](../src/server/commands.ts) contains the actions people can take.
 5. [001_init.sql](../db/migrations/001_init.sql) contains the rules the database enforces.

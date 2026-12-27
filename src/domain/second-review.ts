@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { NOT_THEIRS, canCheckFairness } from "./decide";
-import { evaluate, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
+import { evaluate, peopleWhoWorkedOn } from "./evaluate";
+import type { Evaluation } from "./evaluate/line";
 import { evidenceHash, evidenceRecord } from "./evidence";
 import { sha256 } from "./hash";
 import type { CaseFile, Person, ProposedDecline } from "./types";

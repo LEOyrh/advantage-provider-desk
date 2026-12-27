@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Evaluation, Line } from "./evaluate";
+import type { Evaluation, Line } from "./evaluate/line";
 import { sha256 } from "./hash";
 import { RULES_VERSION } from "./policy";
 import type { CaseFile, Escalation, Resolution, SourceCheck } from "./types";

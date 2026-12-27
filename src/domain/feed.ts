@@ -1,6 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, longDate } from "./dates";
-import { evaluate, namedAtWork, sawSale, stillRuledOut, type Line, type ListEntry } from "./evaluate";
+import { evaluate } from "./evaluate";
+import type { ListEntry } from "./evaluate/checks";
+import { namedAtWork, stillRuledOut } from "./evaluate/confirmed";
+import type { Line } from "./evaluate/line";
+import { sawSale } from "./evaluate/signed-form";
 import { sha256 } from "./hash";
 import type { Moment } from "./notices";
 import { CLOCK, SOURCE_NAMES, isGroup, licensingBoard } from "./policy";

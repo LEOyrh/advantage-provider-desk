@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "@/domain/dates";
-import type { Line } from "@/domain/evaluate";
+import type { Line } from "@/domain/evaluate/line";
 import { initials } from "@/domain/labels";
 import { SOURCE_NAMES } from "@/domain/policy";
 import type { Person } from "@/domain/types";

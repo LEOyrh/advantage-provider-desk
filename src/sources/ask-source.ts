@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import type { Line } from "@/domain/evaluate";
+import type { Line } from "@/domain/evaluate/line";
 import type { CaseFile, SourceCheck } from "@/domain/types";
 import { ask } from "./index";
 

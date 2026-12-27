@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { longDate } from "./dates";
 import { canStillDecline } from "./decide";
-import {
-  awaitedOn, hasKind, isAbout, notAsked, onlyTheirs, peopleWhoWorkedOn, readable, wasAskedFor, type Finding, type Line,
-} from "./evaluate";
+import { peopleWhoWorkedOn } from "./evaluate";
+import type { Finding, Line } from "./evaluate/line";
+import { notAsked, readable } from "./evaluate/readings";
+import { awaitedOn, hasKind, isAbout, onlyTheirs, wasAskedFor } from "./evaluate/requests";
 import { label } from "./fields";
 import { questionFor } from "./form";
 import { SOURCE_NAMES, TRIES } from "./policy";

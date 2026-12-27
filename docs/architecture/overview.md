@@ -30,7 +30,7 @@ The diagram covers evidence only, so accounts, applications and notices are list
 | Application | Asks for one part at a time. When the applicant signs, the answers become a file | [applications.ts](../../src/server/applications.ts), [explained](../product/applying.md) |
 | Commands | Make every change to a file, whether it comes from a person, an AI reading or a source. Each command is one transaction and includes its log entry | [commands.ts](../../src/server/commands.ts) |
 | Notices | Decide who needs to know about a change, and send the matching email | [notices.ts](../../src/domain/notices.ts), [outbox.ts](../../src/server/outbox.ts), [explained](notifications.md) |
-| Evaluate | Applies the policy to the evidence on a given date, and returns the status of the file, its items and its issues | [evaluate.ts](../../src/domain/evaluate.ts) |
+| Evaluate | Applies the policy to the evidence on a given date, and returns the status of the file, its items and its issues | [evaluate](../../src/domain/evaluate/index.ts) |
 | Policy | What the plan requires. Each rule cites a law, Medicare guidance or an NCQA standard, or is marked as the plan's own choice | [policy.ts](../../src/domain/policy.ts) |
 | Quote check | Confirms that the value is in the document | [ground.ts](../../src/domain/ground.ts) |
 | Sources | One function that looks up a provider in any outside source | [sources](../../src/sources/index.ts), [NPI registry](../../src/sources/registry.ts) |

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { needsCommittee, openQuestions, type Evaluation } from "./evaluate";
+import { needsCommittee, openQuestions } from "./evaluate";
+import type { Evaluation } from "./evaluate/line";
 import { PLAN } from "./policy";
 import type { Grounds, Person, ProposedDecline } from "./types";
 

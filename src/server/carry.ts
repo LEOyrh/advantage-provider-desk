@@ -2,7 +2,9 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import { loadFiles, loadSubjects } from "@/db/load";
-import { evaluate, formsOn, ownersSaid, saidChanged, saidYes, type Line } from "@/domain/evaluate";
+import { evaluate } from "@/domain/evaluate";
+import type { Line } from "@/domain/evaluate/line";
+import { formsOn, ownersSaid, saidChanged, saidYes } from "@/domain/evaluate/signed-form";
 import type { Known } from "@/domain/review";
 import type { CaseDocument, CaseFile, Reading, SourceCheck, Subject } from "@/domain/types";
 

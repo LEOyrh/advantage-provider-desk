@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { evaluate, stillRuledOut, type Evaluation, type Finding } from "./evaluate";
+import { evaluate } from "./evaluate";
+import { stillRuledOut } from "./evaluate/confirmed";
+import type { Evaluation, Finding } from "./evaluate/line";
 import { fingerprintOf } from "./hash";
 import { REQUIREMENTS, isFor } from "./policy";
 import { confirmedOn } from "./stops";

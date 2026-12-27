@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { cannotDecide } from "./decide";
 import { due, fullName } from "./describe";
-import { awaited, openQuestions, peopleWhoWorkedOn, type Evaluation, type LineState } from "./evaluate";
+import { openQuestions, peopleWhoWorkedOn } from "./evaluate";
+import type { Evaluation, LineState } from "./evaluate/line";
+import { awaited } from "./evaluate/requests";
 import { plural } from "./labels";
 import { waitingDecline } from "./second-review";
 import type { CaseFile, Person } from "./types";

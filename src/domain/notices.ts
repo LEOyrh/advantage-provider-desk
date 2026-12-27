@@ -1,7 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, daysBetween, longDate } from "./dates";
 import { cannotDecide } from "./decide";
-import { awaited, formsOn, needsCommittee, peopleWhoWorkedOn, type Evaluation } from "./evaluate";
+import { needsCommittee, peopleWhoWorkedOn } from "./evaluate";
+import type { Evaluation } from "./evaluate/line";
+import { awaited } from "./evaluate/requests";
+import { formsOn } from "./evaluate/signed-form";
 import { evidenceHash, evidenceRecord } from "./evidence";
 import { CLOCK, REQUIREMENTS, SOURCE_NAMES } from "./policy";
 import { waitsForSignature } from "./review";

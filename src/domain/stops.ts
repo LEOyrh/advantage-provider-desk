@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate } from "./dates";
-import { countsFrom, nameId, namesIn, rulesOut, stopsWork, wrongFrom, type Line, type ListEntry } from "./evaluate";
+import { countsFrom, nameId, namesIn, rulesOut, stopsWork, wrongFrom, type ListEntry } from "./evaluate/checks";
+import type { Line } from "./evaluate/line";
 import { fingerprintOf } from "./hash";
 import { MUST_BE_IN_EFFECT } from "./policy";
 import type { CaseFile, SourceAnswer, SourceCheck, SourceId, Subject } from "./types";
@@ -27,7 +28,7 @@ export interface Confirmed {
 
 const hasNames = ({ answer }: SourceCheck) => answer !== null && (answer.found || (answer.matches?.length ?? 0) > 0);
 
-/** The way evaluate.ts writes the id of a match: the requirement, whom it is about, and which one if there are several. */
+/** The way evaluate/evaluate-line.ts writes the id of a match: the requirement, whom it is about, and which one if there are several. */
 const MATCH = /^(\w+)(?::(.+?))?(?:\/(\d+))?\/possible_match$/;
 
 /** Everybody who was compared with somebody on a list and turned out to be them. */

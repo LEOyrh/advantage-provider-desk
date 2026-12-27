@@ -58,7 +58,7 @@ This is a prototype. Applicants can create an account and sign an application. S
 ## Where things are
 
 ```
-src/domain       The rules. No AI, no database, no clock. Start with evaluate.ts
+src/domain       The rules. No AI, no database, no clock. Start with evaluate/index.ts
 src/extraction   What the AI is asked, how its answer is checked, what it said
 src/server       Everything a person can do, each in one transaction with its log entry
 src/sources      Simulated boards and federal lists, and the real NPI registry
