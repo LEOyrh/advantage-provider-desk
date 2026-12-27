@@ -40,9 +40,9 @@ Every requirement is one entry in [policy.ts](../src/domain/policy.ts). The entr
 
 ### 6. The database also enforces the most important rules
 
-The app checks every rule first and explains the result in plain language. The database then checks the most important ones again, so they still apply if the app has a bug. Evidence cannot be edited, a person cannot sign a file they worked on, and a decline needs grounds and the confirmation of a second reviewer.
+The app checks every rule first and explains the result in plain language. The database then checks the most important ones again and refuses to save anything that breaks them, even if a bug in the app let it through. Evidence cannot be edited, a person cannot sign a file they worked on, and a decline needs grounds and the confirmation of a second reviewer.
 
-**Cost:** these rules are written twice, once in the app and once in the database, so a change to one of them has to be made in both. Some of our tests skip the app and try to save something forbidden directly in the database, such as an approval signed by someone who worked on the file. If the database accepts it, the test fails.
+**Cost:** these rules are written twice, once in the app and once in the database, so a change to one of them has to be made in both. Before each release, tests confirm that the database really refuses. They use a separate test database, skip the app and try to save something forbidden, such as an approval signed by someone who worked on the file.
 
 ### 7. Issues can only be resolved in ways the policy allows
 
