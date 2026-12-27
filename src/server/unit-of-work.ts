@@ -1,14 +1,13 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db, Row } from "@/db/client";
 import { loadFiles } from "@/db/load";
-import * as rows from "@/db/rows";
-import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
 import { NOT_THEIRS } from "@/domain/decide";
 import { evaluate, type Evaluation } from "@/domain/evaluate";
 import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Role } from "@/domain/types";
 import { noteLook } from "./access";
+import { writeLog } from "./activity-log";
 import type { Context, Result } from "./context";
 import { bringUpToDate } from "./feed";
 import { holdFiles, holdOwner } from "./locks";
@@ -84,7 +83,7 @@ export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change
           tx,
           log: async (action, summary, detail) => {
             logged += 1;
-            await insert(tx, "audit_event", [rows.auditRow(ctx.workspaceId, { at: ctx.now.toISOString(), actor: ctx.person.id, action, caseId: null, summary, detail })]);
+            await writeLog(tx, ctx.workspaceId, ctx.now, { actor: ctx.person.id, action, caseId: null, summary, detail });
           },
         });
         if (logged === 0) throw new Error("A change was made without a log line.");
@@ -118,7 +117,7 @@ export function onFile(ctx: Context, tried: string, caseId: string, roles: Role[
         state,
         log: async (action, summary, detail, actor) => {
           logged += 1;
-          await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: actor ?? ctx.person.id, action, caseId, summary, detail })]);
+          await writeLog(tx, ws, ctx.now, { actor: actor ?? ctx.person.id, action, caseId, summary, detail });
         },
       });
       if (logged === 0) throw new Error("A change was made without a log line.");

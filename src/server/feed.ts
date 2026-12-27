@@ -6,6 +6,7 @@ import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
 import { concernsClaims, concernsMembers, entriesOf, keyOf, momentOf, neverPaid, newsFor, type Entry } from "@/domain/feed";
 import { ClaimsDown, receive } from "@/payer/claims";
+import { writeLog } from "./activity-log";
 import { knownBy } from "./colleagues";
 import { endLapsed } from "./lapses";
 import { tell } from "./tell";
@@ -75,16 +76,14 @@ export async function writeChanges(tx: Db, ws: string, now: Date, news: { entry:
   const [{ at }] = await tx.query<{ at: string }>("select greatest(clock_timestamp(), max(told_at) + interval '1 second')::text as at from credentialing.network_change where workspace_id = $1", [ws]);
   await insert(tx, "network_change", news.map(({ entry, claims, members }) => ({ ...rows.changeRow(ws, { entry, claims: claims ? "waiting" : "not_needed", forMembers: members, caseId, madeOn: dayIn(now) }), told_at: at })));
   const names = [...new Set(news.map(({ entry }) => entry.name))];
-  await insert(tx, "audit_event", [
-    rows.auditRow(ws, {
-      at: now.toISOString(),
-      actor: "system",
-      action: "told",
-      caseId,
-      summary: `${news.length === 1 ? "One change" : `${news.length} changes`} for the directory${news.some((n) => n.claims) ? " and the claims system" : ""}: ${names.slice(0, 10).join(", ")}${names.length > 10 ? ` and ${names.length - 10} more` : ""}.`,
-      detail: { changes: news.map(({ entry: { npi, place, status, since, listed } }) => ({ npi, place: place.id, status, since, listed })) },
-    }),
-  ]);
+  const howMany = news.length === 1 ? "One change" : `${news.length} changes`;
+  await writeLog(tx, ws, now, {
+    actor: "system",
+    action: "told",
+    caseId,
+    summary: `${howMany} for the directory${news.some((n) => n.claims) ? " and the claims system" : ""}: ${names.slice(0, 10).join(", ")}${names.length > 10 ? ` and ${names.length - 10} more` : ""}.`,
+    detail: { changes: news.map(({ entry: { npi, place, status, since, listed } }) => ({ npi, place: place.id, status, since, listed })) },
+  });
 }
 
 /** Sends what is due on one desk. Safe to run at any time, and by several at once. Returns how many got a receipt. */

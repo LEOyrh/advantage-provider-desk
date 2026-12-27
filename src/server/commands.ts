@@ -19,6 +19,7 @@ import type { CaseFile, Escalation, Grounds, Organization, Outcome, Owner, Propo
 import { askSource, canAsk, canAskAgain, readPaper, toDocument } from "@/seed/build";
 import { CASES } from "@/seed/world";
 import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
+import { writeLog } from "./activity-log";
 import type { Context, Result } from "./context";
 import { bringUpToDate } from "./feed";
 import { noteDecision } from "./invitations";
@@ -467,7 +468,7 @@ export const runMonthly = (ctx: Context) =>
       const flagged = results.filter((r) => r.hits.length > 0).length;
       await insert(tx, "monitoring_run", [{ workspace_id: ws, id: randomUUID(), ran_on: today, ran_by: ctx.person.id, providers: results.length, questions, results }]);
       const summary = `Ran ${questions} checks on ${results.length} providers. ${flagged === 0 ? "No new findings." : `${flagged} ${flagged === 1 ? "needs" : "need"} review.`}${reviews.size === 0 ? "" : ` Opened recredentialing for ${reviews.size} ${reviews.size === 1 ? "provider" : "providers"}.`}`;
-      await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: ctx.person.id, action: "monitored", caseId: null, summary })]);
+      await writeLog(tx, ws, ctx.now, { actor: ctx.person.id, action: "monitored", caseId: null, summary });
       await bringUpToDate(tx, ws, ctx.now);
       return summary;
     });

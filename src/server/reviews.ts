@@ -11,6 +11,7 @@ import { isGroup } from "@/domain/policy";
 import { questionOn } from "@/domain/remedy";
 import { formLine, opensOn, signBy } from "@/domain/review";
 import type { CaseFile, CaseRecord } from "@/domain/types";
+import { writeLog } from "./activity-log";
 import { takeAlong } from "./carry";
 import type { Context } from "./context";
 import { tellNews } from "./notices";
@@ -58,9 +59,12 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
     const message = "Review your information, answer the questions and sign.";
     await insert(tx, "applicant_request", [rows.requestRow(ws, record.id, { id: randomUUID(), requirementId: form.requirement.id, target: null, message, sentBy: ctx.person.id, sentOn: today, dueOn, about: questionOn(file, form).map(problemOf) })]);
     const along = papers.documents.length > 0 ? ` ${papers.documents.length === 1 ? "One document was" : `${papers.documents.length} documents were`} carried over from the last file.` : "";
-    await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "review_opened", caseId: record.id, summary: `Opened recredentialing. The current approval ends on ${longDate(nextReviewOn)}. Requested a signature by ${longDate(dueOn)}.${along}` }),
-    ]);
+    await writeLog(tx, ws, ctx.now, {
+      actor: "system",
+      action: "review_opened",
+      caseId: record.id,
+      summary: `Opened recredentialing. The current approval ends on ${longDate(nextReviewOn)}. Requested a signature by ${longDate(dueOn)}.${along}`,
+    });
     await tellNews(tx, ws, record.id, null, ctx.now);
     opened.set(providerId, record.id);
   }

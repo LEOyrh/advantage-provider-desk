@@ -17,6 +17,7 @@ import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain
 import { newKey } from "@/seed/made-up";
 import { askRegistry, askRegistryForOrganization } from "@/sources/registry";
 import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk } from "./accounts";
+import { writeLog } from "./activity-log";
 import type { Result } from "./context";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
 import { tellNews } from "./notices";
@@ -319,18 +320,23 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   }));
   await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, key, reading)));
 
-  const at = now.toISOString();
   const statement = statementFor(answers);
-  const events: rows.AuditEntry[] = [{ at, actor: key, action: "received", caseId: key, summary: "Signed the application and sent it.", detail: { document: document.id, statement: statement.version } }];
+  const lines: Omit<rows.AuditEntry, "at">[] = [{ actor: key, action: "received", caseId: key, summary: "Signed the application and sent it.", detail: { document: document.id, statement: statement.version } }];
   if (registry?.npi === npi) {
     const check = { id: randomUUID(), requirementId: organization ? "facility_identity" : "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
     await insert(tx, "source_check", [rows.checkRow(ws, key, check)]);
-    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "It did not respond." : "It returned a result."}`, detail: { check: check.id } });
+    lines.push({
+      actor: "system",
+      action: "checked",
+      caseId: key,
+      summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "It did not respond." : "It returned a result."}`,
+      detail: { check: check.id },
+    });
   }
-  await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
+  await writeLog(tx, ws, now, ...lines);
   await tellNews(tx, ws, key, null, now);
 
-  await keepSignature(tx, ws, key, { accountId: account.id, typedName, statement, answers, document: document.body, signedAt: at, addressMark });
+  await keepSignature(tx, ws, key, { accountId: account.id, typedName, statement, answers, document: document.body, signedAt: now.toISOString(), addressMark });
   return key;
 }
 

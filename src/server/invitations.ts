@@ -1,8 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
-import * as rows from "@/db/rows";
-import { insert } from "@/db/rows";
 import { SAMPLE_DOCTORS, couldBeReal, problemsIn, sampleAnswers, tidy, EMPTY, type Answers } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
@@ -10,6 +8,7 @@ import { PARTS, QUIET_DAYS, partOf, type Invitation } from "@/domain/invitation"
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import { noteLook } from "./access";
+import { writeLog } from "./activity-log";
 import type { Context } from "./context";
 import { tellInviter } from "./notices";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
@@ -117,7 +116,7 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
 }
 
 const writeDown = (tx: Db, { workspaceId, person, now }: Context, summary: string) =>
-  insert(tx, "audit_event", [rows.auditRow(workspaceId, { at: now.toISOString(), actor: person.id, action: "invited", caseId: null, summary })]);
+  writeLog(tx, workspaceId, now, { actor: person.id, action: "invited", caseId: null, summary });
 
 async function madeUp({ db, workspaceId, now }: Context): Promise<No | { ok: true; facts: Facts; npi: string }> {
   const used = await db.query<{ npi: string }>("select npi from credentialing.invitation where workspace_id = $1", [workspaceId]);

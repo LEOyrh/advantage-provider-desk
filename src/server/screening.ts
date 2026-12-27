@@ -9,6 +9,7 @@ import { dayIn, longDate } from "@/domain/dates";
 import { isNews, lettersFor, sayHit, sortAnswers, staffQuestions, type MonthlyQuestion } from "@/domain/monitor";
 import type { CaseFile, Person, SourceCheck, Subject } from "@/domain/types";
 import { ask } from "@/sources";
+import { writeLog } from "./activity-log";
 import { takeAlong } from "./carry";
 import type { Context } from "./context";
 import { tell } from "./tell";
@@ -72,9 +73,8 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
   }
   if (news.length > 0) {
     const Because = because[0].toUpperCase() + because.slice(1);
-    await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? `${Because} added to this file` : `Opened a file because of ${because}`}: ${news.join(" ")}` }),
-    ]);
+    const what = open ? `${Because} added to this file` : `Opened a file because of ${because}`;
+    await writeLog(tx, ws, ctx.now, { actor: "system", action: "found", caseId, summary: `${what}: ${news.join(" ")}` });
     const told = new Set([open?.record.assignedTo ?? "nora", ...people.filter((p) => ["compliance", "medical_director"].includes(p.role)).map((p) => p.id)]);
     await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `There is a new finding about ${subject.name} from ${because}.` })), ctx.now);
   }
