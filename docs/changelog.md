@@ -16,7 +16,7 @@ December 27, 2026.
 **How it was checked**
 
 - We ran Tesseract on all seven pages on a PC and on the hosting service. Both times it found the same words in the same places as the saved ones, so the results on the page stay the same.
-- A new test reads the seven pages with Tesseract and compares the results. Other tests cover what happens when it fails, doesn't answer or reads something else.
+- A new test reads the seven pages with Tesseract and compares the results. Other tests cover what happens when Tesseract fails, doesn't answer or finds different words.
 
 ## 0.20.7
 

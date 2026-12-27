@@ -535,6 +535,15 @@ describe("the page itself", () => {
     await actions.readWithFirstModel("fax");
     expect(await show()).toContain("The AI model is not available right now, so this is a recorded result.");
   });
+  it("says whether text recognition ran live", async () => {
+    const line = async () => (await show()).split("<li").find((item) => item.includes("<strong>Tesseract</strong>"))!;
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: async () => pageText("fax") }));
+    expect(await line()).toContain("looked for those values next to their labels on the page. It found all of them.");
+    expect(await line()).toMatch(/Live\. It took \d+\.\d seconds\./);
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax") }));
+    expect(await line()).toContain("is not available right now. The app looked for those values in the words that Tesseract found on this page earlier. It found all of them.");
+    expect(await line()).not.toContain("Live.");
+  });
   it("shows everyone on the staff the pages, and only a coordinator the way to have one read", async () => {
     browser.cookies.set("desk_person", "ruth");
     const html = await show();

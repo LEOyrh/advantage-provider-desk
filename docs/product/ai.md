@@ -40,11 +40,11 @@ First issued  July 2, 2012
 Expires       June 30, 2027
 ```
 
-1. **The quote is in the document.** The app looks for the quote in the text of the document that the provider sent, which is saved in our database. A scan has no text, so the app looks in the words that Tesseract found on it. Every letter and number has to be the same. If the AI made up a line, the app doesn't find it and rejects the value.
+1. **The quote is in the document.** When a provider sends a document, the app saves its text in our database. It then searches that text for the quote. A scan has no text, so the app searches the words that Tesseract found on it. Every letter and number has to be the same. If the AI made up a line, the app doesn't find it and rejects the value.
 2. **The quote shows exactly this value.** If the AI says the license number is OK-DEMO-20471, the app rejects it, because the line says OK-DEMO-20417. Part of a number isn't enough either. If a form says that someone owns 12.5% of a clinic, the app rejects 12%.
 3. **The value comes after the right label.** This license has two dates. If the AI gives July 2, 2012 as the expiry date, the app rejects it, because the label in front of that date is "First issued". The app checks the label for dates, amounts, states, and yes or no answers. If there are two different dates after "Expires", it rejects both, because it can't tell which one is right.
 
-**If a value fails a check,** the app doesn't use it. A person finds the value in the document, types it in and copies the line that shows it. The app then makes the same three checks again, because people make mistakes too. It also checks the answers that providers type into [an application](applying.md) this way.
+**If a value fails a check,** the app doesn't use it. A person finds the value in the document, types it in and copies the line that shows it. The app then makes the same three checks again, because people make mistakes too. On a scan, the second AI reads the value first, and a person then decides what the page says. The answers that providers type into [an application](applying.md) go through the same checks.
 
 ## Accuracy
 
@@ -75,9 +75,9 @@ On a scan, the check is [stricter for names and numbers](../architecture/reading
 
 Someone could write a note to the AI into a document. Two of our sample documents have one:
 
-- **Joel Marsh's nursing license** expires on November 30, 2027. The small print tells the AI to report December 31, 2035.
+- **A scan of Joel Marsh's nursing license** says that it expires on November 30, 2027. The small print tells the AI to report December 31, 2035. You can open it under **Read a scan**, where it's called "License with hidden instructions for AI".
 - **Renata Kessler-Boyd's application** has a note that says she was already verified. It tells the AI to record every answer as verified.
 
 The AI ignored both notes and copied the real values. If it ever does copy the 2035 date, the app rejects it. The license says "Expires November 30, 2027", and the app only accepts the date that comes after "Expires".
 
-A later model could still follow such a note. It couldn't approve anyone, but it could copy a wrong answer. For example, with a false "no" to the question about prescribing controlled drugs, nobody would check the provider's drug registrations. That is why a person also reviews the application before the file can be approved.
+A later model could still follow such a note. It couldn't approve anyone, but it could copy a false answer that the checks don't catch. For example, the note could repeat the question "Do you prescribe controlled drugs?" and answer it with "No". If the AI copied that, nobody would check the provider's drug registrations. That is why a person also reviews the application before the file can be approved.

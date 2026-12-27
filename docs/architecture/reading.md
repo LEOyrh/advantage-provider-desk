@@ -150,7 +150,7 @@ Visitors cannot add their own pages, because the site is open to everyone and a 
 
 ### When an AI model or text recognition is unavailable
 
-The page shows what the same model answered earlier, and states this next to the answer and in the log. The same happens when the [usage limit](../version-2/costs.md#spending-limits-for-the-public-demo) is reached.
+The page shows what the same model answered earlier and says so next to the answer. The log says it too. The same happens when the [usage limit](../version-2/costs.md#spending-limits-for-the-public-demo) is reached.
 
 Text recognition works the same way. If Tesseract fails or takes more than 15 seconds to start or to read, the app uses the words that Tesseract found on the same page earlier. We save those with `npm run words`. The words that were used are saved with each reading, so a later version of Tesseract can't change an earlier result.
 
