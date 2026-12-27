@@ -13,9 +13,7 @@ import { ReaderSteps } from "./reader-steps";
 import type { Sample } from "./sample";
 import type { Say } from "./use-scan-reading";
 import { Decide, Value } from "./value";
-
-/** A person looks at this value first, because the state board finds a license by its number. */
-const REVIEW_FIRST = "license_number";
+import { valueToReview } from "./value-to-review";
 
 interface Props {
   sample: Sample;
@@ -46,7 +44,7 @@ export function Answers({ sample, page, open, busy, mayRead, point, lessons, lea
   }, [moved]);
   const values = page?.values ?? [];
   const asksPerson = Boolean(page?.second) && mayRead;
-  const current = asksPerson && !page!.filed ? (open.find((v) => v.field === field) ?? open.find((v) => v.field === REVIEW_FIRST) ?? open[0] ?? null) : null;
+  const current = asksPerson && !page!.filed ? valueToReview(values, field) : null;
 
   return (
     <>

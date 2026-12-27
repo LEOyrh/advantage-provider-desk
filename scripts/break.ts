@@ -163,7 +163,10 @@ const BREAKS: Break[] = [
     ["ask for a signature by the day of another question", "form?.state === \"with_applicant\" ? awaitedOn(file, form)!.dueOn : null", "open[0]?.dueOn ?? null"],
     ["ask for a signature by the day of an older question on the same form", "form?.state === \"with_applicant\" ? awaitedOn(file, form)!.dueOn : null", "form ? (awaitedOn(file, form)?.dueOn ?? null) : null"]]),
   ...inFile("src/components/scans/reader-steps.tsx", [["leave out on the page that an answer about a scan is an earlier one", '"The AI model is not available right now, so this is a recorded result."', '"Live."']]),
-  ...inFile("src/components/scans/answers.tsx", [["ask about the name on a scan before the license number", "open.find((v) => v.field === REVIEW_FIRST) ?? ", ""]]),
+  ...inFile("src/components/scans/value-to-review.ts", [
+    ["ask about the name on a scan before the license number", "open.find((v) => v.field === REVIEW_FIRST) ?? ", ""],
+    ["leave no way to correct an answer about a scan", "forPerson.find((v) => v.field === picked)", "open.find((v) => v.field === picked)"],
+  ]),
   ...inFile("db/migrations/010_scan.sql", [
     ["change what a reader said about a scan", "create trigger add_only before update or delete on page_answer for each row execute function add_only();\n", ""],
     ["empty the list of answers about scans", "create trigger keep_all before truncate on page_answer for each statement execute function keep_history();\n", ""],
