@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { beforeAll, expect, it } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
-import { loadFiles, loadSubjects } from "@/db/load";
+import { loadFileNames, loadFiles, loadSubjects } from "@/db/load";
 import { evaluate } from "@/domain/evaluate";
+import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import type { Outcome } from "@/domain/types";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
-import { runMonthly, settleFinding } from "@/server/commands";
+import { decide, runMonthly, settleFinding } from "@/server/commands";
+import { confirmDecline } from "@/server/declines";
 import { createWorkspace } from "@/server/workspace";
 
 /**
@@ -86,6 +88,29 @@ it("gives two owners with the same share the same order alone and among all", as
   for (const id of ["second", "third", "first"])
     await db.query("insert into credentialing.owner (workspace_id, provider_id, id, name, share) values ($1, 'cottonwood', $2, $2, 25)", [ws, id]);
   await everyFileIsTheSameAlone();
+});
+
+it("knows whom each file is about, under the name it was decided under", async () => {
+  ws = await createWorkspace(db, null);
+  const namesOf = async () => (await loadFiles(db, ws)).map(({ record }) => [record.id, record.subject.name]);
+  expect([...(await loadFileNames(db, ws))]).toEqual(await namesOf());
+
+  const [file] = await loadFiles(db, ws, "fenwick");
+  const state = evaluate(file, DEMO_DATE);
+  const signed = await decide(as("osei"), "fenwick", {
+    ...{ outcome: "declined", reason: "The committee does not accept the explanation.", grounds: "conduct", reviewInMonths: null },
+    ...{ votesFor: 1, votesAgainst: 4, noConflicts: true, fairnessReviewer: "lund" },
+    fingerprint: evidenceHash(evidenceRecord(file, state)),
+  });
+  expect(signed).toMatchObject({ ok: true });
+  const [{ proposedDeclines }] = await loadFiles(db, ws, "fenwick");
+  expect(await confirmDecline(as("lund"), "fenwick", proposedDeclines[0].id)).toMatchObject({ ok: true });
+  await db.query("update credentialing.provider set name = name || ' Jr.' where workspace_id = $1", [ws]);
+
+  const names = await loadFileNames(db, ws);
+  expect([...names]).toEqual(await namesOf());
+  expect(names.get("fenwick")).toBe(file.record.subject.name);
+  expect(names.get("kessler")).toMatch(/ Jr\.$/);
 });
 
 it("finds nothing for a file that is not there", async () => {

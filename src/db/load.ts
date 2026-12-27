@@ -230,6 +230,18 @@ export async function loadMemberships(db: Db, ws: string): Promise<Membership[]>
   );
 }
 
+/** Whom each file is about, by the id of the file and in the order of `loadFiles`. A decided file keeps the name it was decided under. */
+export async function loadFileNames(db: Db, ws: string): Promise<Map<string, string>> {
+  const files = await db.query<{ id: string; name: string }>(
+    `select c.id, coalesce(d.evidence -> 'record' -> 'subject' ->> 'name', p.name) as name
+     from ${S}.credential_case c join ${S}.provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id
+       left join ${S}.decision d on d.workspace_id = c.workspace_id and d.case_id = c.id
+     where c.workspace_id = $1 order by c.received_on, c.id`,
+    [ws],
+  );
+  return new Map(files.map(({ id, name }) => [id, name]));
+}
+
 /** Every place on this desk, with an empty street, ZIP code and phone number where nobody has written them down. */
 export async function loadPlaces(db: Db, ws: string): Promise<Map<string, Place>> {
   const places = await db.query<Place>(
