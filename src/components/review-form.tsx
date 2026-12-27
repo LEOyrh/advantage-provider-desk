@@ -12,7 +12,6 @@ export interface ReviewFormProps {
   caseId: string;
   /** The plan's current data about the provider. The page shows the same rows that the signed form will contain. */
   known: Known;
-  /** The forms the provider signed earlier, if there are any. */
   before: ReactNode;
   /**
    * True for a new application after a decline or after leaving the network. False for the full review of a network

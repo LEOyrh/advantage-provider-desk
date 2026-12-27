@@ -19,7 +19,6 @@ interface Item {
   line: Line;
 }
 
-/** Every item with an issue across all files, with the next step, followed by the issues that were resolved and how. */
 export default async function ProblemsPage() {
   const { db, workspaceId, person, people, now } = await getStaffSession("open the issues");
   const name = nameIn(people);

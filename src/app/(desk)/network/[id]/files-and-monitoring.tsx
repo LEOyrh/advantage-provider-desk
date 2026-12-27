@@ -7,8 +7,6 @@ import { evaluate } from "@/domain/evaluate";
 import { waitingDecline } from "@/domain/second-review";
 import type { CaseFile } from "@/domain/types";
 
-/** A provider's files and monthly monitoring results. */
-
 export function Files({ files, group, today }: { files: CaseFile[]; group: boolean; today: string }) {
   return (
     <section>

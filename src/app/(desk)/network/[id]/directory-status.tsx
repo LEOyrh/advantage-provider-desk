@@ -15,7 +15,6 @@ interface Props {
   mayEdit: boolean;
 }
 
-/** A provider's status in the directory and the claims system at each location, with the forms to change it. */
 export function DirectoryStatus({ subject, told, listing, places, mayEdit }: Props) {
   return (
     <section className="mt-10 max-w-5xl">

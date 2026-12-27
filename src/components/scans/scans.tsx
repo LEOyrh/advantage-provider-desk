@@ -26,7 +26,6 @@ interface Props {
   others: string[];
 }
 
-/** The "Read a scan" page: select a sample page, have it read, and settle the values that couldn't be confirmed. */
 export function Scans({ samples, pages, lessons, mayRead, coordinator, me, others }: Props) {
   const viewer = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);

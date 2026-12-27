@@ -163,7 +163,6 @@ const legs = (points: Point[]): Box[] => points.slice(1).map((point, i) => ({
 /** True if two boxes are closer than `distance`. With -1, they have to overlap by more than an edge. */
 const meet = (a: Box, b: Box, distance: number) => [0, 1].every((axis) => a.from[axis] < b.to[axis] + distance && b.from[axis] < a.to[axis] + distance);
 
-/** The number of collisions in a drawing, as counted by `inTheWay`. */
 export const trouble = (drawing: Drawing) =>
   drawing.lines.reduce((sum, line) => sum + inTheWay(line, drawing.labels.find((one) => one.of === line.of), drawing), 0);
 

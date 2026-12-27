@@ -3,7 +3,6 @@ import Link from "@/components/link";
 import { dayIn, longDate } from "@/domain/dates";
 import type { loadSigned } from "@/server/applications";
 
-/** The applications signed with this account, each with a link to its status. */
 export function SubmittedApplications({ sent }: { sent: Awaited<ReturnType<typeof loadSigned>> }) {
   return (
     <section className="sheet p-6 sm:p-8">

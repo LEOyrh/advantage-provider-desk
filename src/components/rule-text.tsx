@@ -2,7 +2,6 @@
 import type { Requirement } from "@/domain/policy";
 import { STRENGTH_HELP } from "@/guide/texts";
 
-/** A rule with its citation and how binding it is. */
 export const RuleText = ({ rule }: { rule: Requirement["rules"][number] }) => (
   <>
     {rule.text}{" "}

@@ -152,7 +152,6 @@ export async function actAs(form: FormData): Promise<void> {
   redirect(/^\/(overview|cases|problems|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
-/** Opens the page a notice is about and marks the notice as read. */
 export async function openNotice(form: FormData): Promise<void> {
   const session = await getSession();
   const input = read(form, { notice: id });
@@ -309,7 +308,6 @@ export async function sendPaper(_: FormState, form: FormData): Promise<FormState
   return finish(Promise.resolve(sent));
 }
 
-/** Sends every document that is still missing. */
 export async function sendAllPapers(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id });
   if (!input) return UNREADABLE;
@@ -345,7 +343,6 @@ export async function applyAgain(_: FormState, form: FormData): Promise<FormStat
   redirect(`/cases/${result.caseId}`);
 }
 
-/** Signs the full review of a provider who is in the network. */
 export async function signReview(_: FormState, form: FormData): Promise<FormState> {
   const input = readSigned(form);
   if (!input) return UNREADABLE;
@@ -438,7 +435,6 @@ export async function withdrawDecline(_: FormState, form: FormData): Promise<For
   );
 }
 
-/** The search results, or the reason the search was refused. */
 export type FindState = Awaited<ReturnType<typeof invitations.find>> | null;
 
 export async function findProvider(_: FindState, form: FormData): Promise<FindState> {

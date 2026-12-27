@@ -21,7 +21,6 @@ interface Props {
   name: (id: string) => string;
 }
 
-/** The source's result for this item, with the buttons to check the source. */
 export function FromSource({ caseId, line, source, person, mayCheck, name }: Props) {
   const { requirement } = line;
   return (

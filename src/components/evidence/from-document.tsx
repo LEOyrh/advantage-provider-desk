@@ -18,7 +18,6 @@ interface Props {
   name: (id: string) => string;
 }
 
-/** The values read from one document, each with its quote, followed by the document itself. */
 export function FromDocument({ file, line, document, works, name }: Props) {
   const caseId = file.record.id;
   const readings = line.readings.filter((r) => r.documentId === document.id);
@@ -70,7 +69,6 @@ export function FromDocument({ file, line, document, works, name }: Props) {
   );
 }
 
-/** Writes out dates and months, and capitalizes "yes". */
 const pretty = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? longDate(value)

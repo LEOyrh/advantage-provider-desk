@@ -13,7 +13,6 @@ interface Props {
   may: boolean;
 }
 
-/** The state of the claims system and the changes it hasn't received. */
 export function ClaimsCard({ answers, waiting, refused, forAddress, may }: Props) {
   return (
     <section className="sheet p-5">

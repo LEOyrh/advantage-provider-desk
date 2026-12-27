@@ -14,7 +14,6 @@ interface Props {
   choose: (id: string) => void;
 }
 
-/** The row of sample pages. Each one can be selected or dragged to the reading area. */
 export function PagePicker({ samples, pages, chosen, working, mayRead, choose }: Props) {
   return (
     <fieldset disabled={working} className="mt-6 min-w-0">

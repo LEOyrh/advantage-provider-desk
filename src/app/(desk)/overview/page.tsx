@@ -20,7 +20,6 @@ import { PeopleList } from "./people-list";
 
 export const metadata: Metadata = { title: "Overview" };
 
-/** The first page of the demo: every provider by stage, the open work and who does it. */
 export default async function OverviewPage() {
   const { db, workspaceId, person, people, now, owned } = await getStaffSession();
   const today = dayIn(now);

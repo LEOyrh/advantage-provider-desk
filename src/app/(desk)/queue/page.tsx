@@ -53,7 +53,6 @@ export default async function QueuePage() {
 
 type Section = [title: string, items: Moment[], empty: string];
 
-/** Groups the files by what this person can do about them. */
 function queueFor(person: Person, items: Moment[]): [string, Section[]] {
   const at = (...stages: Evaluation["stage"][]) => items.filter((i) => stages.includes(i.state.stage));
   if (isDecider(person)) {

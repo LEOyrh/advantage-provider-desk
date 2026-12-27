@@ -12,10 +12,6 @@ import { currentAccount, getDesk } from "@/server/desk";
 import type { Session } from "@/server/session";
 import { againMark, reviewMark } from "@/server/sign-review";
 
-/**
- * Loads the data for the applicant's page: their file, what happened after the decision, and the forms they can sign
- * now.
- */
 export async function loadApplicantView(
   { db, workspaceId, person, now, owned }: Session,
   file: CaseFile,

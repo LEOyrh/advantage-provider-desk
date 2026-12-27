@@ -22,7 +22,6 @@ interface Props {
   file: CaseFile;
   state: Evaluation;
   owned: boolean;
-  /** What happened after the decision on this file. */
   since?: { endedOn: string | null; appliedAgainOn: string | null };
   /** The data for applying again, if the applicant can do that now. */
   again?: Omit<AgainProps, "caseId"> | null;

@@ -24,7 +24,6 @@ interface Props {
   told: Change[];
 }
 
-/** A signed decision, the written notice that follows it, and the updates it caused. */
 export function SignedDecision({ decision, confirmed, people, record, intact, told }: Props) {
   const name = nameIn(people);
   const approved = decision.outcome === "approved";

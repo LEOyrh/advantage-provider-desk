@@ -36,7 +36,6 @@ interface Props {
   today: string;
   owned: boolean;
   latest: Told[];
-  /** The number of unread notices for each person. */
   unread: Record<string, number>;
 }
 

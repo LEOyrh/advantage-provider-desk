@@ -48,7 +48,6 @@ export function SidebarFold() {
   );
 }
 
-/** The sections of this page, with the current one highlighted. */
 export function OnThisPage({ headings }: { headings: { id: string; text: string; level: number }[] }) {
   const [current, setCurrent] = useState<string | null>(null);
   useEffect(() => {

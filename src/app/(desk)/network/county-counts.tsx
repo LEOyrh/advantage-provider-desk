@@ -10,7 +10,6 @@ interface Props {
   /** The selected county and specialty. Null means all of them. */
   county: string | null;
   kind: string | null;
-  /** The number of approved providers in the selection. */
   counted: number;
   perCounty: [string, number][];
   perKind: [string, number][];
@@ -23,7 +22,6 @@ const linkTo = (to: { county: string | null; kind: string | null }) => {
   return query ? `/network?${query}` : "/network";
 };
 
-/** The county map with the number of approved providers in each county, and the number in each specialty. */
 export function CountyCounts({ county, kind, counted, perCounty, perKind, notPlaced }: Props) {
   return (
     <section aria-labelledby="counties" data-guide="counties" className="sheet mt-6 p-5 sm:p-6">

@@ -265,7 +265,6 @@ export function AskColleague({ file, line, people, person }: { file: CaseFile; l
   );
 }
 
-/** The questions asked about this item and their answers. The colleague who was asked can answer here. */
 export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Pick<Line, "id" | "requirement">; person: Person; open: boolean; name: (id: string) => string }) {
   const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
   if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>A question was asked about this result. It is visible only to people who review the file.</p>;
@@ -324,7 +323,6 @@ export function LeftoverQuestions({ file, leftover, person, name }: { file: Case
   );
 }
 
-/** Everything that was done about an item that had an issue, in order. */
 export function Story({ line, events, name }: { line: Line; events: AuditEvent[]; name: (id: string) => string }) {
   const beats = lineHistory(line, events);
   const over = line.state === "done";

@@ -136,7 +136,6 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
   );
 }
 
-/** Every question with its answer and a link to change it, for the final check before signing. */
 export function AllAnswers({ answers, today }: { answers: Answers; today: string }) {
   return (
     <ol className="divide-y divide-line">

@@ -24,7 +24,6 @@ interface Start {
   onStart: () => void;
 }
 
-/** Holds the selected page, the state of every page, and the actions that read a page or settle a value. */
 export function useScanReading({ firstPage, pages: before, lessons: known, mayRead, onStart }: Start) {
   const [chosen, setChosen] = useState(firstPage);
   const [pages, setPages] = useState(before);
@@ -77,7 +76,6 @@ export function useScanReading({ firstPage, pages: before, lessons: known, mayRe
     }
   }
 
-  /** Runs any other action on the selected page, and shows an error if the connection is lost. */
   async function step(work: () => Promise<unknown>) {
     setError(null);
     try {

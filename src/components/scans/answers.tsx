@@ -32,7 +32,6 @@ interface Props {
   onFile: () => Promise<void>;
 }
 
-/** What each reader did, in order, followed by every value and its status. */
 export function Answers({ sample, page, open, busy, mayRead, point, lessons, learn, onRead, onSecond, onSay, onFile }: Props) {
   const [field, setField] = useState<string | null>(null);
   const [filing, setFiling] = useState(false);
@@ -142,5 +141,4 @@ export function Answers({ sample, page, open, busy, mayRead, point, lessons, lea
   );
 }
 
-/** True if a person entered a value and the first AI had a different one or none. */
 const wrongFirst = ({ first, person }: ValueState) => Boolean(person?.value && !(first && sameValue(first.value, person.value)));

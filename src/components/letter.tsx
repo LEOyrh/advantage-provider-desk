@@ -10,7 +10,7 @@ import { ActionForm } from "./action-form";
 import { useCodeInLink } from "./code-in-link";
 
 /**
- * The page for an invitation link. The server never receives the code in the address, so the browser requests the
+ * The page for an invitation link. Only the browser can read the code after the # in the address, so it requests the
  * invitation.
  */
 export function OpenLetter() {

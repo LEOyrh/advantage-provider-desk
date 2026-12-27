@@ -3,7 +3,6 @@ import Link from "@/components/link";
 import { OWNER_FROM } from "@/domain/application";
 import { PLAN } from "@/domain/policy";
 
-/** Shown beside the form: what to have ready, what every applicant is asked, and who doesn't need to apply. */
 export function BeforeYouApply() {
   return (
     <aside className="space-y-6 lg:pt-2">

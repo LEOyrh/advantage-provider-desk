@@ -11,7 +11,6 @@ interface Words {
   /** "Yes" sends the file to the committee, and the applicant is told this before answering. */
   held?: true;
   help?: string;
-  /** The follow-up question after "Yes". */
   after?: { label: string; hint: string };
 }
 

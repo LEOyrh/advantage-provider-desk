@@ -6,12 +6,9 @@ import { STATUS_NAMES, type Entry, type Listing, type Place, type Status } from 
 import type { Subject } from "@/domain/types";
 import { ActionForm } from "./action-form";
 
-/** A provider's status in the directory and the claims system, and the forms to correct it. */
-
 const TONE: Record<Status, string> = { in_network: "text-ink", on_hold: "text-wait", do_not_pay: "text-flag", out: "text-soft" };
 export const StatusName = ({ status }: { status: Status }) => <span className={`font-semibold ${TONE[status]}`}>{STATUS_NAMES[status]}</span>;
 
-/** Whether the claims system has received a change. */
 export function ClaimsState({ change: { claims, receipt, answer, tries } }: { change: Change }) {
   if (claims === "taken") return <>Received by the claims system. Receipt {receipt}.</>;
   if (claims === "refused") return <span className="font-semibold text-flag">Rejected by the claims system. {answer}</span>;

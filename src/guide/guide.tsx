@@ -97,7 +97,7 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
       leaving = true;
       tour.destroy();
     };
-    // `go`, `end`, `place` and `people` are made again on each render and mean the same.
+    // `go`, `end`, `place` and `people` are recreated on each render but stay equivalent, so they are left out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, at]);
 
@@ -125,13 +125,11 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
  */
 const whoBefore = (place: Place | null, person: Person) => (place?.before && (STOPS[place.stop]?.as ?? person.id) === person.id ? place.before : person.id);
 
-/** The line above the text that says whose page this is. */
 function who(people: Person[], id: string | null): string {
   const person = people.find((p) => p.id === id);
   return person ? `<p class="guide-who">You are viewing this page as <strong>${person.name}</strong>, ${ROLE_NAMES[person.role].toLowerCase()}</p>` : "";
 }
 
-/** Starts the tour from the beginning, on any page. */
 export function StartGuide({ person, className }: { person: Person; className: string }) {
   const path = usePathname();
   const place = usePlace();

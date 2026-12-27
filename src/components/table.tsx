@@ -5,7 +5,6 @@ export interface Head {
   name: string;
   /** A Tailwind width class. Columns without one share the remaining width. */
   width?: string;
-  /** Help text for the column heading. */
   help?: string;
 }
 

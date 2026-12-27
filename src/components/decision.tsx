@@ -12,7 +12,6 @@ interface Props {
   fingerprint: string;
   /** Number of earlier declines shown on this page. The server refuses the signature if another one was added since. */
   declines: number;
-  /** This file needs a committee vote, whatever the outcome. */
   committee: boolean;
   /** The signer is the committee chair, who is the only person who can record a decline. */
   chair: boolean;

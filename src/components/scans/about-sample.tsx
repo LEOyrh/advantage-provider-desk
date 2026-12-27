@@ -4,8 +4,6 @@ import { sameValue } from "@/domain/page";
 import type { ValueState } from "@/server/scans";
 import type { Sample } from "./sample";
 
-/** The origin of a sample page, and its correct values. */
-
 export const Source = ({ of: { source } }: { of: Sample }) => (
   <p className="mt-3 text-sm text-soft">
     {source ? (

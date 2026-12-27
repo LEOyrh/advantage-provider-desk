@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
 /**
- * The stops of the guided tour, which goes through the whole app as each kind of user. The tour changes no data, so it
- * can be taken at any time.
+ * The stops of the guided tour, which shows the whole app through the people who use it. The tour changes no data, so
+ * it can be taken at any time.
  */
 export interface Stop {
   /** The person who views this page. Null keeps the current person. */

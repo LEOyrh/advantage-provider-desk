@@ -77,7 +77,6 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
   );
 }
 
-/** The title and help text of each list step. */
 const LIST: Record<ListStep, { title: string; help: string }> = {
   work: { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: "Add one job at a time in any order. You only need the month and year." },
   sites: { title: "Where do you see members?", help: "Add each building where you see members. Each one needs its own license, unless the plan accepts a letter instead." },
@@ -225,7 +224,6 @@ function lookedUp({ answers, registry }: Draft, invited: boolean): { title: stri
   return { title: organization ? "Is this the right organization?" : "Is this you?", help: <p>We filled this in from the national registry. Correct anything that is out of date. {change}</p> };
 }
 
-/** The entries of a list so far, each with a button to remove it, and the form to add another. */
 function OnTheList({ step, answers, today }: { step: ListStep; answers: Answers; today: string }) {
   const items: Item[] = answers[LISTS[step].field];
   const gaps = step === "work" ? gapsIn(answers.jobs, today) : [];

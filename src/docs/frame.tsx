@@ -5,7 +5,6 @@ import { OnThisPage } from "./contents";
 import { DOC_PAGES, REPOSITORY, docHref, type DocPage } from "./nav";
 import type { Heading } from "./read";
 
-/** A docs page: the text, its sections, and links to the pages before and after it. */
 export function DocFrame({ page, headings, children }: { page: DocPage; headings: Heading[]; children: ReactNode }) {
   const at = DOC_PAGES.indexOf(page);
   const steps = [

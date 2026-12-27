@@ -44,7 +44,7 @@ export async function saveAnswers(_: StepState, form: FormData): Promise<StepSta
   const leaving = to === "" ? null : isStep(to) ? `/apply/${to}` : to === "check" ? "/apply/check" : "/apply";
   const typed = readStep(step.id, form);
   // A filled-in entry is added even if the applicant pressed the other button. The gap note is saved first, because
-  // adding a job deletes the note if the job closes the gap.
+  // adding a job deletes the note if the gap changes.
   const item = isListStep(step.id) ? readItem(step.id, form) : null;
   if (item && isListStep(step.id)) {
     if (typed.gapNote) await applications.saveStep(db, id, "work", typed);
@@ -135,7 +135,6 @@ export async function signApplication(_: FormState, form: FormData): Promise<For
   return go(`/apply/sent/${result.caseId}`);
 }
 
-/** Opens the file a notice is about, as the applicant. */
 export async function openNews(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const news = (await loadNews(db, id)).find((n) => n.id === form.get("notice"));

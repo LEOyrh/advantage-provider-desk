@@ -13,7 +13,6 @@ interface Props {
   children?: ReactNode;
 }
 
-/** A form that runs one server action and shows the result in place. */
 export function ActionForm({ action, fields, submit, busy = "Working", quiet, children }: Props) {
   const [state, run, pending] = useActionState(action, null);
   return (

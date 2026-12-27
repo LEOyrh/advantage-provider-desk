@@ -13,7 +13,6 @@ interface Props {
   state: Evaluation;
   people: Person[];
   person: Person;
-  /** A decline that the second reviewer hasn't confirmed yet. */
   proposed: ProposedDecline | null;
   /** The reason this person can't decide the file, or null if they can. */
   refusal: string | null;

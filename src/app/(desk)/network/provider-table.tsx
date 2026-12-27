@@ -32,9 +32,7 @@ export function Providers({ title, middle, children }: { title: string; middle: 
 interface RowProps {
   subject: Subject;
   membership: Membership | undefined;
-  /** The files of all providers. */
   files: CaseFile[];
-  /** The content of the second column. */
   children: ReactNode;
 }
 

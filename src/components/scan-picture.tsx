@@ -10,7 +10,6 @@ export interface Spot {
   strong?: boolean;
 }
 
-/** A scanned page with the location of each value marked. The moving light appears only while an AI is reading. */
 export function ScanPicture({ scan, spots, reading = false }: { scan: { id: string; title: string; width: number; height: number }; spots: Spot[]; reading?: boolean }) {
   return (
     <div className="relative overflow-hidden border border-line bg-paper">

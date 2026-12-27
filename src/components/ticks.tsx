@@ -6,7 +6,6 @@ import { LINE_STATE_HELP } from "@/guide/texts";
 /** Completed items are filled, items with an issue are red, and all others are empty boxes. */
 const LOOK: Partial<Record<LineState, string>> = { done: "border-stamp bg-stamp", settle: "border-flag bg-flag", barred: "border-flag bg-flag" };
 
-/** One small box for each item of a file, which shows the progress at a glance. */
 export function Ticks({ state }: { state: Pick<Evaluation, "lines"> }) {
   return (
     <span aria-hidden className="flex flex-wrap gap-[3px]">

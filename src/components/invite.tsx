@@ -6,10 +6,6 @@ import { findProvider, inviteProvider, newLink, type LinkState } from "@/app/act
 import { messageFor, withLetters } from "@/domain/invitation";
 import type { Uninvited } from "@/server/rosters";
 
-/**
- * Searching for a provider, inviting them, and the message to send. Results appear in place, so the list doesn't move.
- */
-
 const HERE = { invited: "Already invited", file: "Already has a file" } as const;
 
 export function FindForm() {

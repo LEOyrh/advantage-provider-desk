@@ -5,7 +5,6 @@
  * docs/reference/glossary.md has the same list, and a test keeps the two equal.
  */
 export interface Term {
-  /** The name of the term in the glossary. */
   name: string;
   /** The forms to find on a page. A lowercase word also matches with a capital first letter and as a plural. */
   words: string[];
@@ -74,5 +73,4 @@ export function termsIn(text: string): Spot[] {
   });
 }
 
-/** The term at one position in the text, or null. */
 export const termAt = (text: string, offset: number): Spot | null => termsIn(text).find((spot) => spot.start <= offset && offset <= spot.end) ?? null;

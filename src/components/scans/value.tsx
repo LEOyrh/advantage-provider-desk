@@ -86,7 +86,6 @@ interface DecideProps {
   save: (form: Say) => Promise<void>;
 }
 
-/** The question for a person about one value: an enlarged part of the page and the possible answers. */
 export function Decide({ ref, sample, value: v, save }: DecideProps) {
   const [pending, setPending] = useState(false);
   const say = async (answer: Omit<Say, "field">) => {
@@ -139,7 +138,6 @@ export function Decide({ ref, sample, value: v, save }: DecideProps) {
   );
 }
 
-/** The part of the page around a value, with a margin so the surrounding text is visible. */
 function CloseUp({ sample: { id, title, width, height }, box: [left, top, right, bottom] }: { sample: Sample; box: Box }) {
   const room = Math.max(60, bottom - top);
   const [x, w] = [Math.max(0, left - 2 * room), Math.min(width, right + 2 * room)];

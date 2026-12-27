@@ -13,7 +13,6 @@ export interface Spot {
   county: string;
 }
 
-/** The specialty of a person or the type of a facility. */
 export const kindOf = (subject: Subject) => (subject.kind === "practitioner" ? subject.specialty : subject.facilityType);
 export const countiesOf = (subject: Subject) => [...new Set(subject.locations.map(countyOf).filter((county) => county !== null))];
 
