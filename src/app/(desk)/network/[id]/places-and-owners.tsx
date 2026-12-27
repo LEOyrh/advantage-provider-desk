@@ -4,7 +4,7 @@ import { longDate } from "@/domain/dates";
 import type { RosterLine } from "@/domain/roster";
 import type { Organization, Subject } from "@/domain/types";
 
-/** Where a provider works, which organizations list them as staff, and who owns an organization. */
+/** A provider's locations, the organizations that list them as staff, and an organization's owners. */
 
 export function Locations({ subject }: { subject: Subject }) {
   return (

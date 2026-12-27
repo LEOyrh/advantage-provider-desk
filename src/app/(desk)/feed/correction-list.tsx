@@ -15,11 +15,11 @@ interface Props {
   corrections: Corrections;
   subjects: Map<string, Subject>;
   listings: Map<string, Listing>;
-  /** May this person correct it here? */
+  /** Whether this person may make corrections. */
   may: boolean;
 }
 
-/** One card for each thing to correct, with the form for it: addresses first, then providers, then the claims system. */
+/** One card for each correction, with its form. Addresses come first, then provider records, then the claims system. */
 export function CorrectionList({ corrections: { addresses, records, claims }, subjects, listings, may }: Props) {
   return (
     <ul className="mt-3 space-y-5">

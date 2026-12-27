@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Directory and claims" };
 
 const SHOWN = 50;
 
-/** What members can find and what claims pays by, with everything that does not fit yet on top. */
+/** The directory and claims page. Anything that needs correction is at the top. */
 export default async function FeedPage() {
   const { db, workspaceId, person, now, owned } = await getStaffSession("open the directory and claims");
   const [last, history, places, listings, subjects, wrong, answers, fileId] = await Promise.all([

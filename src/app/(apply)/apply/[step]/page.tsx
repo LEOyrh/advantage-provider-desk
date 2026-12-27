@@ -35,7 +35,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
   const today = dayIn(new Date());
   const steps: readonly { id: StepId }[] = stepsFor(draft.answers);
   const at = steps.findIndex((s) => s.id === step.id);
-  // A part of the other form, for example from an old bookmark.
+  // This step belongs to the form for the other kind of applicant, for example from an old bookmark.
   if (at === -1) redirect("/apply");
   const invited = draft.answers.npi !== "" && (await findTakenUp(await getDb(), account.id, draft.answers.npi)) !== null;
   const { title, help, body } = ask(step.id, draft, today, invited);
@@ -77,7 +77,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
   );
 }
 
-/** What a list asks for. */
+/** The title and help text of each list step. */
 const LIST: Record<ListStep, { title: string; help: string }> = {
   work: { title: `Where have you worked in the last ${PLAN.workHistoryYears} years?`, help: "Add one job at a time in any order. You only need the month and year." },
   sites: { title: "Where do you see members?", help: "Add each building where you see members. Each one needs its own license, unless the plan accepts a letter instead." },
@@ -208,7 +208,7 @@ function ask(step: StepId, draft: Draft, today: string, invited: boolean): { tit
   }
 }
 
-/** What the registry said, before asking someone to type what it did not. */
+/** Tells the applicant what the NPI registry returned, before they fill in the rest. */
 function lookedUp({ answers, registry }: Draft, invited: boolean): { title: string; help: ReactNode } {
   const organization = answers.applicant === "organization";
   const { npi } = aboutWhom(answers);
@@ -225,7 +225,7 @@ function lookedUp({ answers, registry }: Draft, invited: boolean): { title: stri
   return { title: organization ? "Is this the right organization?" : "Is this you?", help: <p>We filled this in from the national registry. Correct anything that is out of date. {change}</p> };
 }
 
-/** What is on a list so far, each with a way to take it off, and the boxes for the next one. */
+/** The entries of a list so far, each with a button to remove it, and the form to add another. */
 function OnTheList({ step, answers, today }: { step: ListStep; answers: Answers; today: string }) {
   const items: Item[] = answers[LISTS[step].field];
   const gaps = step === "work" ? gapsIn(answers.jobs, today) : [];

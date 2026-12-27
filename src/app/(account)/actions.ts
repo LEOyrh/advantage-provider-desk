@@ -8,12 +8,12 @@ import type { Refusal, Result } from "@/server/context";
 import { accountsOpen, currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import type { FormState } from "../actions";
 
-/** The forms for accounts. Each one checks the shape of what arrived and hands over. The rules are in accounts.ts. */
+/** The server actions for accounts. Each one checks the form's shape and calls accounts.ts, which has the rules. */
 
 const CLOSED: Refusal = { ok: false, error: "Accounts are not open yet. You can still try the demo." };
 const UNREADABLE: Refusal = { ok: false, error: "That form was not complete. Reload the page and try again." };
 
-/** Far more than any rule allows, so that a long name or password gets its own answer. */
+/** Allows more than any rule does, so a name or password that is too long gets a specific error from accounts.ts. */
 const text = z.string().max(5000).refine((value) => !value.includes("\0"));
 
 async function submit<T extends z.ZodRawShape>(form: FormData, shape: T, work: (desk: accounts.Desk, input: z.infer<z.ZodObject<T>>) => Promise<Result>): Promise<Result> {
@@ -46,7 +46,7 @@ export async function reset(_: FormState, form: FormData): Promise<FormState> {
   return result;
 }
 
-/** Without an email, to look around. */
+/** Creates a guest account, which needs no email address. */
 export async function tryOut(): Promise<FormState> {
   if (!accountsOpen()) return CLOSED;
   if (await currentAccount()) redirect("/apply");

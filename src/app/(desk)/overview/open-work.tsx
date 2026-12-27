@@ -6,7 +6,10 @@ import type { workLeft } from "@/domain/overview";
 import type { Moment } from "@/domain/evaluate/line";
 import { LINE_STATE_HELP } from "@/guide/texts";
 
-/** What is left to do in the open files, with one box for each item. `ready` are the files that wait for a decision. */
+/**
+ * The remaining work in the open files, with one box for each item. `ready` lists the files that are waiting for a
+ * decision.
+ */
 export function OpenWork({ work, ready }: { work: ReturnType<typeof workLeft>; ready: Moment[] }) {
   return (
     <section data-guide="work">

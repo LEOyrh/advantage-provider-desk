@@ -24,7 +24,7 @@ export default async function NetworkPage({ searchParams }: { searchParams?: Pro
   const member = new Map(memberships.map((m) => [m.providerId, m]));
   const everyone = [...subjects.values()].sort((a, b) => a.name.localeCompare(b.name));
 
-  // One county, one specialty, both or neither. Anything else in the address is left alone.
+  // The address can select a county, a specialty, both or neither. Unknown values are ignored.
   const { county: askedCounty, specialty: askedKind } = (await searchParams) ?? {};
   const { spots, notPlaced } = spotsOf(everyone, new Set(memberships.filter((m) => m.status === "active").map((m) => m.providerId)));
   const county = COUNTIES.find(({ name }) => name === askedCounty)?.name ?? null;

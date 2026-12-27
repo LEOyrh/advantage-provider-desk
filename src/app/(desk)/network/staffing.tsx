@@ -1,7 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Colleague } from "@/domain/roster";
 
-/** How many people on a roster can see members, and why the others cannot. `open` says that the organization itself is in the network. */
+/**
+ * How many people on a roster can see members, and why the others can't. `open` means the organization itself is in the
+ * network.
+ */
 export function Staffing({ people, open }: { people: Colleague[]; open: boolean }) {
   if (people.length === 0) return <span className="text-soft">No roster yet</span>;
   const count = (standing: Colleague["standing"]) => people.filter((p) => p.standing === standing).length;

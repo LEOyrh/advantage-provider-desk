@@ -41,7 +41,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
 
   const [file] = await loadFiles(db, workspaceId, id);
   if (!file) notFound();
-  // Before the page is made. If this cannot be written down, nobody gets to see the file.
+  // Log the access before showing anything. If the log entry can't be saved, the page fails and the file isn't shown.
   await logAccess(session, "opened", id, "Opened the file.");
   const state = evaluate(file, dayIn(now));
   const others = await otherFiles(db, workspaceId, file.record);

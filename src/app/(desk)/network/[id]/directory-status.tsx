@@ -8,14 +8,14 @@ import type { Subject } from "@/domain/types";
 
 interface Props {
   subject: Subject;
-  /** The last change at each location. */
+  /** The latest update for each location. */
   told: Change[];
   listing: Listing | undefined;
   places: Map<string, Place>;
   mayEdit: boolean;
 }
 
-/** What members and the claims system see about one provider at each location, and the forms to change it. */
+/** A provider's status in the directory and the claims system at each location, with the forms to change it. */
 export function DirectoryStatus({ subject, told, listing, places, mayEdit }: Props) {
   return (
     <section className="mt-10 max-w-5xl">

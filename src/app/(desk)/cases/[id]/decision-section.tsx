@@ -13,13 +13,16 @@ interface Props {
   state: Evaluation;
   people: Person[];
   person: Person;
-  /** A decline that waits for its second reviewer. */
+  /** A decline that the second reviewer hasn't confirmed yet. */
   proposed: ProposedDecline | null;
-  /** Why this person cannot decide the file, or null if they can. */
+  /** The reason this person can't decide the file, or null if they can. */
   refusal: string | null;
 }
 
-/** The end of an open file: the form to decide it, a decline that waits for its second signature, or what has to happen first. */
+/**
+ * The last section of an open file: the decision form, a decline waiting for its second signature, or what has to be
+ * done first.
+ */
 export function DecisionSection({ file, state, people, person, proposed, refusal }: Props) {
   const { id, reason, dueOn } = file.record;
   const worked = peopleWhoWorkedOn(file);

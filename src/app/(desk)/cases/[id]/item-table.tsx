@@ -13,13 +13,13 @@ interface Props {
   caseId: string;
   state: Evaluation;
   people: Person[];
-  /** The item that is open next to the table. */
+  /** The item shown beside the table. */
   chosen: Line;
-  /** This person is a coordinator, and the file is still open. */
+  /** The viewer is a coordinator and the file is still open. */
   works: boolean;
 }
 
-/** Every item in a file, with how far it is. */
+/** All items of a file with their status. */
 export function ItemTable({ caseId, state, people, chosen, works }: Props) {
   const askable = state.lines.filter(canAsk);
   return (

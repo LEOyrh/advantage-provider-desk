@@ -3,7 +3,9 @@
 
 import Link from "@/components/link";
 
-/** In place of any page that fails, such as when the database does not answer. It cannot know whether the last click was saved. */
+/**
+ * Replaces any page that fails, for example when the database is down. It can't tell whether the last action was saved.
+ */
 export default function ErrorPage({ retry }: { retry: () => void }) {
   return (
     <main className="mx-auto max-w-lg px-5 pt-10 sm:pt-16">

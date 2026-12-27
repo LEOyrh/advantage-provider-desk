@@ -4,16 +4,16 @@ import { ActionForm } from "@/components/action-form";
 import type { Change } from "@/db/load";
 
 interface Props {
-  /** Does the claims system respond right now? */
+  /** Whether the claims system is responding now. */
   answers: boolean;
   waiting: Change[];
   refused: Change[];
-  /** The refused ones that only need an address. Sending them again without it would not help. */
+  /** Rejected changes that are missing a street address. Sending them again without the address would fail again. */
   forAddress: Change[];
   may: boolean;
 }
 
-/** Whether the claims system responds, and which changes it has not taken yet. */
+/** The state of the claims system and the changes it hasn't received. */
 export function ClaimsCard({ answers, waiting, refused, forAddress, may }: Props) {
   return (
     <section className="sheet p-5">

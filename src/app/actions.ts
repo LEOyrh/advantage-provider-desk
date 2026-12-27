@@ -30,19 +30,19 @@ import { visitorMark } from "@/server/visitor";
 import * as workspaces from "@/server/workspace";
 
 /**
- * The only way in from the browser. Each action reads the form, checks its shape, finds out who is asking from the
- * session, and hands over to a command. The rules live in the commands, not here.
+ * The server actions for the staff pages and for an applicant's own file. Each one reads the form, checks its shape,
+ * gets the person from the session and calls a command. The commands contain the rules.
  */
 
 export type FormState = Result | null;
 
-/** Postgres cannot store this character, and no keyboard types it. */
+/** Rejects the null character, because Postgres can't store it. */
 const typed = z.string().refine((value) => !value.includes("\0"));
 const text = typed.max(2000);
 const short = typed.max(200);
 const id = typed.min(1).max(120);
 
-/** Reads named fields. A form that was tampered with gets a plain refusal. */
+/** Reads the named fields. Returns null if one is invalid, for example because the form was tampered with. */
 function read<T extends z.ZodRawShape>(form: FormData, shape: T): z.infer<z.ZodObject<T>> | null {
   const values = Object.fromEntries(Object.keys(shape).map((key) => [key, form.get(key) ?? ""]));
   const parsed = z.object(shape).safeParse(values);
@@ -52,7 +52,10 @@ function read<T extends z.ZodRawShape>(form: FormData, shape: T): z.infer<z.ZodO
 const RECRUITER = "tessa";
 const UNREADABLE: Refusal = { ok: false, error: "That form was not complete. Reload the page and try again." };
 
-/** The change is in by now, whatever claims says to it. What does not get through is tried again later. */
+/**
+ * The change is already saved, so a failure in the claims system is only logged here. Unsent changes are tried again
+ * later.
+ */
 async function tellClaims() {
   const session = await findSession();
   if (session) await sendChanges(session.db, session.workspaceId).catch((error) => console.error("Could not send changes to the claims system.", error));
@@ -68,7 +71,7 @@ async function finish(work: Promise<Result>): Promise<Result> {
   return result;
 }
 
-/** What most forms do: read the fields, refuse if they are not right, and give them to one command. `otherwise` is what to say then. */
+/** Handles most forms: reads the fields and passes them to one command. `otherwise` is the error for invalid fields. */
 async function saveForm<T extends z.ZodRawShape>(
   form: FormData,
   shape: T,
@@ -79,7 +82,7 @@ async function saveForm<T extends z.ZodRawShape>(
   return input ? finish(command(await getSession(), input)) : { ok: false, error: otherwise };
 }
 
-/** Opens the sample files: the ones this browser had before, or a fresh copy. */
+/** Opens the sample files. Uses the copy this browser already has, or creates a new one. */
 export async function openDemo(form?: FormData): Promise<void> {
   const recruits = form?.get("as") === "recruiter";
   const session = await findSession();
@@ -96,7 +99,10 @@ export async function openDemo(form?: FormData): Promise<void> {
   redirect(recruits ? "/invitations" : "/overview");
 }
 
-/** Never for a desk that belongs to an account: what someone signed is not a sample to throw away. */
+/**
+ * Replaces the sample files with a fresh copy. A workspace that belongs to an account is kept, because it contains
+ * signed applications.
+ */
 export async function startOver(): Promise<void> {
   const session = await getSession();
   if (session.owned) redirect("/queue");
@@ -107,7 +113,10 @@ export async function startOver(): Promise<void> {
   redirect("/overview");
 }
 
-/** The next page of the tour, as the person it belongs to. The tour is about the sample files, so there is none on a desk of someone's own. */
+/**
+ * Opens a page of the tour as the person it is written for. The tour needs the sample files, so it doesn't run in an
+ * account's workspace.
+ */
 export async function showStop(index: number): Promise<void> {
   const session = await getSession();
   const stop = Number.isInteger(index) ? STOPS[index] : undefined;
@@ -116,7 +125,10 @@ export async function showStop(index: number): Promise<void> {
   redirect(stop.page);
 }
 
-/** After the tour, people are who they were before it. The tour can end as an applicant, who sees one file and no menu. */
+/**
+ * Switches back to the person from before the tour. The tour can end as an applicant, who can see only one file and has
+ * no menu.
+ */
 export async function leaveTour(before: string): Promise<void> {
   const session = await getSession();
   const person = session.people.find((p) => p.id === before);
@@ -125,7 +137,7 @@ export async function leaveTour(before: string): Promise<void> {
   redirect(onlyPageOf(person) ?? "/overview");
 }
 
-/** Applicants and recruiters have one page. Everybody else can open the rest. */
+/** Applicants and recruiters can open only one page. Other roles return null. */
 const onlyPageOf = (person: Person) => (person.role === "applicant" ? `/cases/${person.caseId}` : person.role === "recruiter" ? "/invitations" : null);
 
 export async function actAs(form: FormData): Promise<void> {
@@ -140,12 +152,12 @@ export async function actAs(form: FormData): Promise<void> {
   redirect(/^\/(overview|cases|problems|scans|network|monitoring|rules|log|alerts|notices)(\/[\w-]+)*$/.test(from) && session.person.role !== "applicant" ? from : "/queue");
 }
 
-/** Opens what a notice is about, and marks it as read. */
+/** Opens the page a notice is about and marks the notice as read. */
 export async function openNotice(form: FormData): Promise<void> {
   const session = await getSession();
   const input = read(form, { notice: id });
   const notice = input && (await markRead(session, [input.notice]));
-  // The bar on top is kept between pages. It has to count again.
+  // The top bar is cached between pages, so its number of unread notices has to be refreshed.
   revalidatePath("/(desk)", "layout");
   redirect(!notice ? "/notices" : notice.kind === "feed" ? "/feed" : notice.caseId ? `/cases/${notice.caseId}` : "/invitations");
 }
@@ -189,22 +201,22 @@ export async function recordReading(_: FormState, form: FormData): Promise<FormS
   );
 }
 
-/** A refusal brings the page along too, because someone else may have changed it. */
+/** A refusal can include the current page, because another person may have changed it. */
 export type PageAnswer = { ok: true; page: scans.PageState; lessons: lessons.Lesson[] } | { ok: false; error: string; page?: scans.PageState };
 
-/** What the page looks like after one step, so the browser can go straight on to the next. */
+/** Runs one step on a scanned page and returns the page's new state, so the browser can continue with the next step. */
 async function onPage(scan: unknown, step: (session: Session, scan: string) => Promise<Result>): Promise<PageAnswer> {
   const wanted = id.safeParse(scan);
   if (!wanted.success) return { ok: false, error: "Reload the page and try again." };
   const session = await getSession();
   const result = await step(session, wanted.data);
-  // The values on a page are for the people who can open the page.
+  // Return the page's values only to people who may open the page.
   if (!result.ok && !opensFiles(session.person.role)) return result;
   const page = (await scans.loadPages(session.db, session.workspaceId))[wanted.data];
   return result.ok ? { ok: true, page, lessons: await lessons.loadLessons(session.db, session.workspaceId) } : { ...result, page };
 }
 
-/** On Vercel each request brings a short-lived sign-in for the second reader. Vercel sets this header itself. */
+/** The second reader signs in with a short-lived token that Vercel adds to each request in this header. */
 const outside = async () => ({ readers: readersFor((await headers()).get("x-vercel-oidc-token") ?? undefined), openedFrom: await visitorMark() });
 
 const readId = z.uuid();
@@ -216,7 +228,9 @@ export const askSecondReader = async (scan: string, read: string): Promise<PageA
 
 const verdict = z.object({ readId, field: id, right: z.enum(["first", "second"]).optional(), written: short.optional() });
 
-/** One of the readers is right, or this is what is written there, or neither: then the page does not show it. */
+/**
+ * Records a person's answer: one of the readers is right, the person typed the value, or the value isn't on the page.
+ */
 export async function confirmValue(form: { scan: string; readId: string; field: string; right?: "first" | "second"; written?: string }): Promise<PageAnswer> {
   return onPage(form?.scan, async (session) => {
     const said = verdict.safeParse(form);
@@ -285,7 +299,7 @@ export async function sendDocument(_: FormState, form: FormData): Promise<FormSt
 
 const havePapersRead = async (session: Session, caseId: string) => papers.readPapers(session, caseId, { openedFrom: await visitorMark() });
 
-/** For someone who applied here. The paper counts as sent whether or not the AI answers. */
+/** Sends a document for a person who applied here. It counts as sent even if the AI doesn't respond. */
 export async function sendPaper(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id, requirementId: id, target: short, copy: z.enum(["right", "wrong"]) });
   if (!input) return UNREADABLE;
@@ -295,7 +309,7 @@ export async function sendPaper(_: FormState, form: FormData): Promise<FormState
   return finish(Promise.resolve(sent));
 }
 
-/** Everything that is still missing, in one go. */
+/** Sends every document that is still missing. */
 export async function sendAllPapers(_: FormState, form: FormData): Promise<FormState> {
   const input = read(form, { caseId: id });
   if (!input) return UNREADABLE;
@@ -309,14 +323,14 @@ export async function readPapers(_: FormState, form: FormData): Promise<FormStat
   return saveForm(form, { caseId: id }, (session, input) => havePapersRead(session, input.caseId));
 }
 
-/** The form that the full review and applying again have in common. */
+/** Reads the form shared by the full review and applying again. */
 function readSigned(form: FormData) {
   const input = read(form, { caseId: id, typedName: short, agreed: short, shown: short, password: typed.max(5000) });
   const answers = read(form, Object.fromEntries(BOXES.map((box) => [box, text])));
   return input && answers && { ...input, typed: answers as Record<string, string>, agreed: input.agreed === "yes" };
 }
 
-/** Opens a new file for someone who was declined, and goes on there as them. */
+/** Opens a new file for a provider who was declined or has left the network, and continues as that provider. */
 export async function applyAgain(_: FormState, form: FormData): Promise<FormState> {
   const input = readSigned(form);
   if (!input) return UNREADABLE;
@@ -331,7 +345,7 @@ export async function applyAgain(_: FormState, form: FormData): Promise<FormStat
   redirect(`/cases/${result.caseId}`);
 }
 
-/** The full review of somebody who is in the network, from the page of the provider. */
+/** Signs the full review of a provider who is in the network. */
 export async function signReview(_: FormState, form: FormData): Promise<FormState> {
   const input = readSigned(form);
   if (!input) return UNREADABLE;
@@ -424,7 +438,7 @@ export async function withdrawDecline(_: FormState, form: FormData): Promise<For
   );
 }
 
-/** What came of looking for someone. `typed` goes back to the form, so nothing has to be typed twice. */
+/** The search results, or the reason the search was refused. */
 export type FindState = Awaited<ReturnType<typeof invitations.find>> | null;
 
 export async function findProvider(_: FindState, form: FormData): Promise<FindState> {
@@ -433,7 +447,7 @@ export async function findProvider(_: FindState, form: FormData): Promise<FindSt
   return invitations.find(await getSession(), input);
 }
 
-/** The link, once. After this only its hash is left. */
+/** The invitation link. It is returned only once, because the database keeps only its hash. */
 export type LinkState = Refusal | { ok: true; name: string; from: string; link: string } | null;
 
 async function linkFor(session: Session, work: Promise<invitations.Invited>): Promise<LinkState> {
@@ -457,7 +471,7 @@ export async function newLink(_: LinkState, form: FormData): Promise<LinkState> 
   return linkFor(session, invitations.renew(session, input.invitation));
 }
 
-/** A list of 500 people fits in this. */
+/** Large enough for a list of 500 people. */
 const list = typed.min(1).max(100_000);
 const wholeList = z.enum(["yes", "no"]);
 
@@ -503,7 +517,7 @@ export async function switchClaims(_: FormState, form: FormData): Promise<FormSt
   const input = read(form, { on: wholeList });
   if (!input) return UNREADABLE;
   const result = await feed.switchClaims(await getSession(), input.on === "yes");
-  // Not through finish(). That sends whatever is due, so after a minute there would be nothing left for "Send again".
+  // Don't use finish() here. It sends all changes that are due, which would leave nothing to try with "Send again".
   if (result.ok) refresh();
   return result;
 }

@@ -16,16 +16,18 @@ import { forgetInvitation, rememberInvitation, rememberWorkspace } from "@/serve
 import { coordinatorFor } from "@/server/workspace";
 import type { FormState } from "../actions";
 
-/** The forms of the guided application. Each one finds out who is asking, reads the form, and hands over to applications.ts. */
+/**
+ * The server actions of the guided application. Each one finds the account, reads the form and calls applications.ts.
+ */
 
-/** Nobody gets further without an account. The answers so far are kept. */
+/** Applying needs an account. Without one, the applicant goes to the sign-in page and their saved answers are kept. */
 async function applicant() {
   const account = await currentAccount();
   if (!account) redirect("/sign-in?note=ended");
   return { db: await getDb(), id: account.id };
 }
 
-/** The browser keeps pages for its back button. After a change, those show an answer that is no longer there. */
+/** Clears the browser's cached pages, so the back button doesn't show an old answer after a change. */
 function go(to: string): never {
   revalidatePath("/(apply)", "layout");
   redirect(to);
@@ -37,11 +39,12 @@ export async function saveAnswers(_: StepState, form: FormData): Promise<StepSta
   const { db, id } = await applicant();
   const step = STEPS.find((s) => s.id === form.get("step"));
   if (!step) redirect("/apply");
-  // Someone who goes to another part keeps what was right on this one, and is never held back.
+  // An applicant who moves to another part is never blocked. The valid answers on this part are saved.
   const to = field(form, "to");
   const leaving = to === "" ? null : isStep(to) ? `/apply/${to}` : to === "check" ? "/apply/check" : "/apply";
   const typed = readStep(step.id, form);
-  // Whoever typed a job and pressed the other button still meant to add it. The sentence about a gap goes first: adding the job drops it if that gap is gone.
+  // A filled-in entry is added even if the applicant pressed the other button. The gap note is saved first, because
+  // adding a job deletes the note if the job closes the gap.
   const item = isListStep(step.id) ? readItem(step.id, form) : null;
   if (item && isListStep(step.id)) {
     if (typed.gapNote) await applications.saveStep(db, id, "work", typed);
@@ -55,7 +58,6 @@ export async function saveAnswers(_: StepState, form: FormData): Promise<StepSta
   return saved.ok ? onTo(saved.next) : { problems: saved.problems };
 }
 
-/** Takes one job, place or owner off its list again. */
 export async function removeItem(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const step = field(form, "step");
@@ -66,21 +68,24 @@ export async function removeItem(form: FormData): Promise<void> {
 
 const whoApplies = (form: FormData): Applicant => (form.get("as") === "organization" ? "organization" : "person");
 
-/** The first choice: for yourself, or for an organization. Goes on where that one was left. */
+/** Sets whether the application is for a person or an organization, and continues where that application was left. */
 export async function startAs(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const { answers } = await applications.chooseApplicant(db, id, whoApplies(form));
   onTo(openStep(answers, dayIn(new Date())));
 }
 
-/** What somebody sees who opens a link, and no more than that. */
+/** The only data shown to a person who opens an invitation link. */
 export type Opened =
   | { state: "open"; letter: Pick<Letter, "npi" | "name" | "profession" | "specialty" | "city" | "from"> }
   | { state: "yours"; sent: boolean }
   | { state: "used"; from: string }
   | { state: "gone" };
 
-/** Looks only. Mail filters open every link too, and that must not look like someone who has started. */
+/**
+ * Reads the invitation without changing it. Mail filters open links too, and that must not count as starting the
+ * application.
+ */
 export async function openInvitation(code: string): Promise<Opened> {
   const letter = typeof code === "string" ? await findByCode(await getDb(), code) : null;
   if (!letter) return { state: "gone" };
@@ -90,7 +95,10 @@ export async function openInvitation(code: string): Promise<Opened> {
   return { state: "open", letter: { npi, name, profession, specialty, city, from } };
 }
 
-/** From the invitation, or after making an account. Whoever has no account yet comes back here through the cookie. */
+/**
+ * Starts an invited application. A visitor without an account signs up first, and a cookie remembers the invitation
+ * meanwhile.
+ */
 export async function acceptInvitation(_: FormState, form: FormData): Promise<FormState> {
   const code = field(form, "code");
   const db = await getDb();
@@ -106,7 +114,7 @@ export async function acceptInvitation(_: FormState, form: FormData): Promise<Fo
   return onTo(started.next);
 }
 
-/** A doctor or a hospital that does not exist. */
+/** Fills in the application for a fictional doctor or hospital. */
 export async function useMadeUp(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   await applications.fillInSample(db, id, new Date(), whoApplies(form));
@@ -127,7 +135,7 @@ export async function signApplication(_: FormState, form: FormData): Promise<For
   return go(`/apply/sent/${result.caseId}`);
 }
 
-/** From the list of what is new: opens the file it is about, as the applicant. */
+/** Opens the file a notice is about, as the applicant. */
 export async function openNews(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const news = (await loadNews(db, id)).find((n) => n.id === form.get("notice"));
@@ -137,7 +145,7 @@ export async function openNews(form: FormData): Promise<void> {
   redirect(`/cases/${news.to}`);
 }
 
-/** Opens the desk a signed application arrived on, as the applicant or as someone at the plan. */
+/** Opens the workspace of a signed application, as the applicant or as a coordinator at the plan. */
 export async function openFile(form: FormData): Promise<void> {
   const { db, id } = await applicant();
   const sent = (await applications.loadSigned(db, id)).find((s) => s.caseId === form.get("application"));

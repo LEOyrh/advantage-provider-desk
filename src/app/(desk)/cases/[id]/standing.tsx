@@ -7,7 +7,10 @@ import type { Evaluation } from "@/domain/evaluate/line";
 import type { ProposedDecline } from "@/domain/types";
 import { COLUMN_HELP } from "@/guide/texts";
 
-/** Where an open file stands: what rules out an approval, the deadline, who decides, and how long the checks are valid. */
+/**
+ * The status of an open file: anything that prevents approval, the deadline, who decides, and how long the checks stay
+ * valid.
+ */
 export function Standing({ state, waiting }: { state: Evaluation; waiting: ProposedDecline | null }) {
   if (state.stage === "decided") return null;
   return (
