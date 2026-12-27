@@ -19,6 +19,7 @@ import { waitsForPerson } from "@/domain/overview";
 import { openDecline, waitingDecline } from "@/domain/second-review";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
+import type { Context, Result } from "@/server/context";
 import { confirmDecline, sendBackDecline, withdrawDecline } from "@/server/declines";
 import { remind } from "@/server/notices";
 import { createWorkspace } from "@/server/workspace";
@@ -68,9 +69,9 @@ beforeEach(async () => {
 
 const NEXT = addDays(DEMO_DATE, 1);
 const person = (id: string) => PEOPLE.find((p) => p.id === id)!;
-const as = (id: string, day = DEMO_DATE): cmd.Context => ({ db, workspaceId: ws, person: person(id), now: new Date(`${day}T15:00:00Z`) });
-const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
-const no = (result: cmd.Result, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
+const as = (id: string, day = DEMO_DATE): Context => ({ db, workspaceId: ws, person: person(id), now: new Date(`${day}T15:00:00Z`) });
+const ok = (result: Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const no = (result: Result, why: RegExp) => expect(result).toEqual({ ok: false, error: expect.stringMatching(why) });
 const load = async (id: string) => (await loadFiles(db, ws, id))[0];
 const state = async (id: string, day = DEMO_DATE) => evaluate(await load(id), day);
 const last = async (id: string) => (await load(id)).proposedDeclines.at(-1)!;

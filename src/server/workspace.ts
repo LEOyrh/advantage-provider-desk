@@ -13,6 +13,7 @@ import { newsOn, remindersOn } from "@/domain/notices";
 import type { Subject } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { feedRows, receiptsOf } from "@/seed/feed";
+import { invitedRow, progressRows } from "@/seed/invitations";
 import { CASES, DEMO_DATE, INVITED, MEMBERS, PEOPLE, ROSTERS } from "@/seed/world";
 
 /** Every desk has a directory of its own and a claims system of its own to talk to. */
@@ -47,7 +48,11 @@ type Replaced = { lookups: number; opened: string };
 export async function createWorkspace(db: Db, openedFrom: string | null, { lookups, opened }: Replaced = { lookups: 0, opened: "{}" }): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, opened_at, reminded_on) values ($1, $2, $3, $4::text::timestamptz[] || now(), $5)", [ws, openedFrom, lookups, opened, DEMO_DATE]);
+    await tx.query(
+      `insert into credentialing.workspace (id, opened_from, lookups, opened_at, reminded_on)
+       values ($1, $2, $3, $4::text::timestamptz[] || now(), $5)`,
+      [ws, openedFrom, lookups, opened, DEMO_DATE],
+    );
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -97,13 +102,19 @@ export async function createWorkspace(db: Db, openedFrom: string | null, { looku
     for (const [table, list] of feed) await insert(tx, table, list);
 
     const invited = INVITED.map((person) => ({ person, id: randomUUID() }));
-    await insert(tx, "invitation", invited.map(({ person, id }) => rows.invitedRow(ws, id, person)));
-    await insert(tx, "invitation_progress", invited.flatMap(({ person, id }) => rows.progressRows(ws, id, person)));
+    await insert(tx, "invitation", invited.map(({ person, id }) => invitedRow(ws, id, person)));
+    await insert(tx, "invitation_progress", invited.flatMap(({ person, id }) => progressRows(ws, id, person)));
     await insert(
       tx,
       "audit_event",
       [
-        ...INVITED.map(({ name, npi, invited }) => ({ at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`, actor: "tessa", action: "invited", caseId: null, summary: `Invited ${name}, NPI ${npi}, to apply.` })),
+        ...INVITED.map(({ name, npi, invited }) => ({
+          at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`,
+          actor: "tessa",
+          action: "invited",
+          caseId: null,
+          summary: `Invited ${name}, NPI ${npi}, to apply.`,
+        })),
         ...built.flatMap(({ events }) => events),
         { at: `${lastRun}T15:00:00Z`, actor: "ruth", action: "monitored", caseId: null, summary: `Ran ${questions} checks on ${MEMBERS.length} providers. No new findings.` },
       ]
@@ -126,7 +137,15 @@ function sampleNotices(built: ReturnType<typeof buildCases>, invited: { person: 
   });
   const joined = invited
     .filter(({ person }) => person.sent)
-    .map(({ person, id }) => ({ to: "tessa", kind: "invited" as const, caseId: null, about: `${id} sent`, says: `${person.name} sent the application you invited them to.`, at: `${addDays(DEMO_DATE, -person.moved!)}T14:02:00Z`, read: false }));
+    .map(({ person, id }) => ({
+      to: "tessa",
+      kind: "invited" as const,
+      caseId: null,
+      about: `${id} sent`,
+      says: `${person.name} sent the application you invited them to.`,
+      at: `${addDays(DEMO_DATE, -person.moved!)}T14:02:00Z`,
+      read: false,
+    }));
   // Two lines can wait for the same source. That is one notice.
   return [...new Map([...files, ...joined].map((n) => [`${n.to} ${n.kind} ${n.about}`, n])).values()].sort((a, b) => a.at.localeCompare(b.at));
 }
@@ -207,6 +226,9 @@ async function sweepOldWorkspaces(db: Db) {
     [LIMITS.keepDays, LIMITS.workspaces - 1],
   );
 }
+
+/** Who gets a new file. One coordinator works on facilities, the other on people. */
+export const coordinatorFor = (kind: Subject["kind"]) => (kind === "organization" ? "ike" : "nora");
 
 /** The demo starts on DEMO_DATE and time passes normally from there, so deadlines look the same to every visitor. */
 export const demoTime = (createdAt: Date, realNow = new Date()) =>

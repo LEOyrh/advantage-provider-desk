@@ -6,7 +6,8 @@ import { lastNames } from "@/domain/directory";
 import { STATUS_NAMES, neverPaid, outside, type Entry, type Listing } from "@/domain/feed";
 import type { Role } from "@/domain/types";
 import { ClaimsDown, recordsOf, setAnswers } from "@/payer/claims";
-import { COORDINATOR, must, onDesk, type Context, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { COORDINATOR, must, onDesk } from "./unit-of-work";
 import { bringUpToDate, entriesIn, lastOf, sendChanges, writeChanges } from "./feed";
 
 /** What people can do about the directory and the claims system: put an address right, send again, compare, correct. */
@@ -20,10 +21,12 @@ export const sendAgain = (ctx: Context): Promise<Result> =>
       const waiting = await tx.query("update credentialing.network_change set try_after = now(), claims = 'waiting' where workspace_id = $1 and claims in ('waiting', 'refused') returning id", [ctx.workspaceId]);
       must(waiting.length > 0, "No changes are waiting.");
       await log("sent_again", `Resent ${waiting.length === 1 ? "one change" : `${waiting.length} changes`} to the claims system.`);
-      return "";
     });
     const taken = await sendChanges(ctx.db, ctx.workspaceId);
-    const left = await ctx.db.query<{ claims: Change["claims"]; answer: string | null }>("select claims, answer from credentialing.network_change where workspace_id = $1 and claims in ('waiting', 'refused') order by seq", [ctx.workspaceId]);
+    const left = await ctx.db.query<{ claims: Change["claims"]; answer: string | null }>(
+      "select claims, answer from credentialing.network_change where workspace_id = $1 and claims in ('waiting', 'refused') order by seq",
+      [ctx.workspaceId],
+    );
     const refused = left.filter(({ claims }) => claims === "refused");
     const waiting = left.length - refused.length;
     const some = (n: number) => (n === 1 ? "one change" : `${n} changes`);
@@ -74,8 +77,9 @@ export const correctClaims = (ctx: Context, key: string): Promise<Result> =>
         listing: { accepting: null, languages: [], sex: null },
       };
       await writeChanges(tx, ws, ctx.now, [{ entry: last ?? nobody, claims: true, members: false }], null);
-      await log("corrected_claims", `Corrected the claims system: ${wrong.name} at ${wrong.placeName}. It had ${wrong.claims ? `"${STATUS_NAMES[wrong.claims.status]}" since ${wrong.claims.since}` : "nothing"}.`, { npi, place: placeId, had: wrong.claims });
-      return "";
+      const had = wrong.claims ? `"${STATUS_NAMES[wrong.claims.status]}" since ${wrong.claims.since}` : "nothing";
+      const detail = { npi, place: placeId, had: wrong.claims };
+      await log("corrected_claims", `Corrected the claims system: ${wrong.name} at ${wrong.placeName}. It had ${had}.`, detail);
     });
     await sendChanges(ctx.db, ctx.workspaceId);
     // A receipt says that claims took the message. Only what it has now says whether that helped.
@@ -106,7 +110,6 @@ export const savePlace = (ctx: Context, placeId: string, input: { street: string
       );
       await log("place", `Changed the address of ${place.name}: ${street}, ${place.city} ${zip}, ${phone}.`, { place: placeId, before: { street: place.street, zip: place.zip, phone: place.phone } });
       await bringUpToDate(tx, ctx.workspaceId, ctx.now);
-      return "";
     });
     return `Saved. The directory is updated.`;
   });
@@ -138,7 +141,6 @@ export const saveListing = (ctx: Context, providerId: string, input: { accepting
       );
       await log("listing", `Changed the directory details for ${subject.name}.`, { provider: providerId, now: listing });
       await bringUpToDate(tx, ctx.workspaceId, ctx.now);
-      return "";
     });
     return "Saved.";
   });

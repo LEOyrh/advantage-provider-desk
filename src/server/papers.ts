@@ -10,7 +10,8 @@ import { checkReadings, fieldsFor, promptVersion, type CheckedReading } from "@/
 import { textReader, type TextReader } from "@/extraction/text";
 import { toDocument } from "@/seed/build";
 import { madeUpPaper, type Copy } from "@/seed/made-up";
-import { must, onFile, openFile, type Context, type Desk, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { must, onFile, openFile, type Desk } from "./unit-of-work";
 import { mayCall } from "./scans";
 
 /**
@@ -110,9 +111,14 @@ export async function readPapers(ctx: Context, caseId: string, { reader = textRe
     must(done.length > 0, "The AI did not respond, so a person has to read it.");
     for (const { id: documentId, kind, title } of done) {
       const readings = read.get(documentId)!;
-      await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, caseId, { ...reading, id: randomUUID(), documentId, readBy: "ai", reader: `${reader.model}, prompt ${promptVersion(kind)}` })));
+      const readBy = `${reader.model}, prompt ${promptVersion(kind)}`;
+      const made = readings.map((reading) => ({ ...reading, id: randomUUID(), documentId, readBy: "ai" as const, reader: readBy }));
+      await insert(tx, "reading", made.map((reading) => rows.readingRow(ws, caseId, reading)));
       const refused = readings.filter((r) => !r.grounded).length;
-      await log("read", `The AI read ${readings.length} ${readings.length === 1 ? "value" : "values"} from "${title}".${refused ? ` ${refused} not confirmed, because the quoted text does not contain the value.` : ""}`, { document: documentId, model: reader.model, prompt: promptVersion(kind) }, "system");
+      const values = `${readings.length} ${readings.length === 1 ? "value" : "values"}`;
+      const unsure = refused ? ` ${refused} not confirmed, because the quoted text does not contain the value.` : "";
+      const how = { document: documentId, model: reader.model, prompt: promptVersion(kind) };
+      await log("read", `The AI read ${values} from "${title}".${unsure}`, how, "system");
     }
     return done.length === now.length ? "The AI read it. Compare the values with the document." : "The AI read some of the documents. A person has to read the others.";
   });

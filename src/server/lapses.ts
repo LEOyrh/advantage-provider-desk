@@ -1,12 +1,11 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db } from "@/db/client";
 import { loadFiles } from "@/db/load";
-import * as rows from "@/db/rows";
-import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
 import { lapsedNews } from "@/domain/notices";
 import { openDecline, stillStands } from "@/domain/second-review";
+import { writeLog } from "./activity-log";
 import { tell } from "./tell";
 
 /**
@@ -32,9 +31,13 @@ export async function endLapsed(tx: Db, ws: string, now: Date): Promise<void> {
       [ws, proposed.id, caseId, today],
     );
     if (ended.length === 0) continue;
-    await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at: now.toISOString(), actor: "system", action: "lapsed", caseId, summary: "Canceled the decline, because the evidence changed before the second review. The file needs a new decision.", detail: { proposal: proposed.id } }),
-    ]);
+    await writeLog(tx, ws, now, {
+      actor: "system",
+      action: "lapsed",
+      caseId,
+      summary: "Canceled the decline, because the evidence changed before the second review. The file needs a new decision.",
+      detail: { proposal: proposed.id },
+    });
     await tell(tx, ws, lapsedNews(file, proposed), now);
   }
 }

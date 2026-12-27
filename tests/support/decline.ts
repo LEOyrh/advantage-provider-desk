@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import { loadFiles, loadPeople } from "@/db/load";
 import { openDecline } from "@/domain/second-review";
-import { decide, type Context, type Result, type Signature } from "@/server/commands";
+import type { Context, Result } from "@/server/context";
+import { decide, type Signature } from "@/server/commands";
 import { confirmDecline } from "@/server/declines";
 
 /** For tests that need a decision and are not about how a decline comes to be: the second reviewer confirms it at once. */

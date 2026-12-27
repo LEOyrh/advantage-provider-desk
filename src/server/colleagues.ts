@@ -37,7 +37,12 @@ function heldBy(subjects: Subject[], files: CaseFile[], today: string): Map<stri
 }
 
 /** Everybody at each organization, and where they stand. */
-export async function loadColleagues(db: Db, ws: string, today: string, { subjects, memberships, files }: { subjects: Map<string, Subject>; memberships: Membership[]; files: CaseFile[] }): Promise<Map<string, Colleague[]>> {
+export async function loadColleagues(
+  db: Db,
+  ws: string,
+  today: string,
+  { subjects, memberships, files }: { subjects: Map<string, Subject>; memberships: Membership[]; files: CaseFile[] },
+): Promise<Map<string, Colleague[]>> {
   const [lines, invited, answers] = await Promise.all([loadRoster(db, ws), invitedOn(db, ws), loadStaffAnswers(db, ws)]);
   const all = [...subjects.values()];
   const places = new Map(all.flatMap((s) => s.locations.map((l) => [l.id, l])));

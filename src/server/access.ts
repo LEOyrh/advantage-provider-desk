@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { ROLE_NAMES } from "@/domain/labels";
 import type { Person, Role } from "@/domain/types";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { LIMITS } from "./workspace";
 
 /**
@@ -88,7 +88,15 @@ export function asCsv(lines: LogLine[], people: Person[], files: Map<string, str
   const rows = lines.map((line) => {
     const person = people.find((p) => p.id === line.actor);
     const role = line.role ?? person?.role;
-    return [line.at, line.writtenAt, line.actor === "system" ? "System" : (person?.name ?? line.actor), role ? ROLE_NAMES[role] : "", line.what, line.caseId ? (files.get(line.caseId) ?? line.caseId) : "", line.summary];
+    return [
+      line.at,
+      line.writtenAt,
+      line.actor === "system" ? "System" : (person?.name ?? line.actor),
+      role ? ROLE_NAMES[role] : "",
+      line.what,
+      line.caseId ? (files.get(line.caseId) ?? line.caseId) : "",
+      line.summary,
+    ];
   });
   return [["Time (UTC)", "Recorded (UTC)", "Who", "Role", "What", "File", "Details"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }

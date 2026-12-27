@@ -4,6 +4,7 @@ import type {
   ApplicantRequest,
   CaseDocument,
   CaseRecord,
+  Decision,
   Escalation,
   LineReview,
   Person,
@@ -13,19 +14,38 @@ import type {
   SourceCheck,
   Subject,
 } from "@/domain/types";
-import { addDays, dayIn } from "@/domain/dates";
-import { sha256 } from "@/domain/hash";
 import type { Entry } from "@/domain/feed";
 import type { Notice } from "@/domain/notices";
 import type { WorksAs } from "@/domain/roster";
-import type { Invited } from "@/seed/world";
 import type { Db, Row } from "./client";
 
-/** How each piece of the domain is laid out in its table. Column names appear here and in `load.ts` only. */
+/**
+ * How each piece of the domain is laid out in its table when it is inserted. `load.ts` reads whole files back out. Updates
+ * and smaller queries are in the files that need them, most of them in `src/server`.
+ */
 
 export type Table =
   | "person" | "provider" | "location" | "provider_location" | "owner" | "credential_case" | "document" | "reading" | "source_check"
-  | "line_review" | "resolution" | "applicant_request" | "decision" | "membership" | "monitoring_run" | "audit_event" | "signed_application" | "invitation" | "invitation_progress" | "notice" | "page_answer" | "lesson" | "lesson_step" | "escalation" | "escalation_reply" | "proposed_decline" | "proposed_decline_end" | "roster_line" | "staff_answer"
+  | "line_review"
+  | "resolution"
+  | "applicant_request"
+  | "decision"
+  | "membership"
+  | "monitoring_run"
+  | "audit_event"
+  | "signed_application"
+  | "invitation"
+  | "invitation_progress"
+  | "notice"
+  | "page_answer"
+  | "lesson"
+  | "lesson_step"
+  | "escalation"
+  | "escalation_reply"
+  | "proposed_decline"
+  | "proposed_decline_end"
+  | "roster_line"
+  | "staff_answer"
   | "place_contact" | "listing" | "feed" | "network_change" | "claims_system" | "claims_record" | "claims_message";
 
 /** Inserts any number of rows with one statement. Every row has to have the same columns. */
@@ -65,9 +85,26 @@ export const ownerRows = (ws: string, s: Subject): Row[] =>
   s.kind === "organization" ? s.owners.map((o) => ({ workspace_id: ws, provider_id: s.id, id: o.id, name: o.name, share: o.share })) : [];
 
 /** `found` is null when the list did not answer. */
-export const staffAnswerRow = (ws: string, a: { npi: string; name: string; on: string; found: boolean | null }): Row => ({ workspace_id: ws, id: randomUUID(), npi: a.npi, name: a.name, asked_on: a.on, found: a.found });
+export const staffAnswerRow = (ws: string, a: { npi: string; name: string; on: string; found: boolean | null }): Row => ({
+  workspace_id: ws,
+  id: randomUUID(),
+  npi: a.npi,
+  name: a.name,
+  asked_on: a.on,
+  found: a.found,
+});
 
-export const rosterRow = (ws: string, organizationId: string, addedBy: string, l: { npi: string; name: string; profession: string; locationId: string; worksAs: WorksAs; listed: boolean; startedOn: string; addedOn: string | null }): Row => ({
+interface NewLine {
+  npi: string;
+  name: string;
+  profession: string;
+  locationId: string;
+  worksAs: WorksAs;
+  listed: boolean;
+  startedOn: string;
+  addedOn: string | null;
+}
+export const rosterRow = (ws: string, organizationId: string, addedBy: string, l: NewLine): Row => ({
   workspace_id: ws,
   id: randomUUID(),
   organization_id: organizationId,
@@ -171,6 +208,25 @@ export const proposedEndRow = (ws: string, caseId: string, proposalId: string, e
   ended_on: end.on,
 });
 
+/** `noConflicts` is what the person who signs states about themselves. Nothing reads it back, so `Decision` does not have it. */
+export const decisionRow = (ws: string, caseId: string, d: Omit<Decision, "seq"> & { noConflicts: boolean }): Row => ({
+  workspace_id: ws,
+  case_id: caseId,
+  outcome: d.outcome,
+  route: d.route,
+  decided_by: d.decidedBy,
+  decided_on: d.decidedOn,
+  reason: d.reason,
+  grounds: d.grounds,
+  review_in_months: d.reviewInMonths,
+  votes_for: d.votesFor,
+  votes_against: d.votesAgainst,
+  no_conflicts: d.noConflicts,
+  fairness_reviewer: d.fairnessReviewer,
+  evidence_hash: d.evidenceHash,
+  evidence: d.evidence,
+});
+
 export const replyRow = (ws: string, caseId: string, escalationId: string, r: NonNullable<Escalation["reply"]>): Row => ({
   workspace_id: ws,
   escalation_id: escalationId,
@@ -225,29 +281,6 @@ export interface AuditEntry {
   caseId: string | null;
   summary: string;
   detail?: Row;
-}
-
-/** A sample invitation, counted back from now. Nobody has its link, so its code is a hash of nothing. */
-const nobodysLink = (id: string) => sha256(["nobody has this link", id]);
-
-export const invitedRow = (ws: string, id: string, i: Invited, today = dayIn(new Date())): Row => ({
-  workspace_id: ws,
-  id,
-  npi: i.npi,
-  name: i.name,
-  profession: i.profession,
-  specialty: i.specialty,
-  city: i.city,
-  invited_by: "tessa",
-  invited_on: addDays(today, -i.invited),
-  code_hash: nobodysLink(id),
-});
-
-/** None for someone who has not started. */
-export function progressRows(ws: string, id: string, i: Invited, today = dayIn(new Date())): Row[] {
-  if (i.moved === null) return [];
-  const moved = addDays(today, -i.moved);
-  return [{ workspace_id: ws, invitation_id: id, npi: i.npi, code_hash: nobodysLink(id), part: i.part, moved_on: moved, sent_on: i.sent ? moved : null }];
 }
 
 export const changeRow = (ws: string, c: { entry: Entry; claims: string; forMembers: boolean; caseId: string | null; madeOn: string }): Row => ({

@@ -1,8 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
-import * as rows from "@/db/rows";
-import { insert } from "@/db/rows";
 import { EMPTY, SAMPLE_DOCTORS, problemsIn, sampleAnswers, tidy, type Answers } from "@/domain/application";
 import { dayIn } from "@/domain/dates";
 import { sha256 } from "@/domain/hash";
@@ -11,7 +9,8 @@ import { couldBeReal } from "@/domain/npi";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
 import { noteLook } from "./access";
-import type { Context } from "./commands";
+import { writeLog } from "./activity-log";
+import type { Context, Refusal } from "./context";
 import { tellInviter } from "./notices";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
@@ -26,8 +25,7 @@ export const mayInvite = (role: Role) => MAY_INVITE.includes(role);
 /** For each desk. */
 export const MOST_INVITATIONS = 40;
 
-type No = { ok: false; error: string };
-const no = (error: string): No => ({ ok: false, error });
+const no = (error: string): Refusal => ({ ok: false, error });
 const NOT_YOURS = no("Your role does not have permission to do this.");
 async function notYours(ctx: Context, tried: string): Promise<typeof NOT_YOURS> {
   await noteLook(ctx, "refused", null, `Tried to ${tried}, which their role does not allow.`);
@@ -40,7 +38,7 @@ const CHANGED_ENOUGH = no(FULL);
 
 export type Found = Listed & { here: "invited" | "file" | null };
 
-export async function find(ctx: Context, typed: { last: string; first: string; city: string }): Promise<No | { ok: true; people: Found[]; more: boolean }> {
+export async function find(ctx: Context, typed: { last: string; first: string; city: string }): Promise<Refusal | { ok: true; people: Found[]; more: boolean }> {
   if (!mayInvite(ctx.person.role)) return notYours(ctx, "look up a provider");
   const digits = typed.last.replace(/[\s-]/g, "");
   if (/^\d+$/.test(digits)) return findByNumber(ctx, digits);
@@ -51,14 +49,14 @@ export async function find(ctx: Context, typed: { last: string; first: string; c
   return { ok: true, people: await markKnown(ctx, reply.people), more: reply.more };
 }
 
-async function findByNumber(ctx: Context, npi: string): Promise<No | { ok: true; people: Found[]; more: boolean }> {
+async function findByNumber(ctx: Context, npi: string): Promise<Refusal | { ok: true; people: Found[]; more: boolean }> {
   if (!couldBeReal(npi)) return no("This is not a valid NPI number. Check the digits for a typo.");
   const who = await lookUp(ctx, npi);
   if (!who.ok) return who;
   return { ok: true, people: await markKnown(ctx, [{ ...who.facts, npi, fits: true, alsoKnownAs: null }]), more: false };
 }
 
-async function lookUp(ctx: Context, npi: string): Promise<No | { ok: true; npi: string; facts: Facts }> {
+async function lookUp(ctx: Context, npi: string): Promise<Refusal | { ok: true; npi: string; facts: Facts }> {
   if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return ASKED_ENOUGH;
   const reply = await askRegistry(npi);
   if (reply.outcome === "down") return NO_ANSWER;
@@ -80,7 +78,7 @@ async function markKnown({ db, workspaceId }: Context, people: Listed[]): Promis
 
 const newCode = () => randomBytes(16).toString("base64url");
 
-export type Invited = No | { ok: true; name: string; code: string };
+export type Invited = Refusal | { ok: true; name: string; code: string };
 
 /** `npi` is null for a made-up doctor, so the whole path can be tried without a real person. */
 export async function invite(ctx: Context, npi: string | null): Promise<Invited> {
@@ -118,9 +116,9 @@ export async function invite(ctx: Context, npi: string | null): Promise<Invited>
 }
 
 const writeDown = (tx: Db, { workspaceId, person, now }: Context, summary: string) =>
-  insert(tx, "audit_event", [rows.auditRow(workspaceId, { at: now.toISOString(), actor: person.id, action: "invited", caseId: null, summary })]);
+  writeLog(tx, workspaceId, now, { actor: person.id, action: "invited", caseId: null, summary });
 
-async function madeUp({ db, workspaceId, now }: Context): Promise<No | { ok: true; facts: Facts; npi: string }> {
+async function madeUp({ db, workspaceId, now }: Context): Promise<Refusal | { ok: true; facts: Facts; npi: string }> {
   const used = await db.query<{ npi: string }>("select npi from credentialing.invitation where workspace_id = $1", [workspaceId]);
   const doctor = SAMPLE_DOCTORS.find((d) => !used.some((u) => u.npi === d.npi));
   return doctor ? madeUpAs({ now }, doctor) : no("You have invited all of the sample doctors.");
@@ -195,7 +193,10 @@ export async function findTakenUp(db: Db, accountId: string, npi: string): Promi
 export async function takeUp(db: Db, code: string, accountId: string, today: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     // Everyone who wants this invitation waits here, and so does a new link. What is read next is true until the end.
-    const [i] = await tx.query<{ ws: string; id: string; npi: string; hash: string }>("select workspace_id as ws, id, npi, code_hash as hash from credentialing.invitation where code_hash = $1 for update", [sha256(code)]);
+    const [i] = await tx.query<{ ws: string; id: string; npi: string; hash: string }>(
+      "select workspace_id as ws, id, npi, code_hash as hash from credentialing.invitation where code_hash = $1 for update",
+      [sha256(code)],
+    );
     if (!i) return false;
     const [other] = await tx.query("select 1 from credentialing.invitation_progress where workspace_id = $1 and invitation_id = $2 and code_hash = $3 and account_id is distinct from $4", [i.ws, i.id, i.hash, accountId]);
     if (other) return false;
@@ -224,11 +225,18 @@ export const noteProgress = (tx: Db, accountId: string, answers: Answers, today:
 
 const TELL = 'returning workspace_id as ws, invitation_id as "id"';
 /** The inviter's desk before the invitation, which is the order in which a desk is deleted. See holdOwner. */
-const holdDesks = (tx: Db, where: string, values: string[]) => tx.query(`select 1 from credentialing.workspace where id in (select workspace_id from credentialing.invitation_progress where ${where}) order by id for key share`, values);
+const holdDesks = (tx: Db, where: string, values: string[]) => {
+  const theirs = `select workspace_id from credentialing.invitation_progress where ${where}`;
+  return tx.query(`select 1 from credentialing.workspace where id in (${theirs}) order by id for key share`, values);
+};
 
 export async function noteSent(tx: Db, accountId: string, npi: string, today: string): Promise<void> {
   await holdDesks(tx, "account_id = $1 and npi = $2 and sent_on is null", [accountId, npi]);
-  const sent = await tx.query<{ ws: string; id: string }>(`update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null ${TELL}`, [accountId, npi, today]);
+  const sent = await tx.query<{ ws: string; id: string }>(
+    `update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3
+     where account_id = $1 and npi = $2 and sent_on is null ${TELL}`,
+    [accountId, npi, today],
+  );
   for (const invitation of sent) await tellInviter(tx, invitation, "sent");
 }
 

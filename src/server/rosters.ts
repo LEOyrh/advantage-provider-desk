@@ -12,10 +12,11 @@ import { compareRoster, contradictions, markOf, readRoster, sumUp, type Comparis
 import type { Organization, Role } from "@/domain/types";
 import { noteLook } from "./access";
 import { bringUpToDate } from "./feed";
-import { COORDINATOR, must, onDesk, type Context, type Result } from "./commands";
+import type { Context, Result } from "./context";
+import { COORDINATOR, must, onDesk } from "./unit-of-work";
 import { mayInvite } from "./invitations";
 import { tell } from "./tell";
-import { holdFiles } from "./outbox";
+import { holdFiles } from "./locks";
 import { screenNew } from "./screening";
 
 /**
@@ -45,7 +46,12 @@ export async function loadUninvited({ db, workspaceId, person }: Context): Promi
      order by r.name, o.name`,
     [workspaceId],
   );
-  return [...Map.groupBy(lines.filter(needsOwnReview), (l) => l.npi).values()].map((mine) => ({ npi: mine[0].npi, name: mine[0].name, profession: mine[0].profession, at: [...new Set(mine.map((l) => l.at))] }));
+  return [...Map.groupBy(lines.filter(needsOwnReview), (l) => l.npi).values()].map((mine) => ({
+    npi: mine[0].npi,
+    name: mine[0].name,
+    profession: mine[0].profession,
+    at: [...new Set(mine.map((l) => l.at))],
+  }));
 }
 
 /** What a list would change. `mark` comes back with the yes, and shows that nothing has moved since. */
@@ -109,7 +115,10 @@ export const updateRoster = (ctx: Context, organizationId: string, input: { text
         comparison.left.length > 0 && `Left: ${names(comparison.left)}.`,
         comparison.changed.length > 0 && `Changed: ${names(comparison.changed.map((c) => c.now))}.`,
       ].filter(Boolean);
-      await log("roster", `Updated the roster of ${organization.name}: ${sumUp(comparison)}. ${said.join(" ")}`, { organization: organizationId, left: comparison.left.map((l) => l.id), changed: comparison.changed.map((c) => c.was.id), lookedAt: comparison.look });
+      const left = comparison.left.map((l) => l.id);
+      const changed = comparison.changed.map((c) => c.was.id);
+      const detail = { organization: organizationId, left, changed, lookedAt: comparison.look };
+      await log("roster", `Updated the roster of ${organization.name}: ${sumUp(comparison)}. ${said.join(" ")}`, detail);
 
       const found = await screenNew(tx, ctx, organizationId, [...comparison.added, ...comparison.changed.map((c) => c.now)].map((row) => row.npi));
       await tellRecruiters(tx, ctx, organization, comparison);

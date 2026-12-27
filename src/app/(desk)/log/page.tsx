@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
 import { History } from "@/components/history";
-import { loadFiles } from "@/db/load";
+import { loadFileNames } from "@/db/load";
 import { LOOKS, LOOKS_FULL, loadLog, looksAreFull, mayReadLooks } from "@/server/access";
 import { getStaffSession } from "@/server/session";
 import { wantedFrom } from "./wanted";
@@ -13,7 +13,7 @@ const SHOWN = 300;
 export default async function LogPage({ searchParams }: PageProps<"/log">) {
   const [session, query] = await Promise.all([getStaffSession("open the log"), searchParams]);
   const { db, workspaceId, person, people } = session;
-  const files = new Map((await loadFiles(db, workspaceId)).map((f) => [f.record.id, f.record.subject.name]));
+  const files = await loadFileNames(db, workspaceId);
   const wanted = wantedFrom(query, people, files);
   const lines = await loadLog(session, wanted, SHOWN);
   const all = mayReadLooks(person.role);

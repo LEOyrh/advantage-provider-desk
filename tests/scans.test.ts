@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
 import { waysOut } from "@/domain/remedy";
-import { askApplicant, sendDocument, type Result } from "@/server/commands";
+import type { Result } from "@/server/context";
+import { askApplicant, sendDocument } from "@/server/commands";
 import type { Answer, PageReader, Question } from "@/extraction/scan";
 import type { Step } from "@/extraction/readers";
 

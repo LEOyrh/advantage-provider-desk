@@ -9,9 +9,11 @@ import { evaluate } from "@/domain/evaluate";
 import { SAID_ANEW, againStatement, askedNow, printReview, reviewReadings } from "@/domain/review";
 import type { CaseFile, CaseReason, Membership } from "@/domain/types";
 import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk as AccountDesk } from "./accounts";
+import { writeLog } from "./activity-log";
 import { MOST, countSent, keepSignature } from "./applications";
 import { formOn, isNewer, startOf, stillWrong, takeAlong } from "./carry";
-import { must, onFile, type Context, type Result } from "./commands";
+import type { Context, Refusal } from "./context";
+import { must, onFile } from "./unit-of-work";
 import { tellNews } from "./notices";
 import { againMark, signedAnswers, typedOn, type SigningReview } from "./sign-review";
 
@@ -61,7 +63,7 @@ export function whyNotAgain(file: CaseFile, files: CaseFile[], member: Pick<Memb
   return null;
 }
 
-type Opened = { ok: true; caseId: string } | Extract<Result, { ok: false }>;
+type Opened = { ok: true; caseId: string } | Refusal;
 
 /** `account` is whoever is signed in, for a file somebody signed on this site. The sample files have none. */
 export async function applyAgain(ctx: Context, caseId: string, input: SigningReview, account: { account: Account; addressMark: string | null } | null = null): Promise<Opened> {
@@ -97,16 +99,34 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
     const wrong = stillWrong(files, id);
     await insert(tx, "source_check", wrong.map((check) => rows.checkRow(ws, id, check)));
 
-    const at = ctx.now.toISOString();
-    await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at, actor: id, action: "received", caseId: id, summary: `Applied again. ${papers.length === 1 ? "The application was" : `The application and ${papers.length - 1} other documents were`} copied from the earlier file.${wrong.length > 0 ? ` ${wrong.length === 1 ? "One source result that raised an issue on that file was" : `${wrong.length} source results that raised an issue on that file were`} copied too.` : ""}`, detail: { follows: caseId, statement: statement.version, earlier: wrong.map((check) => check.copyOf) } }),
-    ]);
+    const copied = papers.length === 1 ? "The application was" : `The application and ${papers.length - 1} other documents were`;
+    const issues =
+      wrong.length === 1 ? "One source result that raised an issue on that file was" : `${wrong.length} source results that raised an issue on that file were`;
+    await writeLog(tx, ws, ctx.now, {
+      actor: id,
+      action: "received",
+      caseId: id,
+      summary: `Applied again. ${copied} copied from the earlier file.${wrong.length > 0 ? ` ${issues} copied too.` : ""}`,
+      detail: { follows: caseId, statement: statement.version, earlier: wrong.map((check) => check.copyOf) },
+    });
     await log("applied_again", "Applied again. A new file was opened.", { file: id });
     if (account) {
       must(await stillSignedIn(tx, account.account), "You were signed out. Sign in again.");
-      const [before] = await tx.query<{ answers: Answers }>("select answers from credentialing.signed_application where account_id = $1 and workspace_id = $2 and case_id = $3 order by signed_at desc limit 1", [account.account.id, ws, caseId]);
+      const [before] = await tx.query<{ answers: Answers }>(
+        `select answers from credentialing.signed_application where account_id = $1 and workspace_id = $2 and case_id = $3
+         order by signed_at desc limit 1`,
+        [account.account.id, ws, caseId],
+      );
       must(before, "This is not your application.");
-      await keepSignature(tx, ws, id, { accountId: account.account.id, typedName, statement, answers: { ...before.answers, ...askedNow(subject.kind, answers) }, document: body, signedAt: at, addressMark: account.addressMark });
+      await keepSignature(tx, ws, id, {
+        accountId: account.account.id,
+        typedName,
+        statement,
+        answers: { ...before.answers, ...askedNow(subject.kind, answers) },
+        document: body,
+        signedAt: ctx.now.toISOString(),
+        addressMark: account.addressMark,
+      });
     }
     await tellNews(tx, ws, id, null, ctx.now);
     return "Signed and sent.";
@@ -115,7 +135,7 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
 }
 
 /** The password of whoever signs on their own desk. */
-export async function confirmPassword(desk: AccountDesk, password: string): Promise<{ ok: true; account: Account; addressMark: string | null } | Extract<Result, { ok: false }>> {
+export async function confirmPassword(desk: AccountDesk, password: string): Promise<{ ok: true; account: Account; addressMark: string | null } | Refusal> {
   const account = await findAccount(desk);
   if (!account) return { ok: false, error: "You were signed out. Sign in again." };
   const wrong = await passwordToSign(desk, account, password);

@@ -4,6 +4,7 @@ import { migrate, openEmbedded, type Db } from "@/db/client";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import { asCsv, loadLog, noteLook, type LogLine, type Wanted } from "@/server/access";
 import * as cmd from "@/server/commands";
+import type { Context } from "@/server/context";
 import { find, invite, renew } from "@/server/invitations";
 import { LIMITS, createWorkspace, startOver } from "@/server/workspace";
 
@@ -19,7 +20,7 @@ beforeEach(async () => {
   ws = await createWorkspace(db, null);
 });
 
-const as = (id: string): cmd.Context => ({ db, workspaceId: ws, person: PEOPLE.find((p) => p.id === id)!, now: new Date(`${DEMO_DATE}T15:00:00Z`) });
+const as = (id: string): Context => ({ db, workspaceId: ws, person: PEOPLE.find((p) => p.id === id)!, now: new Date(`${DEMO_DATE}T15:00:00Z`) });
 const ALL: Wanted = { who: null, file: null, kind: null };
 const DECISION: cmd.Signature = { outcome: "approved", reason: "Everything was checked at the source and nothing is open.", grounds: null, reviewInMonths: 36, votesFor: null, votesAgainst: null, noConflicts: false, fairnessReviewer: null, fingerprint: "" };
 const looks = () => db.query<{ who: string; role: string; what: string; file: string | null; summary: string }>(`select person_id as who, role, what, case_id as file, summary from credentialing.access_event where workspace_id = $1 order by seq`, [ws]);

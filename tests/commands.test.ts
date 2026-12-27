@@ -10,6 +10,7 @@ import type { Outcome } from "@/domain/types";
 import { buildCases } from "@/seed/build";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
+import type { Context, Result } from "@/server/context";
 import { LIMITS, addressMark, createWorkspace, demoTime, findWorkspace, hasRoom, mayAskRegistry, mayStartOver, startOver } from "@/server/workspace";
 import { decideFully, signedTwice } from "./support/decline";
 
@@ -27,13 +28,13 @@ beforeEach(async () => {
   ws = await createWorkspace(db, null);
 });
 
-const as = (id: string, space = ws): cmd.Context => ({ db, workspaceId: space, person: PEOPLE.find((p) => p.id === id)!, now });
+const as = (id: string, space = ws): Context => ({ db, workspaceId: space, person: PEOPLE.find((p) => p.id === id)!, now });
 const load = async (id: string) => {
   const [file] = await loadFiles(db, ws, id);
   return { file, state: evaluate(file, DEMO_DATE) };
 };
-const ok = (result: cmd.Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
-const no = (result: cmd.Result, message: RegExp) => {
+const ok = (result: Result) => expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+const no = (result: Result, message: RegExp) => {
   expect(result.ok).toBe(false);
   expect((result as { error: string }).error).toMatch(message);
 };

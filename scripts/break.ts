@@ -370,9 +370,9 @@ const BREAKS: Break[] = [
     ["take the last signature for the new review", ".filter((doc) => !form.includes(doc))", ""],
     ["ask for a paper again that is asked once in a lifetime", '.filter((line) => line.requirement.only !== "initial")', ""],
     ["open a full review without asking for a signature", '    await insert(tx, "applicant_request",', `    if (${NEVER}) await insert(tx, "applicant_request",`],
-    ["open a full review without a line in the log", 'await insert(tx, "audit_event", [\n', `if (${NEVER}) await insert(tx, "audit_event", [\n`],
+    ["open a full review without a line in the log", "await writeLog(tx, ws, ctx.now, {", `if (${NEVER}) await writeLog(tx, ws, ctx.now, {`],
     ["open a full review and tell nobody", "    await tellNews(tx, ws, record.id, null, ctx.now);\n", ""],
-    ["give the review of a hospital to the coordinator for doctors", 'subject.kind === "organization" ? "ike" : "nora"', '"nora"'],
+    ["give the review of a hospital to the coordinator for doctors", "coordinatorFor(subject.kind)", 'coordinatorFor("practitioner")'],
   ]),
   ...inFile("src/server/sign-review.ts", [
     ["sign a recredentialing form twice", 'must(waitsForSignature(file, state), "There is nothing to sign right now.");', ""],
@@ -791,9 +791,11 @@ const BREAKS: Break[] = [
     ["keep an owner in the profile who has sold", "if (!stays.has(o.id)) await", `if (${NEVER}) await`],
     ["keep the old share of an owner in the profile", "before.get(o.id)!.share !== o.share) await", `${NEVER}) await`],
     ["let somebody compare a name on the day it was confirmed, for nothing", "must(!(input.outcome === \"not_the_same_person\" && line.elsewhere && today <= line.elsewhere.on),", "must(true,"],
+    ["count someone who comes back from the day they first came", "since = case when m.status = 'ended' then excluded.since else m.since end, ", ""],
+  ]),
+  ...inFile("src/server/unit-of-work.ts", [
     ["decide about someone in the network and tell nobody", "      await bringUpToDate(tx, ws, ctx.now, caseId);\n", ""],
     ["say nothing to claims about a doctor when the file is about a place that is still applying", "      await bringUpToDate(tx, ws, ctx.now, caseId);\n", "      if (hold === \"all\" || state.decision) await bringUpToDate(tx, ws, ctx.now, caseId);\n"],
-    ["count someone who comes back from the day they first came", "since = case when m.status = 'ended' then excluded.since else m.since end, ", ""],
   ]),
   ...inFile("src/server/rosters.ts", [
     ["change a roster and not tell the directory", "      await bringUpToDate(tx, ws, ctx.now);\n", ""],
@@ -1004,7 +1006,6 @@ const BREAKS: Break[] = [
     ["ask the last medical director who could check a decline", "    must(!hasToStayOut(to, file, people), \"One medical director has to stay independent of this file so they can review a possible decline. Ask someone else.\");\n", ""],
     ["put why a Data Bank finding was settled in the log", "${line.requirement.restricted ? \"\" : ` ${reason}`}", " ${reason}"],
     ["tell the log how the first person checked", "${after.hidden ? \"The method is hidden until a second person has done the same check.\" : `How: ${check.reference}`}", "How: ${check.reference}"],
-    ["take four emoji for a sentence", "must([...clean].length >= atLeast", "must(clean.length >= atLeast"],
     ["ask two colleagues at once", "    must(!line.escalation, \"A colleague was already asked about this item.\");\n", ""],
     ["take a letter in place of a document", "    must(takesLetter(request, line), \"A letter cannot replace this document.\");\n", ""],
     ["take a letter nobody asked for", "    must(request, \"This document was not requested.\");\n    const line = ", "    const line = "],
@@ -1013,6 +1014,7 @@ const BREAKS: Break[] = [
     ["take a Social Security number in a letter", "safeText(text, 30, \"Your letter\")", "text"],
     ["put a question about a Data Bank result in the log", "(line.requirement.restricted ? \".\" : `: ${words}`)", "`: ${words}`"],
   ]),
+  ...inFile("src/server/unit-of-work.ts", [["take four emoji for a sentence", "must([...clean].length >= atLeast", "must(clean.length >= atLeast"]]),
   ...inFile("src/components/evidence/from-source.tsx", [["show the second person what the first one saw", "if (line.hidden) return <p>", "if (Date.now() < 0) return <p>"]]),
   ...inFile("src/components/evidence/problem.tsx", [
     ["show compliance why a Data Bank finding was settled", "{reads ? resolution.reason : \"The reason is visible only to people who review the file.\"}", "{resolution.reason}"],
@@ -1213,26 +1215,28 @@ const BREAKS: Break[] = [
     ["ask the registry without end", '  if (!(await mayAskRegistry(ctx.db, ctx.workspaceId))) return "too often";\n', ""],
     ["say that nobody answered when the number is that of a person", 'return reply.outcome === "down" ? null : {', 'return reply.outcome !== null ? null : {'],
     ["ask the registry about a line it knows nothing of", "if (!wanted) return null;", "if (!line) return null;"],
-    ["let one desk fill the database", "must(await mayChange(tx, ws), FULL);\n      const [file]", "must(true, FULL);\n      const [file]"],
     ["go on with the monthly check on a full desk", "      must(await mayChange(tx, ws), FULL);\n      const [subjects", "      const [subjects"],
     ["make something up about a real person", "const real = couldBeReal(file.record.subject.npi);", "const real = false;"],
-    ["let any role run any command on a file", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");\n    if (ctx', "if (ctx"],
-    ["let any role run any command on a desk", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");\n    // Asked', "// Asked"],
-    ["pay for an answer that a used-up desk cannot keep", "    must(await mayChange(ctx.db, ctx.workspaceId), FULL);\n", ""],
-    ["let an applicant into someone else's file", 'if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw', "if (false) throw"],
-    ["make a change without a line in the log", 'await insert(tx, "audit_event", [rows.auditRow(ws, { at: ctx.now.toISOString(), actor: actor ?? ctx.person.id, action, caseId, summary, detail })]);', ""],
-    ["write somebody else's name in the log", "actor: actor ?? ctx.person.id, action, caseId, summary, detail", 'actor: actor ?? "nora", action, caseId, summary, detail'],
     ["review evidence nobody looked at", "must(line.fingerprint === fingerprint", "must(true"],
     ["settle evidence nobody looked at", "must(finding.fingerprint === input.fingerprint", "must(true"],
     ["sign evidence nobody looked at", "must(input.fingerprint === hash", "must(true"],
     ["resolve an issue in a way it does not allow", "must(finding.settledBy.includes(input.outcome)", "must(true"],
     ["take a person's reading without a quote", "must(isGrounded(document.body, reading)", "must(true"],
     ["take a person's reading in any form", "must(fits(input.field, reading)", "must(true"],
-    ["store a Social Security number", "must(!hasSsn(clean)", "must(true"],
     ["open a Data Bank result to compliance", "REVIEWERS, async ({ state, log })", "[...REVIEWERS, \"compliance\"], async ({ state, log })"],
     ["never open a full review", "const reviews = await openReviews(tx, ctx);", "const reviews = new Map<string, string>();"],
     ["leave out of the monthly check which reviews it opened", "result.reviewId = reviews.get(result.providerId);", "result.reviewId = undefined;"],
     ["let a monthly finding push the full review back", 'addMonths(today, input.reviewInMonths!), why === "monitoring"]', "addMonths(today, input.reviewInMonths!), false]"],
+  ]),
+  ...inFile("src/server/unit-of-work.ts", [
+    ["let one desk fill the database", "must(await mayChange(tx, ws), FULL);\n      const [file]", "must(true, FULL);\n      const [file]"],
+    ["let any role run any command on a file", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");\n    if (ctx', "if (ctx"],
+    ["let any role run any command on a desk", 'if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");\n    // Asked', "// Asked"],
+    ["pay for an answer that a used-up desk cannot keep", "    must(await mayChange(ctx.db, ctx.workspaceId), FULL);\n", ""],
+    ["let an applicant into someone else's file", 'if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw', "if (false) throw"],
+    ["make a change without a line in the log", "await writeLog(tx, ws, ctx.now, { actor: actor ?? ctx.person.id, action, caseId, summary, detail });", ""],
+    ["write somebody else's name in the log", "actor: actor ?? ctx.person.id, action, caseId, summary, detail", 'actor: actor ?? "nora", action, caseId, summary, detail'],
+    ["store a Social Security number", "must(!hasSsn(clean)", "must(true"],
   ]),
   ...inFile("src/app/actions.ts", [
     ["forget the address when someone starts over", "workspaces.startOver(session.db, session.workspaceId, from)", "workspaces.startOver(session.db, session.workspaceId, null)"],
@@ -1602,7 +1606,6 @@ const BREAKS: Break[] = [
     ["write to someone who only looks around", "if (!account || isTrial(account)) return null;", "if (!account) return null;"],
     ["add to an email that may be out already", "and tries = 0 and gave_up_at is null limit 1) and tries = 0 and gave_up_at is null returning id", "and sent_at is null and gave_up_at is null limit 1) and gave_up_at is null returning id"],
     ["add to an email that was given up", "and tries = 0 and gave_up_at is null limit 1) and tries = 0 and gave_up_at is null returning id", "and tries = 0 limit 1) and tries = 0 returning id"],
-    ["hold a file before its desk", '  await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ws]);\n', ""],
     ["send an email and ask for a call about it as well", "and (tries = 0 or not $2::boolean)", "and (tries >= 0 or not $2::boolean)"],
     ["take an email that someone else is sending", "try_after = now() + least(", "try_after = now() + 0 * least("],
     ["send more news in a day than its share", "else today.notices < $5::int and", "else $5::int > 0 and"],
@@ -1611,21 +1614,22 @@ const BREAKS: Break[] = [
     ["let one person use up the day's news", "< $6::int end", "< $6::int * 100 end"],
     ["say that there is news when something is needed", "case when $2 = 'asks' then 'asks' else says end", "case when $2 = 'asks' then says else says end"],
   ]),
+  ...inFile("src/server/locks.ts", [["hold a file before its desk", '  await tx.query("select 1 from credentialing.workspace where id = $1 for key share", [ws]);\n', ""]]),
   ...inFile("src/server/email.ts", [
     ["send other words under a key that was used", "`${key}-${fingerprintOf(email)}`", "key"],
     ["send an email without the key that stops a copy", ', ...(once && { "idempotency-key": once })', ""],
     ["say in an email what it is about", '"There is an update on your application."', '"There is a decision on your application."'],
   ]),
   ...inFile("src/server/commands.ts", [
-    ["lose a notice and carry on", "await tellNews(tx, ws, caseId, { file, state }, ctx.now);", "await tellNews(tx, ws, caseId, { file, state }, ctx.now).catch(() => {});"],
     ["say nothing to a place when someone who works there is confirmed as excluded", "if (input.outcome === \"same_person\" && them) await screenWhereTheyWork(tx, ctx, them);", ""],
     ["say nothing to the other places when one of them confirmed it", "line.requirement.per === \"staff\" && line.target;", "false;"],
   ]),
+  ...inFile("src/server/unit-of-work.ts", [["lose a notice and carry on", "await tellNews(tx, ws, caseId, { file, state }, ctx.now);", "await tellNews(tx, ws, caseId, { file, state }, ctx.now).catch(() => {});"]]),
   ...inFile("src/server/declines.ts", [
     ["say nothing to a place when someone who works there loses their place in the network", '    if (subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, subject.npi);\n', ""],
     ["tell whoever recruited them about a decline", "    await noteDecision(tx, ws, subject.npi);\n", ""],
   ]),
-  ...inFile("src/server/commands.ts", [["hold a file before its account", '      await holdOwner(tx, ws);\n      if (hold === "all")', '      if (hold === "all")']]),
+  ...inFile("src/server/unit-of-work.ts", [["hold a file before its account", '      await holdOwner(tx, ws);\n      if (hold === "all")', '      if (hold === "all")']]),
   ...inFile("src/server/invitations.ts", [
     ["leave whoever invited someone in the dark", 'for (const invitation of sent) await tellInviter(tx, invitation, "sent");', ""],
     ["bring up an old decision as news", "and not decided and (workspace_id = $1", "and (workspace_id = $1"],
@@ -1672,7 +1676,7 @@ const BREAKS: Break[] = [
     ["run what someone typed on an Asian keyboard", "\\n\\uFF1D\\uFF0B\\uFF0D\\uFF20]/", "]/"],
     ["show one desk who looked on another", "from credentialing.access_event where workspace_id = $1 and $3::boolean", "from credentialing.access_event where $3::boolean"],
   ]),
-  ...inFile("src/server/commands.ts", [
+  ...inFile("src/server/unit-of-work.ts", [
     ["turn someone away without a line in the log", "if (error instanceof NotTheirs)", "if (false)"],
     ["say that someone was refused and not what", "`Tried to ${tried} and was refused.", "`Tried to do something here and was refused."],
     ["log only some of the decisions that are not theirs", "(Object.values(NOT_THEIRS) as string[]).includes(refusal)", "refusal === NOT_THEIRS.decline"],
@@ -1778,7 +1782,7 @@ const WALKS = ["walks"];
 const ROSTERS = ["roster", "rosters"];
 const RULES = ["application", "names", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
 const REMEDY = ["remedy", "problem-pages", "missing-answers"];
-const DATABASE = ["hosted-connection", "actions", "commands", "monthly", "reviews"];
+const DATABASE = ["hosted-connection", "load", "actions", "commands", "monthly", "reviews"];
 const DECLINES = ["second-review"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
 const APPLYING = ["applications", "signing", "facility-apply", "papers", "again", "apply", "form-checks", "review-form", "tribal"];

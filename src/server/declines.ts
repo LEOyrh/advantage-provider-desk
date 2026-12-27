@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { loadPeople } from "@/db/load";
-import { proposedEndRow, insert } from "@/db/rows";
+import { decisionRow, insert, proposedEndRow } from "@/db/rows";
 import { addDays, longDate } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceRecord } from "@/domain/evidence";
 import { CLOCK } from "@/domain/policy";
 import { cannotAnswer, cannotWithdraw, openDecline } from "@/domain/second-review";
 import type { Person, ProposedDecline, Role } from "@/domain/types";
-import { mustBeTheirs, onFile, safeText, type Context, type Desk } from "./commands";
+import type { Context } from "./context";
+import { mustBeTheirs, onFile, safeText, type Desk } from "./unit-of-work";
 import { noteDecision } from "./invitations";
 import { screenWhereTheyWork } from "./screening";
 
@@ -32,24 +33,22 @@ export const confirmDecline = (ctx: Context, caseId: string, proposalId: string)
     const { subject } = file.record;
     await end(desk, proposed, "confirmed", ctx.person);
     await insert(tx, "decision", [
-      {
-        workspace_id: ws,
-        case_id: caseId,
+      decisionRow(ws, caseId, {
         outcome: "declined",
         route: "committee",
-        decided_by: proposed.by,
-        decided_on: today,
+        decidedBy: proposed.by,
+        decidedOn: today,
         reason: proposed.reason,
         grounds: proposed.grounds,
-        review_in_months: null,
-        votes_for: proposed.votesFor,
-        votes_against: proposed.votesAgainst,
-        no_conflicts: true,
-        fairness_reviewer: proposed.reviewer,
-        evidence_hash: proposed.evidenceHash,
+        reviewInMonths: null,
+        votesFor: proposed.votesFor,
+        votesAgainst: proposed.votesAgainst,
+        noConflicts: true,
+        fairnessReviewer: proposed.reviewer,
+        evidenceHash: proposed.evidenceHash,
         // As the chair saw it. It has not changed since, or this could not be confirmed.
         evidence: evidenceRecord(file, evaluate(file, proposed.on)),
-      },
+      }),
     ]);
     await tx.query("update credentialing.membership set status = 'ended', ended_on = $3::date where workspace_id = $1 and provider_id = $2 and status = 'active'", [ws, subject.id, today]);
     if (subject.kind === "practitioner") await screenWhereTheyWork(tx, ctx, subject.npi);

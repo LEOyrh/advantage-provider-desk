@@ -4,14 +4,14 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import * as accounts from "@/server/accounts";
-import type { Result } from "@/server/commands";
+import type { Refusal, Result } from "@/server/context";
 import { accountsOpen, currentAccount, deliverSoon, getDesk } from "@/server/desk";
 import type { FormState } from "../actions";
 
 /** The forms for accounts. Each one checks the shape of what arrived and hands over. The rules are in accounts.ts. */
 
-const CLOSED: Result = { ok: false, error: "Accounts are not open yet. You can still try the demo." };
-const UNREADABLE: Result = { ok: false, error: "That form was not complete. Reload the page and try again." };
+const CLOSED: Refusal = { ok: false, error: "Accounts are not open yet. You can still try the demo." };
+const UNREADABLE: Refusal = { ok: false, error: "That form was not complete. Reload the page and try again." };
 
 /** Far more than any rule allows, so that a long name or password gets its own answer. */
 const text = z.string().max(5000).refine((value) => !value.includes("\0"));

@@ -66,5 +66,5 @@ src/docs, docs   This documentation, and the pages it is made from
 1. [types.ts](../src/domain/types.ts) defines the terms the system uses.
 2. [policy.ts](../src/domain/policy.ts) lists what the plan requires, as data.
 3. [evaluate](../src/domain/evaluate/index.ts) takes the evidence and returns the status and issues.
-4. [commands.ts](../src/server/commands.ts) contains the actions people can take.
+4. [commands.ts](../src/server/commands.ts) contains the actions people can take. [unit-of-work.ts](../src/server/unit-of-work.ts) contains what they have in common: the role check, the transaction and the log entry. The locks it takes are in [locks.ts](../src/server/locks.ts).
 5. [001_init.sql](../db/migrations/001_init.sql) contains the rules the database enforces.

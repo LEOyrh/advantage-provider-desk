@@ -18,10 +18,11 @@ import type { Organization, Practitioner, SourceAnswer, Subject } from "@/domain
 import { newKey } from "@/seed/made-up";
 import { askRegistry, askRegistryForOrganization } from "@/sources/registry";
 import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk } from "./accounts";
-import type { Result } from "./commands";
+import { writeLog } from "./activity-log";
+import type { Refusal } from "./context";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
 import { tellNews } from "./notices";
-import { deskOf } from "./workspace";
+import { coordinatorFor, deskOf } from "./workspace";
 
 /**
  * The guided application, from the first answer to the signature. Answers are saved as they come. Signing turns them
@@ -48,7 +49,7 @@ export const MOST = { lookups: 20, applications: 5 } as const;
 
 export type Saved = { ok: true; next: StepId | null } | { ok: false; problems: Problem[] };
 
-const refusal = (error: string): Result => ({ ok: false, error });
+const refusal = (error: string): Refusal => ({ ok: false, error });
 
 type DraftRow = { answers: Partial<Answers>; registry: RegistryNote | null };
 const draftOf = (row: DraftRow | undefined): Draft => ({ answers: { ...EMPTY, ...row?.answers }, registry: row?.registry ?? null, started: row !== undefined });
@@ -191,7 +192,7 @@ export async function fillInSample(db: Db, accountId: string, now = new Date(), 
  * Takes up an invitation: ties it to this account and fills in what the plan already knew. A draft somebody has started
  * is theirs, so nothing in it is ever replaced.
  */
-export async function startInvited(db: Db, accountId: string, code: string | undefined, now = new Date()): Promise<{ ok: true; next: StepId | null } | Extract<Result, { ok: false }>> {
+export async function startInvited(db: Db, accountId: string, code: string | undefined, now = new Date()): Promise<{ ok: true; next: StepId | null } | Refusal> {
   const today = dayIn(now);
   const no = (error: string) => ({ ok: false as const, error });
   const letter = await findByCode(db, code);
@@ -224,9 +225,9 @@ export interface Signing {
 
 const SIGNED_OUT = refusal("You were signed out. Sign in again. Your answers are still here.");
 
-export async function sign(desk: Desk, input: Signing, now = new Date()): Promise<{ ok: true; caseId: string } | Extract<Result, { ok: false }>> {
+export async function sign(desk: Desk, input: Signing, now = new Date()): Promise<{ ok: true; caseId: string } | Refusal> {
   const account = await findAccount(desk);
-  if (!account) return SIGNED_OUT as { ok: false; error: string };
+  if (!account) return SIGNED_OUT;
   const today = dayIn(now);
   const typedName = oneLine(input.typedName);
   const refused = (draft: Draft): string | null => {
@@ -246,7 +247,7 @@ export async function sign(desk: Desk, input: Signing, now = new Date()): Promis
   if (wrong) return wrong;
 
   return desk.db.transaction(async (tx) => {
-    if (!(await stillSignedIn(tx, account))) return SIGNED_OUT as { ok: false; error: string };
+    if (!(await stillSignedIn(tx, account))) return SIGNED_OUT;
     const [row] = await tx.query<DraftRow>("select answers, registry from credentialing.application_draft where account_id = $1 for update", [account.id]);
     const draft = draftOf(row);
     const problem = refused(draft);
@@ -303,7 +304,7 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   await insert(tx, "location", rows.locationRows(ws, subject));
   await insert(tx, "provider_location", rows.providerLocationRows(ws, subject));
   await insert(tx, "owner", rows.ownerRows(ws, subject));
-  await insert(tx, "credential_case", [rows.caseRow(ws, { id: key, reason: "initial", receivedOn: today, assignedTo: organization ? "ike" : "nora", subject })]);
+  await insert(tx, "credential_case", [rows.caseRow(ws, { id: key, reason: "initial", receivedOn: today, assignedTo: coordinatorFor(subject.kind), subject })]);
   await insert(tx, "person", [rows.personRow(ws, { id: key, name: signer, role: "applicant", caseId: key })]);
 
   const form = organization ? { kind: "ownership" as const, title: "Facility application and owners" } : { kind: "application" as const, title: "Application" };
@@ -320,18 +321,42 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   }));
   await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, key, reading)));
 
-  const at = now.toISOString();
   const statement = statementFor(answers);
-  const events: rows.AuditEntry[] = [{ at, actor: key, action: "received", caseId: key, summary: "Signed the application and sent it.", detail: { document: document.id, statement: statement.version } }];
+  const lines: Omit<rows.AuditEntry, "at">[] = [
+    {
+      actor: key,
+      action: "received",
+      caseId: key,
+      summary: "Signed the application and sent it.",
+      detail: { document: document.id, statement: statement.version },
+    },
+  ];
   if (registry?.npi === npi) {
-    const check = { id: randomUUID(), requirementId: organization ? "facility_identity" : "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
+    const check = {
+      id: randomUUID(),
+      requirementId: organization ? "facility_identity" : "identity",
+      target: null,
+      source: "nppes" as const,
+      outcome: registry.outcome,
+      answer: registry.answer,
+      checkedOn: registry.askedOn,
+      method: "automatic" as const,
+      reference: null,
+      checkedBy: null,
+    };
     await insert(tx, "source_check", [rows.checkRow(ws, key, check)]);
-    events.push({ at, actor: "system", action: "checked", caseId: key, summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "It did not respond." : "It returned a result."}`, detail: { check: check.id } });
+    lines.push({
+      actor: "system",
+      action: "checked",
+      caseId: key,
+      summary: `Looked up this number in the NPI registry on ${longDate(registry.askedOn)}. ${registry.outcome === "down" ? "It did not respond." : "It returned a result."}`,
+      detail: { check: check.id },
+    });
   }
-  await insert(tx, "audit_event", events.map((event) => rows.auditRow(ws, event)));
+  await writeLog(tx, ws, now, ...lines);
   await tellNews(tx, ws, key, null, now);
 
-  await keepSignature(tx, ws, key, { accountId: account.id, typedName, statement, answers, document: document.body, signedAt: at, addressMark });
+  await keepSignature(tx, ws, key, { accountId: account.id, typedName, statement, answers, document: document.body, signedAt: now.toISOString(), addressMark });
   return key;
 }
 

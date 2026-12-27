@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { loadFiles } from "@/db/load";
+import { loadFileNames } from "@/db/load";
 import { dayIn } from "@/domain/dates";
 import { LOOKS_FULL, asCsv, loadLog, looksAreFull, mayReadLooks, noteLook } from "@/server/access";
 import { findSession } from "@/server/session";
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     return new Response("Nothing was found here.", { status: 404 });
   }
   const { db, workspaceId, people, now } = session;
-  const files = new Map((await loadFiles(db, workspaceId)).map((f) => [f.record.id, f.record.subject.name]));
+  const files = await loadFileNames(db, workspaceId);
   const wanted = wantedFrom(Object.fromEntries(new URL(request.url).searchParams), people, files);
   const narrowed = Object.values(wanted).some((value) => value !== null);
   await noteLook(session, "downloaded", wanted.file, narrowed ? "Downloaded part of the log." : "Downloaded the log.");

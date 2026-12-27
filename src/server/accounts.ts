@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { Db } from "@/db/client";
 import { hasSsn } from "@/domain/ssn";
 import { RULES, type Auth } from "./auth";
-import type { Result } from "./commands";
+import type { Refusal, Result } from "./context";
 import { TRIALS, isTrial, type Email } from "./email";
 
 /**
@@ -63,7 +63,20 @@ export interface Desk {
 }
 
 type Ask = "sign_up_asked" | "link_asked" | "reset_asked";
-type Event = Ask | "trial_opened" | "mail_sent" | "notice_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
+type Event =
+  | Ask
+  | "trial_opened"
+  | "mail_sent"
+  | "notice_sent"
+  | "sign_in_tried"
+  | "refused"
+  | "confirmed"
+  | "signed_in"
+  | "signed_out"
+  | "timed_out"
+  | "password_changed"
+  | "password_confirmed"
+  | "deleted";
 /** What the account page can show. A try that nothing came of was a wrong password. */
 export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "notice_sent" | "trial_opened" | "deleted"> | "wrong_password";
 
@@ -82,7 +95,7 @@ export async function writeEvent(
   return line.id;
 }
 
-const refusal = (error: string): Result => ({ ok: false, error });
+const refusal = (error: string): Refusal => ({ ok: false, error });
 const done = (message = ""): Result => ({ ok: true, message });
 const REST = refusal(`Too many attempts. Wait ${LIMITS.windowMinutes} minutes or reset your password.`);
 const LOCKED = refusal("Too many failed attempts. Reset your password to sign in.");
@@ -105,7 +118,7 @@ function codeOf(error: unknown): string {
  * counting: nobody looked at its password, and otherwise anyone could lock an account for good in a second. Someone who
  * is already over the limit is refused without a line, so nobody can fill the database by knocking.
  */
-async function countTry(desk: Desk, mark: string): Promise<{ tried: string; stop: Result | null }> {
+async function countTry(desk: Desk, mark: string): Promise<{ tried: string; stop: Refusal | null }> {
   const over = (account: number, address: number, wrong: number) =>
     wrong > LIMITS.wrongInARow ? LOCKED : account > LIMITS.triesPerAccount || address > LIMITS.triesPerAddress ? REST : null;
   const before = await tries(desk, mark);
@@ -202,7 +215,9 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
 
 /** Emails of one kind in the last day. One that failed has a refusal that names it, and does not count. */
 export const wentOut = (what: "mail_sent" | "notice_sent") =>
-  `(select count(*)::int from credentialing.account_event line where what = '${what}' and at > now() - interval '1 day' and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
+  `(select count(*)::int from credentialing.account_event line
+    where what = '${what}' and at > now() - interval '1 day'
+      and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
 
 /**
  * Wraps the email service for the daily limits. The line is written before the email goes out, or many at the same moment
@@ -477,7 +492,7 @@ export async function recentActivity(desk: Desk, account: Account): Promise<{ id
  * The password of someone who is signed in, once more, so a computer left open is not enough. Guesses count as anywhere
  * else. Someone who only looks around has it filled in, so theirs do not count for the address: a class shares one.
  */
-export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Result | null }> {
+export async function checkPassword(desk: Desk, account: Account, password: string): Promise<{ tried: string; stop: Refusal | null }> {
   const counted = await countTry(isTrial(account) ? { ...desk, addressMark: null } : desk, emailMark(desk.secret, account.email));
   if (counted.stop) return counted;
   try {
@@ -490,19 +505,23 @@ export async function checkPassword(desk: Desk, account: Account, password: stri
 }
 
 /** Whoever signs types the password again, so that nobody else can sign for them. Null when it was the right one. */
-export async function passwordToSign(desk: Desk, account: Account, password: string): Promise<Extract<Result, { ok: false }> | null> {
+export async function passwordToSign(desk: Desk, account: Account, password: string): Promise<Refusal | null> {
   const [{ signed }] = await desk.db.query<{ signed: number }>(
     "select count(*)::int as signed from credentialing.account_event where account_id = $1 and what = 'password_confirmed' and at > now() - interval '1 day'",
     [account.id],
   );
   if (signed >= LIMITS.signaturesADay) return { ok: false, error: `You have reached the limit of ${LIMITS.signaturesADay} signing attempts for today. Try again tomorrow.` };
   const { tried, stop } = await checkPassword(desk, account, password);
-  if (stop) return stop as Extract<Result, { ok: false }>;
+  if (stop) return stop;
   await writeEvent(desk.db, "password_confirmed", { account: account.id, mark: emailMark(desk.secret, account.email), address: desk.addressMark, about: tried });
   return null;
 }
 
-/** The log stays, and names nobody. */
+/**
+ * The log stays, and names nobody. The account and its line in the log are one transaction: without that line, whoever
+ * signs up with the same email later would see what happened on this account. Signing out comes first and on its own,
+ * because the library has its own connection. If the rest fails, they are signed out and still have their account.
+ */
 export async function deleteAccount(desk: Desk, password: string): Promise<Result> {
   const account = await findAccount(desk);
   if (!account) return refusal("You were signed out. Sign in and try again.");
@@ -510,9 +529,11 @@ export async function deleteAccount(desk: Desk, password: string): Promise<Resul
   const { tried, stop } = await checkPassword(desk, account, password);
   if (stop) return stop;
   await desk.auth.api.signOut({ headers: desk.headers });
-  await desk.db.query("delete from credentialing.one_time_code where value = $1", [account.id]);
-  await desk.db.query("delete from credentialing.account where id = $1", [account.id]);
-  await writeEvent(desk.db, "deleted", { account: account.id, mark, address: desk.addressMark, about: tried });
+  await desk.db.transaction(async (tx) => {
+    await tx.query("delete from credentialing.one_time_code where value = $1", [account.id]);
+    await tx.query("delete from credentialing.account where id = $1", [account.id]);
+    await writeEvent(tx, "deleted", { account: account.id, mark, address: desk.addressMark, about: tried });
+  });
   return done();
 }
 

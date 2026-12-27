@@ -6,7 +6,7 @@ import { cache } from "react";
 import { getDb, type Db } from "@/db/client";
 import { loadPeople } from "@/db/load";
 import type { Person, Role } from "@/domain/types";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { noteLook } from "./access";
 import { currentAccount } from "./desk";
 import { dayIn } from "@/domain/dates";

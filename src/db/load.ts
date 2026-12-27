@@ -30,7 +30,9 @@ const group = <T, K extends string>(rows: (T & Record<K, string>)[], key: K): Ma
   const map = new Map<string, T[]>();
   for (const row of rows) {
     const { [key]: owner, ...rest } = row;
-    map.set(owner, [...(map.get(owner) ?? []), rest as T]);
+    const theirs = map.get(owner);
+    if (theirs) theirs.push(rest as T);
+    else map.set(owner, [rest as T]);
   }
   return map;
 };
@@ -39,7 +41,13 @@ export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
   return db.query<Person>(`select id, name, role, case_id as "caseId" from ${S}.person where workspace_id = $1`, [ws]);
 }
 
-export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subject>> {
+/**
+ * Every provider with their places, owners and roster, or only the one that a single file is about. What other files say
+ * about them is part of it either way, because each row looks for that in the whole workspace.
+ */
+export async function loadSubjects(db: Db, ws: string, caseId: string | null = null): Promise<Map<string, Subject>> {
+  const only = [ws, caseId];
+  const isWanted = (id: string) => `($2::text is null or ${id} = (select provider_id from ${S}.credential_case where workspace_id = $1 and id = $2::text))`;
   const [providers, locations, owners, staff] = await Promise.all([
     db.query<Record<string, never>>(
       `select id, kind, name, npi, former_names as "formerNames", birth_date::text as "birthDate", profession, specialty, facility_type as "facilityType", operated_by as "operatedBy",
@@ -54,18 +62,19 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
                 from ${S}.source_check s join ${S}.credential_case c on c.workspace_id = $1 and c.id = s.case_id join ${S}.provider o on o.workspace_id = $1 and o.id = c.provider_id
                 where s.workspace_id = $1 and s.requirement_id = 'staff_exclusion' and s.copy_of is null and s.target = p.npi and s.answer -> 'found' = 'true'
               ) end as "namedAtWork"
-       from ${S}.provider p where workspace_id = $1`,
-      [ws],
+       from ${S}.provider p where workspace_id = $1 and ${isWanted("p.id")}`,
+      only,
     ),
     db.query<Location & { providerId: string }>(
       `select pl.provider_id as "providerId", l.id, l.name, l.city, l.state, l.tribal_program as "tribalProgram", pl.employed
        from ${S}.provider_location pl join ${S}.location l on l.workspace_id = pl.workspace_id and l.id = pl.location_id
-       where pl.workspace_id = $1 order by pl.position`,
-      [ws],
+       where pl.workspace_id = $1 and ${isWanted("pl.provider_id")} order by pl.position`,
+      only,
     ),
     db.query<Owner & { providerId: string }>(
-      `select provider_id as "providerId", id, name, share::float8 as share from ${S}.owner where workspace_id = $1 order by share desc`,
-      [ws],
+      // By id as well. Two owners with the same share have to come in the same order each time, because a signature is on a hash of all this.
+      `select provider_id as "providerId", id, name, share::float8 as share from ${S}.owner where workspace_id = $1 and ${isWanted("provider_id")} order by share desc, id`,
+      only,
     ),
     db.query<Staff & { providerId: string }>(
       `select r.organization_id as "providerId", r.npi as id, (array_agg(r.name order by r.seq desc))[1] as name,
@@ -76,8 +85,8 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
               not ${S}.excluded_person($1, r.npi) and exists (
                 select from ${S}.provider p join ${S}.membership m on m.workspace_id = p.workspace_id and m.provider_id = p.id
                 where p.workspace_id = $1 and p.npi = r.npi and p.kind = 'practitioner' and m.status = 'active') as own
-       from ${S}.roster_line r where r.workspace_id = $1 group by r.organization_id, r.npi order by 3, r.npi`,
-      [ws],
+       from ${S}.roster_line r where r.workspace_id = $1 and ${isWanted("r.organization_id")} group by r.organization_id, r.npi order by 3, r.npi`,
+      only,
     ),
   ]);
   const worksAt = group<Staff, "providerId">(staff, "providerId");
@@ -90,8 +99,31 @@ export async function loadSubjects(db: Db, ws: string): Promise<Map<string, Subj
       const { confirmed, namedAtWork } = p as Record<string, object | null>;
       const subject =
         kind === "practitioner"
-          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }), ...(namedAtWork && { namedAtWork }) }
-          : { kind, id, name, npi, facilityType: p.facilityType, ...(operatedBy ? { operatedBy } : {}), locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
+          ? {
+              kind,
+              id,
+              name,
+              npi,
+              formerNames: p.formerNames,
+              birthDate: p.birthDate,
+              profession: p.profession,
+              specialty: p.specialty,
+              locations: places,
+              ...(confirmed && { confirmed }),
+              ...(namedAtWork && { namedAtWork }),
+            }
+          : {
+              kind,
+              id,
+              name,
+              npi,
+              facilityType: p.facilityType,
+              ...(operatedBy ? { operatedBy } : {}),
+              locations: places,
+              owners: ownedBy.get(id) ?? [],
+              staff: worksAt.get(id) ?? [],
+              ...(confirmed && { confirmed }),
+            };
       return [id, subject as Subject];
     }),
   );
@@ -119,7 +151,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   const only = [ws, caseId];
   const where = "where workspace_id = $1 and ($2::text is null or case_id = $2::text)";
   const [subjects, cases, documents, readings, checks, reviews, resolutions, requests, escalations, proposed, decisions] = await Promise.all([
-    loadSubjects(db, ws),
+    loadSubjects(db, ws, caseId),
     db.query<{ id: string; providerId: string; reason: CaseReason; receivedOn: string; assignedTo: string; follows: string | null; dueOn: string | null }>(
       `select id, provider_id as "providerId", reason, received_on::text as "receivedOn", assigned_to as "assignedTo", follows, due_on::text as "dueOn"
        from ${S}.credential_case where workspace_id = $1 and ($2::text is null or id = $2::text) order by received_on, id`,
@@ -212,6 +244,18 @@ export async function loadMemberships(db: Db, ws: string): Promise<Membership[]>
      from ${S}.membership where workspace_id = $1 order by next_review_on nulls last`,
     [ws],
   );
+}
+
+/** Whom each file is about, by the id of the file and in the order of `loadFiles`. A decided file keeps the name it was decided under. */
+export async function loadFileNames(db: Db, ws: string): Promise<Map<string, string>> {
+  const files = await db.query<{ id: string; name: string }>(
+    `select c.id, coalesce(d.evidence -> 'record' -> 'subject' ->> 'name', p.name) as name
+     from ${S}.credential_case c join ${S}.provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id
+       left join ${S}.decision d on d.workspace_id = c.workspace_id and d.case_id = c.id
+     where c.workspace_id = $1 order by c.received_on, c.id`,
+    [ws],
+  );
+  return new Map(files.map(({ id, name }) => [id, name]));
 }
 
 /** Every place on this desk, with an empty street, ZIP code and phone number where nobody has written them down. */

@@ -9,8 +9,9 @@ import { isNews, lettersFor, sayHit, sortAnswers, staffQuestions, type MonthlyQu
 import { couldBeReal } from "@/domain/npi";
 import type { CaseFile, Person, SourceCheck, Subject } from "@/domain/types";
 import { ask } from "@/sources";
+import { writeLog } from "./activity-log";
 import { takeAlong } from "./carry";
-import type { Context } from "./commands";
+import type { Context } from "./context";
 import { tell } from "./tell";
 
 /** Asking the sources between two full reviews: every month, when a roster changes, and when somebody loses their place. */
@@ -72,9 +73,8 @@ export async function takeIn(tx: Db, ctx: Context, { subject, files, questions, 
   }
   if (news.length > 0) {
     const Because = because[0].toUpperCase() + because.slice(1);
-    await insert(tx, "audit_event", [
-      rows.auditRow(ws, { at: ctx.now.toISOString(), actor: "system", action: "found", caseId, summary: `${open ? `${Because} added to this file` : `Opened a file because of ${because}`}: ${news.join(" ")}` }),
-    ]);
+    const what = open ? `${Because} added to this file` : `Opened a file because of ${because}`;
+    await writeLog(tx, ws, ctx.now, { actor: "system", action: "found", caseId, summary: `${what}: ${news.join(" ")}` });
     const told = new Set([open?.record.assignedTo ?? "nora", ...people.filter((p) => ["compliance", "medical_director"].includes(p.role)).map((p) => p.id)]);
     await tell(tx, ws, [...told].map((to) => ({ to, kind: "found", caseId, about: `${caseId} ${today}`, says: `There is a new finding about ${subject.name} from ${because}.` })), ctx.now);
   }
@@ -100,7 +100,14 @@ const loadAll = async (tx: Db, ws: string) => {
  * Asks the exclusion list about people on the roster of one organization. Whoever is in the network is left out, because
  * the plan checks them itself. An organization that has left, and has not come back, is no business of the plan.
  */
-async function screen(tx: Db, ctx: Context, { subjects, files, memberships, people }: Awaited<ReturnType<typeof loadAll>>, organizationId: string, wanted: Set<string>, because: Look["because"]): Promise<MonitoringResult | null> {
+async function screen(
+  tx: Db,
+  ctx: Context,
+  { subjects, files, memberships, people }: Awaited<ReturnType<typeof loadAll>>,
+  organizationId: string,
+  wanted: Set<string>,
+  because: Look["because"],
+): Promise<MonitoringResult | null> {
   const subject = subjects.get(organizationId)!;
   const theirs = files.filter((f) => f.record.subject.id === organizationId);
   const concerns = theirs.some((f) => !f.decision) || memberships.some((m) => m.providerId === organizationId && m.status === "active");
@@ -127,7 +134,13 @@ export async function screenWhereTheyWork(tx: Db, ctx: Context, npi: string) {
   const all = await loadAll(tx, ctx.workspaceId);
   const self = [...all.subjects.values()].find((s) => s.kind === "practitioner" && s.npi === npi);
   if (self?.confirmed?.some((one) => one.line === "exclusion" && one.place !== null && one.over === null) && all.memberships.some((m) => m.providerId === self.id && m.status === "active")) {
-    await takeIn(tx, ctx, { subject: self, files: all.files, people: all.people, questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }], because: "a check on someone who works there" });
+    await takeIn(tx, ctx, {
+      subject: self,
+      files: all.files,
+      people: all.people,
+      questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }],
+      because: "a check on someone who works there",
+    });
   }
   for (const subject of all.subjects.values())
     if (subject.kind === "organization" && subject.staff.some((s) => s.id === npi)) await screen(tx, ctx, all, subject.id, new Set([npi]), "a check on someone who works there");
