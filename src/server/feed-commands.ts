@@ -22,7 +22,10 @@ export const sendAgain = (ctx: Context): Promise<Result> =>
       await log("sent_again", `Resent ${waiting.length === 1 ? "one change" : `${waiting.length} changes`} to the claims system.`);
     });
     const taken = await sendChanges(ctx.db, ctx.workspaceId);
-    const left = await ctx.db.query<{ claims: Change["claims"]; answer: string | null }>("select claims, answer from credentialing.network_change where workspace_id = $1 and claims in ('waiting', 'refused') order by seq", [ctx.workspaceId]);
+    const left = await ctx.db.query<{ claims: Change["claims"]; answer: string | null }>(
+      "select claims, answer from credentialing.network_change where workspace_id = $1 and claims in ('waiting', 'refused') order by seq",
+      [ctx.workspaceId],
+    );
     const refused = left.filter(({ claims }) => claims === "refused");
     const waiting = left.length - refused.length;
     const some = (n: number) => (n === 1 ? "one change" : `${n} changes`);
@@ -73,7 +76,9 @@ export const correctClaims = (ctx: Context, key: string): Promise<Result> =>
         listing: { accepting: null, languages: [], sex: null },
       };
       await writeChanges(tx, ws, ctx.now, [{ entry: last ?? nobody, claims: true, members: false }], null);
-      await log("corrected_claims", `Corrected the claims system: ${wrong.name} at ${wrong.placeName}. It had ${wrong.claims ? `"${STATUS_NAMES[wrong.claims.status]}" since ${wrong.claims.since}` : "nothing"}.`, { npi, place: placeId, had: wrong.claims });
+      const had = wrong.claims ? `"${STATUS_NAMES[wrong.claims.status]}" since ${wrong.claims.since}` : "nothing";
+      const detail = { npi, place: placeId, had: wrong.claims };
+      await log("corrected_claims", `Corrected the claims system: ${wrong.name} at ${wrong.placeName}. It had ${had}.`, detail);
     });
     await sendChanges(ctx.db, ctx.workspaceId);
     // A receipt says that claims took the message. Only what it has now says whether that helped.

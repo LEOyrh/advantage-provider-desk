@@ -63,7 +63,20 @@ export interface Desk {
 }
 
 type Ask = "sign_up_asked" | "link_asked" | "reset_asked";
-type Event = Ask | "trial_opened" | "mail_sent" | "notice_sent" | "sign_in_tried" | "refused" | "confirmed" | "signed_in" | "signed_out" | "timed_out" | "password_changed" | "password_confirmed" | "deleted";
+type Event =
+  | Ask
+  | "trial_opened"
+  | "mail_sent"
+  | "notice_sent"
+  | "sign_in_tried"
+  | "refused"
+  | "confirmed"
+  | "signed_in"
+  | "signed_out"
+  | "timed_out"
+  | "password_changed"
+  | "password_confirmed"
+  | "deleted";
 /** What the account page can show. A try that nothing came of was a wrong password. */
 export type Activity = Exclude<Event, "sign_in_tried" | "mail_sent" | "notice_sent" | "trial_opened" | "deleted"> | "wrong_password";
 
@@ -202,7 +215,9 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
 
 /** Emails of one kind in the last day. One that failed has a refusal that names it, and does not count. */
 export const wentOut = (what: "mail_sent" | "notice_sent") =>
-  `(select count(*)::int from credentialing.account_event line where what = '${what}' and at > now() - interval '1 day' and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
+  `(select count(*)::int from credentialing.account_event line
+    where what = '${what}' and at > now() - interval '1 day'
+      and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
 
 /**
  * Wraps the email service for the daily limits. The line is written before the email goes out, or many at the same moment

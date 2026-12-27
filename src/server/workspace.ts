@@ -48,7 +48,11 @@ type Replaced = { lookups: number; opened: string };
 export async function createWorkspace(db: Db, openedFrom: string | null, { lookups, opened }: Replaced = { lookups: 0, opened: "{}" }): Promise<string> {
   const ws = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.query("insert into credentialing.workspace (id, opened_from, lookups, opened_at, reminded_on) values ($1, $2, $3, $4::text::timestamptz[] || now(), $5)", [ws, openedFrom, lookups, opened, DEMO_DATE]);
+    await tx.query(
+      `insert into credentialing.workspace (id, opened_from, lookups, opened_at, reminded_on)
+       values ($1, $2, $3, $4::text::timestamptz[] || now(), $5)`,
+      [ws, openedFrom, lookups, opened, DEMO_DATE],
+    );
     await insert(tx, "person", PEOPLE.map((person) => rows.personRow(ws, person)));
 
     const subjects = [...new Map<string, Subject>([...CASES.map((c) => c.subject), ...MEMBERS.map((m) => m.subject)].map((s) => [s.id, s])).values()];
@@ -104,7 +108,13 @@ export async function createWorkspace(db: Db, openedFrom: string | null, { looku
       tx,
       "audit_event",
       [
-        ...INVITED.map(({ name, npi, invited }) => ({ at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`, actor: "tessa", action: "invited", caseId: null, summary: `Invited ${name}, NPI ${npi}, to apply.` })),
+        ...INVITED.map(({ name, npi, invited }) => ({
+          at: `${addDays(DEMO_DATE, -invited)}T16:00:00Z`,
+          actor: "tessa",
+          action: "invited",
+          caseId: null,
+          summary: `Invited ${name}, NPI ${npi}, to apply.`,
+        })),
         ...built.flatMap(({ events }) => events),
         { at: `${lastRun}T15:00:00Z`, actor: "ruth", action: "monitored", caseId: null, summary: `Ran ${questions} checks on ${MEMBERS.length} providers. No new findings.` },
       ]
@@ -127,7 +137,15 @@ function sampleNotices(built: ReturnType<typeof buildCases>, invited: { person: 
   });
   const joined = invited
     .filter(({ person }) => person.sent)
-    .map(({ person, id }) => ({ to: "tessa", kind: "invited" as const, caseId: null, about: `${id} sent`, says: `${person.name} sent the application you invited them to.`, at: `${addDays(DEMO_DATE, -person.moved!)}T14:02:00Z`, read: false }));
+    .map(({ person, id }) => ({
+      to: "tessa",
+      kind: "invited" as const,
+      caseId: null,
+      about: `${id} sent`,
+      says: `${person.name} sent the application you invited them to.`,
+      at: `${addDays(DEMO_DATE, -person.moved!)}T14:02:00Z`,
+      read: false,
+    }));
   // Two lines can wait for the same source. That is one notice.
   return [...new Map([...files, ...joined].map((n) => [`${n.to} ${n.kind} ${n.about}`, n])).values()].sort((a, b) => a.at.localeCompare(b.at));
 }

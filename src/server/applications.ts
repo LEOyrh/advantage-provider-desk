@@ -321,9 +321,28 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
   await insert(tx, "reading", readings.map((reading) => rows.readingRow(ws, key, reading)));
 
   const statement = statementFor(answers);
-  const lines: Omit<rows.AuditEntry, "at">[] = [{ actor: key, action: "received", caseId: key, summary: "Signed the application and sent it.", detail: { document: document.id, statement: statement.version } }];
+  const lines: Omit<rows.AuditEntry, "at">[] = [
+    {
+      actor: key,
+      action: "received",
+      caseId: key,
+      summary: "Signed the application and sent it.",
+      detail: { document: document.id, statement: statement.version },
+    },
+  ];
   if (registry?.npi === npi) {
-    const check = { id: randomUUID(), requirementId: organization ? "facility_identity" : "identity", target: null, source: "nppes" as const, outcome: registry.outcome, answer: registry.answer, checkedOn: registry.askedOn, method: "automatic" as const, reference: null, checkedBy: null };
+    const check = {
+      id: randomUUID(),
+      requirementId: organization ? "facility_identity" : "identity",
+      target: null,
+      source: "nppes" as const,
+      outcome: registry.outcome,
+      answer: registry.answer,
+      checkedOn: registry.askedOn,
+      method: "automatic" as const,
+      reference: null,
+      checkedBy: null,
+    };
     await insert(tx, "source_check", [rows.checkRow(ws, key, check)]);
     lines.push({
       actor: "system",

@@ -112,9 +112,21 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
     await log("applied_again", "Applied again. A new file was opened.", { file: id });
     if (account) {
       must(await stillSignedIn(tx, account.account), "You were signed out. Sign in again.");
-      const [before] = await tx.query<{ answers: Answers }>("select answers from credentialing.signed_application where account_id = $1 and workspace_id = $2 and case_id = $3 order by signed_at desc limit 1", [account.account.id, ws, caseId]);
+      const [before] = await tx.query<{ answers: Answers }>(
+        `select answers from credentialing.signed_application where account_id = $1 and workspace_id = $2 and case_id = $3
+         order by signed_at desc limit 1`,
+        [account.account.id, ws, caseId],
+      );
       must(before, "This is not your application.");
-      await keepSignature(tx, ws, id, { accountId: account.account.id, typedName, statement, answers: { ...before.answers, ...askedNow(subject.kind, answers) }, document: body, signedAt: ctx.now.toISOString(), addressMark: account.addressMark });
+      await keepSignature(tx, ws, id, {
+        accountId: account.account.id,
+        typedName,
+        statement,
+        answers: { ...before.answers, ...askedNow(subject.kind, answers) },
+        document: body,
+        signedAt: ctx.now.toISOString(),
+        addressMark: account.addressMark,
+      });
     }
     await tellNews(tx, ws, id, null, ctx.now);
     return "Signed and sent.";

@@ -36,8 +36,12 @@ export interface Lesson {
 export async function loadLessons(db: Db, ws: string): Promise<Lesson[]> {
   const found = await db.query<{ id: string; scan: string; field: string; note: string; byId: string; byName: string; approvedBy: string | null; stoppedBy: string | null; given: number }>(
     `select l.id, l.scan, l.field, l.note, l.written_by as "byId", w.name as "byName",
-            (select p.name from credentialing.lesson_step s join credentialing.person p on p.workspace_id = s.workspace_id and p.id = s.person_id where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'approved') as "approvedBy",
-            (select p.name from credentialing.lesson_step s join credentialing.person p on p.workspace_id = s.workspace_id and p.id = s.person_id where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'stopped') as "stoppedBy",
+            (select p.name from credentialing.lesson_step s
+               join credentialing.person p on p.workspace_id = s.workspace_id and p.id = s.person_id
+             where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'approved') as "approvedBy",
+            (select p.name from credentialing.lesson_step s
+               join credentialing.person p on p.workspace_id = s.workspace_id and p.id = s.person_id
+             where s.workspace_id = $1 and s.lesson_id = l.id and s.what = 'stopped') as "stoppedBy",
             (select count(*)::int from credentialing.page_answer a where a.workspace_id = $1 and l.id = any(a.notes)) as given
      from credentialing.lesson l join credentialing.person w on w.workspace_id = l.workspace_id and w.id = l.written_by
      where l.workspace_id = $1 order by l.seq desc`,
@@ -61,7 +65,17 @@ export const teachAI = (ctx: Context, readId: string, field: string, written: st
       must(!all.some((l) => l.scan === page.scan && l.field === field && !l.stoppedBy), "There is already a note about this. Stop using that one first.");
       must(all.length < LESSON_LIMITS.perDesk, `This workspace has reached its limit of ${LESSON_LIMITS.perDesk} notes.`);
       await insert(tx, "lesson", [
-        { workspace_id: ctx.workspaceId, id: randomUUID(), read_id: readId, scan: page.scan, field, note, page_vector: pageVector(page.scan), written_by: ctx.person.id, written_at: ctx.now.toISOString() },
+        {
+          workspace_id: ctx.workspaceId,
+          id: randomUUID(),
+          read_id: readId,
+          scan: page.scan,
+          field,
+          note,
+          page_vector: pageVector(page.scan),
+          written_by: ctx.person.id,
+          written_at: ctx.now.toISOString(),
+        },
       ]);
       await log("note_written", `Wrote a note for the AI about the ${label(field)}, based on "${scanOf(page.scan)!.title}": "${note}"`);
       return "Saved. A second person has to approve it before the AI can use it.";

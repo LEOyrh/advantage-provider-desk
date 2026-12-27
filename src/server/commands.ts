@@ -84,7 +84,18 @@ export const runChecks = async (ctx: Context, caseId: string, lineId: string | n
     const checks = lines.map((line): SourceCheck => {
       if (!real) return askSource(file, line, today, randomUUID(), ctx.person.id);
       const answered = registry && registry !== "too often" ? answerOf(registry) : null;
-      return { id: randomUUID(), requirementId: line.requirement.id, target: line.target, source: "nppes", outcome: answered ? "answered" : "down", answer: answered, checkedOn: today, method: "automatic", reference: null, checkedBy: ctx.person.id };
+      return {
+        id: randomUUID(),
+        requirementId: line.requirement.id,
+        target: line.target,
+        source: "nppes",
+        outcome: answered ? "answered" : "down",
+        answer: answered,
+        checkedOn: today,
+        method: "automatic",
+        reference: null,
+        checkedBy: ctx.person.id,
+      };
     });
     await insert(tx, "source_check", checks.map((check) => rows.checkRow(ws, caseId, check)));
     const down = checks.filter((check) => check.outcome === "down").map((check) => SOURCE_NAMES[check.source]);
@@ -148,7 +159,9 @@ export const checkByHand = (ctx: Context, caseId: string, lineId: string, input:
     };
     await insert(tx, "source_check", [rows.checkRow(ws, caseId, check)]);
     const after = evaluate({ ...file, checks: [...file.checks, check] }, today).lines.find((l) => l.id === lineId)!;
-    await log("checked_by_hand", `Verified "${nameOf(line)}" manually. Source: ${SOURCE_NAMES[source]}. ${after.hidden ? "The method is hidden until a second person has done the same check." : `How: ${check.reference}`}`, { check: check.id });
+    const what = `Verified "${nameOf(line)}" manually. Source: ${SOURCE_NAMES[source]}.`;
+    const summary = `${what} ${after.hidden ? "The method is hidden until a second person has done the same check." : `How: ${check.reference}`}`;
+    await log("checked_by_hand", summary, { check: check.id });
     if (after.state !== "confirm") return "Recorded. Both checks match.";
     return after.repeat ? "Recorded. The two checks do not match." : "Recorded under your name. A second person now has to do the same check.";
   });
@@ -246,7 +259,18 @@ export const askApplicant = (ctx: Context, caseId: string, lineIds: string[], me
     await insert(
       tx,
       "applicant_request",
-      lines.map((line) => rows.requestRow(ws, caseId, { id: randomUUID(), requirementId: line.requirement.id, target: line.target, message: text, sentBy: ctx.person.id, sentOn: today, dueOn, about: questionOn(file, line).map(problemOf) })),
+      lines.map((line) =>
+        rows.requestRow(ws, caseId, {
+          id: randomUUID(),
+          requirementId: line.requirement.id,
+          target: line.target,
+          message: text,
+          sentBy: ctx.person.id,
+          sentOn: today,
+          dueOn,
+          about: questionOn(file, line).map(problemOf),
+        }),
+      ),
     );
     await log("asked_applicant", `Sent the applicant a request about ${lines.map((line) => `"${nameOf(line)}"`).join(", ")}.`, { lines: lines.map((line) => line.id), message: text, dueOn });
     return "Sent. The applicant can see it now.";
@@ -335,7 +359,17 @@ export const writeLetter = (ctx: Context, caseId: string, requirementId: string,
     const body = safeText(text, 30, "Your letter");
     must(body.length <= 2000, "Keep the letter under 2,000 characters.");
     const id = `letter-${request.id}`;
-    await insert(tx, "document", [rows.documentRow(ws, caseId, { id, kind: "explanation", title: "Letter from the applicant", target: line.id, body: `${body}\n\n${ctx.person.name}`, receivedOn: today, requestId: request.id })]);
+    await insert(tx, "document", [
+      rows.documentRow(ws, caseId, {
+        id,
+        kind: "explanation",
+        title: "Letter from the applicant",
+        target: line.id,
+        body: `${body}\n\n${ctx.person.name}`,
+        receivedOn: today,
+        requestId: request.id,
+      }),
+    ]);
     await log("sent", 'Sent "Letter from the applicant".', { document: id, line: line.id });
     return "Sent. The credentialing team can see it now.";
   });
@@ -376,7 +410,16 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     if (input.outcome === "declined") {
       const reviewer = people.find((p) => p.id === input.fairnessReviewer)!;
       const proposed: ProposedDecline = {
-        id: randomUUID(), by: ctx.person.id, on: today, reason, grounds: input.grounds as Grounds, votesFor: input.votesFor!, votesAgainst: input.votesAgainst!, reviewer: reviewer.id, evidenceHash: hash, end: null,
+        id: randomUUID(),
+        by: ctx.person.id,
+        on: today,
+        reason,
+        grounds: input.grounds as Grounds,
+        votesFor: input.votesFor!,
+        votesAgainst: input.votesAgainst!,
+        reviewer: reviewer.id,
+        evidenceHash: hash,
+        end: null,
       };
       await insert(tx, "proposed_decline", [rows.proposedRow(ws, caseId, proposed)]);
       await log("proposed", `Signed a decision to decline ${subject.name}. It is final when ${reviewer.name} has reviewed it for discrimination and confirmed it. ${reason}`, {
@@ -411,7 +454,9 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
     await tx.query(
       `insert into credentialing.membership as m (workspace_id, provider_id, status, since, next_review_on) values ($1, $2, 'active', $3::date, $4::date)
        on conflict (workspace_id, provider_id) do update
-         set status = 'active', ended_on = null, since = case when m.status = 'ended' then excluded.since else m.since end, next_review_on = case when $5::boolean then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
+         set status = 'active', ended_on = null,
+           since = case when m.status = 'ended' then excluded.since else m.since end, next_review_on = case when $5::boolean
+             then least(m.next_review_on, excluded.next_review_on) else excluded.next_review_on end`,
       [ws, subject.id, today, addMonths(today, input.reviewInMonths!), why === "monitoring"],
     );
     await noteDecision(tx, ws, subject.npi);
@@ -466,7 +511,10 @@ export const runMonthly = (ctx: Context) =>
       const questions = results.reduce((sum, r) => sum + r.asked, 0);
       const flagged = results.filter((r) => r.hits.length > 0).length;
       await insert(tx, "monitoring_run", [{ workspace_id: ws, id: randomUUID(), ran_on: today, ran_by: ctx.person.id, providers: results.length, questions, results }]);
-      const summary = `Ran ${questions} checks on ${results.length} providers. ${flagged === 0 ? "No new findings." : `${flagged} ${flagged === 1 ? "needs" : "need"} review.`}${reviews.size === 0 ? "" : ` Opened recredentialing for ${reviews.size} ${reviews.size === 1 ? "provider" : "providers"}.`}`;
+      const found = flagged === 0 ? "No new findings." : `${flagged} ${flagged === 1 ? "needs" : "need"} review.`;
+      const providers = reviews.size === 1 ? "provider" : "providers";
+      const opened = reviews.size === 0 ? "" : ` Opened recredentialing for ${reviews.size} ${providers}.`;
+      const summary = `Ran ${questions} checks on ${results.length} providers. ${found}${opened}`;
       await writeLog(tx, ws, ctx.now, { actor: ctx.person.id, action: "monitored", caseId: null, summary });
       await bringUpToDate(tx, ws, ctx.now);
       return summary;

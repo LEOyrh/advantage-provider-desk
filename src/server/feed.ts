@@ -45,7 +45,9 @@ export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: strin
   ]);
   const known = knownBy([...subjects.values()], memberships, files, today);
   const told = lastOf(changes);
-  const news = newsFor(entriesIn(told), entriesOf({ today, subjects, memberships, moments: files.map((file) => momentOf(file, today)), known, roster, places, listings }), today, (npi) => neverPaid(npi, { subjects, files }));
+  const moments = files.map((file) => momentOf(file, today));
+  const entries = entriesOf({ today, subjects, memberships, moments, known, roster, places, listings });
+  const news = newsFor(entriesIn(told), entries, today, (npi) => neverPaid(npi, { subjects, files }));
   if (news.length === 0) return;
   const forClaims = (entry: Entry) => {
     const before = told.get(keyOf(entry));
@@ -74,7 +76,11 @@ export async function writeChanges(tx: Db, ws: string, now: Date, news: { entry:
   // A program that has the directory asks by the second whether it changed. So no two changes share one, and none is dated
   // to before it waited for its turn.
   const [{ at }] = await tx.query<{ at: string }>("select greatest(clock_timestamp(), max(told_at) + interval '1 second')::text as at from credentialing.network_change where workspace_id = $1", [ws]);
-  await insert(tx, "network_change", news.map(({ entry, claims, members }) => ({ ...rows.changeRow(ws, { entry, claims: claims ? "waiting" : "not_needed", forMembers: members, caseId, madeOn: dayIn(now) }), told_at: at })));
+  const made = news.map(({ entry, claims, members }) => ({
+    ...rows.changeRow(ws, { entry, claims: claims ? "waiting" : "not_needed", forMembers: members, caseId, madeOn: dayIn(now) }),
+    told_at: at,
+  }));
+  await insert(tx, "network_change", made);
   const names = [...new Set(news.map(({ entry }) => entry.name))];
   const howMany = news.length === 1 ? "One change" : `${news.length} changes`;
   await writeLog(tx, ws, now, {

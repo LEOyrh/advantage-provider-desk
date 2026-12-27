@@ -98,8 +98,31 @@ export async function loadSubjects(db: Db, ws: string, caseId: string | null = n
       const { confirmed, namedAtWork } = p as Record<string, object | null>;
       const subject =
         kind === "practitioner"
-          ? { kind, id, name, npi, formerNames: p.formerNames, birthDate: p.birthDate, profession: p.profession, specialty: p.specialty, locations: places, ...(confirmed && { confirmed }), ...(namedAtWork && { namedAtWork }) }
-          : { kind, id, name, npi, facilityType: p.facilityType, ...(operatedBy ? { operatedBy } : {}), locations: places, owners: ownedBy.get(id) ?? [], staff: worksAt.get(id) ?? [], ...(confirmed && { confirmed }) };
+          ? {
+              kind,
+              id,
+              name,
+              npi,
+              formerNames: p.formerNames,
+              birthDate: p.birthDate,
+              profession: p.profession,
+              specialty: p.specialty,
+              locations: places,
+              ...(confirmed && { confirmed }),
+              ...(namedAtWork && { namedAtWork }),
+            }
+          : {
+              kind,
+              id,
+              name,
+              npi,
+              facilityType: p.facilityType,
+              ...(operatedBy ? { operatedBy } : {}),
+              locations: places,
+              owners: ownedBy.get(id) ?? [],
+              staff: worksAt.get(id) ?? [],
+              ...(confirmed && { confirmed }),
+            };
       return [id, subject as Subject];
     }),
   );

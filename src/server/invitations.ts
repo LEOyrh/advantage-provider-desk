@@ -192,7 +192,10 @@ export async function findTakenUp(db: Db, accountId: string, npi: string): Promi
 export async function takeUp(db: Db, code: string, accountId: string, today: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     // Everyone who wants this invitation waits here, and so does a new link. What is read next is true until the end.
-    const [i] = await tx.query<{ ws: string; id: string; npi: string; hash: string }>("select workspace_id as ws, id, npi, code_hash as hash from credentialing.invitation where code_hash = $1 for update", [sha256(code)]);
+    const [i] = await tx.query<{ ws: string; id: string; npi: string; hash: string }>(
+      "select workspace_id as ws, id, npi, code_hash as hash from credentialing.invitation where code_hash = $1 for update",
+      [sha256(code)],
+    );
     if (!i) return false;
     const [other] = await tx.query("select 1 from credentialing.invitation_progress where workspace_id = $1 and invitation_id = $2 and code_hash = $3 and account_id is distinct from $4", [i.ws, i.id, i.hash, accountId]);
     if (other) return false;
@@ -221,11 +224,18 @@ export const noteProgress = (tx: Db, accountId: string, answers: Answers, today:
 
 const TELL = 'returning workspace_id as ws, invitation_id as "id"';
 /** The inviter's desk before the invitation, which is the order in which a desk is deleted. See holdOwner. */
-const holdDesks = (tx: Db, where: string, values: string[]) => tx.query(`select 1 from credentialing.workspace where id in (select workspace_id from credentialing.invitation_progress where ${where}) order by id for key share`, values);
+const holdDesks = (tx: Db, where: string, values: string[]) => {
+  const theirs = `select workspace_id from credentialing.invitation_progress where ${where}`;
+  return tx.query(`select 1 from credentialing.workspace where id in (${theirs}) order by id for key share`, values);
+};
 
 export async function noteSent(tx: Db, accountId: string, npi: string, today: string): Promise<void> {
   await holdDesks(tx, "account_id = $1 and npi = $2 and sent_on is null", [accountId, npi]);
-  const sent = await tx.query<{ ws: string; id: string }>(`update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3 where account_id = $1 and npi = $2 and sent_on is null ${TELL}`, [accountId, npi, today]);
+  const sent = await tx.query<{ ws: string; id: string }>(
+    `update credentialing.invitation_progress set part = 'sign', moved_on = $3, sent_on = $3
+     where account_id = $1 and npi = $2 and sent_on is null ${TELL}`,
+    [accountId, npi, today],
+  );
   for (const invitation of sent) await tellInviter(tx, invitation, "sent");
 }
 

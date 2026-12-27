@@ -100,7 +100,14 @@ const loadAll = async (tx: Db, ws: string) => {
  * Asks the exclusion list about people on the roster of one organization. Whoever is in the network is left out, because
  * the plan checks them itself. An organization that has left, and has not come back, is no business of the plan.
  */
-async function screen(tx: Db, ctx: Context, { subjects, files, memberships, people }: Awaited<ReturnType<typeof loadAll>>, organizationId: string, wanted: Set<string>, because: Look["because"]): Promise<MonitoringResult | null> {
+async function screen(
+  tx: Db,
+  ctx: Context,
+  { subjects, files, memberships, people }: Awaited<ReturnType<typeof loadAll>>,
+  organizationId: string,
+  wanted: Set<string>,
+  because: Look["because"],
+): Promise<MonitoringResult | null> {
   const subject = subjects.get(organizationId)!;
   const theirs = files.filter((f) => f.record.subject.id === organizationId);
   const concerns = theirs.some((f) => !f.decision) || memberships.some((m) => m.providerId === organizationId && m.status === "active");
@@ -127,7 +134,13 @@ export async function screenWhereTheyWork(tx: Db, ctx: Context, npi: string) {
   const all = await loadAll(tx, ctx.workspaceId);
   const self = [...all.subjects.values()].find((s) => s.kind === "practitioner" && s.npi === npi);
   if (self?.confirmed?.some((one) => one.line === "exclusion" && one.place !== null && one.over === null) && all.memberships.some((m) => m.providerId === self.id && m.status === "active")) {
-    await takeIn(tx, ctx, { subject: self, files: all.files, people: all.people, questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }], because: "a check on someone who works there" });
+    await takeIn(tx, ctx, {
+      subject: self,
+      files: all.files,
+      people: all.people,
+      questions: [{ requirementId: "exclusion", target: null, source: "oig_exclusions" }],
+      because: "a check on someone who works there",
+    });
   }
   for (const subject of all.subjects.values())
     if (subject.kind === "organization" && subject.staff.some((s) => s.id === npi)) await screen(tx, ctx, all, subject.id, new Set([npi]), "a check on someone who works there");

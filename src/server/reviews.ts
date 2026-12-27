@@ -58,7 +58,18 @@ export async function openReviews(tx: Db, ctx: Context): Promise<Map<string, str
     const form = formLine(evaluate(file, today))!;
     const dueOn = signBy(today, nextReviewOn);
     const message = "Review your information, answer the questions and sign.";
-    await insert(tx, "applicant_request", [rows.requestRow(ws, record.id, { id: randomUUID(), requirementId: form.requirement.id, target: null, message, sentBy: ctx.person.id, sentOn: today, dueOn, about: questionOn(file, form).map(problemOf) })]);
+    await insert(tx, "applicant_request", [
+      rows.requestRow(ws, record.id, {
+        id: randomUUID(),
+        requirementId: form.requirement.id,
+        target: null,
+        message,
+        sentBy: ctx.person.id,
+        sentOn: today,
+        dueOn,
+        about: questionOn(file, form).map(problemOf),
+      }),
+    ]);
     const along = papers.documents.length > 0 ? ` ${papers.documents.length === 1 ? "One document was" : `${papers.documents.length} documents were`} carried over from the last file.` : "";
     await writeLog(tx, ws, ctx.now, {
       actor: "system",

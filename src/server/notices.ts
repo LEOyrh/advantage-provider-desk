@@ -103,7 +103,11 @@ async function handOver(db: Db, id: string, held = false): Promise<boolean> {
     // The desk, its files, then the email, because a command takes them in that order too.
     const desks = await tx.query<{ ws: string }>("select w.id as ws from credentialing.workspace w join credentialing.outbox o on o.account_id = w.account_id where o.id = $1 order by w.id", [id]);
     for (const { ws } of desks) await holdOwner(tx, ws);
-    await tx.query("select 1 from credentialing.credential_case c where exists (select from credentialing.notice n where n.outbox_id = $1 and n.workspace_id = c.workspace_id and n.case_id = c.id) order by c.workspace_id, c.id for no key update", [id]);
+    const about = "select from credentialing.notice n where n.outbox_id = $1 and n.workspace_id = c.workspace_id and n.case_id = c.id";
+    await tx.query(
+      `select 1 from credentialing.credential_case c where exists (${about}) order by c.workspace_id, c.id for no key update`,
+      [id],
+    );
     if (!(await giveUpOn(tx, id, held))) return false;
     const files = await tx.query<{ ws: string; caseId: string; assignedTo: string; name: string }>(
       `select distinct n.workspace_id as ws, n.case_id as "caseId", c.assigned_to as "assignedTo", p.name
@@ -111,8 +115,11 @@ async function handOver(db: Db, id: string, held = false): Promise<boolean> {
        join credentialing.provider p on p.workspace_id = c.workspace_id and p.id = c.provider_id where n.outbox_id = $1`,
       [id],
     );
-    for (const { ws, caseId, assignedTo, name } of files)
-      await tell(tx, ws, [{ to: assignedTo, kind: "email_failed", caseId, about: `${caseId} ${id}`, says: `We could not send ${name} an email about this file. Contact them by phone.` }], await deskClock(tx, ws));
+    for (const { ws, caseId, assignedTo, name } of files) {
+      const says = `We could not send ${name} an email about this file. Contact them by phone.`;
+      const line = { to: assignedTo, kind: "email_failed" as const, caseId, about: `${caseId} ${id}`, says };
+      await tell(tx, ws, [line], await deskClock(tx, ws));
+    }
     return true;
   });
 }
@@ -145,14 +152,29 @@ export const loadTray = ({ db, workspaceId, person }: Context, limit: number | n
 
 /** How many each person on this desk has not opened. Someone with none is not in it. */
 export async function countUnread(db: Db, ws: string): Promise<Record<string, number>> {
-  const rows = await db.query<{ id: string; unread: number }>("select person_id as id, count(*)::int as unread from credentialing.notice where workspace_id = $1 and read_at is null group by person_id", [ws]);
+  const rows = await db.query<{ id: string; unread: number }>(
+    `select person_id as id, count(*)::int as unread from credentialing.notice
+     where workspace_id = $1 and read_at is null group by person_id`,
+    [ws],
+  );
   return Object.fromEntries(rows.map(({ id, unread }) => [id, unread]));
 }
 
 /** Marks these as read, as long as they are this person's own. Returns the first, so the page can go to what it is about. */
-export async function markRead({ db, workspaceId, person, now }: Pick<Context, "db" | "workspaceId" | "now"> & { person: { id: string } }, ids: string[]): Promise<{ caseId: string | null; kind: NoticeKind } | null> {
-  await db.query("update credentialing.notice set read_at = $4 where workspace_id = $1 and person_id = $2 and id::text = any($3::text[]) and read_at is null", [workspaceId, person.id, ids, now.toISOString()]);
-  const [found] = await db.query<{ caseId: string | null; kind: NoticeKind }>(`select case_id as "caseId", kind from credentialing.notice where workspace_id = $1 and person_id = $2 and id::text = any($3::text[]) limit 1`, [workspaceId, person.id, ids]);
+export async function markRead(
+  { db, workspaceId, person, now }: Pick<Context, "db" | "workspaceId" | "now"> & { person: { id: string } },
+  ids: string[],
+): Promise<{ caseId: string | null; kind: NoticeKind } | null> {
+  await db.query(
+    `update credentialing.notice set read_at = $4
+     where workspace_id = $1 and person_id = $2 and id::text = any($3::text[]) and read_at is null`,
+    [workspaceId, person.id, ids, now.toISOString()],
+  );
+  const [found] = await db.query<{ caseId: string | null; kind: NoticeKind }>(
+    `select case_id as "caseId", kind from credentialing.notice
+     where workspace_id = $1 and person_id = $2 and id::text = any($3::text[]) limit 1`,
+    [workspaceId, person.id, ids],
+  );
   return found ?? null;
 }
 
