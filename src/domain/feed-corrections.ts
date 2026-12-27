@@ -4,26 +4,23 @@ import { asksLastName, problemsIn, type DirectoryRecord, type Problem } from "./
 import type { Place } from "./feed";
 import type { Difference } from "./claims-comparison";
 
-/** What people have to correct in the directory and the claims system, or add to them. */
+/** What people have to correct or add in the directory and the claims system. */
 
 export interface Corrections {
-  /** Locations without a street address, and everyone it holds up. An address is asked for once, however many work there. */
+  /** Locations without a street address, with every provider affected. Each address is requested only once. */
   addresses: { place: Place; affected: LastChange[] }[];
-  /** Providers whose record in the directory is incomplete. */
   records: { record: DirectoryRecord; change: LastChange; found: Problem[]; needsLastName: boolean }[];
-  /** What the claims system has wrong, apart from changes that are still on their way there. */
+  /** What is wrong in the claims system, apart from changes that are still being sent. */
   claims: Difference[];
-  /** Changes that claims refuses again until somebody adds the address. Adding it sends the change as well. */
+  /** Changes that the claims system rejects until someone adds the address. Adding it also sends the change again. */
   forAddress: LastChange[];
 }
 
 interface Known {
-  /** The last change for each provider at each location. */
   last: LastChange[];
-  /** The directory as members see it now. */
   directory: DirectoryRecord[];
   places: Map<string, Place>;
-  /** Where the claims system differs from what we sent. Null while it does not respond. */
+  /** Where the claims system differs from what was sent. Null while it doesn't respond. */
   wrong: (Difference & { onItsWay: boolean })[] | null;
   today: string;
 }
@@ -40,7 +37,7 @@ export function correctionsNeeded({ last, directory, places, wrong, today }: Kno
     .map((record) => ({
       record,
       change: last.find(({ entry }) => entry.npi === record.npi)!,
-      // Medicare's codes for a provider start with P, and its codes for an address with A.
+      // CMS's codes for provider problems start with P, and its codes for address problems start with A.
       found: (problems.get(record.npi) ?? []).filter(({ code }) => code.startsWith("P")),
       needsLastName: unnamed.has(record.npi),
     }))

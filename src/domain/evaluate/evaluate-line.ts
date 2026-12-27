@@ -17,32 +17,32 @@ import { documentsFor, latestReadings } from "./readings";
 import { openRequest } from "./requests";
 import type { Target } from "./targets";
 
-/** What is true about one line today. */
+/** Works out the status and the issues of one item on a given day. */
 
 export function evaluateLine(file: CaseFile, { requirement, target, targetName, location, gone = false, needed = true }: Target, today: string, ignoreAge: boolean): Line {
   const id = target ? `${requirement.id}:${target}` : requirement.id;
   const { subject } = file.record;
   const maxAgeDays = ignoreAge ? null : requirement.maxAgeDays;
 
-  // The documents, and what was read in them.
+  // The documents and the values read from them.
   const documents = documentsFor(file, requirement, target, location);
   const letters = file.documents.filter((doc) => doc.kind === "explanation" && doc.target === id);
   const readings = documents.flatMap((doc) => latestReadings(file, doc, requirement));
   const value = (field: string) => readings.find((r) => r.field === field && usable(r))?.value ?? null;
   const byLetter = documents.at(-1)?.kind === "license_letter" && mayUseLetter(subject, LETTER_FOR_LICENSE);
 
-  // What the sources said, and what was confirmed before.
+  // The results from sources, and matches confirmed earlier.
   const answers = answersOn(file, requirement, target, { maxAgeDays, today, byLetter });
   const { checks, check } = answers;
-  // Without a document that says the state, whoever was asked the last time is the one to ask. A tribal clinic's doctor can
-  // have a license from another state, and what one board said is not for another board to take back.
+  // If no document shows the state, use the source of the last check. A tribal clinic's doctor can be licensed in
+  // another state, and one board can't correct what another board reported.
   const licenseState = value("license_state");
   const source = (licenseState === null && last(checks)?.source) || (requirement.source?.(subject, licenseState ?? location?.state ?? "OK") ?? null);
   const confirmation = confirmationOf(file, requirement, target, id);
   const { heard, atWork, isOld } = heardOn(file, requirement, targetName ?? subject.name, answers, confirmation);
   const confirmed = confirmedHere(file, id, confirmation.cleared ?? "");
 
-  // What is wrong with the documents.
+  // Problems with the documents.
   const { problems, add } = startProblems();
   const needsDocument = needed && requirement.documents.length > 0 && file.record.reason !== "monitoring";
   if (needsDocument && documents.length === 0) {
@@ -52,10 +52,10 @@ export function evaluateLine(file: CaseFile, { requirement, target, targetName, 
     if (problems.length === 0) checkDocument({ file, requirement, documents, value, readings, location, today }, add);
   }
 
-  // What is wrong with the answer.
+  // Problems with the result.
   const documentIsGood = !problems.some((p) => !SETTLED_BY[p.kind]);
-  // The plan pays somebody in the network while their review goes on. What a source says about them counts before their
-  // papers are in, and outside of this file it always does.
+  // The plan keeps paying a provider during recredentialing, so a source result counts even before the documents are in
+  // order. With `ignoreAge`, the evaluation is used outside this file, and the result always counts.
   const countsAlone = file.record.reason === "recredentialing" || ignoreAge;
   if (source && check && (documentIsGood || countsAlone)) {
     const copy = documentIsGood ? { value, documents } : { value: () => null, documents: [] };
@@ -63,7 +63,7 @@ export function evaluateLine(file: CaseFile, { requirement, target, targetName, 
   }
   if (!confirmed) checkAfterMatch(requirement, check, isOld, confirmation, add);
 
-  // What people have settled and reviewed, as long as the evidence is still the same.
+  // Resolutions and reviews, as long as they match the current evidence.
   const evidence = {
     documents: [...documents, ...letters].map((d) => d.id),
     readings: readings.map((r) => [r.id, r.field, r.value]),
@@ -100,7 +100,10 @@ export function evaluateLine(file: CaseFile, { requirement, target, targetName, 
   return { ...line, state, goodUntil: state === "done" ? goodUntil(requirement, check, value("attestation_date"), today) : null };
 }
 
-/** A match was confirmed before, on another file or for a time that is over. An answer from before that is not enough. */
+/**
+ * Asks for a new check when a match was confirmed on another file or has ended, and the current result is from before
+ * that.
+ */
 function checkAfterMatch(requirement: Requirement, check: SourceCheck | null, isOld: boolean, { elsewhere, over }: Confirmation, add: Add) {
   if (elsewhere && check?.answer && check.checkedOn <= elsewhere.on) {
     add("out_of_date", `${requirement.title}: confirmed on another file`, `A match on this list was confirmed on ${longDate(elsewhere.on)} on ${whichFile(elsewhere)}. This result is from ${longDate(check.checkedOn)}. A later check with no match is needed.`);

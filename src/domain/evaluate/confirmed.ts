@@ -5,9 +5,9 @@ import type { CaseFile, Elsewhere, Staff, Subject } from "../types";
 import { collectReported, nameId, namesIn, type ListEntry, type answersOn } from "./checks";
 import type { Line } from "./line";
 
-/** Matches on an exclusion list that somebody has confirmed or ruled out, on this file or on another one. */
+/** Matches on an exclusion list that a person has confirmed or ruled out, on this file or another one. */
 
-/** Other files go on changing after this one is signed, so a signed file goes by what was known that day. */
+/** A signed file uses the record stored with its decision, because other files can change after the signature. */
 export const subjectOf = (file: CaseFile) => (file.decision ? file.decision.evidence.record : file.record)?.subject;
 
 export function staffOf(file: CaseFile): Staff[] {
@@ -17,28 +17,30 @@ export function staffOf(file: CaseFile): Staff[] {
 }
 
 export const confirmedHere = (file: CaseFile, lineId: string, since = "") => file.resolutions.some((r) => r.findingId.startsWith(`${lineId}/`) && r.outcome === "same_person" && r.resolvedOn > since);
-/** What was confirmed about this line on another file, or on any file if it is over. */
+/**
+ * The match confirmed for this item on another file. A match that has ended is returned for any file, including this
+ * one.
+ */
 const confirmedBefore = (file: CaseFile, lineId: string): Elsewhere | null =>
   subjectOf(file)?.confirmed?.find((one) => one.line === lineId && (one.over !== null || one.place !== null || !confirmedHere(file, lineId))) ?? null;
-/** What was confirmed on other files, and is not over. */
 export const confirmedElsewhere = (file: CaseFile): Elsewhere[] => (subjectOf(file)?.confirmed ?? []).filter((one) => one.over === null && confirmedBefore(file, one.line) === one);
 /**
- * Does it say anything new after that? Whoever confirmed it has answered for every name until then, and so has whoever let
- * them back in. On the day they are back somebody can have heard one after the decision, so that day counts.
+ * True if a result from this day isn't covered by an earlier confirmation. The person who confirmed the match reviewed
+ * every name up to that day, and so did the committee when it approved the provider again. A result from the day of
+ * that approval counts as new, because it may have arrived after the decision.
  */
 const isNewAfter = (one: Elsewhere | null | undefined, on: string) => !one || (one.over === null ? on > one.on : on >= one.over);
 /**
- * Does it still count that somebody said "that is someone else"? Not if it was confirmed since then that it is them. After
- * that it counts for good, also when they are back. The file and the monthly check both go by this, or one of them holds a
- * name that the other one never shows to anybody.
+ * True if ruling out a name still counts, which means that no match was confirmed on that day or later. Files and
+ * monthly monitoring must both use this function. Otherwise one could hold a provider over a name that the other never
+ * shows to anyone.
  */
 export const stillRuledOut = (ruledOn: string, confirmedOn: string | null | undefined) => !confirmedOn || ruledOn > confirmedOn;
 
-/** Whether somebody on this line was confirmed before, on another file or on a roster, and whether that is over. */
+/** Finds an earlier confirmed match for this item, on another file or on a roster, and whether it has ended. */
 export function confirmationOf(file: CaseFile, requirement: Requirement, target: string | null, lineId: string) {
   const confirmedOnce = confirmedBefore(file, lineId);
   const elsewhere = confirmedOnce?.over === null ? confirmedOnce : null;
-  // Someone on a roster who was confirmed once, and for whom that is over.
   const onRoster = requirement.per === "staff" ? staffOf(file).find((s) => s.id === target) : undefined;
   const cleared = onRoster?.clearedOn ?? null;
   const isNew = (on: string) => (cleared !== null ? on > cleared : isNewAfter(confirmedOnce, on));
@@ -47,8 +49,8 @@ export function confirmationOf(file: CaseFile, requirement: Requirement, target:
 export type Confirmation = ReturnType<typeof confirmationOf>;
 
 /**
- * Everything the sources have said about somebody that still has to be answered. `isOld` is for an answer that has a name
- * and is from before the day an earlier match was over.
+ * Everything the sources reported about this person or organization that still needs a response. `isOld` is true when
+ * the current result has a matching name but is from before an earlier match ended.
  */
 export function heardOn(file: CaseFile, requirement: Requirement, who: string, { check, everything }: Pick<ReturnType<typeof answersOn>, "check" | "everything">, { isNew, over }: Confirmation) {
   const isOld = over !== null && check?.answer != null && !isNew(check.checkedOn) && namesIn(check.answer, who).length > 0;
@@ -59,8 +61,8 @@ export function heardOn(file: CaseFile, requirement: Requirement, who: string, {
 }
 
 /**
- * The names the list had when it was asked for the places where somebody works, newest first, and nobody has answered for.
- * One can be ruled out there or on a file of their own. A file goes on showing the ones that somebody has settled on it.
+ * Matching names found while checking the places where this person works, newest first. Names that were ruled out there
+ * or on the person's own file are left out. A file keeps showing the names that were resolved on it.
  */
 export function namedAtWork(subject: Subject | undefined, file: CaseFile | null = null): Line["atWork"] {
   if (subject?.kind !== "practitioner") return [];
@@ -76,7 +78,10 @@ export function namedAtWork(subject: Subject | undefined, file: CaseFile | null 
 export const whichFile = ({ place }: Elsewhere) => (place === null ? "an earlier file for the same provider" : `the file of ${place}`);
 export const listOf = ({ line }: Elsewhere, file: CaseFile) => REQUIREMENTS.find((r) => r.id === line.split(":")[0])!.source!(file.record.subject, "OK");
 
-/** Only a look at the list from a later day says that this is over. It has nothing on them, or somebody has compared every name on it since and they are other people. */
+/**
+ * True if a later check shows that this match has ended. Either the list no longer has the name, or a person has
+ * compared every name on it and ruled them all out.
+ */
 export function isOver(on: string, line: Line | undefined): boolean {
   if (!line?.check?.answer || line.check.checkedOn <= on) return false;
   const names = line.findings.filter((f) => f.kind === "possible_match");

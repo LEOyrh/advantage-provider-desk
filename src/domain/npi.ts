@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
 /**
- * A number that passes the official check digit (Luhn, with 80840 in front) can belong to a real person. Nothing here
- * may ever be made up about one of those.
+ * True if the number passes the official check digit (Luhn, with 80840 in front), so it can belong to a real person.
+ * The app must never show fictional data about such a number.
  */
 export function couldBeReal(npi: string): boolean {
   if (!/^\d{10}$/.test(npi)) return false;

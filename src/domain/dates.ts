@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-/** Calendar dates as YYYY-MM-DD text. Deadlines here are counted in days, so time zones stay out of it. */
+/** Calendar dates as YYYY-MM-DD text. Deadlines are counted in whole days, so time zones don't matter. */
 
 const DAY = 86_400_000;
 const toTime = (date: string) => Date.parse(`${date}T00:00:00Z`);
@@ -25,13 +25,13 @@ export const monthIndex = (yearMonth: string) => {
   return year * 12 + (month - 1);
 };
 
-/** The day it is in Oklahoma. Something done at eight in the evening is not done tomorrow. */
+/** Today's date in Oklahoma. In UTC, an action in the evening would already count for the next day. */
 export const dayIn = (now: Date) => {
   const part = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now).map((p) => [p.type, p.value]));
   return `${part.year}-${part.month}-${part.day}`;
 };
 
-/** For people to read. Text that is not a date is shown as it is. */
+/** Formats a date for display. Text that isn't a date is returned unchanged. */
 export const longDate = (date: string) =>
   isDate(date) ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(toTime(date)) : date;
 

@@ -3,19 +3,22 @@ import { normalizePersonName } from "../names";
 import type { FindingKind, Subject } from "../types";
 
 /**
- * How a finding is worded on the screen, and under which words it is stored. The finding about a different name is here
- * because the checks of documents and of answers both raise it.
+ * The wording of findings, both as shown and as stored. `checkName` is here because the checks of documents and of
+ * results both use it.
  */
 
 /**
- * What people settled, and what they asked an applicant, is stored under the words a problem had that day. So when it gets
- * better words, the ones it is stored under stay here in `was`. Without them, a new version would forget both.
+ * Resolutions and requests are stored with the wording a problem had that day. When the wording changes, the old one
+ * stays in `was`, or a new version of the app wouldn't recognize what was stored.
  */
 export type Text = string | { now: string; was: string };
 export const shown = (text: Text) => (typeof text === "string" ? text : text.now);
 export const stored = (text: Text) => (typeof text === "string" ? text : text.was);
 
-/** `about` is what the problem is about, when that is more than its text says. `ownId` is for one that has to be found by its id. */
+/**
+ * `about` identifies what the problem is about when the text isn't enough. `ownId` is for a problem that must be found
+ * by its ID.
+ */
 export type Add = (kind: FindingKind, title: Text, detail: Text, about?: unknown, ownId?: string) => void;
 export type Value = (field: string) => string | null;
 

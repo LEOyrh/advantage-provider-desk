@@ -7,19 +7,16 @@ import { REQUIREMENTS, isFor } from "./policy";
 import { confirmedOn } from "./stops";
 import type { CaseDocument, CaseFile, Person, SourceCheck, SourceId, Subject } from "./types";
 
-/** The monthly look at everyone already in the network. */
-
-/** How long after one monthly run the next one is due. */
 export const MONITORING_DAYS = 30;
 
 export const mayRunMonitoring = (person: Person) => person.role === "coordinator" || person.role === "compliance";
 
-/** The last time all of it was looked at. A file the monthly check opened holds only what it found. */
+/** The last full approval. A file opened by monthly monitoring only has the items that monitoring found. */
 export const lastReview = (files: CaseFile[]) => files.filter((file) => file.decision?.outcome === "approved" && file.record.reason !== "monitoring").at(-1) ?? null;
 
 /**
- * The letters that take the place of a state license, from the file on which the committee approved them. The monthly check
- * needs them, because a state that never licensed the facility has no record of it.
+ * Letters that replace a state license, from the file on which the committee accepted them. Monthly monitoring needs
+ * them, because a state that never licensed the facility has no record of it.
  */
 export function lettersFor(subject: Subject, files: CaseFile[]): { file: CaseFile; letters: CaseDocument[] } | null {
   const file = lastReview(files.filter((one) => one.record.subject.id === subject.id));
@@ -34,12 +31,11 @@ export interface MonthlyQuestion {
 }
 
 /**
- * What to ask about one provider. If this system approved them, ask the same sources as in that full review: a tribal
- * clinic's doctor may be licensed in Texas. Otherwise work it out from the profile. A file the monthly check opened
- * itself holds only what it found, so it is never the list to go by.
+ * What to check for one provider. If the app has a full review, use the same sources, because a tribal clinic's doctor
+ * may be licensed in Texas. Otherwise, work it out from the profile.
  */
 export function monthlyQuestions(subject: Subject, fullReview: Evaluation | null): MonthlyQuestion[] {
-  // People come and go between two full reviews, so the roster of today is what counts.
+  // Staff change between full reviews, so use today's roster.
   const staff = staffQuestions(subject, () => true);
   if (fullReview) {
     const asked = fullReview.lines
@@ -57,7 +53,7 @@ export function monthlyQuestions(subject: Subject, fullReview: Evaluation | null
   return [...rest, ...staff];
 }
 
-/** What to ask about the people on a roster. Whoever is in the network is checked on their own, and everybody else here. */
+/** The checks for people on a roster. Anyone who is in the network themselves is checked separately. */
 export const staffQuestions = (subject: Subject, wanted: (npi: string) => boolean): MonthlyQuestion[] =>
   subject.kind !== "organization"
     ? []
@@ -71,11 +67,10 @@ export interface Hit {
 }
 
 /**
- * What in this month's answers needs a person. The answers go through the same rules as a file, so whatever would stop
- * an approval is noticed here too. What people already settled does not come back: a problem that was weighed in an
- * approval, or a name that turned out to be someone else. Someone confirmed as excluded always comes back, because a
- * hospital can hire them again, and because somebody else may have thought before that it was not them. The date on an
- * action plays no part, because boards report late.
+ * Finds what a person has to review in this month's results, using the same rules as a file. Problems accepted in an
+ * approval and names that were ruled out don't come back. A confirmed excluded person always does, because a hospital
+ * can hire them again and an earlier comparison may have wrongly ruled them out. The date of an action doesn't matter,
+ * because boards report late.
  */
 export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFile[], today: string): { fresh: Hit[]; cleared: Hit[] } {
   const theirs = files.filter((file) => file.record.subject.id === subject.id);
@@ -85,7 +80,7 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
   };
   const settled = theirs.flatMap((file) => [
     ...evaluate(file, today).findings.flatMap((f) => (f.resolution ? [{ ...f.resolution, sameAs: f.sameAs, approved: file.decision?.outcome === "approved" }] : [])),
-    // What somebody said about a name counts whether or not the file still shows it.
+    // A resolution counts even if the file no longer shows the finding.
     ...file.resolutions.map((r) => ({ ...r, approved: false })),
   ]);
   const isKnown = ({ check, finding }: Hit) => {
@@ -103,22 +98,21 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
 export const describeHit = ({ finding }: Hit) => `${finding.title}. ${finding.detail}`;
 
 const lineFor = (check: SourceCheck, open: Evaluation) => open.lines.find((l) => l.requirement.id === check.requirementId && l.target === check.target);
-/** Is that anything else than what the file says already? */
 export const isNews = (check: SourceCheck, open: Evaluation) => fingerprintOf(lineFor(check, open)?.check?.answer) !== fingerprintOf(check.answer);
 
-/** Confirmed on the file of a place where they work, and not over. */
+/** A match that was confirmed on the file of an organization where the person works, and hasn't ended. */
 const confirmedAtWork = (subject: Subject) => subject.confirmed?.find((one) => one.line === "exclusion" && one.place !== null && one.over === null) ?? null;
 
 /**
- * What these answers mean for a provider: what is new, and what goes onto the file that is open, or onto one that has to be
- * opened for it. `files` are the files of everybody, because it can have been confirmed on any of them.
+ * Decides what this month's results mean for a provider: what is new, and which results go on the open file or on a new
+ * one. `files` has the files of all providers, because a match can be confirmed on any of them.
  */
 export function sortAnswers(subject: Subject, checks: SourceCheck[], files: CaseFile[], today: string) {
   const { fresh, cleared } = readMonth(subject, checks, files, today);
   const open = files.find((file) => file.record.subject.id === subject.id && !file.decision) ?? null;
   const says = open && evaluate(open, today);
-  // Somebody confirmed it on the file of a place where they work. What the list says about them has to be on a file of their
-  // own then, clean or not, because nobody but the committee can end it.
+  // The match was confirmed on the file of an organization where the person works. Their own file then needs a result
+  // from the list too, with or without a match, because only the committee can end it.
   const atWork = confirmedAtWork(subject);
   const owed = atWork && !says?.lines.some((line) => line.requirement.id === "exclusion") ? checks.find((check) => check.requirementId === "exclusion") : undefined;
   const found = new Set([...fresh.map((hit) => hit.check), ...(owed ? [owed] : [])]);
@@ -126,21 +120,24 @@ export function sortAnswers(subject: Subject, checks: SourceCheck[], files: Case
 }
 
 /**
- * What goes onto a file that is already open. `found` are the answers that need a person. One about something the file
- * has no line for goes on it even if the source was down, or nobody would ever ask again. One that says the same as the
- * file goes on it when that proof is too old. A clean answer goes on the line that waits for one: a license was renewed, a
- * name is gone from a list, or nobody had asked about someone on a roster yet.
+ * The results to add to a file that is already open. `found` holds the ones that need a person.
+ *
+ * If the file has no item for such a result, it is added even if the source didn't respond, or nobody would check
+ * again. A result that matches the file is only added when the file's check has expired. A result without problems is
+ * added when an item is waiting for one: a license was renewed, a name was removed from a list, or a staff member
+ * hadn't been checked yet.
  */
 export function newToFile(checks: SourceCheck[], found: Set<SourceCheck>, open: Evaluation): SourceCheck[] {
   return checks.filter((check) => {
     const line = lineFor(check, open);
     if (!line) return found.has(check);
     if (check.outcome !== "answered") return false;
-    /** It says something else, or the proof on the file is too old and it waits for a newer one that says the same. */
+    /** The result differs from the file, or the file's check has expired and needs a newer one. */
     const isAwaited = isNews(check, open) || line.findings.some((f) => f.kind === "out_of_date");
     if (!found.has(check)) {
       if (!line.check) return line.requirement.per === "staff";
-      // For someone who was confirmed here a clean answer ends nothing. Someone on a roster is the exception, see `Staff.clearedOn`.
+      // A clean result doesn't end a match that was confirmed on this file, except for people on a roster, see
+      // `Staff.clearedOn`.
       return line.findings.length > 0 && (!line.confirmed || line.requirement.per === "staff") && isAwaited;
     }
     return isAwaited;

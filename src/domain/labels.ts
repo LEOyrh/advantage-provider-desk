@@ -2,8 +2,8 @@
 import type { Grounds, Person, Role } from "./types";
 
 /**
- * Names and small wordings that the browser needs too. Nothing in here may import the rules, or every page would download
- * them. What describes a whole file is in describe.ts.
+ * Names and short texts that the browser needs too. This file must not import the rules, or every page would have to
+ * download them. Texts about a whole file are in describe.ts.
  */
 
 export const stateName = (code: string) => ({ OK: "Oklahoma", TX: "Texas" })[code] ?? code;
@@ -17,7 +17,6 @@ export const ROLE_NAMES: Record<Role, string> = {
   applicant: "Applicant",
 };
 
-/** What each of them does here, in a sentence or two. */
 export const ROLE_DOES: Record<Role, string> = {
   coordinator: "Prepares the file by reviewing documents, checking sources and resolving issues. Cannot approve or decline.",
   medical_director: "Approves files that do not need a committee decision. Cannot approve a file they worked on.",
@@ -27,7 +26,7 @@ export const ROLE_DOES: Record<Role, string> = {
   applicant: "Completes the application, sends documents and answers questions. Can see only their own file.",
 };
 
-/** In the log. Applicants choose their own name, and it can be the name of someone at the plan. */
+/** The name in the activity log. Applicants choose their own name, so the role shows that they aren't staff. */
 export const nameInLog = ({ name, role }: Person): string => (role === "applicant" ? `${name}, applicant` : name);
 
 export const GROUNDS_NAMES: Record<Grounds, string> = {

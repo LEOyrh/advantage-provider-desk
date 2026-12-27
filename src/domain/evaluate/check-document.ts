@@ -11,20 +11,20 @@ import { checkName, shown, stored, type Add, type Text, type Value } from "./fin
 import { notAsked, unread } from "./readings";
 import { alsoSaid, everyOwner, formerOwners, listedOwners, saleOf } from "./signed-form";
 
-/** What is wrong with the documents on a line. */
-
 const LIMITS = /n't\b|\b(not|no|never|none|cannot|fails?|failed|except(ion|ions|ing)?|excluding|other than|apart from|aside from|besides|but|unless|until|once|if|pending|some|most|nearly|almost|doubt|doubtful)\b/i;
 /**
- * Does the letter say that the facility meets all of the state's standards? A sentence with "not", "except" and the like can
- * mean something else, so it does not count as a yes. Then the facility sends a clearer letter, or its license. The names in
- * it are left out, because a hospital can be called "Not-for-Profit".
+ * True if the letter clearly says that the facility meets all of the state's standards. A sentence with a word such as
+ * "not" or "except" may mean something else, so it doesn't count, and the facility has to send a clearer letter or its
+ * license. Names are removed first, because a hospital can be called "Not-for-Profit".
  */
 const saysItMeetsAll = (sentence: string, names: string[]) => {
   const says = names.reduce((text, name) => text.replaceAll(name, ""), sentence).replaceAll("’", "'");
   return /\bmeets\b.*\b(all\b.*\bstandards|every\b.*\bstandard)\b/i.test(says) && !LIMITS.test(says);
 };
 
-/** The line cannot go on until every value is read, so the first problem is enough here. The screen lists them all. */
+/**
+ * Adds only the first problem, because the item can't move on until every value is read. The page lists all of them.
+ */
 export function checkReadings(requirement: Requirement, documents: CaseDocument[], readings: Reading[], add: Add) {
   for (const doc of documents) {
     const [field] = unread({ requirement, readings }, doc);
@@ -45,7 +45,7 @@ export function checkReadings(requirement: Requirement, documents: CaseDocument[
   }
 }
 
-/** Is the facility operated by somebody for whom the law lets a letter take the place of the usual document? */
+/** True if the law lets this facility's operator send a letter instead of the usual document. */
 export const mayUseLetter = (subject: Subject, operators: ReadonlySet<string>) => subject.kind === "organization" && operators.has(subject.operatedBy ?? "");
 
 interface DocumentContext {
@@ -74,10 +74,11 @@ export function checkDocument({ file, requirement, documents, value, readings, l
         const was = field === "work_limits" ? "a limit on doing the work" : what;
         if (said) add("declared", { now: `The applicant reports ${what}`, was: `The applicant reports ${was}` }, { now: `The application says: "${said.quote}" The applicant's explanation is on the form.`, was: `The application says: "${said.quote}" What they wrote about it is on the form.` });
       }
-      // Most forms have nothing here, so it is not one of the values that have to be read.
+      // Most forms don't have this field, so it isn't one of the values that must be read.
       for (const { value: changes } of alsoSaid(file, documents, "changes")) add("changed", "The provider reported a change", `The provider wrote: "${changes}" Record how this was handled.`, changes);
       for (const { value: question } of alsoSaid(file, documents, "taken_back")) {
-        // With the yes it would be for the committee, so nobody can settle it alone because it is a no today.
+        // The earlier yes would have gone to the committee, so a coordinator can't resolve this alone just because the
+        // answer is no now.
         add("taken_back", "An answer changed from yes to no", `The answer was yes on an earlier signed form and is no on this one: "${question}" The committee reviews both.`, question);
       }
       if (subject.kind === "organization") {
@@ -149,7 +150,8 @@ export function checkDocument({ file, requirement, documents, value, readings, l
     }
     case "credential": {
       if (documents[0]?.kind === "license_letter") {
-        // On a file of the monthly check the letter only says why the state does not have to have a record. The committee has weighed it.
+        // In monthly monitoring, the letter only explains why the state may have no record. The committee has already
+        // accepted it.
         if (file.record.reason === "monitoring") return;
         const { subject } = file.record;
         const place = location?.name ?? subject.name;

@@ -4,25 +4,24 @@ import { isGrounded } from "./ground";
 import { wordsIn } from "./names";
 
 /**
- * Is a value that an AI read off a scan really on the page? A separate text reader, which knows nothing of the
- * question, has listed every word it can make out and where. The value counts only if its words are in that list, next
- * to the words that introduce it, and nothing else on the page answers the same question differently.
+ * Checks whether a value that an AI read from a scan is really on the page. Separate text recognition software, which
+ * doesn't know the question, lists every word and its position. The value counts only if its words are in that list
+ * next to their label, and nothing else on the page answers the same question differently.
  */
 
 export type Box = [left: number, top: number, right: number, bottom: number];
 export type Word = [text: string, left: number, top: number, right: number, bottom: number];
-/** Line by line, in the pixels of the picture. */
+/** The words of each line, with positions in pixels of the image. */
 export type PageText = Word[][];
 
-/** What a reader says about one value. */
+/** What an AI reader returned for one value. */
 export interface Said {
   field: string;
   value: string;
-  /** The words that introduce the value, such as "Valid until". Empty when there are none. */
+  /** The words next to the value, such as "Valid until". Empty if there are none. */
   label: string;
-  /** The value as it is written on the page. */
   quote: string;
-  /** Where the reader says it saw it. Only ever used to point a person at the place. */
+  /** Where the reader says the value is. It is only used to show a person where to look. */
   box: Box | null;
 }
 
@@ -31,15 +30,13 @@ const union = (boxes: Box[]): Box => [Math.min(...boxes.map((b) => b[0])), Math.
 
 interface Place {
   line: Word[];
-  /** The first and the last word, counted along the line. */
   from: number;
   to: number;
   box: Box;
-  /** False if it stops in the middle of a word, like "OBN-DEMO" in "OBN-DEMO-0029". */
+  /** False if the match ends in the middle of a longer value, such as "OBN-DEMO" in "OBN-DEMO-0029". */
   whole: boolean;
 }
 
-/** Every place where these words stand one after another on one line. */
 function places(page: PageText, text: string): Place[] {
   const wanted = tokens(text);
   if (wanted.length === 0) return [];
@@ -54,8 +51,9 @@ function places(page: PageText, text: string): Place[] {
 }
 
 /**
- * All of it, and nothing but it: right after its label, or in a spot of its own below it, with no word touching it.
- * A date can prove itself. "Joel" next to "Named insured" looks as good as "Joel Marsh, NP", and is not the answer.
+ * True if the value is complete: directly after its label or on another line, with no other word close to it. A date
+ * can be checked by its format, but a name can't. "Joel" next to "Named insured" looks as valid as the full "Joel
+ * Marsh, NP".
  */
 function standsAlone(label: Place, value: Place): boolean {
   if (!value.whole) return false;
@@ -67,7 +65,7 @@ function standsAlone(label: Place, value: Place): boolean {
   return !before || left - before[3] >= near;
 }
 
-/** To the right of its label, or directly above or below it, as on a form with a line to write on. */
+/** True if the value is to the right of its label, or directly above or below it, as on a printed form. */
 function belongTogether(label: Box, value: Box): boolean {
   const height = Math.min(label[3] - label[1], value[3] - value[1]);
   const sharedHeight = Math.min(label[3], value[3]) - Math.max(label[1], value[1]);
@@ -77,18 +75,18 @@ function belongTogether(label: Box, value: Box): boolean {
   return sharedWidth > 0 && gap <= 2 * (value[3] - value[1]);
 }
 
-/** Where the page shows this value, or null if the text reader does not bear it out. */
+/** Where the page shows this value, or null if the text recognition doesn't confirm it. */
 export function findOnPage(page: PageText, said: Said): Box | null {
   const { field, value, label, quote } = said;
   if (!isGrounded(quote, { value, quote }) || !fits(field, { value, quote: `${label} ${quote}` })) return null;
   const beside = wordsBeside(field);
-  // A name or number that no known label introduces is for a person to look at.
+  // A person has to check a name or number that has no known label.
   if (beside === "none" || (beside && !(beside.test(tokens(label).join(" ")) && sameValue(value, quote)))) return null;
   const values = places(page, quote);
   const labels = places(page, label);
   const place = label.trim() ? values.find((v) => labels.some((l) => belongTogether(l.box, v.box) && (!beside || standsAlone(l, v)))) : values[0];
   if (!place) return null;
-  // Two dates that both say "expires" are for a person to look at.
+  // If the page has a different value for the same field, such as a second expiry date, a person has to check it.
   const others = page.flatMap((line) => answersOn(field, line.map(([word]) => word).join(" "))).filter((other) => !answersOn(field, `${label} ${quote}`).includes(other));
   return others.length === 0 ? place.box : null;
 }
@@ -113,8 +111,7 @@ export function standing(page: PageText, first: Said | undefined, second: Said |
   return first || second ? "one" : "none";
 }
 
-/** Where these words are, for pointing at them. */
+/** Where these words are in the scan, used to show a person the place. */
 export const placeOf = (page: PageText, words: string): Box | null => places(page, words)[0]?.box ?? null;
 
-/** The words of the page as plain text, for a file. */
 export const textOf = (page: PageText) => page.map((line) => line.map(([word]) => word).join(" ")).join("\n");

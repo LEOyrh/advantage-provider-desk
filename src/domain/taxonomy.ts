@@ -2,8 +2,8 @@
 import type { Subject } from "./types";
 
 /**
- * The national codes for kinds of providers (NUCC Health Care Provider Taxonomy, version 26.1). The directory has to use
- * them, because "Cardiology" is written in five ways. Only the ones this prototype needs.
+ * National codes for types of providers (NUCC Health Care Provider Taxonomy, version 26.1). The directory has to use
+ * them, because a specialty can be written in several ways. Only the codes this prototype needs are included.
  */
 const PHYSICIAN: Record<string, string> = {
   "family medicine": "207Q00000X",
@@ -36,11 +36,11 @@ const FACILITY: Record<string, string> = {
   "Dialysis facility": "261QE0700X",
 };
 
-/** What kind of organization a code stands for, or nothing. The first four characters are the kind, and the rest says which sort of it. */
+/** The organization type for a code, or empty if unknown. Every code that starts with 282N is a kind of hospital. */
 export const facilityTypeOf = (code: string): string =>
   Object.keys(FACILITY).find((type) => (type === "Hospital" ? code.startsWith("282N") : FACILITY[type] === code)) ?? "";
 
-/** Empty for a specialty that has no code here yet. A guess would send members to the wrong doctor. */
+/** Empty for a specialty without a code here. A guess could send members to the wrong doctor. */
 export function taxonomyOf(subject: Subject): string[] {
   const code =
     subject.kind === "organization" ? FACILITY[subject.facilityType]

@@ -29,17 +29,20 @@ import { OPERATORS } from "./policy";
 import type { CaseFile, Location, Organization, Practitioner, Subject } from "./types";
 
 /**
- * The form for somebody the plan knows already. It is for the full review of a member and for whoever applies again.
- * Federal rules want a review at least every three years, with updated information and a new signature (42 CFR
- * 422.204(b)(2)(ii), Medicare Managed Care Manual ch. 6, 60.3). They read what the plan has, say what is out of date and
- * answer the questions again. Training and earlier jobs do not change, so nobody asks for them twice.
+ * The form for a provider the plan already knows, used for recredentialing and for applying again. Federal rules
+ * require recredentialing at least every three years, with updated information and a new signature (42 CFR
+ * 422.204(b)(2)(ii), Medicare Managed Care Manual ch. 6, 60.3). Training and earlier jobs don't change, so the form
+ * doesn't ask for them again.
  */
 
-/** Days before the last review runs out. The signature of an organization counts for 180 days, and one of a doctor for 120. */
+/**
+ * Recredentialing opens this many days before it is due. An organization's signature is valid for 180 days and a
+ * practitioner's for 120.
+ */
 export const OPENS = 180;
 export const opensOn = (dueOn: string) => addDays(dueOn, -OPENS);
 
-/** Three months are left for the plan's part. When there is not that much time, they still get two weeks. */
+/** The deadline to sign. It leaves the plan 90 days for its own work, but the provider always gets at least 14 days. */
 export function signBy(today: string, dueOn: string): string {
   const early = addDays(dueOn, -90);
   const soonest = addDays(today, 14);
@@ -48,13 +51,16 @@ export function signBy(today: string, dueOn: string): string {
 
 const FORMS = ["application", "facility_application"];
 export const formLine = (state: Evaluation) => state.lines.find((line) => FORMS.includes(line.requirement.id)) ?? null;
-/** The form is on the file, and a decision cannot rest on it any more. A slow plan is no reason to lose anything, so they can sign once more. */
+/**
+ * The signed form has expired. The provider can sign again and keeps what was entered, because the delay may be the
+ * plan's fault.
+ */
 const hasRunOut = (state: Evaluation) => ["ask_applicant", "with_applicant"].includes(formLine(state)!.state);
-/** A review that is open, and that the provider has not signed yet, or has to sign again. */
+/** Recredentialing is open, and the provider hasn't signed yet or has to sign again. */
 export const waitsForSignature = ({ record, decision }: Pick<CaseFile, "record" | "decision">, state: Evaluation) =>
   record.reason === "recredentialing" && !decision && (formLine(state)?.documents.length === 0 || (record.dueOn !== undefined && hasRunOut(state)));
 
-/** What is asked again. The rest they only have to read. */
+/** The questions to answer again. The provider only has to read the rest. */
 const AGAIN = {
   practitioner: ["board", "controlled", "discipline", "privileges", "felony", "limits", "drugs"],
   organization: ["officer", "agencies", "barred"],
@@ -62,33 +68,33 @@ const AGAIN = {
 export const askedAgain = (kind: Subject["kind"]) => AGAIN[kind].map((id) => STEPS.find((step) => step.id === id)!);
 
 type Shown = { locations: Pick<Location, "name" | "city" | "state">[] };
-/** What the plan knows about somebody before they sign again. All of it goes to their browser. */
+/** What the plan knows about a provider before they sign again. All of it is sent to the provider's browser. */
 export interface Known {
   subject: (Pick<Practitioner, "kind" | "npi" | "name" | "formerNames" | "birthDate" | "profession" | "specialty"> & Shown) | (Pick<Organization, "kind" | "npi" | "name" | "facilityType" | "operatedBy"> & Shown);
-  /** By the last form and the profile. A share of 0 is somebody who has sold theirs, and nobody has seen proof of it yet. */
+  /**
+   * From the last form and the profile. A share of 0 means that the owner has sold it, but nobody has reviewed proof
+   * yet.
+   */
   owners: Owned[];
-  /** The questions that were answered with yes on any form since the last approval, by the field they are kept in. */
+  /** Fields answered yes on any form since the last approval. */
   saidYes: string[];
-  /** What they wrote about changes on a form that did not end with a yes. Somebody still has to do something about it. */
+  /** Changes the provider described on forms that didn't lead to an approval. A person still has to handle them. */
   changes: string[];
 }
 
 export type ReviewAnswers = Answers & {
-  /** "yes" or "no": is what the plan has still right? */
+  /** "yes" or "no": whether the plan's information is still correct. */
   stillRight: string;
   changed: string;
-  /** What they wrote on a form before this one, see `Known.changes`. */
+  /** Changes from an earlier form, see `Known.changes`. */
   changedBefore: string[];
-  /** Who does not own a part of the organization any more. */
   gone: string[];
-  /** The questions with a yes before and a no today. */
+  /** Questions that were answered yes before and no today. */
   takenBack: string[];
 };
 
-/** A share for each owner the plan knows of, and room for a few new ones. */
 export const shareBox = (i: number) => `owns${i + 1}`;
 export const NEW_OWNERS = [1, 2, 3].map((n) => ({ name: `newOwner${n}`, share: `newShare${n}` }));
-/** Every box of the form, for either kind of provider. */
 export const BOXES: string[] = [
   "stillRight",
   "changed",
@@ -111,7 +117,7 @@ function ownersNow(known: Known, typed: Typed): { owners: Owned[]; gone: string[
 
 const EVERY_QUESTION = [...QUESTIONS, ...FACILITY_QUESTIONS];
 
-/** What they typed, next to what the plan has. Only the boxes of this form count, whatever else is sent along. */
+/** Combines what the provider typed with what the plan has. Input names that aren't on this form are ignored. */
 export function answersOf(known: Known, typed: Typed, today: string): ReviewAnswers {
   const { subject } = known;
   const boxes = askedAgain(subject.kind).flatMap((step) => [...step.fields]);
@@ -126,13 +132,15 @@ export function answersOf(known: Known, typed: Typed, today: string): ReviewAnsw
   return { ...answers, stillRight, changed: stillRight === "no" ? oneLine(changed) : "", changedBefore: known.changes, gone, takenBack };
 }
 
-/** What this form asks, without what it takes from the profile. Whoever applies again keeps the rest of their answers. */
+/**
+ * Only the answers this form asks for, without what it takes from the profile. A provider who applies again keeps the
+ * other answers.
+ */
 export function askedNow(kind: Subject["kind"], a: ReviewAnswers): Partial<ReviewAnswers> {
   const fields = ["owners", "noOwners", "stillRight", "changed", "changedBefore", "gone", "takenBack", ...askedAgain(kind).flatMap((step) => [...step.fields])];
   return Object.fromEntries(Object.entries(a).filter(([field]) => fields.includes(field)));
 }
 
-/** What is wrong with the shares and the new owners. */
 function ownersWrong(known: Known, typed: Typed): { field: string; text: string }[] {
   if (!asksForOwners(known, typed)) return [];
   const added = newOnes(typed);
@@ -150,7 +158,7 @@ function ownersWrong(known: Known, typed: Typed): { field: string; text: string 
   return [...shares, ...names, ...tooMany];
 }
 
-/** Everything that is still missing or wrong. The browser and the server both go by this. */
+/** Everything that is missing or wrong. The browser and the server both use this function. */
 export function reviewProblems(known: Known, typed: Typed, today: string): { field: string; text: string }[] {
   const answers = answersOf(known, typed, today);
   const first = { stillRight: yesNo(answers.stillRight), changed: answers.stillRight === "no" ? note(answers.changed, "Describe in a sentence what has changed and when.") : null };
@@ -163,7 +171,7 @@ export function reviewProblems(known: Known, typed: Typed, today: string): { fie
 
 const WROTE = "What you wrote had changed";
 
-/** What the plan has about them. They see these lines on the screen, and the same lines are on what they sign. */
+/** What the plan has about the provider. The same lines are shown on the page and printed on the form they sign. */
 export function profileOf({ subject, owners, changes }: Known): [label: string, value: string][] {
   const places = (label: string) => subject.locations.map((l): [string, string] => [label, `${l.name}, ${l.city}, ${stateName(l.state)}`]);
   const wrote = changes.map((text): [string, string] => [WROTE, text]);
@@ -190,14 +198,17 @@ export function profileOf({ subject, owners, changes }: Known): [label: string, 
   ];
 }
 
-/** `once more` is for whoever signs the same review again. What they signed before is on the page and under the form. */
+/**
+ * `onceMore` is for a provider who signs the same review again. The page and the new form both include what was signed
+ * before.
+ */
 export const reviewStatement = (organization: boolean, onceMore: boolean): Statement => ({
   version: `${organization ? "organization-" : ""}review-${onceMore ? "once-more-" : ""}2026-12-23.2`,
   says: `${organization ? "I am authorized to sign for this organization. " : ""}I reviewed the information the plan has about ${organization ? "it" : "me"}${onceMore ? " and what I signed before" : ""}, and I answered every question again today. The information is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to end ${organization ? "its" : "my"} place in the network. The plan may verify this information with every source again.`,
   agrees: STATEMENT.agrees,
 });
 
-/** For somebody who applies again. What they signed before is under it, so nothing they said then is lost. */
+/** For a provider who applies again. The earlier form is printed below the new one, so no earlier answer is lost. */
 export const againStatement = (organization: boolean): Statement => ({
   version: `${organization ? "organization-" : ""}again-2026-12-23.4`,
   says: `${organization ? "I am authorized to sign for this organization. " : ""}I reviewed the information the plan has about ${organization ? "it" : "me"} and what I signed before, and I answered every question again today. With the changes I entered, the information is correct and complete to the best of my knowledge. I understand that leaving out information or knowingly giving false information can be a reason to decline it. The plan may verify this information with every source again.`,
@@ -209,13 +220,15 @@ const goneLine = (name: string) => `No longer owns ${OWNER_FROM} percent or more
 const takenBackLine = (question: string) => `The answer was yes before: ${question}`;
 export const BEFORE = "WHAT YOU SIGNED BEFORE THIS";
 
-/** What is signed: a full review, or an application that is sent again. `before` is what they have signed so far, newest first. */
+/**
+ * What is being signed: recredentialing, or an application that is sent again. `before` holds the earlier signed forms,
+ * newest first.
+ */
 export interface Signing {
   again: boolean;
   before: string[];
 }
 
-/** The form as it is printed, in the words that get signed. */
 export function printReview(known: Known, a: ReviewAnswers, signedOn: string, { again, before }: Signing): string {
   const { subject } = known;
   const organization = subject.kind === "organization";
@@ -244,7 +257,6 @@ export function printReview(known: Known, a: ReviewAnswers, signedOn: string, { 
   ].join("\n");
 }
 
-/** Each answer, next to the words on the form that show it. */
 export const reviewReadings = (a: ReviewAnswers, signedOn: string) => [
   ...typedReadings(a, signedOn),
   ...a.changedBefore.map((text) => ({ field: "changes", value: text, quote: `${WROTE}: ${text}` })),
@@ -252,5 +264,5 @@ export const reviewReadings = (a: ReviewAnswers, signedOn: string) => [
   ...a.gone.map((name) => ({ field: "owner_gone", value: name, quote: goneLine(name) })),
   ...a.takenBack.map((question) => ({ field: "taken_back", value: question, quote: takenBackLine(question) })),
 ];
-/** What a new form says about these, whether or not it has them. Of an older one they do not count any more. */
+/** A newer form replaces what older forms said in these fields, even if it leaves them empty. */
 export const SAID_ANEW = ["changes", "owner_gone", "taken_back"];
