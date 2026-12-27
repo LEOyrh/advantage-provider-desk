@@ -32,8 +32,9 @@ export function ReaderSteps({ page, busy, asked, open }: { page: PageState | und
       </li>
       {page && (
         <li>
-          A text recognition tool looked for those values next to their labels on the page. It
-          found {found === values.length ? "all of them" : `${found} of ${values.length}`}.
+          <strong>Tesseract</strong>, a text recognition tool, looked for those values next to their labels on the page.
+          It found {found === values.length ? "all of them" : `${found} of ${values.length}`}.
+          {page.text && <span className="text-soft"> {ranText(page.text)}</span>}
         </li>
       )}
       {busy === "second" && (
@@ -59,6 +60,9 @@ export function ReaderSteps({ page, busy, asked, open }: { page: PageState | und
     </ol>
   );
 }
+
+const ranText = ({ how, seconds }: NonNullable<PageState["text"]>) =>
+  how === "live" ? `Live. It took ${seconds!.toFixed(1)} seconds.` : "It is not available right now, so the app used the words it found on this page earlier.";
 
 const Told = ({ by, did }: { by: Heard; did: string }) => (
   <>

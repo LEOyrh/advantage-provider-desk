@@ -109,7 +109,7 @@ flowchart TD
 | Step | What it does | What it does not receive |
 |---|---|---|
 | First AI | Copies each value, the words in front of it, and their position | The correct answer, or whose file the page is for |
-| Text recognition | Lists every word it can recognize and its position. It uses [Tesseract](https://github.com/tesseract-ocr/tesseract), an open-source program with no knowledge of credentials | Which values are needed |
+| Text recognition | Lists every word it can recognize and its position. It uses [Tesseract](https://github.com/tesseract-ocr/tesseract), an open-source program with no knowledge of credentials. It runs on our own server, at the same time as the first AI | Which values are needed |
 | Second AI | Receives the same image and the same question, for the values that are still open | That it is the second model, and what the first one answered |
 | A person | Sees that part of the page enlarged, with every answer so far. Picks one, types what is written, or reports that they cannot find or read it | Nothing is withheld |
 
@@ -148,14 +148,15 @@ Four pages are fictional: a fax, a photo, a form filled in by hand, and a licens
 
 Visitors cannot add their own pages, because the site is open to everyone and a real license has a real person's details on it.
 
-### When an AI model is unavailable
+### When an AI model or text recognition is unavailable
 
 The page shows what the same model answered earlier, and states this next to the answer and in the log. The same happens when the [usage limit](../version-2/costs.md#spending-limits-for-the-public-demo) is reached.
+
+Text recognition works the same way. If Tesseract fails or takes more than 10 seconds to start or to read, the app uses the words that Tesseract found on the same page earlier. We save those with `npm run words`. The words that were used are saved with each reading, so a later version of Tesseract can't change an earlier result.
 
 ### Not built yet
 
 - Uploads, with a virus scan and a step on the server that turns every page into an image. A PDF can contain hidden text that a person does not see, and converting it to an image removes that text.
-- Text recognition on our own server. The pages in the demo never change, so the program ran once and the site looks up the stored words.
 - Removing Social Security numbers from the image before an AI sees the page.
 
 See also [the design for reading real documents](../version-2/design.md#reading-real-documents) and [the costs](../version-2/costs.md).

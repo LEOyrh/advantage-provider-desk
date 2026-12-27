@@ -7,12 +7,13 @@ import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { openRequest } from "@/domain/evaluate/requests";
 import { asWritten, fits, label, valueIn } from "@/domain/fields";
-import { findOnPage, standing, textOf, type Box, type Said, type Standing } from "@/domain/page";
+import { findOnPage, standing, textOf, type Box, type PageText, type Said, type Standing } from "@/domain/page";
 import type { Reading } from "@/domain/types";
 import { readerOf, readersFor, type Step } from "@/extraction/readers";
 import { SCAN_PROMPT_VERSION, costOf, type Answer, type Note, type PageReader } from "@/extraction/scan";
 import recorded from "@/extraction/scans.json";
 import { pageText } from "@/extraction/page-text";
+import { TEXT_TOOL, type TextRecognition } from "@/extraction/text-recognition";
 import { SCANS, documentId, scanOf, type Scan } from "@/seed/scans";
 import type { Context, Result } from "./context";
 import { COORDINATOR, must, noSsn, onDesk, onFile, openFile } from "./unit-of-work";
@@ -25,7 +26,10 @@ import { notesFor } from "./recall";
  */
 
 export const READ_LIMITS = {
-  /** Live calls to an AI model, one or two per page. Above these limits, the recorded answers are shown. */
+  /**
+   * Live calls to an AI model, one or two per page. Above these limits, the recorded answers are shown. Text
+   * recognition costs nothing per page, so it is counted separately, with the same limits.
+   */
   perDesk: 60,
   perAddressADay: 150,
   fromEveryoneADay: 1200,
@@ -35,6 +39,13 @@ interface Told extends Answer {
   reader: string;
   how: "live" | "recorded";
   notes: Note[];
+}
+
+/** The words that text recognition found on a page. `ms` is null for the saved words, because nothing ran. */
+interface Words {
+  how: "live" | "recorded";
+  lines: PageText;
+  ms: number | null;
 }
 
 export interface Heard {
@@ -64,6 +75,8 @@ export interface PageState {
   readId: string;
   scan: string;
   first: Heard;
+  /** How text recognition read the page, or null for a page that was read before the app ran it live. */
+  text: { how: "live" | "recorded"; seconds: number | null } | null;
   second: Heard | null;
   values: ValueState[];
   /** The number of the newest answer. When a person adds the page to a file, this shows which answers they had seen. */
@@ -81,12 +94,12 @@ interface Row {
   seq: number;
   readId: string;
   scan: string;
-  step: Step | "person";
+  step: Step | "text" | "person";
   reader: string;
   person: string | null;
   how: "live" | "recorded" | "person";
   said: unknown;
-  ms: number;
+  ms: number | null;
   tokensIn: number;
   tokensOut: number;
   notes: Note[];
@@ -104,6 +117,9 @@ const load = (db: Db, ws: string, where: { read: string } | { newest: true }) =>
 
 type PersonSaid = { field: string; value: string | null; written: string };
 
+/** The words this reading is checked against. */
+const wordsOf = (answers: Row[], scan: Scan): PageText => (answers.find((a) => a.step === "text")?.said as PageText | undefined) ?? pageText(scan.id);
+
 function stateOf(answers: Row[], filed: ReadonlySet<string>): PageState | null {
   const told = (step: Step) => (answers.find((a) => a.step === step) as Told | undefined) ?? null;
   const first = told("first");
@@ -111,7 +127,8 @@ function stateOf(answers: Row[], filed: ReadonlySet<string>): PageState | null {
   const second = told("second");
   const scan = scanOf(answers[0].scan);
   if (!scan) return null;
-  const page = pageText(scan.id);
+  const page = wordsOf(answers, scan);
+  const text = answers.find((a) => a.step === "text");
   const values = Object.keys(scan.fields).map((field): ValueState => {
     const [a, b] = [first, second].map((reader) => reader?.said.find((s) => s.field === field));
     const person = answers.filter((row) => row.step === "person" && (row.said as PersonSaid).field === field).at(-1);
@@ -132,6 +149,7 @@ function stateOf(answers: Row[], filed: ReadonlySet<string>): PageState | null {
     readId: answers[0].readId,
     scan: scan.id,
     first: heard(first),
+    text: text ? { how: text.how as Words["how"], seconds: text.ms === null ? null : text.ms / 1000 } : null,
     second: second && heard(second),
     values,
     upTo: answers.at(-1)!.seq,
@@ -162,10 +180,11 @@ export async function mayCall(db: Db, ws: string, openedFrom: string | null, mod
   return db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('credentialing.model_call'))");
     const [n] = await tx.query<{ desk: number; address: number; all: number }>(
-      `select (select count(*)::int from credentialing.model_call where workspace_id = $1) as desk,
-              (select count(*)::int from credentialing.model_call where opened_from = $2 and called_at > now() - interval '1 day') as address,
-              (select count(*)::int from credentialing.model_call where called_at > now() - interval '1 day') as "all"`,
-      [ws, openedFrom],
+      `with same_kind as (select * from credentialing.model_call where (model = '${TEXT_TOOL}') = $3)
+       select (select count(*)::int from same_kind where workspace_id = $1) as desk,
+              (select count(*)::int from same_kind where opened_from = $2 and called_at > now() - interval '1 day') as address,
+              (select count(*)::int from same_kind where called_at > now() - interval '1 day') as "all"`,
+      [ws, openedFrom, model === TEXT_TOOL],
     );
     if (n.desk >= READ_LIMITS.perDesk || n.address >= READ_LIMITS.perAddressADay || n.all >= READ_LIMITS.fromEveryoneADay) return false;
     await tx.query("insert into credentialing.model_call (workspace_id, opened_from, model) values ($1, $2, $3)", [ws, openedFrom, model]);
@@ -174,10 +193,12 @@ export async function mayCall(db: Db, ws: string, openedFrom: string | null, mod
 }
 
 /** `scan` always comes from the app's own list, so no other file can be read. */
-const picture = async (scan: Scan) => (await readFile(path.join(process.cwd(), "public", "scans", `${scan.id}.jpg`))).toString("base64");
+const picture = (scan: Scan) => readFile(path.join(process.cwd(), "public", "scans", `${scan.id}.jpg`));
 
 export interface Outside {
   readers?: Record<Step, PageReader>;
+  /** Without it, the saved words are used. */
+  recognize?: TextRecognition;
   openedFrom?: string | null;
 }
 
@@ -188,7 +209,7 @@ async function askReader(ctx: Context, scan: Scan, step: Step, fields: string[],
   if (reader.ready() && (await mayCall(ctx.db, ctx.workspaceId, openedFrom, reader.model))) {
     try {
       const answer = await reader.read({
-        jpeg: await picture(scan),
+        jpeg: (await picture(scan)).toString("base64"),
         width: scan.width,
         height: scan.height,
         fields: Object.fromEntries(fields.map((f) => [f, scan.fields[f]])),
@@ -203,6 +224,22 @@ async function askReader(ctx: Context, scan: Scan, step: Step, fields: string[],
   must(saved, "The AI did not respond. Try again in a minute.");
   return { said: only(saved), reader: saved.model, how: "recorded", ms: saved.ms, tokensIn: saved.tokensIn, tokensOut: saved.tokensOut, notes: [] };
 }
+
+/** Runs text recognition on the page if possible, and otherwise returns the words it found earlier. */
+async function findWords(ctx: Context, scan: Scan, { recognize, openedFrom = null }: Outside): Promise<Words> {
+  if (recognize && (await mayCall(ctx.db, ctx.workspaceId, openedFrom, TEXT_TOOL))) {
+    const start = Date.now();
+    try {
+      return { how: "live", lines: await recognize(await picture(scan), scan), ms: Date.now() - start };
+    } catch (error) {
+      console.error("Text recognition did not read the page.", error instanceof Error ? error.message : error);
+    }
+  }
+  return { how: "recorded", lines: pageText(scan.id), ms: null };
+}
+
+const saveWords = (tx: Db, ctx: Context, readId: string, scan: Scan, { how, lines, ms }: Words) =>
+  insert(tx, "page_answer", [{ workspace_id: ctx.workspaceId, read_id: readId, scan: scan.id, step: "text", reader: TEXT_TOOL, how, said: lines, ms, at: ctx.now.toISOString() }]);
 
 const save = (tx: Db, ctx: Context, readId: string, scan: Scan, step: Step, told: Told) =>
   insert(tx, "page_answer", [
@@ -236,12 +273,16 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
     must(scan, "This page was not found.");
     must(!(await filedOn(ctx.db, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);
     const fields = Object.keys(scan.fields);
-    const told = await askReader(ctx, scan, "first", fields, await notesFor(ctx.db, ctx.workspaceId, scan.id, fields), outside);
-    const seen = told.said.filter((s) => findOnPage(pageText(scan.id), s)).length;
+    const notes = await notesFor(ctx.db, ctx.workspaceId, scan.id, fields);
+    // They don't depend on each other, so they run at the same time.
+    const [told, words] = await Promise.all([askReader(ctx, scan, "first", fields, notes, outside), findWords(ctx, scan, outside)]);
+    const seen = told.said.filter((s) => findOnPage(words.lines, s)).length;
     return change(async ({ tx, log }) => {
       await holdFile(tx, ctx.workspaceId, scan);
       must(!(await filedOn(tx, ctx.workspaceId)).has(documentId(scan.id)), IN_THE_FILE);
-      await save(tx, ctx, randomUUID(), scan, "first", told);
+      const readId = randomUUID();
+      await save(tx, ctx, readId, scan, "first", told);
+      await saveWords(tx, ctx, readId, scan, words);
       const recorded = told.how === "live" ? "" : " (a recorded result)";
       const helped = told.notes.length > 0 ? `, with ${count(told.notes.length, "note")} from staff` : "";
       const copied = `It copied ${count(told.said.length, "value")}. The text recognition tool found ${seen} of them on the page.`;
@@ -250,6 +291,7 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
         how: told.how,
         prompt: SCAN_PROMPT_VERSION,
         notes: told.notes.map((n) => n.id),
+        textRecognition: words.how,
       });
       return "Read.";
     });
@@ -351,16 +393,17 @@ export async function fileThePage(ctx: Context, scanId: string, readId: string, 
     must(!now.filed, IN_THE_FILE);
     must(now.upTo === upTo, CHANGED);
     must(now.next === "file", "Some values still need to be reviewed by a person.");
+    const answers = await load(tx, ws, { read: readId });
     const document = {
       id: documentId(scan.id),
       kind: scan.kind!,
       title: scan.title,
       target,
-      body: textOf(pageText(scan.id)),
+      body: textOf(wordsOf(answers, scan)),
       receivedOn: today,
       requestId: openRequest(file, requirementId, target)?.id ?? null,
     };
-    const reader = (await load(tx, ws, { read: readId })).find((row) => row.step === "first")!.reader;
+    const reader = answers.find((row) => row.step === "first")!.reader;
     const readings = now.values.flatMap((v): Reading[] => {
       if (v.person?.value === null) return [];
       const base = { id: `${document.id}/${v.field}`, documentId: document.id, field: v.field, grounded: true };

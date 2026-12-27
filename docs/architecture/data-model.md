@@ -173,10 +173,10 @@ While a file is open, no table stores whether an item is verified, reviewed or d
 | `notice` | One notice to one person, when it was sent, and when they opened it. Points to the email that went with it |
 | `audit_event` | Who did what, when and why |
 | `access_event` | An access record, such as a file or profile opened, a refusal, acting as someone else, or a download of the log |
-| `page_answer` | The result of one reading of one [scan](reading.md#scans-and-handwriting), by the first AI, the second AI or a person. Never edited |
+| `page_answer` | The result of one reading of one [scan](reading.md#scans-and-handwriting), by the first AI, text recognition, the second AI or a person. Never edited |
 | `lesson` | One [note to the AI](learning.md), with the page it was written for stored as numbers. Never edited |
 | `lesson_step` | A record that someone approved or stopped a note |
-| `model_call` | One call to an AI, counted before it is made. The row stays when the workspace is deleted, without the workspace's number |
+| `model_call` | One call to an AI or to text recognition, counted before it is made. The row stays when the workspace is deleted, without the workspace's number |
 | `deployment` | One production release. Belongs to the site, not to a visitor |
 
 ## The simulated claims system

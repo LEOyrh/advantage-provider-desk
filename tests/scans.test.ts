@@ -8,6 +8,8 @@ import type { Result } from "@/server/context";
 import { askApplicant, sendDocument } from "@/server/commands";
 import type { Answer, PageReader, Question } from "@/extraction/scan";
 import type { Step } from "@/extraction/readers";
+import { pageText } from "@/extraction/page-text";
+import type { TextRecognition } from "@/extraction/text-recognition";
 
 /** A page on its way into a file: who reads it, who settles what is open, what it may cost, and what is written down. */
 
@@ -33,6 +35,7 @@ vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: asyn
 const actions = await import("@/app/actions");
 const { Paper } = await import("@/components/paper");
 const { valueToReview } = await import("@/components/scans/value-to-review");
+const { textOf } = await import("@/domain/page");
 const { loadAudit, loadFiles } = await import("@/db/load");
 const { evaluate } = await import("@/domain/evaluate");
 const { default: recorded } = await import("@/extraction/scans.json");
@@ -54,6 +57,8 @@ beforeEach(async () => {
   browser.headers = {};
   vi.unstubAllGlobals();
   await db.query("delete from credentialing.model_call");
+  // One address may open only so many demos a day, and every test opens one.
+  await db.query("update credentialing.workspace set opened_from = null");
   await expect(actions.openDemo()).rejects.toThrow("went to /overview");
   ws = browser.cookies.get("desk_workspace")!;
 });
@@ -283,6 +288,68 @@ describe("when an AI cannot be asked", () => {
     ok(await scans.readPage(nora(), "fax", { readers }));
     const [{ said }] = await db.query<{ said: Answer["said"] }>("select said from credentialing.page_answer where workspace_id = $1", [ws]);
     expect(said.map((s) => s.field)).not.toContain("salary");
+  });
+});
+
+describe("text recognition", () => {
+  /** The saved words of the fax, but the policy number has other digits than the AI read. */
+  const other: TextRecognition = async () => pageText("fax").map((line) => line.map(([word, ...box]) => [word.replace(/\d/g, "7"), ...box]));
+  const same: TextRecognition = async () => pageText("fax");
+  const values = async () => (await page("fax")).values.map((v) => v.standing);
+
+  it("runs live, and the page and the log say so", async () => {
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: same }));
+    expect((await page("fax")).text).toEqual({ how: "live", seconds: expect.any(Number) });
+    expect((await loadAudit(db, ws))[0].detail).toMatchObject({ textRecognition: "live" });
+  });
+  it("gets the picture of this page and its size", async () => {
+    const asked = vi.fn<TextRecognition>(same);
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: asked }));
+    const [jpeg, size] = asked.mock.calls[0];
+    expect(jpeg.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+    expect(size).toMatchObject({ width: expect.any(Number), height: expect.any(Number) });
+  });
+  it("decides with the words it found this time, also in the file", async () => {
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: same }));
+    expect(new Set(await values())).toEqual(new Set(["seen"]));
+    ok(await fileIt("fax"));
+    const [{ body }] = await db.query<{ body: string }>("select body from credentialing.document where workspace_id = $1 and id like 'scan/%'", [ws]);
+    expect(body).toBe(textOf(pageText("fax")));
+  });
+  it("does not confirm a value from the saved words if it read something else this time", async () => {
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: other }));
+    expect(await values()).toContain("one");
+    expect((await log())[0]).not.toContain("found 5 of them");
+  });
+  it("uses the saved words when it fails, and says so", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: async () => Promise.reject(new Error("no memory")) }));
+    expect(quiet).toHaveBeenCalledWith("Text recognition did not read the page.", "no memory");
+    quiet.mockRestore();
+    expect((await page("fax")).text).toEqual({ how: "recorded", seconds: null });
+    expect((await loadAudit(db, ws))[0].detail).toMatchObject({ textRecognition: "recorded" });
+    expect(new Set(await values())).toEqual(new Set(["seen"]));
+  });
+  it("has its own count, so it takes nothing from what the AI may do", async () => {
+    const count = (model: string, n: number) => db.query("insert into credentialing.model_call (workspace_id, model) select $1::uuid, $2 from generate_series(1, $3::int)", [ws, model, n]);
+    await count("tesseract", scans.READ_LIMITS.perDesk);
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: same }));
+    expect(await page("fax")).toMatchObject({ first: { how: "live" }, text: { how: "recorded" } });
+    await db.query("delete from credentialing.model_call");
+    await count("a-model", scans.READ_LIMITS.perDesk);
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax"), recognize: same }));
+    expect(await page("fax")).toMatchObject({ first: { how: "recorded" }, text: { how: "live" } });
+  });
+  it("is the real program when a person presses the button", { timeout: 40_000 }, async () => {
+    expect(await actions.readWithFirstModel("photo")).toMatchObject({ ok: true, page: { text: { how: "live" } } });
+  });
+  it("still shows a page that was read before it ran live", async () => {
+    ok(await scans.readPage(nora(), "fax", { readers: live("fax") }));
+    await db.query("alter table credentialing.page_answer disable trigger add_only");
+    await db.query("delete from credentialing.page_answer where step = 'text'");
+    await db.query("alter table credentialing.page_answer enable trigger add_only");
+    expect((await page("fax")).text).toBeNull();
+    expect(new Set(await values())).toEqual(new Set(["seen"]));
   });
 });
 
