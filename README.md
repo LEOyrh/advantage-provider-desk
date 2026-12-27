@@ -32,7 +32,7 @@ When you open the demo you get your own copy of the data, so you can change anyt
 
 - **Real:** the federal and Oklahoma rules, each with a citation, and the database rules. The AI's readings are real too, including its mistakes. They were recorded from Claude Haiku 5.5 for the sample files, and they come live from two AI models on the **Read a scan** page.
 - **Fictional:** every person, clinic and document, apart from [two old documents](docs/architecture/reading.md#the-pages) from public collections. The NPI numbers fail the official check digit, so they cannot belong to anyone.
-- **Simulated:** the results from boards and federal lists. They come from [one function](src/sources/index.ts) that a real connection would replace. The NPI registry is the exception. When an applicant enters a number that can belong to a real person, [the app checks the real registry](docs/product/applying.md#npi-registry-lookup).
+- **Simulated:** the results from boards and federal lists. They come from [one function](src/sources/index.ts), which is where you would connect a real source. The app would also have to [check it in the background](docs/architecture/failures.md#what-to-change-first-for-real-sources), because some sources take a minute or need a phone call. The NPI registry is already real. When an applicant enters a number that can belong to a real person, [the app checks it there](docs/product/applying.md#npi-registry-lookup).
 
 This is a prototype. Applicants can create an account and sign an application. Staff cannot sign in yet, and the app must not hold real provider data.
 
@@ -55,17 +55,37 @@ This is a prototype. Applicants can create an account and sign an application. S
 | [Version 2](docs/version-2/design.md) | Staff accounts, recruiting, live reading and notifications |
 | [Changelog](docs/changelog.md) | What changed in each version, and how it was checked |
 
-## Where things are
+## Where to start in the code
+
+These files show how the app works:
+
+| File | What it does |
+|---|---|
+| [policy.ts](src/domain/policy.ts) | Lists every requirement with its rule, its source and how long a check stays valid |
+| [evaluate/index.ts](src/domain/evaluate/index.ts) | Works out the status of a file from its evidence |
+| [decide.ts](src/domain/decide.ts) | Says who can approve or decline a provider, and what the decision has to contain |
+| [unit-of-work.ts](src/server/unit-of-work.ts) | Saves a change and its log entry in one transaction |
+| [declines.ts](src/server/declines.ts) | Handles the second signature that a decline needs |
+| [outbox.ts](src/server/outbox.ts) | Keeps emails and claims updates until they are sent, and tries again if that fails |
+| [scan.ts](src/extraction/scan.ts) | Asks an AI model to read a scan, and checks the form of its answer |
+
+These are the folders:
 
 ```
-src/domain       The rules. No AI, no database, no clock. Start with evaluate/index.ts
+src/domain       The rules. No AI, no database, no clock
 src/extraction   What the AI is asked, how its answer is checked, what it said
 src/server       Everything a person can do, each in one transaction with its log entry
 src/sources      Simulated boards and federal lists, and the real NPI registry
+src/payer        The simulated claims system
 src/db, db       Loading and saving, and the tables with their guards
 src/seed         The fictional people and documents
 src/app          Pages
+src/components   The parts of the pages
+src/guide        The guided tour and the explanations of terms
+src/geo          The counties and towns for the map of Oklahoma
 src/docs, docs   The documentation site, and the pages it is made from
+tests            The tests
+scripts          Tools, such as the one behind npm run break
 ```
 
 ## Run it

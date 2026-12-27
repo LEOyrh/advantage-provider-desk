@@ -141,7 +141,7 @@ For the scans, `npm run record` runs both AI models again, live, and prints each
 1. **Write the test first and see it fail** on the old code. A test that has never failed might not test anything.
 2. **Test the kind of mistake, not only the one example.** The answers file builds its cases from every requirement, so a new requirement is covered the day it is added.
 3. **Bypass the app** when testing a database guard. Otherwise the app's own check hides whether the guard works.
-4. **Add the break** to [break.ts](../../scripts/break.ts) in the same change as the safeguard.
+4. **Add the break** to a list in [scripts/safeguards](../../scripts/safeguards/rules.ts) in the same change as the safeguard.
 
 ## Manual checks
 
