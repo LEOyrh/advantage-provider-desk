@@ -3,12 +3,12 @@ import { ownerLine, printFacilityForm, printForm, type Job } from "@/domain/form
 import type { DocumentKind, Organization } from "@/domain/types";
 
 /**
- * Builds the made-up documents. Each one is written from known values, and those values are kept beside it as
- * `truth`, so the AI's reading can be scored against what the document really says.
+ * Builds the fictional documents. Each one is written from known values, which are kept as `truth`, so the AI's reading
+ * can be scored against what the document really says.
  */
 
 export interface Paper {
-  /** Stable name. Recorded readings are stored under it. */
+  /** A stable name. The recorded readings are stored under it. */
   key: string;
   kind: DocumentKind;
   title: string;
@@ -29,7 +29,7 @@ const slashed = (date: string) => {
   const [y, m, d] = date.split("-");
   return d ? `${m}/${d}/${y}` : `${m}/${y}`;
 };
-/** A date in every way these papers write it. */
+/** A date in each format these documents use. */
 export const waysToWrite = (date: string) => [spelled(date), slashed(date)];
 const dollars = (amount: number) => `$${amount.toLocaleString("en-US")}`;
 
@@ -220,7 +220,7 @@ This license ends on ${spelled(a.expires)} unless renewed.
   return paper(common, "facility_license", "Facility license", body, { license_number: a.number, license_expires: a.expires });
 }
 
-/** For a facility that federal law treats as licensed without a license. */
+/** A letter for a facility that federal law treats as licensed without a state license. */
 export function licenseLetter(common: Common, a: { facility: string; operator: string; signedOn: string; officer: string }): Paper {
   const meets = `${a.facility} meets all applicable Oklahoma standards for this type of license.`;
   const body = `
@@ -239,7 +239,7 @@ ${a.officer}
   return paper(common, "license_letter", "Letter instead of a state license", body, { facility_name: a.facility, operator: a.operator, meets_standards: meets });
 }
 
-/** The same kind of letter as for an employee, for the organization itself. */
+/** The federal tort coverage letter for an organization. The one for an employee is `tortLetter`. */
 export function facilityTortLetter(common: Common, a: { name: string; basis: string; signedOn: string; officer: string }): Paper {
   const body = `
 ${spelled(a.signedOn)}

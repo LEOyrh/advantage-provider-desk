@@ -3,19 +3,22 @@ import { fingerprintOf } from "@/domain/hash";
 import { RULES, type Links } from "./auth";
 
 /**
- * Every email the site sends. They say what to do and nothing about anyone's file: email is easy to forward and hard
- * to take back.
+ * Every email the site sends. An email says what to do but contains no details from a file, because it can be forwarded
+ * and can't be taken back.
  */
 
 export interface Email {
   to: string;
   subject: string;
   text: string;
-  /** Two emails with one key are one email. The service remembers a key for a day. */
+  /** The email service drops a second email with the same key. It remembers a key for a day. */
   key?: string;
 }
 
-/** No email can ever go to this domain (RFC 6761). Nobody can sign up with it. Only tryOut makes such an account. */
+/**
+ * Trial accounts use this domain, which can never receive email (RFC 6761). Sign-up refuses it, and only `tryOut`
+ * creates such accounts.
+ */
 export const TRIALS = "@trial.invalid";
 export const isTrial = ({ email }: { email: string }) => email.endsWith(TRIALS);
 
@@ -26,7 +29,10 @@ const PROTOTYPE = "This is a prototype, so please do not enter private informati
 const BUTTONS: Record<string, string> = { confirm: "Confirm your email", reset: "Choose a new password", "sign-in": "Sign in", forgot: "Reset your password" };
 const escaped = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** The same email with a button in place of each long link. The text goes along, for inboxes that show only that. */
+/**
+ * The HTML version, with a button in place of each long link. The plain text is sent too, for inboxes that show only
+ * text.
+ */
 export function withButtons(text: string): string {
   const parts = text.split("\n\n").map((part) => {
     const lines = part.split("\n");
@@ -40,7 +46,8 @@ export function withButtons(text: string): string {
 
 export async function sendWithResend(secret: string, { to, subject, text, key }: Email): Promise<void> {
   const email = { from: FROM, to: [to], subject, text, html: withButtons(text) };
-  // The service refuses a key that comes back with other words. A new version of the site may have some, so they are in the key.
+  // The service refuses a known key with different content. A new version of the site may change the wording, so the
+  // key includes a hash of the content.
   const once = key && `${key}-${fingerprintOf(email)}`;
   const answer = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -48,14 +55,13 @@ export async function sendWithResend(secret: string, { to, subject, text, key }:
     body: JSON.stringify(email),
     signal: AbortSignal.timeout(10_000),
   });
-  // The reason goes to the system log. The address does not.
+  // The status goes to the system log, but the email address doesn't.
   if (!answer.ok) throw new Error(`The email service answered ${answer.status}`);
 }
 
-/** What an email in the outbox can say. */
 export type Says = "news" | "asks" | "password";
 
-/** The words depend on nothing but the site, so a second try is the same email and not a new one. */
+/** The text depends only on the kind and the site address, so a retry sends exactly the same email. */
 export function letter(site: string, says: Says): { subject: string; text: string } {
   if (says === "password")
     return {
@@ -67,7 +73,8 @@ export function letter(site: string, says: Says): { subject: string; text: strin
 }
 
 export function linksIn(site: string, send: (email: Email) => Promise<void>): Links {
-  // After a #, because a browser keeps that part to itself. After a ? it would end up in the host's request log.
+  // The token goes after a #, because browsers don't send that part to the server. After a ? it would appear in the
+  // host's request log.
   const link = (page: string, token: string) => `${site}/${page}#${encodeURIComponent(token)}`;
   return {
     confirm: ({ email }, token) =>

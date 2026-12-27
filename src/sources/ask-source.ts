@@ -3,7 +3,7 @@ import type { Line } from "@/domain/evaluate/line";
 import type { CaseFile, SourceCheck } from "@/domain/types";
 import { ask } from "./index";
 
-/** Asks the source of one line, and makes the answer a check that can go on the file. */
+/** Checks the source of one item and returns the result as a source check for the file. */
 export function askSource(file: CaseFile, line: Line, on: string, id: string, askedBy: string | null): SourceCheck {
   const reply = ask({
     source: line.source!,

@@ -3,11 +3,17 @@ import type { Db } from "@/db/client";
 import { loadLastChanges, type LastChange } from "@/db/load";
 import { directoryOf, type DirectoryRecord } from "@/domain/directory";
 
-/** The public directory of a desk. Anyone may read it, as the rules ask for, so it holds nothing that is not for members. */
+/**
+ * The public directory of a workspace. Federal rules require that anyone can read it, so it contains only what members
+ * may see.
+ */
 
 export const directoryFrom = (changes: LastChange[]) => directoryOf(changes.map(({ entry, shownOn, madeOn }) => ({ entry, on: shownOn ?? madeOn })));
 
-/** Whoever signed up here to try the form is a real person. Their desk has no public directory. */
+/**
+ * Returns null for an account's workspace. Its owner is a real person who tried the form, so it has no public
+ * directory.
+ */
 export async function findDirectory(db: Db, id: string): Promise<{ records: DirectoryRecord[]; changedAt: Date } | null> {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
   const [found] = await db.query<{ ws: string; at: string }>(

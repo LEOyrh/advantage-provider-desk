@@ -2,13 +2,13 @@
 import vectors from "./vectors.json";
 
 /**
- * How alike are two pages? An open model turns the words of a page into 1,024 numbers, and pages with similar words get
- * similar numbers. The pages here never change, so this ran once. `npm run vectors` does it again. A page someone
- * uploads would go through the same model on its way in.
+ * Measures how similar two pages are. An open model turns the words of a page into 1,024 numbers, and pages with
+ * similar words get similar numbers. The sample pages never change, so this ran once, and `npm run vectors` repeats it.
+ * An uploaded page would go through the same model when it arrives.
  */
 export const VECTOR_MODEL = "alibaba/qwen3-embedding-8b";
 export const VECTOR_SIZE = 1024;
 
-/** In the form the database takes. */
+/** The vector in the format Postgres expects. */
 export const pageVector = (scan: string): string => JSON.stringify((vectors.pages as Record<string, number[]>)[scan]);
 

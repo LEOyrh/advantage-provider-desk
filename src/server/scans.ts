@@ -19,13 +19,13 @@ import { COORDINATOR, must, noSsn, onDesk, onFile, openFile } from "./unit-of-wo
 import { notesFor } from "./recall";
 
 /**
- * A page on its way into a file. One AI reads it, and a text reader looks for each value on the page. What it cannot
- * find goes to a second AI, from another company, that is not told what the first one said. What is still open then
- * goes to a person. Only a page with nothing open can be put into a file.
+ * Reads a scanned page before it is added to a file. One AI model reads it, and text recognition looks for each value
+ * on the page. Values it can't find go to a second AI model from another company, which isn't told what the first one
+ * read. A person resolves the rest, and only then can the page be added to a file.
  */
 
 export const READ_LIMITS = {
-  /** Pages read live, counted per call: one or two for each page. After that the recorded answers are shown. */
+  /** Live calls to an AI model, one or two per page. Above these limits, the recorded answers are shown. */
   perDesk: 60,
   perAddressADay: 150,
   fromEveryoneADay: 1200,
@@ -34,11 +34,9 @@ export const READ_LIMITS = {
 interface Told extends Answer {
   reader: string;
   how: "live" | "recorded";
-  /** What people had written down for it. */
   notes: Note[];
 }
 
-/** One AI's answer, for people to look at. */
 export interface Heard {
   name: string;
   from: string;
@@ -54,11 +52,11 @@ export interface ValueState {
   standing: Standing;
   first: Said | null;
   second: Said | null;
-  /** Where to look: where the text reader found it, or else where an AI says it is. */
+  /** Where to look on the page: the position from text recognition, or else the one an AI model gave. */
   place: Box | null;
-  /** For someone who types it. */
+  /** The instruction for a person who types the value. */
   ask: string;
-  /** What a person said. A null value means that they could not find it or read it. */
+  /** A person's answer. A null value means they couldn't find or read it. */
   person: { value: string | null; written: string; id: string; by: string } | null;
 }
 
@@ -68,9 +66,8 @@ export interface PageState {
   first: Heard;
   second: Heard | null;
   values: ValueState[];
-  /** The number of the newest answer in it. Someone who files the page says up to which one they have seen. */
+  /** The number of the newest answer. When a person adds the page to a file, this shows which answers they had seen. */
   upTo: number;
-  /** What comes next. */
   next: "second" | "person" | "file" | "done";
   filed: boolean;
 }
@@ -86,7 +83,6 @@ interface Row {
   scan: string;
   step: Step | "person";
   reader: string;
-  /** Their name, if it was a person. */
   person: string | null;
   how: "live" | "recorded" | "person";
   said: unknown;
@@ -146,7 +142,6 @@ function stateOf(answers: Row[], filed: ReadonlySet<string>): PageState | null {
 
 const filedOn = async (db: Db, ws: string) => new Set((await db.query<{ id: string }>("select id from credentialing.document where workspace_id = $1 and id like 'scan/%'", [ws])).map((d) => d.id));
 
-/** The newest reading of each page on this desk. */
 export async function loadPages(db: Db, ws: string): Promise<Record<string, PageState>> {
   const [answers, filed] = await Promise.all([load(db, ws, { newest: true }), filedOn(db, ws)]);
   const states = SCANS.map((scan) => stateOf(answers.filter((a) => a.scan === scan.id), filed)).filter((state) => state !== null);
@@ -155,14 +150,14 @@ export async function loadPages(db: Db, ws: string): Promise<Record<string, Page
 
 const CHANGED = "This page has changed since you opened it. Please review it again.";
 
-/** The newest reading of a page, if this is it. An older one cannot be worked on any more. */
+/** Returns the page if this is its newest reading, and refuses otherwise. An older reading can't be changed. */
 export async function newest(db: Db, ws: string, readId: string): Promise<PageState> {
   const state = Object.values(await loadPages(db, ws)).find((page) => page.readId === readId);
   must(state, CHANGED);
   return state;
 }
 
-/** Counted under one lock before the call is made, so many at once cannot slip past the limit together. */
+/** Counts a call before it is made, under a lock, so calls at the same time can't exceed the limit together. */
 export async function mayCall(db: Db, ws: string, openedFrom: string | null, model: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('credentialing.model_call'))");
@@ -178,7 +173,7 @@ export async function mayCall(db: Db, ws: string, openedFrom: string | null, mod
   });
 }
 
-/** Only the names of our own pages get here, so nobody can ask for another file. */
+/** `scan` always comes from the app's own list, so no other file can be read. */
 const picture = async (scan: Scan) => (await readFile(path.join(process.cwd(), "public", "scans", `${scan.id}.jpg`))).toString("base64");
 
 export interface Outside {
@@ -186,7 +181,7 @@ export interface Outside {
   openedFrom?: string | null;
 }
 
-/** Live if it can be, and otherwise what the same model said when it was recorded. Either way it says which. */
+/** Asks the model live if possible, and otherwise returns its recorded answer. The result says which one it is. */
 async function askReader(ctx: Context, scan: Scan, step: Step, fields: string[], notes: Note[], { readers = readersFor(), openedFrom = null }: Outside): Promise<Told> {
   const reader = readers[step];
   const only = (answer: Pick<Answer, "said">) => answer.said.filter((s) => fields.includes(s.field));
@@ -227,7 +222,7 @@ const save = (tx: Db, ctx: Context, readId: string, scan: Scan, step: Step, told
     },
   ]);
 
-/** Whoever changes what is known about a page waits for whoever is filing it, and the other way around. */
+/** Locks the file, so a page can't change while another person adds it to the file. */
 const holdFile = (tx: Db, ws: string, scan: Scan) =>
   tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for no key update", [ws, scan.belongs?.caseId ?? null]);
 
@@ -260,7 +255,10 @@ export const readPage = (ctx: Context, scanId: string, outside: Outside = {}): P
     });
   });
 
-/** What was asked of the first reader is asked again. That it is a second look, and what the first one said, is left out. */
+/**
+ * Asks the second model for the values that are still open. It isn't told that this is a second reading or what the
+ * first model read.
+ */
 export const readAgain = (ctx: Context, readId: string, outside: Outside = {}): Promise<Result> =>
   onDesk(ctx, "have a page read again", COORDINATOR, async (change) => {
     const state = await newest(ctx.db, ctx.workspaceId, readId);
@@ -278,13 +276,16 @@ export const readAgain = (ctx: Context, readId: string, outside: Outside = {}): 
     });
   });
 
-/** Someone looks at the page. Either one of the readers is right, or they type what is written there, or it is not there at all. */
+/**
+ * A person's decision about a value: one of the models is right, they type what the page says, or the value isn't
+ * there.
+ */
 export type Verdict = { right: Step } | { written: string } | { absent: true };
 
-/** What someone typed, with the words in front of it that a reader copied, and as it is. */
+/** The typed value with the label each model copied in front of it, and the typed value alone. */
 const linesOf = (v: ValueState, written: string) => [v.first?.label ?? "", v.second?.label ?? "", ""].map((before) => (written.startsWith(before) ? written : `${before} ${written}`));
 
-/** The words for the file. */
+/** The quote to save in the file, or null if none is valid for this field. */
 const quoteFor = (v: ValueState, value: string, written: string) => linesOf(v, written).find((quote) => fits(v.field, { value, quote })) ?? null;
 
 export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdict: Verdict): Promise<Result> =>
@@ -333,7 +334,7 @@ export const sayWhatItSays = (ctx: Context, readId: string, field: string, verdi
     }),
   );
 
-/** Puts the page into the file it belongs to, with every value and who read it. `upTo` is the last answer they saw. */
+/** Adds the page to its file, with every value and who read it. `upTo` is the last answer the person had seen. */
 export async function fileThePage(ctx: Context, scanId: string, readId: string, upTo: number): Promise<Result> {
   const scan = scanOf(scanId);
   const tried = "add a page to a file";

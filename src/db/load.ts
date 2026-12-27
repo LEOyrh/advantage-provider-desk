@@ -22,7 +22,7 @@ import type { Entry, Listing, Place } from "@/domain/feed";
 import type { RosterLine, StaffAnswer } from "@/domain/roster";
 import type { Db } from "./client";
 
-/** Reads whole files back out. Every query is limited to one workspace. */
+/** Loads complete files from the database. Every query is limited to one workspace. */
 
 const S = "credentialing";
 
@@ -42,8 +42,8 @@ export async function loadPeople(db: Db, ws: string): Promise<Person[]> {
 }
 
 /**
- * Every provider with their places, owners and roster, or only the one that a single file is about. What other files say
- * about them is part of it either way, because each row looks for that in the whole workspace.
+ * Loads every provider with their locations, owners and roster, or only the provider of one file. Both include findings
+ * about the provider from other files, because the queries search the whole workspace.
  */
 export async function loadSubjects(db: Db, ws: string, caseId: string | null = null): Promise<Map<string, Subject>> {
   const only = [ws, caseId];
@@ -72,7 +72,7 @@ export async function loadSubjects(db: Db, ws: string, caseId: string | null = n
       only,
     ),
     db.query<Owner & { providerId: string }>(
-      // By id as well. Two owners with the same share have to come in the same order each time, because a signature is on a hash of all this.
+      // Also sort by id. Owners with the same share need a stable order, because signatures cover a hash of this data.
       `select provider_id as "providerId", id, name, share::float8 as share from ${S}.owner where workspace_id = $1 and ${isWanted("provider_id")} order by share desc, id`,
       only,
     ),
@@ -129,7 +129,7 @@ export async function loadSubjects(db: Db, ws: string, caseId: string | null = n
   );
 }
 
-/** Every line there ever was, for one organization or for all of them. */
+/** All roster entries, including ended ones, for one organization or for all. */
 export const loadRoster = (db: Db, ws: string, organizationId: string | null = null): Promise<RosterLine[]> =>
   db.query<RosterLine>(
     `select id, organization_id as "organizationId", npi, name, profession, location_id as "locationId", works_as as "worksAs", listed,
@@ -138,7 +138,10 @@ export const loadRoster = (db: Db, ws: string, organizationId: string | null = n
     [ws, organizationId],
   );
 
-/** What the exclusion list said last about people on a roster, by their number. If it did not answer, there is nothing here. */
+/**
+ * The latest exclusion list result for people on a roster, by NPI number. People are left out if the list didn't
+ * respond.
+ */
 export async function loadStaffAnswers(db: Db, ws: string): Promise<Map<string, StaffAnswer>> {
   const last = await db.query<Omit<StaffAnswer, "found"> & { npi: string; found: boolean | null }>(
     `select distinct on (npi) npi, name, asked_on::text as "on", found from ${S}.staff_answer where workspace_id = $1 order by npi, seq desc`,
@@ -210,7 +213,8 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   const by = {
     documents: group<CaseDocument, "caseId">(documents, "caseId"),
     readings: group<Reading, "caseId">(readings, "caseId"),
-    // Only on a copy. What was signed before there were any has no such word in it.
+    // Set `copyOf` only on copies. Evidence signed before copies existed doesn't have this field, and adding it would
+    // change the hash.
     checks: group<SourceCheck, "caseId">(checks.map(({ copyOf, ...check }) => ({ ...check, ...(copyOf && { copyOf }) })), "caseId"),
     reviews: group<LineReview, "caseId">(reviews, "caseId"),
     resolutions: group<Resolution, "caseId">(resolutions, "caseId"),
@@ -221,7 +225,7 @@ export async function loadFiles(db: Db, ws: string, caseId: string | null = null
   };
   return cases.map((c) => {
     const decision = by.decisions.get(c.id)?.[0] ?? null;
-    // A decided file keeps the profile it was decided on. The provider's own profile can change after that.
+    // A decided file keeps the profile from its decision, because the provider's current profile can change later.
     const subject = decision?.evidence.record?.subject ?? subjects.get(c.providerId)!;
     return {
       record: { id: c.id, reason: c.reason, receivedOn: c.receivedOn, assignedTo: c.assignedTo, subject, ...(c.follows && { follows: c.follows }), ...(c.dueOn && { dueOn: c.dueOn }) },
@@ -246,7 +250,9 @@ export async function loadMemberships(db: Db, ws: string): Promise<Membership[]>
   );
 }
 
-/** Whom each file is about, by the id of the file and in the order of `loadFiles`. A decided file keeps the name it was decided under. */
+/**
+ * The provider's name for each file id, in the order of `loadFiles`. A decided file keeps the name from its decision.
+ */
 export async function loadFileNames(db: Db, ws: string): Promise<Map<string, string>> {
   const files = await db.query<{ id: string; name: string }>(
     `select c.id, coalesce(d.evidence -> 'record' -> 'subject' ->> 'name', p.name) as name
@@ -258,7 +264,7 @@ export async function loadFileNames(db: Db, ws: string): Promise<Map<string, str
   return new Map(files.map(({ id, name }) => [id, name]));
 }
 
-/** Every place on this desk, with an empty street, ZIP code and phone number where nobody has written them down. */
+/** Every location in the workspace. The street, ZIP code and phone number are empty if they haven't been entered. */
 export async function loadPlaces(db: Db, ws: string): Promise<Map<string, Place>> {
   const places = await db.query<Place>(
     `select l.id, l.name, l.city, l.state, coalesce(c.street, '') as street, coalesce(c.zip, '') as zip, coalesce(c.phone, '') as phone
@@ -270,32 +276,36 @@ export async function loadPlaces(db: Db, ws: string): Promise<Map<string, Place>
 
 export async function loadListings(db: Db, ws: string): Promise<Map<string, Listing>> {
   const listings = await db.query<Listing & { id: string; last_name: string | null }>(`select provider_id as id, accepting, languages, sex, last_name from ${S}.listing where workspace_id = $1`, [ws]);
-  // What was published before the last name was asked about does not have it either. With a null, every provider would look changed.
+  // Leave out a missing last name. Older published entries don't have this field, so a null would make every provider
+  // look changed.
   return new Map(listings.map(({ id, last_name, ...listing }) => [id, { ...listing, ...(last_name !== null && { lastName: last_name }) }]));
 }
 
-/** One thing that the directory and claims were told. */
+/** One update for the directory and the claims system. */
 export interface Change {
   id: string;
-  /** Later changes have higher numbers. */
+  /** Later updates have higher numbers. */
   seq: number;
   entry: Entry;
   caseId: string | null;
   madeOn: string;
   claims: "not_needed" | "waiting" | "taken" | "refused" | "replaced";
   tries: number;
-  /** What claims said when it did not take it. */
+  /** The reason the claims system gave for not accepting the update. */
   answer: string | null;
   receipt: string | null;
 }
 const CHANGE = `id, seq::int as seq, entry, case_id as "caseId", made_on::text as "madeOn", claims, tries, answer, receipt`;
 
 export interface LastChange extends Change {
-  /** The last day on which members could see a difference in this provider, at any place. Null if they never saw them. */
+  /**
+   * The last day on which this provider's public listing changed at any location. Null if members never saw the
+   * provider.
+   */
   shownOn: string | null;
 }
 
-/** The last one for each provider at each place. That is what both systems go by. */
+/** The latest update for each provider at each location, which is what both systems currently use. */
 export const loadLastChanges = (db: Db, ws: string): Promise<LastChange[]> =>
   db.query<LastChange>(
     `select distinct on (npi, location_id) ${CHANGE}, (max(made_on) filter (where for_members) over (partition by npi))::text as "shownOn"
@@ -303,19 +313,18 @@ export const loadLastChanges = (db: Db, ws: string): Promise<LastChange[]> =>
     [ws],
   );
 
-/** Newest first, of the whole desk or because of one file. */
 export const loadChanges = (db: Db, ws: string, limit: number, caseId: string | null = null): Promise<Change[]> =>
   db.query<Change>(`select ${CHANGE} from ${S}.network_change where workspace_id = $1 and ($3::text is null or case_id = $3::text) order by seq desc limit $2`, [ws, limit, caseId]);
 
 export interface MonitoringResult {
   providerId: string;
   asked: number;
-  /** What came back that was not clear. Empty is good news. */
+  /** Results that need a person. Empty if there are no findings. */
   hits: string[];
-  /** Hits a person already cleared, so nobody has to clear them again each month. */
+  /** Matches that a person has already ruled out, so they don't have to be resolved again every month. */
   knownHits: string[];
   caseId: string | null;
-  /** The full review that was opened with this run. */
+  /** The recredentialing file that this run opened. */
   reviewId?: string;
 }
 

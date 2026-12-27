@@ -20,8 +20,8 @@ import type { WorksAs } from "@/domain/roster";
 import type { Db, Row } from "./client";
 
 /**
- * How each piece of the domain is laid out in its table when it is inserted. `load.ts` reads whole files back out. Updates
- * and smaller queries are in the files that need them, most of them in `src/server`.
+ * Turns each domain object into a row for inserting. `load.ts` reads complete files back. Updates and smaller queries
+ * are in the files that need them, most of them in `src/server`.
  */
 
 export type Table =
@@ -48,7 +48,7 @@ export type Table =
   | "staff_answer"
   | "place_contact" | "listing" | "feed" | "network_change" | "claims_system" | "claims_record" | "claims_message";
 
-/** Inserts any number of rows with one statement. Every row has to have the same columns. */
+/** Inserts any number of rows with one statement. All rows must have the same columns. */
 export async function insert(db: Db, table: Table, rows: Row[]): Promise<void> {
   if (rows.length === 0) return;
   const columns = Object.keys(rows[0]).join(", ");
@@ -84,7 +84,7 @@ export const providerLocationRows = (ws: string, s: Subject): Row[] =>
 export const ownerRows = (ws: string, s: Subject): Row[] =>
   s.kind === "organization" ? s.owners.map((o) => ({ workspace_id: ws, provider_id: s.id, id: o.id, name: o.name, share: o.share })) : [];
 
-/** `found` is null when the list did not answer. */
+/** `found` is null if the list didn't respond. */
 export const staffAnswerRow = (ws: string, a: { npi: string; name: string; on: string; found: boolean | null }): Row => ({
   workspace_id: ws,
   id: randomUUID(),
@@ -193,7 +193,7 @@ export const proposedRow = (ws: string, caseId: string, p: ProposedDecline): Row
   grounds: p.grounds,
   votes_for: p.votesFor,
   votes_against: p.votesAgainst,
-  no_conflicts: true, // nobody can sign one without this statement
+  no_conflicts: true, // a decline can't be signed without this statement
   reviewer: p.reviewer,
   evidence_hash: p.evidenceHash,
 });
@@ -208,7 +208,7 @@ export const proposedEndRow = (ws: string, caseId: string, proposalId: string, e
   ended_on: end.on,
 });
 
-/** `noConflicts` is what the person who signs states about themselves. Nothing reads it back, so `Decision` does not have it. */
+/** `noConflicts` is a statement by the person who signs. Nothing reads it back, so `Decision` doesn't have it. */
 export const decisionRow = (ws: string, caseId: string, d: Omit<Decision, "seq"> & { noConflicts: boolean }): Row => ({
   workspace_id: ws,
   case_id: caseId,
@@ -295,7 +295,10 @@ export const changeRow = (ws: string, c: { entry: Entry; claims: string; forMemb
   claims: c.claims,
 });
 
-/** For sample files, where people were told before the desk was opened. Everyone else is told through server/notices.ts. */
+/**
+ * For sample files, whose notices were created before the workspace opened. All other notices go through
+ * server/notices.ts.
+ */
 export type NoticeEntry = Notice & { at: string; read: boolean };
 export const noticeRow = (ws: string, n: NoticeEntry): Row => ({
   workspace_id: ws,

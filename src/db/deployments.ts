@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Db } from "./client";
 
-/** When each version went live. The release script writes a row, the docs show them. */
+/** When each version was deployed. The release script writes a row, and the docs show them. */
 
 export interface Deployment {
   id: string;

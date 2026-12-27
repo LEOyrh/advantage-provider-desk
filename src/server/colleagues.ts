@@ -7,14 +7,17 @@ import { colleagues, type Colleague, type Held } from "@/domain/roster";
 import { confirmedIn } from "@/domain/stops";
 import type { CaseFile, Membership, Subject } from "@/domain/types";
 
-/** Who works at each organization, and where they stand. What the plan knows about them from their own files is in domain/known.ts. */
+/**
+ * Loads who works at each organization and their status. What the plan knows from their own files is worked out in
+ * domain/known.ts.
+ */
 
 const invitedOn = async (db: Db, ws: string) =>
   new Map((await db.query<{ npi: string; on: string }>(`select npi, invited_on::text as "on" from credentialing.invitation where workspace_id = $1`, [ws])).map(({ npi, on }) => [npi, on]));
 
 /**
- * Whose name on the exclusion list is still open, or confirmed, on the file of any organization or on their own. A file
- * that was declined counts as well while the person is not back.
+ * People with an open or confirmed match on the exclusion list, on their own file or on an organization's. A confirmed
+ * match on a decided file counts as long as the person is still marked as excluded.
  */
 function heldBy(subjects: Subject[], files: CaseFile[], today: string): Map<string, Held> {
   const excluded = new Set(subjects.flatMap((s) => (s.kind === "organization" ? s.staff.filter((one) => one.excluded).map((one) => one.id) : [])));
@@ -36,7 +39,6 @@ function heldBy(subjects: Subject[], files: CaseFile[], today: string): Map<stri
   return held;
 }
 
-/** Everybody at each organization, and where they stand. */
 export async function loadColleagues(
   db: Db,
   ws: string,

@@ -9,8 +9,8 @@ import type { Paper } from "./papers";
 import { restOfTheNetwork } from "./network";
 
 /**
- * Everyone and everything in the demo. All of it is made up. The NPI numbers fail the official check digit on
- * purpose, so none of them can belong to a real provider (there is a test for that).
+ * Everyone and everything in the demo. All of it is fictional. The NPI numbers fail the official check digit on
+ * purpose, so none of them can belong to a real provider. A test checks this.
  */
 
 export const DEMO_DATE = "2026-12-28";
@@ -85,7 +85,7 @@ export const REDBUD: Organization = {
   staff: [],
 };
 
-/** One line of a sample roster. Who is on it shows everything that can be true of a person at an organization. */
+/** One entry of a sample roster. Together, the entries cover every status a person can have at an organization. */
 export interface OnRoster {
   npi: string;
   name: string;
@@ -108,7 +108,10 @@ const works = (who: { npi: string; name: string; profession: string }, place: st
 const MABRY = { npi: "1990000177", name: "Leon Mabry", profession: "MD" };
 const LINDGREN = { npi: "1990000185", name: "Theo Lindgren", profession: "MD" };
 const VEGA = { npi: "1990000193", name: "Marisol Vega", profession: "RN" };
-/** Two of the made-up doctors that can be invited in the demo. The rosters name them, and they have never applied. */
+/**
+ * Fictional doctors who have never applied and can be invited in the demo. Colbert and Halloran are on a roster, and
+ * Teague is on the list the medical group sends.
+ */
 const COLBERT = { npi: "1990000334", name: "Avery Colbert", profession: "MD" };
 const HALLORAN = { npi: "1990000342", name: "Quinn Halloran", profession: "MD" };
 const TEAGUE = { npi: "1990000326", name: "Jordan Teague", profession: "MD" };
@@ -121,10 +124,10 @@ export const PERSIMMON: Organization = {
   facilityType: HOSPITAL,
   locations: [place("persimmon", "Persimmon Creek main hospital", "Broken Arrow"), place("coweta", "Persimmon Creek outpatient surgery", "Coweta")],
   owners: [{ id: "authority", name: "Persimmon Creek Hospital Authority", share: 100 }],
-  staff: [], // from its roster, below
+  staff: [], // filled from its roster, below
 };
 
-/** Invited by the time the demo opens, in days counted back from then. */
+/** A person invited before the demo opens. The numbers are days before the demo opens. */
 export interface Invited {
   npi: string;
   name: string;
@@ -132,7 +135,7 @@ export interface Invited {
   specialty: string;
   city: string;
   invited: number;
-  /** The last step forward, or null before the first one. */
+  /** Days since the last step forward. Null if the person hasn't started. */
   moved: number | null;
   part: Part | null;
   sent: boolean;
@@ -141,7 +144,7 @@ export interface Invited {
 const invited = (who: Pick<Invited, "npi" | "name" | "profession" | "specialty" | "city">, days: number, moved: number | null, part: Part | null, sent = false): Invited => ({ ...who, invited: days, moved, part, sent });
 const from = (who: Practitioner) => ({ npi: who.npi, name: who.name, profession: who.profession, specialty: who.specialty, city: who.locations[0].city });
 
-/** The two who sent theirs are the two newest files on the desk. */
+/** The two people who sent their application have the two newest files. */
 export const INVITED: Invited[] = [
   invited({ npi: "1990000508", name: "Nadia Petrov", profession: "MD", specialty: "Endocrinology", city: "Bartlesville" }, 16, 9, "work"),
   invited({ npi: "1990000516", name: "Tomas Rivera", profession: "DO", specialty: "Family medicine", city: "Lawton" }, 8, null, null),
@@ -156,7 +159,7 @@ export interface Member {
   nextReviewOn: string;
 }
 
-/** Already in the network when the demo opens, carried over from the plan's old records. */
+/** Providers already in the network when the demo opens, from the plan's old records. */
 export const MEMBERS: Member[] = [
   { subject: CALLOWAY, since: "2018-02-06", nextReviewOn: "2027-02-04" },
   { subject: HARTWELL, since: "2025-08-14", nextReviewOn: "2028-08-14" },
@@ -165,7 +168,7 @@ export const MEMBERS: Member[] = [
       place("heartland", "Heartland Cardiology", "Tulsa"),
     ]),
     since: "2024-06-04",
-    nextReviewOn: "2027-06-04", // The run of December 28 is the first one inside its 180 days.
+    nextReviewOn: "2027-06-04", // The run on December 28 is the first one within the 180 days before this date.
   },
   {
     subject: practitioner("amadi", "Peter Amadi", "DO", "Family medicine", "1981-01-22", "1990000102", [
@@ -214,14 +217,14 @@ MEMBERS.push({ subject: COTTONWOOD, since: "2025-03-03", nextReviewOn: "2028-03-
 
 const member = (id: string) => MEMBERS.find((m) => m.subject.id === id)!.subject as Practitioner;
 
-/** Who works where when the demo opens. */
+/** The rosters when the demo opens. */
 export const ROSTERS: Record<string, OnRoster[]> = {
   persimmon: [
     works(KESSLER, "persimmon", "2024-02-12"),
     works(KESSLER, "coweta", "2024-02-12"),
     works(member("lindqvist"), "persimmon", "2024-06-10"),
     works(HARTWELL, "coweta", "2025-09-02"),
-    works(COLBERT, "persimmon", "2025-06-02", "hospital"), // hospital staff, and in the directory all the same
+    works(COLBERT, "persimmon", "2025-06-02", "hospital"), // hospital staff, but still listed in the directory
     works(MABRY, "persimmon", "2023-01-09", "hospital", false),
     works(LINDGREN, "persimmon", "2026-07-01", "trainee", false),
   ],
@@ -238,8 +241,9 @@ export const ROSTERS: Record<string, OnRoster[]> = {
 };
 
 /**
- * The list the medical group sends in the demo, the way it comes out of a spreadsheet. One doctor is new and has never
- * applied, a nurse is new and excluded from federal health programs, Dr. Amadi has left, and Colleen Rusk works at one place now.
+ * The list the medical group sends in the demo, as copied from a spreadsheet. One new doctor has never applied, and one
+ * new nurse is excluded from federal health programs. Dr. Amadi has left, and Colleen Rusk now works at only one
+ * location.
  */
 export const SAMPLE_LIST = [
   ["NPI", "Provider name", "Title", "Practice location name", "Role", "Directory", "Start date"],
@@ -259,25 +263,25 @@ export interface SeedCase {
   id: string;
   reason: CaseReason;
   receivedOn: string;
-  /** For a full review: the day the last one runs out. */
+  /** For recredentialing: the day the current approval ends. */
   dueOn?: string;
   assignedTo: "nora" | "ike";
   subject: Subject;
-  /** One line for the landing page and the README. */
+  /** A one-line description for the home page and the README. */
   shows: string;
   papers: Paper[];
-  /** Documents the applicant can send when asked. */
+  /** Documents the applicant can send when the plan requests them. */
   held: { requirementId: string; target: string | null; paper: Paper }[];
-  /** Checked before the demo opens. "all" asks every source the file is ready for. */
+  /** The day the sources were checked before the demo opens. Null if they weren't. */
   checkedOn: string | null;
-  /** Lines left for the person using the demo. Everything else was already reviewed. */
+  /** Items left for the visitor to review. All others are already reviewed. */
   leaveUnreviewed: string[];
 }
 
 const OK_MD = "Oklahoma State Board of Medical Licensure and Supervision";
 const OK_DO = "Oklahoma State Board of Osteopathic Examiners";
 
-/** A complete set of papers for a practitioner, to be adjusted case by case. */
+/** A complete set of documents for a practitioner. Each case adjusts it. */
 function fullSet(
   id: string,
   who: Practitioner,

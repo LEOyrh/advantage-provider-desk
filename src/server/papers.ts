@@ -15,18 +15,21 @@ import { must, onFile, openFile, type Desk } from "./unit-of-work";
 import { mayCall } from "./scans";
 
 /**
- * Papers on a file that somebody signed here. They send one, the AI reads it, and from there it is handled like any
- * other. The AI is asked while no transaction is open, because it can take seconds.
+ * Documents for a file that was signed on this site. The applicant sends one and the AI reads it. The AI can take
+ * seconds, so it runs while no transaction is open.
  */
 
-/** A paper the file still needs, or one the plan has asked for. Each can be sent without waiting to be asked. */
+/**
+ * True if the file still needs this document, or the plan has requested it. The applicant can send it before being
+ * asked.
+ */
 export const wantsPaper = (file: CaseFile, line: Line) => line.state === "ask_applicant" || awaitedOn(file, line) !== null;
 
 export interface Wanted {
   line: Line;
-  /** What is wrong with the copy that has a mistake in it. */
+  /** What is wrong in the faulty copy of the document. */
   mistake: string;
-  /** What to say when a letter can be sent in place of the usual document. */
+  /** The text to show if a letter can replace the usual document. */
   letter: string | null;
 }
 
@@ -35,7 +38,7 @@ const LETTERS: Partial<Record<DocumentKind, string>> = {
   federal_tort_letter: "You can send a letter instead of the policy. It has to say that the Federal Tort Claims Act covers the care you provide.",
 };
 
-/** The papers this applicant can send now. Empty for the sample files, which have their own. */
+/** The documents this applicant can send now. Empty for the sample files, which have their own documents. */
 export const papersToSend = (file: CaseFile, state: Evaluation): Wanted[] =>
   state.lines.flatMap((line) => {
     const wrong = wantsPaper(file, line) && madeUpPaper(file.record.subject, line.requirement.id, line.target, "wrong", file.record.receivedOn);
@@ -44,7 +47,6 @@ export const papersToSend = (file: CaseFile, state: Evaluation): Wanted[] =>
     return [{ line, mistake: wrong.mistake!, letter }];
   });
 
-/** Puts one paper on the file, as an answer to the request if there is one. */
 async function put({ tx, ws, today, file, log }: Desk, { requirement, target }: Line, copy: Copy): Promise<void> {
   const made = madeUpPaper(file.record.subject, requirement.id, target, copy, today);
   must(made, "This prototype has no sample document for that, and it does not accept uploads.");
@@ -63,7 +65,6 @@ export const sendPaper = (ctx: Context, caseId: string, requirementId: string, t
     return "Sent. The credentialing team can see it now.";
   });
 
-/** A right copy of everything that is still missing. */
 export const sendAll = (ctx: Context, caseId: string): Promise<Result> =>
   onFile(ctx, "send documents", caseId, ["applicant"], async (desk) => {
     openFile(desk.file);
@@ -73,7 +74,7 @@ export const sendAll = (ctx: Context, caseId: string): Promise<Result> =>
     return `Sent ${wanted.length === 1 ? "one document" : `${wanted.length} documents`}. The credentialing team can see them now.`;
   });
 
-/** Papers nobody has read yet. A letter has no values to copy. */
+/** Documents without a reading. Letters are left out, because they have no values to copy. */
 export const unreadPapers = (file: CaseFile) => file.documents.filter((doc) => fieldsFor(doc.kind).length > 0 && !file.readings.some((r) => r.documentId === doc.id));
 
 export interface Outside {
@@ -82,8 +83,8 @@ export interface Outside {
 }
 
 /**
- * Has the AI read every paper on the file that nobody has read. Without an answer the paper stays as it is, and the line
- * says that a person has to read it.
+ * Has the AI read every unread document on the file. If it doesn't respond, the document stays unread and the item says
+ * that a person has to read it.
  */
 export async function readPapers(ctx: Context, caseId: string, { reader = textReader, openedFrom = null }: Outside = {}): Promise<Result> {
   const { role, caseId: own } = ctx.person;
@@ -104,7 +105,7 @@ export async function readPapers(ctx: Context, caseId: string, { reader = textRe
   }
   return onFile(ctx, "have a document read", caseId, ["applicant", "coordinator"], async ({ tx, ws, file, log }) => {
     openFile(file);
-    // Someone else may have read it in the meantime.
+    // Another person may have had them read in the meantime.
     const now = unreadPapers(file);
     must(now.length > 0, "There are no more documents to read.");
     const done = now.filter((doc) => (read.get(doc.id) ?? []).length > 0);

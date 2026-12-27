@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 
 /**
- * A mock-up. Nothing watches for these yet, and nothing here comes from the real site. It shows what whoever runs this
- * would see. The design is in docs/version-2/design.md.
+ * Sample alerts for a mock-up. Nothing monitors these events yet, and none of the data comes from the real site. It
+ * shows what an administrator would see. The design is in docs/version-2/design.md.
  */
 
 export interface SampleAlert {
@@ -10,9 +10,9 @@ export interface SampleAlert {
   at: string;
   what: string;
   detail: string;
-  /** Who gets it. */
+  /** The recipient. */
   to: string;
-  /** What somebody did about it. Null while it waits. */
+  /** What a person did about it. Null while the alert is open. */
   handled: { by: string; at: string; did: string } | null;
 }
 
