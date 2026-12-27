@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DOCS, docHref } from "./nav";
 
-/** All pages, with the current one marked. */
 export function Sidebar() {
   const here = usePathname();
   return (
@@ -36,7 +35,7 @@ export function Sidebar() {
   );
 }
 
-/** The same list on a small screen, folded away. It closes again when you pick a page. */
+/** The page list for small screens, collapsed by default. The key closes it again after a page is selected. */
 export function SidebarFold() {
   const here = usePathname();
   return (
@@ -49,12 +48,13 @@ export function SidebarFold() {
   );
 }
 
-/** The sections of this page. The one being read is marked. */
+/** The sections of this page, with the current one highlighted. */
 export function OnThisPage({ headings }: { headings: { id: string; text: string; level: number }[] }) {
   const [current, setCurrent] = useState<string | null>(null);
   useEffect(() => {
     const marks = headings.map((h) => document.getElementById(h.id)).filter((e) => e !== null);
-    // The first heading in the upper part of the screen, below the bar. Between headings, the one that went by last.
+    // The current section is the first heading in the upper 40% of the window, below the top bar. If there is none, it
+    // is the last heading that scrolled past.
     const top = (e: HTMLElement) => e.getBoundingClientRect().top;
     const look = () => setCurrent((marks.find((e) => top(e) >= 64 && top(e) < window.innerHeight * 0.4) ?? marks.findLast((e) => top(e) < 64))?.id ?? null);
     const watcher = new IntersectionObserver(look, { rootMargin: "-64px 0px -60% 0px", threshold: [0, 1] });

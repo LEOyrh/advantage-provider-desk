@@ -2,7 +2,7 @@
 import type { LineState } from "@/domain/evaluate/line";
 import type { Strength } from "@/domain/policy";
 
-/** What the help says about each page, column, status and button. Trade terms are in glossary.ts. */
+/** Help texts for pages, columns, statuses and buttons. The trade terms are in glossary.ts. */
 
 export const PAGE_HELP: Record<string, string> = {
   "/overview": "Every provider by stage, the open work and who does it.",

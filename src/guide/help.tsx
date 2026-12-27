@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { termAt, termsIn } from "./glossary";
 
 /**
- * Help on hover, for every page. Rest the pointer on something with a `data-help`, or on a trade term in any text, and a
- * short explanation appears. The keyboard gets it when something with a `data-help` has the focus, and a finger by tapping
- * the word. Escape closes it. All of this also works while the tour is open.
+ * Explanations on hover, for every page. They appear on elements with a `data-help` attribute and on trade terms in any
+ * text. Keyboard users see them when an element with `data-help` has the focus, and touch users when they tap. Escape
+ * closes them. This also works during the tour.
  */
 interface Shown {
-  /** What it belongs to: an element, or a word at one place in a text. */
+  /** Identifies the element, or the word and its position in a text. */
   of: string;
   name: string | null;
   says: string;
@@ -29,7 +29,7 @@ let numbered = 0;
 const numbers = new WeakMap<Node, number>();
 const numberOf = (node: Node) => numbers.get(node) ?? (numbers.set(node, ++numbered), numbered);
 
-/** Where in a text the pointer is. Two browsers, two names for it. */
+/** The text and position under the pointer. Browsers offer this under two different names. */
 function textAt(x: number, y: number): { node: Text; offset: number } | null {
   const old = document as unknown as { caretRangeFromPoint?: (x: number, y: number) => Range | null };
   const spot = document.caretPositionFromPoint?.(x, y);
@@ -57,12 +57,15 @@ function helpAt(target: EventTarget | null, x: number, y: number): Shown | null 
   const range = document.createRange();
   range.setStart(at.node, spot.start);
   range.setEnd(at.node, spot.end);
-  // The browser names the nearest text even when the pointer is beside it.
+  // The browser returns the nearest text even if the pointer is next to it, so check that the pointer is on the word.
   const box = [...range.getClientRects()].find((one) => isIn(one, x, y));
   return box ? { of: `word ${numberOf(at.node)} ${spot.start}`, name: spot.term.name, says: spot.term.says, box: { left: box.left, top: box.top, bottom: box.bottom } } : null;
 }
 
-/** The tour lays a grey layer over the page, and the pointer only meets that. What is under it is found by where it is. */
+/**
+ * During the tour, an overlay covers the page and receives all pointer events. This finds the element below it by its
+ * position.
+ */
 function helpUnder(x: number, y: number): Shown | null {
   const here = (boxes: DOMRectList) => [...boxes].find((box) => isIn(box, x, y));
   const marked = [...document.querySelectorAll("[data-help]")].filter((one) => one.checkVisibility() && here(one.getClientRects())).at(-1);
@@ -70,14 +73,17 @@ function helpUnder(x: number, y: number): Shown | null {
   for (const range of ("highlights" in CSS && CSS.highlights.get("term")) || []) {
     const box = here((range as Range).getClientRects());
     const { startContainer: node, startOffset: start } = range;
-    // A word in a closed section still has a place on the page.
+    // A word in a collapsed section still has a position, so check that it is visible.
     const term = box && node instanceof Text && node.parentElement?.checkVisibility() && termAt(node.data, start)?.term;
     if (term) return { of: `word ${numberOf(node)} ${start}`, name: term.name, says: term.says, box: { left: box.left, top: box.top, bottom: box.bottom } };
   }
   return null;
 }
 
-/** Underlines the first mention of each term on a page, without touching what is on it. Browsers without highlights show no line. */
+/**
+ * Underlines the first mention of each term with the CSS highlight API, which leaves the page's elements unchanged.
+ * Browsers without that API show no underline.
+ */
 function underline(root: Element) {
   const met = new Set<string>();
   const ranges: Range[] = [];
@@ -86,7 +92,7 @@ function underline(root: Element) {
     const node = texts.currentNode as Text;
     if (node.data.trim().length < 2 || node.parentElement?.closest(`${NO_TERMS}, h1, h2, h3, ${DOES_SOMETHING}, .sr-only, .quoted`)) continue;
     for (const { start, end, term } of termsIn(node.data)) {
-      // Letters after a name, such as MD, are explained but not underlined.
+      // Two-letter credentials after a name, such as MD, are explained but not underlined.
       if (end - start === 2 || met.has(term.name)) continue;
       met.add(term.name);
       const range = document.createRange();
@@ -103,7 +109,7 @@ export function Help() {
   const [shown, setShown] = useState<Shown | null>(null);
   const [page, setPage] = useState(path);
   const now = useRef<Shown | null>(null);
-  // Another page: whatever it belonged to is gone.
+  // Close the explanation when the page changes, because its element is gone.
   if (page !== path) {
     setPage(path);
     setShown(null);
@@ -139,7 +145,7 @@ export function Help() {
     };
     const move = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
-      // On the explanation itself, so that it can be read and copied.
+      // Keep the explanation open while the pointer is on it, so its text can be read and copied.
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("[role=tooltip]")) return later(now.current, 0);
       const what = find(target, event.clientX, event.clientY);
@@ -158,13 +164,13 @@ export function Help() {
     };
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !now.current) return;
-      // One press closes the explanation, and the next one the tour.
+      // The first press closes the explanation, and the next one closes the tour.
       event.preventDefault();
       stop();
     };
     const options = { passive: true } as const;
     document.addEventListener("pointermove", move, options);
-    // The tour keeps clicks on its grey layer to itself, so this has to hear them first.
+    // The tour stops clicks on its overlay from reaching the page, so this listener runs first, in the capture phase.
     window.addEventListener("click", tap, { passive: true, capture: true });
     document.addEventListener("focusin", focus);
     document.addEventListener("focusout", stop);

@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-/** Every page of the documentation, in reading order. The files are in `docs`, so GitHub shows the same text. */
+/** All documentation pages in reading order. The files are in `docs`, so they can also be read on GitHub. */
 
 export interface DocPage {
-  /** File name in `docs`, without `.md`. Also the address, after `/docs/`. */
+  /** File name in `docs` without `.md`, which is also the address after `/docs/`. */
   path: string;
   title: string;
   about: string;
-  /** Has no file: the page is built from what the running system recorded. */
+  /** The page has no Markdown file, because it is built from data the running system recorded. */
   live?: true;
 }
 

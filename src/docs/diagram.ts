@@ -8,34 +8,41 @@ type Label = Box & { of: string; moved: Point };
 type Line = { of: string; ends: [from: string, to: string]; points: Point[] };
 type Drawing = { nodes: Node[]; labels: Label[]; lines: Line[] };
 
-/** A step to the side that is shorter than this, in pixels, looks like a mistake in the drawing. */
+/** Sideways steps shorter than this many pixels look like drawing errors, so they are removed. */
 export const SMALL_STEP = 24;
-/** Lines that run next to each other, or meet a box next to its corner, keep this distance. */
+/** The minimum distance between parallel lines, and between a line and the corner of a box. */
 const APART = 8;
-/** A line turns this far above a box when it would run along the top of it. The first distance is used unless something is there. */
+/** How far above a box to move a line that runs along its top edge. The first distance is preferred. */
 const ABOVE = [12, 4];
-/** How far the round top and bottom of a database reach past its sides. */
+/** How far the curved top and bottom of a database symbol extend beyond its rectangle. */
 const ROUND = 7;
 
 const LINE = /(<polyline class="edge" [^>]*points=")([^"]+)"/g;
 const LABEL = /<g class="edge-label"[^>]*?(?: transform="translate\(([^ ]+) ([^)]+)\)")?>(?=\s*<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)")/g;
 const NODE = /<g class="node"[^>]*>\s*<(rect|polygon|circle) [^>]*>/g;
 
-/** One Mermaid diagram as SVG. The comment that says what it shows is left out, because the page gives it to screen readers. */
+/**
+ * Draws a Mermaid diagram as SVG. The comment with its description is removed here, because the page passes it to
+ * screen readers.
+ */
 export function drawDiagram(text: string): string {
   const svg = renderMermaidSVG(text.replace(/^\s*%%.*\n/gm, ""), {
     bg: "#ffffff", fg: "#17233a", line: "#646b74", accent: "#17233a", muted: "#4b5667", surface: "#f3f6f8", border: "#8592a1",
     transparent: true, padding: 8,
   })
-    .replace(/@import[^;]*;[^;]*;[^;]*;[^;]*;/, "") // it would load a font from another site
+    .replace(/@import[^;]*;[^;]*;[^;]*;[^;]*;/, "") // would load a font from another site
     .replace(/font-family:[^;]*;/, "font-family: var(--font-sans);");
   return tidyLines(svg);
 }
 
-/** The library can draw a line back over itself, along the top of a box, or with a small step to the side. Here those lines are corrected. */
+/**
+ * Corrects lines that the library draws back over themselves, along the top edge of a box, or with a small sideways
+ * step.
+ */
 export function tidyLines(svg: string): string {
   const drawing = readDrawing(svg);
-  // The library places some drawings at Infinity. Those stay as they are, because nothing can be measured in them.
+  // The library sometimes returns infinite coordinates. Those drawings are left unchanged, because nothing can be
+  // measured in them.
   const places = [...drawing.lines.flatMap((line) => line.points), ...[...drawing.nodes, ...drawing.labels].flatMap((box) => [box.from, box.to])];
   if (!places.flat().every(Number.isFinite)) return svg;
   for (const line of drawing.lines) line.points = withoutDetours(line.points);
@@ -73,7 +80,7 @@ export function readDrawing(svg: string): Drawing {
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
 
-/** Leaves out every point that lies on the way, or past the way, between its neighbors. */
+/** Removes points that lie on a straight line between their neighbors, or beyond them. */
 function withoutDetours(line: Point[]): Point[] {
   const kept: Point[] = [];
   for (const point of line) {
@@ -83,7 +90,9 @@ function withoutDetours(line: Point[]): Point[] {
   return kept;
 }
 
-/** Moves each piece that runs along the top of a box a little higher, to where it meets the least. */
+/**
+ * Moves each segment that runs along the top edge of a box slightly higher, to the distance with the fewest collisions.
+ */
 function liftOffBoxes(line: Line, drawing: Drawing): void {
   const alongTop = (p: Point, q: Point) => near(p[1], q[1]) && drawing.nodes.some((node) =>
     Math.abs(node.from[1] - p[1]) < 1 && Math.min(p[0], q[0]) < node.to[0] - 1 && Math.max(p[0], q[0]) > node.from[0] + 1);
@@ -99,7 +108,10 @@ function liftOffBoxes(line: Line, drawing: Drawing): void {
   }
 }
 
-/** Takes out small steps one at a time. A step stays when the line or its label would then be in the way of something else. */
+/**
+ * Removes small steps one at a time. A step stays if removing it would make the line or its label collide with
+ * something else.
+ */
 function straighten(line: Line, drawing: Drawing): void {
   const label = drawing.labels.find((one) => one.of === line.of);
   const [from, to] = line.ends.map((id) => drawing.nodes.find((node) => node.id === id));
@@ -107,7 +119,8 @@ function straighten(line: Line, drawing: Drawing): void {
     const [a, b, c, d] = line.points.slice(i - 1, i + 3);
     const across = Math.abs(b[0] - c[0]) > Math.abs(b[1] - c[1]) ? 0 : 1;
     if (Math.abs(b[across] - c[across]) >= SMALL_STEP) continue;
-    // The part before the step can move, or the part after it. An end of the line only moves along the side of its box, and not away from a line it joins.
+    // Either the segment before the step or the one after it can move. An endpoint can only slide along the side of its
+    // box, and it stays in place if another line ends there too.
     const joined = (end: Point) => drawing.lines.some((one) => one !== line && [one.points[0], one.points.at(-1)!].some((other) => near(other[0], end[0]) && near(other[1], end[1])));
     const fits = (node: Node | undefined, end: Point, place: number) => !!node?.flat && !joined(end) && place >= node.from[across] + APART && place <= node.to[across] - APART;
     const length = ([p, q]: Point[]) => Math.abs(p[1 - across] - q[1 - across]);
@@ -147,14 +160,17 @@ const legs = (points: Point[]): Box[] => points.slice(1).map((point, i) => ({
   to: [Math.max(point[0], points[i][0]), Math.max(point[1], points[i][1])],
 }));
 
-/** Whether two boxes come closer than this distance. With -1, they have to share more than an edge. */
+/** True if two boxes are closer than `distance`. With -1, they have to overlap by more than an edge. */
 const meet = (a: Box, b: Box, distance: number) => [0, 1].every((axis) => a.from[axis] < b.to[axis] + distance && b.from[axis] < a.to[axis] + distance);
 
-/** How much the lines and labels of a drawing are in the way of something. */
+/** The number of collisions in a drawing, as counted by `inTheWay`. */
 export const trouble = (drawing: Drawing) =>
   drawing.lines.reduce((sum, line) => sum + inTheWay(line, drawing.labels.find((one) => one.of === line.of), drawing), 0);
 
-/** How much a line and its label are in the way of a box, a label or a line that is not theirs. Being too close counts once, and touching counts twice. */
+/**
+ * Counts the collisions of a line and its label with other boxes, labels and lines. Being too close counts once, and
+ * touching counts twice.
+ */
 function inTheWay(line: Line, label: Label | undefined, { nodes, labels, lines }: Drawing): number {
   const own = legs(line.points);
   const others = lines.filter((one) => one !== line).flatMap((one) => legs(one.points));

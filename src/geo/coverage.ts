@@ -3,18 +3,24 @@ import { isGroup } from "@/domain/policy";
 import type { Subject } from "@/domain/types";
 import { countyOf } from "./towns";
 
-/** A provider in one county. Someone who works in two counties is there twice, and at two places in one county once. */
+/**
+ * A provider in one county. A provider with locations in two counties has two of these, and only one for several
+ * locations in the same county.
+ */
 export interface Spot {
   id: string;
   kind: string;
   county: string;
 }
 
-/** What members look for: a specialty, or a kind of facility. */
+/** The specialty of a person or the type of a facility. */
 export const kindOf = (subject: Subject) => (subject.kind === "practitioner" ? subject.specialty : subject.facilityType);
 export const countiesOf = (subject: Subject) => [...new Set(subject.locations.map(countyOf).filter((county) => county !== null))];
 
-/** Where members can see somebody today. A medical group is not counted, because its doctors are. */
+/**
+ * The counties where members can see each provider in the network. Medical groups are left out, because their doctors
+ * are counted individually.
+ */
 export function spotsOf(subjects: Subject[], inNetwork: ReadonlySet<string>): { spots: Spot[]; notPlaced: string[] } {
   const counted = subjects.filter((subject) => inNetwork.has(subject.id) && !isGroup(subject));
   return {
@@ -23,7 +29,7 @@ export function spotsOf(subjects: Subject[], inNetwork: ReadonlySet<string>): { 
   };
 }
 
-/** How many different providers there are for each county or each specialty, the most first. */
+/** The number of different providers for each county or specialty, highest first. */
 export function countBy(spots: Spot[], by: "county" | "kind"): [string, number][] {
   const who = Map.groupBy(spots, (spot) => spot[by]);
   return [...who].map(([name, list]): [string, number] => [name, new Set(list.map(({ id }) => id)).size]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"));
