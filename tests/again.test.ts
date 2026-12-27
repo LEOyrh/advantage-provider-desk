@@ -10,7 +10,7 @@ import { reasonOf } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
 import { DECLARED, DECLARED_BY_ORGANIZATION } from "@/domain/policy";
-import { storyOf } from "@/domain/remedy";
+import { lineHistory } from "@/domain/remedy";
 import { BEFORE, profileOf } from "@/domain/review";
 import type { CaseFile, Organization, Practitioner, SourceCheck } from "@/domain/types";
 import { LIMITS, writeEvent } from "@/server/accounts";
@@ -455,7 +455,7 @@ describe("what was wrong on the file before", () => {
   it("is told on the line and in the log", async () => {
     const { at, again, caseId } = await refused();
     const id = await again(caseId);
-    expect(storyOf(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "There was an issue here on an earlier file that was declined.", went: "wrong" }]);
+    expect(lineHistory(await one(at, id, "exclusion"), await at.log(id))).toMatchObject([{ at: TODAY, says: "There was an issue here on an earlier file that was declined.", went: "wrong" }]);
     expect((await at.log(id)).at(-1)).toMatchObject({ action: "received", summary: expect.stringMatching(/2 source results that raised an issue on that file were copied too\.$/) });
   });
 

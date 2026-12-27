@@ -6,7 +6,7 @@ import { evaluate } from "@/domain/evaluate";
 import { lapsedNews } from "@/domain/notices";
 import { openDecline, stillStands } from "@/domain/second-review";
 import { writeLog } from "./activity-log";
-import { tell } from "./tell";
+import { createNotices } from "./tell";
 
 /**
  * Ends every proposed decline whose evidence has changed since the committee chair signed it, and tells the two people
@@ -38,6 +38,6 @@ export async function endLapsed(tx: Db, ws: string, now: Date): Promise<void> {
       summary: "Canceled the decline, because the evidence changed before the second review. The file needs a new decision.",
       detail: { proposal: proposed.id },
     });
-    await tell(tx, ws, lapsedNews(file, proposed), now);
+    await createNotices(tx, ws, lapsedNews(file, proposed), now);
   }
 }

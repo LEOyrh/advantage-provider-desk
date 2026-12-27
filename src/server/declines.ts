@@ -8,7 +8,7 @@ import { CLOCK } from "@/domain/policy";
 import { cannotAnswer, cannotWithdraw, openDecline } from "@/domain/second-review";
 import type { Person, ProposedDecline, Role } from "@/domain/types";
 import type { Context } from "./context";
-import { mustBeTheirs, onFile, safeText, type Desk } from "./unit-of-work";
+import { throwIfRefused, onFile, safeText, type Desk } from "./unit-of-work";
 import { noteDecision } from "./invitations";
 import { screenWhereTheyWork } from "./screening";
 
@@ -28,7 +28,7 @@ export const confirmDecline = (ctx: Context, caseId: string, proposalId: string)
   onFile(ctx, "confirm the decline", caseId, REVIEWERS, async (desk) => {
     const { tx, ws, today, file, state, log } = desk;
     const people = await loadPeople(tx, ws);
-    mustBeTheirs(cannotAnswer(file, state, proposalId, ctx.person, people));
+    throwIfRefused(cannotAnswer(file, state, proposalId, ctx.person, people));
     const proposed = openDecline(file)!;
     const { subject } = file.record;
     await end(desk, proposed, "confirmed", ctx.person);
@@ -69,7 +69,7 @@ export const sendBackDecline = (ctx: Context, caseId: string, proposalId: string
   onFile(ctx, "send the decline back", caseId, REVIEWERS, async (desk) => {
     const { tx, ws, file, state, log } = desk;
     const people = await loadPeople(tx, ws);
-    mustBeTheirs(cannotAnswer(file, state, proposalId, ctx.person, people));
+    throwIfRefused(cannotAnswer(file, state, proposalId, ctx.person, people));
     const proposed = openDecline(file)!;
     const says = safeText(reason, 15, "The reason");
     await end(desk, proposed, "sent_back", ctx.person, says);
@@ -82,7 +82,7 @@ export const sendBackDecline = (ctx: Context, caseId: string, proposalId: string
 export const withdrawDecline = (ctx: Context, caseId: string, proposalId: string) =>
   onFile(ctx, "withdraw the decline", caseId, ["committee_chair"], async (desk) => {
     const { file, log } = desk;
-    mustBeTheirs(cannotWithdraw(file, proposalId, ctx.person));
+    throwIfRefused(cannotWithdraw(file, proposalId, ctx.person));
     const proposed = openDecline(file)!;
     await end(desk, proposed, "withdrawn", ctx.person);
     await log("withdrew", "Withdrew the decline before the second review.", { proposal: proposed.id });

@@ -14,7 +14,7 @@ import { MOST, countSent, keepSignature } from "./applications";
 import { formOn, isNewer, startOf, stillWrong, takeAlong } from "./carry";
 import type { Context, Refusal } from "./context";
 import { must, onFile } from "./unit-of-work";
-import { tellNews } from "./notices";
+import { notifyAboutChange } from "./notices";
 import { againMark, signedAnswers, typedOn, type SigningReview } from "./sign-review";
 
 /**
@@ -128,7 +128,7 @@ export async function applyAgain(ctx: Context, caseId: string, input: SigningRev
         addressMark: account.addressMark,
       });
     }
-    await tellNews(tx, ws, id, null, ctx.now);
+    await notifyAboutChange(tx, ws, id, null, ctx.now);
     return "Signed and sent.";
   });
   return result.ok ? { ok: true, caseId: id } : result;

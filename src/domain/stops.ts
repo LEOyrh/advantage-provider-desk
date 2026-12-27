@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, isDate } from "./dates";
-import { countsFrom, nameId, namesIn, rulesOut, stopsWork, wrongFrom, type ListEntry } from "./evaluate/checks";
+import { confirmedFrom, nameId, namesIn, rulesOut, stopsWork, wrongFrom, type ListEntry } from "./evaluate/checks";
 import type { Line } from "./evaluate/line";
 import { fingerprintOf } from "./hash";
 import { MUST_BE_IN_EFFECT } from "./policy";
@@ -94,7 +94,7 @@ export function lapseOf({ requirement, tries, byLetter }: Pick<Line, "requiremen
   const ranOut = (answer: SourceAnswer, on: string) => !byLetter && ended(answer, on);
   // "No record" says nothing about how long the last license was good for, and it confirms nobody who wrote down "Revoked".
   const notInEffect = ({ answer, checkedOn }: SourceCheck) => (answer!.status !== undefined && rulesOut(answer!.status, byLetter)) || ranOut(answer!, checkedOn);
-  const answers = tries.filter((c) => (countsFrom(c, tries) !== null || wrongFrom(c, tries, notInEffect) !== null) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
+  const answers = tries.filter((c) => (confirmedFrom(c, tries) !== null || wrongFrom(c, tries, notInEffect) !== null) && (c.answer!.status !== undefined || c.answer!.expires !== undefined));
   let lapse = null as Lapse | null;
   let takenAway = "";
   for (const [i, check] of answers.entries()) {
@@ -108,7 +108,7 @@ export function lapseOf({ requirement, tries, byLetter }: Pick<Line, "requiremen
       if (stopped) takenAway = status.toLowerCase();
       lapse = { since: lapse?.since ?? (stopped ? wrongFrom(check, tries, notInEffect)! : addDays(expires!, 1)), back: null, says: `${requirement.title}: ${takenAway || "expired"}`, source };
     } else if (lapse && status !== undefined && !stopsWork(status)) {
-      lapse = { ...lapse, since: takenAway ? lapse.since : null, back: lapse.back ?? countsFrom(check, tries) };
+      lapse = { ...lapse, since: takenAway ? lapse.since : null, back: lapse.back ?? confirmedFrom(check, tries) };
     }
   }
   return lapse;

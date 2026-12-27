@@ -2,7 +2,7 @@
 import { fingerprintOf } from "../hash";
 import { REQUIREMENTS, type Requirement } from "../policy";
 import type { CaseFile, Elsewhere, Staff, Subject } from "../types";
-import { everHeard, nameId, namesIn, type ListEntry, type answersOn } from "./checks";
+import { collectReported, nameId, namesIn, type ListEntry, type answersOn } from "./checks";
 import type { Line } from "./line";
 
 /** Matches on an exclusion list that somebody has confirmed or ruled out, on this file or on another one. */
@@ -52,7 +52,7 @@ export type Confirmation = ReturnType<typeof confirmationOf>;
  */
 export function heardOn(file: CaseFile, requirement: Requirement, who: string, { check, everything }: Pick<ReturnType<typeof answersOn>, "check" | "everything">, { isNew, over }: Confirmation) {
   const isOld = over !== null && check?.answer != null && !isNew(check.checkedOn) && namesIn(check.answer, who).length > 0;
-  const heard = check?.answer ? everHeard(check, everything.filter((c) => (c === check && !isOld) || isNew(c.checkedOn)), requirement, who) : null;
+  const heard = check?.answer ? collectReported(check, everything.filter((c) => (c === check && !isOld) || isNew(c.checkedOn)), requirement, who) : null;
   const atWork = requirement.id === "exclusion" ? namedAtWork(subjectOf(file), file) : [];
   for (const { what, on, place } of atWork) if (heard && !heard.names.some((one) => fingerprintOf(one.what) === fingerprintOf(what))) heard.names.push({ what, lastOn: on, place });
   return { heard, atWork, isOld };

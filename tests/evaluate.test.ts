@@ -50,7 +50,7 @@ it("counts what a source said for whatever follows from a file, also when nobody
   const check = fenwick.checks.find((c) => c.requirementId === "dea")!;
   check.answer = { ...check.answer!, status: "Revoked" };
   fenwick.readings.find((r) => r.field === "dea_expires")!.grounded = false;
-  const said = (ageless: boolean) => evaluate(fenwick, DEMO_DATE, { ageless }).lines.find((l) => l.id === "dea")!.findings.map((f) => f.kind);
+  const said = (ignoreAge: boolean) => evaluate(fenwick, DEMO_DATE, { ignoreAge }).lines.find((l) => l.id === "dea")!.findings.map((f) => f.kind);
   // On the file itself the paper comes first. The next file and the claims system hear the rest as well.
   expect([said(false), said(true)]).toEqual([["unreadable"], ["unreadable", "board_action"]]);
 });

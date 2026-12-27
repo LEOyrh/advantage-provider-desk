@@ -4,12 +4,12 @@ import { loadFiles, loadLastChanges, loadListings, loadMemberships, loadPeople, 
 import * as rows from "@/db/rows";
 import { insert } from "@/db/rows";
 import { dayIn } from "@/domain/dates";
-import { concernsClaims, concernsMembers, entriesOf, keyOf, momentOf, neverPaid, newsFor, type Entry } from "@/domain/feed";
+import { concernsClaims, concernsMembers, entriesOf, keyOf, momentOf, neverPaid, changesFor, type Entry } from "@/domain/feed";
 import { knownBy } from "@/domain/known";
 import { ClaimsDown, receive } from "@/payer/claims";
 import { writeLog } from "./activity-log";
 import { endLapsed } from "./lapses";
-import { tell } from "./tell";
+import { createNotices } from "./tell";
 import { deskClock } from "./workspace";
 
 /**
@@ -35,7 +35,7 @@ export const entriesIn = (last: Map<string, Change>) => new Map([...last].map(([
  * Works out what is new and writes it down. Call it at the end of every change that can matter to a provider in the
  * network. Two at once take turns on the row of this desk, which is always the last thing anybody takes.
  */
-export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: string | null = null): Promise<void> {
+export async function syncNetworkChanges(tx: Db, ws: string, now: Date, caseId: string | null = null): Promise<void> {
   // The same change can take the evidence away under a decline that waits for its second reviewer.
   await endLapsed(tx, ws, now);
   await tx.query("select 1 from credentialing.feed where workspace_id = $1 for update", [ws]);
@@ -47,7 +47,7 @@ export async function bringUpToDate(tx: Db, ws: string, now: Date, caseId: strin
   const told = lastOf(changes);
   const moments = files.map((file) => momentOf(file, today));
   const entries = entriesOf({ today, subjects, memberships, moments, known, roster, places, listings });
-  const news = newsFor(entriesIn(told), entries, today, (npi) => neverPaid(npi, { subjects, files }));
+  const news = changesFor(entriesIn(told), entries, today, (npi) => neverPaid(npi, { subjects, files }));
   if (news.length === 0) return;
   const forClaims = (entry: Entry) => {
     const before = told.get(keyOf(entry));
@@ -131,7 +131,7 @@ const note = (db: Db, ws: string, id: string, { claims, receipt = null, answer =
 async function tellCoordinators(db: Db, ws: string, caseId: string | null, about: string, says: string) {
   await db.transaction(async (tx) => {
     const people = (await loadPeople(tx, ws)).filter((p) => p.role === "coordinator");
-    await tell(tx, ws, people.map((p) => ({ to: p.id, kind: "feed", caseId, about, says })), await deskClock(tx, ws));
+    await createNotices(tx, ws, people.map((p) => ({ to: p.id, kind: "feed", caseId, about, says })), await deskClock(tx, ws));
   });
 }
 

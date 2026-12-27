@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
-import { wentOut } from "./accounts";
+import { sentInLastDaySql } from "./accounts";
 import { isTrial, type Says } from "./email";
 
 /**
@@ -68,7 +68,7 @@ export async function nextMail(db: Db, most: { aDay: number; noticesADay: number
      from credentialing.account a
      where a.id = o.account_id and o.id = (
        select w.id from credentialing.outbox w
-       cross join (select ${wentOut("mail_sent")} as links, ${wentOut("notice_sent")} as notices) today
+       cross join (select ${sentInLastDaySql("mail_sent")} as links, ${sentInLastDaySql("notice_sent")} as notices) today
        where w.sent_at is null and w.gave_up_at is null and w.try_after <= now()
          and case when w.says = 'password' then today.links < $4::int
              else today.notices < $5::int and (select count(*) from credentialing.outbox s where s.account_id = w.account_id and s.sent_at > now() - interval '1 day') < $6::int end

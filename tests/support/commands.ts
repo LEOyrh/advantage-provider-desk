@@ -11,7 +11,7 @@ import * as signing from "@/server/sign-review";
 
 /** What the commands are made of, and what only looks. */
 const PARTS = [
-  ...["loadPages", "loadLessons", "mayCall", "newest", "takeIn", "loadUninvited", "mayUpdateRoster", "compareList", "compareClaims", "mayMendFeed"],
+  ...["loadPages", "loadLessons", "mayCall", "newest", "recordMonitoringChecks", "loadUninvited", "mayUpdateRoster", "compareList", "compareClaims", "mayMendFeed"],
   ...["wantsPaper", "papersToSend", "unreadPapers", "otherFiles", "membershipOf", "whyNotAgain", "confirmPassword", "reviewMark", "againMark", "signedAnswers", "typedOn"],
 ];
 

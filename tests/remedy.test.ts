@@ -6,7 +6,7 @@ import { canStillDecline, cannotDecide, type DecisionInput } from "@/domain/deci
 import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
 import type { Line } from "@/domain/evaluate/line";
 import { evidenceHash, evidenceRecord, stillMatches } from "@/domain/evidence";
-import { bestToAsk, canBeAsked, fallsTo, putRight, storyOf, waitsFor, waysOut } from "@/domain/remedy";
+import { bestToAsk, canBeAsked, isResponsibleFor, describeHowResolved, lineHistory, canActOn, resolutionSteps } from "@/domain/remedy";
 import type { Outcome } from "@/domain/types";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import * as cmd from "@/server/commands";
@@ -66,7 +66,7 @@ const LATE = "2027-06-20";
 const byHand = (who: string, what: Partial<typeof seen> = {}) => cmd.checkByHand(as(who), "tillery", LICENSE, { ...seen, ...what });
 const steps = async (id: string, lineId: string) => {
   const { file, state } = await load(id);
-  return waysOut(file, state.lines.find((l) => l.id === lineId)!, name).map((s) => `${s.stands}: ${s.way}`);
+  return resolutionSteps(file, state.lines.find((l) => l.id === lineId)!, name).map((s) => `${s.stands}: ${s.way}`);
 };
 
 describe("a check by hand", () => {
@@ -87,13 +87,13 @@ describe("a check by hand", () => {
     ok(await byHand("ike", { status: "On probation", expires: "2020-01-01", number: "WRONG-1", name: "Bob Stranger", reference: "Phoned the board, Ms. Perkins says it has run out" }));
     const { file, state } = await load("tillery");
     const first = state.lines.find((l) => l.id === LICENSE)!;
-    const told = JSON.stringify([first.findings, waysOut(file, first, name), putRight(file, first, name), storyOf(first, await loadAudit(db, ws, "tillery")), await loadAudit(db, ws, "tillery"), await heard("second_look")]);
+    const told = JSON.stringify([first.findings, resolutionSteps(file, first, name), describeHowResolved(file, first, name), lineHistory(first, await loadAudit(db, ws, "tillery")), await loadAudit(db, ws, "tillery"), await heard("second_look")]);
     for (const secret of ["probation", "2020", "WRONG-1", "Stranger", "Perkins"]) expect(told).not.toContain(secret);
     expect(await heard("second_look")).toEqual([["nora", "Owen Tillery: Ike Sandoval verified an item manually. A second person has to repeat the check."]]);
 
     ok(await byHand("nora"));
     const after = await load("tillery");
-    expect(JSON.stringify(storyOf(after.state.lines.find((l) => l.id === LICENSE)!, await loadAudit(db, ws, "tillery")))).toContain("Perkins");
+    expect(JSON.stringify(lineHistory(after.state.lines.find((l) => l.id === LICENSE)!, await loadAudit(db, ws, "tillery")))).toContain("Perkins");
   });
 
   it("is looked at again when the two do not say the same", async () => {
@@ -136,7 +136,7 @@ describe("a check by hand", () => {
     const { file, state } = await load("tillery", LATE);
     const old = state.lines.find((l) => l.id === LICENSE)!;
     expect([old.state, old.hidden]).toEqual(["check", false]);
-    const ways = waysOut(file, old, name);
+    const ways = resolutionSteps(file, old, name);
     expect(ways.map((s) => `${s.stands}: ${s.way}`)).toEqual(["now: ask_source", "next: by_hand", "next: repeat", "next: ask_colleague"]);
     expect(ways.map((s) => s.says).join(" ")).not.toContain("differ");
   });
@@ -150,7 +150,7 @@ describe("a check by hand", () => {
     const still = state.lines.find((l) => l.id === LICENSE)!;
     expect(still).toMatchObject({ state: "settle", check: { answer: { status: "Suspended" } }, findings: [{ kind: "not_in_effect" }] });
     expect(state.route).toBe("committee");
-    expect(waysOut(file, still, name).find((s) => s.way === "ask_source")!.note).toBe("It did not respond on Dec 28, 2026. The result from Dec 28, 2026 is still valid.");
+    expect(resolutionSteps(file, still, name).find((s) => s.way === "ask_source")!.note).toBe("It did not respond on Dec 28, 2026. The result from Dec 28, 2026 is still valid.");
     no(await byHand("ike"), /does not need a source check/);
   });
 
@@ -401,7 +401,7 @@ describe("the ways out of a line that failed", () => {
   it("are there for every failed line, with one to take now", async () => {
     for (const file of await loadFiles(db, ws)) {
       for (const l of evaluate(file, DEMO_DATE).lines) {
-        const ways = waysOut(file, l, name);
+        const ways = resolutionSteps(file, l, name);
         const failed = !["done", "barred"].includes(l.state) && l.findings.some((f) => !f.resolution);
         expect(ways.length > 0, `${file.record.id} ${l.id}`).toBe(failed);
         if (failed) expect(ways.filter((w) => w.stands === "now"), `${file.record.id} ${l.id}`).toHaveLength(1);
@@ -422,8 +422,8 @@ describe("the ways out of a line that failed", () => {
     const { file, state } = await load("tillery");
     const passed = state.lines.find((l) => l.id === LICENSE)!;
     expect(passed.state).toBe("done");
-    expect(putRight(file, passed, name)).toEqual(["The Oklahoma Board of Osteopathic Examiners was checked twice and did not respond.", "Ike Sandoval and Nora Pell each verified it manually and recorded the same result."]);
-    expect(storyOf(passed, await loadAudit(db, ws, "tillery")).map((b) => [b.who, b.says.split(".")[0], b.went])).toEqual([
+    expect(describeHowResolved(file, passed, name)).toEqual(["The Oklahoma Board of Osteopathic Examiners was checked twice and did not respond.", "Ike Sandoval and Nora Pell each verified it manually and recorded the same result."]);
+    expect(lineHistory(passed, await loadAudit(db, ws, "tillery")).map((b) => [b.who, b.says.split(".")[0], b.went])).toEqual([
       ["system", "The Oklahoma Board of Osteopathic Examiners did not respond", "wrong"],
       ["ike", "The Oklahoma Board of Osteopathic Examiners did not respond", "wrong"],
       ["ike", "Verified manually", null],
@@ -435,18 +435,18 @@ describe("the ways out of a line that failed", () => {
   it("say which one is next while someone else has the question", async () => {
     ok(await cmd.askColleague(as("nora"), "kessler", "discipline", { to: "ruth", question: "Does our policy want this in writing?" }));
     const { file, state } = await load("kessler");
-    const now = waysOut(file, state.lines.find((l) => l.id === "discipline")!, name).find((s) => s.stands === "now");
+    const now = resolutionSteps(file, state.lines.find((l) => l.id === "discipline")!, name).find((s) => s.stands === "now");
     expect(now).toMatchObject({ way: "ask_colleague", note: "Ruth Adair was asked on Dec 28, 2026 and has until Dec 31, 2026." });
   });
 
   it("say nothing about a line on which nothing went wrong", async () => {
     const { file, state } = await load("fenwick");
-    expect(state.lines.flatMap((l) => [...waysOut(file, l, name), ...putRight(file, l, name)])).toEqual([]);
+    expect(state.lines.flatMap((l) => [...resolutionSteps(file, l, name), ...describeHowResolved(file, l, name)])).toEqual([]);
   });
 });
 
 describe("whose turn it is", () => {
-  const turn = (l: Line) => ["nora", "ike", "brandt", "ruth", "tessa", "tillery"].filter((id) => PEOPLE.some((p) => p.id === id) && waitsFor(person(id), l));
+  const turn = (l: Line) => ["nora", "ike", "brandt", "ruth", "tessa", "tillery"].filter((id) => PEOPLE.some((p) => p.id === id) && canActOn(person(id), l));
   it("is the other coordinator's after a check by hand, and both can look again when they differ", async () => {
     expect(turn(await line("tillery", LICENSE))).toEqual(["nora", "ike"]);
     ok(await byHand("ike"));
@@ -457,7 +457,7 @@ describe("whose turn it is", () => {
   it("falls to whoever has the file, and to the other one only when it has to be somebody else", async () => {
     const falls = async () => {
       const { file, state } = await load("tillery");
-      return ["nora", "ike", "ruth"].filter((id) => fallsTo(person(id), file, state.lines.find((l) => l.id === LICENSE)!, PEOPLE));
+      return ["nora", "ike", "ruth"].filter((id) => isResponsibleFor(person(id), file, state.lines.find((l) => l.id === LICENSE)!, PEOPLE));
     };
     expect(await falls()).toEqual(["ike"]);
     ok(await byHand("ike"));

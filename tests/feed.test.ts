@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { differences, sayDifference, type ClaimsRecord } from "@/domain/claims-comparison";
 import { asksLastName, directoryOf, lastNames, problemsIn, type DirectoryRecord } from "@/domain/directory";
-import { concernsClaims, concernsMembers, entriesOf, inWords, keyOf, neverPaid, newsFor, type Entry, type Listing } from "@/domain/feed";
+import { concernsClaims, concernsMembers, entriesOf, inWords, keyOf, neverPaid, changesFor, type Entry, type Listing } from "@/domain/feed";
 import type { RosterLine } from "@/domain/roster";
 import type { Confirmed } from "@/domain/stops";
 import { taxonomyOf } from "@/domain/taxonomy";
@@ -361,30 +361,30 @@ describe("what is new", () => {
   const now = entriesOf(world());
   const told = (entries: Entry[]) => new Map(entries.map((e) => [keyOf(e), e]));
   it("is everybody the first time, and nobody the second", () => {
-    expect(newsFor(new Map(), now, TODAY, free)).toEqual(now);
+    expect(changesFor(new Map(), now, TODAY, free)).toEqual(now);
     // The way the database gives it back, with its parts in another order.
     const back = JSON.parse(JSON.stringify(now)).map((e: Entry) => Object.fromEntries(Object.entries(e).reverse())) as Entry[];
-    expect(newsFor(told(back), now, TODAY, free)).toEqual([]);
+    expect(changesFor(told(back), now, TODAY, free)).toEqual([]);
   });
   it("is nothing about someone who is out and was never in", () => {
     const out = now.map((e) => ({ ...e, status: "out" as const }));
-    expect(newsFor(new Map(), out, TODAY, free)).toEqual([]);
-    expect(newsFor(told(now), out, TODAY, free)).toHaveLength(2);
+    expect(changesFor(new Map(), out, TODAY, free)).toEqual([]);
+    expect(changesFor(told(now), out, TODAY, free)).toHaveLength(2);
   });
   it("is an end for whoever is not there any more, once", () => {
-    const [gone] = newsFor(told(now), now.slice(1), "2026-12-30", free);
+    const [gone] = changesFor(told(now), now.slice(1), "2026-12-30", free);
     expect(gone).toMatchObject({ place: { id: "a" }, status: "out", since: "2026-12-30", listed: false });
-    expect(newsFor(told([gone, now[1]]), now.slice(1), "2027-01-05", free)).toEqual([]);
+    expect(changesFor(told([gone, now[1]]), now.slice(1), "2027-01-05", free)).toEqual([]);
   });
   it("is never that somebody nobody may pay is only out, because a list lost them", () => {
     const stop = (since: string) => () => ({ since, source: "oig_exclusions" }) as Confirmed;
     const never = { ...now[0], status: "do_not_pay" as const, since: "2019-01-01", listed: false };
-    expect(newsFor(told([never]), [], TODAY, stop("2019-01-01"))).toEqual([]);
-    expect(newsFor(told([never]), [], TODAY, free), "and it is over when the list is").toMatchObject([{ status: "out", since: TODAY }]);
-    expect(newsFor(told([{ ...now[0], status: "on_hold" }]), [], TODAY, free)).toMatchObject([{ status: "out" }]);
+    expect(changesFor(told([never]), [], TODAY, stop("2019-01-01"))).toEqual([]);
+    expect(changesFor(told([never]), [], TODAY, free), "and it is over when the list is").toMatchObject([{ status: "out", since: TODAY }]);
+    expect(changesFor(told([{ ...now[0], status: "on_hold" }]), [], TODAY, free)).toMatchObject([{ status: "out" }]);
     // Claims was told that they are out, and then somebody confirmed it.
-    expect(newsFor(told([never]), [], TODAY, stop("2015-05-05")), "the other person was the one with the later day").toMatchObject([{ status: "do_not_pay", since: "2015-05-05" }]);
-    for (const status of ["out", "in_network"] as const) expect(newsFor(told([{ ...now[0], status }]), [], TODAY, stop("2019-01-01"))).toMatchObject([{ status: "do_not_pay", since: "2019-01-01", listed: false }]);
+    expect(changesFor(told([never]), [], TODAY, stop("2015-05-05")), "the other person was the one with the later day").toMatchObject([{ status: "do_not_pay", since: "2015-05-05" }]);
+    for (const status of ["out", "in_network"] as const) expect(changesFor(told([{ ...now[0], status }]), [], TODAY, stop("2019-01-01"))).toMatchObject([{ status: "do_not_pay", since: "2019-01-01", listed: false }]);
   });
   it("is something for members when they can see a difference", () => {
     const [entry] = now;
@@ -393,7 +393,7 @@ describe("what is new", () => {
     expect([concernsMembers(undefined, hidden), concernsMembers(entry, entry), concernsMembers(hidden, { ...hidden, status: "out" }), concernsMembers(entry, { ...entry, status: "on_hold", since: "2026-12-15", why: "A name." })]).toEqual([false, false, false, false]);
   });
   it("leaves alone what claims had without us", () => {
-    expect(newsFor(told([{ ...now[0], providerId: null, status: "out", listed: false }]), now.slice(1, 1), TODAY, free)).toEqual([]);
+    expect(changesFor(told([{ ...now[0], providerId: null, status: "out", listed: false }]), now.slice(1, 1), TODAY, free)).toEqual([]);
   });
   it("goes to claims only when it is about money", () => {
     const [entry] = now;

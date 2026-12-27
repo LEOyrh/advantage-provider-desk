@@ -2,7 +2,7 @@
 import { addMonths, isDate, monthName } from "./dates";
 import { NOBODY } from "./fields";
 import { findGaps, type Gap } from "./gaps";
-import { person, plain } from "./names";
+import { normalizePersonName, plain } from "./names";
 import {
   FACILITY_QUESTIONS, NOBODY_OWNS, QUESTIONS, answerLine, dateLine, facilityAnswerLine, jobLine, legalNameLine, nameLine, npiLine, ownerLine, printFacilityForm, printForm, siteLine,
   type FacilityForm, type Form, type Job, type Owned, type Site,
@@ -395,7 +395,7 @@ export function twice(names: string[]): string | null {
 /** What people write names with. A name on the form that has something else in it can be typed exactly as it is. */
 const NAME = /^[\p{L}\p{M}\p{Pd} .,'\u2018\u2019()]{1,120}$/u;
 /** Doctors write their name with "Dr." in front or a title behind it, and without. All of it is their name. */
-export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && person(typed) !== "" && person(typed) === person(name);
+export const sameName = (typed: string, name: string) => (typed === name || NAME.test(typed)) && normalizePersonName(typed) !== "" && normalizePersonName(typed) === normalizePersonName(name);
 
 /**
  * The answers as they are stored: without wide gaps or characters nobody can see, and without a note that no question

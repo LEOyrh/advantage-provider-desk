@@ -24,7 +24,7 @@ export const mayReadLooks = (role: Role) => role === "compliance";
  * Writes one line. Opening the same page, or being refused the same thing, within ten minutes is one line, so reloading
  * does not bury the rest. A file that does not exist is left out, because its name is whatever somebody typed.
  */
-export async function noteLook({ db, workspaceId, person, now }: Context, what: Look, caseId: string | null, summary: string): Promise<void> {
+export async function logAccess({ db, workspaceId, person, now }: Context, what: Look, caseId: string | null, summary: string): Promise<void> {
   await db.query(
     `insert into credentialing.access_event (workspace_id, at, person_id, role, what, case_id, summary)
      select $1::uuid, $2::timestamptz, $3::text, $4::text, $5::text, (select id from credentialing.credential_case where workspace_id = $1 and id = $6), $7::text

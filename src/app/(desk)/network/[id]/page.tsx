@@ -6,7 +6,7 @@ import { loadFiles, loadLastChanges, loadListings, loadMemberships, loadPlaces, 
 import { dayIn } from "@/domain/dates";
 import { fullName, what } from "@/domain/describe";
 import { isGroup } from "@/domain/policy";
-import { noteLook } from "@/server/access";
+import { logAccess } from "@/server/access";
 import { loadColleagues } from "@/server/colleagues";
 import { mayMendFeed } from "@/server/feed-commands";
 import { mayUpdateRoster } from "@/server/rosters";
@@ -45,7 +45,7 @@ export default async function ProfilePage({ params }: PageProps<"/network/[id]">
   const listedBy = subject.kind === "practitioner" ? lines.filter((l) => l.npi === subject.npi && l.endedWhy !== "changed") : [];
   const membership = memberships.find((m) => m.providerId === id);
   const files = allFiles.filter((f) => f.record.subject.id === id);
-  await noteLook(session, "opened", files.at(-1)?.record.id ?? null, `Opened the profile of ${subject.name}, NPI ${subject.npi}.`);
+  await logAccess(session, "opened", files.at(-1)?.record.id ?? null, `Opened the profile of ${subject.name}, NPI ${subject.npi}.`);
   const watched = runs.flatMap((run) => run.results.filter((r) => r.providerId === id).map((r) => ({ ...r, ranOn: run.ranOn })));
 
   return (

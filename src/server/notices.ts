@@ -10,19 +10,19 @@ import type { CaseFile } from "@/domain/types";
 import { LIMITS } from "./accounts";
 import type { Context } from "./context";
 import { TRIALS, letter, type Email } from "./email";
-import { bringUpToDate } from "./feed";
-import { holdOwner } from "./locks";
+import { syncNetworkChanges } from "./feed";
+import { lockOwner } from "./locks";
 import { giveUpOn, heldBack, nextMail, noteMailFailed, noteMailSent, OUTBOX } from "./outbox";
-import { tell } from "./tell";
+import { createNotices } from "./tell";
 import { deskClock } from "./workspace";
 
 /** Tells people, keeps what they were told, and sends the emails that go with it. Who hears what is in domain/notices.ts. */
 
 /** Looks at a file after a change and tells whoever has to know. `before` is null when the file has just come in. */
-export async function tellNews(tx: Db, ws: string, caseId: string, before: Moment | null, now: Date): Promise<void> {
+export async function notifyAboutChange(tx: Db, ws: string, caseId: string, before: Moment | null, now: Date): Promise<void> {
   const [[file], people] = await Promise.all([loadFiles(tx, ws, caseId), loadPeople(tx, ws)]);
   const state = evaluate(file, dayIn(now));
-  await tell(tx, ws, newsOn(before, { file, state }, people), now);
+  await createNotices(tx, ws, newsOn(before, { file, state }, people), now);
   await endRequests(tx, ws, file, state, dayIn(now));
 }
 
@@ -37,23 +37,23 @@ async function endRequests(tx: Db, ws: string, file: CaseFile, state: Evaluation
 export async function tellInviter(tx: Db, { ws, id }: { ws: string; id: string }, what: "sent" | "decided"): Promise<void> {
   const [found] = await tx.query<{ name: string; invitedBy: string }>(`select name, invited_by as "invitedBy" from credentialing.invitation where workspace_id = $1 and id = $2`, [ws, id]);
   const says = what === "sent" ? `${found.name} sent the application you invited them to.` : `There is a decision on ${found.name}, whom you invited.`;
-  await tell(tx, ws, [{ to: found.invitedBy, kind: "invited", caseId: null, about: `${id} ${what}`, says }], new Date(`${dayIn(await deskClock(tx, ws))}T18:00:00Z`)); // noon in Oklahoma, whenever it was
+  await createNotices(tx, ws, [{ to: found.invitedBy, kind: "invited", caseId: null, about: `${id} ${what}`, says }], new Date(`${dayIn(await deskClock(tx, ws))}T18:00:00Z`)); // noon in Oklahoma, whenever it was
 }
 
 /** Once a day for each desk: deadlines that are close and sources that did not answer. Calling it again does nothing. */
 export async function remind(db: Db, ws: string, now: Date): Promise<void> {
   const today = dayIn(now);
   await db.transaction(async (tx) => {
-    await holdOwner(tx, ws);
+    await lockOwner(tx, ws);
     const mine = await tx.query("update credentialing.workspace set reminded_on = $2::date where id = $1 and (reminded_on is null or reminded_on < $2::date) returning id", [ws, today]);
     if (mine.length === 0) return;
     const [files, people] = await Promise.all([loadFiles(tx, ws), loadPeople(tx, ws)]);
     const moments = files.map((file) => ({ file, state: evaluate(file, today) }));
-    await tell(tx, ws, moments.flatMap((moment) => remindersOn(moment, today, people)), now);
+    await createNotices(tx, ws, moments.flatMap((moment) => remindersOn(moment, today, people)), now);
     // A change on another file, or the date alone, can be what a line was waiting for.
     for (const { file, state } of moments) await endRequests(tx, ws, file, state, today);
     // Some things change with the date alone: a license runs out, or somebody starts at another place.
-    await bringUpToDate(tx, ws, now);
+    await syncNetworkChanges(tx, ws, now);
   });
 }
 
@@ -104,7 +104,7 @@ async function handOver(db: Db, id: string, held = false): Promise<boolean> {
   return db.transaction(async (tx) => {
     // The desk, its files, then the email, because a command takes them in that order too.
     const desks = await tx.query<{ ws: string }>("select w.id as ws from credentialing.workspace w join credentialing.outbox o on o.account_id = w.account_id where o.id = $1 order by w.id", [id]);
-    for (const { ws } of desks) await holdOwner(tx, ws);
+    for (const { ws } of desks) await lockOwner(tx, ws);
     const about = "select from credentialing.notice n where n.outbox_id = $1 and n.workspace_id = c.workspace_id and n.case_id = c.id";
     await tx.query(
       `select 1 from credentialing.credential_case c where exists (${about}) order by c.workspace_id, c.id for no key update`,
@@ -120,7 +120,7 @@ async function handOver(db: Db, id: string, held = false): Promise<boolean> {
     for (const { ws, caseId, assignedTo, name } of files) {
       const says = `We could not send ${name} an email about this file. Contact them by phone.`;
       const line = { to: assignedTo, kind: "email_failed" as const, caseId, about: `${caseId} ${id}`, says };
-      await tell(tx, ws, [line], await deskClock(tx, ws));
+      await createNotices(tx, ws, [line], await deskClock(tx, ws));
     }
     return true;
   });

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { person } from "@/domain/names";
+import { normalizePersonName } from "@/domain/names";
 import { couldBeReal } from "@/domain/npi";
 import type { SourceAnswer, SourceId, Subject } from "@/domain/types";
 import { madeUpPaper, nothingPrepared } from "@/seed/made-up";
@@ -110,7 +110,7 @@ function onExclusionList({ requirementId, subject, target, name: called }: Quest
   const people = subject.kind === "organization" ? [...subject.owners, ...subject.staff] : [];
   // An owner that only the form names is not in the profile yet.
   const name = ["owner_exclusion", "staff_exclusion"].includes(requirementId) ? (people.find((one) => one.id === target)?.name ?? called ?? "") : subject.name;
-  const matches = EXCLUDED.filter((one) => person(one.name) === person(name));
+  const matches = EXCLUDED.filter((one) => normalizePersonName(one.name) === normalizePersonName(name));
   return matches.length > 0 ? { found: true, matches } : { found: false };
 }
 

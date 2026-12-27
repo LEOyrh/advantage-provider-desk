@@ -20,11 +20,11 @@ export const needsCommittee = (state: Evaluation) => state.route === "committee"
 /** The questions to a colleague that nobody has answered or withdrawn. */
 export const openQuestions = (state: Evaluation): Escalation[] => [...state.lines.flatMap((line) => line.escalation ?? []), ...state.leftover];
 
-/** `ageless` is for what follows from a file outside of it. Nobody may decide on a proof that is too old, but what it said has not gone away. */
-export function evaluate(file: CaseFile, asOf: string, { ageless = false } = {}): Evaluation {
+/** `ignoreAge` is for what follows from a file outside of it. Nobody may decide on a proof that is too old, but what it said has not gone away. */
+export function evaluate(file: CaseFile, asOf: string, { ignoreAge = false } = {}): Evaluation {
   // A signed file always reads the way it did on the day it was signed.
   const today = file.decision?.decidedOn ?? asOf;
-  const lines = targetsFor(file, today).map((target) => evaluateLine(file, target, today, ageless));
+  const lines = targetsFor(file, today).map((target) => evaluateLine(file, target, today, ignoreAge));
   const findings = lines.flatMap((line) => line.findings);
 
   const elsewhere = confirmedOnOthers(file, lines);

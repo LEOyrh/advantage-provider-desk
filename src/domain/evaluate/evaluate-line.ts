@@ -19,10 +19,10 @@ import type { Target } from "./targets";
 
 /** What is true about one line today. */
 
-export function evaluateLine(file: CaseFile, { requirement, target, targetName, location, gone = false, needed = true }: Target, today: string, ageless: boolean): Line {
+export function evaluateLine(file: CaseFile, { requirement, target, targetName, location, gone = false, needed = true }: Target, today: string, ignoreAge: boolean): Line {
   const id = target ? `${requirement.id}:${target}` : requirement.id;
   const { subject } = file.record;
-  const maxAgeDays = ageless ? null : requirement.maxAgeDays;
+  const maxAgeDays = ignoreAge ? null : requirement.maxAgeDays;
 
   // The documents, and what was read in them.
   const documents = documentsFor(file, requirement, target, location);
@@ -56,7 +56,7 @@ export function evaluateLine(file: CaseFile, { requirement, target, targetName, 
   const documentIsGood = !problems.some((p) => !SETTLED_BY[p.kind]);
   // The plan pays somebody in the network while their review goes on. What a source says about them counts before their
   // papers are in, and outside of this file it always does.
-  const countsAlone = file.record.reason === "recredentialing" || ageless;
+  const countsAlone = file.record.reason === "recredentialing" || ignoreAge;
   if (source && check && (documentIsGood || countsAlone)) {
     const copy = documentIsGood ? { value, documents } : { value: () => null, documents: [] };
     checkAnswer({ file, requirement, needed, maxAgeDays, heard, targetName, today, byLetter, ...answers, check, ...copy }, add);

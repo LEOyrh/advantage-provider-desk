@@ -10,13 +10,13 @@ import { HOSPITAL } from "@/domain/policy";
 import { needsOwnReview, type RosterLine } from "@/domain/roster";
 import { compareRoster, contradictions, markOf, readRoster, sumUp, type Comparison } from "@/domain/roster-list";
 import type { Organization, Role } from "@/domain/types";
-import { noteLook } from "./access";
-import { bringUpToDate } from "./feed";
+import { logAccess } from "./access";
+import { syncNetworkChanges } from "./feed";
 import type { Context, Result } from "./context";
 import { COORDINATOR, must, onDesk } from "./unit-of-work";
 import { mayInvite } from "./invitations";
-import { tell } from "./tell";
-import { holdFiles } from "./locks";
+import { createNotices } from "./tell";
+import { lockFiles } from "./locks";
 import { screenNew } from "./screening";
 
 /**
@@ -76,7 +76,7 @@ async function compareOn(db: Db, ws: string, organizationId: string, text: strin
 /** Changes nothing. The same role may ask as may say yes. */
 export async function compareList(ctx: Context, organizationId: string, text: string, whole: boolean): Promise<Compared> {
   if (mayUpdateRoster(ctx.person.role)) return compareOn(ctx.db, ctx.workspaceId, organizationId, text, whole, dayIn(ctx.now));
-  await noteLook(ctx, "refused", null, "Tried to compare a roster, which their role does not allow.");
+  await logAccess(ctx, "refused", null, "Tried to compare a roster, which their role does not allow.");
   return { ok: false, problems: ["Your role does not have permission to do this."] };
 }
 
@@ -92,7 +92,7 @@ export const updateRoster = (ctx: Context, organizationId: string, input: { text
     change(async ({ tx, log }) => {
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);
-      await holdFiles(tx, ws);
+      await lockFiles(tx, ws);
       const compared = await compareOn(tx, ws, organizationId, input.text, input.whole, today);
       must(compared.ok, compared.ok ? "" : compared.problems[0]);
       const { organization, comparison, mark } = compared;
@@ -122,7 +122,7 @@ export const updateRoster = (ctx: Context, organizationId: string, input: { text
 
       const found = await screenNew(tx, ctx, organizationId, [...comparison.added, ...comparison.changed.map((c) => c.now)].map((row) => row.npi));
       await tellRecruiters(tx, ctx, organization, comparison);
-      await bringUpToDate(tx, ws, ctx.now);
+      await syncNetworkChanges(tx, ws, ctx.now);
       return [`The roster of ${organization.name} is up to date: ${sumUp(comparison)}.`, found].filter(Boolean).join(" ");
     }),
   );
@@ -134,5 +134,5 @@ async function tellRecruiters(tx: Db, ctx: Context, organization: Organization, 
   if (fresh.length === 0) return;
   const recruiters = (await loadPeople(tx, ctx.workspaceId)).filter((p) => p.role === "recruiter");
   const says = `${organization.name} added ${fresh.length === 1 ? "someone" : `${fresh.length} people`} who ${fresh.length === 1 ? "has" : "have"} to apply: ${some(fresh.map((one) => one.name))}.`;
-  await tell(tx, ctx.workspaceId, recruiters.map((p) => ({ to: p.id, kind: "roster", caseId: null, about: `${organization.id} ${sha256(fresh.map((one) => one.npi))}`, says })), ctx.now);
+  await createNotices(tx, ctx.workspaceId, recruiters.map((p) => ({ to: p.id, kind: "roster", caseId: null, about: `${organization.id} ${sha256(fresh.map((one) => one.npi))}`, says })), ctx.now);
 }

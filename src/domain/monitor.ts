@@ -100,7 +100,7 @@ export function readMonth(subject: Subject, checks: SourceCheck[], files: CaseFi
   };
 }
 
-export const sayHit = ({ finding }: Hit) => `${finding.title}. ${finding.detail}`;
+export const describeHit = ({ finding }: Hit) => `${finding.title}. ${finding.detail}`;
 
 const lineFor = (check: SourceCheck, open: Evaluation) => open.lines.find((l) => l.requirement.id === check.requirementId && l.target === check.target);
 /** Is that anything else than what the file says already? */

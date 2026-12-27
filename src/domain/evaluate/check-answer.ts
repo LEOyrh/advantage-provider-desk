@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addMonths, daysBetween, isDate, longDate } from "../dates";
 import { fingerprintOf } from "../hash";
-import { person, plain, same } from "../names";
+import { normalizePersonName, plain, same } from "../names";
 import { MUST_BE_IN_EFFECT, PLAN, SOURCE_NAMES, type Requirement } from "../policy";
 import type { CaseDocument, CaseFile, FindingKind, SourceAnswer, SourceCheck, Subject } from "../types";
-import { ACTIVE, RAN_OUT, differAbout, everHeard, isWrong, rulesOut } from "./checks";
+import { ACTIVE, RAN_OUT, differAbout, collectReported, isWrong, rulesOut } from "./checks";
 import { checkName, knownAs, type Add, type Value } from "./finding-text";
 import { last } from "./last";
 import { onForm } from "./signed-form";
@@ -20,7 +20,7 @@ interface AnswerContext {
   check: SourceCheck;
   /** What was wrong before, see `saidBeforeThat`. */
   before: SourceCheck[];
-  heard: ReturnType<typeof everHeard> | null;
+  heard: ReturnType<typeof collectReported> | null;
   repeat: SourceCheck | null;
   /** Someone did this by hand, so a second person has to do the same. */
   inDoubt: boolean;
@@ -55,7 +55,7 @@ export function checkAnswer({ file, requirement, needed, maxAgeDays, check, befo
   // What only a person can answer comes first. It is open whatever is missing in the newest answer.
   if (requirement.shape === "list") {
     for (const { what: match, lastOn, place } of names) {
-      const isReplaced = !place && lastOn !== null && names.some((one) => one.lastOn === null && person(one.what.name) === person(match.name));
+      const isReplaced = !place && lastOn !== null && names.some((one) => one.lastOn === null && normalizePersonName(one.what.name) === normalizePersonName(match.name));
       const heardAt = isReplaced ? ` This entry was in the result from ${longDate(lastOn!)}. The newest result has a different entry for the same name, and the two can be about different people.` : place ? ` This came up on ${longDate(lastOn!)} during a check for ${place}.` : gone(lastOn);
       const now = `The list ${lastOn ? "had" : "has"} ${match.name}. ${match.text}${heardAt} A matching name does not confirm identity, so a person has to compare the Social Security number${isReplaced ? " for each entry" : ""}.`;
       const was = `The list has ${match.name}. ${match.text} A name is not proof. Someone has to compare the Social Security number.`;

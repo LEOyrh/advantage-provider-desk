@@ -21,7 +21,7 @@ import { findAccount, passwordToSign, stillSignedIn, type Account, type Desk } f
 import { writeLog } from "./activity-log";
 import type { Refusal } from "./context";
 import { findByCode, noteProgress, noteSent, takeUp } from "./invitations";
-import { tellNews } from "./notices";
+import { notifyAboutChange } from "./notices";
 import { coordinatorFor, deskOf } from "./workspace";
 
 /**
@@ -354,7 +354,7 @@ async function receive(tx: Db, ws: string, account: Account, { answers, registry
     });
   }
   await writeLog(tx, ws, now, ...lines);
-  await tellNews(tx, ws, key, null, now);
+  await notifyAboutChange(tx, ws, key, null, now);
 
   await keepSignature(tx, ws, key, { accountId: account.id, typedName, statement, answers, document: document.body, signedAt: now.toISOString(), addressMark });
   return key;

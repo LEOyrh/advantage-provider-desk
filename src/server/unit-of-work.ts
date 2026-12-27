@@ -2,17 +2,17 @@
 import type { Db, Row } from "@/db/client";
 import { loadFiles } from "@/db/load";
 import { dayIn } from "@/domain/dates";
-import { NOT_THEIRS } from "@/domain/decide";
+import { NOT_ALLOWED } from "@/domain/decide";
 import { evaluate } from "@/domain/evaluate";
 import type { Evaluation } from "@/domain/evaluate/line";
 import { hasSsn } from "@/domain/ssn";
 import type { CaseFile, Role } from "@/domain/types";
-import { noteLook } from "./access";
+import { logAccess } from "./access";
 import { writeLog } from "./activity-log";
 import type { Context, Result } from "./context";
-import { bringUpToDate } from "./feed";
-import { holdFiles, holdOwner } from "./locks";
-import { tellNews } from "./notices";
+import { syncNetworkChanges } from "./feed";
+import { lockFiles, lockOwner } from "./locks";
+import { notifyAboutChange } from "./notices";
 import { FULL, mayChange } from "./workspace";
 
 /**
@@ -31,14 +31,14 @@ import { FULL, mayChange } from "./workspace";
 /** A rule said no. The message is for the person using the app. */
 class Refused extends Error {}
 /** Not theirs to do, whatever they typed. This one goes into the log. */
-export class NotTheirs extends Refused {}
+export class NotAllowed extends Refused {}
 export function must<T>(value: T | null | undefined | false, message: string): asserts value is T {
   if (value === null || value === undefined || value === false) throw new Refused(message);
 }
 
 /** Stops when a rule says no. Whoever tried something that is not theirs to do is also written down in the log. */
-export function mustBeTheirs(refusal: string | null): void {
-  if (refusal && (Object.values(NOT_THEIRS) as string[]).includes(refusal)) throw new NotTheirs(refusal);
+export function throwIfRefused(refusal: string | null): void {
+  if (refusal && (Object.values(NOT_ALLOWED) as string[]).includes(refusal)) throw new NotAllowed(refusal);
   must(!refusal, refusal ?? "");
 }
 
@@ -57,7 +57,7 @@ export async function attempt(ctx: Context, tried: string, caseId: string | null
   try {
     return { ok: true, message: await work() };
   } catch (error) {
-    if (error instanceof NotTheirs) await noteLook(ctx, "refused", caseId, `Tried to ${tried} and was refused. Message: "${error.message}"`);
+    if (error instanceof NotAllowed) await logAccess(ctx, "refused", caseId, `Tried to ${tried} and was refused. Message: "${error.message}"`);
     if (error instanceof Refused) return { ok: false, error: error.message };
     throw error;
   }
@@ -72,12 +72,12 @@ type MakeChange = <T>(write: (desk: Pick<Desk, "tx" | "log">) => Promise<T>) => 
  */
 export function onDesk(ctx: Context, tried: string, roles: Role[], work: (change: MakeChange) => Promise<string>): Promise<Result> {
   return attempt(ctx, tried, null, async () => {
-    if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
+    if (!roles.includes(ctx.person.role)) throw new NotAllowed("Your role does not have permission to do this.");
     // Asked now as well, so nobody pays for an answer that could not be kept.
     must(await mayChange(ctx.db, ctx.workspaceId), FULL);
     return work((write) =>
       ctx.db.transaction(async (tx) => {
-        await holdOwner(tx, ctx.workspaceId);
+        await lockOwner(tx, ctx.workspaceId);
         await tx.query("select id from credentialing.workspace where id = $1 for no key update", [ctx.workspaceId]);
         must(await mayChange(tx, ctx.workspaceId), FULL);
         let logged = 0;
@@ -108,12 +108,12 @@ export function onFile(
   hold: "this file" | "all" = "this file",
 ): Promise<Result> {
   return attempt(ctx, tried, caseId, async () => {
-    if (!roles.includes(ctx.person.role)) throw new NotTheirs("Your role does not have permission to do this.");
-    if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotTheirs("You can only open your own file.");
+    if (!roles.includes(ctx.person.role)) throw new NotAllowed("Your role does not have permission to do this.");
+    if (ctx.person.role === "applicant" && ctx.person.caseId !== caseId) throw new NotAllowed("You can only open your own file.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
-      await holdOwner(tx, ws);
-      if (hold === "all") await holdFiles(tx, ws);
+      await lockOwner(tx, ws);
+      if (hold === "all") await lockFiles(tx, ws);
       const found = await tx.query("select id from credentialing.credential_case where workspace_id = $1 and id = $2 for no key update", [ws, caseId]);
       must(found.length === 1, "This file does not exist.");
       must(await mayChange(tx, ws), FULL);
@@ -133,9 +133,9 @@ export function onFile(
         },
       });
       if (logged === 0) throw new Error("A change was made without a log line.");
-      await tellNews(tx, ws, caseId, { file, state }, ctx.now);
+      await notifyAboutChange(tx, ws, caseId, { file, state }, ctx.now);
       // On every file. One about a hospital that is still applying can say something about a doctor who is in the network.
-      await bringUpToDate(tx, ws, ctx.now, caseId);
+      await syncNetworkChanges(tx, ws, ctx.now, caseId);
       return message;
     });
   });

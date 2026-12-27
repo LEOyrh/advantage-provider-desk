@@ -27,7 +27,7 @@ function heldBy(subjects: Subject[], files: CaseFile[], today: string): Map<stri
       if (who && excluded.has(who)) held.set(who, { caseId, line: target ? `${requirementId}:${target}` : requirementId, confirmed: true });
     }
     if (file.decision) continue;
-    for (const line of evaluate(file, today, { ageless: true }).lines) {
+    for (const line of evaluate(file, today, { ignoreAge: true }).lines) {
       const who = whom(line.requirement.id, line.target);
       const open = line.findings.some((f) => f.kind === "possible_match" && !f.resolution);
       if (who && open && !line.gone && !held.has(who)) held.set(who, { caseId, line: line.id, confirmed: false });

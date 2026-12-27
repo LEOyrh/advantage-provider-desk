@@ -3,7 +3,7 @@ import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, openEmbedded, type Db } from "@/db/client";
-import { waysOut } from "@/domain/remedy";
+import { resolutionSteps } from "@/domain/remedy";
 import type { Result } from "@/server/context";
 import { askApplicant, sendDocument } from "@/server/commands";
 import type { Answer, PageReader, Question } from "@/extraction/scan";
@@ -189,7 +189,7 @@ describe("a page the text reader cannot follow", () => {
     ok(await askApplicant(nora(), "marsh", ["state_drug_registration"], "We could not read all of this. Please send a clear copy."));
     const waits = await drugs();
     expect(waits.state).toBe("with_applicant");
-    expect(waysOut((await loadFiles(db, ws, "marsh"))[0], waits, (id) => id).map((s) => `${s.stands}: ${s.way}`)).toEqual(["next: read", "now: ask_applicant", "next: ask_colleague"]);
+    expect(resolutionSteps((await loadFiles(db, ws, "marsh"))[0], waits, (id) => id).map((s) => `${s.stands}: ${s.way}`)).toEqual(["next: read", "now: ask_applicant", "next: ask_colleague"]);
     ok(await sendDocument(as("marsh"), "marsh", "state_drug_registration", null));
     expect((await drugs()).state).toBe("check");
   });
@@ -393,32 +393,32 @@ describe("the page itself", () => {
   };
 
   it("takes one step after the other from the browser", async () => {
-    const first = await actions.haveRead("photo");
+    const first = await actions.readWithFirstModel("photo");
     expect(first).toMatchObject({ ok: true, page: { scan: "photo", next: "second" } });
     const { readId } = (first as { page: { readId: string } }).page;
     expect(await actions.putInFile("photo", readId, 1)).toMatchObject({ ok: false, page: { scan: "photo", next: "second" } });
     expect(await actions.askSecondReader("photo", readId)).toMatchObject({ ok: true, page: { next: "person" } });
-    expect(await actions.sayWhatPageSays({ scan: "photo", readId, field: "registration_number", right: "first" })).toMatchObject({ ok: true });
-    expect(await actions.sayWhatPageSays({ scan: "photo", readId, field: "registration_expires", written: "October 31, 2027" })).toMatchObject({ ok: true, page: { next: "file" } });
+    expect(await actions.confirmValue({ scan: "photo", readId, field: "registration_number", right: "first" })).toMatchObject({ ok: true });
+    expect(await actions.confirmValue({ scan: "photo", readId, field: "registration_expires", written: "October 31, 2027" })).toMatchObject({ ok: true, page: { next: "file" } });
     expect(await actions.putInFile("photo", readId, (await page("photo")).upTo)).toMatchObject({ ok: true, page: { filed: true } });
   });
   it("keeps what is on a page from people who cannot open it", async () => {
-    await actions.haveRead("photo");
+    await actions.readWithFirstModel("photo");
     const { readId } = await page("photo");
     for (const who of ["marsh", "tessa"]) {
       browser.cookies.set("desk_person", who);
-      for (const answer of [actions.haveRead("photo"), actions.askSecondReader("photo", readId), actions.putInFile("photo", readId, 1)]) expect(await answer).toEqual({ ok: false, error: "Your role does not have permission to do this." });
+      for (const answer of [actions.readWithFirstModel("photo"), actions.askSecondReader("photo", readId), actions.putInFile("photo", readId, 1)]) expect(await answer).toEqual({ ok: false, error: "Your role does not have permission to do this." });
     }
     browser.cookies.set("desk_person", "ruth");
-    expect(await actions.haveRead("photo")).toMatchObject({ ok: false, page: { scan: "photo" } });
+    expect(await actions.readWithFirstModel("photo")).toMatchObject({ ok: false, page: { scan: "photo" } });
   });
   it("refuses a request that was tampered with", async () => {
     const odd = { toString: () => "fax" } as unknown as string;
-    for (const answer of [actions.haveRead(odd), actions.askSecondReader("fax", "1 or 1"), actions.putInFile("fax", "x", 1), actions.putInFile("fax", crypto.randomUUID(), "1" as never), actions.sayWhatPageSays(null as never), actions.sayWhatPageSays({ scan: "fax", readId: "x", field: "y" })])
+    for (const answer of [actions.readWithFirstModel(odd), actions.askSecondReader("fax", "1 or 1"), actions.putInFile("fax", "x", 1), actions.putInFile("fax", crypto.randomUUID(), "1" as never), actions.confirmValue(null as never), actions.confirmValue({ scan: "fax", readId: "x", field: "y" })])
       expect(await answer).toMatchObject({ ok: false });
   });
   it("signs in to the second reader with what this request brought, and keeps none of it", async () => {
-    await actions.haveRead("photo");
+    await actions.readWithFirstModel("photo");
     const { readId } = await page("photo");
     const sent = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"readings": []}' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } })));
     vi.stubGlobal("fetch", sent);
@@ -437,7 +437,7 @@ describe("the page itself", () => {
     expect(html).toContain("Created for this demo.");
   });
   it("asks about the license number first, and then goes from the top", async () => {
-    await actions.haveRead("copy");
+    await actions.readWithFirstModel("copy");
     const { readId } = await page("copy");
     await actions.askSecondReader("copy", readId);
     // The page opens with its first sample, so this one is shown on its own.
@@ -448,16 +448,16 @@ describe("the page itself", () => {
       return html.split("<li ").filter((item) => item.includes("What is the value on the page?"));
     };
     expect(await asked()).toEqual([expect.stringContaining(">license number<")]);
-    expect(await actions.sayWhatPageSays({ scan: "copy", readId, field: "license_number", written: "23041" })).toMatchObject({ ok: true });
+    expect(await actions.confirmValue({ scan: "copy", readId, field: "license_number", written: "23041" })).toMatchObject({ ok: true });
     expect(await asked()).toEqual([expect.stringContaining(">name<")]);
   });
   it("lets a person review a value again that already has an answer", async () => {
-    await actions.haveRead("copy");
+    await actions.readWithFirstModel("copy");
     const { readId } = await page("copy");
     await actions.askSecondReader("copy", readId);
-    await actions.sayWhatPageSays({ scan: "copy", readId, field: "license_number", written: "2304" });
+    await actions.confirmValue({ scan: "copy", readId, field: "license_number", written: "2304" });
     expect(valueToReview((await page("copy")).values, "license_number")).toMatchObject({ field: "license_number", person: { written: "2304" } });
-    expect(await actions.sayWhatPageSays({ scan: "copy", readId, field: "license_number", written: "23041" })).toMatchObject({ ok: true });
+    expect(await actions.confirmValue({ scan: "copy", readId, field: "license_number", written: "23041" })).toMatchObject({ ok: true });
     const { values } = await page("copy");
     expect(valueToReview(values, "license_number")?.person?.written).toBe("23041");
     // The answer counts, so the next question is about something else. A value that the text recognition tool found has no question.
@@ -465,7 +465,7 @@ describe("the page itself", () => {
     expect(values.filter((v) => v.standing === "seen").map((v) => valueToReview(values, v.field)?.field === v.field)).not.toContain(true);
   });
   it("says that an answer is an earlier one", async () => {
-    await actions.haveRead("fax");
+    await actions.readWithFirstModel("fax");
     expect(await show()).toContain("The AI model is not available right now, so this is a recorded result.");
   });
   it("shows everyone on the staff the pages, and only a coordinator the way to have one read", async () => {

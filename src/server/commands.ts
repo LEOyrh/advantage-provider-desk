@@ -11,7 +11,7 @@ import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { waitingDecline } from "@/domain/second-review";
 import {
-  REVIEWERS, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, hasPage, hasToStayOut, questionOn, takesLetter,
+  REVIEWERS, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, hasPage, mustStayIndependent, questionOn, takesLetter,
 } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { lastReview, mayRunMonitoring, monthlyQuestions } from "@/domain/monitor";
@@ -29,13 +29,13 @@ import { askSource } from "@/sources/ask-source";
 import { askRegistry, askRegistryForOrganization, type OrganizationReply, type RegistryReply } from "@/sources/registry";
 import { writeLog } from "./activity-log";
 import type { Context, Result } from "./context";
-import { bringUpToDate } from "./feed";
+import { syncNetworkChanges } from "./feed";
 import { noteDecision } from "./invitations";
 import { endLapsed } from "./lapses";
-import { holdFiles, holdOwner } from "./locks";
+import { lockFiles, lockOwner } from "./locks";
 import { openReviews } from "./reviews";
-import { screenWhereTheyWork, takeIn } from "./screening";
-import { COORDINATOR, NotTheirs, attempt, must, mustBeTheirs, noSsn, onFile, openFile, safeText } from "./unit-of-work";
+import { screenWhereTheyWork, recordMonitoringChecks } from "./screening";
+import { COORDINATOR, NotAllowed, attempt, must, throwIfRefused, noSsn, onFile, openFile, safeText } from "./unit-of-work";
 import { FULL, LIMITS, mayAskRegistry, mayChange } from "./workspace";
 
 /** Everything a person can do to a file, and the monthly check. What every command has in common is in unit-of-work.ts. */
@@ -298,7 +298,7 @@ export const askColleague = (ctx: Context, caseId: string, lineId: string, input
     const to = people.find((p) => p.id === input.to);
     must(to, "Choose someone from the list.");
     must(canBeAsked(to, ctx.person, line), "This person cannot be asked about this item.");
-    must(!hasToStayOut(to, file, people), "One medical director has to stay independent of this file so they can review a possible decline. Ask someone else.");
+    must(!mustStayIndependent(to, file, people), "One medical director has to stay independent of this file so they can review a possible decline. Ask someone else.");
     const question = safeText(input.question, 15, "The question");
     must(question.length <= 500, "Keep the question under 500 characters.");
     const asked: Escalation = { id: randomUUID(), lineId, to: to.id, question, askedBy: ctx.person.id, askedOn: today, dueOn: addDays(today, CLOCK.colleague), reply: null };
@@ -319,7 +319,7 @@ export const answerColleague = (ctx: Context, caseId: string, escalationId: stri
   onFile(ctx, "answer a question about a file", caseId, ["coordinator", "medical_director", "compliance"], async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const asked = openQuestion(file, escalationId);
-    if (asked.to !== ctx.person.id) throw new NotTheirs("Only the person who was asked can answer.");
+    if (asked.to !== ctx.person.id) throw new NotAllowed("Only the person who was asked can answer.");
     const says = safeText(answer, 15, "The answer");
     must(says.length <= 1000, "Keep the answer under 1,000 characters.");
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "answered", says, by: ctx.person.id, on: today })]);
@@ -404,7 +404,7 @@ async function keepOwners(tx: Db, ws: string, { id, owners }: Organization, now:
 export const decide = (ctx: Context, caseId: string, input: Signature) =>
   onFile(ctx, "approve or decline the provider", caseId, ["medical_director", "committee_chair"], async ({ tx, ws, today, file, state, log }) => {
     const people = await loadPeople(tx, ws);
-    mustBeTheirs(refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), people, waitingDecline(file, state)));
+    throwIfRefused(refuseDecision(state, input, ctx.person, peopleWhoWorkedOn(file), people, waitingDecline(file, state)));
     const reason = safeText(input.reason, 15, "The reason");
     const { subject, reason: why } = file.record;
     const committee = needsVote(state, input.outcome);
@@ -495,12 +495,12 @@ export const openRestricted = async (ctx: Context, caseId: string, lineId: strin
 export const runMonthly = (ctx: Context) =>
   // Not through onDesk. That asks about the limit before it takes any lock, and in the meantime somebody could sign a file.
   attempt(ctx, "run monthly monitoring", null, async () => {
-    if (!mayRunMonitoring(ctx.person)) throw new NotTheirs("Your role does not have permission to do this.");
+    if (!mayRunMonitoring(ctx.person)) throw new NotAllowed("Your role does not have permission to do this.");
     return ctx.db.transaction(async (tx) => {
       const ws = ctx.workspaceId;
       const today = dayIn(ctx.now);
-      await holdOwner(tx, ws);
-      await holdFiles(tx, ws);
+      await lockOwner(tx, ws);
+      await lockFiles(tx, ws);
       must(await mayChange(tx, ws), FULL);
       const [subjects, memberships, files, runs, people] = await Promise.all([loadSubjects(tx, ws), loadMemberships(tx, ws), loadFiles(tx, ws), loadRuns(tx, ws), loadPeople(tx, ws)]);
       must(!runs.some((run) => run.ranOn === today), "Monthly monitoring already ran today.");
@@ -510,7 +510,7 @@ export const runMonthly = (ctx: Context) =>
         const subject = subjects.get(member.providerId)!;
         const theirs = files.filter((f) => f.record.subject.id === subject.id);
         const review = lastReview(theirs);
-        results.push(await takeIn(tx, ctx, { subject, files, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "monthly monitoring" }));
+        results.push(await recordMonitoringChecks(tx, ctx, { subject, files, people, questions: monthlyQuestions(subject, review && evaluate(review, today)), because: "monthly monitoring" }));
       }
 
       const reviews = await openReviews(tx, ctx);
@@ -524,7 +524,7 @@ export const runMonthly = (ctx: Context) =>
       const opened = reviews.size === 0 ? "" : ` Opened recredentialing for ${reviews.size} ${providers}.`;
       const summary = `Ran ${questions} checks on ${results.length} providers. ${found}${opened}`;
       await writeLog(tx, ws, ctx.now, { actor: ctx.person.id, action: "monitored", caseId: null, summary });
-      await bringUpToDate(tx, ws, ctx.now);
+      await syncNetworkChanges(tx, ws, ctx.now);
       return summary;
     });
   });

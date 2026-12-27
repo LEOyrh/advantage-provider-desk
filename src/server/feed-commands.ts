@@ -8,7 +8,7 @@ import type { Role } from "@/domain/types";
 import { ClaimsDown, recordsOf, setAnswers } from "@/payer/claims";
 import type { Context, Result } from "./context";
 import { COORDINATOR, must, onDesk } from "./unit-of-work";
-import { bringUpToDate, entriesIn, lastOf, sendChanges, writeChanges } from "./feed";
+import { syncNetworkChanges, entriesIn, lastOf, sendChanges, writeChanges } from "./feed";
 
 /** What people can do about the directory and the claims system: put an address right, send again, compare, correct. */
 
@@ -109,7 +109,7 @@ export const savePlace = (ctx: Context, placeId: string, input: { street: string
         [ctx.workspaceId, placeId, street, zip, phone],
       );
       await log("place", `Changed the address of ${place.name}: ${street}, ${place.city} ${zip}, ${phone}.`, { place: placeId, before: { street: place.street, zip: place.zip, phone: place.phone } });
-      await bringUpToDate(tx, ctx.workspaceId, ctx.now);
+      await syncNetworkChanges(tx, ctx.workspaceId, ctx.now);
     });
     return `Saved. The directory is updated.`;
   });
@@ -140,7 +140,7 @@ export const saveListing = (ctx: Context, providerId: string, input: { accepting
         [ctx.workspaceId, providerId, listing.accepting, listing.languages, listing.sex, listing.lastName ?? null],
       );
       await log("listing", `Changed the directory details for ${subject.name}.`, { provider: providerId, now: listing });
-      await bringUpToDate(tx, ctx.workspaceId, ctx.now);
+      await syncNetworkChanges(tx, ctx.workspaceId, ctx.now);
     });
     return "Saved.";
   });

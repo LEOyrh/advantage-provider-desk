@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { person } from "../names";
+import { normalizePersonName } from "../names";
 import type { FindingKind, Subject } from "../types";
 
 /**
@@ -19,7 +19,7 @@ export const stored = (text: Text) => (typeof text === "string" ? text : text.wa
 export type Add = (kind: FindingKind, title: Text, detail: Text, about?: unknown, ownId?: string) => void;
 export type Value = (field: string) => string | null;
 
-export const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => person(known) === person(name) && person(name) !== "");
+export const knownAs = (name: string, subject: Subject) => [subject.name, ...(subject.kind === "practitioner" ? subject.formerNames : [])].some((known) => normalizePersonName(known) === normalizePersonName(name) && normalizePersonName(name) !== "");
 
 export function checkName(name: string, subject: Subject, source: string, add: Add) {
   if (!knownAs(name, subject)) add("mismatch", "Names differ", { now: `The ${source} shows ${name}. This file is for ${subject.name}. Confirm that they are the same provider.`, was: `The ${source} has ${name}. This file is for ${subject.name}. Confirm they are the same.` });

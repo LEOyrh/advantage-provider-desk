@@ -16,7 +16,7 @@ export const formOn = (file: CaseFile): CaseDocument | null => formsOn(file).at(
 export const isNewer = (one: CaseFile, than: CaseFile) => one.record.id !== than.record.id && (one.record.follows === than.record.id || one.record.receivedOn > than.record.receivedOn);
 
 /** The last time everything was looked at and approved, and every file that ended with a no after that. A finding of the monthly check is no such look. */
-function sinceLastYes(files: CaseFile[]): { yes: CaseFile | null; nos: CaseFile[] } {
+function sinceLastApproval(files: CaseFile[]): { yes: CaseFile | null; nos: CaseFile[] } {
   const decided = files.filter((file) => file.decision).sort((a, b) => a.decision!.decidedOn.localeCompare(b.decision!.decidedOn) || a.decision!.seq! - b.decision!.seq!);
   const at = decided.findLastIndex(({ record, decision }) => decision!.outcome === "approved" && record.reason !== "monitoring");
   return { yes: decided[at] ?? null, nos: decided.slice(at + 1).filter((file) => file.decision!.outcome === "declined") };
@@ -39,7 +39,7 @@ const once = (texts: string[]) => [...new Set(texts)];
  * today, because a decided file keeps the one it was decided on.
  */
 export function knownFrom(file: CaseFile, files: CaseFile[], now: Subject): Known {
-  const { yes, nos } = sinceLastYes(files);
+  const { yes, nos } = sinceLastApproval(files);
   const since = [...nos, ...(file.decision ? [] : [file])];
   // An approval has taken the owners over into the profile. After a no, only the form has the ones it named.
   const owners = file.decision?.outcome === "approved" ? (now.kind === "organization" ? now.owners : []) : ownersSaid(file);
@@ -56,7 +56,7 @@ export function knownFrom(file: CaseFile, files: CaseFile[], now: Subject): Know
  * because nobody asks for the jobs on it twice. For a review that is signed once more, that is all there is.
  */
 function signedBefore(file: CaseFile, files: CaseFile[]): CaseDocument[] {
-  const { yes, nos } = sinceLastYes(files);
+  const { yes, nos } = sinceLastApproval(files);
   const later = [...(yes ? [yes] : []), ...nos].filter((one) => isNewer(one, file));
   return [...later.reverse(), file].flatMap((one) => formOn(one) ?? []);
 }
@@ -78,8 +78,8 @@ const isWrong = ({ requirement, findings }: Line) => !requirement.restricted && 
  * old it was on the day of the decision. These are copies. Every source is asked again as well.
  */
 export const stillWrong = (files: CaseFile[], to: string): SourceCheck[] =>
-  sinceLastYes(files)
-    .nos.flatMap((file) => evaluate(file, file.decision!.decidedOn, { ageless: true }).lines.filter(isWrong).flatMap((line) => line.tries))
+  sinceLastApproval(files)
+    .nos.flatMap((file) => evaluate(file, file.decision!.decidedOn, { ignoreAge: true }).lines.filter(isWrong).flatMap((line) => line.tries))
     .filter((check) => check.outcome === "answered")
     .map((check) => ({ ...check, id: `${to}-${randomUUID().slice(0, 8)}`, copyOf: check.id }));
 

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { askSecondReader, haveRead, putInFile, sayWhatPageSays, type PageAnswer } from "@/app/actions";
+import { askSecondReader, readWithFirstModel, putInFile, confirmValue, type PageAnswer } from "@/app/actions";
 import type { Step } from "@/extraction/readers";
 import type { Lesson } from "@/server/lessons";
 import type { PageState } from "@/server/scans";
@@ -67,7 +67,7 @@ export function useScanReading({ firstPage, pages: before, lessons: known, mayRe
     setWork({ id, step: "first" });
     onStart();
     try {
-      const first = keep(await haveRead(id));
+      const first = keep(await readWithFirstModel(id));
       if (first?.next === "second") await readBySecond(id, first.readId);
     } catch {
       setError(LOST);
@@ -108,7 +108,7 @@ export function useScanReading({ firstPage, pages: before, lessons: known, mayRe
     point: setPointed,
     read,
     readSecond: () => step(() => readBySecond(chosen, page!.readId)),
-    say: (form: Say) => step(async () => keep(await sayWhatPageSays({ scan: chosen, readId: page!.readId, ...form }))),
+    say: (form: Say) => step(async () => keep(await confirmValue({ scan: chosen, readId: page!.readId, ...form }))),
     addToFile: () => step(async () => keep(await putInFile(chosen, page!.readId, page!.upTo))),
     learn,
   };

@@ -80,7 +80,7 @@ export interface World {
 }
 
 /** A file with what it says, whatever the age of its proof. A stop that nobody has lifted is still there when the proof is too old. */
-export const momentOf = (file: CaseFile, today: string): Moment => ({ file, state: evaluate(file, today, { ageless: true }) });
+export const momentOf = (file: CaseFile, today: string): Moment => ({ file, state: evaluate(file, today, { ignoreAge: true }) });
 
 /** The lists that say nobody may pay this provider. An excluded owner is another matter, see below. */
 const NO_PAY = ["exclusion", "preclusion", "opt_out", "facility_exclusion", "facility_preclusion"];
@@ -284,7 +284,7 @@ export const outside = (stop: Confirmed | null, today: string, why: string): Sta
   stop ? { status: "do_not_pay", since: stop.since, listed: false, why: `Not in the network, with a confirmed match on the ${SOURCE_NAMES[stop.source]}.` } : { status: "out", since: today, listed: false, why };
 
 /** What the two systems have not been told yet. `told` is the last thing they were told, by `keyOf`. */
-export function newsFor(told: Map<string, Entry>, now: Entry[], today: string, never: Never): Entry[] {
+export function changesFor(told: Map<string, Entry>, now: Entry[], today: string, never: Never): Entry[] {
   const keys = new Set(now.map(keyOf));
   const changed = now.filter((entry) => {
     const before = told.get(keyOf(entry));

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIMITS, wentOut } from "@/server/accounts";
+import { LIMITS, sentInLastDaySql } from "@/server/accounts";
 import { LEAKED, OTHER, PASSWORD, no, ok, openSite, token } from "./support/accounts";
 
 /** How many tries and how many emails someone gets, and that the limits cannot be turned against the owner. */
@@ -199,7 +199,7 @@ describe("emails", () => {
 });
 
 describe("the daily total, which has to come last because the log cannot be emptied", () => {
-  const sentToday = async () => (await site.db.query<{ n: number }>(`select ${wentOut("mail_sent")} as n`))[0].n;
+  const sentToday = async () => (await site.db.query<{ n: number }>(`select ${sentInLastDaySql("mail_sent")} as n`))[0].n;
 
   it("does not count a link that the email service refused, and writes the reason down", async () => {
     const before = await sentToday();

@@ -17,7 +17,7 @@ export const plain = (text: string) => wordsIn(text).join(" ").toLowerCase();
 const TITLE = "(?:m\\.?d|d\\.?o|c?np|aprn|fnp|dnp|ph\\.?d|mph|mba|msn|facs|facp|faafp|facog|facc|facep)\\.?";
 const TITLES = new RegExp(`,\\s*${TITLE}(?:[\\s,-]+${TITLE})*$`, "i");
 /** The name of a person, with or without "Dr." in front of it and titles behind a comma. A company can have the same in its name, and there it counts. */
-export const person = (name: string) => plain(withoutAccents(name).trim().replace(TITLES, "")).replace(/^dr /, "");
+export const normalizePersonName = (name: string) => plain(withoutAccents(name).trim().replace(TITLES, "")).replace(/^dr /, "");
 
 /** The same name or number. Two empty ones are not the same, because then there was nothing to compare. */
 export const same = (a: string, b: string) => plain(a) === plain(b) && plain(a) !== "";

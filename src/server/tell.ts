@@ -5,7 +5,7 @@ import { ASKS, EMAILED, type Notice, type NoticeKind } from "@/domain/notices";
 import { queueMail } from "./outbox";
 
 /** Part of the change it is about: call it inside the same transaction. */
-export async function tell(tx: Db, ws: string, notices: Notice[], now: Date): Promise<void> {
+export async function createNotices(tx: Db, ws: string, notices: Notice[], now: Date): Promise<void> {
   if (notices.length === 0) return;
   const told = await tx.query<{ id: string; kind: NoticeKind; accountId: string | null }>(
     `with new as (

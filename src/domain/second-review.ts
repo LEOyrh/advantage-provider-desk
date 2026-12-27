@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { NOT_THEIRS, canCheckFairness } from "./decide";
+import { NOT_ALLOWED, canCheckFairness } from "./decide";
 import { evaluate, peopleWhoWorkedOn } from "./evaluate";
 import type { Evaluation } from "./evaluate/line";
 import { evidenceHash, evidenceRecord } from "./evidence";
@@ -39,8 +39,8 @@ export const DECLINE_LAPSED = "The evidence changed after the committee chair si
 export function cannotAnswer(file: CaseFile, now: Evaluation, id: string, person: Person, people: Person[]): string | null {
   const proposed = openDecline(file);
   if (!proposed || proposed.id !== id) return "This decline is no longer waiting for a review. Reload the page to see what changed.";
-  if (proposed.reviewer !== person.id) return NOT_THEIRS.reviewer;
-  if (!canCheckFairness(person, people.find((p) => p.id === proposed.by)!, peopleWhoWorkedOn(file))) return NOT_THEIRS.worked;
+  if (proposed.reviewer !== person.id) return NOT_ALLOWED.reviewer;
+  if (!canCheckFairness(person, people.find((p) => p.id === proposed.by)!, peopleWhoWorkedOn(file))) return NOT_ALLOWED.worked;
   return stillStands(file, now, proposed) ? null : DECLINE_LAPSED;
 }
 
@@ -48,5 +48,5 @@ export function cannotAnswer(file: CaseFile, now: Evaluation, id: string, person
 export function cannotWithdraw(file: CaseFile, id: string, person: Person): string | null {
   const proposed = openDecline(file);
   if (!proposed || proposed.id !== id) return "This decline is no longer waiting for a review. Reload the page to see what changed.";
-  return proposed.by === person.id ? null : NOT_THEIRS.signer;
+  return proposed.by === person.id ? null : NOT_ALLOWED.signer;
 }

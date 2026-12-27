@@ -107,7 +107,7 @@ const NOT_YOURS = refusal("This is not the password you chose when you signed up
 const OLD_LINK = refusal("This link is too old or was already used.");
 
 /** The code the library gives for a refusal, or a rethrow when it was not a refusal at all. */
-function codeOf(error: unknown): string {
+function rethrowUnlessRefusal(error: unknown): string {
   const code = (error as { body?: { code?: unknown } } | null)?.body?.code;
   if (typeof code !== "string") throw error;
   return code;
@@ -206,7 +206,7 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
      )
      select count(*) filter (where mine and not refused)::int as person, count(*) filter (where mine)::int as "personLines",
             count(*) filter (where here and not refused)::int as address, count(*) filter (where here)::int as "addressLines",
-            ${wentOut("mail_sent")} as sent
+            ${sentInLastDaySql("mail_sent")} as sent
      from ask`,
     [mark, addressMark, what],
   );
@@ -214,7 +214,7 @@ async function mails({ db, addressMark }: Desk, what: Ask, mark: string): Promis
 }
 
 /** Emails of one kind in the last day. One that failed has a refusal that names it, and does not count. */
-export const wentOut = (what: "mail_sent" | "notice_sent") =>
+export const sentInLastDaySql = (what: "mail_sent" | "notice_sent") =>
   `(select count(*)::int from credentialing.account_event line
     where what = '${what}' and at > now() - interval '1 day'
       and not exists (select from credentialing.account_event no where no.about = line.id and no.what = 'refused'))`;
@@ -337,7 +337,7 @@ async function startAccount({ db, auth }: Desk, body: { name: string; email: str
   try {
     await auth.api.signUpEmail({ body });
   } catch (error) {
-    codeOf(error);
+    rethrowUnlessRefusal(error);
     // Two sign-ups at once, and the other one won. Anything else is a real failure.
     if ((await db.query("select id from credentialing.account where email = $1", [body.email])).length === 0) throw error;
   }
@@ -349,7 +349,7 @@ async function enter(desk: Desk, email: string, password: string, mark: string, 
   try {
     entered = await desk.auth.api.signInEmail({ body: { email, password }, headers: desk.headers });
   } catch (error) {
-    return codeOf(error) === "EMAIL_NOT_VERIFIED" ? "unconfirmed" : "wrong";
+    return rethrowUnlessRefusal(error) === "EMAIL_NOT_VERIFIED" ? "unconfirmed" : "wrong";
   }
   const changed = await desk.db.query("select id from credentialing.account_event where email_mark = $1 and what = 'password_changed' and id > $2::bigint", [mark, tried]);
   if (changed.length === 0) return { id: entered.user.id };
@@ -401,7 +401,7 @@ export async function confirm(desk: Desk, input: { token: string; password: stri
     try {
       await desk.auth.api.verifyEmail({ query: { token: input.token } });
     } catch (error) {
-      codeOf(error);
+      rethrowUnlessRefusal(error);
       return OLD_LINK;
     }
     entered = await enter(desk, email, input.password, mark, tried);
@@ -430,7 +430,7 @@ export async function reset(desk: Desk, input: { token: string; password: string
     await desk.auth.api.resetPassword({ body: { token: input.token, newPassword: input.password } });
     return done("Your password is changed, and you are signed out everywhere. Sign in with the new one.");
   } catch (error) {
-    codeOf(error);
+    rethrowUnlessRefusal(error);
     return OLD_LINK;
   }
 }
@@ -499,7 +499,7 @@ export async function checkPassword(desk: Desk, account: Account, password: stri
     await desk.auth.api.verifyPassword({ body: { password }, headers: desk.headers });
     return counted;
   } catch (error) {
-    codeOf(error);
+    rethrowUnlessRefusal(error);
     return { ...counted, stop: refusal("That is not your password.") };
   }
 }

@@ -11,8 +11,8 @@ import { hint, label } from "@/domain/fields";
 import { ROLE_NAMES } from "@/domain/labels";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import {
-  REVIEWERS, bestToAsk, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, hasToStayOut, missingQuestions, storyOf,
-  waysOut, type Way,
+  REVIEWERS, bestToAsk, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, mustStayIndependent, missingQuestions, lineHistory,
+  resolutionSteps, type Way,
 } from "@/domain/remedy";
 import type { CaseFile, Escalation, Outcome, Person } from "@/domain/types";
 import { ActionForm } from "./action-form";
@@ -31,7 +31,7 @@ interface Props {
 /** What to do about a line that failed: every way out, in the order to try them, each with its form. */
 export function Remedy(props: Props) {
   const { file, line, works, name } = props;
-  const steps = waysOut(file, line, name);
+  const steps = resolutionSteps(file, line, name);
   if (steps.length === 0) return null;
   return (
     <div>
@@ -243,7 +243,7 @@ function CheckByHand({ caseId, line }: { caseId: string; line: Line }) {
 /** Anyone on the staff who may be asked about this line, with whoever most likely knows chosen already. */
 export function AskColleague({ file, line, people, person }: { file: CaseFile; line: Line; people: Person[]; person: Person }) {
   if (!canAskColleague(line)) return null;
-  const could = people.filter((p) => canBeAsked(p, person, line) && !hasToStayOut(p, file, people));
+  const could = people.filter((p) => canBeAsked(p, person, line) && !mustStayIndependent(p, file, people));
   return (
     <ActionForm action={askColleague} fields={{ caseId: file.record.id, lineId: line.id }} submit="Send the question" busy="Sending" quiet>
       <label className="block">
@@ -323,7 +323,7 @@ export function LeftoverQuestions({ file, leftover, person, name }: { file: Case
 
 /** Everything that was tried on a line that failed at some point, in order. */
 export function Story({ line, events, name }: { line: Line; events: AuditEvent[]; name: (id: string) => string }) {
-  const beats = storyOf(line, events);
+  const beats = lineHistory(line, events);
   const over = line.state === "done";
   return (
     <details open={over}>

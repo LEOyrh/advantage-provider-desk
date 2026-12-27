@@ -50,7 +50,7 @@ export function file(subject: Subject, checks: SourceCheck[], { reason = "monito
   const record = { id: `${subject.id}-${++made}`, reason, receivedOn: "2026-12-15", assignedTo: "nora", subject };
   const one: CaseFile = { record, documents: [], readings: [], checks, reviews: [], resolutions: [], requests: [], escalations: [], proposedDeclines: [], decision: null };
   for (const [findingId, outcome] of Object.entries(settled)) {
-    const { fingerprint, sameAs } = evaluate(one, settledOn, { ageless: true }).findings.find((f) => f.id === findingId)!;
+    const { fingerprint, sameAs } = evaluate(one, settledOn, { ignoreAge: true }).findings.find((f) => f.id === findingId)!;
     one.resolutions.push({ id: `r-${++made}`, findingId, fingerprint, sameAs, outcome, reason: "Compared it with the source.", identityCheck: "Compared the number.", resolvedBy: "nora", resolvedOn: settledOn });
   }
   return { ...one, decision: decision ? ({ ...decision, evidence: { record } } as CaseFile["decision"]) : null };

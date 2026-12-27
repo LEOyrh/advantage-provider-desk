@@ -8,7 +8,7 @@ import { routeWords } from "@/domain/describe";
 import { addDays } from "@/domain/dates";
 import { evaluate } from "@/domain/evaluate";
 import { remindersOn } from "@/domain/notices";
-import { canRequest, waysOut } from "@/domain/remedy";
+import { canRequest, resolutionSteps } from "@/domain/remedy";
 import type { Known } from "@/domain/review";
 import type { SourceAnswer } from "@/domain/types";
 import { applyAgain, confirmPassword } from "@/server/again";
@@ -140,7 +140,7 @@ describe("a request for a paper that nobody needs any more", () => {
     const now = async (day: string) => {
       const state = await at.state(review, day);
       const line = state.lines.find((one) => one.requirement.id === "application")!;
-      return [line.state, state.unfinished, waysOut(await at.load(review), line, String)[0].note];
+      return [line.state, state.unfinished, resolutionSteps(await at.load(review), line, String)[0].note];
     };
     expect(await now("2027-12-17")).toEqual(["settle", false, "Requested. A response is due by Sep 4, 2027."]);
     expect(await now("2027-12-29")).toEqual(["ask_applicant", false, null]);
@@ -228,7 +228,7 @@ describe("a request for a paper that nobody needs any more", () => {
     await at.check(at.id, FIRST);
     const license = async () => (await at.state(at.id, FIRST)).lines.find((one) => one.requirement.id === "license")!;
     const ask = async (what: string) => cmd.askApplicant(await at.as("nora", FIRST), at.id, [(await license()).id], what);
-    const step = async () => waysOut(await at.load(at.id), await license(), (id) => id).find((one) => one.way === "ask_applicant");
+    const step = async () => resolutionSteps(await at.load(at.id), await license(), (id) => id).find((one) => one.way === "ask_applicant");
     ok(await ask(NAMES));
     ok(await cmd.writeLetter(await at.as(at.id, FIRST), at.id, "license", (await license()).target, LETTER));
     expect(await ask(NAMES)).toMatchObject({ ok: false });
@@ -252,7 +252,7 @@ describe("a request for a paper that nobody needs any more", () => {
     expect(await ask("2027-08-21", "Please tell us what happened in 2019.")).toMatchObject({ ok: false });
     ok(await ask("2027-12-20", "Please sign your form once more."));
     ok(await at.signReview(review, { felony: "yes", felonyNote: "Assault, in Texas, in November 2027." }, "2027-12-21"));
-    expect(waysOut(await at.load(review), await form("2027-12-21"), (id) => id).find((one) => one.way === "ask_applicant")?.stands).not.toBe("done");
+    expect(resolutionSteps(await at.load(review), await form("2027-12-21"), (id) => id).find((one) => one.way === "ask_applicant")?.stands).not.toBe("done");
     ok(await ask("2027-12-21", "Please tell us what happened in Texas."));
   });
 
@@ -316,7 +316,7 @@ describe("a request for a paper that nobody needs any more", () => {
     expect([line.state, line.findings.map((f) => f.kind)]).toEqual(["settle", expect.arrayContaining(["mismatch"])]);
     expect(canRequest(line, file)).toBe(false);
     expect(await cmd.askApplicant(await at.as(who, "2027-02-01"), file.record.id, [line.id], NAMES)).toMatchObject({ ok: false, error: expect.stringContaining("cannot see this file online") });
-    const steps = waysOut(file, line, (id) => id);
+    const steps = resolutionSteps(file, line, (id) => id);
     expect(steps.map((one) => one.way)).not.toContain("ask_applicant");
     expect(steps.find((one) => one.way === "settle")).toMatchObject({ stands: "now", note: expect.stringContaining("by phone or mail") });
   });

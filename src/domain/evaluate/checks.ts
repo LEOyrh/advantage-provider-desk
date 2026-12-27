@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { daysBetween } from "../dates";
 import { fingerprintOf } from "../hash";
-import { person, plain } from "../names";
+import { normalizePersonName, plain } from "../names";
 import type { Requirement } from "../policy";
 import type { CaseFile, SourceAnswer, SourceCheck } from "../types";
 import { last } from "./last";
@@ -36,7 +36,7 @@ const byOthers = (check: SourceCheck, checks: SourceCheck[]) => checks.filter((o
  * the day somebody else has written down the same. Null if it does not count. Once the source has answered again, or one of
  * the two has seen something else, what they wrote down before confirms nothing any more.
  */
-export function countsFrom(check: SourceCheck, checks: SourceCheck[], agrees = (other: SourceCheck) => differAbout(check.answer!, other.answer!).length === 0): string | null {
+export function confirmedFrom(check: SourceCheck, checks: SourceCheck[], agrees = (other: SourceCheck) => differAbout(check.answer!, other.answer!).length === 0): string | null {
   if (check.answer === null) return null;
   if (check.method === "automatic") return check.checkedOn;
   const at = checks.indexOf(check);
@@ -46,7 +46,7 @@ export function countsFrom(check: SourceCheck, checks: SourceCheck[], agrees = (
   if (before && agrees(before)) return check.checkedOn;
   return byOthers(check, checks.slice(at + 1, until < 0 ? undefined : until)).find(agrees)?.checkedOn ?? null;
 }
-export const itCounts = (check: SourceCheck, checks: SourceCheck[]) => countsFrom(check, checks) !== null;
+export const isConfirmed = (check: SourceCheck, checks: SourceCheck[]) => confirmedFrom(check, checks) !== null;
 
 /**
  * The day from which something is wrong according to the source, or to two people. Two people agree on that even if they
@@ -54,7 +54,7 @@ export const itCounts = (check: SourceCheck, checks: SourceCheck[]) => countsFro
  * before they looked once more, confirms nothing.
  */
 export const wrongFrom = (check: SourceCheck, checks: SourceCheck[], wrong: (one: SourceCheck) => boolean): string | null =>
-  check.answer !== null && wrong(check) ? countsFrom(check, checks, wrong) : null;
+  check.answer !== null && wrong(check) ? confirmedFrom(check, checks, wrong) : null;
 
 /**
  * Everything that was wrong before this, and the last time of each. A license that is active again was still suspended, and
@@ -83,7 +83,7 @@ export const namesIn = ({ found, matches }: SourceAnswer, who: string): ListEntr
 export const nameId = (lineId: string, entry: ListEntry) => fingerprintOf([lineId, "possible_match", entry]);
 
 /** Every name and every action that this answer has or an earlier one had. */
-export function everHeard(check: SourceCheck, checks: SourceCheck[], { shape }: Requirement, who: string) {
+export function collectReported(check: SourceCheck, checks: SourceCheck[], { shape }: Requirement, who: string) {
   const all = <T>(read: (answer: SourceAnswer) => T[]): Heard<T>[] => {
     const found = new Map<string, Heard<T>>();
     for (const c of checks.slice(0, checks.indexOf(check) + 1).reverse())
@@ -124,7 +124,7 @@ export function answersOn(file: CaseFile, requirement: Requirement, target: stri
   const before = check ? saidBeforeThat(check, everything, requirement) : [];
   // Next to a letter it is fine that a license has ended, so "Inactive" from a second person does not confirm "Revoked".
   const isTakenAway = ({ answer }: SourceCheck) => answer?.status !== undefined && rulesOut(answer.status, byLetter);
-  const lastSaid = check && byLetter ? last(everything.slice(0, everything.indexOf(check)).filter((c) => c.answer?.status && !RAN_OUT.test(c.answer.status) && (wrongFrom(c, everything, isTakenAway) !== null || itCounts(c, everything)))) : null;
+  const lastSaid = check && byLetter ? last(everything.slice(0, everything.indexOf(check)).filter((c) => c.answer?.status && !RAN_OUT.test(c.answer.status) && (wrongFrom(c, everything, isTakenAway) !== null || isConfirmed(c, everything)))) : null;
   return {
     checks, earlier, everything, check, repeat, inDoubt, before, lastSaid,
     hidden: inDoubt && repeatOf(check, checks, maxAgeDays, check.checkedOn) === null,
@@ -133,4 +133,4 @@ export function answersOn(file: CaseFile, requirement: Requirement, target: stri
 
 /** What two people wrote down differently after looking at the same record. */
 export const differAbout = (one: SourceAnswer, other: SourceAnswer) =>
-  (["name", "number", "status", "expires"] as const).filter((what) => (what === "name" ? person : plain)(one[what] ?? "") !== (what === "name" ? person : plain)(other[what] ?? "")).map((what) => (what === "expires" ? "end date" : what));
+  (["name", "number", "status", "expires"] as const).filter((what) => (what === "name" ? normalizePersonName : plain)(one[what] ?? "") !== (what === "name" ? normalizePersonName : plain)(other[what] ?? "")).map((what) => (what === "expires" ? "end date" : what));

@@ -209,7 +209,7 @@ const outside = async () => ({ readers: readersFor((await headers()).get("x-verc
 
 const readId = z.uuid();
 
-export const haveRead = async (scan: string): Promise<PageAnswer> => onPage(scan, async (session, page) => scans.readPage(session, page, await outside()));
+export const readWithFirstModel = async (scan: string): Promise<PageAnswer> => onPage(scan, async (session, page) => scans.readPage(session, page, await outside()));
 
 export const askSecondReader = async (scan: string, read: string): Promise<PageAnswer> =>
   onPage(scan, async (session) => (readId.safeParse(read).success ? scans.readAgain(session, read, await outside()) : UNREADABLE));
@@ -217,7 +217,7 @@ export const askSecondReader = async (scan: string, read: string): Promise<PageA
 const verdict = z.object({ readId, field: id, right: z.enum(["first", "second"]).optional(), written: short.optional() });
 
 /** One of the readers is right, or this is what is written there, or neither: then the page does not show it. */
-export async function sayWhatPageSays(form: { scan: string; readId: string; field: string; right?: "first" | "second"; written?: string }): Promise<PageAnswer> {
+export async function confirmValue(form: { scan: string; readId: string; field: string; right?: "first" | "second"; written?: string }): Promise<PageAnswer> {
   return onPage(form?.scan, async (session) => {
     const said = verdict.safeParse(form);
     if (!said.success) return UNREADABLE;

@@ -8,7 +8,7 @@ import { dayIn } from "@/domain/dates";
 import { LINE_STATES, fullName, lineName } from "@/domain/describe";
 import { evaluate } from "@/domain/evaluate";
 import type { Line } from "@/domain/evaluate/line";
-import { fallsTo, putRight, waysOut } from "@/domain/remedy";
+import { isResponsibleFor, describeHowResolved, resolutionSteps } from "@/domain/remedy";
 import type { CaseFile } from "@/domain/types";
 import { getStaffSession } from "@/server/session";
 
@@ -24,10 +24,10 @@ export default async function ProblemsPage() {
   const { db, workspaceId, person, people, now } = await getStaffSession("open the issues");
   const name = nameIn(people);
   const items: Item[] = (await loadFiles(db, workspaceId)).flatMap((file) => evaluate(file, dayIn(now)).lines.map((line) => ({ file, line })));
-  const open = items.filter(({ file, line }) => !file.decision && waysOut(file, line, name).length > 0);
-  const mine = open.filter(({ file, line }) => fallsTo(person, file, line, people));
+  const open = items.filter(({ file, line }) => !file.decision && resolutionSteps(file, line, name).length > 0);
+  const mine = open.filter(({ file, line }) => isResponsibleFor(person, file, line, people));
   const others = open.filter((item) => !mine.includes(item));
-  const fixed = items.filter(({ file, line }) => line.state === "done" && putRight(file, line, name).length > 0);
+  const fixed = items.filter(({ file, line }) => line.state === "done" && describeHowResolved(file, line, name).length > 0);
 
   return (
     <>
@@ -52,7 +52,7 @@ export default async function ProblemsPage() {
             {fixed.map(({ file, line }) => (
               <li key={`${file.record.id} ${line.id}`} className="grid gap-x-6 gap-y-1 px-4 py-3 md:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
                 <Where file={file} line={line} />
-                <p>{putRight(file, line, name).join(" ")}</p>
+                <p>{describeHowResolved(file, line, name).join(" ")}</p>
               </li>
             ))}
           </ul>
@@ -85,7 +85,7 @@ function Open({ items, name, you, whose }: { items: Item[]; name: (id: string) =
       ]}
     >
       {items.map(({ file, line }) => {
-        const now = waysOut(file, line, name).find((step) => step.stands === "now")!;
+        const now = resolutionSteps(file, line, name).find((step) => step.stands === "now")!;
         const asked = line.escalation?.to === you;
         return (
           <tr key={`${file.record.id} ${line.id}`} className="border-b border-line align-top last:border-0 hover:bg-ground/50">

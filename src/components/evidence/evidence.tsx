@@ -5,7 +5,7 @@ import { longDate } from "@/domain/dates";
 import { LINE_STATES, lineName } from "@/domain/describe";
 import type { Line } from "@/domain/evaluate/line";
 import type { CaseFile, Person } from "@/domain/types";
-import { REVIEWERS, putRight, waysOut } from "@/domain/remedy";
+import { REVIEWERS, describeHowResolved, resolutionSteps } from "@/domain/remedy";
 import { Paper } from "../paper";
 import { nameIn } from "../people";
 import { Questions, Remedy, Story } from "../remedy";
@@ -31,7 +31,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
   const works = open && person.role === "coordinator";
   const caseId = file.record.id;
   const { requirement } = line;
-  const failed = open && waysOut(file, line, name).length > 0;
+  const failed = open && resolutionSteps(file, line, name).length > 0;
   return (
     <section aria-labelledby="line-title" data-guide="evidence" className="sheet">
       <header className="border-b border-line px-5 py-4">
@@ -65,7 +65,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         )}
         <Questions file={file} line={line} person={person} open={open} name={name} />
         {failed && <Remedy file={file} line={line} people={people} person={person} works={works} name={name} />}
-        {(failed || putRight(file, line, name).length > 0) && <Story line={line} events={events} name={name} />}
+        {(failed || describeHowResolved(file, line, name).length > 0) && <Story line={line} events={events} name={name} />}
 
         {line.letters.map((letter) => (
           <div key={letter.id}>

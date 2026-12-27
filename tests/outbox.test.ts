@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { DEMO_DATE, PEOPLE } from "@/seed/world";
 import { SAMPLE_DOCTORS } from "@/domain/application";
-import { LIMITS, countingMail, deleteAccount, trialPassword, wentOut } from "@/server/accounts";
+import { LIMITS, countingMail, deleteAccount, trialPassword, sentInLastDaySql } from "@/server/accounts";
 import { fillInSample, loadDraft, shownMark, sign, startInvited } from "@/server/applications";
 import * as commands from "@/server/commands";
 import { letter, sendWithResend, type Email } from "@/server/email";
@@ -47,7 +47,7 @@ const outbox = (accountId: string) =>
 /** As if this much time had passed. */
 const later = (accountId: string, hours: number) =>
   sql("update credentialing.outbox set try_after = try_after - make_interval(hours => $2::int), first_tried_at = first_tried_at - make_interval(hours => $2::int), sent_at = sent_at - make_interval(hours => $2::int) where account_id = $1", [accountId, hours]);
-const counted = async (what: "mail_sent" | "notice_sent") => (await sql(`select ${wentOut(what)} as n`))[0].n;
+const counted = async (what: "mail_sent" | "notice_sent") => (await sql(`select ${sentInLastDaySql(what)} as n`))[0].n;
 /** One more made-up doctor for the same account, so there are two files on one desk. */
 const another = async (dana: Awaited<ReturnType<typeof applicant>>) => {
   await fillInSample(here.site.db, dana.id, NOW);

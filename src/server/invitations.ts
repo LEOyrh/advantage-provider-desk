@@ -8,7 +8,7 @@ import { PARTS, QUIET_DAYS, partOf, type Invitation } from "@/domain/invitation"
 import { couldBeReal } from "@/domain/npi";
 import type { Role } from "@/domain/types";
 import { askRegistry, searchRegistry, type Facts, type Listed } from "@/sources/registry";
-import { noteLook } from "./access";
+import { logAccess } from "./access";
 import { writeLog } from "./activity-log";
 import type { Context, Refusal } from "./context";
 import { tellInviter } from "./notices";
@@ -28,7 +28,7 @@ export const MOST_INVITATIONS = 40;
 const no = (error: string): Refusal => ({ ok: false, error });
 const NOT_YOURS = no("Your role does not have permission to do this.");
 async function notYours(ctx: Context, tried: string): Promise<typeof NOT_YOURS> {
-  await noteLook(ctx, "refused", null, `Tried to ${tried}, which their role does not allow.`);
+  await logAccess(ctx, "refused", null, `Tried to ${tried}, which their role does not allow.`);
   return NOT_YOURS;
 }
 const NO_ANSWER = no("The national registry did not respond. Try again in a minute.");
@@ -224,7 +224,7 @@ export const noteProgress = (tx: Db, accountId: string, answers: Answers, today:
   );
 
 const TELL = 'returning workspace_id as ws, invitation_id as "id"';
-/** The inviter's desk before the invitation, which is the order in which a desk is deleted. See holdOwner. */
+/** The inviter's desk before the invitation, which is the order in which a desk is deleted. See lockOwner. */
 const holdDesks = (tx: Db, where: string, values: string[]) => {
   const theirs = `select workspace_id from credentialing.invitation_progress where ${where}`;
   return tx.query(`select 1 from credentialing.workspace where id in (${theirs}) order by id for key share`, values);

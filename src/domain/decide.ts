@@ -23,7 +23,7 @@ export interface DecisionInput {
 }
 
 /** Said to someone who may not make this decision, however well the form is filled in. */
-export const NOT_THEIRS = {
+export const NOT_ALLOWED = {
   worked: "You worked on this file, so someone else has to make the decision.",
   committee: "This file needs a committee decision.",
   decline: "Only the committee can decline a provider.",
@@ -40,7 +40,7 @@ export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: S
   if (!isDecider(person)) {
     return "Only the medical director or the committee chair can make this decision.";
   }
-  if (workedOn.has(person.id)) return NOT_THEIRS.worked;
+  if (workedOn.has(person.id)) return NOT_ALLOWED.worked;
   if (waiting) return "The committee chair signed a decline that is waiting for the second review. No other decision can be made until then.";
   if (openQuestions(evaluation).length > 0) return "A question to a colleague is still open. It has to be answered or withdrawn first.";
   if (evaluation.stage !== "ready" && !(evaluation.unfinished && person.role === "committee_chair")) {
@@ -48,7 +48,7 @@ export function cannotDecide(evaluation: Evaluation, person: Person, workedOn: S
     return `${left} ${left === 1 ? "item is" : "items are"} still open.`;
   }
   if (needsCommittee(evaluation) && person.role !== "committee_chair") {
-    return NOT_THEIRS.committee;
+    return NOT_ALLOWED.committee;
   }
   return null;
 }
@@ -73,7 +73,7 @@ export function refuseDecision(evaluation: Evaluation, input: DecisionInput, per
   if (input.reason.trim().length < 15) return "Write the reason in a full sentence. It is kept for audits.";
 
   // Only the committee declines, and the reason has to stand up.
-  if (input.outcome === "declined" && person.role !== "committee_chair") return NOT_THEIRS.decline;
+  if (input.outcome === "declined" && person.role !== "committee_chair") return NOT_ALLOWED.decline;
   if (needsVote(evaluation, input.outcome)) {
     const { votesFor, votesAgainst } = input;
     if (votesFor === null || votesAgainst === null || votesFor + votesAgainst < 3) return "Record the committee's vote. At least three members must vote.";

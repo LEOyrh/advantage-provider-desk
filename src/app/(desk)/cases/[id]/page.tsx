@@ -18,7 +18,7 @@ import { evaluate, peopleWhoWorkedOn } from "@/domain/evaluate";
 import { stillMatches } from "@/domain/evidence";
 import { waitsForSignature } from "@/domain/review";
 import { waitingDecline } from "@/domain/second-review";
-import { noteLook } from "@/server/access";
+import { logAccess } from "@/server/access";
 import { otherFiles } from "@/server/again";
 import { loadToldAbout } from "@/server/notices";
 import { getSession } from "@/server/session";
@@ -35,14 +35,14 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   const [{ id }, query, session] = await Promise.all([params, searchParams, getSession()]);
   const { db, workspaceId, person, people, now } = session;
   if (person.role === "recruiter" || (person.role === "applicant" && person.caseId !== id)) {
-    await noteLook(session, "refused", id, "Tried to open a file they do not have access to.");
+    await logAccess(session, "refused", id, "Tried to open a file they do not have access to.");
     redirect(person.role === "recruiter" ? "/invitations" : `/cases/${person.caseId}`);
   }
 
   const [file] = await loadFiles(db, workspaceId, id);
   if (!file) notFound();
   // Before the page is made. If this cannot be written down, nobody gets to see the file.
-  await noteLook(session, "opened", id, "Opened the file.");
+  await logAccess(session, "opened", id, "Opened the file.");
   const state = evaluate(file, dayIn(now));
   const others = await otherFiles(db, workspaceId, file.record);
   if (person.role === "applicant") return <ApplicantView {...await loadApplicantView(session, file, state, others)} />;
