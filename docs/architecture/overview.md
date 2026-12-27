@@ -76,4 +76,4 @@ These docs are built ahead of time, so they load even if the database is unavail
 
 ## Size
 
-The rules, commands and pages are about 14,000 lines of code. The prototype didn't need a workflow engine or a second service, because emails and updates to the claims system wait in two database tables until they are sent. A real version would need background jobs, because real sources can take longer to respond. See [our decision about this](../decisions.md#10-one-nextjs-app-and-one-postgres).
+The app is about 24,000 lines of code without the tests. The prototype didn't need a workflow engine or a second service, because emails and updates to the claims system wait in two database tables until they are sent. A real version would need background jobs, because real sources can take longer to respond. See [our decision about this](../decisions.md#10-one-app-and-one-database).

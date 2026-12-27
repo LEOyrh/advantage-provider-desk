@@ -98,7 +98,7 @@ See [more about hospitals and medical groups](organizations.md).
 |---|---|---|
 | The application is incomplete | Lists what is missing and starts a 10-day clock | Asks the applicant for each document. Every request has a due date |
 | Two records disagree | Raises an issue that quotes both records | Explains the difference, or leaves it for the committee. The plan's policy says which kinds of issues a coordinator may explain |
-| A source does not respond | Records that there was no response, and does not count it as a pass | Tries again. For a license or certificate, two people can verify manually, one after the other. See [the steps](../architecture/failures.md#resolving-a-failed-item) |
+| A source does not respond | Records that there was no response, and does not count it as a pass | Tries again. Two people can verify licenses, certificates, training, drug registrations and the Medicare agreement manually, one after the other. See [the steps](../architecture/failures.md#resolving-a-failed-item) |
 | The people working on the file do not know how to interpret something | Keeps the item open, and it cannot be signed | Asks a colleague by name, who has three days to answer |
 | A name is on an exclusion list | Reports a possible match | Compares the Social Security numbers outside the app and records how they did it. The app has no field for the number |
 | The evidence changes after a review | Reopens the item | Reviews it again |

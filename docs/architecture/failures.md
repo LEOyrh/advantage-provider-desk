@@ -40,7 +40,7 @@ The source's last result stays valid until it expires, even if the source does n
 | Something does not match, and the applicant can explain it | Ask them for a letter. Decide what it means and record why. Ask a colleague |
 | A name is on an exclusion list | Compare the Social Security number and record the result. Check the list again. Ask a colleague |
 
-After the item passes, its history stays on file: what failed, what was tried, by whom and when. The limits of two tries, two people and three days are our choice, in [policy.ts](../../src/domain/policy.ts). No rule we read sets a number for any of them.
+After the item passes, its history stays on file: what failed, what was tried, by whom and when. The limits of two tries, two people and three days are our own choice. A developer can change the number of tries and days in [policy.ts](../../src/domain/policy.ts).
 
 **Try it.** Open Owen Tillery as Ike Sandoval and choose the state license. Check the board again. It still does not respond, so verify the license manually. Switch to Nora Pell, do the same check, and sign. The item now shows how it was resolved.
 
@@ -59,7 +59,7 @@ A coordinator who needs help can send a question about one item to one person: s
 
 | What fails | What happens | What a person does |
 |---|---|---|
-| A source is unavailable | The item shows an issue stating that the source did not respond. The file cannot be approved | Checks it again. If it still does not respond, two people [verify manually](#resolving-a-failed-item). That is possible for a license or certificate |
+| A source is unavailable | The item shows an issue stating that the source did not respond. The file cannot be approved | Checks it again. If it still does not respond, two people [verify manually](#resolving-a-failed-item). That is possible for licenses, certificates, training, drug registrations and the Medicare agreement |
 | A source returns an incomplete result | The item stops and shows what is missing | The same steps |
 | Two people check manually and record different results | Neither counts. The item shows both results and where they differ | One of them checks again |
 | Someone tries to repeat their own check | Refused | A colleague does it |

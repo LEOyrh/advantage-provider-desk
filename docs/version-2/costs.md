@@ -39,7 +39,7 @@ You can count the last two rows again with `npm run count`.
 | A facility joins | 8 | 43 | Application, liability insurance, licenses and permits, accreditation or survey report, ownership form |
 | A facility, every year | 5 | 6 | Insurance, licenses and permits |
 
-The list comes from [Oklahoma's own application form](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), section 12, and from the checklist one Oklahoma plan publishes for [clinicians](https://oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/Credentialing%20Application%20Checklist_R.pdf) and [facilities](https://www.oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/OK%20Credentialing%20Checklist.pdf). The application form has 13 pages. The other page counts are my estimates, on the high side, because most clinicians have no supervision agreement, and many facilities send a one-page accreditation letter instead of a survey report.
+The list comes from [Oklahoma's own application form](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), section 12, and from the checklist one Oklahoma plan publishes for [clinicians](https://oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/Credentialing%20Application%20Checklist_R.pdf) and [facilities](https://www.oklahomacompletehealth.com/content/dam/centene/oklahoma-complete-health/pdfs/OK%20Credentialing%20Checklist.pdf). The application form has 13 pages. The other page counts are our estimates, on the high side, because most clinicians have no supervision agreement, and many facilities send a one-page accreditation letter instead of a survey report.
 
 **Two documents are not sent to the model:** the W-9 and the photo ID. A person looks at those.
 
@@ -119,7 +119,7 @@ These prices do not include a health data agreement. This is the contract that f
 
 For all of Oklahoma, the Data Bank is about $60,000 a year. Vercel's free plan is for non-commercial use only, so a pilot needs Pro.
 
-**The largest cost is probably people's time, and AI reading is meant to save some of it.** I found no figure for hours per file that did not come from a company selling software, so this page does not use one. As an example of the calculation, saving ten minutes on each file, once for every clinician in Oklahoma, is 4,019 hours. That is about two people working for a year.
+**The largest cost is probably people's time, and AI reading is meant to save some of it.** The only figures we found for hours per file come from companies that sell software, so this page does not use them. As an example of the calculation, saving ten minutes on each file, once for every clinician in Oklahoma, is 4,019 hours. That is about two people working for a year.
 
 ## Choosing the AI model
 
@@ -184,7 +184,7 @@ Qwen3-VL was not tried through Bedrock. It costs $0.53 and $2.66 there for a mil
 
 ## Running our own model
 
-By my estimate, an open model of useful size needs a graphics card with 48 GB. The cheapest one found rents for **$431 a month** when always on, about $5,200 a year. Haiku would read for all of Oklahoma for $790 in its busiest year.
+We estimate that an open model of useful size needs a graphics card with 48 GB. The cheapest one we found rents for **$431 a month** when always on, about $5,200 a year. Haiku would read for all of Oklahoma for $790 in its busiest year.
 
 Running our own model makes sense only if documents may not leave the plan's own systems.
 

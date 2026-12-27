@@ -42,7 +42,7 @@ The design follows tax software: one question on a screen, answers saved as you 
 - **Ask only what applies.** For example, someone who does not prescribe is not asked for a DEA number.
 - **Find problems while they can still be fixed.** The applicant explains a seven-month gap in work history while filling in the form, instead of in reply to a letter ten days later. An expired certificate is found at upload.
 - **Leave and come back.** Every answer is saved. The home page says what is left.
-- **Visible deadlines.** The applicant is notified about an expiring document before it lapses. Vendors and trade articles say that a lack of such notice is a common complaint about existing portals. I found no doctors saying it first-hand.
+- **Visible deadlines.** The applicant is notified about an expiring document before it lapses. Vendors and trade articles say that a lack of such notice is a common complaint about existing portals. We did not find a doctor who says so first-hand.
 
 The questions come from Oklahoma's [uniform application](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), which has 14 sections. It has no questions about discipline, health or malpractice. CMS requires some of those, so the plan adds a short supplement.
 
@@ -85,7 +85,7 @@ A plan with its own sign-in for staff would connect it here instead.
 
 ## Signing
 
-No signing vendor is needed, as far as I can tell. Federal and Oklahoma law accept an electronic signature when the person meant to sign and it can be tied to them. Oklahoma's applies when both sides agree to sign electronically, so the form asks for that first. NCQA asks for an identifier that only the signer can use. The CMS manual asks for a signature and a date, and I found nothing in it about electronic ones. This is a reading of public sources, not legal advice.
+As far as we can tell, no signing vendor is needed. Federal and Oklahoma law accept an electronic signature when the person meant to sign and it can be tied to them. Oklahoma's applies when both sides agree to sign electronically, so the form asks for that first. NCQA asks for an identifier that only the signer can use. The CMS manual asks for a signature and a date, and we found nothing in it about electronic ones. This is a reading of public sources, not legal advice.
 
 Each signature stores:
 
@@ -141,7 +141,7 @@ Three things are still open:
 
 - **A daily summary for staff**, instead of an email for each file. It needs staff accounts.
 - **Emails that bounce.** The email service finds out later and can report it. The report has to be checked, so that a stranger cannot send one.
-- **The email vendor.** [Resend](https://resend.com/pricing) is free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function. I could not confirm that SES drops duplicates, so that would need its own check.
+- **The email vendor.** [Resend](https://resend.com/pricing) is free for 3,000 emails a month and 100 a day. If the plan needs a health data agreement with its email vendor, Amazon SES replaces it behind the same function. We could not confirm that SES drops duplicates, so that would need its own check.
 
 ## Logging and alerts
 

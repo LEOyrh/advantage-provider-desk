@@ -51,4 +51,4 @@ Every result has the same structure, whether it came from a vendor, an API or a 
 
 If the plan has a few dozen providers, a full credentialing product is the cheaper choice, and this prototype is most useful as a list of what to look for in one. Building becomes worthwhile when the plan's own rules, its tribal providers and its audit trail do not fit the product.
 
-This page does not include vendor prices, because vendors give them by quote and I did not ask for any.
+This page does not include vendor prices, because vendors only give a price on request, and we did not ask for any.
