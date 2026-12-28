@@ -57,7 +57,7 @@ export function SignedDecision({ decision, confirmed, people, record, intact, to
       </dl>
       {told.length > 0 && <Heard told={told} />}
       <details className="mt-4">
-        <summary className={intact ? "text-pen" : "font-semibold text-flag"}>
+        <summary className={intact ? "text-link" : "font-semibold text-flag"}>
           {intact ? "The evidence has not changed since it was signed" : "The evidence has changed since it was signed"}
         </summary>
         <p className="mt-2 max-w-[66ch]">
@@ -80,7 +80,7 @@ export function SignedDecision({ decision, confirmed, people, record, intact, to
 function Signature({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <>
-      <p className="mt-5 font-signature text-5xl leading-none text-pen" aria-hidden>
+      <p className="writes mt-5 font-signature text-5xl leading-none text-pen" aria-hidden>
         {name.replace(/^Dr\. /, "")}
       </p>
       <p className="mt-1 border-t border-ink pt-1">{children}</p>

@@ -24,7 +24,7 @@ export default async function Check() {
         <h1>Check your answers</h1>
         <p className="mt-3 text-soft">These are all the answers you gave{answers.applicant === "organization" && aboutWhom(answers).name && ` about ${aboutWhom(answers).name}`}, and only these will be submitted. Correct anything that is wrong.</p>
         <AllAnswers answers={answers} today={today} />
-        <div className="border-t-2 border-ink pt-6">
+        <div className="border-t-2 border-teal pt-6">
           {open ? (
             <>
               <p className="mb-4">This part is not complete: {STEPS.find((s) => s.id === open)!.title}.</p>

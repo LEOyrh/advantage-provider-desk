@@ -53,9 +53,9 @@ function Label({ children, right, id }: { children: string; right?: boolean; id?
 function HeldBack({ to }: { to: string | null }) {
   if (!to) return null;
   return (
-    <p className="border-l-4 border-flag pl-4">
+    <p className="note note-flag">
       The answers marked above are not saved. Correct them, or{" "}
-      <button type="submit" name="to" value={to} data-anyway className="font-semibold text-pen underline underline-offset-[0.18em]">
+      <button type="submit" name="to" value={to} data-anyway className="font-semibold text-link underline underline-offset-[0.18em]">
         skip them and continue
       </button>
       .
@@ -360,7 +360,7 @@ export function ListForm({ action, step, today, lists, gap, nobody = false }: { 
       {first && step === "owners" && <Nobody none={none} onChange={setNone} />}
       {!first && (
         <details open={open || wrong} onToggle={(event) => setOpen(event.currentTarget.open)}>
-          <summary className="font-semibold text-pen">Add another {one}</summary>
+          <summary className="font-semibold text-link">Add another {one}</summary>
           <div className="mt-4">{adding}</div>
         </details>
       )}
@@ -462,7 +462,7 @@ export function SignForm({ action, shown, agrees, signer, password, stopsAt, chi
         </label>
         <input id={`${id}password`} name="password" type={visible ? "text" : "password"} autoComplete={password ? "off" : "current-password"} defaultValue={password ?? undefined} onChange={() => settle("password")} aria-invalid={Boolean(found.password)} aria-describedby={`${id}password-wrong ${id}error`} className="field" />
         <Wrong id={`${id}password-wrong`}>{found.password}</Wrong>
-        {password && <p className="mt-2 bg-marker px-3 py-2">This is filled in automatically for guest accounts. A provider would enter their own password here.</p>}
+        {password && <p className="mt-2 rounded-lg bg-marker px-3 py-2">This is filled in automatically for guest accounts. A provider would enter their own password here.</p>}
         <label className="mt-2 flex w-fit items-center gap-2">
           <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
           Show password

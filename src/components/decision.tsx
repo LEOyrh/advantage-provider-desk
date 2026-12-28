@@ -42,9 +42,9 @@ export function DecisionForm({ caseId, fingerprint, declines, committee, chair, 
       <input type="hidden" name="caseId" value={caseId} />
       <input type="hidden" name="fingerprint" value={fingerprint} />
       <input type="hidden" name="declines" value={declines} />
-      {barred && <p className="border-l-4 border-flag pl-3">This file cannot be approved. {barred}</p>}
+      {barred && <p className="note note-flag">This file cannot be approved. {barred}</p>}
       {unfinished && (
-        <p className="border-l-4 border-wait pl-3">
+        <p className="note note-wait">
           This review was due {unfinished}, and the provider did not send what we requested. The committee can remove them from the network for this reason. If you prefer to wait, no action is needed, and the review continues when the documents are received.
         </p>
       )}

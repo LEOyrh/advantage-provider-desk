@@ -12,7 +12,7 @@ export interface Spot {
 
 export function ScanPicture({ scan, spots, reading = false }: { scan: { id: string; title: string; width: number; height: number }; spots: Spot[]; reading?: boolean }) {
   return (
-    <div className="relative overflow-hidden border border-line bg-paper">
+    <div className="relative overflow-hidden rounded-lg border border-line bg-paper">
       <Image src={`/scans/${scan.id}.jpg`} alt={`The page: ${scan.title}`} width={scan.width} height={scan.height} unoptimized loading="eager" className="block h-auto w-full" />
       {spots.map(({ field, box: [left, top, right, bottom], look, strong }) => (
         <span

@@ -14,6 +14,7 @@ import { byDeadline, workLeft } from "@/domain/overview";
 import type { Moment } from "@/domain/evaluate/line";
 import { countInvited } from "@/server/invitations";
 import { STAGE_HELP } from "@/guide/texts";
+import { Thread } from "@/motion/thread";
 import { getStaffSession } from "@/server/session";
 import { OpenWork } from "./open-work";
 import { PeopleList } from "./people-list";
@@ -51,7 +52,8 @@ export default async function OverviewPage() {
         file.
       </p>
 
-      <ol data-guide="path" className="mt-6 grid items-start gap-4 lg:grid-cols-[1fr_2.3fr_1fr_1fr]">
+      <Thread className="mt-7">
+      <ol data-guide="path" className="grid items-start gap-x-4 gap-y-8 lg:grid-cols-[1fr_2.3fr_1fr_1fr]">
         <Stage name="Invited" help={STAGE_HELP.invited} count={invited.waiting}>
           <p>
             {invited.waiting === 0 ? "There are no open invitations." : "These providers have a link but have not submitted the form yet."}
@@ -79,6 +81,7 @@ export default async function OverviewPage() {
           </p>
         </Stage>
       </ol>
+      </Thread>
       <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-soft">
         {(
           [
@@ -103,21 +106,25 @@ export default async function OverviewPage() {
 
 function Stage({ name, help, count, children }: { name: string; help: string; count: number; children: ReactNode }) {
   return (
-    <li className="sheet border-t-4 border-t-ink p-4">
-      <h2 data-help={help} className="flex items-baseline justify-between gap-3 text-lg">
-        {name} <span>{count}</span>
+    <li>
+      <h2 data-help={help} className="flex flex-col items-start gap-2.5 text-lg">
+        <span className="order-2">{name}</span>{" "}
+        <span data-knot className="knot">
+          {count}
+        </span>
       </h2>
-      <div className="mt-3">{children}</div>
+      <div className="sheet mt-3 p-4">{children}</div>
     </li>
   );
 }
 
+/** `columns` shows the files next to each other in pairs. */
 function Files({ items, empty, columns }: { items: Moment[]; empty: string; columns?: boolean }) {
   if (items.length === 0) return <p className="text-soft">{empty}</p>;
   return (
     <ul className={`grid gap-x-6 ${columns ? "sm:grid-cols-2" : ""}`}>
       {items.map(({ file: { record }, state }) => (
-        <li key={record.id} className="border-t border-line py-3">
+        <li key={record.id} className={`border-t border-line py-3 first:border-0 first:pt-0 ${columns ? "sm:nth-2:border-0 sm:nth-2:pt-0" : ""}`}>
           <Link href={`/cases/${record.id}`} className="font-bold">
             {fullName(record.subject)}
           </Link>

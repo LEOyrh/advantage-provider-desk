@@ -48,7 +48,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
         </p>
         <div aria-hidden className="mt-2 flex gap-1">
           {steps.map((s) => (
-            <span key={s.id} className={`h-1.5 grow rounded-full ${s.id === step.id ? "bg-pen" : isDone(s.id, draft.answers, today) ? "bg-ink" : "bg-line"}`} />
+            <span key={s.id} className={`h-1.5 grow rounded-full ${s.id === step.id ? "bg-teal" : isDone(s.id, draft.answers, today) ? "bg-link" : "bg-line"}`} />
           ))}
         </div>
         <section className="sheet mt-5 p-6 sm:p-8">
@@ -57,7 +57,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
           {body}
         </section>
         <p className="mt-4 flex justify-between gap-6">
-          <button type="submit" form={PART} name="to" value={at === 0 ? "start" : steps[at - 1].id} className="text-pen underline underline-offset-[0.18em]">
+          <button type="submit" form={PART} name="to" value={at === 0 ? "start" : steps[at - 1].id} className="text-link underline underline-offset-[0.18em]">
             Back
           </button>
           <span className="text-soft">Your answers are saved.</span>
@@ -69,7 +69,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
           <div className="border-t border-line">{form}</div>
         </details>
         <div className="sheet hidden lg:block">
-          <h2 className="border-b-2 border-ink px-4 py-3">Your form</h2>
+          <h2 className="border-b border-line px-4 py-3">Your form</h2>
           {form}
         </div>
       </aside>
@@ -263,7 +263,7 @@ function OnTheList({ step, answers, today }: { step: ListStep; answers: Answers;
             <form action={removeItem}>
               <input type="hidden" name="step" value={step} />
               <input type="hidden" name="item" value={itemText(step, items[i])} />
-              <button className="text-pen underline underline-offset-[0.18em]">
+              <button className="text-link underline underline-offset-[0.18em]">
                 Remove<span className="sr-only"> {name}</span>
               </button>
             </form>

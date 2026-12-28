@@ -10,7 +10,7 @@ export function Locations({ subject }: { subject: Subject }) {
       <h2>{subject.locations.length === 1 ? "Location" : "Locations"}</h2>
       <ul className="mt-3 space-y-4">
         {subject.locations.map((l) => (
-          <li key={l.id} className="border-t-2 border-ink pt-2">
+          <li key={l.id} className="border-t-2 border-teal pt-2">
             <h3>{l.name}</h3>
             <p className="text-soft">
               {l.city}, {l.state}
@@ -54,7 +54,7 @@ export function Owners({ owners }: { owners: Organization["owners"] }) {
       <h2>Owners</h2>
       <ul className="mt-3 space-y-4">
         {owners.map((o) => (
-          <li key={o.id} className="border-t-2 border-ink pt-2">
+          <li key={o.id} className="border-t-2 border-teal pt-2">
             <h3>{o.name}</h3>
             <p className="text-soft">
               {o.share > 0 ? `Owns ${o.share}%` : "Reported that they sold their share. Checked every month until the sale is confirmed."}

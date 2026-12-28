@@ -83,7 +83,7 @@ export function Answers({ sample, page, open, busy, mayRead, point, lessons, lea
                   {asksPerson && !page.filed && v.standing !== "seen" && (
                     <button
                       type="button"
-                      className="text-pen underline underline-offset-[0.18em]"
+                      className="text-link underline underline-offset-[0.18em]"
                       onClick={() => {
                         setField(v.field);
                         setMoved((n) => n + 1);

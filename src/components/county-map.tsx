@@ -4,11 +4,11 @@ import { plural } from "@/domain/labels";
 import { COUNTIES, MAP } from "@/geo/counties";
 
 /** Darker shades mean more providers. Each county also shows its number, so the shade is never the only information. */
-const NONE = "#e8edf0";
+const NONE = "#e4ecec";
 const STEPS = [
-  { from: 4, fill: "#2346b5", ink: "#ffffff", says: "4 or more" },
-  { from: 2, fill: "#8ba2de", ink: "#17233a", says: "2 or 3" },
-  { from: 1, fill: "#d0dbf5", ink: "#17233a", says: "1" },
+  { from: 4, fill: "#00706f", ink: "#ffffff", says: "4 or more" },
+  { from: 2, fill: "#5cc9c6", ink: "#1a1a2d", says: "2 or 3" },
+  { from: 1, fill: "#bfeae7", ink: "#1a1a2d", says: "1" },
 ];
 const stepFor = (count: number) => STEPS.find(({ from }) => count >= from);
 
@@ -34,7 +34,7 @@ export function CountyMap({ counts, chosen, linkTo }: { counts: ReadonlyMap<stri
         );
       })}
       {COUNTIES.filter(({ name }) => name === chosen).map(({ name, path }) => (
-        <path key={name} d={path} fill="none" stroke="#17233a" strokeWidth={4} strokeLinejoin="round" pointerEvents="none" />
+        <path key={name} d={path} fill="none" stroke="#1a1a2d" strokeWidth={4} strokeLinejoin="round" pointerEvents="none" />
       ))}
     </svg>
   );

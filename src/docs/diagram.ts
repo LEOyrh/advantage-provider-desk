@@ -27,7 +27,7 @@ const NODE = /<g class="node"[^>]*>\s*<(rect|polygon|circle) [^>]*>/g;
  */
 export function drawDiagram(text: string): string {
   const svg = renderMermaidSVG(text.replace(/^\s*%%.*\n/gm, ""), {
-    bg: "#ffffff", fg: "#17233a", line: "#646b74", accent: "#17233a", muted: "#4b5667", surface: "#f3f6f8", border: "#8592a1",
+    bg: "#ffffff", fg: "#1a1a2d", line: "#5f7480", accent: "#00706f", muted: "#565866", surface: "#eaf6f5", border: "#5a9f9d",
     transparent: true, padding: 8,
   })
     .replace(/@import[^;]*;[^;]*;[^;]*;[^;]*;/, "") // would load a font from another site

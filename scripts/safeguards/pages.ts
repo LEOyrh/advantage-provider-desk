@@ -145,6 +145,11 @@ export const pages: Safeguard[] = [
     ["go by the date when the tag says that the file changed", "if (tags !== null) return", "if (tags?.includes(tag)) return"],
     ["believe a crawler that has it from the future", "since <= Date.now() && ", ""],
   ]),
+  ...inFile("src/app/globals.css", [
+    ["write grey text too light to read", "--color-soft: #565866;", "--color-soft: #83858f;"],
+    ["write amber text too dark to read on a dark surface", "--color-wait: #ffd28a;", "--color-wait: #a8741a;"],
+    ["hide the buttons from someone who asked for less motion", "  .btn {\n    transition: none;\n  }\n  .scan-light {", "  .btn,\n  .scan-light {"],
+  ]),
   ...inFile("src/components/account-form.tsx", [
     ["show a password while it is typed", "(shown ? \"text\" : \"password\")", "\"text\""],
     ["lose the code from the link", "value={code ?? \"\"}", "value=\"\""],
@@ -242,5 +247,15 @@ export const pages: Safeguard[] = [
   ...inFile("src/docs/read.ts", [
     ["send a link in the docs to the wrong page", "path.posix.dirname(from)", '"."'],
     ["leave half a page out of search", "headings.map((heading, i) => {", "headings.slice(0, 1).map((heading, i) => {"],
+  ]),
+  ...inFile("src/motion/diagram-view.tsx", [
+    ["highlight only the boxes that a box leads to", "filter(({ from, to }) => from === id || to === id)", "filter(({ from }) => from === id)"],
+  ]),
+  ...inFile("src/motion/path.ts", [
+    ["draw a line through the text on a phone", "if (to < from) return [];", `if (${NEVER}) return [];`],
+  ]),
+  ...inFile("src/motion/play.ts", [
+    ["move things for someone who asked for less motion", 'if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};', ""],
+    ["start an animation on a page that is gone", "if (stopped) return;", ""],
   ]),
 ];

@@ -38,7 +38,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         <h2 id="line-title">{lineName(line)}</h2>
         <p className="mt-1 max-w-[62ch] text-soft">{requirement.asks}</p>
         <details className="mt-2">
-          <summary className="text-pen">Source of this rule</summary>
+          <summary className="text-link">Source of this rule</summary>
           <ul className="mt-2 space-y-2">
             {requirement.rules.map((rule) => (
               <li key={rule.text} className="max-w-[62ch]">

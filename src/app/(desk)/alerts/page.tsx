@@ -13,7 +13,7 @@ export default async function AlertsPage() {
   return (
     <>
       <h1>Alerts</h1>
-      <p className="mt-4 max-w-[66ch] bg-marker p-4">
+      <p className="mt-4 max-w-[66ch] rounded-lg bg-marker p-4">
         <strong>This page is a mock-up.</strong> The alerts below are examples, and automatic alerts are not built yet. Anything you enter here is not saved. The <Link href="/log">log</Link> works.{" "}
         <Link href="/docs/version-2/design#logging-and-alerts">The plan for alerts</Link>.
       </p>

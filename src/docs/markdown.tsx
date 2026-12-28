@@ -1,15 +1,16 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import Link from "next/link";
-import type { CSSProperties, ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { codeToHtml } from "shiki";
+import { DiagramView } from "@/motion/diagram-view";
 import { CopyButton } from "./copy-button";
 import { drawDiagram } from "./diagram";
 import { headingsOf, siteLink } from "./read";
 
 /**
- * Renders a Markdown page. Diagrams and code colors are produced on the server, so they add no script to the browser.
+ * Renders a Markdown page. Diagrams and code colors are produced on the server, so the page is complete without a script.
  */
 export function Markdown({ page, source }: { page: string; source: string }) {
   const ids = new Map(headingsOf(source).map((h) => [h.line, h.id]));
@@ -68,7 +69,5 @@ function Diagram({ text }: { text: string }) {
   const says = /^\s*%%\s*(.+)$/m.exec(text)?.[1];
   const svg = drawDiagram(text);
   const width = /width="([\d.]+)"/.exec(svg)![1];
-  return (
-    <figure className="doc-diagram" role="img" aria-label={says} tabIndex={0} style={{ "--drawn": `${width}px` } as CSSProperties} dangerouslySetInnerHTML={{ __html: svg }} />
-  );
+  return <DiagramView says={says} width={width} svg={svg} />;
 }

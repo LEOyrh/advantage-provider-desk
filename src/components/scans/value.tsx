@@ -102,7 +102,7 @@ export function Decide({ ref, sample, value: v, save }: DecideProps) {
       tabIndex={-1}
       role="group"
       aria-label={`What is the ${v.label} on this page?`}
-      className="mt-3 border-l-4 border-pen pl-4 outline-none"
+      className="mt-3 note note-pen outline-none"
     >
       {v.place
         ? <CloseUp sample={sample} box={v.place} />

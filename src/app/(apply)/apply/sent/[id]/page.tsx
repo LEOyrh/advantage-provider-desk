@@ -34,7 +34,7 @@ export default async function Sent({ params }: PageProps<"/apply/sent/[id]">) {
         <ol className="mt-6 space-y-5">
           {next(signed.organization, signed.real).map(([what, how], i) => (
             <li key={what} className="flex gap-4">
-              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-ink font-bold">
+              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-teal font-head font-bold">
                 {i + 1}
               </span>
               <span>
@@ -57,7 +57,7 @@ export default async function Sent({ params }: PageProps<"/apply/sent/[id]">) {
       </section>
       <aside aria-label="Your receipt" className="sheet p-6">
         <h2>Your receipt</h2>
-        <p aria-hidden className="mt-6 overflow-hidden font-signature text-5xl leading-tight text-pen">
+        <p aria-hidden className="writes mt-6 overflow-hidden font-signature text-5xl leading-tight text-pen">
           {signed.typedName}
         </p>
         <p className="border-t border-ink pt-2">
@@ -71,7 +71,7 @@ export default async function Sent({ params }: PageProps<"/apply/sent/[id]">) {
           </a>
         </p>
         <details className="mt-5">
-          <summary className={signed.intact ? "text-pen" : "font-semibold text-flag"}>{signed.intact ? "It has not changed since you signed" : "It has changed since you signed"}</summary>
+          <summary className={signed.intact ? "text-link" : "font-semibold text-flag"}>{signed.intact ? "It has not changed since you signed" : "It has changed since you signed"}</summary>
           <p className="mt-2 text-soft">
             When you signed, the app calculated a fingerprint from the form, the statement, your name and the time. When you opened this page, it was calculated again and compared with the original.
           </p>

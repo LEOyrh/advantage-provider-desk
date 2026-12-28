@@ -41,7 +41,7 @@ export default async function SignUp() {
       <p className="mt-3">
         Have an account? <Link href="/sign-in">Sign in</Link>
       </p>
-      <div className="mt-6 bg-marker p-4">
+      <div className="mt-6 rounded-lg bg-marker p-4">
         <p className="mb-3">
           You can also fill in the application first, without an email address or a password. It closes after a day, or after {RULES.idleMinutes} minutes of inactivity.
           {invited && " The invitation can be used again after that."}

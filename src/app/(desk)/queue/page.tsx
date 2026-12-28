@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { boldDeadline } from "@/components/deadline";
 import Link from "@/components/link";
 import { Table } from "@/components/table";
+import { Ticks } from "@/components/ticks";
 import { loadFiles } from "@/db/load";
 import { dayIn, longDate } from "@/domain/dates";
 import { isDecider } from "@/domain/decide";
@@ -88,11 +89,11 @@ function Files({ items, people }: { items: Moment[]; people: Person[] }) {
     <Table
       className="min-w-[54rem] table-fixed"
       heads={[
-        { name: "Provider", width: "w-[26%]" },
-        { name: "Next", width: "w-[21%]", help: COLUMN_HELP.next },
-        { name: "Items complete", width: "w-[11%]", help: COLUMN_HELP.progress },
-        { name: "Deadline", width: "w-[28%]", help: COLUMN_HELP.deadline },
-        { name: "Coordinator", width: "w-[14%]", help: COLUMN_HELP.coordinator },
+        { name: "Provider", width: "w-[23%]" },
+        { name: "Next", width: "w-[20%]", help: COLUMN_HELP.next },
+        { name: "Items complete", width: "w-[19%]", help: COLUMN_HELP.progress },
+        { name: "Deadline", width: "w-[25%]", help: COLUMN_HELP.deadline },
+        { name: "Coordinator", width: "w-[13%]", help: COLUMN_HELP.coordinator },
       ]}
     >
       {items.map(({ file, state }) => (
@@ -114,7 +115,10 @@ function Files({ items, people }: { items: Moment[]; people: Person[] }) {
             ))}
           </td>
           <td className="px-4 py-3">
-            {state.progress.done} of {state.progress.total}
+            <span className="mb-1.5 block">
+              {state.progress.done} of {state.progress.total}
+            </span>
+            <Ticks state={state} />
           </td>
           <td className="px-4 py-3">
             {state.clock ? (

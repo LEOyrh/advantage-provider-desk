@@ -206,7 +206,7 @@ export function Help() {
       id="help"
       role="tooltip"
       style={{ left: Math.max(12, Math.min(left, document.documentElement.clientWidth - WIDTH - 12)), maxWidth: `min(${WIDTH}px, calc(100vw - 24px))`, ...(below ? { top: bottom + 8 } : { bottom: window.innerHeight - top + 8 }) }}
-      className="help fixed z-50 rounded-md bg-ink px-3.5 py-2.5 text-[0.9375rem] leading-snug text-paper shadow-lg"
+      className="help fixed z-50 rounded-lg bg-night px-3.5 py-2.5 text-[0.9375rem] leading-snug text-white shadow-lg"
     >
       {shown.name && <strong className="block">{shown.name}</strong>}
       {shown.says}

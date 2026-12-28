@@ -2,6 +2,26 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.22.0
+
+December 28, 2026.
+
+**Changed**
+
+- The whole site has a new look. The bar at the top is dark blue, and links and buttons are teal. Headings have a new typeface. All other text keeps the old one, because it makes a zero easy to tell from the letter O in a license number.
+- On the home page, a line now connects a sample license with what AI read, what the medical board confirmed and what Nora Pell reviewed. On the Overview page, a line connects the four stages that a provider goes through.
+- The lines in the docs' diagrams are drawn when you scroll to them. If you point at a box, you can see which other boxes it's connected to.
+- On a computer, the bar at the top stays in view while you scroll. After you've scrolled down, a button at the bottom right takes you back to the top.
+- The work queue shows the same small boxes as the Overview page, one for each item in a file. This way you can see which files have an open issue without opening them.
+- If your device is set to reduce motion, the site leaves out the animations.
+- If you open an address that doesn't exist, you now get a page in the same design with a button to the home page.
+
+**How it was checked**
+
+- A new test measures the contrast of every text color on the light and dark backgrounds. Each one has at least the 4.5 to 1 that the accessibility standard WCAG 2.2 (level AA) asks for.
+- We looked at the main pages in a browser, on a large screen, a tablet and a phone.
+- Seven new safeguards are turned off one at a time to see if a test notices.
+
 ## 0.21.0
 
 December 27, 2026.

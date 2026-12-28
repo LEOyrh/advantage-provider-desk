@@ -7,11 +7,11 @@ import type { Finding } from "@/domain/evaluate/line";
 export function Problem({ finding, name, reads }: { finding: Finding; name: (id: string) => string; reads: boolean }) {
   const { resolution } = finding;
   return (
-    <div className={resolution ? "" : "border-l-4 border-l-flag"}>
+    <div className={resolution ? "" : "bg-flag/[0.06]"}>
       <h3 className={resolution ? "" : "text-flag"}>{finding.title}</h3>
       <p className="mt-1 max-w-[66ch]">{finding.detail}</p>
       {resolution && (
-        <p className="mt-2 max-w-[66ch] border-l-4 border-pen pl-3">
+        <p className="mt-2 max-w-[66ch] note note-pen">
           <strong>{OUTCOME_NAMES[resolution.outcome]}.</strong> {reads ? resolution.reason : "The reason is visible only to people who can open this result."}
           {resolution.identityCheck && ` ${resolution.identityCheck}`}
           <span className="block text-pen">

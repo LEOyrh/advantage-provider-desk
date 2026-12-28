@@ -17,7 +17,7 @@ export function ReviewItem({ file, line, people, person }: { file: CaseFile; lin
         busy="Signing"
       />
       <details className="mt-4">
-        <summary className="text-pen">Not sure? Ask a colleague</summary>
+        <summary className="text-link">Not sure? Ask a colleague</summary>
         <div className="mt-3">
           <AskColleague file={file} line={line} people={people} person={person} />
         </div>

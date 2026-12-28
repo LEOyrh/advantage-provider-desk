@@ -23,7 +23,7 @@ export const Source = ({ of: { source } }: { of: Sample }) => (
 export function Truth({ sample, values, two }: { sample: Sample; values: ValueState[]; two: boolean }) {
   return (
     <details className="mt-5">
-      <summary className="text-pen">Show the correct values</summary>
+      <summary className="text-link">Show the correct values</summary>
       <dl className="mt-2">
         {sample.truth.map(({ field, label, value }) => {
           const v = values.find((one) => one.field === field);

@@ -10,7 +10,7 @@ import { useMadeUp as fillIn } from "../actions";
  */
 export function PrototypeNote({ signedIn, replaces }: { signedIn: boolean; replaces: boolean }) {
   return (
-    <div className="mt-8 bg-marker p-4">
+    <div className="mt-8 rounded-lg bg-marker p-4">
       <p>
         <strong>This is a prototype, not a real plan,</strong> so nothing you submit is used for credentialing. Please do not enter private
         information. You can also fill in the form with a sample doctor or hospital.{replaces && " That replaces your answers."}

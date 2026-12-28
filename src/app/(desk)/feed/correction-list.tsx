@@ -61,7 +61,7 @@ export function CorrectionList({ corrections: { addresses, records, claims }, su
 
 function Task({ title, href, due, children }: { title: string; href?: string; due?: string; children: ReactNode }) {
   return (
-    <li className="sheet space-y-3 border-l-4 border-l-wait p-5">
+    <li className="note note-wait space-y-3 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6">
         <h3>{href ? <Link href={href}>{title}</Link> : title}</h3>
         {due && <p className="text-soft">Due by {longDate(addDays(due, DAYS_TO_PUBLISH))}</p>}

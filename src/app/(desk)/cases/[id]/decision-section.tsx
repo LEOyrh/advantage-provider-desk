@@ -26,7 +26,7 @@ export function DecisionSection({ file, state, people, person, proposed, refusal
   const { id, reason, dueOn } = file.record;
   const worked = peopleWhoWorkedOn(file);
   return (
-    <section id="decision" data-guide="decision" className="mt-12 scroll-mt-6">
+    <section id="decision" data-guide="decision" className="mt-12">
       <h2>Decision</h2>
       <EndedDeclines declines={file.proposedDeclines.filter((p) => p !== proposed)} people={people} />
       {proposed ? (

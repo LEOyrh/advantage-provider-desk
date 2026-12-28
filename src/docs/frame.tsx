@@ -22,10 +22,10 @@ export function DocFrame({ page, headings, children }: { page: DocPage; headings
                 <Link
                   key={step.name}
                   href={docHref(step.page.path)}
-                  className={`sheet block px-5 py-3 text-ink no-underline hover:border-ink ${step.name === "Next" ? "sm:col-start-2 sm:text-right" : ""}`}
+                  className={`sheet block px-5 py-3 text-ink no-underline transition-colors hover:border-teal ${step.name === "Next" ? "sm:col-start-2 sm:text-right" : ""}`}
                 >
                   <span className="block text-sm text-soft">{step.name}</span>
-                  <span className="font-semibold text-pen">{step.page.title}</span>
+                  <span className="font-semibold text-link">{step.page.title}</span>
                 </Link>
               ),
           )}

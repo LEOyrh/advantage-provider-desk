@@ -111,12 +111,12 @@ function Answer({ answer, shape }: { answer: SourceAnswer; shape: string }) {
       </dl>
       {shape === "discipline" && answer.actions?.length === 0 && <p className="mt-1 font-semibold">No action in any state.</p>}
       {answer.actions?.map((a) => (
-        <p key={a.on + a.text} className="mt-2 border-l-4 border-flag pl-3">
+        <p key={a.on + a.text} className="mt-2 note note-flag">
           <strong>{longDate(a.on)}</strong>: {a.text}
         </p>
       ))}
       {answer.matches?.map((m) => (
-        <p key={m.text} className="mt-1 border-l-4 border-flag pl-3">
+        <p key={m.text} className="mt-1 note note-flag">
           <strong>{m.name}</strong>: {m.text}
         </p>
       ))}

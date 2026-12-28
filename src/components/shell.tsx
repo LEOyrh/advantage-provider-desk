@@ -10,6 +10,8 @@ import { StartGuide } from "@/guide/guide";
 import { goTo } from "@/guide/place";
 import { BUTTON_HELP, PAGE_HELP } from "@/guide/texts";
 import type { Told } from "@/server/notices";
+import { Bar, BarLine } from "./bar";
+import { BrandMark } from "./brand";
 import { MarkAsRead, NoticeList } from "./notices";
 
 const PAGES = [
@@ -45,10 +47,12 @@ interface Props {
  */
 export function Shell({ person, people, today, owned, latest, unread }: Props) {
   const path = usePathname();
+
   return (
-    <header className="border-b border-line bg-paper">
-      <div className="relative mx-auto flex max-w-[84rem] flex-wrap items-center gap-x-7 gap-y-2 px-5 py-3">
-        <Link href="/" className="text-lg font-bold text-ink no-underline">
+    <Bar>
+      <div className="relative mx-auto flex max-w-[84rem] flex-wrap items-center gap-x-7 gap-y-1.5 px-5 pt-2.5 pb-2">
+        <Link href="/" className="flex items-center gap-2.5 font-head text-lg font-bold tracking-tight text-ink no-underline">
+          <BrandMark />
           Advantage Provider Desk
         </Link>
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -67,11 +71,11 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
               Notices
               <Count of={unread[person.id]} />
             </summary>
-            <section aria-label="Notices" className="sheet absolute right-5 top-full z-20 mt-1 w-[26rem] max-w-[calc(100vw-2.5rem)] shadow-lg">
+            <section aria-label="Notices" className="bar-menu absolute right-5 top-full z-20 mt-1 w-[26rem] max-w-[calc(100vw-2.5rem)] overflow-hidden">
               {latest.length > 0 ? <NoticeList notices={latest} action={openNotice} /> : <p className="p-4 text-soft">There are no notices yet. You will be notified here when a file needs you.</p>}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-4 py-3">
                 <Link href="/notices">See all notices</Link>
-                <MarkAsRead notices={latest} action={readNotices} look="text-pen underline underline-offset-[0.18em]" />
+                <MarkAsRead notices={latest} action={readNotices} look="text-link underline underline-offset-[0.18em]" />
               </div>
             </section>
           </details>
@@ -80,7 +84,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
               Viewing as <strong>{person.name}</strong>
               <span aria-hidden className="ml-2 inline-block h-1.5 w-1.5 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-ink" />
             </summary>
-            <div className="sheet absolute right-5 top-full z-20 mt-1 w-80 max-w-[calc(100vw-2.5rem)] p-2 shadow-lg sm:right-0 sm:mt-2">
+            <div className="bar-menu absolute right-5 top-full z-20 mt-1 w-80 max-w-[calc(100vw-2.5rem)] p-2 sm:right-0 sm:mt-2">
               <form action={actAs}>
                 <input type="hidden" name="from" value={path} />
                 {people.map((p) => (
@@ -112,26 +116,27 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
           </details>
         </div>
         {person.role !== "applicant" && (
-          <nav aria-label="Main" className="flex w-full flex-wrap gap-x-5 gap-y-1">
+          <nav aria-label="Main" className="group relative flex w-full flex-wrap gap-x-5 gap-y-1 font-head text-[0.9375rem]">
             {pagesFor(person.role).map(([href, name]) => {
               const here = path.startsWith(href) || (href === "/queue" && path.startsWith("/cases"));
               return (
-                <Link key={href} href={href} data-help={PAGE_HELP[href]} aria-current={here ? "page" : undefined} className={`py-1 text-ink ${here ? "font-bold underline decoration-2" : "no-underline hover:underline"}`}>
+                <Link key={href} href={href} data-help={PAGE_HELP[href]} aria-current={here ? "page" : undefined} className={`rounded py-1.5 no-underline transition-colors ${here ? "font-semibold text-ink underline decoration-teal decoration-2 underline-offset-8 group-data-measured:no-underline" : "text-soft hover:text-ink"}`}>
                   {name}
                 </Link>
               );
             })}
+            <BarLine />
           </nav>
         )}
       </div>
-    </header>
+    </Bar>
   );
 }
 
 function Count({ of }: { of: number | undefined }) {
   if (!of) return null;
   return (
-    <span className="ml-2 rounded-full bg-pen px-2 text-sm font-bold text-white">
+    <span className="ml-2 rounded-full bg-teal px-2 text-sm font-bold text-[#1a1a2d]">
       {of}
       <span className="sr-only"> new</span>
     </span>

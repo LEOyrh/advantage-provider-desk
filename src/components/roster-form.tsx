@@ -89,7 +89,7 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
 
       <div aria-live="polite">
         {answer && !answer.ok && (
-          <section className="max-w-4xl border-l-4 border-flag pl-4">
+          <section className="max-w-4xl note note-flag">
             <h2>{answer.problems.length === 1 ? "One error needs to be corrected first" : `${answer.problems.length} errors need to be corrected first`}</h2>
             <p className="text-soft">The list cannot be saved until every row is valid, because a mistyped number could remove the wrong person from the roster.</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -106,7 +106,7 @@ export function RosterForm({ organizationId, name, places, sample }: Props) {
               <input key={field} type="hidden" name={field} value={value} />
             ))}
             {answer.comparison.look.length > 0 && (
-              <div className="max-w-4xl bg-marker p-4">
+              <div className="max-w-4xl rounded-lg bg-marker p-4">
                 <h3>Please review this first</h3>
                 <ul className="mt-1 list-disc space-y-1 pl-5">
                   {answer.comparison.look.map((note) => (
@@ -185,7 +185,7 @@ function Changes({ comparison: { added, left, changed, same }, places }: { compa
 
 function Group({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
-    <div className="border-t-2 border-ink pt-2">
+    <div className="border-t-2 border-teal pt-2">
       <h3>
         {title} ({count})
       </h3>

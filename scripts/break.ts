@@ -82,8 +82,9 @@ const NOTICES = ["notices", "outbox", "tray"];
 const LOG = ["access", "log-pages"];
 const DOCS = ["docs"];
 const GUIDE = ["overview", "guide"];
+const LOOK = ["look"];
 const SCANS = ["page", "scans", "text-recognition", "lessons"];
-const PARTS = [GUIDE, SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, DECLINES, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, WALKS, HISTORIES];
+const PARTS = [GUIDE, LOOK, SCANS, REMEDY, ROSTERS, FEED, RULES, DATABASE, DECLINES, INVITING, APPLYING, ACCOUNTS, NOTICES, LOG, DOCS, STORIES, WALKS, HISTORIES];
 /** What probably notices when the most likely ones do not. The histories take over a minute, so nobody else waits for them. */
 const second = (file: string): string[][] => {
   if (/(domain\/evaluate\/.+|review|carry|again|describe|labels|016_review)\.(ts|sql)$/.test(file)) return [STORIES, FEED];
@@ -92,6 +93,7 @@ const second = (file: string): string[][] => {
 };
 /** The tests to run first for a file. The first pattern that fits its path counts. */
 const FIRST: [path: RegExp, tests: string[]][] = [
+  [/globals\.css|motion\//, LOOK],
   [/second.review|declines|lapses|proposed|signed\.tsx|queue\//, DECLINES],
   [/geo\/|guide\/|overview\.ts/, GUIDE],
   [/presence/, HISTORIES],

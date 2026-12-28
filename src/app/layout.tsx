@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
-import { Atkinson_Hyperlegible_Next, Mrs_Saint_Delafield } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Inter, Mrs_Saint_Delafield } from "next/font/google";
+import { ToTop } from "@/components/to-top";
 import { Help } from "@/guide/help";
 import "./globals.css";
 
@@ -9,6 +10,8 @@ import "./globals.css";
  * numbers.
  */
 const text = Atkinson_Hyperlegible_Next({ variable: "--font-text", subsets: ["latin"] });
+/** For headings, buttons and the menu. */
+const title = Inter({ variable: "--font-title", subsets: ["latin"] });
 /** Only for names in a signature. */
 const signature = Mrs_Saint_Delafield({ variable: "--font-hand", subsets: ["latin"], weight: "400" });
 
@@ -20,9 +23,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${text.variable} ${signature.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${text.variable} ${title.variable} ${signature.variable}`}>
       <body>
         {children}
+        <ToTop />
         <Help />
       </body>
     </html>

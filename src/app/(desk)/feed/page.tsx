@@ -62,7 +62,7 @@ export default async function FeedPage() {
         </p>
       </section>
 
-      <section id="correct" className="mt-10 max-w-5xl scroll-mt-24">
+      <section id="correct" className="mt-10 max-w-5xl">
         <h2>Needs correction</h2>
         {nothing && <p className="mt-2 text-soft">There is nothing to correct. The directory is complete and matches the claims system.</p>}
         <CorrectionList corrections={corrections} subjects={subjects} listings={listings} may={may} />

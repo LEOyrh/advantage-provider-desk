@@ -69,10 +69,10 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
         popover: { title: one.title, description: `${who(people, one.as)}<p>${one.words}</p>`, progressText: `${i} of ${STOPS.length - 1}`, showProgress: i > 0 },
       })),
       popoverClass: "guide",
-      overlayColor: "#17233a",
+      overlayColor: "#1c1a2e",
       overlayOpacity: 0.6,
       stagePadding: 6,
-      stageRadius: 4,
+      stageRadius: 12,
       animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       duration: 250,
       waitForElement: 3000,
@@ -103,7 +103,7 @@ export function Guide({ person, people }: { person: Person; people: Person[] }) 
 
   if (!place || open) return null;
   return (
-    <div role="region" aria-label="Tour" className="fixed bottom-4 left-4 z-30 flex items-center gap-3 rounded-md bg-ink px-4 py-2.5 text-paper shadow-lg">
+    <div role="region" aria-label="Tour" className="fixed bottom-4 left-4 z-30 flex items-center gap-3 rounded-xl bg-night px-4 py-2.5 text-white shadow-lg">
       <span role="status">{moving ? "One moment" : `Tour, ${at} of ${STOPS.length - 1}`}</span>
       {!moving && (
         <>
