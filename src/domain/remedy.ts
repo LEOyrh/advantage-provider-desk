@@ -103,6 +103,14 @@ export const canAskColleague = (line: Line) => !["done", "barred"].includes(line
 export const REVIEWERS: Role[] = ["coordinator", "medical_director", "committee_chair"];
 
 /**
+ * True if this person can read what the source said about this item. For a Data Bank result, a coordinator has to be
+ * assigned to the file, and only then can they request the result. The medical directors and the committee chair decide
+ * files, so they can read it on every file.
+ */
+export const mayRead = (person: Person, file: CaseFile, { requirement }: Pick<Line, "requirement">): boolean =>
+  !requirement.restricted || (REVIEWERS.includes(person.role) && (person.role !== "coordinator" || file.record.assignedTo === person.id));
+
+/**
  * A question about a Data Bank result goes to a medical director. Compliance can't open the result. The committee chair
  * can't be asked, because the chair makes the decision.
  */

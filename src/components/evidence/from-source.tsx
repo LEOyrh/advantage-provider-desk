@@ -14,6 +14,8 @@ interface Props {
   line: Line;
   source: SourceId;
   person: Person;
+  /** False if the source's result is a Data Bank report that this person may not open. */
+  reads: boolean;
   /**
    * True for a coordinator on an open file, unless the item has an issue with its own steps for checking the source.
    */
@@ -21,7 +23,7 @@ interface Props {
   name: (id: string) => string;
 }
 
-export function FromSource({ caseId, line, source, person, mayCheck, name }: Props) {
+export function FromSource({ caseId, line, source, person, reads, mayCheck, name }: Props) {
   const { requirement } = line;
   return (
     <div>
@@ -37,11 +39,11 @@ export function FromSource({ caseId, line, source, person, mayCheck, name }: Pro
       {line.check?.reference && line.state !== "confirm" && !line.hidden && <p className="mt-1">Method: {line.check.reference}</p>}
       <div className="mt-3">
         {requirement.restricted && line.check?.answer ? (
-          <Restricted caseId={caseId} lineId={line.id} allowed={person.role !== "compliance"} />
+          <Restricted caseId={caseId} lineId={line.id} role={person.role} allowed={reads} />
         ) : line.check ? (
           <Said line={line} name={name} />
         ) : (
-          <p className="text-soft">{`Not checked yet.${line.state === "check" ? "" : " The document has to be complete first."}`}</p>
+          <p className="text-soft">{`Not checked yet.${!reads ? " Only the coordinator who is assigned to this file can request this result." : line.state === "check" ? "" : " The document has to be complete first."}`}</p>
         )}
         {comesUpAgain(line) && <p className="mt-1 text-soft">{WRONG_BEFORE}</p>}
       </div>

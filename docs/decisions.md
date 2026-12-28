@@ -56,9 +56,9 @@ If the medical board doesn't respond, that says nothing about the doctor. The ap
 
 ### 9. Data Bank results are kept separate
 
-The National Practitioner Data Bank is a federal database with reports about malpractice payments and actions against providers. Under federal law, the plan can use a report only for the review it was requested for. The page shows only that a report exists, or that the name on the report isn't the name on the file. Only coordinators, the medical director and the committee chair can open the report, and the log shows who opened it and when. The content is never sent to the AI or written to the log.
+The National Practitioner Data Bank is a federal database with reports about malpractice payments and actions against providers. Under federal law, the plan can use a report only for the review it was requested for. The page shows only that a report exists, or that the name on the report isn't the name on the file. The medical directors and the committee chair can open it. A coordinator can request it and open it only if the file is assigned to them. The log shows who opened it and when. The content is never sent to the AI or written to the log.
 
-**Cost:** reviewers need one more click to open a report. In the prototype, compliance staff can't open one at all, and the plan's lawyer would have to decide whether they should.
+**Cost:** reviewers need one more click to open a report. If the assigned coordinator is away, no other coordinator can request the report or review that item, because the app has no page yet to assign a file to someone else. In the prototype, compliance staff can't open any report, and the plan's lawyer would have to decide whether they should.
 
 ### 10. One app and one database
 
@@ -215,6 +215,7 @@ We read the federal rules, the Oklahoma rules and NCQA's public guides ([Rules](
 | Site visits by the plan | A visit can replace an accreditation that has expired. The plan would need a form for it and someone to make the visit | One more kind of evidence on the accreditation item |
 | Closing a first application that is never finished | The app can only end [an unfinished recredentialing](product/reviews.md#unfinished-reviews), because that removes the provider from the network, and an applicant isn't in it yet. An applicant who never answers, or withdraws, stays in the queue | A way to close a file without a decision, with its own notice |
 | The start date of an insurance policy | Only the end date is read, so a policy that starts next month would pass | One more value to read, and one more comparison |
+| Assigning a file to another coordinator | When a file is opened, the app picks the coordinator, and no page can change that later. A real plan needs such a page for when a coordinator is on vacation or leaves | A page where a manager picks the coordinator, and an entry in the log |
 | Sign-in for staff | In the demo you can switch between staff members, so you can see what each role can do. Staff sign-in is needed before real use | [Invitations and a second step at sign-in](version-2/design.md#accounts), behind [session.ts](../src/server/session.ts) |
 | Live source checks, apart from the NPI registry | They need contracts, accounts and real people's data | A connection to each source, or to one company that checks them all, behind [sources](../src/sources/index.ts) |
 | Reading your own document live | The site is open to everyone, and a real license has a real person's details on it. The app does read our [seven sample pages](architecture/reading.md#the-pages) live | [Uploads](version-2/design.md#reading-real-documents), with a virus scan and an account behind each one |

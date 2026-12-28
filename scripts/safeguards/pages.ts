@@ -173,7 +173,7 @@ export const pages: Safeguard[] = [
     ["show the second person what the first one saw", "if (line.hidden) return <p>", "if (Date.now() < 0) return <p>"],
   ]),
   ...inFile("src/components/evidence/problem.tsx", [
-    ["show compliance why a Data Bank finding was settled", "{reads ? resolution.reason : \"The reason is visible only to people who review the file.\"}", "{resolution.reason}"],
+    ["show compliance why a Data Bank finding was settled", "{reads ? resolution.reason : \"The reason is visible only to people who can open this result.\"}", "{resolution.reason}"],
   ]),
   ...inFile("src/components/feed.tsx", [
     ["take whoever saves a language for somebody who has said the last name", "listing?.lastName) ?? \"\"}", "listing?.lastName) ?? names[0]}"],
@@ -188,7 +188,8 @@ export const pages: Safeguard[] = [
     ["show the forms to people who cannot use them", "works ? formFor(way, props) : null", "formFor(way, props)"],
     ["offer a question to someone who has to stay out", " && !mustStayIndependent(p, file, people)", ""],
     ["offer the answer to someone who was not asked", "open && e.to === person.id ? (", "open ? ("],
-    ["show compliance a question about a Data Bank result", "line.requirement.restricted && !REVIEWERS.includes(person.role)", "Date.now() < 0"],
+    ["show compliance a question about a Data Bank result", "asked.length > 0 && !mayRead(person, file, line)", "Date.now() < 0"],
+    ["offer to resolve a Data Bank finding to a coordinator who may not open it", "  if (!mayRead(person, file, line)) return null;\n", ""],
     ["choose a status before anybody has looked", 'className="field" required defaultValue=""', 'className="field"'],
   ]),
   ...inFile("src/components/review-form.tsx", [

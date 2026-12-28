@@ -274,8 +274,11 @@ describe("a question to a colleague", () => {
     ok(await ask("brandt"));
     const [{ id }] = (await load("kessler")).file.escalations;
     no(await cmd.takeBackQuestion(as("brandt"), "kessler", id), /Your role/);
-    ok(await cmd.takeBackQuestion(as("ike"), "kessler", id));
+    ok(await cmd.takeBackQuestion(as("nora"), "kessler", id));
     expect((await line("kessler", "claims_history")).state).toBe(before);
+    ok(await ask("ruth", "discipline"));
+    const other = (await load("kessler")).file.escalations.find((e) => e.lineId === "discipline")!;
+    ok(await cmd.takeBackQuestion(as("ike"), "kessler", other.id));
     expect(peopleWhoWorkedOn((await load("kessler")).file)).not.toContain("brandt");
     no(await cmd.answerColleague(as("brandt"), "kessler", id, "I would say that this is common."), /closed/);
     ok(await ask("lund"));

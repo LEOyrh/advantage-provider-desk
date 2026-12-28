@@ -4,9 +4,10 @@
 import { useActionState } from "react";
 import { openRestricted } from "@/app/actions";
 import { longDate } from "@/domain/dates";
+import type { Role } from "@/domain/types";
 
 /** A Data Bank result. The page contains nothing about it until someone opens it, and each opening is logged. */
-export function Restricted({ caseId, lineId, allowed }: { caseId: string; lineId: string; allowed: boolean }) {
+export function Restricted({ caseId, lineId, role, allowed }: { caseId: string; lineId: string; role: Role; allowed: boolean }) {
   const [state, open, pending] = useActionState(openRestricted, null);
   const { answer } = state ?? {};
   const actions = answer?.actions ?? [];
@@ -39,7 +40,11 @@ export function Restricted({ caseId, lineId, allowed }: { caseId: string; lineId
           </button>
         </form>
       ) : (
-        <p className="font-semibold">Your role can see in the log who opened this, but cannot view the result.</p>
+        <p className="font-semibold">
+          {role === "coordinator"
+            ? "Only the coordinator who is assigned to this file can open this result and review this item."
+            : "Your role can see in the log who opened this, but cannot view the result."}
+        </p>
       )}
       {state?.result.ok === false && <p className="font-semibold text-flag">{state.result.error}</p>}
     </div>

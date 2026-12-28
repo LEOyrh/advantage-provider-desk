@@ -51,7 +51,7 @@ Signs for one item.
 |---|---|
 | Who | Coordinator |
 | Writes | A `line_review` with the fingerprint |
-| Refused when | The evidence changed since the page was opened, or the item is not ready |
+| Refused when | The evidence changed since the page was opened, or the item is not ready. The item is a Data Bank result that this coordinator may not [open](#openrestricted) |
 
 ### settleFinding
 
@@ -61,7 +61,7 @@ Records how an issue was resolved.
 |---|---|
 | Who | Coordinator |
 | Writes | A `resolution` with a reason, and an identity check for a name match |
-| Refused when | The policy does not allow that resolution. The evidence changed. Someone already resolved the issue. A colleague still has an open question about the item. The reason is too short |
+| Refused when | The policy does not allow that resolution. The evidence changed. Someone already resolved the issue. A colleague still has an open question about the item. The reason is too short. The issue is about a Data Bank result that this coordinator may not [open](#openrestricted) |
 
 ### askApplicant
 
@@ -151,7 +151,7 @@ Sends a question about one item to one person.
 |---|---|
 | Who | Coordinator |
 | Writes | An `escalation`, due in 3 days |
-| Refused when | Someone was already asked about this item, or it is finished. That person is a recruiter, an applicant or the committee chair. The question is about a Data Bank result, and they are not a medical director. They are the last medical director who has not worked on the file |
+| Refused when | Someone was already asked about this item, or it is finished. That person is a recruiter, an applicant or the committee chair. The question is about a Data Bank result, and that person is not a medical director. The question is about a Data Bank result that the coordinator who asks may not [open](#openrestricted). That person is the last medical director who has not worked on the file |
 
 ### answerColleague
 
@@ -179,7 +179,7 @@ Opens a Data Bank result.
 
 | | |
 |---|---|
-| Who | Coordinator, medical director, committee chair |
+| Who | The coordinator who is assigned to the file, medical director, committee chair |
 | Writes | A log entry only |
 | Refused when | There is no result, or it is not a restricted one |
 

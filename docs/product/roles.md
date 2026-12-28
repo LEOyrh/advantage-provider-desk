@@ -7,19 +7,19 @@ There are six roles. Each role sees different information and [receives differen
 | See all files, the network, rules and log | Yes | Yes | Yes | Yes | No | No |
 | See their own file | | | | | | Yes |
 | See who looked at what, and download the log | | | | Yes | | |
-| Check a source, or verify manually | Yes | | | | | |
+| Check a source, or verify manually | Yes. The Data Bank only if the file is assigned to them | | | | | |
 | Repeat a colleague's manual check | Yes | | | | | |
 | Ask a colleague, or withdraw the question | Yes | | | | | |
 | Answer a question a colleague asked them | Yes | Yes | | Yes | | |
 | Correct a reading | Yes | | | | | |
 | Have the AI read a scan, confirm or correct its values, and add the page to a file | Yes | | | | | |
 | Write a [note that helps the AI](../architecture/learning.md) with similar pages, or approve a colleague's note | Yes | | | | | |
-| Review an item, resolve an issue | Yes | | | | | |
+| Review an item, resolve an issue | Yes. For a Data Bank result only if the file is assigned to them | | | | | |
 | Ask the applicant for something | Yes | | | | | |
 | Have the AI read a document that has not been read | Yes | | | | | Their own |
 | Send a missing document, or write a letter when asked | | | | | | Yes |
 | Apply again after a decision | | | | | | Yes |
-| Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No | No |
+| Open a Data Bank result | Only if the file is assigned to them, logged | Yes, logged | Yes, logged | No | No | No |
 | Approve a file that does not need the committee | | Yes | Yes | | | |
 | Approve a file that needs the committee | | | Yes, with a vote | | | |
 | Sign a decline | | | Yes, with a vote | | | |

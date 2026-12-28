@@ -5,21 +5,23 @@ import Link from "@/components/link";
 import { MarkCells } from "@/components/marks";
 import { LINE_STATES } from "@/domain/describe";
 import type { Evaluation, Line } from "@/domain/evaluate/line";
-import type { Person } from "@/domain/types";
+import type { CaseFile, Person } from "@/domain/types";
 import { LINE_STATE_HELP, STEP_HELP } from "@/guide/texts";
-import { canAsk } from "@/domain/remedy";
+import { canAsk, mayRead } from "@/domain/remedy";
 
 interface Props {
-  caseId: string;
+  file: CaseFile;
   state: Evaluation;
   people: Person[];
   chosen: Line;
+  person: Person;
   /** The viewer is a coordinator and the file is still open. */
   works: boolean;
 }
 
-export function ItemTable({ caseId, state, people, chosen, works }: Props) {
-  const askable = state.lines.filter(canAsk);
+export function ItemTable({ file, state, people, chosen, person, works }: Props) {
+  const caseId = file.record.id;
+  const askable = state.lines.filter((line) => canAsk(line) && mayRead(person, file, line));
   return (
     <section aria-label="Items in this file" data-guide="lines" className="sheet overflow-x-auto">
       <table className="w-full text-left">

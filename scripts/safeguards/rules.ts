@@ -556,6 +556,8 @@ export const rules: Safeguard[] = [
     ["take a letter from another file for an answer on this one", "request !== undefined && isAbout(request, f)", "(!request || isAbout(request, f))"],
     ["take a letter for what they reported after it", " && line.documents.every((paper) => at(paper) < at(letter))", ""],
     ["say that they wrote a letter about everything on the line", "!request && toExplain(line).every((f) => isExplained(file, line, f))", "line.letters.length > 0"],
+    ["let every coordinator read a Data Bank result", "(person.role !== \"coordinator\" || file.record.assignedTo === person.id)", "Date.now() > 0"],
+    ["keep a Data Bank result from the people who decide", "(person.role !== \"coordinator\" || file.record.assignedTo === person.id)", "file.record.assignedTo === person.id"],
     ["ask someone about a Data Bank result who may not open it", "(line.requirement.restricted ? [\"medical_director\"] : [\"compliance\", \"medical_director\", \"coordinator\"])", "[\"compliance\", \"medical_director\", \"coordinator\"]"],
     ["ask the chair, who has to decide", "[\"compliance\", \"medical_director\", \"coordinator\"])", "[\"compliance\", \"medical_director\", \"coordinator\", \"committee_chair\"])"],
     ["let someone ask themselves", "colleague.id !== asker.id && ", ""],

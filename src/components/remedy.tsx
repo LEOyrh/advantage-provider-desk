@@ -11,7 +11,7 @@ import { hint, label } from "@/domain/fields";
 import { ROLE_NAMES } from "@/domain/labels";
 import { CLOCK, NO_RECORD, SOURCE_NAMES, requirementOf } from "@/domain/policy";
 import {
-  REVIEWERS, bestToAsk, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, mustStayIndependent, missingQuestions, lineHistory,
+  bestToAsk, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, mayRead, mustStayIndependent, missingQuestions, lineHistory,
   resolutionSteps, type Way,
 } from "@/domain/remedy";
 import type { CaseFile, Escalation, Outcome, Person } from "@/domain/types";
@@ -77,6 +77,7 @@ export function Remedy(props: Props) {
 
 function formFor(way: Way, { file, line, people, person }: Props): ReactNode {
   const caseId = file.record.id;
+  if (!mayRead(person, file, line)) return null;
   switch (way) {
     case "read": {
       const open = line.documents.map((document) => ({ document, fields: readable(line, document) })).filter(({ fields }) => fields.length > 0);
@@ -267,7 +268,7 @@ export function AskColleague({ file, line, people, person }: { file: CaseFile; l
 
 export function Questions({ file, line, person, open, name }: { file: CaseFile; line: Pick<Line, "id" | "requirement">; person: Person; open: boolean; name: (id: string) => string }) {
   const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
-  if (asked.length > 0 && line.requirement.restricted && !REVIEWERS.includes(person.role)) return <p>A question was asked about this result. It is visible only to people who review the file.</p>;
+  if (asked.length > 0 && !mayRead(person, file, line)) return <p>A question was asked about this result. It is visible only to people who can open the result.</p>;
   return asked.map((e) => (
     <div key={e.id} className="border-l-4 border-l-pen">
       <h3>

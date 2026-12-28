@@ -74,6 +74,7 @@ This page lists what could go wrong, what the app does about it, and what isn't 
 **Data Bank reports.** Under federal law, a report can only be used for the review it was requested for ([45 CFR 60.20](https://www.ecfr.gov/current/title-45/section-60.20)). The app handles these reports as follows:
 
 - The page only shows that a report exists, or that the name on it differs. When someone opens the report, the app logs it.
+- The medical directors and the committee chair can open it. A coordinator can request it and open it only if the file is assigned to them. The [Data Bank's guidebook](https://www.npdb.hrsa.gov/guidebook/AGeneralInformation.jsp) allows a plan to share a report with people who are part of the same review.
 - The app never copies what the report says to the AI, the applicant, compliance staff, the log, or the evidence saved with a decision. The decision has a hash of the report instead, so a change can still be noticed.
 - When someone applies again, or recredentialing starts, the report stays on the old file and the Data Bank is checked again. The database doesn't allow the old report to be copied to the new file.
 - When a reviewer resolves such a finding, only the people who may open the report can see their reason. The log leaves it out, and the decision has a hash of it.
