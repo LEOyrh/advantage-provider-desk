@@ -31,7 +31,7 @@ These are the trade terms used in the app and in these docs. You can also rest t
 | NCQA | National Committee for Quality Assurance. It accredits health plans. Its standards are binding only if the plan is accredited or a contract requires them. |
 | NP | Nurse practitioner, a registered nurse with graduate training who can examine and treat patients. |
 | NPI | National Provider Identifier, a 10-digit number that identifies a provider. It does not show that they are licensed. |
-| NPI registry | A public database where anyone can look up a provider by name or NPI number. The data comes from NPPES, the CMS system that assigns NPI numbers. |
+| NPI registry | A public database where anyone can look up a provider by name or NPI number. The data comes from the National Plan and Provider Enumeration System (NPPES), the CMS system that assigns NPI numbers. |
 | O.S. | Oklahoma Statutes, the laws of the state. The number in front is the subject, such as 36 for insurance. |
 | OIG | Office of Inspector General at the US Department of Health and Human Services. It publishes the federal exclusion list. |
 | PA | Physician assistant, who treats patients as part of a team with a physician. |

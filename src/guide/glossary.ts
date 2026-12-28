@@ -39,7 +39,7 @@ export const TERMS: Term[] = [
   { name: "NCQA", words: ["NCQA"], says: "National Committee for Quality Assurance. It accredits health plans. Its standards are binding only if the plan is accredited or a contract requires them." },
   { name: "NP", words: ["nurse practitioner", "CNP", "NP"], says: "Nurse practitioner, a registered nurse with graduate training who can examine and treat patients." },
   { name: "NPI", words: ["National Provider Identifier", "NPI number", "NPI"], says: "National Provider Identifier, a 10-digit number that identifies a provider. It does not show that they are licensed." },
-  { name: "NPI registry", words: ["NPI registry", "NPPES", "national registry"], says: "A public database where anyone can look up a provider by name or NPI number. The data comes from NPPES, the CMS system that assigns NPI numbers." },
+  { name: "NPI registry", words: ["NPI registry", "NPPES", "national registry"], says: "A public database where anyone can look up a provider by name or NPI number. The data comes from the National Plan and Provider Enumeration System (NPPES), the CMS system that assigns NPI numbers." },
   { name: "OIG", words: ["Office of Inspector General", "OIG"], says: "Office of Inspector General at the US Department of Health and Human Services. It publishes the federal exclusion list." },
   { name: "O.S.", words: ["O.S."], says: "Oklahoma Statutes, the laws of the state. The number in front is the subject, such as 36 for insurance." },
   { name: "PA", words: ["physician assistant", "PA-C", "PA"], says: "Physician assistant, who treats patients as part of a team with a physician." },
