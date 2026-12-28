@@ -21,7 +21,8 @@ export function Follow({ watch, children }: { watch: string; children: ReactNode
     const address = new URL(window.location.href);
     if (address.searchParams.get("line") === watch) return;
     address.searchParams.set("line", watch);
-    window.history.replaceState(null, "", address.pathname + address.search + address.hash);
+    // The router puts its own function in this place when it starts, and on a new page it starts after this effect.
+    queueMicrotask(() => window.history.replaceState(null, "", address.pathname + address.search + address.hash));
   });
   return (
     <div ref={box} className="lg:sticky lg:top-[calc(var(--bar)+1rem)]">

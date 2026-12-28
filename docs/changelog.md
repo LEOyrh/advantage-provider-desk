@@ -13,7 +13,8 @@ December 28, 2026.
 **How it was checked**
 
 - We repeated the clicks that showed the problem in a browser, on the old version and on the new one. Those clicks are now part of the [browser tests](engineering/testing.md#browser-tests).
-- Two new safeguards are turned off one at a time to see if a test notices.
+- Three new safeguards are turned off one at a time to see if a test notices.
+- An agent that hadn't written the fix reviewed it. It found that the fix didn't work when a file was opened in a new tab, so we corrected that before the release.
 
 ## 0.22.1
 

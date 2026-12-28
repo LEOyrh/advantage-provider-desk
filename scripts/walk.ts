@@ -368,7 +368,7 @@ WALKS["a long page, down and back up"] = async (walk) => {
 };
 
 WALKS["signing an item, which stays open"] = async (walk) => {
-  const { b } = walk;
+  const { b, base } = walk;
   const isOpen = (item: string, words: string) => b.until(`(() => { const panel = document.querySelector("#line-title")?.closest("section"); return panel?.querySelector("h2").innerText.startsWith(${JSON.stringify(item)}) && panel.innerText.includes(${JSON.stringify(words)}); })()`, `“${item}” with “${words}”`);
   const typeIn = (reference: string) =>
     b.run(`(() => {
@@ -406,6 +406,23 @@ WALKS["signing an item, which stays open"] = async (walk) => {
   await isOpen("Signed application", "Reviewed by Nora Pell");
   await isOpen("Signed application", "Next:");
   await fits(walk);
+
+  // A file that is opened in a new tab or from a bookmark. The review has to be the first click there.
+  await b.click("Viewing as", "summary");
+  await b.click("Reset the demo", "header button");
+  await b.until("location.pathname === '/overview'", "the overview", 60);
+  await b.go(`${base}/cases/marsh`);
+  await isOpen("Signed application", "Mark as reviewed");
+  await b.click("Mark as reviewed", "main button");
+  await isOpen("Signed application", "Reviewed by Nora Pell");
+
+  // And the back button there, after another item.
+  await b.go(`${base}/cases/tillery`);
+  await isOpen("State license", "How to resolve this");
+  await b.click("Medicare opt-out", "main a");
+  await isOpen("Medicare opt-out", "");
+  await b.run("history.back()");
+  await isOpen("State license", "How to resolve this");
 };
 
 /** Waits for the page after a click that opens another one. */

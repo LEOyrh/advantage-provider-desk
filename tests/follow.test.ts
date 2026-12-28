@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 // @vitest-environment happy-dom
-import { act, createElement, type ComponentProps } from "react";
+import { act, createElement, useEffect, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Follow } from "@/components/follow";
@@ -50,6 +50,24 @@ describe("the open item in the address", () => {
     await show("license:riverside");
     expect(here()).toBe("/cases/fenwick?line=license%3Ariverside#decision");
     expect(window.history.length).toBe(steps);
+  });
+
+  it("waits for the router, which starts after it on a new page", async () => {
+    at("/cases/marsh");
+    const heard: unknown[] = [];
+    const Router = ({ children }: { children?: ReactNode }) => {
+      useEffect(() => {
+        const real = window.history.replaceState.bind(window.history);
+        vi.spyOn(window.history, "replaceState").mockImplementation((state, unused, url) => {
+          heard.push(url);
+          real(state, unused, url);
+        });
+      }, []);
+      return children;
+    };
+    await act(async () => root.render(createElement(Router, null, createElement(Follow, { watch: "application" } as ComponentProps<typeof Follow>, "the evidence"))));
+    expect(heard).toEqual(["/cases/marsh?line=application"]);
+    expect(here()).toBe("/cases/marsh?line=application");
   });
 
   it("leaves an address alone that has it already", async () => {
