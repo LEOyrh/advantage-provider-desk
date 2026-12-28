@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectedTo } from "@/motion/diagram-view";
 import { curves, type Place } from "@/motion/path";
 import { playInView } from "@/motion/play";
 
 const css = readFileSync("src/app/globals.css", "utf8");
+/** Every line of the pages and components that has class names. */
+const classes = globSync("src/**/*.tsx").flatMap((file) => readFileSync(file, "utf8").split("\n")).filter((line) => /className=|^\s*[?:"`].*\b(bg|text|top)-/.test(line));
 /** One rule of the style sheet, up to the bracket that has the same indentation as its first line. */
 const block = (start: string) => {
   const from = css.indexOf(`\n${start} {`);
@@ -45,7 +47,7 @@ describe("the colors", () => {
   it.each(WORDS)("makes %s easy to read on every dark surface", (word) => {
     const glass = Object.entries(block("  .glass").match(/rgb\(255 255 255[^)]+\)/g)!.map(parse));
     expect(glass).toHaveLength(3);
-    for (const [name, surface] of [...glass, ["paper", night.paper], ["ground", night.ground]] as [string, Color][]) {
+    for (const [name, surface] of [...glass, ["paper", night.paper], ["ground", night.ground], ["marker", night.marker]] as [string, Color][]) {
       expect(contrast(night[word], over(surface, day.night)), name).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -63,11 +65,20 @@ describe("the colors", () => {
     expect(contrast(day.ink, day.teal)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(day.paper, day.teal)).toBeLessThan(4.5);
     expect(css).not.toMatch(/background: var\(--color-teal\);\s+color: (#ffffff|var\(--color-paper\))/);
+    expect(classes.filter((names) => /\bbg-teal\b/.test(names) && /\btext-(white|paper)\b/.test(names))).toEqual([]);
   });
 
   it("gives both kinds of surface the same names", () => {
-    expect(Object.keys(day).filter((name) => !(name in night))).toEqual(["marker", "teal", "night"]);
+    expect(Object.keys(day).filter((name) => !(name in night))).toEqual(["teal", "night"]);
     expect(Object.keys(night).filter((name) => !(name in day))).toEqual([]);
+  });
+});
+
+describe("the bar at the top", () => {
+  it("does not cover what stays in view below it", () => {
+    const staying = classes.filter((names) => /\bsticky\b/.test(names));
+    expect(staying).toHaveLength(5);
+    for (const names of staying) expect(names).toMatch(/\btop-(\[calc\(var\(--bar\)\+1rem\)\]|20\b)/);
   });
 });
 

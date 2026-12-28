@@ -15,23 +15,26 @@ export function Bar({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    const menu = bar.current!.querySelector("nav");
-    const line = menu?.querySelector<HTMLElement>(".bar-here");
+    const header = bar.current!;
+    // Looked up each time, because an applicant has no menu and the person can change without another page.
+    const find = (what: string) => header.querySelector<HTMLElement>(what);
     const measure = () => {
-      root.style.setProperty("--bar", `${bar.current!.offsetHeight}px`);
-      const here = menu?.querySelector<HTMLElement>("[aria-current=page]");
-      menu?.toggleAttribute("data-measured", Boolean(here));
+      if (!header.isConnected) return; // the page is gone, and the browser reports that as a new size too
+      root.style.setProperty("--bar", `${header.offsetHeight}px`);
+      const here = find("nav [aria-current=page]");
+      find("nav")?.toggleAttribute("data-measured", Boolean(here));
       place.current = here ? { translate: `${here.offsetLeft}px ${here.offsetTop + here.offsetHeight - 1}px`, width: `${here.offsetWidth}px` } : null;
+      const line = find(".bar-here");
       if (line) Object.assign(line.style, place.current);
     };
     const before = place.current;
     const watcher = new ResizeObserver(measure);
     // The names are watched too, because they change their width when the font arrives.
-    for (const part of [bar.current!, ...(menu?.children ?? [])]) watcher.observe(part);
+    for (const part of [header, ...(find("nav")?.children ?? [])]) watcher.observe(part);
     measure();
     // It moves only when another page opens. A new measurement alone puts it in place at once.
     if (before && place.current && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      line?.animate([before, place.current], { duration: 380, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.15)" });
+      find(".bar-here")?.animate([before, place.current], { duration: 380, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.15)" });
     }
     return () => {
       watcher.disconnect();

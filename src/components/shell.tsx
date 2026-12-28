@@ -71,7 +71,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
               Notices
               <Count of={unread[person.id]} />
             </summary>
-            <section aria-label="Notices" className="bar-menu absolute right-5 top-full z-20 mt-1 w-[26rem] max-w-[calc(100vw-2.5rem)] overflow-hidden">
+            <section aria-label="Notices" className="bar-menu absolute right-5 top-full z-20 mt-1 w-[26rem] max-w-[calc(100vw-2.5rem)]">
               {latest.length > 0 ? <NoticeList notices={latest} action={openNotice} /> : <p className="p-4 text-soft">There are no notices yet. You will be notified here when a file needs you.</p>}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-4 py-3">
                 <Link href="/notices">See all notices</Link>
@@ -94,7 +94,7 @@ export function Shell({ person, people, today, owned, latest, unread }: Props) {
                     value={p.id}
                     data-help={ROLE_DOES[p.role]}
                     aria-current={p.id === person.id ? "true" : undefined}
-                    className={`block w-full rounded px-3 py-2 text-left hover:bg-ground ${p.id === person.id ? "bg-ground" : ""}`}
+                    className={`block w-full rounded px-3 py-1.5 text-left hover:bg-ground ${p.id === person.id ? "bg-ground" : ""}`}
                   >
                     <span className="flex items-center justify-between font-semibold">
                       {p.name}

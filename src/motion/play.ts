@@ -17,8 +17,8 @@ export function playInView(root: Element, play: (anime: Anime) => void | (() => 
     async ([entry]) => {
       if (!entry.isIntersecting) return;
       watcher.disconnect();
-      const anime = await import("animejs");
-      if (stopped) return;
+      const anime = await import("animejs").catch(() => null);
+      if (stopped || !anime) return;
       let after: void | (() => void);
       const scope = anime.createScope({ root: root as HTMLElement }).add(() => {
         after = play(anime);

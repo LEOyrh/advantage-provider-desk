@@ -148,6 +148,7 @@ export const pages: Safeguard[] = [
   ...inFile("src/app/globals.css", [
     ["write grey text too light to read", "--color-soft: #565866;", "--color-soft: #83858f;"],
     ["write amber text too dark to read on a dark surface", "--color-wait: #ffd28a;", "--color-wait: #a8741a;"],
+    ["mark a new notice so that nobody can read it", "--color-marker: rgb(95 224 220 / 0.2);", "--color-marker: #c9f7ef;"],
     ["hide the buttons from someone who asked for less motion", "  .btn {\n    transition: none;\n  }\n  .scan-light {", "  .btn,\n  .scan-light {"],
   ]),
   ...inFile("src/components/account-form.tsx", [
@@ -155,7 +156,7 @@ export const pages: Safeguard[] = [
     ["lose the code from the link", "value={code ?? \"\"}", "value=\"\""],
   ]),
   ...inFile("src/components/alerts.tsx", [
-    ["show one made-up alert without its mark", '    <p className="mb-1 w-fit bg-marker px-1.5 text-sm">Example</p>\n', ""],
+    ["show one made-up alert without its mark", '    <p className="mb-1 w-fit rounded bg-marker px-1.5 text-sm">Example</p>\n', ""],
   ]),
   ...inFile("src/components/answers.tsx", [
     ["leave what was typed behind when someone jumps to another part", 'form={PART} name="to" value={id}', 'name="to" value={id}'],
@@ -256,6 +257,6 @@ export const pages: Safeguard[] = [
   ]),
   ...inFile("src/motion/play.ts", [
     ["move things for someone who asked for less motion", 'if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};', ""],
-    ["start an animation on a page that is gone", "if (stopped) return;", ""],
+    ["start an animation on a page that is gone", "if (stopped || !anime) return;", "if (!anime) return;"],
   ]),
 ];

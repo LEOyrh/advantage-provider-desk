@@ -63,7 +63,7 @@ export default async function Step({ params }: PageProps<"/apply/[step]">) {
           <span className="text-soft">Your answers are saved.</span>
         </p>
       </div>
-      <aside aria-label="Your form" className="lg:sticky lg:top-6">
+      <aside aria-label="Your form" className="lg:sticky lg:top-[calc(var(--bar)+1rem)]">
         <details className="sheet lg:hidden">
           <summary className="px-4 py-3 font-semibold">Your form</summary>
           <div className="border-t border-line">{form}</div>

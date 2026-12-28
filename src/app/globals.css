@@ -47,6 +47,7 @@
   --color-pen: #d3aaea;
   --color-flag: #ffb3ab;
   --color-wait: #ffd28a;
+  --color-marker: rgb(95 224 220 / 0.2);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -60,8 +61,13 @@
     line-height: 1.5;
   }
   html {
-    /* A section that a link opens stops below the bar. */
-    scroll-padding-top: calc(var(--bar) + 1rem);
+    scroll-padding-top: 1rem;
+  }
+  /* The bar stays at the top here, so what a link opens has to stop below it. */
+  @media (min-width: 64rem) {
+    html {
+      scroll-padding-top: calc(var(--bar) + 1rem);
+    }
   }
   h1 {
     font-family: var(--font-head);
@@ -271,6 +277,9 @@
   }
   .bar-menu {
     color-scheme: dark;
+    max-height: calc(100dvh - var(--bar) - 1.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: rgb(36 33 60 / 0.93);
     border: 1px solid rgb(255 255 255 / 0.2);
     border-radius: 14px;
@@ -320,6 +329,7 @@
   .leaf {
     padding: 1.1rem 1.2rem;
     border-radius: 6px;
+    --color-marker: #c9f7ef;
     background: #ffffff;
     color: #1a1a2d;
     font-family: ui-monospace, Consolas, monospace;
