@@ -17,26 +17,26 @@ One visit can go through both. The health plan pays first and sends an explanati
 
 ## Why a PRC program needs these results
 
-**An exclusion applies to PRC too.** When a provider is on the exclusion list, no federal health care program may pay for their care ([42 CFR 1001.1901(b)](https://www.ecfr.gov/current/title-42/section-1001.1901)). The Office of Inspector General counts [every program that provides health benefits with federal money](https://oig.hhs.gov/faqs/exclusions-faq/), apart from the insurance for federal employees. There are a few exceptions, such as some emergencies.
+**An exclusion applies to PRC too.** When a provider is on the exclusion list, no federal health care program may pay for their care ([42 CFR 1001.1901(b)](https://www.ecfr.gov/current/title-42/section-1001.1901)). For the Office of Inspector General, that means [every program that provides health benefits with federal money](https://oig.hhs.gov/faqs/exclusions-faq/), apart from the insurance for federal employees. There are a few exceptions, such as some emergencies.
 
-For example, an excluded cardiologist sends the health plan a bill for $480. The plan pays nothing because of the exclusion, so the EOB shows that the whole bill is unpaid. If the PRC program doesn't know the reason, it could pay its share of a bill that federal money can't pay for.
+For example, an excluded cardiologist sends the health plan a bill for $480. The plan pays nothing because of the exclusion, so the EOB shows that the whole bill is unpaid. If the PRC program doesn't know about the exclusion, it could pay the bill, although federal money can't be used for it.
 
-**A hold delays the EOB.** If a state board suspends a doctor's license, the health plan holds the doctor's bills. The PRC program is then waiting for an EOB and can't see why it hasn't come.
+**A hold delays the EOB.** If a state board suspends a doctor's license, the health plan holds the doctor's bills. The PRC program is then waiting for an EOB and can't see why the EOB hasn't arrived.
 
 ## What the PRC program sees
 
-The page has four sample claims. The answer depends on the provider, the location and the day of the care:
+The page has four sample claims. The answer depends on the provider, the location and the day of the care. If more than one row of this table fits, the first one counts:
 
 | What the health plan knows | What the PRC program sees |
 |---|---|
-| A coordinator has confirmed that the provider is on the exclusion list | **Do not pay**, for care from the first day on the list. That day can be years before anyone at the plan found out |
-| The name is on the exclusion list, and no one has compared the Social Security number yet | **Wait**, because the check isn't finished. The PRC program doesn't see that a name matched, because most matches are someone else |
+| A coordinator has confirmed that the provider is on the exclusion list | **Do not pay**, for care from the first day on the list. That day can be years before anyone at the plan found out. The exclusion doesn't apply to care from before that day |
+| The provider was on the exclusion list in the past, and the care was on or after their first day on it but before the plan approved them again | **Check first**, and ask the Inspector General for the day they were reinstated. The plan only knows the day of its own approval |
+| The name is on the exclusion list, and no one has compared the Social Security number yet to see if it's the same person | **Wait**, because the check isn't finished. The PRC program doesn't see that a name matched, because most matches are someone else |
 | The provider's bills are on hold for another reason | **Wait** for the EOB. The PRC program doesn't see the reason |
+| There's no clear result from the exclusion list for the last 30 days | **Check first**, by looking the provider up on the exclusion list |
 | The plan can't pay the provider because of the Medicare opt-out list or the Preclusion List | **Check first**. Those two lists are about Medicare, so the PRC program has to decide for itself |
-| The provider was on the exclusion list in the past, and the care was before the plan approved them again | **Check first**, and ask the Inspector General for the day they were reinstated. The plan only knows the day of its own approval |
-| The last result from the exclusion list is more than 30 days old | **Check first** |
-| The plan has no record of the provider | **Check first**, because no one at the plan has checked them |
-| None of these | **Continue** with the referral, the EOB and the rate |
+| The provider isn't in the provider file described below | **Check first**, because there's no result from the exclusion list |
+| None of these | **Continue**, and check the referral, the EOB and the rate |
 
 You can change two of the answers in the demo:
 
@@ -47,18 +47,18 @@ The app only gives this information. Someone at the PRC program decides about th
 
 ## The provider file
 
-A coordinator can download a file with one row for each provider and location. The download is logged. The file has these columns:
+A coordinator can download a file with one row for each provider and location in the network. It also has a row for anyone outside the network if someone at the plan has confirmed that they're on the exclusion list. The download is logged. The file has these columns:
 
 | Column | What it contains |
 |---|---|
 | `npi`, `provider`, `location`, `city`, `state` | Who the row is about, and where they work |
 | `plan_status`, `plan_status_since` | `in_network`, `on_hold`, `do_not_pay` or `out_of_network`, and the first day it applies |
-| `exclusion_list` | `not_on_list`, `excluded`, `check_not_finished` or `no_current_check` |
-| `excluded_from`, `approved_again_on` | The first day on the exclusion list, and the day the plan approved them again. Both are empty if the provider was never on it |
-| `exclusion_list_checked_on` | The last day on which the exclusion list responded. Monthly monitoring counts if every source responded and nothing was found |
+| `exclusion_list` | `not_on_list`, `excluded`, `check_not_finished` or `no_recent_result` |
+| `excluded_from`, `approved_again_on` | The first day on the exclusion list, and the day the plan approved them again. Both are empty if the provider was never on the list |
+| `exclusion_list_checked_on` | The day of the last result from the exclusion list. A monthly check counts only if every source responded and nothing was found |
 | `file_date` | The day the file was made |
 
-The file has no reason for a hold and nothing from the Data Bank, because a Data Bank report [can't be passed on](../reference/rules.md#records-privacy-and-vendors).
+The file doesn't give the reason for a hold. It also has nothing from the Data Bank, because a Data Bank report [can't be passed on](../reference/rules.md#records-privacy-and-vendors).
 
 ## What isn't built
 
@@ -69,7 +69,7 @@ These questions have to be answered before the two systems can be connected:
 - How does the file get to the PRC program, and how often? A monthly file is too slow for a provider who was confirmed as excluded today.
 - Does the PRC system know the location of the care? The health plan's status can differ between two locations of the same doctor.
 - What happens to bills that were already paid, if an exclusion turns out to have started earlier?
-- Does the tribe also use money that isn't federal? Counsel would have to say whether an exclusion stops that payment too.
+- Does the tribe also use money that isn't federal? A lawyer would have to say whether an exclusion stops that payment too.
 - Who at the PRC program may see the file, and what agreement does the plan need for that?
 
 Referrals, eligibility, other insurance and rates belong to the PRC program, so this app doesn't handle them. The EOB comes from the health plan's claims system.

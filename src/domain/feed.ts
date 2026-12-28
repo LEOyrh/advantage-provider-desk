@@ -83,8 +83,9 @@ export const momentOf = (file: CaseFile, today: string): Moment => ({ file, stat
 
 /** The lists that stop all payment to a provider. An excluded owner only puts bills on hold, see `standingAt`. */
 const NO_PAY = ["exclusion", "preclusion", "opt_out", "facility_exclusion", "facility_preclusion"];
-/** The ones that apply to every federal health program. The others are about Medicare. */
-const FEDERAL = ["exclusion", "facility_exclusion", "staff_exclusion"];
+/** Checks of a provider against the federal exclusion list. It applies to every federal health program, and the other lists only to Medicare. */
+export const OIG_LISTS = ["exclusion", "facility_exclusion"];
+const FEDERAL = [...OIG_LISTS, "staff_exclusion"];
 
 interface About {
   today: string;
@@ -119,7 +120,7 @@ function confirmedAbout(files: CaseFile[], atWork: Confirmed[]) {
     /** The last day a match was confirmed. Names ruled out on or before that day don't count. */
     lastOn: lists.map((one) => one.on).reduce(later, ""),
     onLists: lists.map((one): Closed => ({ from: one.since, to: endOf(one) ?? null, heardOn: one.on })),
-    exclusions: lists.filter((one) => FEDERAL.includes(one.requirementId)).map((one) => ({ from: one.since, to: endOf(one) ?? null })),
+    exclusions: lists.filter((one) => FEDERAL.includes(one.requirementId)).map((one): Exclusion => ({ from: one.since, to: endOf(one) ?? null })).sort((a, b) => a.from.localeCompare(b.from)),
   };
 }
 
@@ -212,15 +213,31 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
   return { status: "in_network", since: [member.since, ...ended, ...back].reduce(later), listed, why: listed ? "In the network." : "In the network. The directory lists its doctors instead of the group." };
 }
 
+/** A time on the exclusion list. `to` is the day the plan approved the provider again, or null if it hasn't. */
+export interface Exclusion {
+  from: string;
+  to: string | null;
+}
+
 /**
- * What the federal exclusion list says about a provider: the times on it that a person confirmed, and whether a name
- * still has to be compared. Leaves out the lists that only apply to Medicare.
+ * What the federal exclusion list says about someone: the times on it that a person confirmed, and whether a name still
+ * has to be compared. Leaves out the lists that only apply to Medicare.
  */
-export function exclusionOf(subject: Subject, moments: Moment[]) {
+export function exclusionOf(npi: string, { subjects, moments }: Pick<World, "subjects" | "moments">): { exclusions: Exclusion[]; isUnfinished: boolean } {
+  const files = moments.map(({ file }) => file);
+  const subject = [...subjects.values()].find((s) => s.npi === npi);
+  if (!subject) {
+    const stop = neverPaid(npi, { subjects, files });
+    return { exclusions: stop ? [{ from: stop.since, to: null }] : [], isUnfinished: false };
+  }
   const own = moments.filter(({ file }) => file.record.subject.id === subject.id);
-  const atWork = subject.kind === "practitioner" ? atWorkIn(moments.flatMap(({ file }) => confirmedIn(file)), subject.npi) : [];
-  const { exclusions, lastOn } = confirmedAbout(own.map(({ file }) => file), atWork);
-  return { exclusions, unfinished: namesToCompare(own, subject, lastOn).some(({ source }) => source === "oig_exclusions") };
+  const { exclusions, lastOn } = confirmedAbout(own.map(({ file }) => file), atWorkIn(files.flatMap(confirmedIn), npi));
+  const lastAnswer = ({ file }: Moment) => file.checks.filter((c) => OIG_LISTS.includes(c.requirementId) && c.answer !== null).map((c) => c.checkedOn).reduce(later, "");
+  const newest = own.map(lastAnswer).reduce(later, "");
+  // A provider can be declined for another reason before anyone has compared the name. The name then stays open until the
+  // list is checked again.
+  const open = own.map((one) => (one.file.decision?.outcome === "declined" && lastAnswer(one) === newest ? { ...one, file: { ...one.file, decision: null } } : one));
+  return { exclusions, isUnfinished: namesToCompare(open, subject, lastOn).some(({ source }) => source === "oig_exclusions") };
 }
 
 /**

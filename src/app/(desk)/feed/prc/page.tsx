@@ -12,7 +12,7 @@ import { getStaffSession } from "@/server/session";
 export const metadata: Metadata = { title: "PRC claims" };
 
 const TONE: Record<Step, string> = { do_not_pay: "text-flag", wait: "text-wait", check_first: "text-wait", go_on: "text-stamp" };
-const LIST_NAMES: Record<ListResult, string> = { excluded: "On the list", unfinished: "Check not finished", not_listed: "Not on the list", too_old: "No recent check" };
+const LIST_NAMES: Record<ListResult, string> = { excluded: "On the list", unfinished: "Check not finished", not_listed: "Not on the list", too_old: "No recent result" };
 
 /** A provider about whom the PRC program needs to do something. */
 const needsCare = ({ list, plan }: PrcRecord) => list !== "not_listed" || plan !== "in_network";
@@ -40,7 +40,7 @@ export default async function PrcPage() {
         <section className="mt-8 max-w-5xl">
           <h2>Sample claims</h2>
           <p className="mt-1 max-w-[66ch] text-soft">
-            The last column shows what the PRC program would see for each claim. It changes when a provider&rsquo;s status changes in this app.
+            The last column shows what the PRC program would see for each claim. The answer changes when a provider&rsquo;s status changes in this app.
           </p>
           <Table className="min-w-[48rem] table-fixed" heads={[{ name: "Claim", width: "w-32" }, { name: "Provider", width: "w-48" }, { name: "Day of the care", width: "w-44" }, { name: "Next step for the PRC program" }]}>
             {PRC_CLAIMS.map(({ id, npi, provider, placeId, careOn }) => {

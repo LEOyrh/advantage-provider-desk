@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import { addDays, longDate } from "./dates";
-import { exclusionOf, type Entry, type Status } from "./feed";
+import { OIG_LISTS, exclusionOf, type Entry, type Exclusion, type Status } from "./feed";
 import type { Moment } from "./evaluate/line";
 import { REQUIREMENTS } from "./policy";
-import type { CaseFile, Subject } from "./types";
+import type { Subject } from "./types";
 
 /**
  * What a tribal Purchased/Referred Care (PRC) program needs to know about a provider. A PRC program buys care from
@@ -14,12 +14,6 @@ import type { CaseFile, Subject } from "./types";
 /** What the exclusion list says. "unfinished" doesn't say why, because most matching names are someone else's. */
 export type ListResult = "excluded" | "unfinished" | "not_listed" | "too_old";
 
-/** A time on the exclusion list. `to` is the day the plan approved the provider again, or null if it hasn't. */
-export interface Exclusion {
-  from: string;
-  to: string | null;
-}
-
 export interface PrcRecord {
   npi: string;
   name: string;
@@ -28,8 +22,11 @@ export interface PrcRecord {
   plan: Status;
   planSince: string;
   list: ListResult;
+  /** The earliest one first. */
   exclusions: Exclusion[];
-  /** The last day on which the exclusion list responded about this provider. */
+  /** Someone still has to compare a name. This can also be true for a provider who is on the list with another entry. */
+  isUnfinished: boolean;
+  /** The day of the last result from the exclusion list. */
   checkedOn: string | null;
 }
 
@@ -39,19 +36,6 @@ interface Run {
   results: { providerId: string; asked: number; hits: string[] }[];
 }
 
-const LISTS = ["exclusion", "facility_exclusion"];
-export const LIST_DAYS = REQUIREMENTS.find((r) => r.id === "exclusion")!.maxAgeDays!;
-
-/**
- * A monthly run stores a result on a file only if a person has to look at it. A run without hits therefore counts as a
- * check, and for a run with hits only the results on the file count.
- */
-function lastCheck(subject: Subject, files: CaseFile[], runs: Run[]): string | null {
-  const onFile = files.filter((file) => file.record.subject.id === subject.id).flatMap((file) => file.checks.filter((c) => LISTS.includes(c.requirementId) && c.answer !== null && !c.copyOf).map((c) => c.checkedOn));
-  const monthly = runs.filter((run) => run.results.some((r) => r.providerId === subject.id && r.asked > 0 && r.hits.length === 0)).map((run) => run.ranOn);
-  return [...onFile, ...monthly].sort().at(-1) ?? null;
-}
-
 interface World {
   today: string;
   subjects: Map<string, Subject>;
@@ -59,18 +43,59 @@ interface World {
   runs: Run[];
 }
 
-/** One record for each provider and location that the claims system also has. */
-export function prcRecords(entries: Entry[], { today, subjects, moments, runs }: World): PrcRecord[] {
-  const files = moments.map(({ file }) => file);
-  return entries.flatMap(({ npi, name, providerId, place, status, since }) => {
-    const subject = providerId === null ? undefined : subjects.get(providerId);
-    if (!subject) return [];
-    const { exclusions, unfinished } = exclusionOf(subject, moments);
-    const checkedOn = lastCheck(subject, files, runs);
-    const isOld = checkedOn === null || addDays(checkedOn, LIST_DAYS) < today;
-    const list: ListResult = exclusions.some(({ to }) => to === null) ? "excluded" : unfinished ? "unfinished" : isOld ? "too_old" : "not_listed";
-    return [{ npi, name, place: { id: place.id, name: place.name, city: place.city, state: place.state }, plan: status, planSince: since, list, exclusions, checkedOn }];
+/** A provider of the plan, or someone who only works for one and has no file. They have a null `id`. */
+interface Who {
+  id: string | null;
+  npi: string;
+  name: string;
+}
+
+export const LIST_DAYS = REQUIREMENTS.find((r) => r.id === "exclusion")!.maxAgeDays!;
+
+/**
+ * A monthly run stores a result on a file only if a person has to look at it. A run without hits therefore counts as a
+ * check, and for a run with hits only the results on the file count.
+ */
+function lastCheck({ id, npi }: Who, { moments, runs }: World): string | null {
+  const onFile = moments.flatMap(({ file }) =>
+    file.checks
+      .filter((c) => (file.record.subject.id === id ? OIG_LISTS.includes(c.requirementId) : c.requirementId === "staff_exclusion" && c.target === npi))
+      .filter((c) => c.answer !== null && !c.copyOf)
+      .map((c) => c.checkedOn),
+  );
+  const monthly = runs.filter((run) => run.results.some((r) => r.providerId === id && r.asked > 0 && r.hits.length === 0)).map((run) => run.ranOn);
+  return [...onFile, ...monthly].sort().at(-1) ?? null;
+}
+
+function recordOf(who: Who, place: PrcRecord["place"], stands: Pick<PrcRecord, "plan" | "planSince"> | null, world: World): PrcRecord | null {
+  const { exclusions, isUnfinished } = exclusionOf(who.npi, world);
+  const running = exclusions.find(({ to }) => to === null);
+  // Someone without a place in the network only matters here if federal money can't pay them.
+  const plan = stands ?? (running ? { plan: "do_not_pay" as const, planSince: running.from } : null);
+  if (!plan) return null;
+  const checkedOn = lastCheck(who, world);
+  const isOld = checkedOn === null || addDays(checkedOn, LIST_DAYS) < world.today;
+  const list: ListResult = running ? "excluded" : isUnfinished ? "unfinished" : isOld ? "too_old" : "not_listed";
+  return { npi: who.npi, name: who.name, place: { id: place.id, name: place.name, city: place.city, state: place.state }, ...plan, list, exclusions, isUnfinished, checkedOn };
+}
+
+/**
+ * One record for each provider and location in the network. People with a confirmed exclusion and no place in the
+ * network also get one, with the location of the organization that reported them.
+ */
+export function prcRecords(entries: Entry[], world: World): PrcRecord[] {
+  const known = entries.flatMap(({ npi, name, providerId, place, status, since }) =>
+    providerId !== null && world.subjects.has(providerId) ? (recordOf({ id: providerId, npi, name }, place, { plan: status, planSince: since }, world) ?? []) : [],
+  );
+  const all = [...world.subjects.values()];
+  const staff = all.flatMap((s) => (s.kind === "organization" ? s.staff.map((one) => ({ who: { id: null, npi: one.id, name: one.name }, place: s.locations[0] })) : []));
+  const has = new Set(known.map(({ npi }) => npi));
+  const others = [...all.map((s) => ({ who: { id: s.id, npi: s.npi, name: s.name }, place: s.locations[0] })), ...staff].flatMap(({ who, place }) => {
+    if (has.has(who.npi) || !place) return [];
+    has.add(who.npi);
+    return recordOf(who, place, null, world) ?? [];
   });
+  return [...known, ...others];
 }
 
 export type Step = "do_not_pay" | "wait" | "check_first" | "go_on";
@@ -81,31 +106,35 @@ export interface Advice {
   says: string;
 }
 
+const NEXT = "Next, check the referral, the health plan’s explanation of benefits (EOB) and the rate.";
+
 /**
  * What a PRC program should do about a claim, given the day of the care. Exclusions come first, because they apply to
  * the program itself. A person at the program still decides.
  */
 export function adviseOn(record: PrcRecord | null, careOn: string): Advice {
-  if (!record) return { step: "check_first", says: "The health plan has no record of this provider, so it has not checked them. Look them up on the exclusion list before paying." };
-  const { list, exclusions, checkedOn, plan, planSince } = record;
-  const during = exclusions.find(({ from, to }) => from <= careOn && (to === null || careOn < to));
-  if (during?.to === null) {
-    return { step: "do_not_pay", says: `The provider has been on the exclusion list since ${longDate(during.from)}. Federal money cannot pay for care from that day on, except for some emergencies. If the health plan paid nothing, the program cannot pay the rest either.` };
+  if (!record) return { step: "check_first", says: "The health plan’s provider file does not include this provider, so there is no result from the exclusion list. Look the provider up on that list before paying." };
+  const { list, exclusions, isUnfinished, checkedOn, plan, planSince } = record;
+  const running = exclusions.find(({ to }) => to === null);
+  if (running && running.from <= careOn) {
+    return { step: "do_not_pay", says: `The provider has been on the exclusion list since ${longDate(running.from)}. Federal money cannot be used for care from that day on, except for some emergencies. This also applies to the part of the bill that the health plan did not pay.` };
   }
-  if (during) return { step: "check_first", says: `The provider was on the exclusion list from ${longDate(during.from)}, and the health plan approved them again on ${longDate(during.to!)}. Ask the Office of Inspector General for the day they were reinstated.` };
-  if (list === "unfinished") return { step: "wait", says: "The health plan has not finished checking this provider against the exclusion list. Wait for the result before paying." };
-  if (list === "too_old") return { step: "check_first", says: `The health plan has no result from the exclusion list for the last ${LIST_DAYS} days. Look the provider up before paying.` };
-  if (plan === "do_not_pay") return { step: "check_first", says: "The health plan cannot pay this provider because of a Medicare rule. The provider is not on the exclusion list, so the program has to decide whether it can pay." };
+  const ended = exclusions.find(({ from, to }) => to !== null && from <= careOn && careOn < to);
+  if (ended) return { step: "check_first", says: `The provider was on the exclusion list from ${longDate(ended.from)}, and the health plan approved them again on ${longDate(ended.to!)}. Ask the Office of Inspector General for the day they were reinstated.` };
+  if (isUnfinished) return { step: "wait", says: "The health plan has not finished checking this provider against the exclusion list. Wait for the result before paying." };
+  if (running) return { step: "go_on", says: `The provider has been on the exclusion list since ${longDate(running.from)}. The care was before that day, so the exclusion does not apply to it. ${NEXT}` };
   if (plan === "on_hold" && planSince <= careOn) return { step: "wait", says: "The health plan is holding this provider’s bills, so its explanation of benefits (EOB) will come later. The program pays after the plan and needs the EOB first." };
-  const checked = `The provider was not on the exclusion list on ${longDate(checkedOn!)}.`;
+  if (list === "too_old") return { step: "check_first", says: `The health plan has no clear result from the exclusion list for the last ${LIST_DAYS} days. Look the provider up on that list before paying.` };
+  if (plan === "do_not_pay" && planSince <= careOn) return { step: "check_first", says: "The health plan cannot pay this provider because of a Medicare rule. The provider is not on the exclusion list, so the program has to decide whether it can pay." };
+  const checked = `The provider was not on the exclusion list at the last check on ${longDate(checkedOn!)}.`;
   const unpaid = plan === "in_network" && careOn < planSince ? `it pays this provider for care from ${longDate(planSince)} on` : plan === "out" && planSince <= careOn ? `the provider left its network on ${longDate(planSince)}` : null;
-  if (unpaid) return { step: "go_on", says: `${checked} The health plan may have paid nothing, because ${unpaid}. Look at its explanation of benefits (EOB) first.` };
-  return { step: "go_on", says: `${checked} Continue with the referral, the health plan’s explanation of benefits (EOB) and the rate.` };
+  if (unpaid) return { step: "go_on", says: `${checked} The health plan may have paid nothing, because ${unpaid}. Look at the health plan’s explanation of benefits (EOB) first.` };
+  return { step: "go_on", says: `${checked} ${NEXT}` };
 }
 
 /** The codes in the provider file. Another system reads them, so they stay the same when the words on the page change. */
 const PLAN_CODES: Record<Status, string> = { in_network: "in_network", on_hold: "on_hold", do_not_pay: "do_not_pay", out: "out_of_network" };
-const LIST_CODES: Record<ListResult, string> = { excluded: "excluded", unfinished: "check_not_finished", not_listed: "not_on_list", too_old: "no_current_check" };
+const LIST_CODES: Record<ListResult, string> = { excluded: "excluded", unfinished: "check_not_finished", not_listed: "not_on_list", too_old: "no_recent_result" };
 
 export const PRC_COLUMNS = ["npi", "provider", "location", "city", "state", "plan_status", "plan_status_since", "exclusion_list", "excluded_from", "approved_again_on", "exclusion_list_checked_on", "file_date"];
 
@@ -113,7 +142,6 @@ export const PRC_COLUMNS = ["npi", "provider", "location", "city", "state", "pla
 export const prcRows = (records: PrcRecord[], today: string): string[][] =>
   records.map(({ npi, name, place, plan, planSince, list, exclusions, checkedOn }) => {
     // Someone can have been on the list more than once. The program needs the time that is still running, or the last one.
-    const times = [...exclusions].sort((a, b) => a.from.localeCompare(b.from));
-    const last = times.find(({ to }) => to === null) ?? times.at(-1);
+    const last = exclusions.find(({ to }) => to === null) ?? exclusions.at(-1);
     return [npi, name, place.name, place.city, place.state, PLAN_CODES[plan], planSince, LIST_CODES[list], last?.from ?? "", last?.to ?? "", checkedOn ?? "", today];
   });
