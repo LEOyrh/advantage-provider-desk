@@ -20,7 +20,7 @@ Some items need fewer steps, because there's nothing to read or no source to che
 
 When you open the demo you get your own copy of the data, so you can change anything. Use the menu at the top right to switch between people.
 
-1. **Nora Pell, coordinator.** Open Joel Marsh. The AI's reading of his board certificate was rejected because its quote didn't show the value. Read the certificate yourself and request the missing documents. Then switch to **Joel Marsh** and send them.
+1. **Nora Pell, coordinator.** Open Joel Marsh. The AI read the specialty on his board certificate correctly but copied the wrong line, so the app rejected the specialty. Read the certificate yourself and request the missing documents. Then switch to **Joel Marsh** and send them.
 2. **Nora Pell** again. Open Renata Kessler-Boyd. Her application says she was never disciplined, but the Texas record shows a disciplinary action under an earlier name.
 3. **Ike Sandoval, coordinator.** Open Redbud Trail Home Health and look at its second owner. Confirm that he is the person on the exclusion list, and see how the file changes.
 4. **Dr. Marcus Osei, committee chair.** Try to decline Redbud for the wrong reason. Then decline it for one that fits, and name Dr. Ingrid Lund as the second reviewer. Switch to **Dr. Lund** to confirm the decline or send it back.
@@ -63,7 +63,7 @@ These files show how the app works:
 |---|---|
 | [policy.ts](src/domain/policy.ts) | Lists every requirement with its rule, its source and how long a check stays valid |
 | [evaluate/index.ts](src/domain/evaluate/index.ts) | Works out the status of a file from its evidence |
-| [ground.ts](src/domain/ground.ts) | Checks that the AI's quote is in the document and shows the value |
+| [ground.ts](src/domain/ground.ts) | Checks that the line the AI copied is in the document and shows the value |
 | [decide.ts](src/domain/decide.ts) | Says who can approve or decline a provider, and what the decision has to contain |
 | [unit-of-work.ts](src/server/unit-of-work.ts) | Saves a change and its log entry in one transaction |
 | [declines.ts](src/server/declines.ts) | Handles the second signature that a decline needs |

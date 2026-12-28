@@ -8,7 +8,7 @@ Advantage Provider Desk is one Next.js app with one Postgres database. AI and ou
 %% Input from the browser, readings from the AI model and results from sources all go through commands into Postgres. The evaluate function reads the evidence and the policy. The pages show its result, and the directory and the claims system are updated from it.
 flowchart TB
   B[Browser] --> A[Server actions<br/>check the form]
-  M[AI model] --> G[Quote check]
+  M[AI model] --> G[Value check]
   S[Boards, registries<br/>and lists] --> Q[Source adapters]
   A --> C[Commands<br/>role, lock, change, log]
   G --> C
@@ -32,7 +32,7 @@ The diagram shows how evidence moves through the app. The table below also lists
 | Notices | Decide who needs to know about a change, and send the matching email | [notices.ts](../../src/domain/notices.ts), [outbox.ts](../../src/server/outbox.ts), [explained](notifications.md) |
 | Evaluate | Compares the evidence with the policy on a given date, and returns the status of the file, its items and its issues | [evaluate](../../src/domain/evaluate/index.ts) |
 | Policy | Lists what the plan requires. Each rule names the law, Medicare guidance or NCQA standard it comes from, or says that it is the plan's own choice | [policy.ts](../../src/domain/policy.ts) |
-| Quote check | Checks that a value is really in the document | [ground.ts](../../src/domain/ground.ts) |
+| Value check | Checks that each value the AI gives is really in the document | [ground.ts](../../src/domain/ground.ts), [fields.ts](../../src/domain/fields.ts), [explained](../product/ai.md#how-a-reading-is-checked) |
 | Sources | One function that looks up a provider in any outside source | [sources](../../src/sources/index.ts), [NPI registry](../../src/sources/registry.ts) |
 | Directory and claims | Use the decisions, the rosters (who works where) and the status of each file to work out what the directory and the claims system need to know. Then send it to them. The app shows an update as not received until the claims system returns a receipt | [rules](../../src/domain/feed.ts), [sending](../../src/server/feed.ts), [explained](feed.md) |
 | Database | Stores the evidence, and enforces most of the rules about who may sign and what may change | [001_init.sql](../../db/migrations/001_init.sql) |

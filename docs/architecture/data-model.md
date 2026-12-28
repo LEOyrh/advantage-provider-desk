@@ -140,7 +140,7 @@ The diagrams show the most important columns. The [SQL](../../db/migrations/001_
 |---|---|---|
 | `credential_case` | One review of one provider | A first application, a recredentialing or a monthly finding. When someone applies again, `follows` names the previous file. A recredentialing file stores the day it is `due_on` |
 | `document` | A document the applicant sent | Points to the request it answers |
-| `reading` | One value from one document | The value, the quote, who read it, and whether the quote was confirmed |
+| `reading` | One value from one document | The value, the line it was copied from (`quote`), who read it, and whether the app found the value in that line |
 | `source_check` | One check of one source | Records whether the source responded or was unavailable. A manual check needs a name and a method. When someone applies again, any problem a source reported is copied, and `copy_of` names the original result. A Data Bank report is never copied |
 | `line_review` | A person's signature for an item | Stores the fingerprint of the evidence they saw |
 | `resolution` | A person's resolution of an issue | Stores a fingerprint, a reason, and an identity check for name matches. It also stores which name or action it was, so the same one does not have to be resolved twice |

@@ -67,7 +67,7 @@ stateDiagram-v2
 |---|---|---|
 | Ask the applicant | Coordinator | A document is missing or no longer valid |
 | With the applicant | Applicant | The plan asked for something, and the applicant hasn't sent it yet |
-| Read manually | Coordinator | The AI couldn't read a value, or the words it quoted don't show it. If a question is missing from a form, the coordinator asks for a complete form instead |
+| Read manually | Coordinator | The AI couldn't read a value, or it copied a line that doesn't show the value. If a question is missing from a form, the coordinator asks for a complete form instead |
 | Check the source | Coordinator | The source hasn't been checked yet, didn't respond, or returned a result with a problem |
 | Second manual check | Another coordinator | One person verified the item manually, and a second person has to do the same check. If their results differ, one of them checks again |
 | Resolve | Coordinator | There is an issue, and a person has to decide what it means |

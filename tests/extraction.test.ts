@@ -10,6 +10,30 @@ import recorded from "@/extraction/recorded.json";
 import { score } from "@/extraction/score";
 import { ALL_PAPERS, CASES, MEMBERS } from "@/seed/world";
 
+describe("the examples on the Use of AI page", () => {
+  const license = ALL_PAPERS.find((paper) => paper.key === "fenwick/license")!.body;
+  const passes = (value: string, quote: string, text = license) => ({
+    shown: isGrounded(text, { value, quote }),
+    labelled: fits("license_expires", { value, quote }),
+  });
+
+  it("accept the expiry date with its own line", () => {
+    expect(passes("2027-06-30", "Expires June 30, 2027")).toEqual({ shown: true, labelled: true });
+  });
+  it("reject a line the AI made up", () => {
+    expect(passes("2028-06-30", "Expires June 30, 2028").shown).toBe(false);
+  });
+  it("reject a value the copied line doesn't show", () => {
+    expect(passes("2027-07-30", "Expires June 30, 2027").shown).toBe(false);
+    expect(isGrounded("Delia Farrow, 12.5%", { value: "Delia Farrow, 12%", quote: "Delia Farrow, 12.5%" })).toBe(false);
+  });
+  it("reject the date after another label, and two dates after the right one", () => {
+    expect(passes("2012-07-02", "First issued July 2, 2012")).toEqual({ shown: true, labelled: false });
+    const line = "Expires June 30, 2027 June 30, 2029";
+    for (const date of ["2027-06-30", "2029-06-30"]) expect(passes(date, line, line)).toEqual({ shown: true, labelled: false });
+  });
+});
+
 describe("the quote check", () => {
   const page = "Named insured:  Joel Marsh, NP\nEach claim:  $1,000,000\nPolicy period: 07/01/2026 to 07/01/2027\n  2. Victor Stroud, 35%";
 

@@ -12,13 +12,13 @@ The database doesn't store that an item is verified. Each time a page loads, the
 
 ### 2. AI only reads documents
 
-The model copies values from a document and must quote the words they came from. It can only fill in values. The app gives it no place to enter a status, resolve an issue or suggest a decision. It is never shown the results from the sources, so they can't influence how it reads a document.
+The model copies values from a document, and for each value it also has to copy the line that contains the value. It can only fill in values. The app gives it no place to enter a status, resolve an issue or suggest a decision. It is never shown the results from the sources, so they can't influence how it reads a document.
 
 **Cost:** people have to review every item themselves, because the AI doesn't recommend a decision. We accept that, because an auditor will ask who approved a provider and on what evidence, and that has to be a person.
 
 ### 3. Code and people check the AI readings
 
-The AI has to quote the words it took a value from. The app accepts the value only if those words are in the document and show the value. The value must also be in a format the rules can use. For example, if a document says June 30, 2027, the AI has to return it as 2027-06-30. The app needs that format to tell whether the date has passed. Both checks are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
+For every value, the AI also has to copy the line of the document that contains the value. The app accepts the value only if that line is in the document and shows the value. The value must also be in a format the rules can use. For example, if a document says June 30, 2027, the AI has to return it as 2027-06-30. The app needs that format to tell whether the date has passed. Both checks are short pieces of ordinary code with tests ([ground.ts](../src/domain/ground.ts), [fields.ts](../src/domain/fields.ts)).
 
 A scan has no text of its own, so a plain text recognition program supplies the text for this check. Values it can't find go to a second AI from another company, and then to a person, even if the two AIs agree. In our test on a blurred license, [both read the same wrong number](architecture/reading.md#test-results-for-the-two-ai-models), so a match between them doesn't count as verification.
 

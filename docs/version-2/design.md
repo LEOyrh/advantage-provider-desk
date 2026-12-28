@@ -109,14 +109,14 @@ The signer gets a copy. The stored copy cannot be changed. An application has to
 **The design uses both a vision model and text recognition, for different jobs.**
 
 ```mermaid
-%% Each uploaded page is converted to an image. Text recognition on our own server finds the words, and Social Security numbers are blacked out. The model reads what is left. Its quote is checked against the recognized words. If they match, the reading is accepted. If they do not, a person reads the page.
+%% Each uploaded page is converted to an image. Text recognition on our own server finds the words, and Social Security numbers are blacked out. The model reads what is left. The line it copied is checked against the recognized words. If they match, the reading is accepted. If they do not, a person reads the page.
 flowchart TD
   U[Upload] --> S[Scan for viruses]
   S --> I[Page as an image]
   I --> O[Text recognition<br/>on our own server]
   O --> B[Black out Social<br/>Security numbers]
-  B --> V[Vision model:<br/>value and quote]
-  V --> C{Quote found in the<br/>recognized words?}
+  B --> V[Vision model:<br/>value and copied line]
+  V --> C{Line found in the<br/>recognized words?}
   C -- yes --> R[Reading, with its<br/>location highlighted]
   C -- no --> P[A person reads it]
 ```
