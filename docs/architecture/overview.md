@@ -74,6 +74,8 @@ The app and the database run in Northern Virginia. Vercel calls this region Wash
 
 Vercel can start a job in the app once an hour. It creates [reminders about deadlines](notifications.md#deadline-reminders) and sends the emails and claims updates that are still waiting. We turned this job off in the demo. Instead, the app checks the deadlines the first time someone opens a copy of the demo that day, and it sends what is waiting the next time someone saves a change. For the claims system, a coordinator can also press **Send again**.
 
+The demo sends real emails only to people who sign up with an email address. They get a link when they sign up or reset their password. They also get a short email when their password changes, or when there is news about their own application. The staff in the demo are fictional, so the app shows them notices but sends them no emails. See [Notifications](notifications.md).
+
 These docs are built ahead of time, so they load even if the database is down. Only the [Deployments](/docs/deployments) page needs the database, and it shows a message if it can't read its list.
 
 ## Size
