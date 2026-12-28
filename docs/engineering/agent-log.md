@@ -70,7 +70,7 @@ An AI agent, Claude Code, wrote most of the code for this prototype. This page s
 
 **What went wrong.** The app tells the claims system which providers the plan can pay. A plan isn't allowed to pay a doctor who is on the federal exclusion list, so the app has to stop those payments. We built this, and all 1,424 tests passed.
 
-Then we asked a second agent to look for mistakes. It took a sample doctor who was on the list and moved the app's date ahead by 31 days. A check of the list only counts for 30 days, so the app dropped the old check. By mistake, it also forgot that the doctor was on the list. The next time someone saved anything in the app, the app would have told the claims system to pay that doctor again.
+Then we asked a second agent to look for mistakes. It took a sample doctor who was on the list and set the date in our prototype ahead by 31 days, to see what happens a month later. NCQA, which accredits health plans, wants them to check the list again at least once a month, so in our app a check expires after 30 days. When this one expired, the app asked for a new check, as it should. By mistake, it also forgot that the doctor was on the list. The next time someone saved anything in the app, the app would have told the claims system to pay that doctor again.
 
 **Why our tests missed it.** Some tests moved the date ahead, and others put a doctor on the list. None of them did both.
 

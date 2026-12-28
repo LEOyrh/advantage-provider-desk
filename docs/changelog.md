@@ -12,6 +12,7 @@ December 27, 2026.
 - A coordinator who can't open the result can't review that item, resolve an issue on it or ask a colleague about it either.
 - The explanation of "Data Bank" now says who can open its results.
 - We rewrote the page about [working with an AI agent](engineering/agent-log.md). It's much shorter, and you can follow it without a technical background.
+- The Rules page now says that NCQA wants plans to check the lists and boards again at least once a month. NCQA had changed this to every 30 days in July 2025 and took that back in September. The app still checks every 30 days, which NCQA accepts.
 
 **How it was checked**
 

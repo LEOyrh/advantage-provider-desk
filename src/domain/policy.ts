@@ -118,7 +118,7 @@ const NO_EXCLUDED: Citation = {
   strength: "Federal",
 };
 const MONTHLY: Citation = {
-  text: "Check again at least every 30 calendar days between reviews.",
+  text: "Check again at least once a month between reviews. Every 30 days is accepted too.",
   cite: "NCQA CR 5, Element A",
   strength: "NCQA",
 };

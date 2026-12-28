@@ -67,7 +67,8 @@ const decide = async (who: string, id: string, input: DecisionInput, day = DEMO_
   return decideFully(await as(who, day), id, { ...input, fingerprint: evidenceHash(evidenceRecord(file, evaluate(file, day))) });
 };
 /** Everything a coordinator does between the papers and the decision. */
-async function work(id: string, day = DEMO_DATE, who = "ike") {
+async function work(id: string, day = DEMO_DATE, by?: string) {
+  const who = by ?? (await load(id)).record.assignedTo;
   if ((await state(id, day)).lines.some((line) => line.state === "check")) ok(await cmd.runChecks(await as(who, day), id, null));
   for (const f of (await state(id, day)).findings.filter((one) => !one.resolution)) {
     const outcome = (["explained", "accepted_alternative", "not_the_same_person", "for_committee"] as const).find((one) => f.settledBy.includes(one))!;
