@@ -187,6 +187,11 @@ export const pages: Safeguard[] = [
   ...inFile("src/components/feed.tsx", [
     ["take whoever saves a language for somebody who has said the last name", "listing?.lastName) ?? \"\"}", "listing?.lastName) ?? names[0]}"],
   ]),
+  ...inFile("src/components/follow.tsx", [
+    ["show another item after somebody signs the open one", 'queueMicrotask(() => window.history.replaceState(null, "", address.pathname + address.search + address.hash));', ""],
+    ["lose the open item after a switch to another person", "address.hash));\n  });", "address.hash));\n  }, [watch]);"],
+    ["change the address before the router can notice it", 'queueMicrotask(() => window.history.replaceState(null, "", address.pathname + address.search + address.hash));', 'window.history.replaceState(null, "", address.pathname + address.search + address.hash);'],
+  ]),
   ...inFile("src/components/proposed.tsx", [
     ["show the form of the second reviewer to everybody", "person.id === proposed.reviewer ? (", "person.id !== \"\" ? ("],
     ["show the button to withdraw a decline to everybody", "{person.id === proposed.by && (", "{person.id !== \"\" && ("],
