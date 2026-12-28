@@ -85,9 +85,9 @@ describe("the rules, without a database", () => {
     expect(lineOf(await fileOf(subject(operatedBy), operatedBy), "facility_cover")).toMatchObject({ state: "settle", findings: [{ kind: "tort_cover", settledBy: ["accepted_alternative", "for_committee"] }] });
   });
 
-  it("asks an urban Indian organization for its policy, because the law about tribes does not name it", async () => {
+  it("asks an urban Indian organization for its policy, and says that the law covers it too", async () => {
     const line = lineOf(await fileOf(subject("urban"), "tribe"), "facility_cover");
-    expect(line).toMatchObject({ state: "ask_applicant", findings: [{ kind: "missing", detail: expect.stringContaining("does not name urban Indian organizations") }] });
+    expect(line).toMatchObject({ state: "ask_applicant", findings: [{ kind: "missing", detail: expect.stringContaining("the app does not accept its letter yet") }] });
   });
 
   it("sees that a letter is about somebody else", async () => {

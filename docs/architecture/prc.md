@@ -21,6 +21,8 @@ One visit can go through both. The health plan pays first and sends an explanati
 
 For example, an excluded cardiologist sends the health plan a bill for $480. The plan pays nothing because of the exclusion, so the EOB shows that the whole bill is unpaid. If the PRC program doesn't know about the exclusion, it could pay the bill, although federal money can't be used for it.
 
+**A suspended license can stop the payment too.** If a state has suspended a provider's license, no federal health care program can pay that provider for the care of an Indian patient ([25 U.S.C. 1647a(b)(2)](https://www.law.cornell.edu/uscode/text/25/1647a)). The plan checks every month whether the licenses in its network are still in effect. The plan doesn't check the license of a doctor who has left, so the PRC program has to look it up.
+
 **A hold delays the EOB.** If a state board suspends a doctor's license, the health plan holds the doctor's bills. The PRC program is then waiting for an EOB and can't see why the EOB hasn't arrived.
 
 ## What the PRC program sees
@@ -29,14 +31,15 @@ The page has four sample claims. The answer depends on the provider, the locatio
 
 | What the health plan knows | What the PRC program sees |
 |---|---|
-| A coordinator has confirmed that the provider is on the exclusion list | **Do not pay**, for care from the first day on the list. That day can be years before anyone at the plan found out. The exclusion doesn't apply to care from before that day, so the PRC program then usually sees **Continue** |
+| A coordinator has confirmed that the provider is on the exclusion list | **Do not pay**, for care from the first day on the list. That day can be years before anyone at the plan found out. The exclusion doesn't apply to care from before that day, but the PRC program still has to look up the license, so it sees **Check first** |
 | The provider was on the exclusion list in the past, and the care was on or after their first day on it but before the plan approved them again | **Check first**, and ask the Inspector General for the day they were reinstated. The plan only knows the day of its own approval |
 | The name is on the exclusion list, and no one has compared the Social Security number yet to see if it's the same person | **Wait**, because the check isn't finished. The PRC program doesn't see that a name matched, because most matches are someone else. If the provider is no longer in the network at that location, the plan may never finish the check, so the answer is **Check first** |
 | The provider's bills are on hold for another reason | **Wait** for the EOB. The PRC program doesn't see the reason |
 | There's no clear result from the exclusion list for the last 30 days | **Check first**, by looking the provider up on the exclusion list |
 | The plan can't pay the provider because of the Medicare opt-out list or the Preclusion List | **Check first**. Those two lists are about Medicare, so the PRC program has to decide for itself |
 | The provider isn't in the provider file described below | **Check first**, because the file doesn't show whether they're on the exclusion list |
-| None of these | **Continue**, and check the referral, the EOB and the rate |
+| The provider has left the network, or the care was before the first day of the provider's current status | **Check first**, by looking up whether the provider's state license was in effect on the day of the care. The provider file doesn't say that, and it doesn't say why the provider left or why the status changed |
+| None of these, so the provider was in the network on the day of the care | **Continue**, and check the referral, the EOB and the rate |
 
 You can change two of the answers in the demo:
 

@@ -85,6 +85,7 @@ src/app          Pages
 src/components   The parts of the pages
 src/guide        The guided tour and the explanations of terms
 src/geo          The counties and towns for the map of Oklahoma
+src/motion       The animations
 src/docs, docs   The documentation site, and the pages it is made from
 tests            The tests
 scripts          Tools, such as the one behind npm run break
@@ -104,7 +105,7 @@ npm run dev
 | `npm test` | Tests the rules, commands and database guards against a real Postgres |
 | `npm run break` | Breaks a list of safeguards, one at a time in a copy of the project, and checks that a test fails each time |
 | `npm run eval` | Scores the recorded AI readings against the known answers |
-| `npm run extract` | Runs the model on every document again. Needs the Claude command line tool, signed in |
+| `npm run extract` | Runs the model again on the sample documents whose prompt has changed. Needs the Claude command line tool, signed in |
 | `npm run migrate` | Sets up a hosted database. Needs `DATABASE_URL` |
 
 ## License

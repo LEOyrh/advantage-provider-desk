@@ -62,7 +62,7 @@ The National Practitioner Data Bank is a federal database with reports about mal
 
 ### 10. One app and one database
 
-The prototype is one Next.js app with one Postgres database. All of its code is in one place, about 26,000 lines without the tests. We didn't add a separate system for queues or workflows, because the database can do what the prototype needs. For example, [emails wait in a table](architecture/notifications.md#how-emails-are-sent) until they are sent. The automatic tests use the same kind of database as the app.
+The prototype is one Next.js app with one Postgres database. All of its code is in one place, about 28,000 lines without the tests. We didn't add a separate system for queues or workflows, because the database can do what the prototype needs. For example, [emails wait in a table](architecture/notifications.md#how-emails-are-sent) until they are sent. The automatic tests use the same kind of database as the app.
 
 **Cost:** source checks don't run in the background, so the user has to wait for the result. Real sources can be slow, so a real version needs background jobs. They are part of [version 2](version-2/design.md#order-of-work).
 
@@ -206,7 +206,7 @@ We read the federal rules, the Oklahoma rules and NCQA's public guides ([Rules](
 | The plan can accept a letter instead of a facility's state license when the Indian Health Service, a tribe or tribal organization, or an urban Indian organization operates it | This is how we read 25 U.S.C. 1647a. That law is about taking part in federal health care programs. It wasn't written for Medicare Advantage plans, and some parts of it only cover care for Indians | Counsel |
 | The facility's own letter is enough to show that it meets the state's standards | These facilities don't need a state license if they meet the state's standards for one. The law doesn't say how a plan should check that, so we accept a letter in which the facility confirms it | Compliance, counsel |
 | If the state license of such a facility has expired, it can still use the letter | The law only mentions licenses that are suspended or were revoked. The app shows the expired license to the committee, which decides | Counsel |
-| An urban Indian organization has to send its liability insurance policy | A facility run by a tribe can send a letter about its federal liability coverage instead. An urban Indian organization may have federal coverage too, but under a different law. The app can't check that yet, so it asks for the policy | Counsel, risk |
+| An urban Indian organization has to send its liability insurance policy | A facility run by a tribe can send a letter about its federal liability coverage instead. Since 2021, an urban Indian organization has the same coverage ([25 U.S.C. 1660i](https://www.law.cornell.edu/uscode/text/25/1660i)), but the app doesn't accept its letter yet | Counsel, risk |
 
 ## Left out, and why
 

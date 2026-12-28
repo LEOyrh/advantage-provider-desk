@@ -42,7 +42,7 @@ sequenceDiagram
 
 Steps 4 to 10 are one transaction, so if any step fails, none of the changes are saved. Emails are sent afterwards, because an email service can be slow or unavailable and a review should not wait for it.
 
-Monthly monitoring covers every provider at once, so it has its own path. It locks every open file, checks the sources, and then adds the new results and their log entries. All of this is one transaction.
+Monthly monitoring covers every provider at once, so it has its own path. It locks every file, checks the sources, and then adds the new results and their log entries. All of this is one transaction.
 
 ## How a change can be refused
 

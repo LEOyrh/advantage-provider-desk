@@ -27,7 +27,7 @@ export const STOPS: Stop[] = [
     page: "/overview",
     at: "path",
     title: "From application to approval",
-    words: "Each box is one item in a provider’s file, such as a license or an insurance policy. Green items are complete, red items have an open issue, and the others still have steps to finish.",
+    words: "Each box is one item in a provider’s file, such as a license or an insurance policy. Teal items are complete, red items have an open issue, and the others still have steps to finish.",
   },
   {
     as: "tessa",

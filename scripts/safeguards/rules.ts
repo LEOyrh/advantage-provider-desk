@@ -317,6 +317,8 @@ export const rules: Safeguard[] = [
     ["leave out the hospital where an excluded applicant works", "return place ? [{ who: { id: self?.id", "return place && !self ? [{ who: { id: self?.id"],
     ["let a PRC program wait for a check that the plan never finishes", 'if (isUnfinished && plan === "out") return', `if (isUnfinished && ${NEVER}) return`],
     ["send a PRC program to a place where an excluded nurse does not work", "places.find(({ id }) => id === locationId) ?? places[0]", "places[0]"],
+    ["let a PRC program pay a doctor who left the network with a suspended license", "if (wasIn) return", "if (wasIn || plan === \"out\") return"],
+    ["let a PRC program pay for a day before the network checked the license", 'plan === "in_network" && planSince <= careOn', 'plan === "in_network"'],
     ["tell a PRC program nothing about bills on hold", 'plan === "on_hold" && planSince <= careOn', NEVER],
     ["hide a hold from a PRC program once the last look is old", 'plan === "on_hold" && planSince <= careOn', 'plan === "on_hold" && list !== "too_old" && planSince <= careOn'],
     ["leave an excluded person out of the file for PRC because they are not in the network", "stands ?? (running ?", `stands ?? (running && ${NEVER} ?`],

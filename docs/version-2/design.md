@@ -46,7 +46,7 @@ The design follows tax software: one question on a screen, answers saved as you 
 
 The questions come from Oklahoma's [uniform application](https://oklahoma.gov/health/services/licensing-inspections/health-resources-development-service/uniform-credentialing-application.html), which has 14 sections. It has no questions about discipline, health or malpractice. CMS requires some of those, so the plan adds a short supplement.
 
-**Built so far:** the NPI lookup, eleven parts that are filled in one at a time, the check at the end and the signature, for doctors and nurse practitioners. Documents, the plan's own form and the deadlines come next.
+**Built so far:** the NPI lookup, the questions one at a time, the check at the end, the signature, the documents and applying again. All of this works for doctors, nurse practitioners and organizations.
 
 What the applicant confirms is still unverified. The source confirms it, and a person reviews both, as today.
 
@@ -98,7 +98,7 @@ Each signature stores:
 
 This proves who controls the account but not who they are, so the photo ID that Oklahoma's form asks for is still required, and a person compares it.
 
-**Built so far:** all of it apart from paper as an option. The photo ID and signing again come with uploads.
+**Built so far:** all of it apart from paper as an option. The photo ID comes with uploads. Providers can sign again when they apply again and for recredentialing.
 
 The signer gets a copy. The stored copy cannot be changed. An application has to be signed again before it is too old, and the applicant is notified in time.
 
@@ -233,7 +233,7 @@ erDiagram
 Each step ships separately, with its tests, its changelog entry and its deployment.
 
 1. **Accounts.** Sign up, sign in, invitations, sessions. The demo menu stays, in its own area.
-2. **Guided application**, with the NPI registry and signing. Done for individuals.
+2. **Guided application**, with the NPI registry and signing. Done for individuals and organizations.
 3. **Recruiting.** Look up, invite, follow. Done.
 4. **Upload and live reading**, with spending limits from the first day.
 5. **Notifications and email.** Done for applicants.

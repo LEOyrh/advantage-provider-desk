@@ -16,7 +16,7 @@ Open http://localhost:3000. Without a `DATABASE_URL`, the app runs a real Postgr
 | Command | What it does | Takes about |
 |---|---|---|
 | `npm run dev` | Starts the app on your computer | |
-| `npm test` | Tests the rules, commands, accounts, database guards and these docs, against a real Postgres | 30 seconds |
+| `npm test` | Tests the rules, commands, accounts, database guards and these docs, against a real Postgres | 2 to 8 minutes |
 | `npm run typecheck` | Checks types | 10 seconds |
 | `npm run lint` | Checks style and common mistakes | 10 seconds |
 | `npm run break` | Breaks each safeguard on a list, in a copy, and expects a test to fail. See [why](engineering/testing.md#testing-the-safeguards) | most of an hour |
@@ -55,9 +55,14 @@ src/domain       The rules. No AI, no database, no clock. Start with evaluate/in
 src/extraction   What the AI is asked, how its answer is checked, what it said
 src/server       Everything a person can do, each in one transaction with its log entry
 src/sources      Simulated boards and federal lists, and the real NPI registry
+src/payer        The simulated claims system
 src/db, db       Loading and saving, and the tables with their guards
 src/seed         The fictional people and documents
 src/app          Pages
+src/components   The parts of the pages
+src/guide        The guided tour and the explanations of terms
+src/geo          The counties and towns for the map of Oklahoma
+src/motion       The animations
 src/docs, docs   This documentation, and the pages it is made from
 ```
 
