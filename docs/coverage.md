@@ -33,6 +33,7 @@ The app keeps everything that is added to a file, with the date and the person o
 | Staff can see where each file stands, ask each other questions, and decide | Open **Work queue** and **Issues** in the menu at the top. Inside a file, a coordinator can ask a colleague about an item | [Roles and permissions](product/roles.md) |
 | Providers are checked again after approval | Switch to Ruth Adair, who works in compliance, open **Monthly monitoring** and choose **Run now** | [After approval](product/workflow.md#after-approval) |
 | Other systems are updated when a provider's status changes | Open **Directory and claims** | [Directory and claims](architecture/feed.md) |
+| A tribal program that pays for outside care can see whom it may not pay | On the same page, choose **Open PRC claims**. The claims are samples, and there's no connection to a real program | [PRC claims](architecture/prc.md) |
 
 ## What is built and what is missing
 

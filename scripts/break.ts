@@ -66,7 +66,7 @@ interface Report {
   testResults: { assertionResults: { status: string; title: string }[] }[];
 }
 
-const FEED = ["feed", "claims"];
+const FEED = ["feed", "claims", "prc"];
 const HISTORIES = ["histories"];
 const STORIES = ["stories", "signatures"];
 const WALKS = ["walks"];
@@ -96,7 +96,7 @@ const FIRST: [path: RegExp, tests: string[]][] = [
   [/geo\/|guide\/|overview\.ts/, GUIDE],
   [/presence/, HISTORIES],
   [/roster|colleagues/, ROSTERS],
-  [/feed|claims|directory|taxonomy|stops/, FEED],
+  [/feed|claims|directory|taxonomy|stops|prc/, FEED],
   [/scan|readers|domain\/page|text-recognition|lesson|recall/, SCANS],
   [/remedy|escalation|components\/evidence|problems/, REMEDY],
   [/access|\/log\/|alerts/, LOG],

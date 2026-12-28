@@ -83,6 +83,8 @@ export const momentOf = (file: CaseFile, today: string): Moment => ({ file, stat
 
 /** The lists that stop all payment to a provider. An excluded owner only puts bills on hold, see `standingAt`. */
 const NO_PAY = ["exclusion", "preclusion", "opt_out", "facility_exclusion", "facility_preclusion"];
+/** The ones that apply to every federal health program. The others are about Medicare. */
+const FEDERAL = ["exclusion", "facility_exclusion", "staff_exclusion"];
 
 interface About {
   today: string;
@@ -117,6 +119,7 @@ function confirmedAbout(files: CaseFile[], atWork: Confirmed[]) {
     /** The last day a match was confirmed. Names ruled out on or before that day don't count. */
     lastOn: lists.map((one) => one.on).reduce(later, ""),
     onLists: lists.map((one): Closed => ({ from: one.since, to: endOf(one) ?? null, heardOn: one.on })),
+    exclusions: lists.filter((one) => FEDERAL.includes(one.requirementId)).map((one) => ({ from: one.since, to: endOf(one) ?? null })),
   };
 }
 
@@ -139,6 +142,25 @@ export function neverPaid(npi: string, { subjects, files }: Pick<World, "subject
 
 /** The birth date or NPI matches in addition to the name. A person still has to compare the Social Security number. */
 const isLikely = (entry: ListEntry, subject: Subject) => entry.npi === subject.npi || (subject.kind === "practitioner" && entry.birthDate === subject.birthDate);
+
+/**
+ * The names on exclusion lists that nobody has compared with this provider yet, the oldest first. `lastOn` is the last
+ * day on which a match was confirmed.
+ */
+function namesToCompare(files: Moment[], subject: Subject, lastOn: string) {
+  // A name that was ruled out on an earlier file is also ruled out on this one.
+  const ruledOut = new Set(files.flatMap(({ file }) => file.resolutions.filter((r) => r.outcome === "not_the_same_person" && stillRuledOut(r.resolvedOn, lastOn)).map((r) => r.sameAs)));
+  const onFile = files
+    .filter(({ file }) => !file.decision)
+    .flatMap(({ state }) => state.lines)
+    .filter((line) => NO_PAY.includes(line.requirement.id))
+    .map((line) => ({ ...line, findings: line.findings.filter((f) => f.kind === "possible_match" && !f.resolution && !ruledOut.has(f.sameAs)) }))
+    .filter((line) => line.findings.length > 0)
+    .map((line) => ({ source: line.check!.source, names: openNames(line, subject.name), checkedOn: line.check!.checkedOn }))
+    .map(({ source, names, checkedOn }) => ({ source, since: names[0]?.on ?? checkedOn, likely: names.some(({ what }) => isLikely(what, subject)) }));
+  // Names found while checking a place where the person works also count, whether or not they have their own file.
+  return [...onFile, ...namedAtWork(subject).map(({ on, what }) => ({ source: "oig_exclusions" as const, since: on, likely: isLikely(what, subject) }))].sort((a, b) => a.since.localeCompare(b.since));
+}
 
 /**
  * A provider's status at one location. It can differ between locations, because a license is only valid in one state.
@@ -172,18 +194,7 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
   if (lapse) return { status: "on_hold", since: later(member.since, lapse.since!), listed: false, why: `${lapse.says}, according to the ${SOURCE_NAMES[lapse.source]}.${lapse.back ? " It is active again, and the file still needs a decision." : ""}` };
 
   const listed = !isGroup(subject);
-  // A name that was ruled out on an earlier file is also ruled out on this one.
-  const ruledOut = new Set(files.flatMap(({ file }) => file.resolutions.filter((r) => r.outcome === "not_the_same_person" && stillRuledOut(r.resolvedOn, lastOn)).map((r) => r.sameAs)));
-  const onFile = files
-    .filter(({ file }) => !file.decision)
-    .flatMap(({ state }) => state.lines)
-    .filter((line) => NO_PAY.includes(line.requirement.id))
-    .map((line) => ({ ...line, findings: line.findings.filter((f) => f.kind === "possible_match" && !f.resolution && !ruledOut.has(f.sameAs)) }))
-    .filter((line) => line.findings.length > 0)
-    .map((line) => ({ source: line.check!.source, names: openNames(line, subject.name), checkedOn: line.check!.checkedOn }))
-    .map(({ source, names, checkedOn }) => ({ source, since: names[0]?.on ?? checkedOn, likely: names.some(({ what }) => isLikely(what, subject)) }));
-  // Names found while checking a place where the person works also count, whether or not they have their own file.
-  const names = [...onFile, ...namedAtWork(subject).map(({ on, what }) => ({ source: "oig_exclusions" as const, since: on, likely: isLikely(what, subject) }))].sort((a, b) => a.since.localeCompare(b.since));
+  const names = namesToCompare(files, subject, lastOn);
   const [named] = names;
   if (named) {
     // A name alone doesn't prove a match, so the provider stays in the directory until the coordinator's time to
@@ -199,6 +210,17 @@ function standingAt({ today, place, subject, member, files, atWork }: About): St
   // The days of a stop are never paid later. The provider is back from the day the board or a decision says so.
   const back = lapses.flatMap((one) => (one.since === null ? [one.back!] : one.decision?.outcome === "approved" ? [one.decision.decidedOn] : []));
   return { status: "in_network", since: [member.since, ...ended, ...back].reduce(later), listed, why: listed ? "In the network." : "In the network. The directory lists its doctors instead of the group." };
+}
+
+/**
+ * What the federal exclusion list says about a provider: the times on it that a person confirmed, and whether a name
+ * still has to be compared. Leaves out the lists that only apply to Medicare.
+ */
+export function exclusionOf(subject: Subject, moments: Moment[]) {
+  const own = moments.filter(({ file }) => file.record.subject.id === subject.id);
+  const atWork = subject.kind === "practitioner" ? atWorkIn(moments.flatMap(({ file }) => confirmedIn(file)), subject.npi) : [];
+  const { exclusions, lastOn } = confirmedAbout(own.map(({ file }) => file), atWork);
+  return { exclusions, unfinished: namesToCompare(own, subject, lastOn).some(({ source }) => source === "oig_exclusions") };
 }
 
 /**

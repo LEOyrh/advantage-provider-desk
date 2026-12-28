@@ -4,6 +4,8 @@ A credentialing decision has to reach two other systems: the **directory**, wher
 
 To try it, open the demo and choose **Directory and claims** in the top menu.
 
+Tribal health programs that pay for care at outside clinics have a claims system of their own. [PRC claims](prc.md) explains what this app can tell them.
+
 ## Effects of each event
 
 | Event | Claims system | Directory |

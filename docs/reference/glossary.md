@@ -20,6 +20,7 @@ These are the trade terms used in the app and in these docs. You can also rest t
 | Data Bank | The National Practitioner Data Bank, a federal database of malpractice payments and actions against providers. Its results are confidential. The medical directors and the committee chair can open them. A coordinator can open them only if the file is assigned to them. |
 | DEA | Drug Enforcement Administration, the federal agency that registers everyone who prescribes controlled drugs. |
 | DO | Doctor of Osteopathic Medicine. A DO is a fully licensed physician, like an MD. |
+| EOB | Explanation of benefits. It shows how much a health plan paid for a visit, and what is left to pay. |
 | Exclusion list | The Office of Inspector General’s list of people and organizations that are barred from federal health programs. A plan cannot contract with them or pay them. |
 | Fingerprint | A short code calculated from a document or from the evidence for a decision. If anything in it changes, the code changes too. |
 | Hospital privileges | Permission from a hospital to treat patients there. |
@@ -35,6 +36,7 @@ These are the trade terms used in the app and in these docs. You can also rest t
 | O.S. | Oklahoma Statutes, the laws of the state. The number in front is the subject, such as 36 for insurance. |
 | OIG | Office of Inspector General at the US Department of Health and Human Services. It publishes the federal exclusion list. |
 | PA | Physician assistant, who treats patients as part of a team with a physician. |
+| PRC | Purchased/Referred Care. The Indian Health Service and tribal health programs use it to pay for care at outside clinics and hospitals. It pays last, after Medicare and other insurance. |
 | Preclusion List | A CMS list of providers whom Medicare Advantage plans cannot pay. |
 | Primary source | The organization that issued the credential, such as the licensing board or the medical school. |
 | Recredentialing | The full review that every provider in the network has to pass at least every three years. |

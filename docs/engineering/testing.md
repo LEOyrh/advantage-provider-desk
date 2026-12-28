@@ -52,6 +52,7 @@ npm test
 | [feed.test.ts](../../tests/feed.test.ts) | Who can be found and paid, where and since when, and the file for Medicare |
 | [histories.test.ts](../../tests/histories.test.ts) | Every short history of a name on a list, on one file and on two, a license, an action of a board, a roster, and two organizations at one place, in every order |
 | [claims.test.ts](../../tests/claims.test.ts) | From a signature to the directory and claims: the claims system is unavailable, refuses, receives messages twice or late, or has a wrong record. Also the public address |
+| [prc.test.ts](../../tests/prc.test.ts) | What a tribal PRC program is told about a provider, for which days, and who can download the file |
 | [problem-pages.test.ts](../../tests/problem-pages.test.ts) | What the Issues page and a failed item show, and to whom |
 | [lessons.test.ts](../../tests/lessons.test.ts) | Notes for the AI: what a note may contain, who approves it, and which pages it is sent with |
 | [overview.test.ts](../../tests/overview.test.ts) | The Overview and Network pages: the work that is waiting, the sample providers, and the map |

@@ -59,6 +59,9 @@ export const pages: Safeguard[] = [
     ["show a file when it cannot be written down", '"Opened the file.");', '"Opened the file.").catch(() => {});'],
     ["forget who tried to open somebody else's file", '    await logAccess(session, "refused", id, "Tried to open a file they do not have access to.");\n', ""],
   ]),
+  ...inFile("src/app/(desk)/feed/prc/providers.csv/route.ts", [
+    ["give out the file for PRC without a line in the log", '  await logAccess(session, "downloaded", null, "Downloaded the provider file for PRC.");\n', ""],
+  ]),
   ...inFile("src/app/(desk)/feed/claims-card.tsx", [
     ["offer to send a change again that claims can only reject", "waiting.length + refused.length > forAddress.length", "waiting.length + refused.length > 0"],
     ["say that everything was received while claims rejects a change", "waiting.length + refused.length === 0 ?", "waiting.length === 0 ?"],

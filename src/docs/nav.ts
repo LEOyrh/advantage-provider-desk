@@ -44,6 +44,7 @@ export const DOCS: { title: string; pages: DocPage[] }[] = [
       { path: "architecture/reading", title: "Reading documents", about: "What the AI models are asked and how their results are checked" },
       { path: "architecture/learning", title: "Learning from corrections", about: "How notes from staff are used on similar pages, and test results" },
       { path: "architecture/feed", title: "Directory and claims", about: "How decisions update the directory and the claims system" },
+      { path: "architecture/prc", title: "PRC claims", about: "What a tribal PRC program can learn from the health plan about a provider" },
       { path: "architecture/data-model", title: "Data model", about: "Tables, relationships and database rules" },
       { path: "architecture/security", title: "Security and privacy", about: "Threats, controls and known gaps" },
       { path: "architecture/failures", title: "Handling failures", about: "Unavailable sources, conflicting changes and failed deployments" },
