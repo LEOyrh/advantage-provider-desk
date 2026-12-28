@@ -13,6 +13,7 @@ export interface Term {
 
 export const TERMS: Term[] = [
   { name: "Accreditation", words: ["accreditation"], says: "Approval from an independent body that inspects hospitals and other facilities." },
+  { name: "APRN", words: ["APRN"], says: "Advanced practice registered nurse, a nurse with graduate training. Oklahoma licenses four kinds, and a nurse practitioner is one of them." },
   { name: "Attestation", words: ["attestation"], says: "The provider’s signed statement that the application is correct and complete." },
   { name: "Board certification", words: ["board certification", "board certificate", "board certified", "board-certified"], says: "A qualification in a specialty, in addition to the state license. It is optional, and a plan cannot decline a provider only for not having one." },
   { name: "Bureau of Narcotics", words: ["Bureau of Narcotics and Dangerous Drugs", "Bureau of Narcotics"], says: "The Oklahoma agency that issues the state registration for controlled drugs." },
@@ -36,9 +37,9 @@ export const TERMS: Term[] = [
   { name: "Medicare opt-out", words: ["Medicare opt-out", "opt-out", "opted out"], says: "A provider can choose to leave Medicare. A Medicare Advantage plan then cannot pay them, apart from emergency and urgent care and supplemental benefits." },
   { name: "Monthly monitoring", words: ["monthly monitoring"], says: "Everyone in the network is checked against the federal lists and licensing boards again every 30 days." },
   { name: "NCQA", words: ["NCQA"], says: "National Committee for Quality Assurance. It accredits health plans. Its standards are binding only if the plan is accredited or a contract requires them." },
-  { name: "NP", words: ["nurse practitioner", "APRN", "CNP", "NP"], says: "Nurse practitioner, a registered nurse with graduate training who can examine and treat patients." },
+  { name: "NP", words: ["nurse practitioner", "CNP", "NP"], says: "Nurse practitioner, a registered nurse with graduate training who can examine and treat patients." },
   { name: "NPI", words: ["National Provider Identifier", "NPI number", "NPI"], says: "National Provider Identifier, a 10-digit number that identifies a provider. It does not show that they are licensed." },
-  { name: "NPPES", words: ["NPPES", "NPI registry", "national registry"], says: "The national registry of NPI numbers. It is run by CMS, and anyone can search it." },
+  { name: "NPI registry", words: ["NPI registry", "NPPES", "national registry"], says: "A public database where anyone can look up a provider by name or NPI number. The data comes from NPPES, the CMS system that assigns NPI numbers." },
   { name: "OIG", words: ["Office of Inspector General", "OIG"], says: "Office of Inspector General at the US Department of Health and Human Services. It publishes the federal exclusion list." },
   { name: "O.S.", words: ["O.S."], says: "Oklahoma Statutes, the laws of the state. The number in front is the subject, such as 36 for insurance." },
   { name: "PA", words: ["physician assistant", "PA-C", "PA"], says: "Physician assistant, who treats patients as part of a team with a physician." },

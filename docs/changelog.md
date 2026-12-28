@@ -10,6 +10,8 @@ December 27, 2026.
 
 - For every value, the AI copies the line of the document that contains the value. That isn't new, but the docs called this line "the quote", which wasn't clear. They now call it "the copied line". The [Use of AI](product/ai.md) page shows with a sample license how the app uses this line to check an expiry date.
 - In the [System overview](architecture/overview.md), the "Quote check" is now called "Value check".
+- When you point at "NPI registry", the title of the explanation is now "NPI registry" too. Before, the title was "NPPES", which is the system that the registry gets its data from.
+- "APRN" has its own explanation. Before, it was explained as a nurse practitioner, which is only one of the four kinds of APRN in Oklahoma.
 
 **How it was checked**
 
