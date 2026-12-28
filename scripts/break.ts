@@ -72,7 +72,7 @@ const STORIES = ["stories", "signatures"];
 const WALKS = ["walks"];
 const ROSTERS = ["roster", "rosters"];
 const RULES = ["application", "names", "typed", "cost", "evaluate", "answers", "extraction", "invitation"];
-const REMEDY = ["remedy", "problem-pages", "missing-answers"];
+const REMEDY = ["remedy", "problem-pages", "missing-answers", "follow"];
 const DATABASE = ["hosted-connection", "load", "actions", "commands", "monthly", "reviews"];
 const DECLINES = ["second-review"];
 const ACCOUNTS = ["accounts", "account-limits", "account-actions", "account-pages", "trial"];
@@ -100,7 +100,7 @@ const FIRST: [path: RegExp, tests: string[]][] = [
   [/roster|colleagues/, ROSTERS],
   [/feed|claims|directory|taxonomy|stops|prc/, FEED],
   [/scan|readers|domain\/page|text-recognition|lesson|recall/, SCANS],
-  [/remedy|escalation|components\/evidence|problems/, REMEDY],
+  [/remedy|escalation|components\/evidence|problems|follow/, REMEDY],
   [/access|\/log\/|alerts/, LOG],
   [/notice|tell|outbox|sweep/, NOTICES],
   [/^src\/domain(?!.*dates)/, RULES],

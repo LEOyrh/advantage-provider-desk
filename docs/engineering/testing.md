@@ -112,7 +112,7 @@ npm run build
 npm run walk
 ```
 
-The other tests check whether the rules are right, and this one checks whether a user can complete each process. It opens the built site in Chrome, once at desktop width and once at phone width, and follows six paths:
+The other tests check whether the rules are right, and this one checks whether a user can complete each process. It opens the built site in Chrome, once at desktop width and once at phone width, and follows ten paths:
 
 - every page, for staff and for visitors
 - a doctor who applies, sends one document with a mistake and good copies of the rest, and then the plan, which checks every source
@@ -120,6 +120,10 @@ The other tests check whether the rules are right, and this one checks whether a
 - a file that ends with a decline, and the same person applying again
 - a hospital that is declined, and applies again with a new owner
 - recredentialing, from the monthly monitoring run that opens it to three more years
+- the tour, to its last stop
+- leaving the tour early, as different people
+- a long page, down and back up, and a link to a section of another page
+- signing an item, first by one coordinator and then by a second one, and the item has to stay open each time
 
 A path fails if it does not reach the end, if a page is wider than the screen, or if the browser reports an error. The path through every page also fails if a staff page loads other pages that nobody opened. [The script](../../scripts/walk.ts) uses the installed Chrome and needs nothing else. This run does not call a real AI. [A simulated one](../../scripts/stand-in.ts) answers instead, so a run costs nothing and gives the same result every time.
 

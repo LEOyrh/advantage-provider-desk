@@ -2,6 +2,19 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](https://advantage-provider-desk.leoyrh.com/docs/deployments) page has the time of each release.
 
+## 0.22.2
+
+December 28, 2026.
+
+**Fixed**
+
+- After a coordinator signed an item, the page could show a different item. This happened when the file was opened from the work queue, or after switching to another person. For example, when Nora Pell marked a license as reviewed, the page moved to the signed application, which said "Reviewed by Ike Sandoval". Only the display was wrong, and her review was saved for the license. The page now stays on the item that was just signed.
+
+**How it was checked**
+
+- We repeated the clicks that showed the problem in a browser, on the old version and on the new one. Those clicks are now part of the [browser tests](engineering/testing.md#browser-tests).
+- Two new safeguards are turned off one at a time to see if a test notices.
+
 ## 0.22.1
 
 December 28, 2026.

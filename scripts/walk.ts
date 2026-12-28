@@ -367,6 +367,47 @@ WALKS["a long page, down and back up"] = async (walk) => {
   await b.until(`${heading} >= (${large} ? document.querySelector('header').offsetHeight : 0) && ${heading} < innerHeight / 2`, "the section below the bar");
 };
 
+WALKS["signing an item, which stays open"] = async (walk) => {
+  const { b } = walk;
+  const isOpen = (item: string, words: string) => b.until(`(() => { const panel = document.querySelector("#line-title")?.closest("section"); return panel?.querySelector("h2").innerText.startsWith(${JSON.stringify(item)}) && panel.innerText.includes(${JSON.stringify(words)}); })()`, `“${item}” with “${words}”`);
+  const typeIn = (reference: string) =>
+    b.run(`(() => {
+      const form = document.querySelector("main [name=reference]").form;
+      const answers = { name: "Owen Tillery", number: "DO-DEMO-5512", status: "Active", expires: "2027-06-30", reference: ${JSON.stringify(reference)} };
+      for (const [name, value] of Object.entries(answers)) form.elements[name].value = value;
+      form.requestSubmit();
+    })()`);
+  await openDemo(walk);
+
+  // Two people check a license by hand. Each switch opens the file without the item in the address.
+  await b.click("Issues", "nav a");
+  await b.click("Owen Tillery", "main a");
+  await isOpen("State license", "How to resolve this");
+  await actAs(walk, "Ike Sandoval");
+  await isOpen("State license", "How to resolve this");
+  await b.click("Try again", "main button");
+  await b.sees("and got no response");
+  await typeIn("Called the board");
+  await b.until("!document.querySelector('main [name=reference]')", "the first signature");
+  await isOpen("State license", "");
+  await fits(walk);
+  await actAs(walk, "Nora Pell");
+  await isOpen("State license", "How to resolve this");
+  await typeIn("Called the board");
+  await b.click("Mark as reviewed", "main button");
+  await isOpen("State license", "Reviewed by Nora Pell");
+  await fits(walk);
+
+  // The work queue opens a file without an item, and the next item that needs somebody is only a link.
+  await b.click("Work queue", "nav a");
+  await b.click("Joel Marsh", "main a");
+  await isOpen("Signed application", "Mark as reviewed");
+  await b.click("Mark as reviewed", "main button");
+  await isOpen("Signed application", "Reviewed by Nora Pell");
+  await isOpen("Signed application", "Next:");
+  await fits(walk);
+};
+
 /** Waits for the page after a click that opens another one. */
 const lands = ({ b }: Walk, file: string) => b.until(`location.pathname.startsWith(${JSON.stringify(file)})`, file);
 
