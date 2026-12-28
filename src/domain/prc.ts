@@ -84,7 +84,7 @@ function recordOf(who: Who, place: PrcRecord["place"], stands: Pick<PrcRecord, "
 
 /**
  * One record for each provider and location in the network, now or earlier. People with a confirmed exclusion who were
- * never in the network also get one, with the locations on their own file or on the roster that names them.
+ * never in the network also get one, with the locations on their own file and on the rosters that name them.
  */
 export function prcRecords(entries: Entry[], world: World): PrcRecord[] {
   const known = entries.flatMap(({ npi, name, providerId, place, status, since }) =>
@@ -95,7 +95,8 @@ export function prcRecords(entries: Entry[], world: World): PrcRecord[] {
   const staff = world.roster.flatMap(({ organizationId, npi, name, locationId }) => {
     const places = world.subjects.get(organizationId)?.locations ?? [];
     const place = places.find(({ id }) => id === locationId) ?? places[0];
-    return place && all.every((s) => s.npi !== npi) ? [{ who: { id: null, npi, name }, place }] : [];
+    const self = all.find((s) => s.npi === npi);
+    return place ? [{ who: { id: self?.id ?? null, npi, name: self?.name ?? name }, place }] : [];
   });
   const members = new Set(known.map(({ npi }) => npi));
   const others = new Map([...applicants, ...staff].filter(({ who }) => !members.has(who.npi)).map((one) => [`${one.who.npi} ${one.place.id}`, one]));
@@ -125,14 +126,14 @@ export function adviseOn(record: PrcRecord | null, careOn: string): Advice {
   }
   const ended = exclusions.find(({ from, to }) => to !== null && from <= careOn && careOn < to);
   if (ended) return { step: "check_first", says: `The provider was on the exclusion list from ${longDate(ended.from)}, and the health plan approved them again on ${longDate(ended.to!)}. Ask the Office of Inspector General for the day they were reinstated.` };
-  if (isUnfinished && plan === "out") return { step: "check_first", says: "The provider left the health plan’s network before the plan had finished checking them against the exclusion list. Look the provider up on that list before paying." };
+  if (isUnfinished && plan === "out") return { step: "check_first", says: "The health plan has not finished checking this provider against the exclusion list, and the provider is no longer in its network at this location. Look the provider up on that list before paying." };
   if (isUnfinished) return { step: "wait", says: "The health plan has not finished checking this provider against the exclusion list. Wait for the result before paying." };
   if (plan === "on_hold" && planSince <= careOn) return { step: "wait", says: "The health plan is holding this provider’s bills, so its explanation of benefits (EOB) will come later. The program pays after the plan and needs the EOB first." };
   if (list === "too_old") return { step: "check_first", says: `The health plan has no clear result from the exclusion list for the last ${LIST_DAYS} days. Look the provider up on that list before paying.` };
   if (plan === "do_not_pay" && planSince <= careOn) return { step: "check_first", says: "The health plan cannot pay this provider because of a rule that only applies to Medicare. The program has to decide whether it can pay." };
   if (running) return { step: "go_on", says: `The provider has been on the exclusion list since ${longDate(running.from)}. The care was before that day, so the exclusion does not apply to it. ${NEXT}` };
   const checked = `The provider was not on the exclusion list at the last check on ${longDate(checkedOn!)}.`;
-  const unpaid = plan === "in_network" && careOn < planSince ? `it pays this provider for care from ${longDate(planSince)} on` : plan === "out" && planSince <= careOn ? `the provider left its network on ${longDate(planSince)}` : null;
+  const unpaid = plan === "in_network" && careOn < planSince ? `it pays this provider for care from ${longDate(planSince)} on` : plan === "out" && planSince <= careOn ? `the provider left its network at this location on ${longDate(planSince)}` : null;
   if (unpaid) return { step: "go_on", says: `${checked} The health plan may have paid nothing, because ${unpaid}. Look at the health plan’s explanation of benefits (EOB) first.` };
   return { step: "go_on", says: `${checked} ${NEXT}` };
 }

@@ -104,7 +104,7 @@ describe("the exclusion list", () => {
     const record = ofDana([declined], [], { memberships });
     expect(record).toMatchObject({ plan: "out", list: "unfinished", checkedOn: "2026-12-15" });
     // Monthly monitoring doesn't ask about somebody who has left, so the program would wait for nothing.
-    expect(adviseOn(record, "2026-12-21")).toMatchObject({ step: "check_first", says: expect.stringContaining("before the plan had finished checking") });
+    expect(adviseOn(record, "2026-12-21")).toMatchObject({ step: "check_first", says: expect.stringContaining("no longer in its network at this location") });
     const again = file(doctor, [said("exclusion", nobody, { on: "2026-12-27" })]);
     expect(ofDana([declined, again], [], { memberships })).toMatchObject({ list: "not_listed", checkedOn: "2026-12-27" });
   });
@@ -124,6 +124,8 @@ describe("the exclusion list", () => {
     // The same goes for a doctor who applied and was never in the network.
     const applied = file(doctor, [said("exclusion", named("2026-03-10"))], { reason: "initial", settled: SAME });
     expect(told(world({ files: [applied], memberships: [] }), [])).toMatchObject(["a", "b"].map((id) => ({ npi: doctor.npi, place: { id }, plan: "do_not_pay", list: "excluded" })));
+    const works = world({ files: [applied], memberships: [], roster: [line(hospital.id, "h"), line(group.id, "b")] });
+    expect(told(works, []).map(({ npi, name, place: { id }, list }) => [npi, name, id, list])).toEqual(["a", "b", "h"].map((id) => [doctor.npi, doctor.name, id, "excluded"]));
     expect(told(world({ files: [file(doctor, [said("exclusion", nobody)], { reason: "initial" })], memberships: [] }), [])).toEqual([]);
   });
   it("had them until the plan took them back, and only the Inspector General knows the exact day", () => {
@@ -180,7 +182,7 @@ describe("a stop that only concerns the health plan", () => {
     expect(adviseOn(ofDana([]), "2023-12-31").says).toContain("because it pays this provider for care from Jan 1, 2024 on");
     const left = ofDana([], undefined, { memberships: [member("dana", "2024-01-01", "2026-06-01")] });
     expect(left.plan).toBe("out");
-    expect(adviseOn(left, "2026-06-01").says).toContain("because the provider left its network on Jun 1, 2026");
+    expect(adviseOn(left, "2026-06-01").says).toContain("because the provider left its network at this location on Jun 1, 2026");
     expect(adviseOn(left, "2026-05-31").says).toContain("Next, check the referral");
   });
 });
