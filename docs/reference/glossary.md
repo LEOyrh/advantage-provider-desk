@@ -17,7 +17,7 @@ These are the trade terms used in the app and in these docs. You can also rest t
 | Controlled drugs | Medicines with a risk of misuse, such as opioids. In Oklahoma, a prescriber needs a federal DEA registration and a state registration. |
 | Credentialing | Verifying a provider’s license, training, insurance and history before they join a health plan’s network. |
 | Credentialing committee | A group of clinicians that decides on every facility and on files the medical director cannot approve alone. Only the committee can decline a provider. |
-| Data Bank | The National Practitioner Data Bank, a federal database of malpractice payments and actions against providers. Its results are confidential, so only the people who review the file can open them. |
+| Data Bank | The National Practitioner Data Bank, a federal database of malpractice payments and actions against providers. Its results are confidential. Only the coordinator who is assigned to the file or requested the result, the medical directors and the committee chair can open them. |
 | DEA | Drug Enforcement Administration, the federal agency that registers everyone who prescribes controlled drugs. |
 | DO | Doctor of Osteopathic Medicine. A DO is a fully licensed physician, like an MD. |
 | Exclusion list | The Office of Inspector General’s list of people and organizations that are barred from federal health programs. A plan cannot contract with them or pay them. |

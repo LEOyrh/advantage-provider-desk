@@ -305,6 +305,29 @@ describe("what a separate review of the code found", () => {
     expect(about("discipline")).toEqual([true, true]);
     expect(about("claims_history")).toEqual([false, false]);
   });
+  it("opens a Data Bank result to the coordinator of the file, or to one who requested it, and to whoever decides", async () => {
+    const open = async (who: string) => (await cmd.openRestricted(as(who), "kessler", "claims_history")).result;
+    expect((await load("kessler")).file.record.assignedTo).toBe("nora");
+    for (const who of ["nora", "brandt", "lund", "osei"]) ok(await open(who));
+    no(await open("ike"), /assigned to this file or requested this result/);
+    ok(await cmd.runChecks(as("ike"), "kessler", "discipline"));
+    no(await open("ike"), /assigned to this file or requested this result/);
+    ok(await cmd.runChecks(as("ike"), "kessler", "claims_history"));
+    ok(await open("ike"));
+  });
+  it("lets nobody resolve, review or ask about a Data Bank result that they may not open", async () => {
+    const refused = /assigned to this file or requested this result/;
+    const found = (await load("kessler")).state.findings.find((f) => f.id === "claims_history/claims_history")!;
+    const resolve = (who: string) => cmd.settleFinding(as(who), "kessler", { findingId: found.id, fingerprint: found.fingerprint, outcome: "for_committee", reason: "The committee should weigh this report.", identityCheck: "" });
+    no(await cmd.askColleague(as("ike"), "kessler", "claims_history", { to: "brandt", question: "Is this report about the same operation?" }), refused);
+    no(await resolve("ike"), refused);
+    ok(await resolve("nora"));
+    ok(await cmd.runChecks(as("nora"), "marsh", null));
+    const clean = (await load("marsh")).state.lines.find((l) => l.id === "claims_history")!;
+    expect(clean.state).toBe("review");
+    no(await cmd.reviewLine(as("ike"), "marsh", clean.id, clean.fingerprint), refused);
+    ok(await cmd.reviewLine(as("nora"), "marsh", clean.id, clean.fingerprint));
+  });
   it("does not take a phone or NPI number for one", async () => {
     ok(await settle("calloway", "exclusion/possible_match", "not_the_same_person", { identityCheck: "Phoned 405-555-0134 about NPI 1990000053, compared on the OIG page." }));
   });

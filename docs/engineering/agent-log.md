@@ -110,90 +110,52 @@ Then an agent that had not written the code was given nine claims from the page 
 
 ## 7. Payment stops ended too early
 
-**What happened.** Version 0.15 sends the claims system the payment status of each provider. When someone confirms that a doctor is on the federal exclusion list, the claims system is sent "do not pay". All 1,424 tests passed.
+**What happened.** The app tells the claims system which providers the plan can pay. A plan isn't allowed to pay a doctor who is on the federal exclusion list. So when someone confirms that a doctor is on it, the app tells the claims system to stop their payments. We built this in version 0.15, and all 1,424 tests passed.
 
-An agent that had not written the code was asked to break it. It confirmed a match and moved the clock 31 days ahead. A check of the list is good for 30 days, so the app set the old result aside and asked for a new one. The confirmed match was dropped with it. After the next change in that workspace, the claims system would have been told to pay the doctor again.
+Then we asked a second AI agent, which hadn't written any of this code, to look for mistakes. It confirmed that a sample doctor was on the list, and then it moved the app's date ahead by 31 days. A check of the list only counts for 30 days, so by then the app wanted a new one. But when it dropped the old check, it also dropped the confirmed match. The next time someone saved a change, the app would have told the claims system to pay that doctor again.
 
-**Cause.** The claims system was sent what the file shows today. That is right for a decision, because a doctor may not be approved on old proof. It is wrong for a payment stop, because old proof means that the list has to be checked again and is not a reason to resume payment.
+**Why it happened.** The app treated two questions as if they were the same:
 
-**What else it found.** There were twenty problems, and most had the same cause. A suspension ended as soon as the board reported "active" again, and the claims system would have paid for the months in between. A suspended license counted at the doctor's clinic, but not at the hospital that relies on the same license. A match that was confirmed on the file of a medical group did not count on the doctor's own file, so the medical director could approve them.
+- **Can the plan approve this doctor?** For that, the check has to be recent, so an old one shouldn't count.
+- **Does the plan have to keep the payments stopped?** Here, an old check only means that someone has to look at the list again. It doesn't mean that the doctor is off the list.
 
-**The change.** The rules that stop payment are now in [a separate module](../../src/domain/stops.ts). It reads the findings of people and sources, regardless of their age. The rest of the app uses its results. The rule about the doctor's own file was added to the database as well.
+**Why our tests missed it.** Some tests moved the date ahead, and others confirmed a match. None of them did both and then looked at what the claims system is told.
 
-**How it was checked.** Each finding became a test. Every kind of stop has a test that moves the clock a month, four months and a year. Then more than fifty safeguards were added to the list of things to break.
+**The fix.** A payment stop doesn't end anymore because time has passed. Each kind of stop now has its own rule for how it ends. For example, a doctor who was on the exclusion list gets paid again only after the list no longer has them and the committee has approved them again. These rules are in [one file](../../src/domain/stops.ts), and [this page](../architecture/feed.md) lists them.
 
-One of the fixes was wrong at first. The page told the user to check the list again, but there was no button for it, because the item counted as done. This was found by the test that follows the case to its end, until the doctor is off the list and paid again.
+### Eight reviews
 
-**Why the tests missed it.** Some tests moved the clock and some confirmed a match. None did one after the other and then checked what the claims system receives.
+After every fix, an agent reviewed the new code. Eight reviews in a row found something that our tests had missed. This table has one example from each of them:
 
-**Second review.** A second agent was given only the fixes and the claims about them. It rejected them with four serious findings. The first review had found stops that end too early. These findings were about how a stop ends:
+| Review | Tests that had passed | What the agent found |
+|---|---|---|
+| 1 | 1,424 | The doctor on the exclusion list would have been paid again after 31 days. The agent found 20 problems in total, and most of them had the same cause |
+| 2 | Not recorded | A doctor came off the list, and the committee let them back in. The claims system would have paid them for the years on the list too |
+| 3 | 1,487 | A doctor's name was on the list, and nobody had checked yet if it was the same person. A month later the name was gone from the list, and the payment stop ended without anyone looking into it |
+| 4 | 1,511 | A group said that a doctor had left. A month later, a hospital outside the network put her on its staff list, and the claims system would have paid for her work back to 2024 |
+| 5 | 1,528 | A doctor's name came up on the exclusion list. Her group's page showed it, but her own file didn't, so the medical director could have approved her |
+| 6 | 1,541 | A doctor came off the list, and the committee let her back in. A month later the app stopped her payments again, because her group's file still had the old match |
+| 7 | 1,545 | Another doctor's payments were stopped because someone else on the list had the same name. No page asked anyone to look into it, so she wouldn't have been paid again |
+| 8 | 1,560 | A group moved a doctor's first day of work to an earlier date. The claims system would have paid for days that the app had already told it not to pay |
 
-- Once the committee readmitted a doctor, the claims system was told to pay from their first day in the network. That includes the years on the exclusion list.
-- A nurse who was confirmed once could never be released, because that takes an approval on a file of their own, and a nurse has no file.
-- A doctor who was confirmed at a clinic had no file on which anyone could decide. Three months of clean results did not change that.
-- A doctor worked at two clinics in Oklahoma when the license was suspended. The app applied the suspension at one clinic, and the doctor stayed in the directory at the other. A test asserted that this was right.
+We fixed the last problem too. The eighth agent then tried 29,000 different sequences of events on the fix and approved it.
 
-So we extended the rule. **A stop does not expire with age, and there is a defined way to end it.** Each kind of stop now has a test that follows it to its end and then checks what the claims system receives, including the first day it pays from. Those tests found two more problems. The claims system refused a "do not pay" because the clinic had no street on file, and a nurse who was put back on the list stayed cleared.
+### How we test this now
 
-**Third review.** A third agent reviewed those fixes. All 1,487 tests passed, and it rejected them with five serious findings. Three of them:
+After the third review, we stopped writing one test for each mistake. Instead, we wrote [a test](../../tests/histories.test.ts) that works with a short list of events. For example, the doctor is on the list, someone compares the Social Security number, the committee approves the doctor, or two months go by. The test puts these events in every possible order, which makes about 3,900 different stories. For each one, it works out if the doctor should be paid and compares that with what the app does.
 
-- A name was on the list and had not been compared. The month after, the list returned no match, and the hold ended without a review. The claims system would have paid back to 2018.
-- A clinic took a doctor off its list. A month later it sent a list that included the doctor again, with the old first day. The claims system would have paid for the month in between.
-- The page offered to check the board again about a suspended license from Texas, but it checked the board in Oklahoma.
+Later we added two more tests like it. One has 25,492 stories about doctors who leave a workplace or come back, and the other has 19,600 about doctors whose name is on two files. While we were writing these tests, they found more mistakes, and we fixed those too.
 
-After each of the three reviews we had written a test for each case that was found. This time we worked on the cause, and on cases that had not been found yet.
+Our tests had mistakes as well. Four of them expected the wrong result, so they passed even though the app was wrong.
 
-The cause was that a source could close a question that a person was supposed to answer. Now a name or an action stays on the file until someone has resolved it.
+We also turn off the app's safety rules one at a time, to see if a test notices. After these reviews, no test noticed for seven of them. Six of those rules worked but had no test, so we wrote one for each. The seventh wasn't needed anymore, so we removed it.
 
-The new test runs [every short sequence of events](../../tests/histories.test.ts). The list can have the doctor, someone with the same name, both or neither. Someone compares the numbers, a clinic confirms the match, the committee approves, and a night or two months pass. The test puts these events in every order, which gives about 3,900 different histories, and works out from the events alone what the claims system has to receive. Then it compares that with the app. Licenses, actions of boards and rosters are tested the same way. All of it takes about fifteen seconds.
+### What we learned
 
-While it was being written, this test found two more problems. When reports from the Data Bank came in another order, the app raised them a second time. A doctor whom someone had ruled out was held again when the same name came back.
-
-**Fourth review.** All 1,511 tests passed, and the fourth reviewer rejected the change too. Three findings were serious:
-
-- An incomplete result from the list ended a hold that had not been reviewed.
-- The chair removed a doctor from the network. The app then checked the list about that doctor again, for a hospital that was still applying, and recorded the chair as the person who asked. So the chair counted as having worked on the hospital's file, and there was no one left who could decide it.
-- A group reported that a doctor had left. A month later a hospital that was not in the network put the same doctor on its list, and the claims system would have paid back to 2024.
-
-Two of the three have one cause, and the smaller findings share it. The app worked out the past from current data: the newest result, the entries on a list, and the organizations that are in the network now. Anything that had been removed since was missing from the past too.
-
-The app now stores the days themselves, in [a separate module](../../src/domain/presence.ts), and a new test covers them. In it, a group and a hospital list a doctor or report that she left. They have had her "for years", lose their place in the network, get one, or are declined, and the plan reviews her. That gives 25,492 histories at two places. For each one the test keeps its own calendar, day by day, and compares it with the app.
-
-The reviewer also found that one of our tests was wrong. It expected that a name someone had ruled out holds payment again on the next file, because the app did that.
-
-**Fifth review.** All 1,528 tests passed. The fifth reviewer found one more serious problem. A group sent a new list and the app checked everyone on it. The exclusion list had the name of a doctor who was still applying. The group's page showed that she was held, but her own file did not show the match and its status was still "ready". So the medical director could sign, and the claims system would have paid her.
-
-The name had not been compared yet. Since the first review, a match *confirmed* on the file of a group had also counted on the doctor's own file. A match that was still waiting for a comparison did not. Now the name is on both files, and it can be resolved on either one. A third calculation covers every order of these events, with 19,600 histories.
-
-The smaller findings were about days again. One was in one of our tests. It combined one person's manual check with an older one by someone else, made before the board had responded, and treated them as two people who agree. The app did the same. The test now goes through the manual checks one after the other, as a person would.
-
-**Sixth review.** The sixth reviewer got only the fixes from the fifth review and rejected them. All 1,541 tests passed. A doctor was confirmed on the file of a group, came off the exclusion list, and the committee readmitted her. A month later the app held her bills again, because the group's file still had the old name. The page asked who that was. The correct answer, that it was her, would have blocked her, and only a false answer would have released her.
-
-The group's file had been linked to hers for only a few hours, and we had not considered what happens to the old name once the exclusion is over. Two of our tests came close. One covered approvals but only her own file, and the other covered both files but no approvals. Now one test covers all of it, and before it passed it had found two more mistakes. A clean result was not added to a file that was waiting for it, and a file lost what someone had resolved on it.
-
-The other findings were smaller. If a doctor had no open file, a name found at a group did not hold their bills until the next monthly monitoring. And when a group corrected someone's first day, the claims system would have paid for days it had already been told not to pay. The calendar in the roster test now covers corrections, and first days that are in the future.
-
-**Seventh review.** The seventh reviewer got only the fixes from the sixth and rejected them. All 1,545 tests passed. A doctor was confirmed on the file of a group. While she waited for the committee, the list had another person with the same name, and a coordinator recorded that it is someone else. The committee readmitted her. When the same name came up at the group again, her bills were held. This time no file opened, and no page asked anyone to resolve it. She would have stayed on hold permanently.
-
-Two rules decided whether the earlier finding "that is someone else" still counts, and they disagreed. The file did not count it, because it was made before she was back in the network. Monthly monitoring counted it, because it was made after she was confirmed. So the file held her, and monthly monitoring, which should have opened a file, found nothing to ask. The second rule was right. Now there is one function for it, and the file, monthly monitoring and the claims update all call it.
-
-We had a test for exactly this case, but it expected the wrong result because it had been written from the code. The test of short histories could not reach the case, because six steps were too few. Some of them now begin where the short ones end.
-
-The reviewer found two more problems. A name that came up on the file of a hospital that is still applying was sent to the claims system only with the next change in that workspace. And if a group corrected someone's first day twice, days that the claims system had been told not to pay could still be paid.
-
-**Eighth review.** The eighth reviewer got only the fixes from the seventh and rejected them. All 1,560 tests passed. A group left a doctor out of its list, had them back two weeks later, and then moved the first day up. The claims system would have paid for days it had been told not to pay. This was the seventh reviewer's last finding again, for a first day that has already passed. We had fixed it only for a first day in the future. The reviewer found the same problem with two organizations at one place, where the second one corrects its list.
-
-The test had the same condition as the code, because we had written both on the same evening. So we added a third test that uses no rule about lists. It runs five lists of two organizations, records which days the claims system has been told not to pay, and fails if a correction ever makes one of them paid. It failed on the old code. The same reviewer then got the fix, ran 29,000 more sequences of its own against it, and approved it. Its remaining findings were two sentences on [the page about the feed](../architecture/feed.md) that promised more than the app does. They are corrected.
-
-**Broken safeguards.** GitHub breaks every safeguard deliberately, one at a time. After these reviews, seven of the breaks went unnoticed, most of them in monthly monitoring. In six places the app was right, but no test would have failed if it had been wrong. Those now have tests. The seventh break removed a condition that no longer made a difference, because a later rule covers the same case, so we removed that condition. Two of the seven had still been noticed five fixes earlier. Another one had gone unnoticed then as well, in a run that we had stopped halfway and had not read to the end.
-
-**What we learned.**
-
-- Each fix needs its own review, because it is new code.
-- When a third reviewer still finds problems, adding one more test for one more case is not enough.
-- The expected result of a test has to come from the rule and not from the app's output.
-- A rule about people has to be checked on every page that shows them. Here two pages gave different answers about the same doctor.
-- When two tests each cover half of a case, a third one has to cover the whole case.
+- A fix is new code, so someone else has to review it too.
+- If every review finds something new, it isn't enough to add one more test each time. The tests have to cover every order in which things can happen.
+- A test has to compare the app with the rule. If we write the test by looking at what the app does, it repeats the app's mistakes.
+- When two pages show the same doctor, both have to use the same rule. Otherwise one page can say that the doctor is fine while the other says that their payments are stopped.
 
 ## 8. The form for applying again asked too few questions
 

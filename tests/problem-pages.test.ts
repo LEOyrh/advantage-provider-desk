@@ -142,6 +142,21 @@ describe("a question to a colleague", () => {
     expect(words(await page("ruth", "queue"))).not.toContain("Questions for you");
   });
 
+  it("is not shown to a coordinator who may not open the Data Bank result it is about", async () => {
+    const report = { line: "claims_history" };
+    const [hers, his] = [await kessler("nora", report), await kessler("ike", report)];
+    for (const shown of [">Open the result<", "Resolve and sign", "Send the question"]) {
+      expect(hers).toContain(shown);
+      expect(his).not.toContain(shown);
+    }
+    expect(words(his)).toContain("Only the coordinator who is assigned to this file or requested the result can open it");
+    await send("nora", actions.askColleague, { caseId: "kessler", lineId: "claims_history", to: "brandt", question: "Is this report about the same operation?" });
+    expect(words(await kessler("brandt", report))).toContain("Is this report about the same operation?");
+    const asked = words(await kessler("ike", report));
+    expect(asked).not.toContain("the same operation");
+    expect(asked).toContain("It is visible only to people who can open the result.");
+  });
+
   it("stays on the page when its item is not on the file any more, until somebody closes it", async () => {
     const [desk] = await db.query<{ id: string }>("select id from credentialing.workspace order by created_at desc limit 1");
     const ask = (to: string, lineId: string, says: string) =>
@@ -183,17 +198,19 @@ describe("a question to a colleague", () => {
     await send("nora", actions.askColleague, { ...question, lineId: "claims_history", to: "brandt", question: "Is a settlement of 210,000 dollars usual here?" });
     expect(words(await kessler("brandt", { line: "claims_history" }))).toContain("210,000");
     const html = words(await kessler("ruth", { line: "claims_history" }));
-    expect(html).toContain("It is visible only to people who review the file.");
+    expect(html).toContain("It is visible only to people who can open the result.");
     expect(html).not.toContain("210,000");
   });
 
   it("nor is the reason someone gave when they settled one", async () => {
     const [, findingId, fingerprint] = /name="findingId" value="(claims_history[^"]+)".*?name="fingerprint" value="([^"]+)"/.exec(await kessler("nora", { line: "claims_history" }))!;
     await send("nora", actions.settle, { caseId: "kessler", findingId, fingerprint, outcome: "for_committee", reason: "One settlement of 185,000 dollars after surgery." });
-    for (const who of ["ike", "brandt", "osei"]) expect(words(await kessler(who, { line: "claims_history" }))).toContain("185,000");
-    const html = words(await kessler("ruth", { line: "claims_history" }));
-    expect(html).toContain("The reason is visible only to people who review the file.");
-    expect(html).not.toContain("185,000");
+    for (const who of ["nora", "brandt", "osei"]) expect(words(await kessler(who, { line: "claims_history" }))).toContain("185,000");
+    for (const who of ["ruth", "ike"]) {
+      const html = words(await kessler(who, { line: "claims_history" }));
+      expect(html).toContain("The reason is visible only to people who can open this result.");
+      expect(html).not.toContain("185,000");
+    }
   });
 
   it("can only go to someone who may see the line, and starts with whoever most likely knows", async () => {

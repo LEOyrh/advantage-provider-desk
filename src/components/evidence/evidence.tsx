@@ -5,7 +5,7 @@ import { longDate } from "@/domain/dates";
 import { LINE_STATES, lineName } from "@/domain/describe";
 import type { Line } from "@/domain/evaluate/line";
 import type { CaseFile, Person } from "@/domain/types";
-import { REVIEWERS, describeHowResolved, resolutionSteps } from "@/domain/remedy";
+import { describeHowResolved, mayRead, resolutionSteps } from "@/domain/remedy";
 import { Paper } from "../paper";
 import { nameIn } from "../people";
 import { Questions, Remedy, Story } from "../remedy";
@@ -30,6 +30,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
   const works = open && person.role === "coordinator";
   const caseId = file.record.id;
   const { requirement } = line;
+  const reads = mayRead(person, file, line);
   const failed = open && resolutionSteps(file, line, name).length > 0;
   return (
     <section aria-labelledby="line-title" data-guide="evidence" className="sheet">
@@ -50,12 +51,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
 
       <div className="divide-y divide-line [&>*]:px-5 [&>*]:py-4">
         {line.findings.map((finding) => (
-          <Problem
-            key={finding.fingerprint}
-            finding={finding}
-            name={name}
-            reads={!requirement.restricted || REVIEWERS.includes(person.role)}
-          />
+          <Problem key={finding.fingerprint} finding={finding} name={name} reads={reads} />
         ))}
         {!line.needed && (
           <p className="max-w-[62ch] text-soft">
@@ -81,7 +77,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         ))}
 
         {line.source && (
-          <FromSource caseId={caseId} line={line} source={line.source} person={person} mayCheck={works && !failed} name={name} />
+          <FromSource caseId={caseId} line={line} source={line.source} person={person} reads={reads} mayCheck={works && !failed} name={name} />
         )}
 
         {line.review && (
@@ -89,7 +85,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
             Reviewed by <strong className="text-pen">{name(line.review.reviewedBy)}</strong> on {longDate(line.review.reviewedOn)}.
           </p>
         )}
-        {works && line.state === "review" && <ReviewItem file={file} line={line} people={people} person={person} />}
+        {works && reads && line.state === "review" && <ReviewItem file={file} line={line} people={people} person={person} />}
         {next && (
           <p>
             Next:{" "}

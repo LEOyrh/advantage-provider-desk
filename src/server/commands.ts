@@ -11,7 +11,7 @@ import { evidenceHash, evidenceRecord } from "@/domain/evidence";
 import { fits, hint, isList, label } from "@/domain/fields";
 import { waitingDecline } from "@/domain/second-review";
 import {
-  REVIEWERS, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, hasPage, mustStayIndependent, questionOn, takesLetter,
+  REVIEWERS, canAsk, canAskAgain, canAskColleague, canBeAsked, canRequest, hasPage, mayRead, mustStayIndependent, questionOn, takesLetter,
 } from "@/domain/remedy";
 import { isGrounded } from "@/domain/ground";
 import { lastReview, mayRunMonitoring, monthlyQuestions } from "@/domain/monitor";
@@ -201,12 +201,15 @@ export const readByHand = (ctx: Context, caseId: string, input: { documentId: st
     return "Saved. The AI's reading is kept on file with yours.";
   });
 
+const NOT_THEIR_RESULT = "Only the coordinator who is assigned to this file or requested this result can open it and work on this item.";
+
 export const reviewLine = (ctx: Context, caseId: string, lineId: string, fingerprint: string) =>
   onFile(ctx, "review an item", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const line = lineOf(state, lineId);
     must(line.fingerprint === fingerprint, "The evidence changed while this page was open. Please review it again.");
     must(line.state === "review", "This item is not ready for review.");
+    must(mayRead(ctx.person, file, line), NOT_THEIR_RESULT);
     await insert(tx, "line_review", [rows.reviewRow(ws, caseId, { id: randomUUID(), lineId, fingerprint, reviewedBy: ctx.person.id, reviewedOn: today })]);
     await log("reviewed", `Reviewed "${nameOf(line)}".`, { line: lineId, fingerprint });
     return `${nameOf(line)} is reviewed.`;
@@ -237,6 +240,7 @@ export const settleFinding = (ctx: Context, caseId: string, input: Settlement) =
     must(!finding.resolution, "Someone has already resolved this issue.");
     must(finding.settledBy.includes(input.outcome), "This issue cannot be resolved that way.");
     const line = lineOf(state, finding.lineId);
+    must(mayRead(ctx.person, file, line), NOT_THEIR_RESULT);
     must(!line.escalation, "A question to a colleague about this item is open. Wait for the answer or withdraw the question.");
     // Another file's confirmation overrides every comparison made up to that day, so a comparison today would not
     // count.
@@ -303,6 +307,7 @@ export const askColleague = (ctx: Context, caseId: string, lineId: string, input
     const line = lineOf(state, lineId);
     must(!line.escalation, "A colleague was already asked about this item.");
     must(canAskColleague(line), "This item is complete, so no question is needed.");
+    must(mayRead(ctx.person, file, line), NOT_THEIR_RESULT);
     const people = await loadPeople(tx, ws);
     const to = people.find((p) => p.id === input.to);
     must(to, "Choose someone from the list.");
@@ -493,8 +498,9 @@ export const decide = (ctx: Context, caseId: string, input: Signature) =>
  */
 export const openRestricted = async (ctx: Context, caseId: string, lineId: string): Promise<{ result: Result; answer: SourceAnswer | null }> => {
   let answer: SourceAnswer | null = null;
-  const result = await onFile(ctx, "open a Data Bank result", caseId, REVIEWERS, async ({ state, log }) => {
+  const result = await onFile(ctx, "open a Data Bank result", caseId, REVIEWERS, async ({ state, log, file }) => {
     const line = lineOf(state, lineId);
+    if (!mayRead(ctx.person, file, line)) throw new NotAllowed(NOT_THEIR_RESULT);
     const { check, said } = line;
     must(check, "There is no result to open.");
     must(said, "There is no result to open.");

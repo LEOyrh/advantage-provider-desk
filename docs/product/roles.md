@@ -19,7 +19,7 @@ There are six roles. Each role sees different information and [receives differen
 | Have the AI read a document that has not been read | Yes | | | | | Their own |
 | Send a missing document, or write a letter when asked | | | | | | Yes |
 | Apply again after a decision | | | | | | Yes |
-| Open a Data Bank result | Yes, logged | Yes, logged | Yes, logged | No | No | No |
+| Open a Data Bank result | If assigned to the file or requested by them, logged | Yes, logged | Yes, logged | No | No | No |
 | Approve a file that does not need the committee | | Yes | Yes | | | |
 | Approve a file that needs the committee | | | Yes, with a vote | | | |
 | Sign a decline | | | Yes, with a vote | | | |
