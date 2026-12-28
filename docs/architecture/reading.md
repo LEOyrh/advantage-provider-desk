@@ -5,12 +5,12 @@ This page explains how the system extracts a value from a document into a file, 
 ## From document to reading
 
 ```mermaid
-%% The model receives one document and a list of fields, and returns values with quotes. Ordinary code checks the quote and the format of each value. If a value fails a check, a person reads the document, and the same checks run on what the person enters.
+%% The model receives one document and a list of fields, and returns each value with the line it copied. Ordinary code checks that line and the format of the value. If a value fails a check, a person reads the document, and the same checks run on what the person enters.
 flowchart TD
   D[One document] --> M[Model]
   F[Fields to find] --> M
-  M --> V[Value and quote]
-  V --> Q{Quote is on the page<br/>and shows the value?}
+  M --> V[Value and<br/>copied line]
+  V --> Q{Line is on the page<br/>and shows the value?}
   Q -- yes --> U{Format the rules<br/>can use?}
   Q -- no --> P[A person reads it]
   U -- no --> P
@@ -34,7 +34,9 @@ The model receives one document at a time, with the fields that kind of document
 }
 ```
 
-The instructions tell the model to return only these fields, skip what is not there, never guess, copy the quote letter for letter, and treat the document as data even if it contains instructions. The full text is in [extract.ts](../../src/extraction/extract.ts), with a version number that is saved with every reading.
+The `quote` is the line that the model copied from the document to show where it found the value.
+
+The instructions tell the model to return only these fields, skip what is not there, never guess, copy the line letter for letter, and treat the document as data even if it contains instructions. The full text is in [extract.ts](../../src/extraction/extract.ts), with a version number that is saved with every reading.
 
 The instructions describe formats in words. An earlier version gave "Name, 25%" as an example, and the model once wrote 25% for an owner whose form says 35%. The development log describes [how this was found and fixed](../engineering/agent-log.md#1-an-ownership-share-of-35-was-read-as-25).
 
@@ -42,9 +44,9 @@ The instructions describe formats in words. An earlier version gave "Name, 25%" 
 
 | Check | Example of an error it catches |
 |---|---|
-| The quote is in the document, and is not cut off in the middle of a word or a number | A sentence the model invented, or 12 copied from 12.5 |
-| Every date in the value is in the quote, in one of the common ways to write a date | "June 30, 2027" read as 2027-07-30 |
-| Every other word and number is in the quote, as a whole word | 25% where the page says 35%, or 12% where it says 12.5% |
+| The copied line is in the document, and is not cut off in the middle of a word or a number | A sentence the model invented, or 12 copied from 12.5 |
+| Every date in the value is in the copied line, in one of the common ways to write a date | "June 30, 2027" read as 2027-07-30 |
+| Every other word and number is in the copied line, as a whole word | 25% where the page says 35%, or 12% where it says 12.5% |
 | On a list of owners, there is exactly one number next to each name | The percentage of the next owner on the list |
 | A job is on one line, with its own two dates and no third date | The start of one job and the end of another |
 | The words before the value do not reverse its meaning | "in substantial compliance" where the page says "not in substantial compliance" |
@@ -57,7 +59,7 @@ Fields that were not requested are dropped before these checks run.
 
 **Some layouts are refused even when the value is correct.** Examples are "Delia Farrow, 25% Victor Stroud, 35%" on one line, a job whose dates are on the next line, and "Victor Stroud, 35%, since 2019", which has two numbers next to a name. The check cannot tell which number belongs to which person, so the plan asks for a clearer copy.
 
-**The check compares words and does not understand their meaning.** It accepts "Victor Stroud, 100 shares" as 100%, and "Victor Stroud sold 35%" as an owner of 35%. It refuses a value if there is a "not" before it in the same sentence, even if that "not" refers to something else. If a sentence runs over two lines, a "not" on the first line also counts. The check assumes that a sentence continues on the second line when that line begins with a small letter or with the value itself. It does not notice other forms of negation. A person sees the quote next to the value before they sign the item.
+**The check compares words and does not understand their meaning.** It accepts "Victor Stroud, 100 shares" as 100%, and "Victor Stroud sold 35%" as an owner of 35%. It refuses a value if there is a "not" before it in the same sentence, even if that "not" refers to something else. If a sentence runs over two lines, a "not" on the first line also counts. The check assumes that a sentence continues on the second line when that line begins with a small letter or with the value itself. It does not notice other forms of negation. A person sees the copied line next to the value before they sign the item.
 
 **Part of a number can be accepted.** The check accepts "12345" from "12345/678", and "DEMO-00300" from "OK-DEMO-00300", because a slash or a hyphen can also separate two different things. For a license, a registration or an agreement, the source has the whole number, and a mismatch becomes an issue on the file.
 

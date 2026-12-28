@@ -2,6 +2,22 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.20.9
+
+December 27, 2026.
+
+**Changed**
+
+- For every value, the AI copies the line of the document that contains the value. That isn't new, but the docs called this line "the quote", which wasn't clear. They now call it "the copied line". The [Use of AI](product/ai.md) page shows with a sample license how the app uses this line to check an expiry date.
+- In the [System overview](architecture/overview.md), the "Quote check" is now called "Value check".
+- The [System overview](architecture/overview.md) says that the app and the database run in Northern Virginia. Before, it gave only Vercel's name for that region, which is Washington, D.C. The page also says who gets real emails from the demo.
+- When you point at "NPI registry", the title of the explanation is now "NPI registry" too. Before, the title was "NPPES", which is the system that the registry gets its data from. The explanation now gives the full name of that system too.
+- "APRN" has its own explanation. Before, it was explained as a nurse practitioner, which is only one of the four kinds of APRN in Oklahoma.
+
+**How it was checked**
+
+- A new test runs the examples on the Use of AI page through the app's own checks and compares the results with what the page says.
+
 ## 0.20.8
 
 December 27, 2026.

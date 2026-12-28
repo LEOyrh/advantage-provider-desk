@@ -5,6 +5,7 @@ These are the trade terms used in the app and in these docs. You can also rest t
 | Term | Meaning |
 |---|---|
 | Accreditation | Approval from an independent body that inspects hospitals and other facilities. |
+| APRN | Advanced practice registered nurse, a nurse with graduate training. Oklahoma licenses four kinds, and a nurse practitioner is one of them. |
 | Attestation | The provider’s signed statement that the application is correct and complete. |
 | Board certification | A qualification in a specialty, in addition to the state license. It is optional, and a plan cannot decline a provider only for not having one. |
 | Bureau of Narcotics | The Oklahoma agency that issues the state registration for controlled drugs. |
@@ -30,7 +31,7 @@ These are the trade terms used in the app and in these docs. You can also rest t
 | NCQA | National Committee for Quality Assurance. It accredits health plans. Its standards are binding only if the plan is accredited or a contract requires them. |
 | NP | Nurse practitioner, a registered nurse with graduate training who can examine and treat patients. |
 | NPI | National Provider Identifier, a 10-digit number that identifies a provider. It does not show that they are licensed. |
-| NPPES | The national registry of NPI numbers. It is run by CMS, and anyone can search it. |
+| NPI registry | A public database where anyone can look up a provider by name or NPI number. The data comes from the National Plan and Provider Enumeration System (NPPES), the CMS system that assigns NPI numbers. |
 | O.S. | Oklahoma Statutes, the laws of the state. The number in front is the subject, such as 36 for insurance. |
 | OIG | Office of Inspector General at the US Department of Health and Human Services. It publishes the federal exclusion list. |
 | PA | Physician assistant, who treats patients as part of a team with a physician. |

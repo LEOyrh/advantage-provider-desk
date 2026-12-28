@@ -30,7 +30,7 @@ function readMark(line: Line, name: (id: string) => string) {
   return byHand ? (
     <Mark kind="reviewed" text={initials(name(byHand.reader))} says={`Read or typed by ${name(byHand.reader)}`} />
   ) : (
-    <Mark kind="read" text="AI" says="Read by AI, with quotes" />
+    <Mark kind="read" text="AI" says="Read by AI, with the line it copied" />
   );
 }
 

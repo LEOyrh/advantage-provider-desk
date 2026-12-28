@@ -12,7 +12,7 @@ npm test
 |---|---|
 | [evaluate.test.ts](../../tests/evaluate.test.ts) | The rules: what makes a file clean, who decides, clocks, gaps, exemptions |
 | [answers.test.ts](../../tests/answers.test.ts) | Every way a source's result can be insufficient, on every item of every sample file |
-| [extraction.test.ts](../../tests/extraction.test.ts) | The quote check, the recorded AI run, and that the sample data stays fictional |
+| [extraction.test.ts](../../tests/extraction.test.ts) | The check on each value, the recorded AI run, and that the sample data stays fictional |
 | [page.test.ts](../../tests/page.test.ts) | Finding a value on a scan, and what an AI may receive and return |
 | [scans.test.ts](../../tests/scans.test.ts) | Adding a scan to a file: both AI models, the person, the limits and the log. The AI models are simulated |
 | [commands.test.ts](../../tests/commands.test.ts) | Complete workflows, permissions, the log, and the database guards on their own |
@@ -130,7 +130,7 @@ Every sample document has a list of its true values. The script compares them wi
 | Group | What it means |
 |---|---|
 | Left out | The document has the value and the model did not return it |
-| Wrong, stopped | The quote check refused it. A person reads it |
+| Wrong, stopped | The check on each value refused it. A person reads it |
 | Wrong, not stopped | The most serious group. A test fails if there are any |
 | Right, refused | A person has to review a value that was correct |
 

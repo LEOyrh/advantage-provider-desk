@@ -165,8 +165,8 @@ The last column names the safeguards that were removed to test the rule. `npm ru
 
 | Rule | Source | What the app does | Safeguards removed to test it |
 |---|---|---|---|
-| AI does not make decisions | Our choice. We found no rule about AI in credentialing. NCQA points to the NIST AI framework | It can only return a value with a quote. There is no field for anything else | `use a reading whose words are not on the page` |
-| Values that the AI invents are detected | Our choice, guided by the same framework | The quote has to be in the document and has to show the value, and no other | `accept a quote that is not in the document`, `accept a date the quote does not show`, `take a no that answers the next question` |
+| AI does not make decisions | Our choice. We found no rule about AI in credentialing. NCQA points to the NIST AI framework | It can only return a value and the line it copied. There is no field for anything else | `use a reading whose words are not on the page` |
+| Values that the AI invents are detected | Our choice, guided by the same framework | The line that the AI copied has to be in the document and show exactly that value | `accept a quote that is not in the document`, `accept a date the quote does not show`, `take a no that answers the next question` |
 | Two AIs that agree do not count as verification | Our choice. [Both misread the same number](../architecture/reading.md#test-results-for-the-two-ai-models) | On a scan, only text recognition can confirm a value without a person | `let two AIs that agree settle a value on a scan`, `take two AIs that agree on a scan for proof`, `file a scan that still has something open` |
 | A name or number has to be complete and in its expected position | Our choice | On a scan it counts only directly next to words we know, with nothing cut off | `take the insurer on a scan for the insured`, `take half a name off a scan`, `take half a number off a scan` |
 | A page is not filed before a person has seen it | Our choice | If anything on it changed since, they are shown it again | `file a scan that changed while someone was looking` |
@@ -176,7 +176,7 @@ The last column names the safeguards that were removed to test the rule. `npm ru
 | The second reading does not use the notes | Our choice | Only the first AI receives notes | `give the second reader the notes too` |
 | A recorded answer is not presented as a live one | Our choice | The page and the log both show which it was | `pass a recorded answer about a scan off as live`, `leave out on the page that an answer about a scan is an earlier one` |
 | A page is not sent to a company that keeps it | Practice. With health data, 45 CFR 164.502(e) asks for a contract first | The gateway may use only hosts that agreed not to keep it | `let a company that keeps the page read a scan` |
-| A person can take over from the AI | Our choice, guided by the same framework | They type the value with its quote, and the same checks run. They cannot change what an applicant typed | `take a person's reading without a quote`, `let the plan change an answer the applicant typed` |
+| A person can take over from the AI | Our choice, guided by the same framework | They type the value and the line that shows it, and the same checks run. They cannot change what an applicant typed | `take a person's reading without a quote`, `let the plan change an answer the applicant typed` |
 
 ## Accounts
 

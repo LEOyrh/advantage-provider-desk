@@ -18,7 +18,7 @@ Claude Code wrote most of this code. This page records the mistakes found during
 **Cause.** There were two causes, and both had to be fixed:
 
 - The instructions to the model gave "Name, 25%" as an example of the format. The model most likely copied the example instead of the page.
-- The quote check skipped numbers shorter than three digits, so 25 was not compared with the 35 in the quote.
+- The check on each value skipped numbers shorter than three digits, so 25 was not compared with the 35 in the line that the AI copied.
 
 **The change.**
 
@@ -70,11 +70,11 @@ It also broke 18 safeguards that were not on the script's list. The tests did no
 
 **What happened.** The application asks seven yes or no questions, one below the other. When a person corrects a reading, they copy the words that show it. The check required two things in those words, the question and the answer. So someone could copy from "Do you prescribe controlled drugs? Yes" down to the "No" of the next question, and record a no. That removes two items from the file, and the file could be approved without them. Every release before 0.5.0 had this problem.
 
-**How it was found.** An agent that had not written the code was told to break in. All tests passed at the time. The list of safeguards to break included a yes taken from the wrong question, but not a quote with two answers.
+**How it was found.** An agent that had not written the code was told to break in. All tests passed at the time. The list of safeguards to break included a yes taken from the wrong question, but not a copied line with two answers.
 
 **The change.** The agent proposed a fix for yes and no, which was to take the first answer after the question. The same problem existed for dates and amounts, where the day a license was issued could be accepted as the day it ends. So we made the rule wider. A value counts only directly after the words that introduce it, with no other value after it. The AI's readings go through the same rule.
 
-**How it was checked.** A test with one example would have covered only that example. The new test takes every sample document and tries every run of lines as a quote, for every date, amount, state, yes and no on the page. The true value has to be accepted, and every other value has to be refused. Nine older tests failed at first. Seven of those had changed a value and left the quote as it was, which the new rule refuses, so their quotes were corrected.
+**How it was checked.** A test with one example would have covered only that example. The new test takes every sample document and tries every run of lines as the copied text, for every date, amount, state, yes and no on the page. The true value has to be accepted, and every other value has to be refused. Nine older tests failed at first. Seven of those had changed a value and left the copied line as it was, which the new rule refuses, so those lines were corrected.
 
 ## 5. A fix stopped later emails
 
@@ -232,7 +232,7 @@ The second one was found by a program the reviewer had written. The program sign
 **Fourth reviewer.** The fourth reviewer found nothing serious but still rejected the change. All 1,946 tests passed. It had eight findings, two of them of medium severity.
 
 - A provider was declined, applied again and was approved, all on one day. The next review raised the old conviction again, though the committee had already read it. The app went by the date, and there can be more than one decision on a day. The database now numbers them.
-- The check that a quote shows its value took "Delia Farrow, 20%" from "35% Delia Farrow, 20% Victor Stroud". It also took 12% when the quote stopped in the middle of 12.5%. Now an owner has to have one number next to them, a job needs two dates of its own, and a quote cannot stop inside a number.
+- The check that a copied line shows its value took "Delia Farrow, 20%" from "35% Delia Farrow, 20% Victor Stroud". It also took 12% when the copied line stopped in the middle of 12.5%. Now an owner has to have one number next to them, a job needs two dates of its own, and a copied line cannot stop inside a number.
 
 We had caused one of the small findings ourselves. We had removed a condition because no test failed without it. The reviewer found the case it was for, a report from the Data Bank with a status. The database would have refused the copy, and that person could not have applied again. The condition is back, with a test.
 

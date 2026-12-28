@@ -24,7 +24,7 @@ This page lists what could go wrong, what the app does about it, and what isn't 
 
 | What could happen | What the app does |
 |---|---|
-| The AI invents a value | [The quote check](../product/ai.md#how-a-reading-is-checked) makes sure that the words the AI quotes are in the document and show the value. A reading can't set a status |
+| The AI invents a value | The app [checks each value](../product/ai.md#how-a-reading-is-checked). The line that the AI copied has to be in the document and show the value. A reading can't set a status |
 | Two AI models make the same mistake on a scan | Even if they agree, the value doesn't count as verified. A person reviews it, and then the board is checked. [This happened in our test](reading.md#test-results-for-the-two-ai-models) |
 | A document contains instructions for the AI | The AI only returns values, and none of them can approve a provider. Some values decide which items apply, so a person reviews the application too. [More](../product/ai.md#instructions-hidden-in-a-document) |
 | Someone uses a [note to the AI](learning.md) to mislead it | A second person has to approve each note. Notes stay in their workspace, which is a visitor's own copy of the app. Only the first of the two AIs gets them, and its answer goes through all the usual checks |
@@ -95,7 +95,7 @@ The app shows the user why something is refused. The database checks most rules 
 
 | Rule | App | Database |
 |---|---|---|
-| AI output is only a reading with a quote | Yes | No column for anything else |
+| The AI can only return a value and the line it copied | Yes | No column for anything else |
 | A scan with an open value isn't added to the file | Yes | |
 | An AI's or a person's reading of a scan is never edited | No code does it | Trigger |
 | A person can't approve their own note to the AI | Yes | Trigger |

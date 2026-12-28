@@ -65,7 +65,7 @@ A coordinator who needs help can send a question about one item to one person: s
 | Someone tries to repeat their own check | The app refuses | A colleague does it |
 | A colleague doesn't answer in time | Compliance and the person who asked get a notice | A coordinator withdraws the question and asks someone else |
 | The AI leaves a value out | The item asks for a person to read it | A coordinator reads the document |
-| The AI gets a value wrong | [The quote check](../product/ai.md#how-a-reading-is-checked) refuses a value that the quoted words don't show. If the AI quoted the wrong part of the page, a wrong name or number won't match the source's record. A date or amount is refused unless it comes right after its label | A coordinator reads the document |
+| The AI gets a value wrong | The app [checks each value](../product/ai.md#how-a-reading-is-checked) and refuses the ones that aren't in the line the AI copied. If the AI copied the wrong part of the page, a wrong name or number won't match the source's record. A date or amount is refused unless it comes right after its label | A coordinator reads the document |
 | An AI model is unavailable, or takes longer than 25 seconds | The page shows the same model's earlier answer and says so. The log records it too | Continue, or have the page read again later |
 | Two AI models read a scan differently, or neither can read it | The value stays open, and the page can't be added to a file | A coordinator looks at that part of the page and enters what it says |
 | Someone else has a page read again, or decides a value, while you look at it | The app refuses your next step and shows you how the page looks now | Look at it again |

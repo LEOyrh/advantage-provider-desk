@@ -63,7 +63,7 @@ A password change still writes its email to the database, and that email is sent
 
 | What | Where |
 |---|---|
-| App and docs | Vercel, Washington, D.C. (iad1) |
+| App and docs | Vercel, Northern Virginia. Vercel calls this region Washington, D.C. (iad1) |
 | Database | Neon Postgres, same region |
 | Secrets | Vercel's environment settings. None are in the repository, and GitGuardian scans every pull request for them |
 | Logs | Vercel's runtime logs |
