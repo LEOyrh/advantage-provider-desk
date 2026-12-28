@@ -58,7 +58,7 @@ If the medical board doesn't respond, that says nothing about the doctor. The ap
 
 The National Practitioner Data Bank is a federal database with reports about malpractice payments and actions against providers. Under federal law, the plan can use a report only for the review it was requested for. The page shows only that a report exists, or that the name on the report isn't the name on the file. The medical directors and the committee chair can open it. A coordinator can request it and open it only if the file is assigned to them. The log shows who opened it and when. The content is never sent to the AI or written to the log.
 
-**Cost:** reviewers need one more click to open a report. If the assigned coordinator is away, nobody else can request or review the report, because the app has no page yet to assign a file to someone else. In the prototype, compliance staff can't open any report, and the plan's lawyer would have to decide whether they should.
+**Cost:** reviewers need one more click to open a report. If the assigned coordinator is away, no other coordinator can request the report or review that item, because the app has no page yet to assign a file to someone else. In the prototype, compliance staff can't open any report, and the plan's lawyer would have to decide whether they should.
 
 ### 10. One app and one database
 

@@ -8,7 +8,7 @@ December 27, 2026.
 
 **Changed**
 
-- A coordinator can only request and open a Data Bank result if the file is assigned to them. Before, every coordinator could do that on every file. The Data Bank's guidebook allows a plan to share a result with people who are part of the same review. The medical directors and the committee chair can still open them, because they approve or decline providers. In the demo, Ike Sandoval can't open the result in Renata Kessler-Boyd's file, because her file is assigned to Nora Pell.
+- A coordinator can only request and open a Data Bank result if the file is assigned to them. Before, every coordinator could do that on every file. The Data Bank's guidebook allows a plan to share a result with people who are part of the same review. The medical directors and the committee chair can still open every result, because they approve or decline providers. In the demo, Ike Sandoval can't open the result in Renata Kessler-Boyd's file, because her file is assigned to Nora Pell.
 - A coordinator who can't open the result can't review that item, resolve an issue on it or ask a colleague about it either.
 - The explanation of "Data Bank" now says who can open its results.
 - We rewrote the page about [working with an AI agent](engineering/agent-log.md). It's much shorter, and you can follow it without a technical background.
