@@ -66,9 +66,11 @@ The app saves every source result in the same form, whether it came from a vendo
 flowchart LR
   V[Visitor] --> E[Vercel network]
   E -- docs --> S[Static files]
-  E -- app --> F[Functions<br/>Washington, D.C.]
+  E -- app --> F[Functions<br/>Northern Virginia]
   F --> N[(Neon Postgres<br/>same region)]
 ```
+
+The app and the database run in Northern Virginia. Vercel calls this region Washington, D.C. (iad1).
 
 Vercel can start a job in the app once an hour. It creates [reminders about deadlines](notifications.md#deadline-reminders) and sends the emails and claims updates that are still waiting. We turned this job off in the demo. Instead, the app checks the deadlines the first time someone opens a copy of the demo that day, and it sends what is waiting the next time someone saves a change. For the claims system, a coordinator can also press **Send again**.
 
