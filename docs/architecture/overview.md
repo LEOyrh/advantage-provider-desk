@@ -76,8 +76,8 @@ Vercel can start a job in the app once an hour. It creates [reminders about dead
 
 The demo sends real emails only to people who sign up with an email address. They get a link when they sign up or reset their password. They also get a short email when their password changes, or when there is news about their own application. The staff in the demo are fictional, so the app shows them notices but sends them no emails. See [Notifications](notifications.md).
 
-These docs are built ahead of time, so they load even if the database is down. Only the [Deployments](/docs/deployments) page needs the database, and it shows a message if it can't read its list.
+These docs are built ahead of time, so they load even if the database is down. Only the [Deployments](https://advantage-provider-desk.leoyrh.com/docs/deployments) page needs the database, and it shows a message if it can't read its list.
 
 ## Size
 
-The app is about 26,000 lines of code without the tests. The prototype doesn't need a workflow engine or a second service, because emails and claims updates wait in two database tables until they are sent. A real version would need background jobs, because real sources can take longer to respond. See [our decision about this](../decisions.md#10-one-app-and-one-database).
+The app is about 28,000 lines of code without the tests. The prototype doesn't need a workflow engine or a second service, because emails and claims updates wait in two database tables until they are sent. A real version would need background jobs, because real sources can take longer to respond. See [our decision about this](../decisions.md#10-one-app-and-one-database).

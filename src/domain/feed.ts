@@ -81,7 +81,11 @@ export interface World {
  */
 export const momentOf = (file: CaseFile, today: string): Moment => ({ file, state: evaluate(file, today, { ignoreAge: true }) });
 
-/** The lists that stop all payment to a provider. An excluded owner only puts bills on hold, see `standingAt`. */
+/**
+ * The lists that stop all payment to a provider. An excluded owner only puts bills on hold, see `standingAt`. For the
+ * Preclusion List this is too early: the plan has to pay a contracted provider until 60 days after it notified their
+ * members (42 CFR 422.222(a)(1)(ii)), and the app doesn't do that yet.
+ */
 const NO_PAY = ["exclusion", "preclusion", "opt_out", "facility_exclusion", "facility_preclusion"];
 /** Checks of a provider against the federal exclusion list. It applies to every federal health program, and the other lists only to Medicare. */
 export const OIG_LISTS = ["exclusion", "facility_exclusion"];

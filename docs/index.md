@@ -1,6 +1,6 @@
 # Introduction
 
-Advantage Provider Desk is a prototype for provider credentialing, built around a small, fictional Medicare Advantage plan in Oklahoma. Before a doctor, nurse practitioner or facility joins the network, the plan's staff use the app to check the provider's license, insurance and history, and whether Medicare allows the plan to pay that provider.
+Advantage Provider Desk is a prototype for provider credentialing, built around a fictional Medicare Advantage plan in Oklahoma. Before a doctor, nurse practitioner or facility joins the network, the plan's staff use the app to check the provider's license, insurance and history, and whether Medicare allows the plan to pay that provider.
 
 ## The problem
 

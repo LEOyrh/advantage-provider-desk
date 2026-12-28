@@ -134,7 +134,7 @@ erDiagram
   }
 ```
 
-The diagrams show the most important columns. The [SQL](../../db/migrations/001_init.sql) has all of them.
+The diagrams show the most important columns. The [SQL files](../../db/migrations) have all of them.
 
 | Table | One row is | Details |
 |---|---|---|

@@ -57,7 +57,7 @@ export interface Requirement {
 }
 
 /** Stored with every decision, so an auditor can see which rules applied. Update it whenever the rules change. */
-export const RULES_VERSION = "2026-12-24.1";
+export const RULES_VERSION = "2026-12-28.1";
 
 export const PLAN = {
   /** An assumption. CMS lets each plan set its own malpractice minimum. */
@@ -580,8 +580,8 @@ export const isOperator = (answer: string): answer is Operator => Object.hasOwn(
 /** Operators whose facilities can use a letter instead of a state license (25 U.S.C. 1647a(a)(2)). */
 export const LETTER_FOR_LICENSE: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe", "urban"]);
 /**
- * Operators whose facilities are covered by the Federal Tort Claims Act. Urban Indian organizations aren't named in 25
- * U.S.C. 5321(d). They can be covered under another law, but the app has no rule for that.
+ * Operators whose facilities can use a letter about federal tort coverage instead of a policy (25 U.S.C. 5321(d)). The
+ * law covers urban Indian organizations too (25 U.S.C. 1660i), but the app doesn't accept their letter yet.
  */
 export const LETTER_FOR_POLICY: ReadonlySet<string> = new Set<Operator>(["ihs", "tribe"]);
 

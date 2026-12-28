@@ -61,6 +61,9 @@ npm test
 | [reviews.test.ts](../../tests/reviews.test.ts) | Recredentialing: when it opens, what gets signed, the full process up to three more years, and how one ends that is not finished |
 | [second-review.test.ts](../../tests/second-review.test.ts) | A decline between its two signatures: who can confirm it, send it back or withdraw it, what cancels it, who gets a notice, and the guards in the database |
 | [review-form.test.ts](../../tests/review-form.test.ts) | The recredentialing form in a browser: what it counts, when it stops, and what it sends |
+| [load.test.ts](../../tests/load.test.ts) | Checks that a file is the same whether it's loaded alone or together with many others |
+| [look.test.ts](../../tests/look.test.ts) | The design: the contrast of every text color, and the animations and diagrams |
+| [text-recognition.test.ts](../../tests/text-recognition.test.ts) | Reading the sample scans with Tesseract, the text recognition program that the site uses |
 | [cost.test.ts](../../tests/cost.test.ts) | That the costs page shows the results of the calculation |
 | [docs.test.ts](../../tests/docs.test.ts) | These pages: links, diagrams, and that every command, table and setting is documented |
 
@@ -77,7 +80,7 @@ npm run break -- ground
 
 The first command breaks each safeguard on a list, one at a time, in a copy, and runs the tests. The second does it for one part. A break might let "Inactive" pass as active, or remove the trigger that protects evidence. At least one test has to fail. If no test fails for a safeguard, the script lists it at the end and fails.
 
-The script runs several copies at once, and each stops at the first failed test. There are more than 1,100 safeguards on the list, so it takes most of an hour on one computer. It stops with an error if a safeguard's code has moved, so an outdated list is detected.
+The script runs several copies at once, and each stops at the first failed test. There are more than 1,400 safeguards on the list, so it takes most of an hour on one computer. It stops with an error if a safeguard's code has moved, so an outdated list is detected.
 
 > "All of them were caught" means that the listed breaks were detected. It does not cover safeguards that are not on the list. A separate reviewer once found 17 of those. [The development log describes it](agent-log.md#3-a-separate-reviewer-found-twelve-problems).
 

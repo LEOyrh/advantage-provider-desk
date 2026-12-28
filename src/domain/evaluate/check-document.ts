@@ -117,7 +117,7 @@ export function checkDocument({ file, requirement, documents, value, readings, l
           if (!mayUseLetter(subject, LETTER_FOR_POLICY)) {
             const why =
               subject.operatedBy === "urban"
-                ? "The law that covers tribes and tribal organizations does not name urban Indian organizations. They can be covered under a different law, but the app has no rule for that yet."
+                ? "Federal law covers an urban Indian organization in the same way as a tribe (25 U.S.C. 1660i), but the app does not accept its letter yet."
                 : `Nothing on file says that ${subject.name} is operated by the Indian Health Service, a tribe or a tribal organization.`;
             add("missing", `No liability policy for ${subject.name}`, `The organization sent a letter about federal tort coverage, but it cannot replace the policy here. ${why} Request the liability policy.`);
             return;

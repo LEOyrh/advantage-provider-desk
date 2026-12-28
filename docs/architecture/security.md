@@ -65,7 +65,7 @@ This page lists what could go wrong, what the app does about it, and what isn't 
 | Someone overloads the real registry, or fills the database | Each workspace is limited to 60 registry requests, 2,000 changes, 3,000 entries about people on rosters, and five applications |
 | Someone copies the national registry through this site | The 60 requests aren't renewed by a reset, and each one returns at most 20 people |
 | Someone opens hundreds of demo workspaces | There are limits for each internet address, for each minute, and in total. Resetting the demo counts as one more workspace for that address. A workspace in use is never removed, so with 400 in use no new visitor can open one |
-| Someone far away attacks or copies the site | Vercel's firewall only lets in visitors from Texas and Oklahoma. It goes by the location of the internet address, so a VPN can get around it |
+| Someone far away attacks or copies the site | Vercel's firewall only lets in visitors from the United States. It goes by the location of the internet address, so a VPN can get around it |
 
 ## Sensitive data
 

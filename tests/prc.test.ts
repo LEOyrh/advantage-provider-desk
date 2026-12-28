@@ -39,6 +39,7 @@ const { default: PrcPage } = await import("@/app/(desk)/feed/prc/page");
 const { default: FeedPage } = await import("@/app/(desk)/feed/page");
 const download = await import("@/app/(desk)/feed/prc/providers.csv/route");
 
+const LICENSE = "The provider file does not say whether the state license was in effect on the day of the care, so look the license up before paying.";
 const run = (ranOn: string, hits: string[] = [], providerId = doctor.id) => ({ ranOn, results: [{ providerId, asked: 5, hits }] });
 /** Everything the program would get, for one world. */
 const told = (w: World, runs = [run("2026-12-20")]) => prcRecords(entriesOf(w), { today: w.today, subjects: w.subjects, moments: w.moments, roster: w.roster, runs });
@@ -71,7 +72,7 @@ describe("the exclusion list", () => {
   it("has the provider once a person has confirmed it, from the first day on the list", () => {
     const record = ofDana([file(doctor, [said("exclusion", named("2026-03-10"))], { settled: SAME })]);
     expect(record).toMatchObject({ plan: "do_not_pay", list: "excluded", exclusions: [{ from: "2026-03-10", to: null }] });
-    expect(adviseOn(record, "2026-03-09")).toEqual({ step: "go_on", says: "The provider has been on the exclusion list since Mar 10, 2026. The care was before that day, so the exclusion does not apply to it. Next, check the referral, the health plan’s explanation of benefits (EOB) and the rate." });
+    expect(adviseOn(record, "2026-03-09")).toEqual({ step: "check_first", says: `The provider has been on the exclusion list since Mar 10, 2026. The care was before that day, so the exclusion does not apply to it. ${LICENSE}` });
     for (const day of ["2026-03-10", "2026-12-28"]) expect(adviseOn(record, day)).toMatchObject({ step: "do_not_pay", says: expect.stringContaining("since Mar 10, 2026") });
   });
   it("is not finished while a second name is open, even for care from before the one that was confirmed", () => {
@@ -133,7 +134,7 @@ describe("the exclusion list", () => {
     const after = file(doctor, [said("exclusion", nobody, { on: "2026-10-01" })], { decision: { outcome: "approved", decidedOn: "2026-10-05" } });
     const record = ofDana([before, after]);
     expect(record).toMatchObject({ plan: "in_network", planSince: "2026-10-05", list: "not_listed", exclusions: [{ from: "2025-02-01", to: "2026-10-05" }] });
-    expect(adviseOn(record, "2025-01-31").step).toBe("go_on");
+    expect(adviseOn(record, "2025-01-31").step).toBe("check_first");
     for (const day of ["2025-02-01", "2026-10-04"]) expect(adviseOn(record, day)).toMatchObject({ step: "check_first", says: expect.stringContaining("reinstated") });
     expect(adviseOn(record, "2026-10-05")).toMatchObject({ step: "go_on" });
     expect(prcRows([record], TODAY)[0].slice(7, 10)).toEqual(["not_on_list", "2025-02-01", "2026-10-05"]);
@@ -146,7 +147,7 @@ describe("a stop that only concerns the health plan", () => {
       const record = ofDana([file(doctor, [said(id, named("2026-03-10"), { source })], { settled: { [`${id}/possible_match`]: "same_person" } })]);
       expect(record).toMatchObject({ plan: "do_not_pay", list: "not_listed", exclusions: [] });
       for (const day of ["2026-03-10", "2026-12-21"]) expect(adviseOn(record, day)).toMatchObject({ step: "check_first", says: expect.stringContaining("only applies to Medicare") });
-      expect(adviseOn(record, "2026-03-09")).toMatchObject({ step: "go_on" });
+      expect(adviseOn(record, "2026-03-09")).toMatchObject({ step: "check_first", says: expect.not.stringContaining("Medicare") });
     }
   });
   it("is still told for care from before an exclusion that came later", () => {
@@ -157,17 +158,17 @@ describe("a stop that only concerns the health plan", () => {
     const record = ofDana(files);
     expect(record).toMatchObject({ plan: "do_not_pay", planSince: "2025-01-01", list: "excluded" });
     expect(adviseOn(record, "2025-05-01")).toMatchObject({ step: "check_first", says: expect.stringContaining("only applies to Medicare") });
-    expect(adviseOn(record, "2024-12-31")).toMatchObject({ step: "go_on", says: expect.stringContaining("The care was before that day") });
+    expect(adviseOn(record, "2024-12-31")).toMatchObject({ step: "check_first", says: expect.stringContaining("The care was before that day") });
     expect(adviseOn(record, "2026-03-10").step).toBe("do_not_pay");
   });
   it("does not call a check unfinished because of a name on a list about Medicare", () => {
     expect(ofDana([file(doctor, [said("preclusion", named("2026-03-10"), { source: "cms_preclusion" })])])).toMatchObject({ plan: "on_hold", list: "not_listed" });
   });
-  it("makes the program wait for the plan while bills are on hold, but not for care from before", () => {
+  it("makes the program wait for the plan while bills are on hold, and look up the license for care from before", () => {
     const record = ofDana([file(doctor, [board(license("Suspended"))])]);
     expect(record).toMatchObject({ plan: "on_hold", planSince: "2026-12-15", list: "not_listed" });
     expect(adviseOn(record, "2026-12-15")).toMatchObject({ step: "wait", says: expect.stringContaining("explanation of benefits (EOB)") });
-    expect(adviseOn(record, "2026-12-14")).toEqual({ step: "go_on", says: "The provider was not on the exclusion list at the last check on Dec 20, 2026. Next, check the referral, the health plan’s explanation of benefits (EOB) and the rate." });
+    expect(adviseOn(record, "2026-12-14")).toEqual({ step: "check_first", says: `The provider was not on the exclusion list at the last check on Dec 20, 2026. The health plan has stopped payment for care from Dec 15, 2026 on. The care was before that day. ${LICENSE}` });
     // The reason stays with the plan.
     expect(adviseOn(record, "2026-12-15").says).not.toMatch(/license|suspended/i);
     expect(prcRows([record], TODAY)[0].join()).not.toMatch(/license|suspended/i);
@@ -178,12 +179,26 @@ describe("a stop that only concerns the health plan", () => {
     expect(adviseOn(record, "2026-12-15")).toMatchObject({ step: "wait", says: expect.stringContaining("holding this provider’s bills") });
     expect(adviseOn(record, "2026-12-14")).toMatchObject({ step: "check_first", says: expect.stringContaining("no clear result") });
   });
-  it("says why the plan may have paid nothing for a day outside the network", () => {
-    expect(adviseOn(ofDana([]), "2023-12-31").says).toContain("because it pays this provider for care from Jan 1, 2024 on");
+  it("does not say Continue once a doctor with a suspended license is out of the network", () => {
+    // No federal program pays someone whose license is suspended for the care of an Indian patient (25 U.S.C. 1647a(b)(2)).
+    const declined = file(doctor, [board(license("Suspended"))], { decision: { outcome: "declined", decidedOn: "2026-12-20" } });
+    const record = ofDana([declined], undefined, { memberships: [member("dana", "2024-01-01", "2026-12-20")] });
+    expect(record).toMatchObject({ plan: "out", planSince: "2026-12-20", list: "not_listed" });
+    for (const day of ["2026-12-16", "2026-12-20", "2026-12-28"]) {
+      const { step, says } = adviseOn(record, day);
+      expect(step, day).toBe("check_first");
+      expect(says).toContain(LICENSE);
+      expect(says).not.toMatch(/suspended/i);
+    }
+  });
+  it("asks for the license on every day the provider was not in the network", () => {
+    expect(adviseOn(ofDana([]), "2024-01-01")).toMatchObject({ step: "go_on" });
+    expect(adviseOn(ofDana([]), "2023-12-31")).toMatchObject({ step: "check_first", says: expect.stringContaining("only pays this provider for care from Jan 1, 2024 on") });
     const left = ofDana([], undefined, { memberships: [member("dana", "2024-01-01", "2026-06-01")] });
     expect(left.plan).toBe("out");
-    expect(adviseOn(left, "2026-06-01").says).toContain("because the provider left its network at this location on Jun 1, 2026");
-    expect(adviseOn(left, "2026-05-31").says).toContain("Next, check the referral");
+    for (const day of ["2026-05-31", "2026-06-01"]) expect(adviseOn(left, day)).toMatchObject({ step: "check_first", says: expect.stringContaining("left the health plan’s network at this location on Jun 1, 2026") });
+    const old = ofDana([], [run("2026-06-01")], { memberships: [member("dana", "2024-01-01", "2026-06-01")] });
+    expect(adviseOn(old, "2026-07-01").says).toBe(`The health plan has no clear result from the exclusion list for the last 30 days. Look the provider up on that list before paying. ${LICENSE}`);
   });
 });
 
@@ -205,7 +220,7 @@ it("says Continue only if nothing on record speaks against it, and Do not pay on
                 exclusions.some(({ from, to }) => careOn >= from && (to === null || careOn < to)),
                 isUnfinished,
                 isOld && !running,
-                (plan === "on_hold" || plan === "do_not_pay") && careOn >= planSince,
+                plan !== "in_network" || careOn < planSince || running !== undefined,
               ];
               const where = JSON.stringify({ plan, planSince, exclusions, isUnfinished, isOld, careOn });
               expect(step === "do_not_pay", where).toBe(isBarred);

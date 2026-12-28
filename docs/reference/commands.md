@@ -304,7 +304,7 @@ Checks the monthly lists and boards for every active provider, and opens each [r
 | Writes | A `monitoring_run`, new checks on open files, and new files where there is none. For a recredentialing, also a `person` for the provider, their documents from last time and a request to sign |
 | Refused when | It already ran today, or the workspace is full |
 
-It locks every open file until it is done. This prevents someone from signing a file while a new suspension is being recorded.
+It locks every file until it is done. This prevents someone from signing a file while a new suspension is being recorded.
 
 ### updateRoster
 

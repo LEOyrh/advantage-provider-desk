@@ -1,6 +1,6 @@
 # Advantage Provider Desk
 
-This is a credentialing prototype for a small Medicare Advantage plan in Oklahoma. Credentialing is how a health plan checks the identity and qualifications of doctors, nurses and facilities before they join its network.
+This is a credentialing prototype for a Medicare Advantage plan in Oklahoma. Credentialing is how a health plan checks the identity and qualifications of doctors, nurses and facilities before they join its network.
 
 AI reads the documents, primary sources verify the information, and a named person reviews each item and signs for it.
 
@@ -14,7 +14,7 @@ Most items in a provider's file go through three steps:
 
 Some items need fewer steps, because there's nothing to read or no source to check. A file can't be approved while an item is incomplete, and the people who worked on a file can't approve or decline it.
 
-**[Open the demo](https://advantage-provider-desk.leoyrh.com)** or **[read the docs](https://advantage-provider-desk.leoyrh.com/docs)**. The site only opens from Texas and Oklahoma. The docs are also in this repository, in [docs](docs/index.md).
+**[Open the demo](https://advantage-provider-desk.leoyrh.com)** or **[read the docs](https://advantage-provider-desk.leoyrh.com/docs)**. The site only opens from inside the United States. The docs are also in this repository, in [docs](docs/index.md).
 
 ## A five-minute tour
 
@@ -85,6 +85,7 @@ src/app          Pages
 src/components   The parts of the pages
 src/guide        The guided tour and the explanations of terms
 src/geo          The counties and towns for the map of Oklahoma
+src/motion       The animations
 src/docs, docs   The documentation site, and the pages it is made from
 tests            The tests
 scripts          Tools, such as the one behind npm run break
@@ -104,7 +105,7 @@ npm run dev
 | `npm test` | Tests the rules, commands and database guards against a real Postgres |
 | `npm run break` | Breaks a list of safeguards, one at a time in a copy of the project, and checks that a test fails each time |
 | `npm run eval` | Scores the recorded AI readings against the known answers |
-| `npm run extract` | Runs the model on every document again. Needs the Claude command line tool, signed in |
+| `npm run extract` | Runs the model again on the sample documents whose prompt has changed. Needs the Claude command line tool, signed in |
 | `npm run migrate` | Sets up a hosted database. Needs `DATABASE_URL` |
 
 ## License

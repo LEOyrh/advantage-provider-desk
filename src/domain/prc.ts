@@ -9,7 +9,8 @@ import type { Subject } from "./types";
 /**
  * What a tribal Purchased/Referred Care (PRC) program needs to know about a provider. A PRC program buys care from
  * outside providers with federal money and pays after the health plan. An exclusion from federal programs therefore
- * stops its payment too (42 CFR 1001.1901(b)). The other reasons for a stop only concern the health plan.
+ * stops its payment too (42 CFR 1001.1901(b)), and so does a suspended state license (25 U.S.C. 1647a(b)(2)). The
+ * other reasons for a stop only concern the health plan.
  */
 
 /** What the exclusion list says. "unfinished" doesn't say why, because most matching names are someone else's. */
@@ -112,6 +113,8 @@ export interface Advice {
 }
 
 const NEXT = "Next, check the referral, the health plan’s explanation of benefits (EOB) and the rate.";
+/** For days when the provider was not in the network. The plan doesn't check licenses then, and it keeps the reason for a stop to itself. */
+const LICENSE = "The provider file does not say whether the state license was in effect on the day of the care, so look the license up before paying.";
 
 /**
  * What a PRC program should do about a claim, given the day of the care. Exclusions come first, because they apply to
@@ -120,22 +123,25 @@ const NEXT = "Next, check the referral, the health plan’s explanation of benef
 export function adviseOn(record: PrcRecord | null, careOn: string): Advice {
   if (!record) return { step: "check_first", says: "The health plan’s provider file does not include this provider, so it does not show whether they are on the exclusion list. Look the provider up on that list before paying." };
   const { list, exclusions, isUnfinished, checkedOn, plan, planSince } = record;
+  const wasIn = plan === "in_network" && planSince <= careOn;
+  const license = wasIn ? "" : ` ${LICENSE}`;
   const running = exclusions.find(({ to }) => to === null);
   if (running && running.from <= careOn) {
     return { step: "do_not_pay", says: `The provider has been on the exclusion list since ${longDate(running.from)}. Federal money cannot be used for care from that day on, except for some emergencies. This also applies to the part of the bill that the health plan did not pay.` };
   }
   const ended = exclusions.find(({ from, to }) => to !== null && from <= careOn && careOn < to);
   if (ended) return { step: "check_first", says: `The provider was on the exclusion list from ${longDate(ended.from)}, and the health plan approved them again on ${longDate(ended.to!)}. Ask the Office of Inspector General for the day they were reinstated.` };
-  if (isUnfinished && plan === "out") return { step: "check_first", says: "The health plan has not finished checking this provider against the exclusion list, and the provider is no longer in its network at this location. Look the provider up on that list before paying." };
+  if (isUnfinished && plan === "out") return { step: "check_first", says: "The health plan has not finished checking this provider against the exclusion list, and the provider is no longer in its network at this location. Look the provider up on that list before paying." + license };
   if (isUnfinished) return { step: "wait", says: "The health plan has not finished checking this provider against the exclusion list. Wait for the result before paying." };
   if (plan === "on_hold" && planSince <= careOn) return { step: "wait", says: "The health plan is holding this provider’s bills, so its explanation of benefits (EOB) will come later. The program pays after the plan and needs the EOB first." };
-  if (list === "too_old") return { step: "check_first", says: `The health plan has no clear result from the exclusion list for the last ${LIST_DAYS} days. Look the provider up on that list before paying.` };
-  if (plan === "do_not_pay" && planSince <= careOn) return { step: "check_first", says: "The health plan cannot pay this provider because of a rule that only applies to Medicare. The program has to decide whether it can pay." };
-  if (running) return { step: "go_on", says: `The provider has been on the exclusion list since ${longDate(running.from)}. The care was before that day, so the exclusion does not apply to it. ${NEXT}` };
+  if (list === "too_old") return { step: "check_first", says: `The health plan has no clear result from the exclusion list for the last ${LIST_DAYS} days. Look the provider up on that list before paying.${license}` };
+  if (plan === "do_not_pay" && planSince <= careOn) return { step: "check_first", says: "The health plan cannot pay this provider because of a rule that only applies to Medicare. The program has to decide whether it can pay." + license };
+  if (running) return { step: "check_first", says: `The provider has been on the exclusion list since ${longDate(running.from)}. The care was before that day, so the exclusion does not apply to it. ${LICENSE}` };
   const checked = `The provider was not on the exclusion list at the last check on ${longDate(checkedOn!)}.`;
-  const unpaid = plan === "in_network" && careOn < planSince ? `it pays this provider for care from ${longDate(planSince)} on` : plan === "out" && planSince <= careOn ? `the provider left its network at this location on ${longDate(planSince)}` : null;
-  if (unpaid) return { step: "go_on", says: `${checked} The health plan may have paid nothing, because ${unpaid}. Look at the health plan’s explanation of benefits (EOB) first.` };
-  return { step: "go_on", says: `${checked} ${NEXT}` };
+  if (wasIn) return { step: "go_on", says: `${checked} ${NEXT}` };
+  const day = longDate(planSince);
+  const why = plan === "out" ? `The provider left the health plan’s network at this location on ${day}.` : plan === "in_network" ? `The health plan only pays this provider for care from ${day} on.` : `The health plan has stopped payment for care from ${day} on. The care was before that day.`;
+  return { step: "check_first", says: `${checked} ${why}${license}` };
 }
 
 /** The codes in the provider file. Another system reads them, so they stay the same when the words on the page change. */

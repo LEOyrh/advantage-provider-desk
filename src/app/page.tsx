@@ -39,7 +39,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               <span className="block">AI reads the documents,</span> <span className="block">official sources verify the data,</span> <span className="block">and people make the decisions.</span>
             </h1>
             <p className="mt-6 max-w-[62ch] text-lg text-soft">
-              Credentialing is how a health plan checks that a doctor or facility is qualified before its members get care there. This prototype shows how a small Medicare Advantage plan in Oklahoma could do that. Each provider has one file, where you can see what the documents say, what sources such as the state medical board say, and who reviewed each item. If an auditor asks later why a doctor was approved, the answer is in that file.
+              Credentialing is how a health plan checks that a doctor or facility is qualified before its members get care there. This prototype shows how a Medicare Advantage plan in Oklahoma could do that. Each provider has one file, where you can see what the documents say, what sources such as the state medical board say, and who reviewed each item. If an auditor asks later why a doctor was approved, the answer is in that file.
             </p>
             <form action={openDemo} className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
               <button className="btn px-6 py-3 text-lg">{session && !session.owned ? "Return to your workspace" : "Open the demo"}</button>

@@ -4,7 +4,7 @@ import type { Listing, Place } from "@/domain/feed";
 import type { Location, Organization, Practitioner, Subject } from "@/domain/types";
 
 /**
- * The rest of the sample network, which gives it the size and spread of a small plan. Everyone here was approved before
+ * The rest of the sample network, which gives it providers all over Oklahoma. Everyone here was approved before
  * the demo opens and has no open file. All of them are fictional. The towns and ZIP codes are real, but the clinics and
  * streets aren't, and the NPI numbers fail the official check digit.
  */

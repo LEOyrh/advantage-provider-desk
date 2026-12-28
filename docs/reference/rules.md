@@ -88,7 +88,9 @@ These four are from Oklahoma's Uniform Electronic Transactions Act, read in the 
 
 | Rule | Strength | Source |
 |---|---|---|
-| No contract with, and no payment to, anyone excluded by the Office of Inspector General (OIG) or on the CMS Preclusion List | Federal | 42 CFR 422.204(b)(4), 422.222, 422.224 |
+| No contract with, and no payment to, anyone excluded by the Office of Inspector General (OIG) | Federal | 42 CFR 422.204(b)(4), 422.224(a) |
+| No payment to anyone on the CMS Preclusion List | Federal | 42 CFR 422.222(a)(1)(i), 422.224(a) |
+| If a provider with a contract is added to the Preclusion List and isn't excluded by OIG, the plan has 30 days to notify the members who got care or prescriptions from them. It can't refuse payment because of the list until 60 days after that notice | Federal | 42 CFR 422.222(a)(1)(ii) |
 | Practitioners who opted out of Medicare cannot be paid, apart from emergency and urgent care and supplemental benefits | Federal | 42 CFR 422.220 |
 | A name match on the exclusion list is not enough. Confirm it with a Social Security number or EIN in OIG's online search, and keep the record | OIG guidance | oig.hhs.gov/exclusions/tips.asp |
 | Review sanctions, exclusions, license limits and expirations at least once a month between cycles. Every 30 days is accepted too | NCQA | CR 5, Element A, NCQA's answer of September 15 2025 |
@@ -132,6 +134,7 @@ Under the same section, a denial may not be based solely on a lack of board cert
 | A facility operated by the Indian Health Service, a tribe, a tribal organization or an urban Indian organization meets a federal health care program's license requirement without a state license, if it meets all the standards for one | Indian health law | 25 U.S.C. 1647a(a)(2) |
 | This does not apply to a facility that is excluded from a federal health care program, or whose license is suspended or was revoked by the state | Indian health law | 25 U.S.C. 1647a(b)(1) |
 | A tribe or tribal organization that carries out a self-determination contract is treated as part of the Public Health Service for malpractice claims under that contract. The Federal Tort Claims Act covers its employees for that work | Indian health law | 25 U.S.C. 5321(d) |
+| Since January 5, 2021, an urban Indian organization and its employees have the same coverage as a tribe and its employees | Indian health law | 25 U.S.C. 1660i |
 | The Indian Health Service is covered by the Federal Tort Claims Act and does not have to buy insurance. CMS says this in its model contract terms for marketplace plans, which do not cover Medicare Advantage | Indian health law | CMS Model QHP Addendum, section 7(a) |
 
 The exemption applies to the job, so the same doctor needs an Oklahoma license for a second, non-tribal practice. For this reason the prototype checks a license against each location. The CMS manual leaves open whether federal tort coverage can replace a malpractice policy. That is a plan decision, so the prototype sends it to a person.
@@ -142,10 +145,10 @@ The exemption applies to the job, so the same doctor needs an Oklahoma license f
 |---|---|---|
 | The Indian Health Service | A letter that says who operates it and that it meets the state's standards | A federal tort letter |
 | A tribe or tribal organization | The same letter | A federal tort letter |
-| An urban Indian organization | The same letter | Nothing. It sends its policy |
+| An urban Indian organization | The same letter | Nothing yet. It sends its policy |
 | None of these | Nothing. It sends its license | Nothing. It sends its policy |
 
-Section 5321(d) doesn't name urban Indian organizations. Section 7(c) of the same CMS terms says that they are covered only as far as section 224 of the Public Health Service Act (42 U.S.C. 233) allows. The prototype doesn't check that, so it asks them for a policy.
+Federal law covers an urban Indian organization in the same way as a tribe ([25 U.S.C. 1660i](https://www.law.cornell.edu/uscode/text/25/1660i)), but the prototype doesn't accept its tort letter yet. It asks for the liability policy, which is stricter than the law requires.
 
 A coordinator accepts each letter or refers it to the committee, and the committee decides about every facility. The app still checks the license with the state. If the state has no record, that is fine for a facility with a letter. If the license is suspended or was revoked, the facility can't be approved until the state shows the license as active again. A later check that finds an expired license or no record doesn't change that. Once the license is active again, the committee sees what happened and decides. A license that only expired goes to the committee too, because section 1647a doesn't mention that case.
 
@@ -164,6 +167,7 @@ We didn't find a rule about how a Medicare Advantage plan has to handle these fa
 | PRC pays last, after Medicare, Medicaid and private insurance | Indian health law | 25 U.S.C. 1623(b), 42 CFR 136.61 |
 | PRC pays at most the part that no one else has covered | Indian health law | 42 CFR 136.203(b), 136.30 |
 | An exclusion stops payment by every federal health care program. That means any program that provides health benefits and is paid for, in whole or in part, by the federal government, apart from the insurance for federal employees. PRC isn't named, and we read it as one of them | Federal | 42 CFR 1001.1901(b), 42 U.S.C. 1320a-7b(f) |
+| A person whose state license is suspended can't be paid by a federal health care program for the care of an Indian patient | Indian health law | 25 U.S.C. 1647a(b)(2) |
 
 ## Records, privacy and vendors
 
@@ -198,7 +202,6 @@ In the prototype, AI doesn't make decisions or resolve issues. That is our own c
 ## Not confirmed
 
 - The final wording of NCQA's 2026 standards. They are sold and not published. Rows marked NCQA are based on public guides, update sheets and comment drafts (CR 2 and CR 7 on the 2027 draft).
-- How Oklahoma insurance law applies to a plan owned by a tribal nation.
 - How 25 U.S.C. 1647a applies to a Medicare Advantage plan's own credentialing. See [tribal health programs](#tribal-health-programs).
 - Whether the plan is, or wants to be, NCQA accredited.
 
