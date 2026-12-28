@@ -17,5 +17,5 @@ export function Ticks({ state }: { state: Pick<Evaluation, "lines"> }) {
 }
 
 export const Tick = ({ state, says }: { state: LineState; says?: string }) => (
-  <span data-help={says ?? LINE_STATE_HELP[state]} className={`h-3.5 w-2.5 rounded-[2px] border ${LOOK[state] ?? "border-[#8592a1] bg-paper"}`} />
+  <span data-help={says ?? LINE_STATE_HELP[state]} className={`h-3.5 w-2.5 rounded-[3px] border ${LOOK[state] ?? "border-edge bg-paper"}`} />
 );

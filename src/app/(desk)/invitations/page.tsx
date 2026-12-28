@@ -88,7 +88,7 @@ function Row({ invitation: i, state, today }: { invitation: Invitation; state: S
       <div>
         <span aria-hidden className="mb-2 flex gap-1">
           {ORDER.map((part, at) => (
-            <span key={part} className={`h-1.5 grow rounded-full ${at < reached ? (i.sentOn ? "bg-stamp" : "bg-ink") : "bg-line"}`} />
+            <span key={part} className={`h-1.5 grow rounded-full ${at < reached ? (i.sentOn ? "bg-stamp" : "bg-teal") : "bg-line"}`} />
           ))}
         </span>
         <p>
@@ -97,7 +97,7 @@ function Row({ invitation: i, state, today }: { invitation: Invitation; state: S
             {i.part === null ? "Invited" : i.sentOn ? "Submitted" : "Last activity"} {ago(state.since, today)}.
           </span>
         </p>
-        {state.help && <p className="mt-1 border-l-4 border-wait pl-3">{state.help}</p>}
+        {state.help && <p className="mt-1 note note-wait">{state.help}</p>}
         {!i.sentOn && (
           <div className="mt-2">
             <NewLink invitation={i.id} name={i.name} />

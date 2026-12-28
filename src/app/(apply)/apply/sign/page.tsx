@@ -28,7 +28,7 @@ export default async function Sign() {
         <h1>Sign {answers.applicant === "organization" ? `for ${name}` : "your application"}</h1>
         <div className="mt-6">
           <SignForm action={signApplication} shown={shownMark(answers)} agrees={statement.agrees} signer={signer} password={trialPassword((await getDesk()).secret, account)}>
-            <p className="border-l-4 border-ink pl-4">{statement.says}</p>
+            <p className="note">{statement.says}</p>
           </SignForm>
         </div>
         <p className="mt-6 border-t border-line pt-5 text-soft">
@@ -41,7 +41,7 @@ export default async function Sign() {
           <div className="border-t border-line">{page}</div>
         </details>
         <div className="sheet hidden lg:block">
-          <h2 className="border-b-2 border-ink px-4 py-3">The form you are signing</h2>
+          <h2 className="border-b-2 border-teal px-4 py-3">The form you are signing</h2>
           {page}
         </div>
       </aside>

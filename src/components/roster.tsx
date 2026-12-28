@@ -92,7 +92,7 @@ export function RosterTable({ organization, open, people, ended, mayUpdate, toda
       )}
       {ended.length > 0 && (
         <details className="mt-3">
-          <summary className="text-pen">Past staff</summary>
+          <summary className="text-link">Past staff</summary>
           <ul className="mt-2 space-y-1">
             {ended.map((l) => (
               <li key={l.id}>

@@ -39,9 +39,9 @@ export function withButtons(text: string): string {
     const page = /^https?:\/\/[^/]+\/([\w-]+)/.exec(lines.at(-1)!)?.[1];
     const words = `<p style="margin:0 0 16px">${(page ? lines.slice(0, -1) : lines).map(escaped).join("<br>")}</p>`;
     if (!page) return words;
-    return `${words}<p style="margin:0 0 24px"><a href="${escaped(lines.at(-1)!)}" style="display:inline-block;padding:12px 20px;background:#17233a;color:#ffffff;border-radius:4px;font-weight:bold;text-decoration:none">${BUTTONS[page]}</a></p>`;
+    return `${words}<p style="margin:0 0 24px"><a href="${escaped(lines.at(-1)!)}" style="display:inline-block;padding:12px 20px;background:#00706f;color:#ffffff;border-radius:4px;font-weight:bold;text-decoration:none">${BUTTONS[page]}</a></p>`;
   });
-  return `<div style="max-width:560px;font:16px/1.5 Arial,sans-serif;color:#17233a">${parts.join("")}</div>`;
+  return `<div style="max-width:560px;font:16px/1.5 Arial,sans-serif;color:#1a1a2d">${parts.join("")}</div>`;
 }
 
 export async function sendWithResend(secret: string, { to, subject, text, key }: Email): Promise<void> {

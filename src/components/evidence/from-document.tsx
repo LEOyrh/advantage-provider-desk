@@ -60,7 +60,7 @@ export function FromDocument({ file, line, document, works, name }: Props) {
         </tbody>
       </table>
       <details className="mt-3" open={missing.length > 0}>
-        <summary className="text-pen">See the whole document</summary>
+        <summary className="text-link">See the whole document</summary>
         <div className="mt-2">
           <Paper document={document} readings={readings.filter((r) => r.grounded)} typed={readings.some((r) => r.reader === caseId)} />
         </div>

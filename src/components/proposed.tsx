@@ -70,7 +70,7 @@ export function EndedDeclines({ declines, people }: { declines: ProposedDecline[
   return (
     <ul className="mt-3 max-w-[66ch] space-y-3">
       {declines.map((one) => (
-        <li key={one.id} className="border-l-4 border-wait pl-3">
+        <li key={one.id} className="note note-wait">
           {one.end?.kind === "sent_back" ? (
             <>
               {name(one.reviewer)} sent a decline back to {name(one.by)} on {longDate(one.end.on)}. Reason: {one.end.reason}

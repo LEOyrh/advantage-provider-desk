@@ -120,7 +120,7 @@ export function NewLink({ invitation, name }: { invitation: string; name: string
   return (
     <form action={run}>
       <input type="hidden" name="invitation" value={invitation} />
-      <button type="submit" disabled={pending} className="text-pen underline underline-offset-[0.18em]">
+      <button type="submit" disabled={pending} className="text-link underline underline-offset-[0.18em]">
         {pending ? "Creating the link" : "Create a new link"}
         <span className="sr-only"> for {name}</span>
       </button>
@@ -147,7 +147,7 @@ function Letter({ made }: { made: Extract<NonNullable<LinkState>, { ok: true }> 
   };
   const id = useId();
   return (
-    <div className="mt-2 w-full bg-marker p-4">
+    <div className="mt-2 w-full rounded-lg bg-marker p-4">
       <label className="label" htmlFor={id}>
         Send this to {made.name}
       </label>

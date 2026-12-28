@@ -270,7 +270,7 @@ export function Questions({ file, line, person, open, name }: { file: CaseFile; 
   const asked = file.escalations.filter((e) => e.lineId === line.id && e.reply?.kind !== "taken_back");
   if (asked.length > 0 && !mayRead(person, file, line)) return <p>A question was asked about this result. It is visible only to people who can open the result.</p>;
   return asked.map((e) => (
-    <div key={e.id} className="border-l-4 border-l-pen">
+    <div key={e.id} className="asked bg-pen/[0.06]">
       <h3>
         {name(e.askedBy)} asked {e.to === person.id ? "you" : name(e.to)}
       </h3>
@@ -311,7 +311,7 @@ export function LeftoverQuestions({ file, leftover, person, name }: { file: Case
       <h2>Open questions about removed items</h2>
       <p className="max-w-[62ch]">These items are no longer part of the file. Before anyone can approve or decline this provider, each question has to be answered or withdrawn.</p>
       {leftover.map((e) => (
-        <div key={e.id} className="space-y-3 [&>.border-l-4]:pl-4">
+        <div key={e.id} className="space-y-3 [&>.asked]:rounded-lg [&>.asked]:p-4">
           <p className="font-semibold">
             {requirementOf(e.lineId).title}
             {targetNameOf(file, e.lineId) && <span className="block text-sm font-normal text-soft">{targetNameOf(file, e.lineId)}</span>}
@@ -330,10 +330,10 @@ export function Story({ line, events, name }: { line: Line; events: AuditEvent[]
   return (
     <details open={over}>
       <summary className="font-semibold">{over ? "How this issue was resolved" : "Steps taken so far"}</summary>
-      <ol className="mt-3 space-y-2">
+      <ol className="beats mt-3">
         {beats.map((beat, i) => (
-          <li key={i} className={`border-l-4 pl-3 ${beat.went === "wrong" ? "border-l-flag" : beat.went === "right" ? "border-l-pen" : "border-l-line"}`}>
-            {beat.says}
+          <li key={i} className={beat.went === "wrong" ? "text-flag" : beat.went === "right" ? "text-pen" : "text-edge"}>
+            <span className="block text-ink">{beat.says}</span>
             <span className="block text-sm text-soft">
               {beat.who === "system" ? "System" : name(beat.who)}, {beat.at.length === 10 ? longDate(beat.at) : when(beat.at)}
             </span>

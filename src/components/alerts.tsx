@@ -18,7 +18,7 @@ export function Alerts({ alerts, me, now }: { alerts: SampleAlert[]; me: string;
         {open.length === 0 && <p className="mt-2">There are no open alerts.</p>}
         <ul className="mt-3 space-y-4">
           {open.map((alert) => (
-            <li key={alert.id} className="sheet border-l-4 border-l-flag p-5">
+            <li key={alert.id} className="note note-flag p-5">
               <What alert={alert} />
               <form
                 className="mt-4 flex flex-wrap items-end gap-3"
@@ -45,7 +45,7 @@ export function Alerts({ alerts, me, now }: { alerts: SampleAlert[]; me: string;
           {handled.map((alert) => (
             <li key={alert.id} className="border-b border-line py-4">
               <What alert={alert} />
-              <p className="mt-2 border-l-4 border-stamp pl-3">
+              <p className="mt-2 note note-stamp">
                 {alert.handled!.did}
                 <span className="block text-sm text-soft">
                   {alert.handled!.by}, {when(alert.handled!.at)}
@@ -61,7 +61,7 @@ export function Alerts({ alerts, me, now }: { alerts: SampleAlert[]; me: string;
 
 const What = ({ alert }: { alert: SampleAlert }) => (
   <>
-    <p className="mb-1 w-fit bg-marker px-1.5 text-sm">Example</p>
+    <p className="mb-1 w-fit rounded bg-marker px-1.5 text-sm">Example</p>
     <h3>{alert.what}</h3>
     <p className="mt-1">{alert.detail}</p>
     <p className="mt-1 text-sm text-soft">

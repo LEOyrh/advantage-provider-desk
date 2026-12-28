@@ -88,7 +88,7 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <article className="sheet p-6 sm:p-10">
-        <p className="mb-6 bg-marker p-4">
+        <p className="mb-6 rounded-lg bg-marker p-4">
           <strong>This is a prototype, not a real plan,</strong> so nothing you submit is used for credentialing. Please do not enter private information.
         </p>
         <h1 className="text-4xl">You are invited to join our network</h1>
@@ -113,7 +113,7 @@ export function Letter({ code, opened }: { code: string; opened: Opened | null }
           )}
         </dl>
         <p className="mt-2 text-soft">This comes from the public national registry. You can change it in the next step.</p>
-        <p aria-hidden className="mt-8 overflow-hidden font-signature text-5xl leading-tight text-pen">
+        <p aria-hidden className="writes mt-8 overflow-hidden font-signature text-5xl leading-tight text-pen">
           {letter.from}
         </p>
         <p className="text-soft">{letter.from}, provider recruiting</p>

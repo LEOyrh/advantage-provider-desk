@@ -13,7 +13,7 @@ export function Follow({ watch, children }: { watch: string; children: ReactNode
     if (window.matchMedia("(max-width: 63.99rem)").matches) box.current?.scrollIntoView({ block: "start" });
   }, [watch]);
   return (
-    <div ref={box} className="scroll-mt-4 lg:sticky lg:top-4">
+    <div ref={box} className="lg:sticky lg:top-[calc(var(--bar)+1rem)]">
       {children}
     </div>
   );

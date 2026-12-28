@@ -59,13 +59,13 @@ export function ItemTable({ file, state, people, chosen, person, works }: Props)
 function LineRow({ line, caseId, people, chosen }: { line: Line; caseId: string; people: Person[]; chosen: boolean }) {
   const waiting = !["done", "barred"].includes(line.state);
   return (
-    <tr className={`border-b border-line last:border-0 ${chosen ? "bg-ground" : "hover:bg-ground/50"}`}>
+    <tr className={`border-b border-line transition-colors last:border-0 ${chosen ? "bg-ground" : "hover:bg-ground/50"}`}>
       <th scope="row" className="p-0 font-normal">
         <Link
           href={`/cases/${caseId}?line=${encodeURIComponent(line.id)}`}
           scroll={false}
           aria-current={chosen ? "true" : undefined}
-          className={`block border-l-4 px-3 py-2.5 text-ink no-underline ${chosen ? "border-ink" : "border-transparent"}`}
+          className={`block border-l-4 px-3 py-2.5 text-ink no-underline ${chosen ? "border-teal" : "border-transparent"}`}
         >
           <span data-help={line.requirement.asks} className="font-semibold">
             {line.requirement.title}

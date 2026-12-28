@@ -341,6 +341,32 @@ WALKS["leaving the tour"] = async (walk) => {
   await over();
 };
 
+WALKS["a long page, down and back up"] = async (walk) => {
+  const { b, base } = walk;
+  await openDemo(walk);
+  const large = await b.run<boolean>("matchMedia('(min-width: 64rem)').matches");
+  const place = (what: string) => b.run<{ top: number; bottom: number }>(`(() => { const { top, bottom } = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); return { top, bottom }; })()`);
+
+  // The bar stays on a large screen. On a phone it would take too much room.
+  await b.go(`${base}/rules`);
+  await b.run("window.scrollTo({ top: 2500, behavior: 'instant' })");
+  await b.until("!!document.querySelector('.to-top')", "the button back to the top");
+  const bar = await place("header");
+  if (large ? bar.top !== 0 : bar.bottom > 0) throw new Error(`The bar is at ${bar.top} after scrolling down.`);
+  await press(walk, ".to-top");
+  await b.until("window.scrollY === 0 && !document.querySelector('.to-top')", "the top of the page");
+
+  // The last entry of the menu can be reached, also when the menu is longer than the window.
+  await b.click("Viewing as", "summary");
+  await b.run("[...document.querySelectorAll('header button')].at(-1).scrollIntoView({ block: 'nearest', behavior: 'instant' })");
+  await b.until("(() => { const last = [...document.querySelectorAll('header button')].at(-1); const { left, top, bottom } = last.getBoundingClientRect(); return bottom <= innerHeight && document.elementFromPoint(left + 10, (top + bottom) / 2) === last; })()", "the last entry of the menu");
+
+  // A section that a link opens is not under the bar.
+  await b.go(`${base}/docs/decisions#5-all-requirements-are-in-one-list-with-their-sources`);
+  const heading = "document.getElementById('5-all-requirements-are-in-one-list-with-their-sources').getBoundingClientRect().top";
+  await b.until(`${heading} >= (${large} ? document.querySelector('header').offsetHeight : 0) && ${heading} < innerHeight / 2`, "the section below the bar");
+};
+
 /** Waits for the page after a click that opens another one. */
 const lands = ({ b }: Walk, file: string) => b.until(`location.pathname.startsWith(${JSON.stringify(file)})`, file);
 

@@ -27,7 +27,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
         {all ? " You can also see who opened a file or profile, who was refused access, who switched to another role and who downloaded a spreadsheet." : " Compliance can also see who opened each file, who was refused access, who switched to another role and who downloaded a spreadsheet."}
       </p>
       {all && (await looksAreFull(session)) && (
-        <p className="mt-3 max-w-[66ch] border-l-4 border-flag pl-3">
+        <p className="mt-3 max-w-[66ch] note note-flag">
           {LOOKS_FULL}
         </p>
       )}

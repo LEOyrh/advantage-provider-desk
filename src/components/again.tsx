@@ -19,7 +19,7 @@ export interface AgainProps {
 export const SignedBefore = ({ forms }: { forms: CaseDocument[] }) =>
   forms.map((form) => (
     <details key={form.id} className="mt-4">
-      <summary className="text-pen">Read what you signed on {longDate(form.receivedOn)}</summary>
+      <summary className="text-link">Read what you signed on {longDate(form.receivedOn)}</summary>
       <div className="mt-3">
         <Paper document={form} readings={[]} typed={false} />
       </div>

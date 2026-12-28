@@ -24,7 +24,7 @@ export function Restricted({ caseId, lineId, role, allowed }: { caseId: string; 
           ) : (
             <ul className="space-y-2">
               {actions.map((a) => (
-                <li key={a.on + a.text} className="border-l-4 border-flag pl-3">
+                <li key={a.on + a.text} className="note note-flag">
                   <strong>{longDate(a.on)}</strong>: {a.text}
                 </li>
               ))}

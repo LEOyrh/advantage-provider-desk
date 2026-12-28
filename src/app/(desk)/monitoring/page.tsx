@@ -68,7 +68,7 @@ export default async function MonitoringPage() {
             )}
             <ul className="mt-3 space-y-4">
               {found.map((r) => (
-                <li key={r.providerId} className={`border-l-4 pl-3 ${r.hits.length ? "border-flag" : "border-stamp"}`}>
+                <li key={r.providerId} className={`note ${r.hits.length ? "note-flag" : "note-stamp"}`}>
                   <h3>{name(r.providerId)}</h3>
                   {r.hits.map((hit) => (
                     <p key={hit}>{hit}</p>

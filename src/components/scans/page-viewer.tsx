@@ -51,7 +51,7 @@ export function PageViewer({ ref, sample, page, busy, pointed, mayRead, coordina
     <div
       ref={ref}
       {...(mayRead ? drop : {})}
-      className={`scroll-mt-4 rounded-[3px] lg:sticky lg:top-4 lg:min-h-96 ${shown ? "" : "hidden lg:grid"} ${shown ? "" : `place-items-center border-2 border-dashed p-8 text-center ${over ? "border-pen bg-paper" : "border-[#8592a1]"}`}`}
+      className={`rounded-xl transition-colors lg:sticky lg:top-[calc(var(--bar)+1rem)] lg:min-h-96 ${shown ? "" : "hidden lg:grid"} ${shown ? "" : `place-items-center border-2 border-dashed p-8 text-center ${over ? "border-teal bg-marker" : "border-edge bg-paper/60"}`}`}
     >
       {shown ? (
         <ScanPicture scan={sample} spots={spots ?? []} reading={busy !== null} />

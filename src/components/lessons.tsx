@@ -13,13 +13,13 @@ export function Teach({ readId, field, label, missed, run }: { readId: string; f
   const [pending, setPending] = useState(false);
   if (!open)
     return (
-      <button type="button" className="text-pen underline underline-offset-[0.18em]" onClick={() => setOpen(true)}>
+      <button type="button" className="text-link underline underline-offset-[0.18em]" onClick={() => setOpen(true)}>
         Write a note for the AI
       </button>
     );
   return (
     <form
-      className="mt-2 basis-full border-l-4 border-pen pl-4"
+      className="mt-2 basis-full note note-pen"
       onSubmit={async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const note = String(new FormData(event.currentTarget).get("note"));

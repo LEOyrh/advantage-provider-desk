@@ -21,7 +21,7 @@ export function Sidebar() {
                   <Link
                     href={docHref(path)}
                     aria-current={current ? "page" : undefined}
-                    className={`block border-l-4 px-3 py-1.5 text-ink no-underline ${current ? "border-ink bg-paper font-semibold" : "border-transparent hover:bg-paper/60"}`}
+                    className={`block rounded-r-lg border-l-4 px-3 py-1.5 transition-colors text-ink no-underline ${current ? "border-teal bg-paper font-semibold" : "border-transparent hover:bg-paper/60"}`}
                   >
                     {title}
                   </Link>
@@ -70,7 +70,7 @@ export function OnThisPage({ headings }: { headings: { id: string; text: string;
             <a
               href={`#${h.id}`}
               aria-current={current === h.id ? "location" : undefined}
-              className={`-ml-px block border-l-2 py-1 no-underline hover:text-ink ${h.level > 2 ? "pl-6" : "pl-3"} ${current === h.id ? "border-ink font-semibold text-ink" : "border-transparent text-soft"}`}
+              className={`-ml-px block border-l-2 py-1 no-underline hover:text-ink ${h.level > 2 ? "pl-6" : "pl-3"} ${current === h.id ? "border-teal font-semibold text-ink" : "border-transparent text-soft"}`}
             >
               {h.text}
             </a>

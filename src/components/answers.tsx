@@ -66,7 +66,7 @@ export function rowsOf(step: StepId, a: Answers): Row[] {
 }
 
 const Blank = () => (
-  <span className="block h-5 border-b-2 border-dotted border-[#8592a1]">
+  <span className="block h-5 border-b-2 border-dotted border-edge">
     <span className="sr-only">Not answered yet</span>
   </span>
 );
@@ -85,7 +85,7 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
       <li key={id} aria-current={id === now ? "step" : undefined} className={`border-t border-line px-4 py-2.5 ${id === now ? "bg-marker" : ""}`}>
         <div className="flex items-end justify-between gap-4">
           <span className="flex items-baseline gap-2">
-            {done ? <Tick className="size-3.5 shrink-0 translate-y-0.5" /> : <span aria-hidden className="size-3.5 shrink-0 translate-y-0.5 rounded-full border-2 border-[#8592a1]" />}
+            {done ? <Tick className="size-3.5 shrink-0 translate-y-0.5" /> : <span aria-hidden className="size-3.5 shrink-0 translate-y-0.5 rounded-full border-2 border-edge" />}
             {id === now ? (
               <strong>{title}</strong>
             ) : (
@@ -128,7 +128,7 @@ export function FormSoFar({ answers, now, today }: { answers: Answers; now: Step
         </section>
       ))}
       <p className="px-4 py-3">
-        <button type="submit" form={PART} name="to" value="check" className="font-semibold text-pen underline underline-offset-[0.18em]">
+        <button type="submit" form={PART} name="to" value="check" className="font-semibold text-link underline underline-offset-[0.18em]">
           {openStep(answers, today) ? "See all your answers" : "Review and sign"}
         </button>
       </p>

@@ -60,7 +60,7 @@ export function Search() {
       <button id="open-search" type="button" onClick={open} className="field flex w-full items-center justify-between text-left text-soft sm:w-64">
         Search the docs <kbd className="font-sans text-sm">Ctrl K</kbd>
       </button>
-      <dialog ref={dialog} aria-label="Search the docs" className="doc-search sheet" onClick={(event) => event.target === dialog.current && dialog.current.close()}>
+      <dialog ref={dialog} aria-label="Search the docs" className="doc-search bar-menu" onClick={(event) => event.target === dialog.current && dialog.current.close()}>
         <div className="p-4">
           <input
             autoFocus
@@ -85,7 +85,7 @@ export function Search() {
         </div>
         <ul id="search-results" role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto border-t border-line">
           {found.map((result, i) => (
-            <li key={result.href} id={`result-${i}`} role="option" aria-selected={i === at} className={`cursor-pointer border-l-4 px-4 py-2.5 ${i === at ? "border-ink bg-ground" : "border-transparent"}`} onMouseMove={() => setAt(i)} onClick={() => go(result.href)}>
+            <li key={result.href} id={`result-${i}`} role="option" aria-selected={i === at} className={`cursor-pointer border-l-4 px-4 py-2.5 ${i === at ? "border-teal bg-ground" : "border-transparent"}`} onMouseMove={() => setAt(i)} onClick={() => go(result.href)}>
               <span className="block font-semibold">{result.heading}</span>
               {result.page !== result.heading && <span className="block text-sm text-soft">{result.page}</span>}
               <span className="block text-sm">{result.excerpt}</span>

@@ -16,7 +16,7 @@ export function LocationList({ people }: { people: Subject[] }) {
       {places.size > 0 && <h2 className="mt-12">Locations</h2>}
       <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[...places.values()].map(({ place, who }) => (
-          <li key={place.id} className="border-t-2 border-ink pt-2">
+          <li key={place.id} className="border-t-2 border-teal pt-2">
             <h3>{place.name}</h3>
             <p className="text-soft">
               {place.city}, {place.state}

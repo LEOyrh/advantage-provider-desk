@@ -116,7 +116,7 @@ export default async function Apply() {
                     Continue
                   </Link>
                   <form action={startAs}>
-                    <button name="as" value={other} className="text-pen underline underline-offset-[0.18em]">
+                    <button name="as" value={other} className="text-link underline underline-offset-[0.18em]">
                       {WHO[other].other}
                     </button>
                   </form>

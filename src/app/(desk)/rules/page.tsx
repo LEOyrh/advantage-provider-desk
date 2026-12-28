@@ -22,13 +22,13 @@ export default async function RulesPage() {
 
       <h2 className="mt-10">Roles of AI, sources and staff</h2>
       <div className="mt-3 grid max-w-5xl gap-x-10 gap-y-6 md:grid-cols-3">
-        <Column title="AI reads">
+        <Column title="AI reads" edge="border-dashed border-pencil">
           AI copies specific values from documents together with the exact text. It has no access to source results or Data Bank reports, and it cannot resolve an issue or recommend a decision.
         </Column>
-        <Column title="Sources verify">
+        <Column title="Sources verify" edge="border-stamp">
           Boards, registries and federal lists confirm most items, and a person confirms the others from the document. In this demo, the results from boards, registries and lists are simulated, apart from registry results for real NPI numbers. If a source does not respond, the item stays open. A name on a list is a possible match until a person compares the Social Security number.
         </Column>
-        <Column title="People decide">
+        <Column title="People decide" edge="border-pen">
           Coordinators review each item and resolve issues. The medical director approves files that do not need the committee, and the committee decides on all the others. Only the committee can decline a provider.
         </Column>
       </div>
@@ -55,9 +55,10 @@ export default async function RulesPage() {
   );
 }
 
-function Column({ title, children }: { title: string; children: React.ReactNode }) {
+/** `edge` is the look that this step has in a file: dashed for AI, teal for sources and purple for people. */
+function Column({ title, edge, children }: { title: string; edge: string; children: React.ReactNode }) {
   return (
-    <div className="border-t-2 border-ink pt-2">
+    <div className={`border-t-3 pt-3 ${edge}`}>
       <h3>{title}</h3>
       <p className="mt-1">{children}</p>
     </div>
