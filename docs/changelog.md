@@ -8,6 +8,10 @@ December 28, 2026.
 
 Two agents that hadn't worked on the project before reviewed the rules and the docs. This version corrects what they found.
 
+**Changed**
+
+- The site now opens from the whole United States. Before, it only opened from Texas and Oklahoma.
+
 **Fixed**
 
 - [PRC claims](architecture/prc.md) could say "Continue" for a doctor whom the plan had removed because of a suspended license. A federal program can't pay a doctor with a suspended license for the care of an Indian patient ([25 U.S.C. 1647a(b)(2)](https://www.law.cornell.edu/uscode/text/25/1647a)). The page now says "Continue" only if the provider was in the network on the day of the care. If the provider had left the network by then, or joined it later, the page asks the PRC program to look up the license first.
@@ -18,7 +22,7 @@ Two agents that hadn't worked on the project before reviewed the rules and the d
 **How it was checked**
 
 - We read the three laws again at their source before changing anything.
-- A new test declines a doctor with a suspended license and checks what the PRC program sees. Two new safeguards are turned off to see if a test notices.
+- In a new test, the plan declines a doctor with a suspended license, and the test checks what the PRC program sees. Two new safeguards are turned off to see if a test notices.
 
 ## 0.22.0
 

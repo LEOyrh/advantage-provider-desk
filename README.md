@@ -14,7 +14,7 @@ Most items in a provider's file go through three steps:
 
 Some items need fewer steps, because there's nothing to read or no source to check. A file can't be approved while an item is incomplete, and the people who worked on a file can't approve or decline it.
 
-**[Open the demo](https://advantage-provider-desk.leoyrh.com)** or **[read the docs](https://advantage-provider-desk.leoyrh.com/docs)**. The site only opens from Texas and Oklahoma. The docs are also in this repository, in [docs](docs/index.md).
+**[Open the demo](https://advantage-provider-desk.leoyrh.com)** or **[read the docs](https://advantage-provider-desk.leoyrh.com/docs)**. The site only opens from inside the United States. The docs are also in this repository, in [docs](docs/index.md).
 
 ## A five-minute tour
 
