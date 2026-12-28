@@ -19,8 +19,8 @@ December 27, 2026.
 **How it was checked**
 
 - New tests compare what a PRC program would see on the days before, during and after an exclusion. They also change James Calloway's and Lena Hartwell's status and check that their claims change too.
-- A separate review of the code found five cases in which the PRC program would have seen a wrong or incomplete answer. For example, a provider's bills were on hold, but the page only said that the last check was too old. We fixed all five, and each one has a test.
-- Fourteen new safeguards are turned off one at a time to see if a test notices.
+- A separate review of the code found seven cases in which the PRC program would have seen a wrong or incomplete answer. For example, a provider's bills were on hold, but the page only said that the last check was too old. We fixed all seven, and each one has a test. Another test goes through 1,536 combinations of days and statuses, and checks that the answer is only "Continue" if nothing speaks against it.
+- Seventeen new safeguards are turned off one at a time to see if a test notices.
 
 ## 0.20.10
 

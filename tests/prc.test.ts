@@ -8,9 +8,9 @@ import { evaluate } from "@/domain/evaluate";
 import { entriesOf, type World } from "@/domain/feed";
 import { LIST_DAYS, adviseOn, prcRecords, prcRows, type PrcRecord } from "@/domain/prc";
 import type { CaseFile, Subject } from "@/domain/types";
-import { DEMO_DATE, PEOPLE } from "@/seed/world";
+import { DEMO_DATE, PEOPLE, SAMPLE_LIST } from "@/seed/world";
 import { createWorkspace } from "@/server/workspace";
-import { SAME, TODAY, board, doctor, file, group, hospital, license, member, named, nobody, said, world } from "./support/world";
+import { SAME, TODAY, board, doctor, file, group, hospital, license, line, member, named, nobody, said, world } from "./support/world";
 
 /** What a tribal Purchased/Referred Care (PRC) program is told about a provider: the rules, the page and the file. */
 
@@ -34,13 +34,14 @@ vi.mock("next/headers", () => ({
 vi.mock("@/db/client", async (load) => ({ ...(await load<object>()), getDb: async () => browser.db }));
 
 const cmd = await import("@/server/commands");
+const rosters = await import("@/server/rosters");
 const { default: PrcPage } = await import("@/app/(desk)/feed/prc/page");
 const { default: FeedPage } = await import("@/app/(desk)/feed/page");
 const download = await import("@/app/(desk)/feed/prc/providers.csv/route");
 
 const run = (ranOn: string, hits: string[] = [], providerId = doctor.id) => ({ ranOn, results: [{ providerId, asked: 5, hits }] });
 /** Everything the program would get, for one world. */
-const told = (w: World, runs = [run("2026-12-20")]) => prcRecords(entriesOf(w), { today: w.today, subjects: w.subjects, moments: w.moments, runs });
+const told = (w: World, runs = [run("2026-12-20")]) => prcRecords(entriesOf(w), { today: w.today, subjects: w.subjects, moments: w.moments, roster: w.roster, runs });
 const ofDana = (files: CaseFile[], runs?: ReturnType<typeof run>[], more: Partial<World> = {}): PrcRecord => told(world({ files, ...more }), runs).find((one) => one.npi === doctor.npi && one.place.id === "a")!;
 
 describe("the exclusion list", () => {
@@ -102,25 +103,27 @@ describe("the exclusion list", () => {
     const memberships = [member("dana", "2024-01-01", "2026-12-20")];
     const record = ofDana([declined], [], { memberships });
     expect(record).toMatchObject({ plan: "out", list: "unfinished", checkedOn: "2026-12-15" });
-    expect(adviseOn(record, "2026-12-21").step).toBe("wait");
+    // Monthly monitoring doesn't ask about somebody who has left, so the program would wait for nothing.
+    expect(adviseOn(record, "2026-12-21")).toMatchObject({ step: "check_first", says: expect.stringContaining("before the plan had finished checking") });
     const again = file(doctor, [said("exclusion", nobody, { on: "2026-12-27" })]);
     expect(ofDana([declined, again], [], { memberships })).toMatchObject({ list: "not_listed", checkedOn: "2026-12-27" });
   });
   it("has somebody outside the network only once a person has confirmed them", () => {
     const nurse = { id: "1990000999", name: "Carla Sample", own: false, excluded: true, confirmedOn: "2026-12-20", clearedOn: null, leftOn: null };
-    const clinic: Subject = { ...hospital, staff: [nurse, { ...nurse, id: "1990000998", name: "Joel Sample", excluded: false }] };
+    const clinic: Subject = { ...hospital, locations: [...hospital.locations, ...group.locations], staff: [nurse, { ...nurse, id: "1990000998", name: "Joel Sample", excluded: false }] };
+    const roster = [line(clinic.id, "g", { npi: nurse.id, name: nurse.name }), line(clinic.id, "h", { npi: "1990000998", name: "Joel Sample" })];
     const found = file(clinic, [said("staff_exclusion", named("2026-03-10"), { target: nurse.id }), said("staff_exclusion", named("2026-03-10"), { target: "1990000998" })]);
     const confirmed = { ...found, resolutions: [{ id: "r", findingId: `staff_exclusion:${nurse.id}/possible_match`, fingerprint: "", sameAs: "", outcome: "same_person" as const, reason: "Compared.", identityCheck: "Compared.", resolvedBy: "nora", resolvedOn: "2026-12-20" }] };
     const subjects = new Map<string, Subject>([[doctor.id, doctor], [clinic.id, clinic], [group.id, group]]);
-    const outside = (files: CaseFile[]) => told(world({ files, subjects })).filter(({ npi }) => npi !== doctor.npi);
+    const outside = (files: CaseFile[]) => told(world({ files, subjects, roster })).filter(({ npi }) => npi !== doctor.npi);
     expect(outside([found])).toEqual([]);
     expect(outside([confirmed])).toEqual([{
-      npi: nurse.id, name: "Carla Sample", place: { id: "h", name: "Clinic h", city: "Tulsa", state: "OK" }, plan: "do_not_pay", planSince: "2026-03-10",
+      npi: nurse.id, name: "Carla Sample", place: { id: "g", name: "Clinic g", city: "Tulsa", state: "OK" }, plan: "do_not_pay", planSince: "2026-03-10",
       list: "excluded", exclusions: [{ from: "2026-03-10", to: null }], isUnfinished: false, checkedOn: "2026-12-15",
     }]);
     // The same goes for a doctor who applied and was never in the network.
     const applied = file(doctor, [said("exclusion", named("2026-03-10"))], { reason: "initial", settled: SAME });
-    expect(told(world({ files: [applied], memberships: [] }), [])).toMatchObject([{ npi: doctor.npi, plan: "do_not_pay", list: "excluded" }]);
+    expect(told(world({ files: [applied], memberships: [] }), [])).toMatchObject(["a", "b"].map((id) => ({ npi: doctor.npi, place: { id }, plan: "do_not_pay", list: "excluded" })));
     expect(told(world({ files: [file(doctor, [said("exclusion", nobody)], { reason: "initial" })], memberships: [] }), [])).toEqual([]);
   });
   it("had them until the plan took them back, and only the Inspector General knows the exact day", () => {
@@ -140,9 +143,20 @@ describe("a stop that only concerns the health plan", () => {
     for (const [id, source] of [["preclusion", "cms_preclusion"], ["opt_out", "cms_opt_out"]] as const) {
       const record = ofDana([file(doctor, [said(id, named("2026-03-10"), { source })], { settled: { [`${id}/possible_match`]: "same_person" } })]);
       expect(record).toMatchObject({ plan: "do_not_pay", list: "not_listed", exclusions: [] });
-      for (const day of ["2026-03-10", "2026-12-21"]) expect(adviseOn(record, day)).toMatchObject({ step: "check_first", says: expect.stringContaining("Medicare rule") });
+      for (const day of ["2026-03-10", "2026-12-21"]) expect(adviseOn(record, day)).toMatchObject({ step: "check_first", says: expect.stringContaining("only applies to Medicare") });
       expect(adviseOn(record, "2026-03-09")).toMatchObject({ step: "go_on" });
     }
+  });
+  it("is still told for care from before an exclusion that came later", () => {
+    const files = [
+      file(doctor, [said("preclusion", named("2025-01-01"), { source: "cms_preclusion" })], { settled: { "preclusion/possible_match": "same_person" } }),
+      file(doctor, [said("exclusion", named("2026-03-10"))], { settled: SAME }),
+    ];
+    const record = ofDana(files);
+    expect(record).toMatchObject({ plan: "do_not_pay", planSince: "2025-01-01", list: "excluded" });
+    expect(adviseOn(record, "2025-05-01")).toMatchObject({ step: "check_first", says: expect.stringContaining("only applies to Medicare") });
+    expect(adviseOn(record, "2024-12-31")).toMatchObject({ step: "go_on", says: expect.stringContaining("The care was before that day") });
+    expect(adviseOn(record, "2026-03-10").step).toBe("do_not_pay");
   });
   it("does not call a check unfinished because of a name on a list about Medicare", () => {
     expect(ofDana([file(doctor, [said("preclusion", named("2026-03-10"), { source: "cms_preclusion" })])])).toMatchObject({ plan: "on_hold", list: "not_listed" });
@@ -171,10 +185,38 @@ describe("a stop that only concerns the health plan", () => {
   });
 });
 
+it("says Continue only if nothing on record speaks against it, and Do not pay only for days on the list", () => {
+  const days = ["2025-01-01", "2025-06-01", "2026-01-01", "2026-06-01"];
+  const lists: PrcRecord["exclusions"][] = [[], [{ from: days[0], to: days[2] }], [{ from: days[2], to: null }], [{ from: days[0], to: days[2] }, { from: days[1], to: null }]];
+  const seen = new Map<string, number>();
+  for (const plan of ["in_network", "on_hold", "do_not_pay", "out"] as const)
+    for (const planSince of days)
+      for (const exclusions of lists)
+        for (const isUnfinished of [false, true])
+          for (const isOld of [false, true])
+            for (const careOn of ["2024-12-31", ...days, "2026-12-28"]) {
+              const running = exclusions.find(({ to }) => to === null);
+              const list = running ? "excluded" : isUnfinished ? "unfinished" : isOld ? "too_old" : "not_listed";
+              const { step } = adviseOn({ ...ofDana([]), plan, planSince, exclusions, isUnfinished, list }, careOn);
+              const isBarred = running !== undefined && careOn >= running.from;
+              const against = [
+                exclusions.some(({ from, to }) => careOn >= from && (to === null || careOn < to)),
+                isUnfinished,
+                isOld && !running,
+                (plan === "on_hold" || plan === "do_not_pay") && careOn >= planSince,
+              ];
+              const where = JSON.stringify({ plan, planSince, exclusions, isUnfinished, isOld, careOn });
+              expect(step === "do_not_pay", where).toBe(isBarred);
+              expect(step === "go_on", where).toBe(!against.includes(true));
+              seen.set(step, (seen.get(step) ?? 0) + 1);
+            }
+  expect([...seen.keys()].sort()).toEqual(["check_first", "do_not_pay", "go_on", "wait"]);
+});
+
 it("knows nothing about a provider whom the plan has never checked", () => {
   expect(adviseOn(null, "2026-12-21")).toMatchObject({ step: "check_first", says: expect.stringContaining("does not include this provider") });
   const [entry] = entriesOf(world());
-  expect(prcRecords([{ ...entry, providerId: null }], { today: TODAY, subjects: world().subjects, moments: [], runs: [] })).toEqual([]);
+  expect(prcRecords([{ ...entry, providerId: null }], { today: TODAY, subjects: world().subjects, moments: [], roster: [], runs: [] })).toEqual([]);
 });
 
 describe("in the demo", () => {
@@ -214,6 +256,18 @@ describe("in the demo", () => {
     expect(await cmd.runMonthly(as("ruth"))).toMatchObject({ ok: true });
     expect(await claim("PRC-1003")).toContain("Wait. The health plan is holding this provider’s bills");
     expect(await claim("PRC-1001")).toContain("not on the exclusion list at the last check on Dec 28, 2026");
+  });
+  it("has a nurse who was confirmed on a medical group's roster, at the clinic where she works", async () => {
+    const GROUP = "cottonwood";
+    const compared = await rosters.compareList(as("nora"), GROUP, SAMPLE_LIST, true);
+    if (!compared.ok) throw new Error(compared.problems.join(" "));
+    expect(await rosters.updateRoster(as("nora"), GROUP, { text: SAMPLE_LIST, whole: true, looked: true, mark: compared.mark })).toMatchObject({ ok: true });
+    expect(await (await get()).text()).not.toContain("Carla Dunmore");
+    const opened = (await loadFiles(db, ws)).find(({ record, decision }) => record.subject.id === GROUP && !decision)!;
+    const [finding] = evaluate(opened, DEMO_DATE).findings;
+    expect(await cmd.settleFinding(as("nora"), opened.record.id, { findingId: finding.id, fingerprint: finding.fingerprint, outcome: "same_person", reason: "The number on the list is hers.", identityCheck: "Compared the Social Security number online." } as never)).toMatchObject({ ok: true });
+    const rows = (await (await get()).text()).split("\r\n").filter((row) => row.includes("Carla Dunmore"));
+    expect(rows).toEqual([expect.stringMatching(/"Carla Dunmore","Okmulgee Community Clinic","Okmulgee","OK","do_not_pay","[-\d]+","excluded","[-\d]+",""/)]);
   });
   it("is linked from the page about the directory and claims", async () => {
     expect(renderToStaticMarkup(await FeedPage())).toContain('href="/feed/prc"');

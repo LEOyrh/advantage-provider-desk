@@ -29,13 +29,13 @@ The page has four sample claims. The answer depends on the provider, the locatio
 
 | What the health plan knows | What the PRC program sees |
 |---|---|
-| A coordinator has confirmed that the provider is on the exclusion list | **Do not pay**, for care from the first day on the list. That day can be years before anyone at the plan found out. The exclusion doesn't apply to care from before that day |
+| A coordinator has confirmed that the provider is on the exclusion list | **Do not pay**, for care from the first day on the list. That day can be years before anyone at the plan found out. The exclusion doesn't apply to care from before that day, so the PRC program then usually sees **Continue** |
 | The provider was on the exclusion list in the past, and the care was on or after their first day on it but before the plan approved them again | **Check first**, and ask the Inspector General for the day they were reinstated. The plan only knows the day of its own approval |
-| The name is on the exclusion list, and no one has compared the Social Security number yet to see if it's the same person | **Wait**, because the check isn't finished. The PRC program doesn't see that a name matched, because most matches are someone else |
+| The name is on the exclusion list, and no one has compared the Social Security number yet to see if it's the same person | **Wait**, because the check isn't finished. The PRC program doesn't see that a name matched, because most matches are someone else. If the provider has left the network, the plan may never finish the check, so the answer is **Check first** |
 | The provider's bills are on hold for another reason | **Wait** for the EOB. The PRC program doesn't see the reason |
 | There's no clear result from the exclusion list for the last 30 days | **Check first**, by looking the provider up on the exclusion list |
 | The plan can't pay the provider because of the Medicare opt-out list or the Preclusion List | **Check first**. Those two lists are about Medicare, so the PRC program has to decide for itself |
-| The provider isn't in the provider file described below | **Check first**, because there's no result from the exclusion list |
+| The provider isn't in the provider file described below | **Check first**, because the file doesn't show whether they're on the exclusion list |
 | None of these | **Continue**, and check the referral, the EOB and the rate |
 
 You can change two of the answers in the demo:
@@ -47,7 +47,7 @@ The app only gives this information. Someone at the PRC program decides about th
 
 ## The provider file
 
-A coordinator can download a file with one row for each provider and location in the network. It also has a row for anyone outside the network if someone at the plan has confirmed that they're on the exclusion list. The download is logged. The file has these columns:
+A coordinator can download a file with one row for each location of every provider who is or was in the network. It also has a row for anyone else if someone at the plan has confirmed that they're on the exclusion list. The download is logged. The file has these columns:
 
 | Column | What it contains |
 |---|---|

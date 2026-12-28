@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
-import { loadFiles, loadLastChanges, loadRuns, loadSubjects } from "@/db/load";
+import { loadFiles, loadLastChanges, loadRoster, loadRuns, loadSubjects } from "@/db/load";
 import { dayIn } from "@/domain/dates";
 import { momentOf } from "@/domain/feed";
 import { PRC_COLUMNS, prcRecords, prcRows, type PrcRecord } from "@/domain/prc";
@@ -15,8 +15,8 @@ export const maySendToPrc = (role: Role) => COORDINATOR.includes(role);
 /** Sorted by provider and location. */
 export async function loadPrcRecords({ db, workspaceId, now }: Pick<Context, "db" | "workspaceId" | "now">): Promise<PrcRecord[]> {
   const today = dayIn(now);
-  const [last, subjects, files, runs] = await Promise.all([loadLastChanges(db, workspaceId), loadSubjects(db, workspaceId), loadFiles(db, workspaceId), loadRuns(db, workspaceId)]);
-  const records = prcRecords(last.map(({ entry }) => entry), { today, subjects, moments: files.map((file) => momentOf(file, today)), runs });
+  const [last, subjects, files, roster, runs] = await Promise.all([loadLastChanges(db, workspaceId), loadSubjects(db, workspaceId), loadFiles(db, workspaceId), loadRoster(db, workspaceId), loadRuns(db, workspaceId)]);
+  const records = prcRecords(last.map(({ entry }) => entry), { today, subjects, moments: files.map((file) => momentOf(file, today)), roster, runs });
   return records.sort((a, b) => a.name.localeCompare(b.name) || a.place.name.localeCompare(b.place.name));
 }
 
