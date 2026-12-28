@@ -17,7 +17,7 @@ Two agents that hadn't worked on the project before reviewed the rules and the d
 - [PRC claims](architecture/prc.md) could say "Continue" for a doctor whom the plan had removed because of a suspended license. A federal program can't pay a doctor with a suspended license for the care of an Indian patient ([25 U.S.C. 1647a(b)(2)](https://www.law.cornell.edu/uscode/text/25/1647a)). The page now says "Continue" only if the provider was in the network on the day of the care. If the provider had left the network by then, or joined it later, the page asks the PRC program to look up the license first.
 - The docs said that urban Indian organizations have less federal liability coverage than tribes. They've had the same coverage since 2021 ([25 U.S.C. 1660i](https://www.law.cornell.edu/uscode/text/25/1660i)). The app still asks them for their insurance policy, and [Proof](reference/proof.md#not-done-yet) now lists that as not done.
 - The docs said that payment always has to stop at once for a provider on the Preclusion List. If the provider has a contract and isn't excluded, the plan first has to notify the members who got care from them, and it can't refuse payment until 60 days after that notice ([42 CFR 422.222(a)(1)(ii)](https://www.ecfr.gov/current/title-42/section-422.222)). The app doesn't do that yet, and the docs now say so.
-- Smaller corrections in the docs, such as the number of lines of code and how long the tests take.
+- Smaller corrections in the docs and on the home page, such as the number of lines of code and how long the tests take.
 
 **How it was checked**
 

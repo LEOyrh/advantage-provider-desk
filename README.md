@@ -1,6 +1,6 @@
 # Advantage Provider Desk
 
-This is a credentialing prototype for a small Medicare Advantage plan in Oklahoma. Credentialing is how a health plan checks the identity and qualifications of doctors, nurses and facilities before they join its network.
+This is a credentialing prototype for a Medicare Advantage plan in Oklahoma. Credentialing is how a health plan checks the identity and qualifications of doctors, nurses and facilities before they join its network.
 
 AI reads the documents, primary sources verify the information, and a named person reviews each item and signs for it.
 

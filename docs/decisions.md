@@ -8,7 +8,7 @@ This page explains the choices we made for the prototype, with the reason and th
 
 The database doesn't store that an item is verified. Each time a page loads, the app looks at the evidence and calculates the status as of that day. For example, a license check counts for 120 days, so on day 121 the app stops counting it. Nobody has to update the status, and no program has to run overnight to do it.
 
-**Cost:** the app repeats the calculation on every page load. A small plan has hundreds of files. With thousands, the app would have to keep the results for a while instead (a cache).
+**Cost:** the app repeats the calculation on every page load. That is fine for hundreds of files. With thousands, the app would have to keep the results for a while instead (a cache).
 
 ### 2. AI only reads documents
 
