@@ -42,7 +42,7 @@ export function Restricted({ caseId, lineId, role, allowed }: { caseId: string; 
       ) : (
         <p className="font-semibold">
           {role === "coordinator"
-            ? "Only the coordinator who is assigned to this file or requested the result can open it and review this item."
+            ? "Only the coordinator who is assigned to this file can open this result and review this item."
             : "Your role can see in the log who opened this, but cannot view the result."}
         </p>
       )}

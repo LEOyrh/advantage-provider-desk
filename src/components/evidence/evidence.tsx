@@ -77,7 +77,7 @@ export function Evidence({ file, line, people, person, open, events, next }: Pro
         ))}
 
         {line.source && (
-          <FromSource caseId={caseId} line={line} source={line.source} person={person} reads={reads} mayCheck={works && !failed} name={name} />
+          <FromSource caseId={caseId} line={line} source={line.source} person={person} reads={reads} mayCheck={works && reads && !failed} name={name} />
         )}
 
         {line.review && (

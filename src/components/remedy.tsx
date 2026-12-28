@@ -77,7 +77,7 @@ export function Remedy(props: Props) {
 
 function formFor(way: Way, { file, line, people, person }: Props): ReactNode {
   const caseId = file.record.id;
-  if (["settle", "ask_colleague"].includes(way) && !mayRead(person, file, line)) return null;
+  if (!mayRead(person, file, line)) return null;
   switch (way) {
     case "read": {
       const open = line.documents.map((document) => ({ document, fields: readable(line, document) })).filter(({ fields }) => fields.length > 0);

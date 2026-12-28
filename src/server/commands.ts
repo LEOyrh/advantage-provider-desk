@@ -89,7 +89,9 @@ export const runChecks = async (ctx: Context, caseId: string, lineId: string | n
   return onFile(ctx, "check the sources", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const real = couldBeReal(file.record.subject.npi);
-    const asked = lineId === null ? state.lines.filter(canAsk) : state.lines.filter((line) => line.id === lineId && (canAsk(line) || canAskAgain(line)));
+    const theirs = state.lines.filter((line) => mayRead(ctx.person, file, line));
+    must(lineId === null || mayRead(ctx.person, file, lineOf(state, lineId)), NOT_THEIR_RESULT);
+    const asked = lineId === null ? theirs.filter(canAsk) : theirs.filter((line) => line.id === lineId && (canAsk(line) || canAskAgain(line)));
     must(asked.length > 0, "There are no sources to check right now.");
     const lines = real ? asked.filter((line) => line.source === "nppes") : asked;
     must(lines.length > 0, "This NPI number can belong to a real person. The other sources in this demo are simulated, so real people are not checked against them.");
@@ -201,7 +203,7 @@ export const readByHand = (ctx: Context, caseId: string, input: { documentId: st
     return "Saved. The AI's reading is kept on file with yours.";
   });
 
-const NOT_THEIR_RESULT = "Only the coordinator who is assigned to this file or requested this result can open it and work on this item.";
+const NOT_THEIR_RESULT = "Only the coordinator who is assigned to this file can work on its Data Bank result.";
 
 export const reviewLine = (ctx: Context, caseId: string, lineId: string, fingerprint: string) =>
   onFile(ctx, "review an item", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
@@ -346,6 +348,8 @@ export const takeBackQuestion = (ctx: Context, caseId: string, escalationId: str
   onFile(ctx, "withdraw a question", caseId, COORDINATOR, async ({ tx, ws, today, file, state, log }) => {
     openFile(file);
     const asked = openQuestion(file, escalationId);
+    const line = state.lines.find((one) => one.id === asked.lineId);
+    must(!line || mayRead(ctx.person, file, line), NOT_THEIR_RESULT);
     await insert(tx, "escalation_reply", [rows.replyRow(ws, caseId, asked.id, { kind: "taken_back", says: null, by: ctx.person.id, on: today })]);
     await log("question_taken_back", `Withdrew the question about "${nameOf(askedAbout(file, state, asked))}".`, { line: asked.lineId, escalation: asked.id });
     return "Question withdrawn.";

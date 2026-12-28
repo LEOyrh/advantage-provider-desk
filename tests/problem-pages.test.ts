@@ -145,16 +145,29 @@ describe("a question to a colleague", () => {
   it("is not shown to a coordinator who may not open the Data Bank result it is about", async () => {
     const report = { line: "claims_history" };
     const [hers, his] = [await kessler("nora", report), await kessler("ike", report)];
-    for (const shown of [">Open the result<", "Resolve and sign", "Send the question"]) {
+    for (const shown of [">Open the result<", "Resolve and sign", "Send the question", "Try again"]) {
       expect(hers).toContain(shown);
       expect(his).not.toContain(shown);
     }
-    expect(words(his)).toContain("Only the coordinator who is assigned to this file or requested the result can open it");
+    expect(words(his)).toContain("Only the coordinator who is assigned to this file can open this result");
     await send("nora", actions.askColleague, { caseId: "kessler", lineId: "claims_history", to: "brandt", question: "Is this report about the same operation?" });
     expect(words(await kessler("brandt", report))).toContain("Is this report about the same operation?");
     const asked = words(await kessler("ike", report));
     expect(asked).not.toContain("the same operation");
     expect(asked).toContain("It is visible only to people who can open the result.");
+  });
+
+  it("and a clean Data Bank result can only be requested and reviewed on the page of its own coordinator", async () => {
+    const marsh = (who: string) => page(who, "case", { id: "marsh" }, { line: "claims_history" });
+    const count = (html: string) => Number(/Check all (\d+) sources/.exec(html)![1]);
+    const [hers, his] = [await marsh("nora"), await marsh("ike")];
+    expect(count(hers)).toBe(count(his) + 1);
+    expect(hers).toMatch(/<button[^>]*>Check the source</);
+    expect(his).not.toMatch(/<button[^>]*>Check the source</);
+    expect(words(his)).toContain("Not checked yet. Only the coordinator who is assigned to this file can request this result.");
+    await send("nora", actions.askSources, { caseId: "marsh", lineId: "claims_history" });
+    expect(await marsh("nora")).toContain("Mark as reviewed");
+    expect(await marsh("ike")).not.toContain("Mark as reviewed");
   });
 
   it("stays on the page when its item is not on the file any more, until somebody closes it", async () => {

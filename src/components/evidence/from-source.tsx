@@ -43,7 +43,7 @@ export function FromSource({ caseId, line, source, person, reads, mayCheck, name
         ) : line.check ? (
           <Said line={line} name={name} />
         ) : (
-          <p className="text-soft">{`Not checked yet.${line.state === "check" ? "" : " The document has to be complete first."}`}</p>
+          <p className="text-soft">{`Not checked yet.${!reads ? " Only the coordinator who is assigned to this file can request this result." : line.state === "check" ? "" : " The document has to be complete first."}`}</p>
         )}
         {comesUpAgain(line) && <p className="mt-1 text-soft">{WRONG_BEFORE}</p>}
       </div>

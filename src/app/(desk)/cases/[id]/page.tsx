@@ -94,7 +94,7 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
       )}
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-        <ItemTable caseId={id} state={state} people={people} chosen={chosen} works={person.role === "coordinator" && !file.decision} />
+        <ItemTable file={file} state={state} people={people} chosen={chosen} person={person} works={person.role === "coordinator" && !file.decision} />
         <Follow watch={chosen.id}>
           <Evidence
             key={`${chosen.id}-${person.id}`}

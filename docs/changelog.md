@@ -8,14 +8,15 @@ December 27, 2026.
 
 **Changed**
 
-- A coordinator can only open a Data Bank result if the file is assigned to them or if they requested the result. Before, every coordinator could open the results on every file. The Data Bank's guidebook allows a plan to share a result only with people who are part of the same review. The medical directors and the committee chair can still open them, because they approve or decline providers. In the demo, Ike Sandoval can't open the result in Renata Kessler-Boyd's file, because her file is assigned to Nora Pell.
+- A coordinator can only request and open a Data Bank result if the file is assigned to them. Before, every coordinator could do that on every file. The Data Bank's guidebook allows a plan to share a result with people who are part of the same review. The medical directors and the committee chair can still open them, because they approve or decline providers. In the demo, Ike Sandoval can't open the result in Renata Kessler-Boyd's file, because her file is assigned to Nora Pell.
 - A coordinator who can't open the result can't review that item, resolve an issue on it or ask a colleague about it either.
 - The explanation of "Data Bank" now says who can open its results.
-- We rewrote [the story about payment stops](engineering/agent-log.md#7-payment-stops-ended-too-early) on the page about working with an AI agent. It's shorter, and you can follow it without a technical background.
+- We rewrote the page about [working with an AI agent](engineering/agent-log.md). It's much shorter, and you can follow it without a technical background.
 
 **How it was checked**
 
-- New tests try to open, review, resolve and ask about a Data Bank result as each person. Seven new safeguards are turned off one at a time to see if a test notices.
+- An agent that hadn't written the change tried to get around it. In our first version, any coordinator could request a new check and then open the result, so we changed that before the release.
+- New tests try to request, open, review and resolve a Data Bank result on a file that is assigned to someone else. Ten new safeguards are turned off one at a time to see if a test notices.
 
 ## 0.20.9
 
