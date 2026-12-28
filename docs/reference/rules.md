@@ -157,6 +157,14 @@ A coordinator accepts each letter or refers it to the committee, and the committ
 
 We didn't find a rule about how a Medicare Advantage plan has to handle these facilities. CMS publishes a contract addendum for Indian health care providers in Part D and none for Part C, and its Tribal Technical Advisory Group asked for one on May 28, 2026.
 
+**Purchased/Referred Care (PRC).** The Indian Health Service and tribal health programs use PRC to pay for care at outside clinics and hospitals. [PRC claims](../architecture/prc.md) explains how the app uses these rules:
+
+| Rule | Strength | Source |
+|---|---|---|
+| PRC pays last, after Medicare, Medicaid and private insurance | Indian health law | 25 U.S.C. 1623(b), 42 CFR 136.61 |
+| PRC pays at most the part that no one else has covered | Indian health law | 42 CFR 136.203(b), 136.30 |
+| An exclusion stops payment by every federal health care program. That means any program that provides health benefits and is paid for, in whole or in part, by the federal government, apart from the insurance for federal employees. PRC isn't named, and we read it as one of them | Federal | 42 CFR 1001.1901(b), 42 U.S.C. 1320a-7b(f) |
+
 ## Records, privacy and vendors
 
 | Rule | Strength | Source |

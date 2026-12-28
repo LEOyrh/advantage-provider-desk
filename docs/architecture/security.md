@@ -141,11 +141,11 @@ It doesn't help against someone who can edit everything, because they could also
 
 The log shows who changed what, when, on which file and why. Each entry is saved together with the change. Opening a Data Bank result is logged too.
 
-**The app also logs who looked at something.** There is an entry when someone opens a file or a profile, is refused, acts as someone else, or downloads the log. The app writes it before it shows the page, so nobody can open a file without an entry. If someone opens the same page twice within ten minutes, there is only one entry, because many repeated entries would hide the others. The same goes for a repeated refusal. A view of a profile is recorded under that provider's newest file.
+**The app also logs who looked at something.** There is an entry when someone opens a file or a profile, is refused, acts as someone else, or downloads a spreadsheet. The app writes it before it shows the page, so nobody can open a file without an entry. If someone opens the same page twice within ten minutes, there is only one entry, because many repeated entries would hide the others. The same goes for a repeated refusal. A view of a profile is recorded under that provider's newest file.
 
 The log doesn't show when someone opens a list, such as the work queue, monthly monitoring or the history of a file in the log. It also doesn't connect two workspaces of the same visitor, such as the demo and the one for their own application. When a visitor switches between them, the log doesn't show which staff member they were acting as in the other one.
 
-Only compliance can read the entries about who looked at what, because they contain information about colleagues. Compliance can download the log for an auditor, and that is logged too.
+Only compliance can read the entries about who looked at what, because they contain information about colleagues. Compliance can download the log for an auditor, and that is logged too. So is every download of [the provider file for PRC](prc.md#the-provider-file).
 
 Health plans that hold health data have to review such records regularly ([45 CFR 164.308(a)(1)(ii)(D)](https://www.law.cornell.edu/cfr/text/45/164.308)). Whether credentialing data counts is [a question for the plan](../version-2/design.md#questions-for-the-plan). A person has to do this review, because the app doesn't raise alarms yet.
 

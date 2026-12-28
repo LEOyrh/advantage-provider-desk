@@ -2,6 +2,26 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](/docs/deployments) page has the time of each release.
 
+## 0.21.0
+
+December 27, 2026.
+
+**Added**
+
+- [PRC claims](architecture/prc.md), a page about the claims systems of tribal health programs. These programs use Purchased/Referred Care (PRC) to pay for care at outside clinics and hospitals, and they pay after the health plan. Four sample claims show what a PRC program would see about each provider. For example, one shows that the plan hasn't finished checking James Calloway against the exclusion list. To open the page, choose **Directory and claims** and then **Open PRC claims**.
+- A coordinator can download a file for a PRC program with the health plan's status and the result from the exclusion list for each provider and location. Each download is logged. Nothing is sent to a real program.
+- The Rules page has the federal rules about who pays before PRC, and about exclusions. The glossary explains "PRC" and "EOB".
+
+**Changed**
+
+- In the log, the filter "Downloaded the log" is now called "Downloaded a spreadsheet", because it also includes the file for PRC.
+
+**How it was checked**
+
+- New tests compare what a PRC program would see on the days before, during and after an exclusion. They also change James Calloway's and Lena Hartwell's status and check that their claims change too.
+- A separate review of the code found nine cases in which the PRC program would have seen a wrong or incomplete answer. For example, a provider's bills were on hold, but the page only said that the last check was too old. We fixed all nine, and each one has a test. Another test goes through 1,536 combinations of days and statuses, and checks that the answer is only "Continue" if there is no reason to wait, check or stop.
+- Eighteen new safeguards are turned off one at a time to see if a test notices.
+
 ## 0.20.10
 
 December 27, 2026.

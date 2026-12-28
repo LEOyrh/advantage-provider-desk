@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Leo Yong. All rights reserved. See LICENSE.
 import type { Metadata } from "next";
+import Link from "@/components/link";
 import { loadChanges, loadLastChanges, loadListings, loadPlaces, loadSubjects } from "@/db/load";
 import { dayIn } from "@/domain/dates";
 import { correctionsNeeded } from "@/domain/feed-corrections";
@@ -52,6 +53,14 @@ export default async function FeedPage() {
         <DirectoryCard providers={directory.length} locations={listedAt.size} fileId={owned ? null : fileId} />
         <ClaimsCard answers={answers} waiting={waiting} refused={refused} forAddress={corrections.forAddress} may={may} />
       </div>
+
+      <section className="sheet mt-6 max-w-5xl p-5">
+        <h2>PRC claims</h2>
+        <p className="mt-2 max-w-[80ch]">
+          Tribal health programs also pay outside providers, through Purchased/Referred Care (PRC). They can use the health plan&rsquo;s results to
+          avoid paying someone on the exclusion list. <Link href="/feed/prc">Open PRC claims</Link>
+        </p>
+      </section>
 
       <section id="correct" className="mt-10 max-w-5xl scroll-mt-24">
         <h2>Needs correction</h2>

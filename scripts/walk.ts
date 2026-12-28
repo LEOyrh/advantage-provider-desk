@@ -23,8 +23,8 @@ const SIZES = [
   { name: "phone", width: 390 },
 ];
 
-const STAFF_PAGES = ["/overview", "/queue", "/problems", "/scans", "/network", "/network/calloway", "/network/cottonwood", "/network/cottonwood/roster", "/monitoring", "/feed", "/rules", "/log", "/alerts", "/notices", "/cases/fenwick", "/cases/persimmon"];
-const OPEN_PAGES = ["/", "/docs", "/docs/coverage", "/docs/architecture/feed", "/docs/reference/proof", "/docs/reference/glossary", "/sign-in", "/sign-up", "/apply"];
+const STAFF_PAGES = ["/overview", "/queue", "/problems", "/scans", "/network", "/network/calloway", "/network/cottonwood", "/network/cottonwood/roster", "/monitoring", "/feed", "/feed/prc", "/rules", "/log", "/alerts", "/notices", "/cases/fenwick", "/cases/persimmon"];
+const OPEN_PAGES = ["/", "/docs", "/docs/coverage", "/docs/architecture/feed", "/docs/architecture/prc", "/docs/reference/proof", "/docs/reference/glossary", "/sign-in", "/sign-up", "/apply"];
 
 interface Walk {
   b: Browser;

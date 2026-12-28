@@ -5,7 +5,7 @@ import type { Context } from "./context";
 import { LIMITS } from "./workspace";
 
 /**
- * The access log: who opened a file, was refused, acted as someone else, or downloaded the log. Changes are logged
+ * The access log: who opened a file, was refused, acted as someone else, or downloaded a spreadsheet. Changes are logged
  * separately, together with the change itself.
  */
 
@@ -13,7 +13,7 @@ export const LOOKS = {
   opened: "Opened a file",
   refused: "Was refused",
   acted_as: "Acted as someone else",
-  downloaded: "Downloaded the log",
+  downloaded: "Downloaded a spreadsheet",
 } as const;
 export type Look = keyof typeof LOOKS;
 
@@ -91,7 +91,7 @@ export async function loadLog({ db, workspaceId, person }: Context, { who, file,
  * Spreadsheets run a cell that starts with one of these characters as a formula. Some also accept the full-width
  * versions from Asian keyboards.
  */
-const cell = (text: string) => `"${(/^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
+export const cell = (text: string) => `"${(/^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
 
 export function asCsv(lines: LogLine[], people: Person[], files: Map<string, string>): string {
   const rows = lines.map((line) => {

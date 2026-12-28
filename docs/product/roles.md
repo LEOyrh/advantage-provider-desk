@@ -27,6 +27,7 @@ There are six roles. Each role sees different information and [receives differen
 | Withdraw a decline that is not confirmed yet | | | The one who signed it | | | |
 | Update who works at a hospital or medical group | Yes | | | | | |
 | See the data that the directory and the claims system use | Yes | Yes | Yes | Yes | | |
+| Download [the provider file for PRC](../architecture/prc.md#the-provider-file) | Yes | | | | | |
 | Correct an address, send an update again, correct the claims system | Yes | | | | | |
 | Run monthly monitoring | Yes | | | Yes | | |
 | Look up and invite providers, and see their progress | | | | Yes | Yes | |

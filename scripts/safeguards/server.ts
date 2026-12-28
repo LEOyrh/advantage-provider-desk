@@ -28,6 +28,7 @@ export const server: Safeguard[] = [
   ...inFile("src/geo/towns.ts", [
     ["put a town of another state on the map", "(state === \"OK\" ? (known.get(key(city)) ?? null) : null)", "(known.get(key(city)) ?? null)"],
   ]),
+  ...inFile("src/server/prc.ts", [["give the file for PRC to anybody", "COORDINATOR.includes(role)", "role.length > 0"]]),
   ...inFile("src/payer/claims.ts", [
     ["turn away a stop because an address has no street", "&& message.status === \"in_network\")", "&& message.status !== \"out\")"],
     ["take the same message twice", "if (before) return", "if (before && Date.now() < 0) return"],

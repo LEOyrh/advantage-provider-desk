@@ -24,7 +24,7 @@ export default async function LogPage({ searchParams }: PageProps<"/log">) {
       <h1>Log</h1>
       <p className="mt-2 max-w-[66ch] text-soft">
         This page lists every change with the person, time and reason, newest first. The database does not allow log entries to be edited or deleted. Times are Central.
-        {all ? " You can also see who opened a file or profile, who was refused access, who switched to another role and who downloaded the log." : " Compliance can also see who opened each file, who was refused access, who switched to another role and who downloaded the log."}
+        {all ? " You can also see who opened a file or profile, who was refused access, who switched to another role and who downloaded a spreadsheet." : " Compliance can also see who opened each file, who was refused access, who switched to another role and who downloaded a spreadsheet."}
       </p>
       {all && (await looksAreFull(session)) && (
         <p className="mt-3 max-w-[66ch] border-l-4 border-flag pl-3">
