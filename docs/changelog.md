@@ -2,6 +2,18 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](https://advantage-provider-desk.leoyrh.com/docs/deployments) page has the time of each release.
 
+## 0.22.3
+
+December 28, 2026.
+
+**Changed**
+
+- The docs now say exactly what the AI has to return for each value: the value in the format we ask for, such as 2027-06-30 for a date, and the line of the document that shows it. [Use of AI](product/ai.md#how-a-reading-is-checked) has examples from the sample documents. The docs also explain why a scan needs Tesseract although the AI can read it. The instructions to the AI and the checks haven't changed.
+
+**How it was checked**
+
+- We compared the new text with the instructions and the checks in the code. The examples are saved answers of the AI for the sample documents.
+
 ## 0.22.2
 
 December 28, 2026.
