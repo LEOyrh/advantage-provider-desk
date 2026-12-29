@@ -29,7 +29,7 @@ When two people check something manually because the source doesn't respond, thr
 2. **The result is treated like one from the source.** If the name, number, status or date is wrong, the item gets an issue for it.
 3. **The source comes first.** A coordinator can check it again at any time. Once it responds, its result replaces both manual checks.
 
-If a source doesn't respond, the app keeps using its last result, because a website that's down tells us nothing new. For example, a state board says on December 1 that a license is suspended, and on December 10 its website is down. The app still uses "Suspended", and nobody can change that to "Active" manually.
+If a source doesn't respond, the app keeps using its last result, because a website that's down tells us nothing new. For example, a state board says on December 1 that a license is suspended. The doctor says that the suspension has been lifted, so a coordinator checks again on December 10, but the board's website is down. The app still uses "Suspended", and nobody can change that to "Active" manually.
 
 A license result counts for 120 days. After that, two people can check the license manually. Even if both of them find "Active", the file still shows the earlier suspension, and the committee decides.
 
