@@ -32,7 +32,23 @@ The database makes sure of this. The table for AI readings has no column for a s
 
 ## How a reading is checked
 
-For every value, the AI also has to copy, word for word, the line of the document that contains the value. The app uses this copied line for three checks, which are ordinary code and don't use AI. For example, Alice Fenwick's sample license says:
+For each kind of document, we tell the AI which values to find. It has to return two things for each value:
+
+- **The value, in the format we ask for.** An expiry date has to come back as year, month and day, such as 2027-06-30, no matter how the document writes it. The app can then compare it with today's date and tell whether the license has expired.
+- **The line that shows the value, copied word for word.** This is usually the whole line, such as "Expires June 30, 2027". It can also be part of a sentence, or only the value, such as "Family Medicine".
+
+These are some of the AI's answers for our sample documents:
+
+| Value it returned | Line it copied | Format we ask for |
+|---|---|---|
+| 2027-06-30 | Expires June 30, 2027 | Year, month, day |
+| 2027-07-01 | Policy period: 07/01/2026 to 07/01/2027 | Year, month, day |
+| $1,000,000 | Each claim: $1,000,000 | Dollars, with a $ sign and commas |
+| OK | is licensed to practice as a physician in the State of Oklahoma (OK). | Two-letter code |
+| no | 3.5 Have you ever been convicted of a felony? No | Yes or no |
+| OK-DEMO-20417 | License No. OK-DEMO-20417 | As it is in the document |
+
+The app then uses the copied line for three checks, which are ordinary code and don't use AI. For example, Alice Fenwick's sample license says:
 
 ```
 License No.   OK-DEMO-20417
@@ -40,11 +56,13 @@ First issued  July 2, 2012
 Expires       June 30, 2027
 ```
 
-For the expiry date, the AI gives June 30, 2027 and copies the line "Expires June 30, 2027". The app then checks three things:
+For the expiry date, the AI returns 2027-06-30 and copies the line "Expires June 30, 2027". The app checks three things:
 
-1. **The copied line is in the document.** When a provider sends a document, the app saves the text of the document in our database. The app then searches that text for "Expires June 30, 2027", and every letter and number has to be the same. If the AI made the line up, the app doesn't find it and rejects the date. A scan is a picture and has no text, so the app searches the words that Tesseract found on it.
-2. **The copied line shows the same value.** If the AI copies the right line but gives July 30, 2027 as the date, the app rejects that date, because the copied line says June 30, 2027. Part of a number isn't enough either. If a form says that someone owns 12.5% of a clinic, the app rejects 12%.
-3. **The value has the right label.** The label is the text that says what a value is, such as "Expires". This license has two dates. If the AI gives July 2, 2012 as the expiry date and copies "First issued July 2, 2012", the first two checks pass. The app still rejects that date, because the label is "First issued" and an expiry date needs a label such as "Expires". If there are two different dates after "Expires", the app rejects both, because it can't tell which one is right. The app makes this third check only for dates, amounts, states, and yes or no answers.
+1. **The copied line is in the document.** When a provider sends a document, the app saves the text of the document in our database. The app then searches that text for "Expires June 30, 2027", and every letter and number has to be the same. If the AI made the line up, the app doesn't find it and rejects the date. The AI reads scans too, but a scan is a picture and has no text that the app could search. So the app searches the words that Tesseract found on it.
+2. **The copied line shows the same value.** If the AI copies the right line but returns 2027-07-30, the app rejects that date, because the copied line says June 30, 2027. Part of a number isn't enough either. If a form says that someone owns 12.5% of a clinic, the app rejects 12%.
+3. **The value has the right label.** The label is the text that says what a value is, such as "Expires". This license has two dates. If the AI returns 2012-07-02 as the expiry date and copies "First issued July 2, 2012", the first two checks pass. The app still rejects that date, because the label is "First issued" and an expiry date needs a label such as "Expires". If there are two different dates after "Expires", the app rejects both, because it can't tell which one is right. The app makes this third check only for dates, amounts, states, and yes or no answers. It also rejects a date, a state or an answer that isn't in the format we asked for.
+
+**On a scan,** the AI copies the label and the value separately, such as "Expires" and "November 30, 2027", because on a printed form the label can also be above or below the value. The app then checks that Tesseract found both, and that the value is to the right of its label or directly above or below it.
 
 You can see the copied lines in the app. When you open an item in a provider's file, the copied line is next to each value from a document, in quotation marks.
 

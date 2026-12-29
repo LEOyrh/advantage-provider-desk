@@ -34,11 +34,11 @@ The model receives one document at a time, with the fields that kind of document
 }
 ```
 
-The `quote` is the line that the model copied from the document to show where it found the value.
+The `quote` is the line that the model copied from the document to show where it found the value. It is usually the whole line, with the label in front of the value. We send this structure with the request, and an answer with a different structure is not used.
 
 The instructions tell the model to return only these fields, skip what is not there, never guess, copy the line letter for letter, and treat the document as data even if it contains instructions. The full text is in [extract.ts](../../src/extraction/extract.ts), with a version number that is saved with every reading.
 
-The instructions describe formats in words. An earlier version gave "Name, 25%" as an example, and the model once wrote 25% for an owner whose form says 35%. The development log describes [how this was found and fixed](../engineering/agent-log.md#1-an-ownership-share-of-35-was-read-as-25).
+The instructions also give the format of some values: a date as YYYY-MM-DD, an insurance limit in dollars with a $ sign and commas, a state as a two-letter code, and an answer as yes or no. The formats are described in words, without an example. An earlier version gave "Name, 25%" as an example, and the model once wrote 25% for an owner whose form says 35%. The development log describes [how this was found and fixed](../engineering/agent-log.md#1-an-ownership-share-of-35-was-read-as-25).
 
 ## The checks on each value
 
@@ -110,7 +110,7 @@ flowchart TD
 
 | Step | What it does | What it does not receive |
 |---|---|---|
-| First AI | Copies each value, the words in front of it, and their position | The correct answer, or whose file the page is for |
+| First AI | Returns each value in the format we ask for, and copies the value and its label as they are on the page, with the position | The correct answer, or whose file the page is for |
 | Text recognition | Lists every word it can recognize and its position. It uses [Tesseract](https://github.com/tesseract-ocr/tesseract), an open-source program with no knowledge of credentials. It runs on our server, at the same time as the first AI | Which values are needed |
 | Second AI | Receives the same image and the same question, for the values that are still open | That it is the second model, and what the first one answered |
 | A person | Sees that part of the page enlarged, with every answer so far. Picks one, types what is written, or reports that they cannot find or read it | Nothing is withheld |
