@@ -88,9 +88,9 @@ Until a file is decided, the app doesn't store the status. It looks at the evide
 |---|---|---|---|
 | The question | Is this person qualified and in good standing? | Is this organization licensed, certified and inspected? | Is each of its people qualified and in good standing? |
 | What is checked | License for each place they work, training, board certification, discipline, malpractice claims | State license, Medicare agreement, accreditation or a recent survey, liability insurance | One file for each doctor and nurse practitioner |
-| Who else is checked | No one | Every owner named in the application or already in the plan's records, and staff without a file of their own | The same |
+| Who else is checked against the federal exclusion list | No one | Every owner named in the application or already in the plan's records, and staff without a file of their own | The group's owners, and staff without a file of their own |
 | Who decides | The medical director, or the committee if there is an issue that needs it | Always the committee | The group itself needs no approval. If a check finds a problem with the group, the committee decides whether it can stay in the network |
-| Special rule | The license is checked for each location, because a tribal health program can employ someone licensed in another state | If the accreditation has expired, a government survey from the last 36 months can replace it. If the Indian Health Service, a tribe or an urban Indian organization runs the facility, [a letter can replace the state license](../reference/rules.md#tribal-health-programs) | Being on the group's roster doesn't by itself allow a person to see members |
+| Special rule | If a tribal health program employs them, a license from any state can be enough for that job. For any other job, the app asks for a license from the state where they work. That's why it checks the license for each place | If the accreditation has expired, a government survey from the last 36 months can replace it. If the Indian Health Service, a tribe or an urban Indian organization runs the facility, [a letter can replace the state license](../reference/rules.md#tribal-health-programs) | Being on the group's roster doesn't by itself allow a person to see members |
 
 See [more about hospitals and medical groups](organizations.md).
 

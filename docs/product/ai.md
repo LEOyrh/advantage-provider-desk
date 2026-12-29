@@ -66,7 +66,7 @@ For the expiry date, the AI returns 2027-06-30 and copies the line "Expires June
 
 You can see the copied lines in the app. When you open an item in a provider's file, the copied line is next to each value from a document, in quotation marks.
 
-**If a value fails a check,** the app doesn't use it. A person finds the value in the document, types it in and copies the line that shows it. The app then makes the same three checks again, because people make mistakes too. On a scan, Nemotron reads the value before a person does, and the person then decides what the page says. The answers that providers type into [an application](applying.md) go through the same checks.
+**If a value fails a check,** the app doesn't use it, and the item says "Read manually". A coordinator finds the value in the document and fills in two boxes, one for the value and one for the text that shows it. The app then makes the same three checks on what they typed, because people make mistakes too. On a scan, Nemotron reads the value too, and then a person picks one of the answers or types what the page says. The answers that providers type into [an application](applying.md) go through the same checks.
 
 ## Accuracy
 

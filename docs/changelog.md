@@ -2,6 +2,21 @@
 
 This page lists what changed in each version, why, and how it was checked. The newest version is first, and dates are in US Central time. The [Deployments](https://advantage-provider-desk.leoyrh.com/docs/deployments) page has the time of each release.
 
+## 0.22.4
+
+December 28, 2026.
+
+**Changed**
+
+- [Use of AI](product/ai.md#how-a-reading-is-checked) now says what a coordinator does when a value fails a check, and which two boxes they fill in.
+- [Credentialing workflow](product/workflow.md#individuals-and-facilities) now explains why the app checks a license for each place where someone works. It also says which list the owners and staff of a facility or medical group are checked against.
+- [Handling failures](architecture/failures.md#resolving-a-failed-item) now explains with an example how long the last result of a source counts if the source doesn't respond.
+- Only the docs changed.
+
+**How it was checked**
+
+- We compared the new text with the form in the app and with the rules in the code.
+
 ## 0.22.3
 
 December 28, 2026.
